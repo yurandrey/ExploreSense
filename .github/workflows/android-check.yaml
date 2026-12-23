@@ -126,7 +126,8 @@ jobs:
               :app:testWebBetaUnitTest --tests 'app.organicmaps.maplayer.PointQrTest' \
               --tests 'app.organicmaps.maplayer.QrPointPayloadTest' \
               :sdk:testBetaUnitTest --tests 'app.organicmaps.sdk.widget.placepage.ExploreCoordinatesTest' \
-              --tests 'app.organicmaps.sdk.util.ExploreNetworkPolicyTest'
+              --tests 'app.organicmaps.sdk.util.ExploreNetworkPolicyTest' \
+              --tests 'app.organicmaps.sdk.util.ExploreThemeTest'
           else
             ./gradlew -P${{ matrix.arch }} assemble${{ matrix.flavor }}
           fi

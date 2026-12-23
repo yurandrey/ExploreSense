@@ -1065,5 +1065,6 @@
     <string name="es_qr_reading_image">Чтение выбранного изображения…</string>
     <string name="es_qr_image_error">В выбранном изображении не найден поддерживаемый QR-код координат.</string>
     <string name="es_theme_red_night">Красная ночная</string>
-    <string name="es_theme_high_contrast">Высококонтрастная</string>
+    <string name="es_theme_high_contrast">Высококонтрастная светлая</string>
+    <string name="es_theme_high_contrast_dark">Высококонтрастная тёмная</string>
 </resources>

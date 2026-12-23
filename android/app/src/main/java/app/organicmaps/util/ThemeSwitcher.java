@@ -109,7 +109,7 @@ public enum ThemeSwitcher
     {
       if (Config.UiTheme.RED_NIGHT.equals(theme))
         colorMode = MapAppearance.DisplayColorMode.RED_NIGHT;
-      else if (Config.UiTheme.HIGH_CONTRAST.equals(theme))
+      else if (Config.UiTheme.isHighContrast(theme))
         colorMode = MapAppearance.DisplayColorMode.HIGH_CONTRAST;
     }
     MapAppearance.setDisplayColorMode(colorMode);

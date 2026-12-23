@@ -102,13 +102,14 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
   private void initMapStylePrefsCallbacks()
   {
     final ListPreference pref = getPreference(getString(R.string.pref_map_style));
-    CharSequence[] entries = java.util.Arrays.copyOf(pref.getEntries(), 6);
+    CharSequence[] entries = java.util.Arrays.copyOf(pref.getEntries(), 7);
     entries[4] = getString(R.string.es_theme_red_night);
     entries[5] = getString(R.string.es_theme_high_contrast);
+    entries[6] = getString(R.string.es_theme_high_contrast_dark);
     pref.setEntries(entries);
     pref.setEntryValues(new CharSequence[] {Config.UiTheme.DEFAULT, Config.UiTheme.NIGHT, Config.UiTheme.AUTO,
                                             Config.UiTheme.NAV_AUTO, Config.UiTheme.RED_NIGHT,
-                                            Config.UiTheme.HIGH_CONTRAST});
+                                            Config.UiTheme.HIGH_CONTRAST, Config.UiTheme.HIGH_CONTRAST_DARK});
     pref.setValue(Config.UiTheme.getUiThemeSettings());
     pref.setSummary(pref.getEntry());
     pref.setOnPreferenceChangeListener((preference, newValue) -> {

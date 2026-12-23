@@ -267,6 +267,7 @@ public final class Config
     public static final String DEFAULT = "default";
     public static final String RED_NIGHT = "red_night";
     public static final String HIGH_CONTRAST = "high_contrast";
+    public static final String HIGH_CONTRAST_DARK = "high_contrast_dark";
 
     public static boolean isAuto(@NonNull String theme)
     {
@@ -280,7 +281,12 @@ public final class Config
 
     public static boolean isNight(@NonNull String theme)
     {
-      return NIGHT.equals(theme) || RED_NIGHT.equals(theme);
+      return NIGHT.equals(theme) || RED_NIGHT.equals(theme) || HIGH_CONTRAST_DARK.equals(theme);
+    }
+
+    public static boolean isHighContrast(@NonNull String theme)
+    {
+      return HIGH_CONTRAST.equals(theme) || HIGH_CONTRAST_DARK.equals(theme);
     }
 
     public static boolean isDefault(@NonNull String theme)

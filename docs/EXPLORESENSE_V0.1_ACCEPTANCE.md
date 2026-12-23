@@ -20,7 +20,7 @@ Do not start a build after each change. The next manual Android Check on v0.0-ba
 | Panel | Toggle from map menu and settings, select fields, verify units, missing/zero values, stale fixes, no extra location requests. |
 | Speedometer | Verify real speed, zero, no fix, stale fix, permission handling, uncertainty and imperial units. |
 | Privacy | New profile search history off, explicit enable/disable, disable clears. Check cloud backup exclusions and local diagnostic handling. |
-| Themes | Light/dark/automatic unchanged; red night and contrast modes to be implemented/verified, including map symbols, dynamic position, routing, UI and transitions. |
+| Themes | Light/dark/automatic unchanged; red night and both light/dark contrast modes to be verified, including map symbols, dynamic position, routing, UI and transitions. |
 
 ## Outstanding before requesting a build
 
@@ -29,3 +29,5 @@ Do not start a build after each change. The next manual Android Check on v0.0-ba
 - Confirm new GitHub workflow invokes the intended JVM test tasks; the targeted test selection has not been run yet.
 
 No full Android build has been started for these changes. Phone and traffic inspection must not be reported as passed until actually performed.
+
+Test all seven appearance choices, including both contrast bases, switching between them and normal modes, persistence after restart, route following and QR export. The new dark contrast mode must not change the ordinary dark palette.

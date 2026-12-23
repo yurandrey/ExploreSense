@@ -41,7 +41,7 @@ public final class DisplayPalette
       return;
     PaletteState state = (PaletteState) root.getTag(R.id.es_palette_state);
     boolean red = Config.UiTheme.RED_NIGHT.equals(theme);
-    boolean contrast = Config.UiTheme.HIGH_CONTRAST.equals(theme);
+    boolean contrast = Config.UiTheme.isHighContrast(theme);
     if (!red && !contrast)
     {
       if (state != null)
