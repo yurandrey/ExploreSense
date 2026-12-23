@@ -18,6 +18,8 @@ import androidx.camera.core.Preview;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.view.PreviewView;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import app.organicmaps.R;
 import com.google.android.material.button.MaterialButton;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -47,7 +49,7 @@ public final class QrScannerActivity extends AppCompatActivity
   private Preview mCameraPreview;
   private boolean mResumed;
   private boolean mStarting;
-  private int mGeneration;
+  private volatile int mGeneration;
   private volatile boolean mAcceptFrames;
 
   private final ActivityResultLauncher<String> mPermission =
@@ -65,7 +67,14 @@ public final class QrScannerActivity extends AppCompatActivity
     super.onCreate(state);
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
-    root.setPadding(dp(12), dp(12), dp(12), dp(12));
+    int padding = dp(12);
+    root.setPadding(padding, padding, padding, padding);
+    ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+      androidx.core.graphics.Insets bars = insets.getInsets(
+          WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+      view.setPadding(padding + bars.left, padding + bars.top, padding + bars.right, padding + bars.bottom);
+      return insets;
+    });
     TextView title = new TextView(this);
     title.setText(R.string.es_qr_scan);
     title.setTextSize(22);
@@ -91,6 +100,7 @@ public final class QrScannerActivity extends AppCompatActivity
     close.setOnClickListener(v -> finish());
     root.addView(close);
     setContentView(root);
+    ViewCompat.requestApplyInsets(root);
     if (!hasPermission())
       mStatus.setText(R.string.es_qr_permission_denied);
   }
@@ -110,6 +120,8 @@ public final class QrScannerActivity extends AppCompatActivity
   {
     super.onResume();
     mResumed = true;
+    mFound.set(false);
+    mPermissionButton.setVisibility(hasPermission() ? android.view.View.GONE : android.view.View.VISIBLE);
     if (hasPermission())
       startCamera();
   }
@@ -187,7 +199,7 @@ public final class QrScannerActivity extends AppCompatActivity
   {
     try
     {
-      if (!mAcceptFrames || mFound.get())
+      if (!mAcceptFrames || generation != mGeneration || mFound.get())
         return;
       int width = image.getWidth(), height = image.getHeight();
       if (width <= 0 || height <= 0 || (long) width * height > 4_000_000L)
@@ -224,14 +236,10 @@ public final class QrScannerActivity extends AppCompatActivity
         });
         return;
       }
-      if (!mFound.compareAndSet(false, true))
-        return;
       runOnUiThread(() -> {
-        if (!mResumed || generation != mGeneration || isFinishing())
-        {
-          mFound.set(false);
+        if (!mResumed || generation != mGeneration || isFinishing() ||
+            !mFound.compareAndSet(false, true))
           return;
-        }
         stopCamera();
         setResult(RESULT_OK, new Intent().putExtra(EXTRA_POINT, point));
         finish();
