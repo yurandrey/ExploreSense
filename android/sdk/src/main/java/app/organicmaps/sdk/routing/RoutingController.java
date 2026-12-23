@@ -50,6 +50,7 @@ public class RoutingController
     default void onNavigationStarted() {}
     default void onPlanningCancelled() {}
     default void onPlanningStarted() {}
+    default void onRouterTypeChanged() {}
     default void onAddedStop() {}
     default void onRemovedStop() {}
     default void onResetToPlanningState() {}
@@ -908,6 +909,8 @@ public class RoutingController
 
     mLastRouterType = router;
     Router.set(router);
+    if (mContainer != null)
+      mContainer.onRouterTypeChanged();
 
     cancelRemovingIntermediatePointsTransaction();
 

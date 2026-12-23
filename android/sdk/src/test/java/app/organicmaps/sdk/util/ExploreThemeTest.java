@@ -5,6 +5,14 @@ import static org.junit.Assert.*;
 
 public class ExploreThemeTest
 {
+  @Test public void legacyAutomaticThemeMigratesToFixedAppearance()
+  {
+    assertEquals(Config.UiTheme.NIGHT, Config.UiTheme.resolveManualTheme(Config.UiTheme.AUTO, Config.UiTheme.NIGHT));
+    assertEquals(Config.UiTheme.DEFAULT, Config.UiTheme.resolveManualTheme(Config.UiTheme.NAV_AUTO, Config.UiTheme.DEFAULT));
+    assertEquals(Config.UiTheme.RED_NIGHT, Config.UiTheme.resolveManualTheme(Config.UiTheme.RED_NIGHT, Config.UiTheme.NIGHT));
+    assertEquals(Config.UiTheme.DEFAULT, Config.UiTheme.resolveManualTheme("invalid", Config.UiTheme.NIGHT));
+  }
+
   @Test public void baseStyleAndContrastAreIndependent()
   {
     assertTrue(Config.UiTheme.isNight(Config.UiTheme.HIGH_CONTRAST_DARK));

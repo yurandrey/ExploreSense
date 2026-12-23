@@ -324,14 +324,9 @@ public final class Config
       if (isValid(res))
         return res;
 
-      if (isAuto(res) || isNavAuto(res))
-      {
-        // Preserve the last applied appearance when migrating old automatic preferences.
-        final String manual = getCurrent();
-        setString(KEY_UI_THEME_SETTINGS, manual);
-        return manual;
-      }
-      return DEFAULT;
+      final String manual = resolveManualTheme(res, getCurrent());
+      setString(KEY_UI_THEME_SETTINGS, manual);
+      return manual;
     }
 
     public static boolean setUiThemeSettings(String theme)
@@ -341,6 +336,16 @@ public final class Config
 
       setString(KEY_UI_THEME_SETTINGS, theme);
       return true;
+    }
+
+    @NonNull
+    static String resolveManualTheme(@NonNull String stored, @NonNull String current)
+    {
+      if (isValid(stored))
+        return stored;
+      if ((isAuto(stored) || isNavAuto(stored)) && isValid(current))
+        return current;
+      return DEFAULT;
     }
 
     private static boolean isValid(@NonNull String theme)

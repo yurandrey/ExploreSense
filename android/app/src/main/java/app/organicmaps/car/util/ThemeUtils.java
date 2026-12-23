@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.annotation.UiThread;
 import androidx.car.app.CarContext;
@@ -48,11 +47,6 @@ public final class ThemeUtils
 
   private static final String ANDROID_AUTO_PREFERENCES_FILE_KEY = "ANDROID_AUTO_PREFERENCES_FILE_KEY";
   private static final String THEME_KEY = "ANDROID_AUTO_THEME_MODE";
-  private static final long SUN_CHECK_INTERVAL_MS = 5 * 60 * 1000;
-
-  @Nullable
-  private static Runnable sSunCheck;
-
   @UiThread
   public static void update(@NonNull CarContext context)
   {
@@ -64,7 +58,7 @@ public final class ThemeUtils
   public static void update(@NonNull CarContext context, @NonNull ThemeMode oldThemeMode)
   {
     MapAppearance.setDisplayColorMode(MapAppearance.DisplayColorMode.NORMAL);
-    final MapAppearance newMapAppearance = isNight(context, oldThemeMode) ? MapAppearance.Dark : MapAppearance.Light;
+    final MapAppearance newMapAppearance = isNight(oldThemeMode) ? MapAppearance.Dark : MapAppearance.Light;
 
     if (MapAppearance.get() != newMapAppearance)
       MapAppearance.set(newMapAppearance);
@@ -79,20 +73,16 @@ public final class ThemeUtils
 
   public static boolean isNightMode(@NonNull CarContext context)
   {
-    return isNight(context, getThemeMode(context));
+    return isNight(getThemeMode(context));
   }
 
   @UiThread
   public static void cancelSunCheck()
   {
-    if (sSunCheck == null)
-      return;
-
-    app.organicmaps.sdk.util.concurrency.UiThread.cancelDelayedTasks(sSunCheck);
-    sSunCheck = null;
+    // Kept for the existing car session lifecycle; automatic themes are removed.
   }
 
-  private static boolean isNight(@NonNull CarContext context, @NonNull ThemeMode themeMode)
+  private static boolean isNight(@NonNull ThemeMode themeMode)
   {
     return themeMode == ThemeMode.NIGHT;
   }

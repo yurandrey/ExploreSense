@@ -530,6 +530,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   protected void onSafeCreate(@Nullable Bundle savedInstanceState)
   {
     super.onSafeCreate(savedInstanceState);
+    mQrCenterSelection = savedInstanceState != null && savedInstanceState.getBoolean("es_qr_center_selection");
 
     mIsTabletLayout = getResources().getBoolean(R.bool.tabletLayout);
 
@@ -629,7 +630,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     refreshCrosshair();
     UiUtils.setLightStatusBar(this, !(ThemeUtils.isNightTheme() || RoutingController.get().isPlanning()
-                                      || ChoosePositionMode.get() != ChoosePositionMode.None));
+                                      || ChoosePositionMode.get() != ChoosePositionMode.None || mQrCenterSelection));
   }
 
   private void updateViewsInsets()
@@ -707,6 +708,17 @@ public class MwmActivity extends BaseMwmFragmentActivity
     UiUtils.showHomeUpButton(mPointChooserToolbar);
     mPointChooserToolbar.setNavigationOnClickListener(v -> closePositionChooser());
     mPointChooser.findViewById(R.id.done).setOnClickListener(v -> {
+      if (mQrCenterSelection)
+      {
+        if (mMapController == null || !mMapController.isRenderingActive())
+          return;
+        View map = mMapController.getView();
+        double[] center = Framework.nativeGetLatLonAtScreenPixel(map.getWidth() / 2.0, map.getHeight() / 2.0);
+        hidePositionChooser();
+        if (center != null && center.length >= 2)
+          PointQrDialog.show(getSupportFragmentManager(), center[0], center[1]);
+        return;
+      }
       switch (ChoosePositionMode.get())
       {
       case Api:
@@ -802,6 +814,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private void hidePositionChooser()
   {
     UiUtils.hide(mPointChooser);
+    mQrCenterSelection = false;
+    mPointChooserToolbar.setTitle(R.string.editor_add_select_location);
     ChoosePositionMode mode = ChoosePositionMode.get();
     ChoosePositionMode.set(ChoosePositionMode.None, false, false);
     mMapButtonsViewModel.setButtonsHidden(false);
@@ -1146,6 +1160,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       RoutingController.get().deleteSavedRoute();
 
     outState.putBoolean(POWER_SAVE_DISCLAIMER_SHOWN, mPowerSaveDisclaimerShown);
+    outState.putBoolean("es_qr_center_selection", mQrCenterSelection);
     super.onSaveInstanceState(outState);
   }
 
@@ -1235,8 +1250,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
     refreshSearchToolbar();
     setFullscreen(isFullscreen());
     makeNavigationBarTransparentInLightMode();
-    if (ChoosePositionMode.get() != ChoosePositionMode.None)
+    if (ChoosePositionMode.get() != ChoosePositionMode.None || mQrCenterSelection)
     {
+      if (mQrCenterSelection)
+        mPointChooserToolbar.setTitle(R.string.es_qr_map_center);
       UiUtils.show(mPointChooser);
       mMapButtonsViewModel.setButtonsHidden(true);
     }
@@ -1460,7 +1477,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     // Buttons are hidden in position chooser mode but we are not in fullscreen
     return Boolean.TRUE.equals(mMapButtonsViewModel.getButtonsHidden().getValue())
- && ChoosePositionMode.get() == ChoosePositionMode.None;
+ && ChoosePositionMode.get() == ChoosePositionMode.None && !mQrCenterSelection;
   }
 
   @Override
@@ -1715,6 +1732,12 @@ public class MwmActivity extends BaseMwmFragmentActivity
     mNavigationController.show(show);
     if (mOnmapDownloader != null)
       mOnmapDownloader.updateState(false);
+  }
+
+  @Override
+  public void onRouterTypeChanged()
+  {
+    refreshCrosshair();
   }
 
   @Override
@@ -2738,8 +2761,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   private void showQrMenu()
   {
-    mQrCenterSelection = true;
-    refreshCrosshair();
     new PaletteAlertDialogBuilder(this)
         .setTitle(R.string.es_qr_menu)
         .setItems(new CharSequence[] {getString(R.string.es_qr_scan),
@@ -2750,17 +2771,15 @@ public class MwmActivity extends BaseMwmFragmentActivity
             showMyLocationQr();
           else if (which == 2 && mMapController != null && mMapController.isRenderingActive())
           {
-            View map = mMapController.getView();
-            double[] center = Framework.nativeGetLatLonAtScreenPixel(map.getWidth() / 2.0, map.getHeight() / 2.0);
-            if (center != null && center.length >= 2)
-              PointQrDialog.show(getSupportFragmentManager(), center[0], center[1]);
+            closeFloatingToolbarsAndPanels(true);
+            mQrCenterSelection = true;
+            mPointChooserToolbar.setTitle(R.string.es_qr_map_center);
+            UiUtils.show(mPointChooser);
+            mMapButtonsViewModel.setButtonsHidden(true);
+            refreshLightStatusBar();
           }
         })
         .setNegativeButton(android.R.string.cancel, null)
-        .setOnDismissListener(dialog -> {
-          mQrCenterSelection = false;
-          refreshCrosshair();
-        })
         .show();
   }
 
