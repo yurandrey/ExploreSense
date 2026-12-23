@@ -1,12 +1,10 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="64dp"
-    android:height="64dp"
-    android:viewportWidth="835"
-    android:viewportHeight="835">
-  <path
-      android:pathData="M698.5,141.1a20,20 0,0 1,30.8 -1.3A416,416 0,0 1,835 417.4a416,416 0,0 1,-93.3 263,20 20,0 0,1 -31.3,-0.6l-43,-56.6a20,20 0,0 1,-0.2 -24,307 307,0 0,0 59.3,-181.8c0,-74.2 -26.2,-142.3 -69.9,-195.6a20,20 0,0 1,-0.5 -24.8zM260.7,456.4a20,20 0,0 1,-7.7 -36.7l282,-177.4a20,20 0,0 1,29.9 22.7l-97,318.9a20,20 0,0 1,-37.5 2.2l-49.2,-111.5z"
-      android:fillColor="#BFFFFFFF"/>
-  <path
-      android:pathData="M626.3,753a20,20 0,0 1,-6.2 29.6A416,416 0,0 1,417.5 835,417.7 417.7,0 0,1 0,417.4 417.7,417.7 0,0 1,603.3 43.5a20,20 0,0 1,7 30l-42.4,55.8a20,20 0,0 1,-24.2 6.1,307 307,0 0,0 -126.2,-27 309,309 0,0 0,-309 309c0,170.6 138.5,309 309,309a307,307 0,0 0,141.6 -34.3,20 20,0 0,1 25.1,5.6z"
-      android:fillColor="#FFFFFFFF"/>
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="64dp" android:height="64dp" android:viewportWidth="1254" android:viewportHeight="1254">
+  <group android:pivotX="627" android:pivotY="627" android:scaleX="1" android:scaleY="1">
+    <path android:pathData="M410,120 A170,170 0,0 1,574,248 L410,248 Z" android:fillColor="#FFFFFF" android:fillType="evenOdd"/>
+    <path android:pathData="M90,550 L404,258 L510,342 L721,148 L1160,560 L1005,560 L723,301 L595,450 L500,408 L405,365 L230,550 Z" android:fillColor="#FFFFFF" android:fillType="evenOdd"/>
+    <path android:pathData="M666,458 C530,489 494,620 477,757 L560,757 C579,600 604,530 760,458 Z" android:fillColor="#FFFFFF" android:fillType="evenOdd"/>
+    <path android:pathData="M438,789 C285,838 340,901 575,938 C783,972 633,1039 327,1149 L522,1149 C878,1059 935,945 679,891 C516,857 449,840 568,789 Z" android:fillColor="#FFFFFF" android:fillType="evenOdd"/>
+    <path android:pathData="M780,924 L934,704 Q1037,724 1140,924 L1080,924 L940,785 L854,924 Z M892,924 L940,847 L1001,924 Z" android:fillColor="#FFFFFF" android:fillType="evenOdd"/>
+  </group>
 </vector>
