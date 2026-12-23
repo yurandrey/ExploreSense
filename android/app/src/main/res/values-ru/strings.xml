@@ -1013,4 +1013,6 @@
     <string name="es_network_full">Полный функциональный доступ</string>
     <string name="es_coordinate_format">Формат координат</string>
     <string name="es_coordinate_unavailable">Недоступно в этой системе координат</string>
+    <string name="es_agps_title">Помощь A-GPS</string>
+    <string name="es_agps_summary">Запрашивать вспомогательные данные GNSS при наличии сети, в том числе в офлайн-режиме. Android может самостоятельно использовать A-GPS независимо от этого переключателя.</string>
 </resources>

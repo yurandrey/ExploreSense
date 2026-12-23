@@ -1100,4 +1100,6 @@
     <string name="es_network_full">Full functional access</string>
     <string name="es_coordinate_format">Coordinate format</string>
     <string name="es_coordinate_unavailable">Not available in this coordinate system</string>
+    <string name="es_agps_title">A-GPS assistance</string>
+    <string name="es_agps_summary">Request GNSS assistance when a connection is available, even in offline mode. Android may use its own assistance independently of this switch.</string>
 </resources>

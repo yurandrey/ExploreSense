@@ -30,6 +30,7 @@ public class PrivacySettingsFragment extends BaseXmlSettingsFragment
   {
     super.onViewCreated(view, savedInstanceState);
     initNetworkMode();
+    initAgpsPreference();
     initPlayServicesPrefsCallbacks();
     initSearchPrivacyPrefsCallbacks();
   }
@@ -54,6 +55,20 @@ public class PrivacySettingsFragment extends BaseXmlSettingsFragment
       if (play != null)
         play.setEnabled(ExploreNetworkPolicy.allowsOnlineFeatures());
       MwmApplication.from(requireContext()).getLocationHelper().refreshLocationProvider();
+      return true;
+    });
+  }
+
+  private void initAgpsPreference()
+  {
+    final TwoStatePreference pref = getPreference("exploresense_agps");
+    pref.setChecked(Config.isAgpsEnabled());
+    pref.setOnPreferenceChangeListener((preference, value) -> {
+      final boolean enabled = (Boolean) value;
+      Config.setAgpsEnabled(enabled);
+      final LocationHelper helper = MwmApplication.from(requireContext()).getLocationHelper();
+      if (enabled && helper.isActive())
+        helper.checkForAgpsUpdates();
       return true;
     });
   }

@@ -22,9 +22,9 @@ import app.organicmaps.sdk.bookmarks.data.FeatureId;
 import app.organicmaps.sdk.bookmarks.data.MapObject;
 import app.organicmaps.sdk.routing.JunctionInfo;
 import app.organicmaps.sdk.util.Config;
-import app.organicmaps.sdk.util.ExploreNetworkPolicy;
 import app.organicmaps.sdk.util.LocationUtils;
-import app.organicmaps.sdk.util.NetworkPolicy;
+import app.organicmaps.sdk.util.ConnectionState;
+import android.net.NetworkInfo;
 import app.organicmaps.sdk.util.log.Logger;
 import java.util.HashMap;
 import org.chromium.base.ObserverList;
@@ -515,24 +515,40 @@ public class LocationHelper implements BaseLocationProvider.Listener
     start();
   }
 
-  private void checkForAgpsUpdates()
+  /** Requests platform GNSS assistance independently of the app HTTP policy. */
+  @SuppressWarnings("deprecation")
+  public void checkForAgpsUpdates()
   {
-    if (!ExploreNetworkPolicy.allowsOnlineFeatures() || !NetworkPolicy.getCurrentNetworkUsageStatus())
+    if (!Config.isAgpsEnabled() || !LocationUtils.checkFineLocationPermission(mContext))
+      return;
+
+    final NetworkInfo network = ConnectionState.INSTANCE.getActiveNetwork();
+    if (network == null || !network.isConnected())
       return;
 
     long previousTimestamp = Config.getAgpsTimestamp();
     long currentTimestamp = System.currentTimeMillis();
-    if (previousTimestamp + AGPS_EXPIRATION_TIME_MS > currentTimestamp)
-    {
-      Logger.d(TAG, "A-GPS should be up to date");
+    if (previousTimestamp > 0 && currentTimestamp >= previousTimestamp &&
+        currentTimestamp - previousTimestamp < AGPS_EXPIRATION_TIME_MS)
       return;
-    }
 
-    Logger.d(TAG, "Requesting new A-GPS data");
-    Config.setAgpsTimestamp(currentTimestamp);
     final LocationManager manager = (LocationManager) mContext.getSystemService(Context.LOCATION_SERVICE);
-    manager.sendExtraCommand(LocationManager.GPS_PROVIDER, "force_xtra_injection", null);
-    manager.sendExtraCommand(LocationManager.GPS_PROVIDER, "force_time_injection", null);
+    if (manager == null || !manager.isProviderEnabled(LocationManager.GPS_PROVIDER))
+      return;
+
+    try
+    {
+      boolean dataAccepted = manager.sendExtraCommand(LocationManager.GPS_PROVIDER, "force_xtra_injection", null);
+      boolean timeAccepted = manager.sendExtraCommand(LocationManager.GPS_PROVIDER, "force_time_injection", null);
+      if (dataAccepted || timeAccepted)
+        Config.setAgpsTimestamp(currentTimestamp);
+    }
+    catch (RuntimeException e)
+    {
+      // Vendor GNSS implementations may reject or not support these commands.
+      // Assistance must never prevent ordinary GPS navigation.
+      Logger.w(TAG, "A-GPS assistance request not available");
+    }
   }
 
   private void subscribeToGnssStatusUpdates()
