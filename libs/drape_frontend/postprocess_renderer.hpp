@@ -42,7 +42,7 @@ public:
 
   // Independent of the cartographic light/dark/outdoor style.
   enum class DisplayColorMode : uint8_t { Normal = 0, RedNight = 1, HighContrast = 2 };
-  static void SetDisplayColorMode(DisplayColorMode mode);
+  static bool SetDisplayColorMode(DisplayColorMode mode);
   bool ComposesDynamicLayers() const;
 
   PostprocessRenderer() = default;

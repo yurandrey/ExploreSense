@@ -10,8 +10,8 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_MapAppearance_nativeSetDisplayCo
   using Mode = df::PostprocessRenderer::DisplayColorMode;
   if (mode < static_cast<jint>(Mode::Normal) || mode > static_cast<jint>(Mode::HighContrast))
     return;
-  df::PostprocessRenderer::SetDisplayColorMode(static_cast<Mode>(mode));
-  if (g_framework != nullptr)
+  if (df::PostprocessRenderer::SetDisplayColorMode(static_cast<Mode>(mode)) &&
+      g_framework != nullptr)
     g_framework->NativeFramework()->InvalidateRendering();
 }
 

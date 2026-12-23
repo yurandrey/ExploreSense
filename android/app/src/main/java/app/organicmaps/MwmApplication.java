@@ -205,7 +205,7 @@ public class MwmApplication extends Application implements Application.ActivityL
               {
                 android.app.Dialog dialog = dialogFragment.getDialog();
                 if (dialog != null && dialog.getWindow() != null)
-                  DisplayPalette.apply(dialog.getWindow(), Config.UiTheme.getCurrent());
+                  DisplayPalette.applyDialog(dialog.getWindow(), Config.UiTheme.getCurrent());
               }
             }
           }, true);

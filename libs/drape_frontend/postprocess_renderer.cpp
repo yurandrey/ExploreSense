@@ -189,9 +189,9 @@ void PostprocessRenderer::SetStaticTextures(drape_ptr<PostprocessStaticTextures>
   m_staticTextures = std::move(textures);
 }
 
-void PostprocessRenderer::SetDisplayColorMode(DisplayColorMode mode)
+bool PostprocessRenderer::SetDisplayColorMode(DisplayColorMode mode)
 {
-  g_displayColorMode.store(mode, std::memory_order_relaxed);
+  return g_displayColorMode.exchange(mode, std::memory_order_relaxed) != mode;
 }
 
 bool PostprocessRenderer::ComposesDynamicLayers() const

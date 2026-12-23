@@ -26,7 +26,17 @@ public final class DisplayPalette
 
   public static void apply(@NonNull Window window, @NonNull String theme)
   {
-    View root = window.findViewById(android.R.id.content);
+    applyToRoot(window.findViewById(android.R.id.content), theme);
+  }
+
+  /** Dialog decorations, including their backgrounds, belong to the app window. */
+  public static void applyDialog(@NonNull Window window, @NonNull String theme)
+  {
+    applyToRoot(window.getDecorView(), theme);
+  }
+
+  private static void applyToRoot(View root, String theme)
+  {
     if (root == null)
       return;
     PaletteState state = (PaletteState) root.getTag(R.id.es_palette_state);
