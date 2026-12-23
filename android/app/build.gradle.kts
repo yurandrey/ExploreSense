@@ -48,8 +48,8 @@ kotlin {
     }
 }
 
-val appName = "CoMaps"
-val appId = "app.comaps"
+val appName = "ExploreSense"
+val appId = "org.exploresense.app"
 // These are properly set in the 'secure.properties.*' files but must be declared here for build sync to succeed.
 project.ext["secretTestStoreFile"] = "comaps-test.keystore"
 project.ext["secretTestStorePassword"] = ""
@@ -193,7 +193,7 @@ android {
         getByName("debug") {
             storeFile = project.projectDir.resolve(File(comapsDebugKeystorePath))
             storePassword = "12345678"
-            keyAlias = "$appName Debug"
+            keyAlias = "CoMaps Debug" // Keep the upstream debug keystore alias until ExploreSense signing is configured.
             keyPassword = "12345678"
         }
         create("test") {
