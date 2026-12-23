@@ -91,6 +91,7 @@ public class MapAppearanceSettingsFragment extends BaseXmlSettingsFragment imple
     pref.setChecked(Config.isDownloadedAreasEnabled());
     pref.setOnPreferenceChangeListener((preference, value) -> {
       Config.setDownloadedAreasEnabled((Boolean) value);
+      app.organicmaps.sdk.Framework.nativeSetDownloadedAreasEnabled((Boolean) value);
       return true;
     });
   }

@@ -13,10 +13,6 @@
       android:id="@+id/map"
       android:layout_width="match_parent"
       android:layout_height="match_parent" />
-    <app.organicmaps.maplayer.DownloadedAreasView
-      android:id="@+id/es_downloaded_areas_view"
-      android:layout_width="match_parent"
-      android:layout_height="match_parent" />
     <ImageView
       android:id="@+id/es_map_crosshair"
       android:visibility="gone"

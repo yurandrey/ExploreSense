@@ -1245,9 +1245,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     super.onResume();
     ThemeSwitcher.INSTANCE.restart(mMapController.isRenderingActive());
-    app.organicmaps.maplayer.DownloadedAreasView areas = findViewById(R.id.es_downloaded_areas_view);
-    if (areas != null)
-      areas.setActive(true);
     refreshSearchToolbar();
     setFullscreen(isFullscreen());
     makeNavigationBarTransparentInLightMode();
@@ -1278,9 +1275,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
   protected void onPause()
   {
     unlockMapTouches();
-    app.organicmaps.maplayer.DownloadedAreasView areas = findViewById(R.id.es_downloaded_areas_view);
-    if (areas != null)
-      areas.setActive(false);
     if (mOnmapDownloader != null)
       mOnmapDownloader.onPause();
     MwmApplication.from(this).getSensorHelper().removeListener(this);

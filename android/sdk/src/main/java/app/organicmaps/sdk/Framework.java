@@ -113,11 +113,8 @@ public class Framework
   /** Exact geographic point under a pixel of the device map surface. */
   public static native double[] nativeGetLatLonAtScreenPixel(double x, double y);
 
-  /** Installed leaf-map region outlines in Mercator coordinates. */
-  public static native float[][] nativeGetDownloadedRegionBorders();
-
-  /** 2D world-to-pixel transform and viewport bounds at overview zooms, or null. */
-  public static native @Nullable double[] nativeGetDownloadedRegionTransform();
+  /** Rebuild native overview tiles when the coverage setting changes. */
+  public static native void nativeSetDownloadedAreasEnabled(boolean enabled);
 
   public static native DistanceAndAzimut nativeGetDistanceAndAzimuth(double dstMerX, double dstMerY, double srcLat,
                                                                      double srcLon, double north);
