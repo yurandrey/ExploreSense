@@ -1124,4 +1124,13 @@
     <string name="es_panel_metres">m</string>
     <string name="es_panel_feet">ft</string>
     <string name="es_panel_seconds">%1$d s</string>
+    <string name="es_speedometer_title">Speedometer</string>
+    <string name="es_speedometer_enable_location">Enable location</string>
+    <string name="es_speedometer_kmh">km/h</string>
+    <string name="es_speedometer_mph">mph</string>
+    <string name="es_speedometer_location_off">Location is off</string>
+    <string name="es_speedometer_waiting">Waiting for a fresh location fix</string>
+    <string name="es_speedometer_unavailable">Speed is not available</string>
+    <string name="es_speedometer_fix_age">Fix age: %1$d s</string>
+    <string name="es_speedometer_accuracy">Speed uncertainty: ± %1$.1f %2$s</string>
 </resources>

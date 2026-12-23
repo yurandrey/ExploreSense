@@ -1037,4 +1037,13 @@
     <string name="es_panel_metres">м</string>
     <string name="es_panel_feet">фут</string>
     <string name="es_panel_seconds">%1$d с</string>
+    <string name="es_speedometer_title">Спидометр</string>
+    <string name="es_speedometer_enable_location">Включить местоположение</string>
+    <string name="es_speedometer_kmh">км/ч</string>
+    <string name="es_speedometer_mph">миль/ч</string>
+    <string name="es_speedometer_location_off">Местоположение выключено</string>
+    <string name="es_speedometer_waiting">Ожидание свежих данных местоположения</string>
+    <string name="es_speedometer_unavailable">Скорость недоступна</string>
+    <string name="es_speedometer_fix_age">Возраст данных: %1$d с</string>
+    <string name="es_speedometer_accuracy">Погрешность скорости: ± %1$.1f %2$s</string>
 </resources>

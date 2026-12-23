@@ -1,0 +1,159 @@
+package app.organicmaps.maplayer;
+
+import android.app.Dialog;
+import android.location.Location;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.graphics.Typeface;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.widget.TextViewCompat;
+import androidx.fragment.app.DialogFragment;
+import app.organicmaps.MwmActivity;
+import app.organicmaps.MwmApplication;
+import app.organicmaps.R;
+import app.organicmaps.sdk.Map;
+import app.organicmaps.sdk.location.LocationHelper;
+import app.organicmaps.sdk.location.LocationState;
+import app.organicmaps.sdk.settings.UnitLocale;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import java.util.Locale;
+
+/** Live speed display only: no tracking, persistent history or network requests. */
+public final class SpeedometerDialog extends DialogFragment
+{
+  public static final String TAG = "ExploreSenseSpeedometer";
+  private static final long MAX_FIX_AGE_NS = 5_000_000_000L;
+  private final Handler mHandler = new Handler(Looper.getMainLooper());
+  private final Runnable mRefresh = this::refresh;
+  private TextView mSpeed;
+  private TextView mUnit;
+  private TextView mDetails;
+  private View mEnableLocation;
+  private LocationHelper mLocation;
+
+  @NonNull
+  @Override
+  public Dialog onCreateDialog(@Nullable Bundle savedInstanceState)
+  {
+    mLocation = MwmApplication.from(requireContext()).getLocationHelper();
+    LinearLayout content = new LinearLayout(requireContext());
+    content.setOrientation(LinearLayout.VERTICAL);
+    content.setGravity(Gravity.CENTER_HORIZONTAL);
+    int padding = dp(20);
+    content.setPadding(padding, padding, padding, padding);
+
+    mSpeed = new TextView(requireContext());
+    mSpeed.setGravity(Gravity.CENTER);
+    mSpeed.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+    mSpeed.setSingleLine(true);
+    TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(mSpeed, 32, 96, 2,
+        android.util.TypedValue.COMPLEX_UNIT_SP);
+    mSpeed.setText("—");
+    content.addView(mSpeed, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, dp(120)));
+
+    mUnit = new TextView(requireContext());
+    mUnit.setGravity(Gravity.CENTER);
+    mUnit.setTextSize(24);
+    content.addView(mUnit, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+    mDetails = new TextView(requireContext());
+    mDetails.setGravity(Gravity.CENTER);
+    mDetails.setTextSize(16);
+    mDetails.setPadding(0, dp(16), 0, dp(8));
+    content.addView(mDetails, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+    com.google.android.material.button.MaterialButton enable =
+        new com.google.android.material.button.MaterialButton(requireContext());
+    enable.setText(R.string.es_speedometer_enable_location);
+    enable.setOnClickListener(v -> {
+      // Reuse the map's permission and location-mode handling.
+      if (getActivity() instanceof MwmActivity activity && Map.isEngineCreated())
+      {
+        dismiss();
+        if (LocationState.getMode() == LocationState.NOT_FOLLOW_NO_POSITION)
+          LocationState.nativeSwitchToNextMode();
+        else
+          activity.onMyPositionModeChanged(LocationState.getMode());
+      }
+    });
+    mEnableLocation = enable;
+    content.addView(enable);
+    ScrollView scroll = new ScrollView(requireContext());
+    scroll.setFillViewport(true);
+    scroll.addView(content);
+
+    return new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.es_speedometer_title)
+        .setView(scroll)
+        .setPositiveButton(android.R.string.ok, null)
+        .create();
+  }
+
+  private int dp(int value)
+  {
+    return Math.round(value * getResources().getDisplayMetrics().density);
+  }
+
+  @Override
+  public void onStart()
+  {
+    super.onStart();
+    refresh();
+  }
+
+  @Override
+  public void onStop()
+  {
+    mHandler.removeCallbacks(mRefresh);
+    super.onStop();
+  }
+
+  private void refresh()
+  {
+    if (!isAdded() || mSpeed == null)
+      return;
+    mHandler.removeCallbacks(mRefresh);
+    boolean metric = UnitLocale.getUnits() != UnitLocale.UNITS_FOOT;
+    double factor = metric ? 3.6 : 2.2369362920544;
+    mUnit.setText(metric ? R.string.es_speedometer_kmh : R.string.es_speedometer_mph);
+    boolean active = mLocation.isActive();
+    Location fix = active ? mLocation.getSavedLocation() : null;
+    long age = fix == null ? Long.MAX_VALUE :
+        SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos();
+    boolean valid = fix != null && age >= 0 && age <= MAX_FIX_AGE_NS &&
+        fix.hasSpeed() && Float.isFinite(fix.getSpeed()) && fix.getSpeed() >= 0;
+    mEnableLocation.setVisibility(active ? View.GONE : View.VISIBLE);
+    if (!valid)
+    {
+      mSpeed.setText("—");
+      mDetails.setText(!active ? R.string.es_speedometer_location_off :
+          fix == null || age < 0 || age > MAX_FIX_AGE_NS ? R.string.es_speedometer_waiting :
+          R.string.es_speedometer_unavailable);
+    }
+    else
+    {
+      mSpeed.setText(String.format(Locale.getDefault(), "%.1f", fix.getSpeed() * factor));
+      String details = getString(R.string.es_speedometer_fix_age, age / 1_000_000_000L);
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && fix.hasSpeedAccuracy() &&
+          Float.isFinite(fix.getSpeedAccuracyMetersPerSecond()) && fix.getSpeedAccuracyMetersPerSecond() >= 0)
+      {
+        details += "\n" + getString(R.string.es_speedometer_accuracy,
+            fix.getSpeedAccuracyMetersPerSecond() * factor, mUnit.getText());
+      }
+      mDetails.setText(details);
+    }
+    mHandler.postDelayed(mRefresh, 500);
+  }
+}
