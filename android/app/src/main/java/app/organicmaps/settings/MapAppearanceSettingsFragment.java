@@ -35,6 +35,7 @@ public class MapAppearanceSettingsFragment extends BaseXmlSettingsFragment imple
   {
     super.onViewCreated(view, savedInstanceState);
 
+    initDownloadedAreas();
     init3dModePrefsCallbacks();
     initLargeFontSizePrefsCallbacks();
     initTransliterationPrefsCallbacks();
@@ -82,6 +83,16 @@ public class MapAppearanceSettingsFragment extends BaseXmlSettingsFragment imple
       pref.setSummary(R.string.pref_maplanguage_local);
     else
       pref.setSummary(new Locale(mapLanguageCode).getDisplayLanguage());
+  }
+
+  private void initDownloadedAreas()
+  {
+    TwoStatePreference pref = getPreference("exploresense_downloaded_areas");
+    pref.setChecked(Config.isDownloadedAreasEnabled());
+    pref.setOnPreferenceChangeListener((preference, value) -> {
+      Config.setDownloadedAreasEnabled((Boolean) value);
+      return true;
+    });
   }
 
   private void initLargeFontSizePrefsCallbacks()

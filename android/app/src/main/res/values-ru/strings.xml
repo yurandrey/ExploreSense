@@ -212,7 +212,7 @@
     <!-- A message in Settings/Preferences explaining why is it not possible to enable 3D buildings when max power saving mode is enabled -->
     <string name="pref_map_3d_buildings_disabled_summary">3D-здания отключаются в режиме энергосбережения</string>
     <!-- Settings «Route» category: «Tts enabled» title -->
-    <string name="pref_tts_enable_title">Голосовые инструкции</string>
+    <string name="pref_tts_enable_title">Голосовые подсказки при навигации</string>
     <!-- Settings «Route» category: «Tts announce street names» title -->
     <string name="pref_tts_street_names_title">Проговаривать названия улиц</string>
     <!-- Settings «Route» category: «Tts announce street names» description -->
@@ -700,7 +700,7 @@
     <string name="transit_not_found">Навигация на метро ещё недоступна в данном регионе</string>
     <string name="dialog_pedestrian_route_is_long_header">Маршрут метро не найден</string>
     <string name="dialog_pedestrian_route_is_long_message">Выберите начальную или конечную точку маршрута ближе к станции метро</string>
-    <string name="button_layer_isolines">Высоты</string>
+    <string name="button_layer_isolines">Горизонтали</string>
     <string name="isolines_activation_error_dialog">Чтобы воспользоваться линиями высот, обновите или загрузите карту нужной местности</string>
     <string name="isolines_location_error_dialog">Линии высот пока не доступны в этом регионе</string>
     <string name="elevation_profile_ascent">Подъём</string>
@@ -779,7 +779,7 @@
     <!-- Grant Permissions button. -->
     <string name="aa_grant_permissions">Разрешить</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
-    <string name="button_layer_outdoor">Активный отдых</string>
+    <string name="button_layer_outdoor">Тропы и активный отдых</string>
     <!-- Text displayed when a webview or a browser are disabled, and external links can't be opened. -->
     <string name="browser_not_available">Веб-браузер недоступен</string>
     <string name="volume">Громкость</string>
@@ -1077,4 +1077,7 @@
     <string name="es_about_repository">Исходный код на GitHub</string>
     <string name="es_about_privacy">Конфиденциальность</string>
     <string name="es_about_privacy_summary">ExploreSense не предусматривает сбор аналитики и отправку отчётов о сбоях. Карты и другие выбранные данные загружаются согласно сетевым настройкам. Местоположение и записи используются для навигации и выбранных локальных функций. A-GPS управляется отдельно; у Android и внешних поставщиков есть собственные правила.</string>
+    <string name="es_downloaded_areas">Загруженные области</string>
+    <string name="es_downloaded_areas_summary">Подсвечивать границы установленных карт на обзорных масштабах 1–9.</string>
+    <string name="es_isolines_source">Горизонтали отображаются там, где в загруженной карте есть данные о рельефе.</string>
 </resources>

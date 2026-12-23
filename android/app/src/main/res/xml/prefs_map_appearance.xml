@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto">
+  <SwitchPreferenceCompat
+    android:key="exploresense_downloaded_areas"
+    android:persistent="false"
+    android:title="@string/es_downloaded_areas"
+    android:summary="@string/es_downloaded_areas_summary"
+    android:widgetLayout="@layout/preference_switch"
+    app:singleLineTitle="false" />
+
 
   <SwitchPreferenceCompat
     android:key="@string/pref_3d_buildings"

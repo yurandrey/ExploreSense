@@ -96,6 +96,12 @@ void IsolinesManager::UpdateViewport(ScreenBase const & screen)
   }
 
   auto mwms = m_getMwmsByRectFn(screen.ClipRect());
+  if (mwms.empty())
+  {
+    m_lastMwms.clear();
+    ChangeState(IsolinesState::NoData);
+    return;
+  }
   if (m_lastMwms == mwms)
     return;
   m_lastMwms = std::move(mwms);

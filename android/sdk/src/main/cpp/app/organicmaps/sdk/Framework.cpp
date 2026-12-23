@@ -1241,6 +1241,95 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetScree
   return jLatLon;
 }
 
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetLatLonAtScreenPixel(
+    JNIEnv * env, jclass, jdouble x, jdouble y)
+{
+  auto const center = frm()->P3dtoG(m2::PointD(x, y));
+  jdouble const latlon[] = {mercator::YToLat(center.y), mercator::XToLon(center.x)};
+  jdoubleArray result = env->NewDoubleArray(2);
+  if (result != nullptr)
+    env->SetDoubleArrayRegion(result, 0, 2, latlon);
+  return result;
+}
+
+JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetDownloadedRegionBorders(
+    JNIEnv * env, jclass)
+{
+  auto & framework = *frm();
+  auto const & storage = framework.GetStorage();
+  auto const & info = framework.GetCountryInfoGetter();
+  std::vector<storage::LocalFilePtr> maps;
+  storage.GetLocalMaps(maps);
+
+  std::vector<std::vector<jfloat>> outlines;
+  for (auto const & local : maps)
+  {
+    if (!local)
+      continue;
+    auto const & country = local->GetCountryName();
+    // Excludes fake/custom maps and world overview data.
+    if (!storage.IsNodeDownloaded(country))
+      continue;
+    auto const id = info.GetRegionId(country);
+    if (id == storage::CountryInfoGetterBase::kInvalidId)
+      continue;
+    for (auto const & region : info.LoadRegionsFromDisk(id))
+    {
+      if (!region.IsValid())
+        continue;
+      auto const & points = region.Data();
+      std::vector<jfloat> coords;
+      coords.reserve(points.size() * 2);
+      for (auto const & pt : points)
+      {
+        coords.push_back(static_cast<jfloat>(pt.x));
+        coords.push_back(static_cast<jfloat>(pt.y));
+      }
+      outlines.emplace_back(std::move(coords));
+    }
+  }
+
+  jclass arrayClass = env->FindClass("[F");
+  if (arrayClass == nullptr)
+    return nullptr;
+  jobjectArray result = env->NewObjectArray(static_cast<jsize>(outlines.size()), arrayClass, nullptr);
+  env->DeleteLocalRef(arrayClass);
+  if (result == nullptr)
+    return nullptr;
+  for (size_t i = 0; i < outlines.size(); ++i)
+  {
+    auto const & coords = outlines[i];
+    jfloatArray ring = env->NewFloatArray(static_cast<jsize>(coords.size()));
+    if (ring == nullptr)
+      return nullptr;
+    env->SetFloatArrayRegion(ring, 0, static_cast<jsize>(coords.size()), coords.data());
+    env->SetObjectArrayElement(result, static_cast<jsize>(i), ring);
+    env->DeleteLocalRef(ring);
+    if (env->ExceptionCheck())
+      return nullptr;
+  }
+  return result;
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetDownloadedRegionTransform(
+    JNIEnv * env, jclass)
+{
+  auto & framework = *frm();
+  if (framework.GetDrawScale() > 9)
+    return nullptr;
+
+  auto const origin = framework.GtoP(m2::PointD(0.0, 0.0));
+  auto const x = framework.GtoP(m2::PointD(1.0, 0.0)) - origin;
+  auto const y = framework.GtoP(m2::PointD(0.0, 1.0)) - origin;
+  auto const rect = framework.GetCurrentViewport();
+  jdouble const values[] = {x.x, y.x, origin.x, x.y, y.y, origin.y,
+                             rect.minX(), rect.minY(), rect.maxX(), rect.maxY()};
+  jdoubleArray result = env->NewDoubleArray(10);
+  if (result != nullptr)
+    env->SetDoubleArrayRegion(result, 0, 10, values);
+  return result;
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeRestoreDownloadQueue(JNIEnv * env, jclass)
 {
   frm()->GetStorage().RestoreDownloadQueue();

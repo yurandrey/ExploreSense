@@ -1215,6 +1215,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     super.onResume();
     ThemeSwitcher.INSTANCE.restart(mMapController.isRenderingActive());
+    app.organicmaps.maplayer.DownloadedAreasView areas = findViewById(R.id.es_downloaded_areas_view);
+    if (areas != null)
+      areas.setActive(true);
     refreshSearchToolbar();
     setFullscreen(isFullscreen());
     makeNavigationBarTransparentInLightMode();
@@ -1243,6 +1246,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
   protected void onPause()
   {
     unlockMapTouches();
+    app.organicmaps.maplayer.DownloadedAreasView areas = findViewById(R.id.es_downloaded_areas_view);
+    if (areas != null)
+      areas.setActive(false);
     if (mOnmapDownloader != null)
       mOnmapDownloader.onPause();
     MwmApplication.from(this).getSensorHelper().removeListener(this);
@@ -2692,7 +2698,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
             showMyLocationQr();
           else if (which == 2 && mMapController != null && mMapController.isRenderingActive())
           {
-            double[] center = Framework.nativeGetScreenRectCenter();
+            View map = mMapController.getView();
+            double[] center = Framework.nativeGetLatLonAtScreenPixel(map.getWidth() / 2.0, map.getHeight() / 2.0);
             if (center != null && center.length >= 2)
               PointQrDialog.show(getSupportFragmentManager(), center[0], center[1]);
           }

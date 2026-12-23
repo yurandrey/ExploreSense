@@ -245,7 +245,7 @@
     <!-- A message in Settings/Preferences explaining why is it not possible to enable 3D buildings when max power saving mode is enabled -->
     <string name="pref_map_3d_buildings_disabled_summary">3D buildings are disabled in power saving mode</string>
     <!-- Settings «Route» category: «Tts enabled» title -->
-    <string name="pref_tts_enable_title">Voice Instructions</string>
+    <string name="pref_tts_enable_title">Voice navigation guidance</string>
     <!-- Settings «Route» category: «Tts announce street names» title -->
     <string name="pref_tts_street_names_title">Announce Street Names</string>
     <!-- Settings «Route» category: «Tts announce street names» description -->
@@ -816,7 +816,7 @@
     <string name="transit_not_found">Subway navigation in this region is not available yet</string>
     <string name="dialog_pedestrian_route_is_long_header">No subway route found</string>
     <string name="dialog_pedestrian_route_is_long_message">Please choose a start or end point closer to a subway station</string>
-    <string name="button_layer_isolines">Contour Lines</string>
+    <string name="button_layer_isolines">Contour lines</string>
     <string name="isolines_activation_error_dialog">Activating contour lines requires downloading map data for this area</string>
     <string name="isolines_location_error_dialog">Contour lines are not yet available in this area</string>
     <string name="elevation_profile_ascent">Ascent</string>
@@ -903,7 +903,7 @@
     <!-- Grant Permissions button. -->
     <string name="aa_grant_permissions">Grant Permissions</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
-    <string name="button_layer_outdoor">Outdoors</string>
+    <string name="button_layer_outdoor">Trails and outdoors</string>
     <!-- Text displayed when a webview or a browser are disabled, and external links can't be opened. -->
     <string name="browser_not_available">Web browser is not available</string>
     <string name="volume">Volume</string>
@@ -1164,4 +1164,7 @@
     <string name="es_about_repository">Source code on GitHub</string>
     <string name="es_about_privacy">Privacy</string>
     <string name="es_about_privacy_summary">ExploreSense does not intentionally collect analytics or send crash reports. Maps and other selected data are downloaded according to the network settings. Location and recorded data are used for navigation and selected local functions. A-GPS is controlled separately; Android and external providers have their own policies.</string>
+    <string name="es_downloaded_areas">Downloaded regions</string>
+    <string name="es_downloaded_areas_summary">Highlight installed map regions at overview zoom levels 1–9.</string>
+    <string name="es_isolines_source">Contour lines appear where the installed map contains elevation contours.</string>
 </resources>

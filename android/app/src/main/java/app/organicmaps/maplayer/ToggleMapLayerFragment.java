@@ -15,7 +15,6 @@ import app.organicmaps.R;
 import app.organicmaps.sdk.maplayer.Mode;
 import app.organicmaps.sdk.util.SharedPropertiesUtils;
 import app.organicmaps.util.ThemeSwitcher;
-import app.organicmaps.util.Utils;
 import app.organicmaps.util.bottomsheet.MenuBottomSheetFragment;
 import app.organicmaps.widget.recycler.SpanningLinearLayoutManager;
 import com.google.android.material.button.MaterialButton;
@@ -78,8 +77,12 @@ public class ToggleMapLayerFragment extends Fragment
       ThemeSwitcher.INSTANCE.restart(true);
     mAdapter.notifyDataSetChanged();
     mMapButtonsController.updateLayerButton();
-    if (MwmApplication.from(context).getIsolinesManager().shouldShowNotification())
-      Utils.showSnackbar(context, v.getRootView(), R.string.isolines_toast_zooms_1_10);
+    if (mode == Mode.ISOLINES && mode.isEnabled(context))
+    {
+      int message = MwmApplication.from(context).getIsolinesManager().shouldShowNotification()
+          ? R.string.isolines_toast_zooms_1_10 : R.string.es_isolines_source;
+      android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show();
+    }
   }
 
   private void closeLayerBottomSheet()

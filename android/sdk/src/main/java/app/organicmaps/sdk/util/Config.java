@@ -37,6 +37,7 @@ public final class Config
   private static final String KEY_PREF_AGPS = "ExploreSenseAgpsEnabled";
   private static final String KEY_PREF_GLOVE = "ExploreSenseGloveMode";
   private static final String KEY_PREF_INTERFACE_SCALE = "ExploreSenseInterfaceScale";
+  private static final String KEY_PREF_DOWNLOADED_AREAS = "ExploreSenseDownloadedAreas";
 
   private static final String KEY_MISC_DISCLAIMER_ACCEPTED = "IsDisclaimerApproved";
   private static final String KEY_MISC_TTS_MESSAGE_DELIVERED = "TtsMessageDelivered";
@@ -378,6 +379,16 @@ public final class Config
   static boolean getMobileDataRoaming()
   {
     return getBool(KEY_MISC_USE_MOBILE_DATA_ROAMING, false);
+  }
+
+  public static boolean isDownloadedAreasEnabled()
+  {
+    return getBool(KEY_PREF_DOWNLOADED_AREAS, true);
+  }
+
+  public static void setDownloadedAreasEnabled(boolean enabled)
+  {
+    setBool(KEY_PREF_DOWNLOADED_AREAS, enabled);
   }
 
   public static int getInterfaceScale()
