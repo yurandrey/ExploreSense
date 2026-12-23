@@ -42,6 +42,8 @@ class GoogleFusedLocationProvider extends BaseLocationProvider
     @Override
     public void onLocationResult(@NonNull LocationResult result)
     {
+      if (this != mCallback || !app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsOnlineFeatures())
+        return;
       final Location location = result.getLastLocation();
       if (location != null)
         mListener.onLocationChanged(location);
@@ -54,7 +56,7 @@ class GoogleFusedLocationProvider extends BaseLocationProvider
     }
   }
 
-  private final GoogleLocationCallback mCallback = new GoogleLocationCallback();
+  private GoogleLocationCallback mCallback;
 
   GoogleFusedLocationProvider(@NonNull Context context, @NonNull BaseLocationProvider.Listener listener)
   {
@@ -69,10 +71,13 @@ class GoogleFusedLocationProvider extends BaseLocationProvider
   public void start(long interval)
   {
     Logger.d(TAG);
+    final GoogleLocationCallback callback = new GoogleLocationCallback();
+    mCallback = callback;
 
     final LocationRequest locationRequest =
         new LocationRequest
             .Builder(Priority.PRIORITY_HIGH_ACCURACY, interval)
+            .setMinUpdateIntervalMillis(interval)
             // Wait a few seconds for accurate locations initially, when accurate locations could not be computed on the
             // device immediately. https://github.com/organicmaps/organicmaps/issues/2149
             .setWaitForAccurateLocation(true)
@@ -92,10 +97,14 @@ class GoogleFusedLocationProvider extends BaseLocationProvider
 
     mSettingsClient.checkLocationSettings(locationSettingsRequest)
         .addOnSuccessListener(locationSettingsResponse -> {
+          if (mCallback != callback || !app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsOnlineFeatures())
+            return;
           Logger.d(TAG, "Service is available");
-          mFusedLocationClient.requestLocationUpdates(locationRequest, mCallback, Looper.myLooper());
+          mFusedLocationClient.requestLocationUpdates(locationRequest, callback, Looper.getMainLooper());
         })
         .addOnFailureListener(e -> {
+          if (mCallback != callback || !app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsOnlineFeatures())
+            return;
           try
           {
             int statusCode = ((ApiException) e).getStatusCode();
@@ -116,14 +125,17 @@ class GoogleFusedLocationProvider extends BaseLocationProvider
               if (LocationUtils.areLocationServicesTurnedOn(mContext))
               {
                 Logger.d(TAG, "Don't show 'location resolution' dialog because location services are already on");
-                mFusedLocationClient.requestLocationUpdates(locationRequest, mCallback, Looper.myLooper());
+                mFusedLocationClient.requestLocationUpdates(locationRequest, callback, Looper.getMainLooper());
                 return;
               }
               Logger.d(TAG, "Requesting 'location resolution' dialog");
               final ResolvableApiException resolvable = (ResolvableApiException) e;
               final PendingIntent pendingIntent = resolvable.getResolution();
               // Call this callback in the next event loop to allow LocationHelper::start() to finish.
-              runLater(() -> mListener.onLocationResolutionRequired(pendingIntent));
+              runLater(() -> {
+                if (mCallback == callback && app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsOnlineFeatures())
+                  mListener.onLocationResolutionRequired(pendingIntent);
+              });
               return;
             }
           }
@@ -137,7 +149,10 @@ class GoogleFusedLocationProvider extends BaseLocationProvider
           // settings so we won't show the dialog.
           Logger.e(TAG, "Service is not available: " + e);
           // Call this callback in the next event loop to allow LocationHelper::start() to finish.
-          runLater(mListener::onFusedLocationUnsupported);
+          runLater(() -> {
+            if (mCallback == callback && app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsOnlineFeatures())
+              mListener.onFusedLocationUnsupported();
+          });
         });
   }
 
@@ -145,6 +160,9 @@ class GoogleFusedLocationProvider extends BaseLocationProvider
   protected void stop()
   {
     Logger.d(TAG);
-    mFusedLocationClient.removeLocationUpdates(mCallback);
+    final GoogleLocationCallback callback = mCallback;
+    mCallback = null;
+    if (callback != null)
+      mFusedLocationClient.removeLocationUpdates(callback);
   }
 }

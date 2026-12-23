@@ -501,6 +501,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
     mAcceptedFixes = 0;
     resetProviderDecision();
     mLocationProvider.start(newInterval);
+    mHandler.removeCallbacks(mLocationTimeoutRunnable);
+    mHandler.postDelayed(mLocationTimeoutRunnable, LOCATION_UPDATE_TIMEOUT_MS);
   }
 
   /** Apply a new request interval without enabling a previously disabled receiver. */
