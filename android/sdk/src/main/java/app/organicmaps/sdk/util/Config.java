@@ -37,6 +37,9 @@ public final class Config
   private static final String KEY_PREF_AGPS = "ExploreSenseAgpsEnabled";
   private static final String KEY_PREF_GLOVE = "ExploreSenseGloveMode";
   private static final String KEY_PREF_INTERFACE_SCALE = "ExploreSenseInterfaceScale";
+  private static final String KEY_PREF_VOLUME_ZOOM = "ExploreSenseVolumeZoom";
+  private static final String KEY_PREF_VOLUME_ZOOM_STEP = "ExploreSenseVolumeZoomStep";
+  private static final String KEY_PREF_MAP_CROSSHAIR = "ExploreSenseMapCrosshair";
   private static final String KEY_PREF_DOWNLOADED_AREAS = "ExploreSenseDownloadedAreas";
 
   private static final String KEY_MISC_DISCLAIMER_ACCEPTED = "IsDisclaimerApproved";
@@ -318,15 +321,22 @@ public final class Config
     public static String getUiThemeSettings()
     {
       final String res = getString(KEY_UI_THEME_SETTINGS, DEFAULT);
-      if (isValid(res) || isAuto(res) || isNavAuto(res))
+      if (isValid(res))
         return res;
 
+      if (isAuto(res) || isNavAuto(res))
+      {
+        // Preserve the last applied appearance when migrating old automatic preferences.
+        final String manual = getCurrent();
+        setString(KEY_UI_THEME_SETTINGS, manual);
+        return manual;
+      }
       return DEFAULT;
     }
 
     public static boolean setUiThemeSettings(String theme)
     {
-      if (getUiThemeSettings().equals(theme))
+      if (!isValid(theme) || getUiThemeSettings().equals(theme))
         return false;
 
       setString(KEY_UI_THEME_SETTINGS, theme);
@@ -389,6 +399,37 @@ public final class Config
   public static void setDownloadedAreasEnabled(boolean enabled)
   {
     setBool(KEY_PREF_DOWNLOADED_AREAS, enabled);
+  }
+
+  public static boolean isVolumeZoomEnabled()
+  {
+    return getBool(KEY_PREF_VOLUME_ZOOM, true);
+  }
+
+  public static void setVolumeZoomEnabled(boolean enabled)
+  {
+    setBool(KEY_PREF_VOLUME_ZOOM, enabled);
+  }
+
+  public static int getVolumeZoomStep()
+  {
+    int percent = getInt(KEY_PREF_VOLUME_ZOOM_STEP, 150);
+    return Math.max(110, Math.min(300, percent));
+  }
+
+  public static void setVolumeZoomStep(int percent)
+  {
+    setInt(KEY_PREF_VOLUME_ZOOM_STEP, Math.max(110, Math.min(300, percent)));
+  }
+
+  public static boolean isMapCrosshairEnabled()
+  {
+    return getBool(KEY_PREF_MAP_CROSSHAIR, true);
+  }
+
+  public static void setMapCrosshairEnabled(boolean enabled)
+  {
+    setBool(KEY_PREF_MAP_CROSSHAIR, enabled);
   }
 
   public static int getInterfaceScale()

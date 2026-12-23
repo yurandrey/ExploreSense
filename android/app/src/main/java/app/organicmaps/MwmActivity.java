@@ -612,8 +612,22 @@ public class MwmActivity extends BaseMwmFragmentActivity
     }
   }
 
+  private boolean mQrCenterSelection;
+
+  private void refreshCrosshair()
+  {
+    View crosshair = findViewById(R.id.es_map_crosshair);
+    if (crosshair == null)
+      return;
+    boolean selecting = ChoosePositionMode.get() != ChoosePositionMode.None || mQrCenterSelection;
+    boolean ruler = RoutingController.get().isPlanning() &&
+                    RoutingController.get().getLastRouterType() == Router.Ruler;
+    crosshair.setVisibility(Config.isMapCrosshairEnabled() || selecting || ruler ? View.VISIBLE : View.GONE);
+  }
+
   private void refreshLightStatusBar()
   {
+    refreshCrosshair();
     UiUtils.setLightStatusBar(this, !(ThemeUtils.isNightTheme() || RoutingController.get().isPlanning()
                                       || ChoosePositionMode.get() != ChoosePositionMode.None));
   }
@@ -1706,6 +1720,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void updateBuildProgress(int progress, Router router)
   {
+    refreshCrosshair();
     if (mIsTabletLayout)
     {
       RoutingPlanFragment fragment = (RoutingPlanFragment) getFragment(RoutingPlanFragment.class);
@@ -2438,17 +2453,18 @@ public class MwmActivity extends BaseMwmFragmentActivity
   public boolean dispatchKeyEvent(KeyEvent event)
   {
     int code = event.getKeyCode();
-    if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) &&
+    if (Config.isVolumeZoomEnabled() &&
+        (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) &&
         mMapController != null && mMapController.isRenderingActive() &&
         hasWindowFocus() && !(getCurrentFocus() instanceof EditText) &&
         (event.getAction() == KeyEvent.ACTION_DOWN || event.getAction() == KeyEvent.ACTION_UP))
     {
       if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled())
       {
-        if (code == KeyEvent.KEYCODE_VOLUME_UP)
-          Map.zoomIn();
-        else
-          Map.zoomOut();
+        double factor = Config.getVolumeZoomStep() / 100.0;
+        View map = mMapController.getView();
+        Map.onScale(code == KeyEvent.KEYCODE_VOLUME_UP ? factor : 1.0 / factor,
+                    map.getWidth() / 2.0, map.getHeight() / 2.0, true);
       }
       return true;
     }
@@ -2715,6 +2731,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   private void showQrMenu()
   {
+    mQrCenterSelection = true;
+    refreshCrosshair();
     new PaletteAlertDialogBuilder(this)
         .setTitle(R.string.es_qr_menu)
         .setItems(new CharSequence[] {getString(R.string.es_qr_scan),
@@ -2732,6 +2750,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
           }
         })
         .setNegativeButton(android.R.string.cancel, null)
+        .setOnDismissListener(dialog -> {
+          mQrCenterSelection = false;
+          refreshCrosshair();
+        })
         .show();
   }
 

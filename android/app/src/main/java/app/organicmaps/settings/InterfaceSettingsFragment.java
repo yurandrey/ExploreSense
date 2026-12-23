@@ -44,6 +44,7 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
 
     initMapStylePrefsCallbacks();
     initZoomPrefsCallbacks();
+    initVolumeZoomAndCrosshair();
     initInterfaceScale();
     initDataPanel();
     initLeftButtonPrefs();
@@ -102,16 +103,11 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
   private void initMapStylePrefsCallbacks()
   {
     final ListPreference pref = getPreference(getString(R.string.pref_map_style));
-    CharSequence[] entries = java.util.Arrays.copyOf(pref.getEntries(), 7);
-    entries[0] = getString(R.string.es_theme_light);
-    entries[1] = getString(R.string.es_theme_dark);
-    entries[4] = getString(R.string.es_theme_red_night);
-    entries[5] = getString(R.string.es_theme_high_contrast);
-    entries[6] = getString(R.string.es_theme_high_contrast_dark);
-    pref.setEntries(entries);
-    pref.setEntryValues(new CharSequence[] {Config.UiTheme.DEFAULT, Config.UiTheme.NIGHT, Config.UiTheme.AUTO,
-                                            Config.UiTheme.NAV_AUTO, Config.UiTheme.RED_NIGHT,
-                                            Config.UiTheme.HIGH_CONTRAST, Config.UiTheme.HIGH_CONTRAST_DARK});
+    pref.setEntries(new CharSequence[] {getString(R.string.es_theme_light), getString(R.string.es_theme_dark),
+        getString(R.string.es_theme_red_night), getString(R.string.es_theme_high_contrast),
+        getString(R.string.es_theme_high_contrast_dark)});
+    pref.setEntryValues(new CharSequence[] {Config.UiTheme.DEFAULT, Config.UiTheme.NIGHT, Config.UiTheme.RED_NIGHT,
+        Config.UiTheme.HIGH_CONTRAST, Config.UiTheme.HIGH_CONTRAST_DARK});
     pref.setValue(Config.UiTheme.getUiThemeSettings());
     pref.setSummary(pref.getEntry());
     pref.setOnPreferenceChangeListener((preference, newValue) -> {
@@ -149,6 +145,38 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
     fields.setValues(MapDataPanel.fields(requireContext()));
     fields.setOnPreferenceChangeListener((preference, value) -> {
       MapDataPanel.setFields(requireContext(), (java.util.Set<String>) value);
+      return true;
+    });
+  }
+
+  private void initVolumeZoomAndCrosshair()
+  {
+    final TwoStatePreference enabled = getPreference("exploresense_volume_zoom");
+    final ListPreference step = getPreference("exploresense_volume_zoom_step");
+    enabled.setChecked(Config.isVolumeZoomEnabled());
+    String[] values = {"110", "125", "150", "175", "200", "250", "300"};
+    String[] labels = {"×1.10", "×1.25", "×1.50", "×1.75", "×2.00", "×2.50", "×3.00"};
+    step.setEntries(labels);
+    step.setEntryValues(values);
+    step.setValue(Integer.toString(Config.getVolumeZoomStep()));
+    step.setSummary(step.getEntry());
+    step.setEnabled(enabled.isChecked());
+    enabled.setOnPreferenceChangeListener((preference, value) -> {
+      Config.setVolumeZoomEnabled((Boolean) value);
+      step.setEnabled((Boolean) value);
+      return true;
+    });
+    step.setOnPreferenceChangeListener((preference, value) -> {
+      Config.setVolumeZoomStep(Integer.parseInt(value.toString()));
+      int index = step.findIndexOfValue(value.toString());
+      if (index >= 0)
+        step.setSummary(step.getEntries()[index]);
+      return true;
+    });
+    final TwoStatePreference crosshair = getPreference("exploresense_map_crosshair");
+    crosshair.setChecked(Config.isMapCrosshairEnabled());
+    crosshair.setOnPreferenceChangeListener((preference, value) -> {
+      Config.setMapCrosshairEnabled((Boolean) value);
       return true;
     });
   }

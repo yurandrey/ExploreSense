@@ -1170,4 +1170,9 @@
     <string name="es_gnss_diagnostics">GNSS diagnostics</string>
     <string name="es_gnss_refresh">Refresh</string>
     <string name="es_gnss_diagnostics_details">Location services: %1$s\nPrecise permission: %2$s\nSubscription active: %3$s\nReceiver: %4$s\nLast fix source: %5$s\nLast fix age: %6$s\nSatellites visible: %7$s\nSatellites used: %8$s\nBattery saver: %9$s</string>
+    <string name="es_volume_zoom">Zoom with volume buttons</string>
+    <string name="es_volume_zoom_summary">Use volume buttons to zoom the map instead of changing audio volume.</string>
+    <string name="es_volume_zoom_step">Zoom factor per press</string>
+    <string name="es_map_crosshair_title">Map center crosshair</string>
+    <string name="es_map_crosshair_summary">Show the crosshair on the map. Point selection and ruler mode always show it.</string>
 </resources>

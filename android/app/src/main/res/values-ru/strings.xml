@@ -1083,4 +1083,9 @@
     <string name="es_gnss_diagnostics">Диагностика GNSS</string>
     <string name="es_gnss_refresh">Обновить</string>
     <string name="es_gnss_diagnostics_details">Геолокация включена: %1$s\nТочное местоположение разрешено: %2$s\nПодписка активна: %3$s\nПриёмник: %4$s\nИсточник последней точки: %5$s\nВозраст последней точки: %6$s\nСпутников видно: %7$s\nСпутников используется: %8$s\nЭнергосбережение: %9$s</string>
+    <string name="es_volume_zoom">Масштабирование клавишами громкости</string>
+    <string name="es_volume_zoom_summary">Клавиши громкости изменяют масштаб карты вместо громкости звука.</string>
+    <string name="es_volume_zoom_step">Коэффициент масштаба за нажатие</string>
+    <string name="es_map_crosshair_title">Перекрестие в центре карты</string>
+    <string name="es_map_crosshair_summary">Показывать перекрестие на карте. При выборе точки и работе с линейкой оно отображается всегда.</string>
 </resources>

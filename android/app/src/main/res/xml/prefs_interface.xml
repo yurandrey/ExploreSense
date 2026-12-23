@@ -3,7 +3,7 @@
   xmlns:app="http://schemas.android.com/apk/res-auto">
 
   <ListPreference
-    android:entries="@array/map_style"
+    android:persistent="false"
     android:key="@string/pref_map_style"
     android:title="@string/es_color_appearance"
     app:icon="@drawable/ic_dark_mode"
@@ -12,6 +12,25 @@
     android:key="@string/pref_show_zoom_buttons"
     android:summary="@string/pref_zoom_summary"
     android:title="@string/pref_zoom_title"
+    android:widgetLayout="@layout/preference_switch"
+    app:singleLineTitle="false" />
+  <SwitchPreferenceCompat
+    android:key="exploresense_volume_zoom"
+    android:persistent="false"
+    android:title="@string/es_volume_zoom"
+    android:summary="@string/es_volume_zoom_summary"
+    android:widgetLayout="@layout/preference_switch"
+    app:singleLineTitle="false" />
+  <ListPreference
+    android:key="exploresense_volume_zoom_step"
+    android:persistent="false"
+    android:title="@string/es_volume_zoom_step"
+    app:singleLineTitle="false" />
+  <SwitchPreferenceCompat
+    android:key="exploresense_map_crosshair"
+    android:persistent="false"
+    android:title="@string/es_map_crosshair_title"
+    android:summary="@string/es_map_crosshair_summary"
     android:widgetLayout="@layout/preference_switch"
     app:singleLineTitle="false" />
   <ListPreference

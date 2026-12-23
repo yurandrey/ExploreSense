@@ -3,7 +3,6 @@ package app.organicmaps.util;
 import android.app.Activity;
 import android.app.UiModeManager;
 import android.content.Context;
-import android.location.Location;
 import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -13,38 +12,10 @@ import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.MapAppearance;
 import app.organicmaps.sdk.routing.RoutingController;
 import app.organicmaps.sdk.util.Config;
-import app.organicmaps.sdk.util.concurrency.UiThread;
-import java.util.Calendar;
 
 public enum ThemeSwitcher
 {
   INSTANCE;
-
-  private static final long CHECK_INTERVAL_MS = 30 * 60 * 1000;
-
-  private final Runnable mAutoThemeChecker = new Runnable() {
-    @Override
-    public void run()
-    {
-      boolean navAuto = RoutingController.get().isNavigating() && ThemeUtils.isNavAutoTheme();
-      // Cancel old checker
-      UiThread.cancelDelayedTasks(mAutoThemeChecker);
-
-      String theme;
-      if (navAuto || ThemeUtils.isAutoTheme())
-      {
-        UiThread.runLater(mAutoThemeChecker, CHECK_INTERVAL_MS);
-        theme = calcAutoTheme();
-      }
-      else
-      {
-        // Happens when exiting the Navigation mode. Should restore the light.
-        theme = Config.UiTheme.DEFAULT;
-      }
-
-      setTheme(theme);
-    }
-  };
 
   @SuppressWarnings("NotNullFieldNotInitialized")
   @NonNull
@@ -65,15 +36,7 @@ public enum ThemeSwitcher
   @androidx.annotation.UiThread
   public void restart(boolean isRendererActive)
   {
-    String theme = Config.UiTheme.getUiThemeSettings();
-    if (ThemeUtils.isAutoTheme() || ThemeUtils.isNavAutoTheme())
-    {
-      mAutoThemeChecker.run();
-      return;
-    }
-
-    UiThread.cancelDelayedTasks(mAutoThemeChecker);
-    setTheme(theme);
+    setTheme(Config.UiTheme.getUiThemeSettings());
   }
 
   private void setTheme(@NonNull String theme)
@@ -141,29 +104,4 @@ public enum ThemeSwitcher
     MapAppearance.set(mapAppearance);
   }
 
-  /**
-   * Determine light/dark theme based on time and location,
-   * or fall back to time-based (06:00-18:00) when there's no location fix
-   *
-   * @return theme_light/dark string
-   */
-  @NonNull
-  private String calcAutoTheme()
-  {
-    final Location last = MwmApplication.from(mContext).getLocationHelper().getSavedLocation();
-    boolean day;
-
-    if (last != null)
-    {
-      long currentTime = System.currentTimeMillis() / 1000;
-      day = Framework.nativeIsDayTime(currentTime, last.getLatitude(), last.getLongitude());
-    }
-    else
-    {
-      int currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-      day = (currentHour < 18 && currentHour >= 6);
-    }
-
-    return (day ? Config.UiTheme.DEFAULT : Config.UiTheme.NIGHT);
-  }
 }
