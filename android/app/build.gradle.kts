@@ -398,6 +398,7 @@ dependencies {
     val composeBom = platform(libs.androidx.compose.bom)
 
     implementation(project(":sdk"))
+    implementation(libs.zxing.core) // Offline QR encoding/decoding only.
     coreLibraryDesugaring(libs.android.tools.desugar)
 
     // Google Play Location Services

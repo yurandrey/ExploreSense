@@ -51,7 +51,8 @@ public final class SpeedometerDialog extends DialogFragment
     int padding = dp(20);
     content.setPadding(padding, padding, padding, padding);
 
-    mSpeed = new TextView(requireContext());
+    mSpeed = new androidx.appcompat.widget.AppCompatTextView(requireContext());
+    mSpeed.setTextSize(64);
     mSpeed.setGravity(Gravity.CENTER);
     mSpeed.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
     mSpeed.setSingleLine(true);
@@ -110,6 +111,10 @@ public final class SpeedometerDialog extends DialogFragment
   public void onStart()
   {
     super.onStart();
+    Dialog dialog = getDialog();
+    if (dialog != null && dialog.getWindow() != null)
+      app.organicmaps.util.Utils.keepScreenOn(app.organicmaps.sdk.util.Config.isKeepScreenOnEnabled(),
+          dialog.getWindow());
     refresh();
   }
 

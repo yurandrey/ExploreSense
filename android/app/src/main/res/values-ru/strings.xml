@@ -1046,4 +1046,9 @@
     <string name="es_speedometer_unavailable">Скорость недоступна</string>
     <string name="es_speedometer_fix_age">Возраст данных: %1$d с</string>
     <string name="es_speedometer_accuracy">Погрешность скорости: ± %1$.1f %2$s</string>
+    <string name="es_qr_point_title">QR-код точки</string>
+    <string name="es_qr_point_summary">Содержит только координаты WGS84 в формате geo URI. Ничего не отправляется.</string>
+    <string name="es_qr_copy">Копировать geo URI</string>
+    <string name="es_qr_error">Не удалось создать QR-код</string>
+    <string name="es_qr_my_location">QR-код моего местоположения</string>
 </resources>

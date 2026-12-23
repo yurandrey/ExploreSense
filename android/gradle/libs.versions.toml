@@ -37,6 +37,7 @@ androidxLifecycleProcess = "2.9.4" # 2.10 requires minSDK 23
 androidxComposeBom = "2025.11.01"
 
 [libraries]
+zxing-core = { module = "com.google.zxing:core", version = "3.5.3" }
 google-guava = { module = "com.google.guava:guava", version.ref = "googleGuava" }
 android-tools = { module = "com.android.tools.build:gradle", version.ref = "androidGradlePlugin" }
 huawei-publish = { module = "ru.cian:huawei-publish-gradle-plugin", version.ref = "huaweiPublish" }

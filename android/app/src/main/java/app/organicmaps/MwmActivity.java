@@ -77,6 +77,7 @@ import app.organicmaps.maplayer.MapButtonsController;
 import app.organicmaps.maplayer.MapButtonsViewModel;
 import app.organicmaps.maplayer.MapDataPanel;
 import app.organicmaps.maplayer.SpeedometerDialog;
+import app.organicmaps.maplayer.PointQrDialog;
 import app.organicmaps.maplayer.ToggleMapLayerFragment;
 import app.organicmaps.routing.DirectionsPreviewBottomSheet;
 import app.organicmaps.routing.ManageRouteBottomSheet;
@@ -2625,6 +2626,20 @@ public class MwmActivity extends BaseMwmFragmentActivity
     mAlertDialog.show();
   }
 
+  private void showMyLocationQr()
+  {
+    final LocationHelper helper = MwmApplication.from(this).getLocationHelper();
+    final Location fix = helper.isActive() ? helper.getSavedLocation() : null;
+    long age = fix == null ? Long.MAX_VALUE :
+        android.os.SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos();
+    if (fix == null || age < 0 || age > 30_000_000_000L)
+    {
+      Toast.makeText(this, R.string.unknown_current_position, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    PointQrDialog.show(getSupportFragmentManager(), fix.getLatitude(), fix.getLongitude());
+  }
+
   public void onShareLocationOptionSelected()
   {
     closeFloatingPanels();
@@ -2669,6 +2684,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
         items.add(new MenuBottomSheetItem(R.string.es_glove_lock, R.drawable.ic_mobile_lock_portrait,
                                           this::lockMapTouches));
 
+      items.add(new MenuBottomSheetItem(R.string.es_qr_my_location, R.drawable.ic_coordinates,
+                                        this::showMyLocationQr));
       items.add(new MenuBottomSheetItem(R.string.share_my_location, R.drawable.ic_share,
                                         this::onShareLocationOptionSelected));
 

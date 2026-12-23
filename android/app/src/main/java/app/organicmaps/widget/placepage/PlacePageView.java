@@ -47,6 +47,7 @@ import app.organicmaps.bookmarks.BookmarksSharingHelper;
 import app.organicmaps.bookmarks.ChooseBookmarkCategoryFragment;
 import app.organicmaps.downloader.DownloaderStatusIcon;
 import app.organicmaps.downloader.MapManagerHelper;
+import app.organicmaps.maplayer.PointQrDialog;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.bookmarks.data.Bookmark;
 import app.organicmaps.sdk.bookmarks.data.BookmarkCategory;
@@ -992,7 +993,15 @@ public class PlacePageView extends Fragment
           .setCheckable(true).setChecked(format == mCoordsFormat).setEnabled(value != null);
     }
     popup.getMenu().setGroupCheckable(1, true, true);
+    final int qrMenuId = 100;
+    popup.getMenu().add(2, qrMenuId, 0, R.string.es_qr_point_title);
     popup.setOnMenuItemClickListener(item -> {
+      if (item.getItemId() == qrMenuId)
+      {
+        if (mMapObject != null)
+          PointQrDialog.show(getParentFragmentManager(), mMapObject.getLat(), mMapObject.getLon());
+        return true;
+      }
       mCoordsFormat = CoordinatesFormat.displayFromId(item.getItemId());
       MwmApplication.prefs(requireContext()).edit().putInt(PREF_COORDINATES_FORMAT, mCoordsFormat.getId()).apply();
       refreshLatLon();
