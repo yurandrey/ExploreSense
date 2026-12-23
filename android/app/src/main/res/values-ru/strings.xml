@@ -1022,4 +1022,19 @@
     <string name="es_glove_position_hint">Моё местоположение; удерживайте для блокировки касаний</string>
     <string name="es_keep_screen_on_title">Не выключать экран</string>
     <string name="es_keep_screen_on_summary">Не допускать автоматического выключения экрана, пока ExploreSense открыт, в том числе при навигации. Кнопка питания работает как обычно.</string>
+    <string name="es_panel_title">Панель данных карты</string>
+    <string name="es_panel_summary">Отображать выбранные данные местоположения на карте без дополнительной записи и сетевых запросов.</string>
+    <string name="es_panel_fields">Поля панели</string>
+    <string name="es_panel_show">Показать панель данных</string>
+    <string name="es_panel_hide">Скрыть панель данных</string>
+    <string name="es_panel_coordinates">Координаты</string>
+    <string name="es_panel_accuracy">Точность</string>
+    <string name="es_panel_altitude">Высота над эллипсоидом</string>
+    <string name="es_panel_speed">Скорость</string>
+    <string name="es_panel_course">Путевой угол</string>
+    <string name="es_panel_age">Возраст координат</string>
+    <string name="es_panel_last_fix">Последняя точка: %1$s</string>
+    <string name="es_panel_metres">м</string>
+    <string name="es_panel_feet">фут</string>
+    <string name="es_panel_seconds">%1$d с</string>
 </resources>

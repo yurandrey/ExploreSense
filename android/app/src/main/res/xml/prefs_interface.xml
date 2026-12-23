@@ -21,6 +21,17 @@
     android:summary="@string/es_glove_summary"
     android:widgetLayout="@layout/preference_switch"
     app:singleLineTitle="false" />
+  <SwitchPreferenceCompat
+    android:key="exploresense_map_data_panel"
+    android:persistent="false"
+    android:title="@string/es_panel_title"
+    android:summary="@string/es_panel_summary"
+    android:widgetLayout="@layout/preference_switch"
+    app:singleLineTitle="false" />
+  <MultiSelectListPreference
+    android:key="exploresense_map_data_fields"
+    android:title="@string/es_panel_fields"
+    app:singleLineTitle="false" />
   <ListPreference
     android:key="@string/pref_left_button"
     android:persistent="true"

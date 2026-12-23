@@ -75,6 +75,7 @@ import app.organicmaps.leftbutton.LeftToggleButton;
 import app.organicmaps.location.TrackRecordingService;
 import app.organicmaps.maplayer.MapButtonsController;
 import app.organicmaps.maplayer.MapButtonsViewModel;
+import app.organicmaps.maplayer.MapDataPanel;
 import app.organicmaps.maplayer.ToggleMapLayerFragment;
 import app.organicmaps.routing.DirectionsPreviewBottomSheet;
 import app.organicmaps.routing.ManageRouteBottomSheet;
@@ -2488,6 +2489,14 @@ public class MwmActivity extends BaseMwmFragmentActivity
     }
   }
 
+  private void toggleMapDataPanel()
+  {
+    MapDataPanel.setEnabled(this, !MapDataPanel.isEnabled(this));
+    Fragment fragment = getSupportFragmentManager().findFragmentById(R.id.map_buttons);
+    if (fragment instanceof MapButtonsController controller)
+      controller.refreshDataPanel();
+  }
+
   public void onAddPlaceOptionSelected()
   {
     closeFloatingPanels();
@@ -2639,6 +2648,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
       if (!BUTTON_RECORD_TRACK_CODE.equals(activeLeftButton))
         items.add(new MenuBottomSheetItem(R.string.start_track_recording, R.drawable.ic_track_recording_off, -1,
                                           this::onTrackRecordingOptionSelected));
+
+      items.add(new MenuBottomSheetItem(
+          MapDataPanel.isEnabled(this) ? R.string.es_panel_hide : R.string.es_panel_show,
+          R.drawable.ic_coordinates, this::toggleMapDataPanel));
 
       if (Config.isGloveModeEnabled())
         items.add(new MenuBottomSheetItem(R.string.es_glove_lock, R.drawable.ic_mobile_lock_portrait,

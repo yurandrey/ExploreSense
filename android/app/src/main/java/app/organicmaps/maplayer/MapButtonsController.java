@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.TextView;
+import android.widget.RelativeLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
@@ -98,6 +99,8 @@ public class MapButtonsController extends Fragment
       this::updateRoutePreviewControls;
 
   private LeftButton mLeftButton;
+  @Nullable
+  private MapDataPanel mDataPanel;
   private final Map<FloatingActionButton, Integer> mOriginalButtonSizes = new HashMap<>();
 
   @Nullable
@@ -181,6 +184,8 @@ public class MapButtonsController extends Fragment
       mButtonsMap.put(MapButtons.trackRecordingStatus, mTrackRecordingStatusButton);
     showButton(false, MapButtons.trackRecordingStatus);
     applyGloveControls();
+    mDataPanel = layoutMode != LayoutMode.navigation && layoutMode != LayoutMode.planning &&
+        mFrame instanceof RelativeLayout relative ? new MapDataPanel(relative) : null;
     return mFrame;
   }
 
@@ -486,6 +491,13 @@ public class MapButtonsController extends Fragment
     if (!buttonHidden)
       updateButtonsVisibility();
     mMapButtonsViewModel.setBottomButtonsHeight(getBottomButtonsHeight());
+    refreshDataPanel();
+  }
+
+  public void refreshDataPanel()
+  {
+    if (mDataPanel != null)
+      mDataPanel.setActive(isResumed() && mFrame.getVisibility() == View.VISIBLE);
   }
 
   private boolean isInNavigationMode()
@@ -521,6 +533,7 @@ public class MapButtonsController extends Fragment
   public void onResume()
   {
     super.onResume();
+    refreshDataPanel();
     applyGloveControls();
     updateButtonsVisibility();
     mSearchWheel.onResume();
@@ -540,6 +553,8 @@ public class MapButtonsController extends Fragment
   @Override
   public void onPause()
   {
+    if (mDataPanel != null)
+      mDataPanel.setActive(false);
     ViewCompat.setOnApplyWindowInsetsListener(mFrame, null);
     super.onPause();
   }
@@ -554,6 +569,15 @@ public class MapButtonsController extends Fragment
     mMapButtonsViewModel.getMyPositionMode().removeObserver(mMyPositionModeObserver);
     mMapButtonsViewModel.getSearchOption().removeObserver(mSearchOptionObserver);
     mMapButtonsViewModel.getRoutePreviewControlsState().removeObserver(mRoutePreviewControlsObserver);
+  }
+
+  @Override
+  public void onDestroyView()
+  {
+    if (mDataPanel != null)
+      mDataPanel.setActive(false);
+    mDataPanel = null;
+    super.onDestroyView();
   }
 
   private void updateRoutePreviewControls(@Nullable MapButtonsViewModel.RoutePreviewControlsState state)

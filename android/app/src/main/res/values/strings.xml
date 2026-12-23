@@ -1109,4 +1109,19 @@
     <string name="es_glove_position_hint">My position; hold to lock touches</string>
     <string name="es_keep_screen_on_title">Keep screen on</string>
     <string name="es_keep_screen_on_summary">Prevent automatic screen timeout while ExploreSense is in the foreground, including navigation. The power button still locks the device.</string>
+    <string name="es_panel_title">Map data panel</string>
+    <string name="es_panel_summary">Display selected live location data on the map. No extra recording or network access.</string>
+    <string name="es_panel_fields">Panel fields</string>
+    <string name="es_panel_show">Show data panel</string>
+    <string name="es_panel_hide">Hide data panel</string>
+    <string name="es_panel_coordinates">Coordinates</string>
+    <string name="es_panel_accuracy">Accuracy</string>
+    <string name="es_panel_altitude">Ellipsoid altitude</string>
+    <string name="es_panel_speed">Speed</string>
+    <string name="es_panel_course">Course</string>
+    <string name="es_panel_age">Fix age</string>
+    <string name="es_panel_last_fix">Last fix: %1$s</string>
+    <string name="es_panel_metres">m</string>
+    <string name="es_panel_feet">ft</string>
+    <string name="es_panel_seconds">%1$d s</string>
 </resources>

@@ -14,11 +14,13 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
 import androidx.preference.ListPreference;
+import androidx.preference.MultiSelectListPreference;
 import androidx.preference.Preference;
 import androidx.preference.TwoStatePreference;
 import app.organicmaps.R;
 import app.organicmaps.leftbutton.LeftButton;
 import app.organicmaps.leftbutton.LeftButtonsHolder;
+import app.organicmaps.maplayer.MapDataPanel;
 import app.organicmaps.sdk.util.Config;
 import app.organicmaps.util.ThemeSwitcher;
 import java.util.ArrayList;
@@ -43,6 +45,7 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
     initMapStylePrefsCallbacks();
     initZoomPrefsCallbacks();
     initGloveMode();
+    initDataPanel();
     initLeftButtonPrefs();
   }
 
@@ -113,6 +116,29 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
       pref.setSummary(summary);
       return true;
     });
+  }
+
+  private void initDataPanel()
+  {
+    final TwoStatePreference enabled = getPreference(MapDataPanel.ENABLED_KEY);
+    enabled.setChecked(MapDataPanel.isEnabled(requireContext()));
+    enabled.setOnPreferenceChangeListener((preference, value) -> {
+      MapDataPanel.setEnabled(requireContext(), (Boolean) value);
+      return true;
+    });
+
+    final MultiSelectListPreference fields = getPreference(MapDataPanel.FIELDS_KEY);
+    MapDataPanel.Field[] options = MapDataPanel.Field.values();
+    CharSequence[] names = new CharSequence[options.length];
+    CharSequence[] values = new CharSequence[options.length];
+    for (int i = 0; i < options.length; i++)
+    {
+      names[i] = getString(options[i].label);
+      values[i] = options[i].key;
+    }
+    fields.setEntries(names);
+    fields.setEntryValues(values);
+    fields.setValues(MapDataPanel.fields(requireContext()));
   }
 
   private void initGloveMode()

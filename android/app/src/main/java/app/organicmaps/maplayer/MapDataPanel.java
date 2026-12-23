@@ -1,0 +1,187 @@
+package app.organicmaps.maplayer;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.location.Location;
+import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.RelativeLayout;
+import android.widget.TextView;
+import androidx.annotation.NonNull;
+import androidx.preference.PreferenceManager;
+import app.organicmaps.MwmApplication;
+import app.organicmaps.R;
+import app.organicmaps.sdk.Framework;
+import app.organicmaps.sdk.Map;
+import app.organicmaps.sdk.location.LocationHelper;
+import app.organicmaps.sdk.settings.UnitLocale;
+import app.organicmaps.sdk.widget.placepage.CoordinatesFormat;
+import app.organicmaps.util.ThemeUtils;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+
+/** Optional local data overlay. Does not start location updates or record any data. */
+public final class MapDataPanel
+{
+  public static final String ENABLED_KEY = "exploresense_map_data_panel";
+  public static final String FIELDS_KEY = "exploresense_map_data_fields";
+
+  public enum Field
+  {
+    COORDINATES("coordinates", R.string.es_panel_coordinates),
+    ACCURACY("accuracy", R.string.es_panel_accuracy),
+    ALTITUDE("altitude", R.string.es_panel_altitude),
+    SPEED("speed", R.string.es_panel_speed),
+    COURSE("course", R.string.es_panel_course),
+    AGE("age", R.string.es_panel_age);
+
+    public final String key;
+    public final int label;
+    Field(String key, int label)
+    {
+      this.key = key;
+      this.label = label;
+    }
+  }
+
+  private final TextView mView;
+  private final Context mContext;
+  private final LocationHelper mLocation;
+  private final Runnable mRefresh = this::refresh;
+  private boolean mRunning;
+
+  public static Set<String> defaultFields()
+  {
+    return new HashSet<>(Arrays.asList("coordinates", "accuracy", "altitude", "speed", "age"));
+  }
+
+  public static boolean isEnabled(Context context)
+  {
+    return PreferenceManager.getDefaultSharedPreferences(context).getBoolean(ENABLED_KEY, false);
+  }
+
+  public static void setEnabled(Context context, boolean enabled)
+  {
+    PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(ENABLED_KEY, enabled).apply();
+  }
+
+  public static Set<String> fields(Context context)
+  {
+    Set<String> stored = PreferenceManager.getDefaultSharedPreferences(context).getStringSet(FIELDS_KEY, defaultFields());
+    return stored == null ? defaultFields() : new HashSet<>(stored);
+  }
+
+  public MapDataPanel(@NonNull RelativeLayout parent)
+  {
+    mContext = parent.getContext();
+    mLocation = MwmApplication.from(mContext).getLocationHelper();
+    mView = new TextView(mContext);
+    mView.setTextSize(12);
+    mView.setTypeface(Typeface.MONOSPACE);
+    mView.setGravity(Gravity.CENTER);
+    mView.setPadding(dp(8), dp(6), dp(8), dp(6));
+    mView.setTextColor(ThemeUtils.getColor(mContext, R.attr.iconTint));
+    GradientDrawable background = new GradientDrawable();
+    background.setColor(ThemeUtils.getColor(mContext, R.attr.menuBackground));
+    background.setCornerRadius(dp(10));
+    mView.setBackground(background);
+    mView.setElevation(dp(2));
+    mView.setVisibility(View.GONE);
+    mView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+    mView.setMaxWidth(dp(Math.max(100, Math.min(360,
+        mContext.getResources().getConfiguration().screenWidthDp - 160))));
+    RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
+        RelativeLayout.LayoutParams.WRAP_CONTENT, RelativeLayout.LayoutParams.WRAP_CONTENT);
+    params.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+    params.addRule(RelativeLayout.CENTER_HORIZONTAL);
+    params.topMargin = dp(8);
+    params.leftMargin = dp(80);
+    params.rightMargin = dp(80);
+    parent.addView(mView, params);
+  }
+
+  private int dp(int value)
+  {
+    return Math.round(value * mContext.getResources().getDisplayMetrics().density);
+  }
+
+  public void setActive(boolean active)
+  {
+    mView.removeCallbacks(mRefresh);
+    mRunning = active && isEnabled(mContext) && !fields(mContext).isEmpty();
+    mView.setVisibility(mRunning ? View.VISIBLE : View.GONE);
+    if (mRunning)
+      refresh();
+  }
+
+  private void refresh()
+  {
+    if (!mRunning)
+      return;
+    if (!isEnabled(mContext))
+    {
+      setActive(false);
+      return;
+    }
+
+    Set<String> fields = fields(mContext);
+    if (fields.isEmpty())
+    {
+      setActive(false);
+      return;
+    }
+
+    Location fix = mLocation.isActive() ? mLocation.getSavedLocation() : null;
+    long age = fix == null ? -1 : Math.max(0,
+        (SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos()) / 1000000000L);
+    boolean fresh = fix != null && age <= 30;
+    ArrayList<String> lines = new ArrayList<>();
+    if (fields.contains(Field.COORDINATES.key))
+    {
+      String coordinates = null;
+      if (fix != null && Map.isEngineCreated())
+      {
+        SharedPreferences prefs = MwmApplication.prefs(mContext);
+        CoordinatesFormat format = CoordinatesFormat.displayFromId(
+            prefs.getInt(CoordinatesFormat.PREFERENCE_KEY, CoordinatesFormat.LatLonDecimal.getId()));
+        coordinates = format.labeled(fix.getLatitude(), fix.getLongitude(), "");
+        if (coordinates != null && !fresh)
+          coordinates = mContext.getString(R.string.es_panel_last_fix, coordinates);
+      }
+      lines.add(coordinates == null ? label(Field.COORDINATES, null) : coordinates);
+    }
+    boolean metric = UnitLocale.getUnits() != UnitLocale.UNITS_FOOT;
+    ArrayList<String> measurements = new ArrayList<>();
+    if (fields.contains(Field.ACCURACY.key))
+      measurements.add(label(Field.ACCURACY, fresh && fix.hasAccuracy() ?
+          String.format(Locale.getDefault(), "± %.0f %s", fix.getAccuracy() * (metric ? 1 : 3.280839895),
+              mContext.getString(metric ? R.string.es_panel_metres : R.string.es_panel_feet)) : null));
+    if (fields.contains(Field.ALTITUDE.key))
+      measurements.add(label(Field.ALTITUDE, fresh && fix.hasAltitude() ?
+          Framework.nativeFormatAltitude(fix.getAltitude()) : null));
+    if (fields.contains(Field.SPEED.key))
+      measurements.add(label(Field.SPEED, fresh && fix.hasSpeed() ?
+          Framework.nativeFormatSpeed(fix.getSpeed()) : null));
+    if (fields.contains(Field.COURSE.key))
+      measurements.add(label(Field.COURSE, fresh && fix.hasBearing() ?
+          String.format(Locale.ROOT, "%03d°", Math.round(fix.getBearing()) % 360) : null));
+    if (fields.contains(Field.AGE.key))
+      measurements.add(label(Field.AGE, age >= 0 ? mContext.getString(R.string.es_panel_seconds, age) : null));
+    for (int i = 0; i < measurements.size(); i += 2)
+      lines.add(i + 1 < measurements.size() ? measurements.get(i) + "   " + measurements.get(i + 1) :
+          measurements.get(i));
+    mView.setText(android.text.TextUtils.join("\n", lines));
+    mView.postDelayed(mRefresh, 1000);
+  }
+
+  private String label(Field field, String value)
+  {
+    return mContext.getString(field.label) + ": " + (value == null ? "—" : value);
+  }
+}
