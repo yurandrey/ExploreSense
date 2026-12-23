@@ -45,6 +45,7 @@ public:
   ~RuleDrawer();
 
   void operator()(FeatureType & f);
+  void DrawDownloadedCoverage(std::vector<m2::PointD> triangles);
 
 #ifdef DRAW_TILE_NET
   void DrawTileNet();

@@ -1,6 +1,8 @@
 #include "drape_frontend/rule_drawer.hpp"
 
 #include "drape_frontend/apply_feature_functors.hpp"
+#include "drape_frontend/area_shape.hpp"
+#include "indexer/map_style_reader.hpp"
 #include "drape_frontend/engine_context.hpp"
 #include "drape_frontend/metaline_manager.hpp"
 #include "drape_frontend/stylist.hpp"
@@ -413,6 +415,23 @@ void RuleDrawer::ProcessPointStyle(FeatureType & f, Stylist const & s, TInsertSh
   ApplyPointFeature apply(m_context->GetTileKey(), insertShape, f, s.GetCaptionDescription());
   apply.ProcessPointRules(s.m_symbolRule, s.m_captionRule, s.m_houseNumberRule, f.GetCenter(),
                           m_context->GetTextureManager());
+}
+
+void RuleDrawer::DrawDownloadedCoverage(std::vector<m2::PointD> triangles)
+{
+  if (triangles.empty() || CheckCancelled())
+    return;
+  AreaViewParams params;
+  params.m_tileCenter = m_globalRect.Center();
+  params.m_depthTestEnabled = false;
+  params.m_depth = dp::kMaxDepth - 1.0f;
+  bool const dark = MapStyleIsDark(GetStyleReader().GetCurrentStyle());
+  params.m_color = dark ? dp::Color(88, 240, 160, 40) : dp::Color(69, 164, 108, 38);
+  auto shape = make_unique_dp<AreaShape>(std::move(triangles), BuildingOutline{}, params);
+  shape->Prepare(m_context->GetTextureManager());
+  TMapShapes shapes;
+  shapes.push_back(std::move(shape));
+  m_context->Flush(std::move(shapes));
 }
 
 void RuleDrawer::operator()(FeatureType & f)

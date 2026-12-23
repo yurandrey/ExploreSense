@@ -141,6 +141,7 @@ public:
 
   // Loads all regions for country number |id| from |m_reader|.
   std::vector<m2::RegionD> LoadRegionsFromDisk(RegionId id) const;
+  std::shared_ptr<std::vector<m2::PointD> const> GetRegionTriangles(RegionId id) const;
 
 protected:
   CountryInfoReader(ModelReaderPtr polyR);
@@ -157,6 +158,7 @@ protected:
   FilesContainerR m_reader;
   mutable base::Cache<uint32_t, std::vector<m2::RegionD>> m_cache;
   mutable std::mutex m_cacheMutex;
+  mutable base::Cache<uint32_t, std::shared_ptr<std::vector<m2::PointD> const>> m_triangleCache{6};
 };
 
 // This class allows users to get info about very simply rectangular

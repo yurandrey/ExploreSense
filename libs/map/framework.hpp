@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include "map/api_mark_point.hpp"
 #include "map/bookmark_manager.hpp"
 #include "map/features_fetcher.hpp"
@@ -212,6 +214,7 @@ protected:
   TViewportChangedFn m_viewportChangedFn;
 
   drape_ptr<df::DrapeEngine> m_drapeEngine;
+  std::atomic<bool> m_downloadedAreasEnabled{true};
 
   StorageDownloadingPolicy m_storageDownloadingPolicy;
   storage::Storage m_storage;
@@ -372,6 +375,7 @@ public:
   bool IsCountryLoadedByName(std::string_view name) const;
 
   void InvalidateRect(m2::RectD const & rect);
+  void SetDownloadedAreasEnabled(bool enabled);
 
   /// @return 0 if there is no country under point or country is not loaded.
   int64_t GetMwmVersion(m2::PointD const & pt) const;

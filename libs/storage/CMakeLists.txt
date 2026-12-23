@@ -74,6 +74,7 @@ target_link_libraries(${PROJECT_NAME}
     routing_common
   PRIVATE
     cppjansson
+    tess2
 )
 
 target_link_libraries(${PROJECT_NAME}

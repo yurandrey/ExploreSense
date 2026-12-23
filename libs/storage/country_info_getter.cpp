@@ -18,6 +18,7 @@
 #include "base/string_utils.hpp"
 
 #include "defines.hpp"
+#include "3party/libtess2/Include/tesselator.h"
 
 #include <functional>
 #include <limits>
@@ -210,6 +211,62 @@ std::vector<m2::RegionD> CountryInfoReader::LoadRegionsFromDisk(RegionId id) con
   return result;
 }
 
+std::shared_ptr<std::vector<m2::PointD> const> CountryInfoReader::GetRegionTriangles(RegionId id) const
+{
+  std::lock_guard lock(m_cacheMutex);
+  bool found = false;
+  auto & cached = m_triangleCache.Find(static_cast<uint32_t>(id), found);
+  if (found && cached)
+    return cached;
+
+  auto triangles = std::make_shared<std::vector<m2::PointD>>();
+  // CoMaps packs contain outer paths. Tessellate locally and cache geometry.
+  for (auto const & region : LoadRegionsFromDisk(id))
+  {
+    if (!region.IsValid())
+      continue;
+    std::unique_ptr<TESStesselator, decltype(&tessDeleteTess)> tess(tessNewTess(nullptr), tessDeleteTess);
+    if (!tess)
+      continue;
+    std::vector<TESSreal> coords;
+    auto const center = region.GetRect().Center();
+    for (auto const & pt : region.Data())
+    {
+      coords.push_back(static_cast<TESSreal>(pt.x - center.x));
+      coords.push_back(static_cast<TESSreal>(pt.y - center.y));
+    }
+    tessAddContour(tess.get(), 2, coords.data(), 2 * sizeof(TESSreal), static_cast<int>(coords.size() / 2));
+    if (!tessTesselate(tess.get(), TESS_WINDING_ODD, TESS_POLYGONS, 3, 2, nullptr))
+      continue;
+    auto const * vertices = tessGetVertices(tess.get());
+    auto const * indices = tessGetElements(tess.get());
+    for (int i = 0; i < tessGetElementCount(tess.get()); ++i)
+    {
+      auto const * t = indices + i * 3;
+      if (t[0] == TESS_UNDEF || t[1] == TESS_UNDEF || t[2] == TESS_UNDEF)
+        continue;
+      auto point = [vertices, &center](int index)
+      {
+        return center + m2::PointD(vertices[index * 2], vertices[index * 2 + 1]);
+      };
+      auto const a = point(t[0]), b = point(t[1]), c = point(t[2]);
+      triangles->push_back(a);
+      if (m2::CrossProduct(b - a, c - a) > 0)
+      {
+        triangles->push_back(c);
+        triangles->push_back(b);
+      }
+      else
+      {
+        triangles->push_back(b);
+        triangles->push_back(c);
+      }
+    }
+  }
+  cached = triangles;
+  return cached;
+}
+
 CountryInfoReader::CountryInfoReader(ModelReaderPtr polyR)
   : m_reader(polyR)
   , m_cache(3 /* logCacheSize */)
@@ -229,6 +286,8 @@ void CountryInfoReader::ClearCachesImpl() const
 
   m_cache.ForEachValue([](std::vector<m2::RegionD> & v) { std::vector<m2::RegionD>().swap(v); });
   m_cache.Reset();
+  m_triangleCache.ForEachValue([](auto & value) { value.reset(); });
+  m_triangleCache.Reset();
 }
 
 template <class Fn>

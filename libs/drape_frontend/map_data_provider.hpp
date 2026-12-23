@@ -22,10 +22,12 @@ public:
   using TIsCountryLoadedFn = std::function<bool(m2::PointD const &)>;
   using TIsCountryLoadedByNameFn = std::function<bool(std::string_view)>;
   using TUpdateCurrentCountryFn = std::function<void(m2::PointD const &, int)>;
+  using TReadCoverageFn = std::function<std::vector<m2::PointD>(m2::RectD const &, int)>;
 
   MapDataProvider(TReadIDsFn && idsReader, TReadFeaturesFn && featureReader,
                   TIsCountryLoadedByNameFn && isCountryLoadedByNameFn,
-                  TUpdateCurrentCountryFn && updateCurrentCountryFn);
+                  TUpdateCurrentCountryFn && updateCurrentCountryFn,
+                  TReadCoverageFn && readCoverageFn = {});
 
   void ReadFeaturesID(TReadCallback<FeatureID const> const & fn, m2::RectD const & r, int scale) const;
   void ReadFeatures(TReadCallback<FeatureType> const & fn, std::vector<FeatureID> const & ids) const;
@@ -33,6 +35,7 @@ public:
   TUpdateCurrentCountryFn const & UpdateCurrentCountryFn() const;
 
   TIsCountryLoadedByNameFn m_isCountryLoadedByName;
+  TReadCoverageFn m_readCoverage;
 
 private:
   TReadFeaturesFn m_featureReader;

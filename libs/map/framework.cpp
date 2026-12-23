@@ -75,6 +75,7 @@
 #include "coding/url.hpp"
 
 #include "geometry/angles.hpp"
+#include "geometry/clipping.hpp"
 #include "geometry/any_rect2d.hpp"
 #include "geometry/distance_on_sphere.hpp"
 #include "geometry/latlon.hpp"
@@ -1552,8 +1553,39 @@ bool Framework::GetDistanceAndAzimut(m2::PointD const & point, double lat, doubl
   return (d < 25000.0);
 }
 
+void Framework::SetDownloadedAreasEnabled(bool enabled)
+{
+  settings::Set("ExploreSenseDownloadedAreas", enabled);
+  if (m_downloadedAreasEnabled.exchange(enabled) != enabled)
+    InvalidateRect(mercator::Bounds::FullRect());
+}
+
 void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFactory, DrapeCreationParams && params)
 {
+  bool coverageEnabled = true;
+  settings::Get("ExploreSenseDownloadedAreas", coverageEnabled);
+  m_downloadedAreasEnabled.store(coverageEnabled);
+  auto readCoverage = [this](m2::RectD const & rect, int scale)
+  {
+    std::vector<m2::PointD> result;
+    if (scale > 9 || !m_downloadedAreasEnabled.load())
+      return result;
+    // Like Organic Maps' synthetic region features, resolve the installed
+    // country names from the registered data source on the tile reader thread.
+    auto names = m_featuresFetcher.GetDataSource().GetLoadedCountryNames(rect);
+    for (auto const & name : names)
+    {
+      auto const id = m_infoGetter->GetRegionId(name);
+      if (id == storage::CountryInfoGetterBase::kInvalidId)
+        continue;
+      auto const triangles = m_infoGetter->GetRegionTriangles(id);
+      for (size_t i = 0; i + 2 < triangles->size(); i += 3)
+        m2::ClipTriangleByRect(rect, (*triangles)[i], (*triangles)[i+1], (*triangles)[i+2],
+          [&result](auto const & a, auto const & b, auto const & c)
+          { result.insert(result.end(), {a, b, c}); });
+    }
+    return result;
+  };
   auto idReadFn = [this](df::MapDataProvider::TReadCallback<FeatureID const> const & fn, m2::RectD const & r,
                          int scale) -> void { m_featuresFetcher.ForEachFeatureID(r, fn, scale); };
 
@@ -1602,7 +1634,7 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
   df::DrapeEngine::Params p(
       params.m_apiVersion, contextFactory, dp::Viewport(0, 0, params.m_surfaceWidth, params.m_surfaceHeight),
       df::MapDataProvider(std::move(idReadFn), std::move(featureReadFn), std::move(isCountryLoadedByNameFn),
-                          std::move(updateCurrentCountryFn)),
+                          std::move(updateCurrentCountryFn), std::move(readCoverage)),
       params.m_hints, params.m_visualScale, fontsScaleFactor, std::move(params.m_widgetsInitInfo),
       std::move(myPositionModeChangedFn), allow3dBuildings, hasTraffic, hasContourLines, params.m_isChoosePositionMode,
       params.m_isChoosePositionMode, GetSelectedFeatureTriangles(),

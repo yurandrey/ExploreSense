@@ -8,8 +8,9 @@ namespace df
 {
 MapDataProvider::MapDataProvider(TReadIDsFn && idsReader, TReadFeaturesFn && featureReader,
                                  TIsCountryLoadedByNameFn && isCountryLoadedByNameFn,
-                                 TUpdateCurrentCountryFn && updateCurrentCountryFn)
+                                 TUpdateCurrentCountryFn && updateCurrentCountryFn, TReadCoverageFn && readCoverageFn)
   : m_isCountryLoadedByName(std::move(isCountryLoadedByNameFn))
+  , m_readCoverage(std::move(readCoverageFn))
   , m_featureReader(std::move(featureReader))
   , m_idsReader(std::move(idsReader))
   , m_updateCurrentCountry(std::move(updateCurrentCountryFn))

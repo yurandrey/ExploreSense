@@ -62,13 +62,16 @@ void TileInfo::ReadFeatures(MapDataProvider const & model)
 
   m_context->GetMetalineManager()->Update(m_mwms);
 
-  if (!m_featureInfo.empty())
+  if (!m_featureInfo.empty() || (model.m_readCoverage && GetZoomLevel() <= 9))
   {
     std::sort(m_featureInfo.begin(), m_featureInfo.end());
 
     RuleDrawer drawer(std::bind(&TileInfo::IsCancelled, this), model.m_isCountryLoadedByName, make_ref(m_context),
                       m_context->GetMapLangIndex());
-    model.ReadFeatures(std::bind<void>(std::ref(drawer), _1), m_featureInfo);
+    if (!m_featureInfo.empty())
+      model.ReadFeatures(std::bind<void>(std::ref(drawer), _1), m_featureInfo);
+    if (model.m_readCoverage && GetZoomLevel() <= 9 && !IsCancelled())
+      drawer.DrawDownloadedCoverage(model.m_readCoverage(GetGlobalRect(), GetZoomLevel()));
 #ifdef DRAW_TILE_NET
     drawer.DrawTileNet();
 #endif
