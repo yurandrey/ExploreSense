@@ -1098,4 +1098,9 @@
     <string name="es_diagnostic_yes">Да</string>
     <string name="es_diagnostic_no">Нет</string>
     <string name="es_gnss_subscription">Запрошенные провайдеры: %1$s\nПодписка на статус GNSS: %2$s\nGNSS запущен: %3$s</string>
+    <string name="es_location_interval">Интервал обновления GPS</string>
+    <string name="es_location_interval_value">%1$.1f с (%2$.1f Гц)</string>
+    <string name="es_location_interval_explanation">Запрашиваемый интервал обновления координат, в том числе при записи трека и навигации. Фактическая частота зависит от приёмника, сигнала и энергосбережения Android.</string>
+    <string name="es_gnss_interval_ms">%1$d мс</string>
+    <string name="es_gnss_interval_diagnostics">Запрошенный интервал: %1$d мс\nИнтервал между последними принятыми точками: %2$s</string>
 </resources>

@@ -9,6 +9,12 @@
     app:icon="@drawable/ic_wifi_find"
     app:singleLineTitle="false" />
 
+  <ListPreference
+    android:key="exploresense_location_interval"
+    android:persistent="false"
+    android:title="@string/es_location_interval"
+    app:singleLineTitle="false" />
+
   <SwitchPreferenceCompat
     android:key="exploresense_agps"
     android:persistent="false"

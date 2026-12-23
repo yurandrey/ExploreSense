@@ -2595,6 +2595,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
     message += "\n" + getString(R.string.es_gnss_fix_counts, helper.getReceivedFixes(), helper.getAcceptedFixes());
     message += "\n" + getString(R.string.es_gnss_subscription, helper.getRegisteredProviders(),
         helper.isGnssCallbackRegistered() ? yes : no, helper.isGnssStarted() ? yes : no);
+    long actualInterval = helper.getLastFixIntervalMs();
+    String actual = actualInterval < 0 ? "—" :
+        getString(R.string.es_gnss_interval_ms, actualInterval);
+    message += "\n" + getString(R.string.es_gnss_interval_diagnostics, helper.getRequestedIntervalMs(), actual);
     final String diagnostics = message;
     new PaletteAlertDialogBuilder(this)
         .setTitle(R.string.es_gnss_diagnostics)

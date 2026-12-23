@@ -1185,4 +1185,9 @@
     <string name="es_diagnostic_yes">Yes</string>
     <string name="es_diagnostic_no">No</string>
     <string name="es_gnss_subscription">Registered providers: %1$s\nGNSS callback registered: %2$s\nGNSS started: %3$s</string>
+    <string name="es_location_interval">Location update interval</string>
+    <string name="es_location_interval_value">%1$.1f s (%2$.1f Hz)</string>
+    <string name="es_location_interval_explanation">Desired request interval for Android location services, including track recording and navigation. Actual updates depend on the receiver, signal and Android power management.</string>
+    <string name="es_gnss_interval_ms">%1$d ms</string>
+    <string name="es_gnss_interval_diagnostics">Requested interval: %1$d ms\nLast accepted fix interval: %2$s</string>
 </resources>

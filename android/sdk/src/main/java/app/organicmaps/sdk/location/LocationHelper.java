@@ -31,9 +31,6 @@ import org.chromium.base.ObserverList;
 
 public class LocationHelper implements BaseLocationProvider.Listener
 {
-  private static final long INTERVAL_MS = 500;
-  private static final long INTERVAL_TRACK_RECORDING = 1000;
-
   private static final long AGPS_EXPIRATION_TIME_MS = 16 * 60 * 60 * 1000; // 16 hours
   private static final long LOCATION_UPDATE_TIMEOUT_MS = 30 * 1000; // 30 seconds
 
@@ -68,6 +65,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private long mLastRecoveryNanos;
   private long mLastAgpsAttemptMillis = -1;
   private long mLastAcceptedNanos;
+  private long mLastFixIntervalNanos = -1;
   private int mSatellitesVisible = -1;
   private int mSatellitesUsed = -1;
   private boolean mGnssCallbackRegistered;
@@ -207,6 +205,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
   public boolean isGnssCallbackRegistered() { return mGnssCallbackRegistered; }
   public boolean isGnssStarted() { return mGnssStarted; }
   public long getReceivedFixes() { return mReceivedFixes; }
+  public long getRequestedIntervalMs() { return isActive() ? mInterval : Config.getLocationUpdateIntervalMs(); }
+  public long getLastFixIntervalMs() { return mLastFixIntervalNanos < 0 ? -1 : mLastFixIntervalNanos / 1_000_000L; }
   public long getAcceptedFixes() { return mAcceptedFixes; }
 
   @SuppressLint("MissingPermission")
@@ -273,7 +273,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
     if (fixTime <= 0 || (mSavedLocation != null &&
         fixTime < mSavedLocation.getElapsedRealtimeNanos()))
       return;
-    if (mLastAcceptedNanos > 0 && fixTime - mLastAcceptedNanos > 5_000_000_000L)
+    if (mLastAcceptedNanos > 0 &&
+        fixTime - mLastAcceptedNanos > LocationUpdateInterval.providerDecisionTimeoutNanos(mInterval))
       resetProviderDecision();
     updateProviderDecision(location);
     if (mCurrentProvider != null && !mCurrentProvider.equals(location.getProvider()))
@@ -302,6 +303,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
 
     mSavedLocation = location;
     ++mAcceptedFixes;
+    if (mLastAcceptedNanos > 0 && fixTime > mLastAcceptedNanos)
+      mLastFixIntervalNanos = fixTime - mLastAcceptedNanos;
     mLastAcceptedNanos = fixTime;
     mMyPosition = null;
     notifyLocationUpdated();
@@ -468,10 +471,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
 
   private long calcLocationUpdatesInterval()
   {
-    if (TrackRecorder.nativeIsTrackRecordingEnabled())
-      return INTERVAL_TRACK_RECORDING;
-
-    return INTERVAL_MS;
+    return Config.getLocationUpdateIntervalMs();
   }
 
   /**
@@ -493,7 +493,24 @@ public class LocationHelper implements BaseLocationProvider.Listener
     Logger.i(TAG, "update refresh interval: old = " + mInterval + " new = " + newInterval);
     mLocationProvider.stop();
     mInterval = newInterval;
+    mLastAcceptedNanos = 0;
+    mLastFixIntervalNanos = -1;
+    mLastRecoveryNanos = android.os.SystemClock.elapsedRealtimeNanos();
+    mColdRecoveryAttempted = false;
+    mReceivedFixes = 0;
+    mAcceptedFixes = 0;
+    resetProviderDecision();
     mLocationProvider.start(newInterval);
+  }
+
+  /** Apply a new request interval without enabling a previously disabled receiver. */
+  @UiThread
+  @SuppressLint("MissingPermission")
+  public void applyLocationUpdateInterval()
+  {
+    if (isActive() && !(mLocationProvider instanceof RouteSimulationProvider) &&
+        LocationUtils.checkLocationPermission(mContext))
+      restartWithNewMode();
   }
 
   /** Recreate the provider when the user changes network or location settings. */
@@ -538,6 +555,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
                       + " oldInterval = " + oldInterval + " interval = " + mInterval);
     resetProviderDecision();
     mLastAcceptedNanos = 0;
+    mLastFixIntervalNanos = -1;
     mColdRecoveryAttempted = false;
     mReceivedFixes = 0;
     mAcceptedFixes = 0;

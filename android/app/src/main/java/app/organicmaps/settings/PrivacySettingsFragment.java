@@ -12,6 +12,7 @@ import androidx.preference.TwoStatePreference;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
 import app.organicmaps.sdk.location.LocationHelper;
+import app.organicmaps.sdk.location.LocationUpdateInterval;
 import app.organicmaps.sdk.search.SearchRecents;
 import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.util.ExploreNetworkPolicy;
@@ -31,6 +32,7 @@ public class PrivacySettingsFragment extends BaseXmlSettingsFragment
     super.onViewCreated(view, savedInstanceState);
     initNetworkMode();
     initAgpsPreference();
+    initLocationInterval();
     initCombinedLocation();
     initPlayServicesPrefsCallbacks();
     initSearchPrivacyPrefsCallbacks();
@@ -59,6 +61,29 @@ public class PrivacySettingsFragment extends BaseXmlSettingsFragment
       if (play != null)
         play.setEnabled(ExploreNetworkPolicy.allowsOnlineFeatures());
       MwmApplication.from(requireContext()).getLocationHelper().refreshLocationProvider();
+      return true;
+    });
+  }
+
+  private void initLocationInterval()
+  {
+    final ListPreference pref = getPreference("exploresense_location_interval");
+    int[] options = LocationUpdateInterval.optionsMillis();
+    CharSequence[] entries = new CharSequence[options.length];
+    CharSequence[] values = new CharSequence[options.length];
+    for (int i = 0; i < options.length; ++i)
+    {
+      entries[i] = getString(R.string.es_location_interval_value, options[i] / 1000.0, 1000.0 / options[i]);
+      values[i] = Integer.toString(options[i]);
+    }
+    pref.setEntries(entries);
+    pref.setEntryValues(values);
+    pref.setValue(Integer.toString(Config.getLocationUpdateIntervalMs()));
+    pref.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
+    pref.setDialogMessage(R.string.es_location_interval_explanation);
+    pref.setOnPreferenceChangeListener((preference, value) -> {
+      Config.setLocationUpdateIntervalMs(Integer.parseInt(value.toString()));
+      MwmApplication.from(requireContext()).getLocationHelper().applyLocationUpdateInterval();
       return true;
     });
   }
