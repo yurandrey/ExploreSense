@@ -1094,4 +1094,8 @@
     <string name="es_report_copied">Report copied to clipboard</string>
     <string name="es_no_crash_report">No readable crash report</string>
     <string name="es_copy_report_failed">Could not copy report</string>
+    <string name="es_network_mode">Internet access</string>
+    <string name="es_network_offline">Strictly offline</string>
+    <string name="es_network_downloads">Downloads only</string>
+    <string name="es_network_full">Full functional access</string>
 </resources>

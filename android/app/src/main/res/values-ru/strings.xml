@@ -1007,4 +1007,8 @@
     <string name="es_report_copied">Отчёт скопирован в буфер обмена</string>
     <string name="es_no_crash_report">Нет доступного отчёта о сбое</string>
     <string name="es_copy_report_failed">Не удалось скопировать отчёт</string>
+    <string name="es_network_mode">Доступ к интернету</string>
+    <string name="es_network_offline">Строго офлайн</string>
+    <string name="es_network_downloads">Только загрузки</string>
+    <string name="es_network_full">Полный функциональный доступ</string>
 </resources>

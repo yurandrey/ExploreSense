@@ -6,12 +6,15 @@ import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.preference.Preference;
+import androidx.preference.ListPreference;
+import androidx.work.WorkManager;
 import androidx.preference.TwoStatePreference;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
 import app.organicmaps.sdk.location.LocationHelper;
 import app.organicmaps.sdk.search.SearchRecents;
 import app.organicmaps.sdk.util.Config;
+import app.organicmaps.sdk.util.ExploreNetworkPolicy;
 
 @Keep
 public class PrivacySettingsFragment extends BaseXmlSettingsFragment
@@ -26,8 +29,33 @@ public class PrivacySettingsFragment extends BaseXmlSettingsFragment
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState)
   {
     super.onViewCreated(view, savedInstanceState);
+    initNetworkMode();
     initPlayServicesPrefsCallbacks();
     initSearchPrivacyPrefsCallbacks();
+  }
+
+  private void initNetworkMode()
+  {
+    final ListPreference pref = getPreference("exploresense_network_mode_ui");
+    pref.setEntries(new CharSequence[] {getString(R.string.es_network_offline),
+        getString(R.string.es_network_downloads), getString(R.string.es_network_full)});
+    pref.setEntryValues(new CharSequence[] {"offline", "downloads", "full"});
+    pref.setValue(ExploreNetworkPolicy.getMode().value);
+    pref.setSummary(pref.getEntry());
+    pref.setOnPreferenceChangeListener((preference, value) -> {
+      final ExploreNetworkPolicy.Mode next = ExploreNetworkPolicy.Mode.fromValue(value.toString());
+      ExploreNetworkPolicy.setMode(next);
+      if (!ExploreNetworkPolicy.allowsOnlineFeatures())
+        WorkManager.getInstance(requireContext()).cancelUniqueWork("UploadOsmChanges");
+      final int index = pref.findIndexOfValue(next.value);
+      if (index >= 0)
+        pref.setSummary(pref.getEntries()[index]);
+      final Preference play = findPreference(getString(R.string.pref_play_services));
+      if (play != null)
+        play.setEnabled(ExploreNetworkPolicy.allowsOnlineFeatures());
+      MwmApplication.from(requireContext()).getLocationHelper().refreshLocationProvider();
+      return true;
+    });
   }
 
   private void initPlayServicesPrefsCallbacks()
@@ -44,6 +72,7 @@ public class PrivacySettingsFragment extends BaseXmlSettingsFragment
     }
     else
     {
+      pref.setEnabled(ExploreNetworkPolicy.allowsOnlineFeatures());
       ((TwoStatePreference) pref).setChecked(Config.useGoogleServices());
       pref.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
         @SuppressLint("MissingPermission")
@@ -56,11 +85,7 @@ public class PrivacySettingsFragment extends BaseXmlSettingsFragment
           if (oldVal != newVal)
           {
             Config.setUseGoogleService(newVal);
-            if (locationHelper.isActive())
-            {
-              locationHelper.stop();
-              locationHelper.start();
-            }
+            locationHelper.refreshLocationProvider();
           }
           return true;
         }

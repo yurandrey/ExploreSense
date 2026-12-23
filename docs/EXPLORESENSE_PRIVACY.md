@@ -18,3 +18,7 @@ Non-negotiable: no telemetry, analytics, tracking, advertising identifiers, usag
 - Disable Android app backup and exclude application data from legacy and Android 12+ backup/transfer rules.
 - Google location services remain opt-in (default false). System/third-party provider behavior must be audited separately.
 - Network mode switches and complete native/dependency/worker audit are outstanding. These changes do not constitute verified zero-traffic operation.
+
+## V0.1: first enforcement layer
+
+Added persisted network mode (Downloads only by default; offline before initialization), settings selector, guards in the native synchronous HTTP bridge and chunk downloader, OSM background upload and direct avatar fetch, and disconnect of registered revoked requests. Download classification covers current map files and metadata; map metaserver purpose marker is stripped before transmission. Offline/download modes request GPS only instead of fused/network providers, and do not request forced A-GPS updates. System GNSS assistance and third-party apps are outside app control. Explicit browser links are external actions, not controlled by the app HTTP gate. Unknown HTTP operations are full-mode only; complete inventory, redirect handling, purpose-specific authorization for full mode, direct network call audit and packet tests remain required. Mode changes are not an OS firewall and cannot retract already sent bytes. No compilation or runtime test has been done for this commit.

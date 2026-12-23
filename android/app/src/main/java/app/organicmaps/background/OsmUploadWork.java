@@ -14,6 +14,7 @@ import androidx.work.WorkerParameters;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.sdk.editor.Editor;
 import app.organicmaps.sdk.editor.OsmOAuth;
+import app.organicmaps.sdk.util.ExploreNetworkPolicy;
 import app.organicmaps.sdk.util.log.Logger;
 
 public class OsmUploadWork extends Worker
@@ -34,7 +35,7 @@ public class OsmUploadWork extends Worker
    */
   public static void startActionUploadOsmChanges(@NonNull Context context)
   {
-    if (Editor.nativeHasSomethingToUpload() && OsmOAuth.isAuthorized())
+    if (ExploreNetworkPolicy.allowsOnlineFeatures() && Editor.nativeHasSomethingToUpload() && OsmOAuth.isAuthorized())
     {
       final Constraints c = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
       OneTimeWorkRequest.Builder builder = new OneTimeWorkRequest.Builder(OsmUploadWork.class).setConstraints(c);
@@ -56,6 +57,8 @@ public class OsmUploadWork extends Worker
       Logger.w(TAG, "Application is not initialized, ignoring " + mWorkerParameters);
       return Result.failure();
     }
+    if (!ExploreNetworkPolicy.allowsOnlineFeatures() || isStopped())
+      return Result.failure();
     Editor.uploadChanges();
     return Result.success();
   }

@@ -15,6 +15,7 @@ import androidx.core.location.LocationListenerCompat;
 import androidx.core.location.LocationManagerCompat;
 import androidx.core.location.LocationRequestCompat;
 import app.organicmaps.sdk.util.LocationUtils;
+import app.organicmaps.sdk.util.ExploreNetworkPolicy;
 import app.organicmaps.sdk.util.log.Logger;
 import java.util.HashSet;
 import java.util.List;
@@ -88,7 +89,12 @@ public class AndroidNativeProvider extends BaseLocationProvider
             .setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY)
             .build();
 
-    if (mLocationManager.isProviderEnabled(LocationUtils.FUSED_PROVIDER))
+    if (!ExploreNetworkPolicy.allowsOnlineFeatures())
+    {
+      if (mLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
+        mProviders.add(LocationManager.GPS_PROVIDER);
+    }
+    else if (mLocationManager.isProviderEnabled(LocationUtils.FUSED_PROVIDER))
     {
       // The FUSED provider takes into account both GPS and NETWORK and potentially other sensors as well.
       // https://issuetracker.google.com/issues/215186921#comment3

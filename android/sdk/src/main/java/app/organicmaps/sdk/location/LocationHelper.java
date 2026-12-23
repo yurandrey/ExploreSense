@@ -22,6 +22,7 @@ import app.organicmaps.sdk.bookmarks.data.FeatureId;
 import app.organicmaps.sdk.bookmarks.data.MapObject;
 import app.organicmaps.sdk.routing.JunctionInfo;
 import app.organicmaps.sdk.util.Config;
+import app.organicmaps.sdk.util.ExploreNetworkPolicy;
 import app.organicmaps.sdk.util.LocationUtils;
 import app.organicmaps.sdk.util.NetworkPolicy;
 import app.organicmaps.sdk.util.log.Logger;
@@ -51,6 +52,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private MapObject mMyPosition;
   @NonNull
   private BaseLocationProvider mLocationProvider;
+  @NonNull
+  private final LocationProviderFactory mLocationProviderFactory;
   private long mInterval;
   private boolean mInFirstRun;
   private boolean mActive;
@@ -105,7 +108,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
   {
     mContext = context;
     mSensorHelper = sensorHelper;
-    mLocationProvider = locationProviderFactory.getProvider(mContext, this);
+    mLocationProviderFactory = locationProviderFactory;
+    mLocationProvider = mLocationProviderFactory.getProvider(mContext, this);
     mHandler = new Handler();
   }
 
@@ -417,6 +421,25 @@ public class LocationHelper implements BaseLocationProvider.Listener
     mLocationProvider.start(newInterval);
   }
 
+  /** Recreate the provider when the user changes network or location settings. */
+  @UiThread
+  @SuppressLint("MissingPermission")
+  public void refreshLocationProvider()
+  {
+    if (mLocationProvider instanceof RouteSimulationProvider)
+      return;
+    final boolean active = isActive();
+    if (active)
+      stop();
+    mLocationProvider = mLocationProviderFactory.getProvider(mContext, this);
+    mCurrentProvider = null;
+    mProviderLocationCounts.clear();
+    mProviderAccuracyMeans.clear();
+    mTimeAtLastProviderChange = Double.NaN;
+    if (active && LocationUtils.checkLocationPermission(mContext))
+      start();
+  }
+
   /**
    * Starts polling location updates.
    */
@@ -494,7 +517,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
 
   private void checkForAgpsUpdates()
   {
-    if (!NetworkPolicy.getCurrentNetworkUsageStatus())
+    if (!ExploreNetworkPolicy.allowsOnlineFeatures() || !NetworkPolicy.getCurrentNetworkUsageStatus())
       return;
 
     long previousTimestamp = Config.getAgpsTimestamp();

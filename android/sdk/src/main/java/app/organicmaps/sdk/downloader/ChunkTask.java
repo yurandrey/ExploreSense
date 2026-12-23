@@ -4,6 +4,7 @@ import android.os.AsyncTask;
 import android.util.Base64;
 import androidx.annotation.Keep;
 import app.organicmaps.sdk.util.Constants;
+import app.organicmaps.sdk.util.ExploreNetworkPolicy;
 import app.organicmaps.sdk.util.StringUtils;
 import app.organicmaps.sdk.util.Utils;
 import app.organicmaps.sdk.util.log.Logger;
@@ -33,6 +34,7 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
   private final long mEnd;
   private final long mExpectedFileSize;
   private byte[] mPostBody;
+  private ExploreNetworkPolicy.Purpose mPurpose;
 
   private static final int IO_EXCEPTION = -1;
   private static final int WRITE_EXCEPTION = -2;
@@ -125,7 +127,10 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
     try
     {
       final URL url = new URL(mUrl);
+      mPurpose = ExploreNetworkPolicy.classifyChunk(url, mPostBody != null);
+      ExploreNetworkPolicy.requireAllowed(mPurpose);
       urlConnection = (HttpURLConnection) url.openConnection();
+      ExploreNetworkPolicy.register(urlConnection, mPurpose);
 
       if (isCancelled())
         return CANCELLED;
@@ -153,6 +158,7 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
           urlConnection.setRequestProperty("Range", StringUtils.formatUsingUsLocale("bytes=%d-", mBeg));
       }
 
+      ExploreNetworkPolicy.requireAllowed(mPurpose);
       final Map<?, ?> requestParams = urlConnection.getRequestProperties();
 
       if (mPostBody != null)
@@ -170,6 +176,7 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
       if (isCancelled())
         return CANCELLED;
 
+      ExploreNetworkPolicy.requireAllowed(mPurpose);
       final int err = urlConnection.getResponseCode();
       if (err == HttpURLConnection.HTTP_NOT_FOUND)
         return err;
@@ -220,7 +227,10 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
     finally
     {
       if (urlConnection != null)
+      {
+        ExploreNetworkPolicy.unregister(urlConnection);
         urlConnection.disconnect();
+      }
     }
   }
 
@@ -258,6 +268,8 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
     int readBytes;
     while ((readBytes = stream.read(tempBuf)) > 0)
     {
+      if (!ExploreNetworkPolicy.allows(mPurpose))
+        return IO_EXCEPTION;
       if (isCancelled())
         return CANCELLED;
 
@@ -268,7 +280,7 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
     }
 
     // -1 - means the end of the stream (success), else - some error occurred
-    return (readBytes == -1 ? HttpURLConnection.HTTP_OK : IO_EXCEPTION);
+    return (readBytes == -1 && ExploreNetworkPolicy.allows(mPurpose) ? HttpURLConnection.HTTP_OK : IO_EXCEPTION);
   }
 
   private static native boolean nativeOnWrite(long httpCallbackID, long beg, byte[] data, long size);

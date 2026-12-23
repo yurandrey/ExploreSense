@@ -79,6 +79,11 @@ public final class NetworkPolicy
                                         @NonNull FragmentManager fragmentManager,
                                         @NonNull final NetworkPolicyListener listener, boolean isDialogAllowed)
   {
+    if (!ExploreNetworkPolicy.allowsDownloads())
+    {
+      listener.onResult(new NetworkPolicy(false));
+      return;
+    }
     if (ConnectionState.INSTANCE.isWifiConnected())
     {
       listener.onResult(new NetworkPolicy(true));
@@ -107,6 +112,8 @@ public final class NetworkPolicy
   @SuppressWarnings("unused")
   public static boolean getCurrentNetworkUsageStatus()
   {
+    if (!ExploreNetworkPolicy.allowsDownloads())
+      return false;
     if (ConnectionState.INSTANCE.isWifiConnected())
       return true;
 

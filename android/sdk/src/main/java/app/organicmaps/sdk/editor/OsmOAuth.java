@@ -11,6 +11,7 @@ import androidx.annotation.Size;
 import androidx.annotation.WorkerThread;
 import androidx.fragment.app.FragmentManager;
 import app.organicmaps.sdk.util.Constants;
+import app.organicmaps.sdk.util.ExploreNetworkPolicy;
 import app.organicmaps.sdk.util.NetworkPolicy;
 import app.organicmaps.sdk.util.StorageUtils;
 import app.organicmaps.sdk.util.log.Logger;
@@ -69,6 +70,8 @@ public final class OsmOAuth
   @Nullable
   public static Bitmap getProfilePicture()
   {
+    if (!ExploreNetworkPolicy.allowsOnlineFeatures())
+      return loadCachedProfilePicture();
     final String token = getAuthToken();
     final String pictureUrl = nativeGetOsmProfilePictureUrl(token);
     if (TextUtils.isEmpty(pictureUrl))
@@ -114,15 +117,22 @@ public final class OsmOAuth
   {
     try
     {
+      ExploreNetworkPolicy.requireAllowed(ExploreNetworkPolicy.Purpose.ONLINE_FEATURE);
       HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-      connection.setConnectTimeout(Constants.CONNECT_TIMEOUT_MS);
-      connection.setReadTimeout(Constants.READ_TIMEOUT_MS);
-      try (InputStream in = connection.getInputStream())
+      try
       {
-        return BitmapFactory.decodeStream(in);
+        ExploreNetworkPolicy.register(connection, ExploreNetworkPolicy.Purpose.ONLINE_FEATURE);
+        connection.setConnectTimeout(Constants.CONNECT_TIMEOUT_MS);
+        connection.setReadTimeout(Constants.READ_TIMEOUT_MS);
+        ExploreNetworkPolicy.requireAllowed(ExploreNetworkPolicy.Purpose.ONLINE_FEATURE);
+        try (InputStream in = connection.getInputStream())
+        {
+          return BitmapFactory.decodeStream(in);
+        }
       }
       finally
       {
+        ExploreNetworkPolicy.unregister(connection);
         connection.disconnect();
       }
     }

@@ -220,6 +220,10 @@ MetaConfig MapFilesDownloader::LoadMetaConfig()
   {
     LOG(LINFO, ("Requesting metaserver", metaServerUrl, "for data version", std::to_string(m_dataVersion)));
     platform::HttpClient request(metaServerUrl);
+#ifdef __ANDROID__
+    // Android removes this internal purpose marker before sending HTTP headers.
+    request.SetRawHeader("X-ExploreSense-Local-Purpose", "map-metadata");
+#endif
     request.SetRawHeader("X-OM-DataVersion", std::to_string(m_dataVersion));
     request.SetRawHeader("X-OM-AppVersion", pl.Version());
     request.SetRawHeader("Accept-Language", GetAcceptLanguage());

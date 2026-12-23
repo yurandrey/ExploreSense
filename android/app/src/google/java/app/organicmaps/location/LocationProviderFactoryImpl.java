@@ -6,6 +6,7 @@ import app.organicmaps.sdk.location.AndroidNativeProvider;
 import app.organicmaps.sdk.location.BaseLocationProvider;
 import app.organicmaps.sdk.location.LocationProviderFactory;
 import app.organicmaps.sdk.util.Config;
+import app.organicmaps.sdk.util.ExploreNetworkPolicy;
 import app.organicmaps.sdk.util.log.Logger;
 import com.google.android.gms.common.ConnectionResult;
 import com.google.android.gms.common.GoogleApiAvailability;
@@ -21,7 +22,7 @@ public class LocationProviderFactoryImpl implements LocationProviderFactory
 
   public BaseLocationProvider getProvider(@NonNull Context context, @NonNull BaseLocationProvider.Listener listener)
   {
-    if (isGoogleLocationAvailable(context) && Config.useGoogleServices())
+    if (ExploreNetworkPolicy.allowsOnlineFeatures() && Config.useGoogleServices() && isGoogleLocationAvailable(context))
     {
       Logger.d(TAG, "Use google provider.");
       return new GoogleFusedLocationProvider(context, listener);

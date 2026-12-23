@@ -62,6 +62,18 @@ public final class HttpClient
     if (TextUtils.isEmpty(p.httpMethod))
       throw new IllegalArgumentException("Please set valid HTTP method for request at Params.httpMethod field.");
 
+    boolean mapMetadata = false;
+    boolean credentials = !TextUtils.isEmpty(p.cookies);
+    for (KeyValue header : p.headers)
+    {
+      if (ExploreNetworkPolicy.MAP_METADATA_HEADER.equalsIgnoreCase(header.getKey()))
+        mapMetadata = ExploreNetworkPolicy.MAP_METADATA_VALUE.equals(header.getValue());
+      if ("Authorization".equalsIgnoreCase(header.getKey()) || "Cookie".equalsIgnoreCase(header.getKey()))
+        credentials = true;
+    }
+    ExploreNetworkPolicy.Purpose purpose = ExploreNetworkPolicy.classifyHttp(
+        mapMetadata, p.httpMethod, !TextUtils.isEmpty(p.inputFilePath) || p.data != null, credentials);
+    ExploreNetworkPolicy.requireAllowed(purpose);
     HttpURLConnection connection = null;
 
     Logger.d(TAG, "Connecting to " + Utils.makeUrlSafe(p.url));
@@ -69,6 +81,7 @@ public final class HttpClient
     try
     {
       connection = (HttpURLConnection) new URL(p.url).openConnection();
+      ExploreNetworkPolicy.register(connection, purpose);
       Android7RootCertificateWorkaround.applyFixIfNeeded(connection);
 
       // NullPointerException, MalformedUrlException, IOException
@@ -97,7 +110,10 @@ public final class HttpClient
         connection.setRequestProperty("Cookie", p.cookies);
 
       for (KeyValue header : p.headers)
-        connection.setRequestProperty(header.getKey(), header.getValue());
+        if (!ExploreNetworkPolicy.MAP_METADATA_HEADER.equalsIgnoreCase(header.getKey()))
+          connection.setRequestProperty(header.getKey(), header.getValue());
+
+      ExploreNetworkPolicy.requireAllowed(purpose);
 
       if (!TextUtils.isEmpty(p.inputFilePath) || p.data != null)
       {
@@ -130,7 +146,8 @@ public final class HttpClient
           int bytesRead;
           while ((bytesRead = istream.read(buffer, 0, STREAM_BUFFER_SIZE)) > 0)
           {
-            ostream.write(buffer, 0, bytesRead);
+            ExploreNetworkPolicy.requireAllowed(purpose);
+          ostream.write(buffer, 0, bytesRead);
           }
           istream.close(); // IOException
           ostream.close(); // IOException
@@ -138,6 +155,7 @@ public final class HttpClient
         }
       }
       // GET data from the server or receive response body
+      ExploreNetworkPolicy.requireAllowed(purpose);
       p.httpResponseCode = connection.getResponseCode();
       Logger.d(TAG, "Received HTTP " + p.httpResponseCode + " from server, content encoding = "
                         + connection.getContentEncoding() + ", for request = " + Utils.makeUrlSafe(p.url));
@@ -198,8 +216,12 @@ public final class HttpClient
     finally
     {
       if (connection != null)
+      {
+        ExploreNetworkPolicy.unregister(connection);
         connection.disconnect();
+      }
     }
+    ExploreNetworkPolicy.requireAllowed(purpose);
     return p;
   }
 
