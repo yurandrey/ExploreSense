@@ -146,8 +146,33 @@ project.afterEvaluate {
     }
 }
 
-tasks.named("preBuild") {
+// The upstream pack is committed as a binary. Regenerate it locally instead
+// of risking a GLSL/SPIR-V mismatch after changes to the composition shader.
+val shaderRoot = rootProject.file("../libs/shaders")
+val shaderGenerator = rootProject.file("../tools/unix/generate_exploresense_shaders.py")
+val shaderOutput = rootProject.file("../data/vulkan_shaders")
+val shaderNdk = androidComponents.sdkComponents.ndkDirectory
+val shaderPython = if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) "python" else "python3"
+val generateExploreSenseVulkanShaders = tasks.register<Exec>("generateExploreSenseVulkanShaders") {
+    description = "Regenerates and validates the Vulkan shader pack using the configured NDK"
+    group = "build"
     dependsOn(":executeConfigureScript")
+    inputs.files(fileTree(shaderRoot.resolve("GL")))
+    inputs.file(shaderRoot.resolve("vulkan_shaders_preprocessor.py"))
+    inputs.file(shaderGenerator)
+    inputs.property("ndkVersion", "28.2.13676358")
+    outputs.files(shaderOutput.resolve("shaders_pack.spv"), shaderOutput.resolve("reflection.json"))
+    doFirst {
+        commandLine(shaderPython, shaderGenerator.absolutePath,
+            shaderNdk.get().asFile.absolutePath, shaderOutput.absolutePath)
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn(":executeConfigureScript", generateExploreSenseVulkanShaders)
+}
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn(generateExploreSenseVulkanShaders)
 }
 
 tasks.withType<JavaCompile>().configureEach {

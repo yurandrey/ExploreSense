@@ -199,7 +199,8 @@ def execute_external(options):
     rc = p.returncode
     if rc != 0:
         for line in err.split(b'\n'):
-            print(line.decode('utf-8'))
+            print(line.decode('utf-8', errors='replace'))
+        raise RuntimeError("Shader compiler failed with exit code {}".format(rc))
 
 
 # Generate SPIR-V shader from GLSL source.
