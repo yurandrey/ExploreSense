@@ -1138,4 +1138,14 @@
     <string name="es_qr_copy">Copy coordinates URI</string>
     <string name="es_qr_error">Could not generate QR code</string>
     <string name="es_qr_my_location">My location QR code</string>
+    <string name="es_qr_menu">QR codes</string>
+    <string name="es_qr_scan">Scan QR code</string>
+    <string name="es_qr_map_center">Create QR at map centre</string>
+    <string name="es_qr_aim">Point the camera at a location QR code.</string>
+    <string name="es_qr_allow_camera">Allow camera</string>
+    <string name="es_qr_permission_denied">Camera access is required only to scan a QR code.</string>
+    <string name="es_qr_camera_error">Camera unavailable. Check permissions and try again.</string>
+    <string name="es_qr_unsupported">Unsupported QR code. Scan a plain geo location URI.</string>
+    <string name="es_qr_confirm_title">Open scanned location?</string>
+    <string name="es_qr_open_map">Show on map</string>
 </resources>

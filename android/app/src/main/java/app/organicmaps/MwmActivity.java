@@ -78,6 +78,8 @@ import app.organicmaps.maplayer.MapButtonsViewModel;
 import app.organicmaps.maplayer.MapDataPanel;
 import app.organicmaps.maplayer.SpeedometerDialog;
 import app.organicmaps.maplayer.PointQrDialog;
+import app.organicmaps.maplayer.QrScannerActivity;
+import app.organicmaps.maplayer.QrPointPayload;
 import app.organicmaps.maplayer.ToggleMapLayerFragment;
 import app.organicmaps.routing.DirectionsPreviewBottomSheet;
 import app.organicmaps.routing.ManageRouteBottomSheet;
@@ -171,6 +173,24 @@ public class MwmActivity extends BaseMwmFragmentActivity
       registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), activityResult -> {
         if (activityResult.getResultCode() == Activity.RESULT_OK)
           rebuildLastRoute();
+      });
+
+  private final ActivityResultLauncher<Intent> mQrScanner =
+      registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null)
+          return;
+        final String point = QrPointPayload.normalize(result.getData().getStringExtra(QrScannerActivity.EXTRA_POINT));
+        if (point == null)
+          return;
+        new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.es_qr_confirm_title)
+            .setMessage(point)
+            .setPositiveButton(R.string.es_qr_open_map, (dialog, which) -> {
+              closeFloatingPanels();
+              onNewIntent(new Intent(Intent.ACTION_VIEW, Uri.parse(point)));
+            })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
       });
 
   private static final String MAIN_MENU_ID = "MAIN_MENU_BOTTOM_SHEET";
@@ -2626,6 +2646,27 @@ public class MwmActivity extends BaseMwmFragmentActivity
     mAlertDialog.show();
   }
 
+  private void showQrMenu()
+  {
+    new MaterialAlertDialogBuilder(this)
+        .setTitle(R.string.es_qr_menu)
+        .setItems(new CharSequence[] {getString(R.string.es_qr_scan),
+            getString(R.string.es_qr_my_location), getString(R.string.es_qr_map_center)}, (dialog, which) -> {
+          if (which == 0)
+            mQrScanner.launch(new Intent(this, QrScannerActivity.class));
+          else if (which == 1)
+            showMyLocationQr();
+          else if (which == 2 && mMapController != null && mMapController.isRenderingActive())
+          {
+            double[] center = Framework.nativeGetScreenRectCenter();
+            if (center != null && center.length >= 2)
+              PointQrDialog.show(getSupportFragmentManager(), center[0], center[1]);
+          }
+        })
+        .setNegativeButton(android.R.string.cancel, null)
+        .show();
+  }
+
   private void showMyLocationQr()
   {
     final LocationHelper helper = MwmApplication.from(this).getLocationHelper();
@@ -2684,8 +2725,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
         items.add(new MenuBottomSheetItem(R.string.es_glove_lock, R.drawable.ic_mobile_lock_portrait,
                                           this::lockMapTouches));
 
-      items.add(new MenuBottomSheetItem(R.string.es_qr_my_location, R.drawable.ic_coordinates,
-                                        this::showMyLocationQr));
+      items.add(new MenuBottomSheetItem(R.string.es_qr_menu, R.drawable.es_ic_qr,
+                                        this::showQrMenu));
       items.add(new MenuBottomSheetItem(R.string.share_my_location, R.drawable.ic_share,
                                         this::onShareLocationOptionSelected));
 

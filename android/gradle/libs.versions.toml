@@ -37,6 +37,10 @@ androidxLifecycleProcess = "2.9.4" # 2.10 requires minSDK 23
 androidxComposeBom = "2025.11.01"
 
 [libraries]
+androidx-camera-core = { module = "androidx.camera:camera-core", version = "1.4.2" }
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version = "1.4.2" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version = "1.4.2" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version = "1.4.2" }
 zxing-core = { module = "com.google.zxing:core", version = "3.5.3" }
 google-guava = { module = "com.google.guava:guava", version.ref = "googleGuava" }
 android-tools = { module = "com.android.tools.build:gradle", version.ref = "androidGradlePlugin" }
