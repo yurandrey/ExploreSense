@@ -35,6 +35,7 @@ import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.util.ConnectionState;
 import app.organicmaps.sdk.util.log.Logger;
 import app.organicmaps.util.ThemeSwitcher;
+import app.organicmaps.util.DisplayPalette;
 import app.organicmaps.util.Utils;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
@@ -188,7 +189,28 @@ public class MwmApplication extends Application implements Application.ActivityL
 
   @Override
   public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle savedInstanceState)
-  {}
+  {
+    if (activity instanceof androidx.fragment.app.FragmentActivity fragmentActivity)
+    {
+      fragmentActivity.getSupportFragmentManager().registerFragmentLifecycleCallbacks(
+          new androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
+            @Override
+            public void onFragmentStarted(@NonNull androidx.fragment.app.FragmentManager manager,
+                                          @NonNull androidx.fragment.app.Fragment fragment)
+            {
+              if (mIsCrashHandler || !mOrganicMaps.arePlatformAndCoreInitialized() ||
+                  fragment instanceof app.organicmaps.maplayer.PointQrDialog)
+                return;
+              if (fragment instanceof androidx.fragment.app.DialogFragment dialogFragment)
+              {
+                android.app.Dialog dialog = dialogFragment.getDialog();
+                if (dialog != null && dialog.getWindow() != null)
+                  DisplayPalette.apply(dialog.getWindow(), Config.UiTheme.getCurrent());
+              }
+            }
+          }, true);
+    }
+  }
 
   @Override
   public void onActivityStarted(@NonNull Activity activity)
@@ -205,6 +227,8 @@ public class MwmApplication extends Application implements Application.ActivityL
     Logger.d(TAG, "activity = " + activity);
     Utils.showOnLockScreen(Config.isShowOnLockScreenEnabled(), activity);
     Utils.keepScreenOn(Config.isKeepScreenOnEnabled(), activity.getWindow());
+    if (mOrganicMaps.arePlatformAndCoreInitialized())
+      DisplayPalette.apply(activity.getWindow(), Config.UiTheme.getCurrent());
     getSensorHelper().setRotation(activity.getWindowManager().getDefaultDisplay().getRotation());
     mTopActivity = new WeakReference<>(activity);
   }

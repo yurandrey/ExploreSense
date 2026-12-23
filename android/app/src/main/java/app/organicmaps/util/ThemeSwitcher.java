@@ -103,6 +103,17 @@ public enum ThemeSwitcher
                                     || MwmApplication.from(mContext).getDisplayManager().isCarDisplayUsed();
     Framework.nativeSwitchToUsingVehicleStyle(useVehicleStyle);
 
+    final boolean carDisplay = MwmApplication.from(mContext).getDisplayManager().isCarDisplayUsed();
+    MapAppearance.DisplayColorMode colorMode = MapAppearance.DisplayColorMode.NORMAL;
+    if (!carDisplay)
+    {
+      if (Config.UiTheme.RED_NIGHT.equals(theme))
+        colorMode = MapAppearance.DisplayColorMode.RED_NIGHT;
+      else if (Config.UiTheme.HIGH_CONTRAST.equals(theme))
+        colorMode = MapAppearance.DisplayColorMode.HIGH_CONTRAST;
+    }
+    MapAppearance.setDisplayColorMode(colorMode);
+
     if (!theme.equals(oldTheme))
     {
       Config.UiTheme.setCurrent(theme);
@@ -110,7 +121,10 @@ public enum ThemeSwitcher
 
       final Activity a = MwmApplication.from(mContext).getTopActivity();
       if (a != null && !a.isFinishing())
+      {
+        DisplayPalette.apply(a.getWindow(), theme);
         a.recreate();
+      }
     }
     else
     {

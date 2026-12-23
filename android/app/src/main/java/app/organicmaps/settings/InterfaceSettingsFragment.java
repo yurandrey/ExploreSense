@@ -102,8 +102,13 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
   private void initMapStylePrefsCallbacks()
   {
     final ListPreference pref = getPreference(getString(R.string.pref_map_style));
+    CharSequence[] entries = java.util.Arrays.copyOf(pref.getEntries(), 6);
+    entries[4] = getString(R.string.es_theme_red_night);
+    entries[5] = getString(R.string.es_theme_high_contrast);
+    pref.setEntries(entries);
     pref.setEntryValues(new CharSequence[] {Config.UiTheme.DEFAULT, Config.UiTheme.NIGHT, Config.UiTheme.AUTO,
-                                            Config.UiTheme.NAV_AUTO});
+                                            Config.UiTheme.NAV_AUTO, Config.UiTheme.RED_NIGHT,
+                                            Config.UiTheme.HIGH_CONTRAST});
     pref.setValue(Config.UiTheme.getUiThemeSettings());
     pref.setSummary(pref.getEntry());
     pref.setOnPreferenceChangeListener((preference, newValue) -> {
@@ -111,9 +116,9 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
       if (!Config.UiTheme.setUiThemeSettings(themeName))
         return true;
       ThemeSwitcher.INSTANCE.restart(false);
-      final ThemeMode mode = ThemeMode.getInstance(themeName);
-      final CharSequence summary = pref.getEntries()[mode.ordinal()];
-      pref.setSummary(summary);
+      final int index = pref.findIndexOfValue(themeName);
+      if (index >= 0)
+        pref.setSummary(pref.getEntries()[index]);
       return true;
     });
   }
@@ -205,30 +210,4 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
     });
   }
 
-  enum ThemeMode
-  {
-    DEFAULT(Config.UiTheme.DEFAULT),
-    NIGHT(Config.UiTheme.NIGHT),
-    AUTO(Config.UiTheme.AUTO),
-    NAV_AUTO(Config.UiTheme.NAV_AUTO);
-
-    @NonNull
-    private final String mMode;
-
-    ThemeMode(@NonNull String mode)
-    {
-      mMode = mode;
-    }
-
-    @NonNull
-    public static ThemeMode getInstance(@NonNull String src)
-    {
-      for (ThemeMode each : values())
-      {
-        if (each.mMode.equals(src))
-          return each;
-      }
-      return AUTO;
-    }
-  }
 }

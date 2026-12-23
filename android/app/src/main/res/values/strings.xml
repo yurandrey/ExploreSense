@@ -1151,4 +1151,6 @@
     <string name="es_qr_scan_image">Scan from image</string>
     <string name="es_qr_reading_image">Reading selected image…</string>
     <string name="es_qr_image_error">No supported location QR found in the selected image.</string>
+    <string name="es_theme_red_night">Red night</string>
+    <string name="es_theme_high_contrast">High contrast</string>
 </resources>
