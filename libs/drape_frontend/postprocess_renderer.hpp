@@ -40,6 +40,11 @@ public:
     Antialiasing = 1
   };
 
+  // Independent of the cartographic light/dark/outdoor style.
+  enum class DisplayColorMode : uint8_t { Normal = 0, RedNight = 1, HighContrast = 2 };
+  static void SetDisplayColorMode(DisplayColorMode mode);
+  bool ComposesDynamicLayers() const;
+
   PostprocessRenderer() = default;
   ~PostprocessRenderer();
 
@@ -84,6 +89,7 @@ private:
   drape_ptr<dp::Framebuffer> m_smaaFramebuffer;
   bool m_isSmaaFramebufferRendered = false;
 
+  DisplayColorMode m_displayColorMode = DisplayColorMode::Normal;
   bool m_frameStarted = false;
   bool m_isRouteFollowingActive = false;
 };

@@ -1526,7 +1526,11 @@ void FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
       m_debugRectRenderer->DrawArrow(m_context, modelView, arrow);
   }
 
-  if (!m_postprocessRenderer->EndFrame(m_context, make_ref(m_gpuProgramManager), m_viewport))
+  // In ordinary mode retain the upstream static-scene cache and dynamic overlays.
+  // A display transform must include the position marker and native map GUI as well.
+  bool const composeDynamicLayers = m_postprocessRenderer->ComposesDynamicLayers();
+  if (!composeDynamicLayers &&
+      !m_postprocessRenderer->EndFrame(m_context, make_ref(m_gpuProgramManager), m_viewport))
     return;
 
   if (IsValidCurrentZoom())
@@ -1542,6 +1546,10 @@ void FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
 
   if (m_guiRenderer && !m_screenshotMode)
     m_guiRenderer->Render(m_context, make_ref(m_gpuProgramManager), m_myPositionController->IsInRouting(), modelView);
+
+  if (composeDynamicLayers &&
+      !m_postprocessRenderer->EndFrame(m_context, make_ref(m_gpuProgramManager), m_viewport))
+    return;
 
 #if defined(OMIM_OS_DESKTOP)
   if (m_graphicsStage == GraphicsStage::WaitRendering)

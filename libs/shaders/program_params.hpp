@@ -205,6 +205,8 @@ struct ALIGNMENT ScreenQuadProgramParams
 {
   float m_opacity = 1.0f;
   float m_invertV = 1.0f;
+  float m_displayColorMode = 0.0f;
+  float m_padding = 0.0f;
 
   BIND_PROGRAMS(ScreenQuadProgramParams, Program::ScreenQuad)
 };

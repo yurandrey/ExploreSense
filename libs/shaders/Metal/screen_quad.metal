@@ -18,6 +18,8 @@ typedef struct
 {
   float u_opacity;
   float u_invertV;
+  float u_displayColorMode;
+  float padding;
 } Uniforms_T;
 
 vertex Fragment_T vsScreenQuad(const Vertex_T in [[stage_in]],
@@ -35,6 +37,18 @@ fragment float4 fsScreenQuad(const Fragment_T in [[stage_in]],
                              sampler u_colorTexSampler [[sampler(0)]])
 {
   float4 color = u_colorTex.sample(u_colorTexSampler, in.texCoords);
+  // Preserve ordinary texture draws; apply the transform only at final composition.
+  if (uniforms.u_displayColorMode > 0.5)
+  {
+    float luminance = dot(color.rgb, float3(0.2126, 0.7152, 0.0722));
+    if (uniforms.u_displayColorMode < 1.5)
+      color.rgb = float3(0.70 * luminance, 0.0, 0.0);
+    else
+    {
+      float expanded = clamp((luminance - 0.5) * 1.65 + 0.5, 0.0, 1.0);
+      color.rgb = clamp(color.rgb + float3(expanded - luminance), 0.0, 1.0);
+    }
+  }
   color.a *= uniforms.u_opacity;
   return color;
 }

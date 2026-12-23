@@ -17,10 +17,15 @@
 
 #include "base/assert.hpp"
 
+#include <atomic>
+
 namespace df
 {
 namespace
 {
+std::atomic<PostprocessRenderer::DisplayColorMode> g_displayColorMode{
+    PostprocessRenderer::DisplayColorMode::Normal};
+
 class SMAABaseRenderParams
 {
 public:
@@ -101,7 +106,11 @@ public:
     m_state.SetBlending(dp::Blending(false));
   }
 
-  void SetParams(ref_ptr<dp::Texture> texture) { m_state.SetTexture("u_colorTex", texture); }
+  void SetParams(ref_ptr<dp::Texture> texture, PostprocessRenderer::DisplayColorMode mode)
+  {
+    m_state.SetTexture("u_colorTex", texture);
+    m_params.m_displayColorMode = static_cast<float>(mode);
+  }
 
   dp::RenderState const & GetRenderState() const { return m_state; }
   gpu::ScreenQuadProgramParams const & GetProgramParams() const { return m_params; }
@@ -180,13 +189,24 @@ void PostprocessRenderer::SetStaticTextures(drape_ptr<PostprocessStaticTextures>
   m_staticTextures = std::move(textures);
 }
 
+void PostprocessRenderer::SetDisplayColorMode(DisplayColorMode mode)
+{
+  g_displayColorMode.store(mode, std::memory_order_relaxed);
+}
+
+bool PostprocessRenderer::ComposesDynamicLayers() const
+{
+  return m_displayColorMode != DisplayColorMode::Normal && IsEnabled();
+}
+
 bool PostprocessRenderer::IsEnabled() const
 {
   // Do not use post processing in routing following mode by energy-saving reasons.
   // For Metal rendering to the texture is more efficient,
   // since nextDrawable will be requested later.
 
-  if (m_apiVersion != dp::ApiVersion::Metal && m_isRouteFollowingActive)
+  if (m_apiVersion != dp::ApiVersion::Metal && m_isRouteFollowingActive &&
+      m_displayColorMode == DisplayColorMode::Normal)
     return false;
 
   return IsSupported(m_mainFramebuffer);
@@ -209,7 +229,9 @@ bool PostprocessRenderer::IsEffectEnabled(Effect effect) const
 
 bool PostprocessRenderer::CanRenderAntialiasing() const
 {
-  if (!IsEffectEnabled(Effect::Antialiasing))
+  // The display transform composes dynamic overlays in the scene framebuffer.
+  // Avoid reusing the normal static-scene SMAA cache in this mode.
+  if (m_displayColorMode != DisplayColorMode::Normal || !IsEffectEnabled(Effect::Antialiasing))
     return false;
 
   if (!IsSupported(m_edgesFramebuffer) || !IsSupported(m_blendingWeightFramebuffer) || !IsSupported(m_smaaFramebuffer))
@@ -230,6 +252,13 @@ bool PostprocessRenderer::BeginFrame(ref_ptr<dp::GraphicsContext> context, Scree
                                      bool activeFrame)
 {
   TRACE_SECTION("[drape] PostprocessRenderer::BeginFrame");
+  auto const requestedMode = g_displayColorMode.load(std::memory_order_relaxed);
+  if (requestedMode != m_displayColorMode)
+  {
+    m_displayColorMode = requestedMode;
+    m_isMainFramebufferRendered = false;
+    m_isSmaaFramebufferRendered = false;
+  }
   if (!IsEnabled())
   {
     CHECK(m_prerenderFrame != nullptr, ());
@@ -239,7 +268,7 @@ bool PostprocessRenderer::BeginFrame(ref_ptr<dp::GraphicsContext> context, Scree
     return m_framebufferFallback();
   }
 
-  m_frameStarted = activeFrame || !m_isMainFramebufferRendered;
+  m_frameStarted = activeFrame || !m_isMainFramebufferRendered || ComposesDynamicLayers();
   if (m_frameStarted)
   {
     CHECK(m_prerenderFrame != nullptr, ());
@@ -356,7 +385,7 @@ bool PostprocessRenderer::EndFrame(ref_ptr<dp::GraphicsContext> context, ref_ptr
     viewport.Apply(context);
 
     DefaultScreenQuadRenderParams params;
-    params.SetParams(finalFramebuffer->GetTexture());
+    params.SetParams(finalFramebuffer->GetTexture(), m_displayColorMode);
 
     auto program = gpuProgramManager->GetProgram(params.GetRenderState().GetProgram<gpu::Program>());
     m_screenQuadRenderer->Render(context, program, params.GetRenderState(), gpuProgramManager->GetParamsSetter(),

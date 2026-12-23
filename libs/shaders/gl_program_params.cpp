@@ -214,6 +214,7 @@ void GLProgramParamsSetter::Apply(ref_ptr<dp::GraphicsContext> context, ref_ptr<
   UniformsGuard guard(program, params);
 
   Parameter::CheckApply(guard, "u_opacity", params.m_opacity);
+  Parameter::CheckApply(guard, "u_displayColorMode", params.m_displayColorMode);
 }
 
 void GLProgramParamsSetter::Apply(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::GpuProgram> program,
