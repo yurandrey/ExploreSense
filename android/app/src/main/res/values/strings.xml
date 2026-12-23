@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Project only name, app_name is added to strings in build.gradle & can contain "Debug" etc. prefixes. -->
-    <string name="project_name" translatable="false">CoMaps</string>
+    <string name="project_name" translatable="false">ExploreSense</string>
     <string name="app_site_url">https://comaps.app/</string>
     <!-- SECTION: Strings -->
     <!-- Button text (should be short) -->
@@ -1084,4 +1084,7 @@
     <string name="send_report">Send bug report</string>
     <string name="crash_explainer"><![CDATA[An error occurred in CoMaps. Please consider sending a bug report to our developers to help resolve the issue. All bug reports contain your current location and recent search history. Your emailed log file will be handled according to our <a href="https://www.comaps.app/privacy/">privacy policy</a>.]]></string>
     <string name="crash_enable_logging">You can also enable logging so that more information is available next time a crash occurs. Logs will remain on your device until you choose to send them. Logging can be turned back off in CoMaps Settings.</string>
+    <string name="exploresense_about_title">About ExploreSense</string>
+    <string name="exploresense_about_headline">Offline navigation and outdoor instruments</string>
+    <string name="exploresense_upstream_credit">Based on CoMaps and Organic Maps. Open-source software; see copyright and license information below.</string>
 </resources>

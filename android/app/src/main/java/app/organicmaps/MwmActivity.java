@@ -5,7 +5,6 @@ import static android.Manifest.permission.ACCESS_FINE_LOCATION;
 import static android.Manifest.permission.POST_NOTIFICATIONS;
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 import static app.organicmaps.leftbutton.LeftButtonsHolder.BUTTON_ADD_PLACE_CODE;
-import static app.organicmaps.leftbutton.LeftButtonsHolder.BUTTON_HELP_CODE;
 import static app.organicmaps.leftbutton.LeftButtonsHolder.BUTTON_RECORD_TRACK_CODE;
 import static app.organicmaps.leftbutton.LeftButtonsHolder.BUTTON_SETTINGS_CODE;
 import static app.organicmaps.sdk.location.LocationState.FOLLOW;
@@ -776,32 +775,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private void prepareNavigationButtons()
   {
     buttonsHolder = LeftButtonsHolder.getInstance(this);
-    buttonsHolder.registerButton(new LeftButton() {
-      @Override
-      public String getCode()
-      {
-        return BUTTON_HELP_CODE;
-      }
-
-      @Override
-      public String getPrefsName()
-      {
-        return getString(R.string.about_help);
-      }
-
-      @Override
-      public void drawIcon(FloatingActionButton imageView)
-      {
-        imageView.setImageResource(R.drawable.ic_logo_monochrome);
-      }
-
-      @Override
-      public void onClick(FloatingActionButton left)
-      {
-        Intent intent = new Intent(MwmActivity.this, HelpActivity.class);
-        MwmActivity.this.startActivity(intent);
-      }
-    });
     buttonsHolder.registerButton(new LeftButton() {
       @Override
       public String getCode()
@@ -2595,9 +2568,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
       items.add(new MenuBottomSheetItem(R.string.share_my_location, R.drawable.ic_share,
                                         this::onShareLocationOptionSelected));
-
-      if (!BUTTON_HELP_CODE.equals(activeLeftButton))
-        items.add(new MenuBottomSheetItem(R.string.about_help, R.drawable.ic_logo_monochrome, this::showHelp));
 
       return items;
     }

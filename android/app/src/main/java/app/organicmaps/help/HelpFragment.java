@@ -120,7 +120,7 @@ public class HelpFragment extends BaseMwmFragment implements View.OnClickListene
     else if (id == R.id.email)
       Utils.sendTo(requireContext(), BuildConfig.SUPPORT_MAIL, getString(R.string.project_name));
     else if (id == R.id.code_repo)
-      Utils.openUrl(requireActivity(), Constants.Url.CODE_REPO);
+      Utils.openUrl(requireActivity(), "https://github.com/yurandrey/ExploreSense");
     else if (id == R.id.mastodon)
       Utils.openUrl(requireActivity(), Constants.Url.MASTODON);
     else if (id == R.id.matrix)

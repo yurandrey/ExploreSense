@@ -997,4 +997,7 @@
     <string name="permission_read_navigation_description">Доступ к навигационной информации в реальном времени, включая предстоящие маневры и названия улиц</string>
     <string name="charge_socket_type1_combo">Комбинированный разъем Type 1</string>
     <string name="bookmarks_text_placement_title">Названия избранных на карте</string>
+    <string name="exploresense_about_title">Об ExploreSense</string>
+    <string name="exploresense_about_headline">Автономная навигация и полевые измерительные инструменты</string>
+    <string name="exploresense_upstream_credit">Основано на CoMaps и Organic Maps. Программное обеспечение с открытым исходным кодом; сведения об авторских правах и лицензиях приведены ниже.</string>
 </resources>

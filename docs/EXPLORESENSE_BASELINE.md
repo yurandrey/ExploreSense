@@ -8,3 +8,12 @@
 - Interim builds use the upstream debug signing key for testing only. Do not distribute as production releases.
 - Upstream license, copyright and attribution must be preserved.
 - Next: verify rebranded APK, integrate approved artwork, configure project-owned signing, then implement new features.
+
+## Checkpoint V0.0 / first UI adjustment
+
+- V0.0.4 rebranded build run 51381812837: both architectures and lint passed.
+- V0.0.5: approved source SVG stored at docs/branding/ExploreSense.svg; adaptive, legacy, splash, About and monochrome Android resources updated. Android runtime rendering remains to be tested.
+- V0.0.6: manual build profiles and private release signing support; no private key has been provisioned.
+- Initial V0.1 adjustment: About shortcut and duplicate map-menu entry removed; the existing Settings > About screen remains. Legacy help shortcut preference falls back to disabled; other configurable buttons and explicit help commands retained.
+- About screen identifies ExploreSense and credits upstream CoMaps and Organic Maps. Upstream community/support links and licenses retained. Further review of localized text, service endpoints and store assets is pending.
+- Next checkpoint: arm64-test, lint, install alongside the earlier Test APK and inspect launcher, splash, settings, About, map and routing. Do not mark the baseline accepted before the checks pass.
