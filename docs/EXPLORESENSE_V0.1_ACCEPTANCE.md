@@ -33,3 +33,7 @@ Do not start a build after each change. The next manual Android Check on v0.0-ba
 No full Android build has been started for these changes. Phone and traffic inspection must not be reported as passed until actually performed.
 
 Test all seven appearance choices, including both contrast bases, switching between them and normal modes, persistence after restart, route following and QR export. The new dark contrast mode must not change the ordinary dark palette.
+
+## First integrated build (run 51417821675)
+
+Both Android Lint and ARM64 WebBeta stopped on the same Java compiler error at MapButtonsController.java:229: core_my_position belongs to the SDK resource namespace, not the app namespace. Corrected the reference to app.organicmaps.sdk.R.string.core_my_position (verified the declaration in sdk/src/main/res/values/strings.xml). No other compiler error appeared in either job log. Vulkan shader generation completed, but APK and unit-test artifacts were not produced. Retry with a new manual run on the updated branch; rerunning the failed attempt would use the old commit. No successful rebuild or phone test yet.

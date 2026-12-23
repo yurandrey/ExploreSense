@@ -226,7 +226,8 @@ public class MapButtonsController extends Fragment
         return true;
       } : null);
       position.setLongClickable(enabled);
-      position.setContentDescription(getString(enabled ? R.string.es_glove_position_hint : R.string.core_my_position));
+      position.setContentDescription(getString(enabled ? R.string.es_glove_position_hint
+                                                       : app.organicmaps.sdk.R.string.core_my_position));
     }
   }
 
