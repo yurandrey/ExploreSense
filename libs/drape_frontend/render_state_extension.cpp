@@ -17,7 +17,8 @@ std::array<RenderStateExtension, static_cast<size_t>(DepthLayer::LayersCount)> k
     RenderStateExtension(DepthLayer::RoutingMarkLayer),
     RenderStateExtension(DepthLayer::SearchMarkLayer),
     RenderStateExtension(DepthLayer::GuiLayer),
-    RenderStateExtension(DepthLayer::OverlayUnderBuildingLayer)};
+    RenderStateExtension(DepthLayer::OverlayUnderBuildingLayer),
+    RenderStateExtension(DepthLayer::DownloadedCoverageLayer)};
 
 struct RenderStateExtensionFactory
 {

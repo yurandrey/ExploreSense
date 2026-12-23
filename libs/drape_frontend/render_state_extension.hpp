@@ -27,6 +27,7 @@ enum class DepthLayer : uint8_t
   SearchMarkLayer,
   GuiLayer,
   OverlayUnderBuildingLayer,
+  DownloadedCoverageLayer,
   LayersCount
 };
 
@@ -63,6 +64,7 @@ inline std::string DebugPrint(DepthLayer layer)
   case DepthLayer::RoutingMarkLayer: return "RoutingMarkLayer";
   case DepthLayer::SearchMarkLayer: return "SearchMarkLayer";
   case DepthLayer::GuiLayer: return "GuiLayer";
+  case DepthLayer::DownloadedCoverageLayer: return "DownloadedCoverageLayer";
   case DepthLayer::LayersCount: CHECK(false, ("Try to output LayersCount"));
   }
   CHECK(false, ("Unknown layer"));

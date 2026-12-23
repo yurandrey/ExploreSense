@@ -1580,9 +1580,21 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
         continue;
       auto const triangles = m_infoGetter->GetRegionTriangles(id);
       for (size_t i = 0; i + 2 < triangles->size(); i += 3)
-        m2::ClipTriangleByRect(rect, (*triangles)[i], (*triangles)[i+1], (*triangles)[i+2],
-          [&result](auto const & a, auto const & b, auto const & c)
-          { result.insert(result.end(), {a, b, c}); });
+      {
+        auto const & a = (*triangles)[i];
+        auto const & b = (*triangles)[i + 1];
+        auto const & c = (*triangles)[i + 2];
+        m2::RectD bounds(a, b);
+        bounds.Add(c);
+        if (!bounds.IsIntersect(rect))
+          continue;
+        m2::ClipTriangleByRect(rect, a, b, c, [&result](auto const & p1, auto const & p2, auto const & p3)
+        {
+          result.push_back(p1);
+          result.push_back(p2);
+          result.push_back(p3);
+        });
+      }
     }
     return result;
   };

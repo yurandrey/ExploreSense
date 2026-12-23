@@ -424,7 +424,7 @@ void RuleDrawer::DrawDownloadedCoverage(std::vector<m2::PointD> triangles)
   AreaViewParams params;
   params.m_tileCenter = m_globalRect.Center();
   params.m_depthTestEnabled = false;
-  params.m_depth = dp::kMaxDepth - 1.0f;
+  params.m_depthLayer = DepthLayer::DownloadedCoverageLayer;
   bool const dark = MapStyleIsDark(GetStyleReader().GetCurrentStyle());
   params.m_color = dark ? dp::Color(88, 240, 160, 40) : dp::Color(69, 164, 108, 38);
   auto shape = make_unique_dp<AreaShape>(std::move(triangles), BuildingOutline{}, params);

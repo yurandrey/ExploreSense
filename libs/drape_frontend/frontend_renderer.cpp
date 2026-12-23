@@ -1567,6 +1567,16 @@ void FrontendRenderer::Render2dLayer(ScreenBase const & modelView)
   DEBUG_LABEL(m_context, "2D Layer");
   for (drape_ptr<RenderGroup> const & group : layer2d.m_renderGroups)
     RenderSingleGroup(m_context, modelView, make_ref(group));
+
+  // Paint coverage with the same modelView as the base map, before labels,
+  // user marks and routes. Never display retained overview tiles at detail zoom.
+  if (GetCurrentZoom() <= 9)
+  {
+    auto & coverage = m_layers[static_cast<size_t>(DepthLayer::DownloadedCoverageLayer)];
+    coverage.Sort(make_ref(m_overlayTree));
+    for (auto const & group : coverage.m_renderGroups)
+      RenderSingleGroup(m_context, modelView, make_ref(group));
+  }
 }
 
 void FrontendRenderer::PreRender3dLayer(ScreenBase const & modelView)
