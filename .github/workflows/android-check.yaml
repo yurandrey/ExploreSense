@@ -121,12 +121,30 @@ jobs:
         run: |
           cmake --version
           ninja --version
-          ./gradlew -P${{ matrix.arch }} assemble${{ matrix.flavor }}
+          if [[ "${{ matrix.flavor }}" == "WebBeta" ]]; then
+            ./gradlew -P${{ matrix.arch }} :app:assembleWebBeta \
+              :app:testWebBetaUnitTest --tests 'app.organicmaps.maplayer.PointQrTest' \
+              --tests 'app.organicmaps.maplayer.QrPointPayloadTest' \
+              :sdk:testBetaUnitTest --tests 'app.organicmaps.sdk.widget.placepage.ExploreCoordinatesTest' \
+              --tests 'app.organicmaps.sdk.util.ExploreNetworkPolicyTest'
+          else
+            ./gradlew -P${{ matrix.arch }} assemble${{ matrix.flavor }}
+          fi
 
       - name: Remove temporary release key
         if: always() && matrix.flavor == 'WebRelease'
         shell: bash
         run: rm -f "$RUNNER_TEMP/exploresense-release.p12"
+
+      - name: Upload V0.1 unit test results
+        if: always() && matrix.flavor == 'WebBeta'
+        uses: actions/upload-artifact@v6
+        with:
+          name: v0.1-unit-tests
+          path: |
+            android/app/build/test-results/testWebBetaUnitTest/
+            android/sdk/build/test-results/testBetaUnitTest/
+          if-no-files-found: warn
 
       - name: Upload ${{ matrix.flavor }} apk
         uses: actions/upload-artifact@v6
