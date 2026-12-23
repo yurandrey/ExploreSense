@@ -1,0 +1,20 @@
+# ExploreSense privacy and network requirements
+
+Non-negotiable: no telemetry, analytics, tracking, advertising identifiers, usage statistics, silent diagnostic transmission, or mandatory accounts. Do not collect data beyond a feature's legitimate needs. Do not send local routes, tracks, positions, sensor data, search history, or logs to a remote service unless that data is necessary for an explicitly selected user feature. No automatic crash-report submission. Local crash reports may be copied to the clipboard on request, with a warning that their contents may be sensitive. Optional local diagnostic logging remains user-controlled.
+
+## Network policy (agreed requirements; central enforcement not yet implemented)
+
+- Strict offline: no application-originated internet traffic, including background jobs and retries. Local navigation and stored data continue to work.
+- Downloads only (proposed default): allow explicitly requested or configured background map, imagery, terrain, weather and other reference-data downloads, including required metadata. No unrelated outgoing user content.
+- Full functional networking: also allow explicitly enabled online features, e.g. submitting user-created OSM edits, requested sharing and supported network devices. Never permits telemetry or silent diagnostic transmission.
+- Background transfers are allowed for authorized functionality, not as a general exception. Users must be able to cancel them; policy changes must stop disallowed work. Distinguish internet access from user-selected local BLE, USB and LAN device connections.
+- Document network endpoints, payloads, and triggers; account for native HTTP, Android workers, external intents, location providers and libraries. Test cold launch, idle operation and all modes with traffic inspection before asserting compliance.
+- Network providers may see necessary request metadata (IP, requested tile/region). Do not send additional position/history/identifiers.
+
+## Implemented in this checkpoint (not yet built or runtime-tested)
+
+- Crash screen copies only local crash reports, explicitly on request. No zip/email workflow, no attached search history or location. Report content can contain sensitive information. The restart-and-discard action removes the pending reports and returns to the normal splash path.
+- Fatal startup errors can be copied locally. General bug reporting opens the project issues page without attaching logs.
+- Disable Android app backup and exclude application data from legacy and Android 12+ backup/transfer rules.
+- Google location services remain opt-in (default false). System/third-party provider behavior must be audited separately.
+- Network mode switches and complete native/dependency/worker audit are outstanding. These changes do not constitute verified zero-traffic operation.

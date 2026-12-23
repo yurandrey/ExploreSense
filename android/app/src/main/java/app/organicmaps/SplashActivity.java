@@ -19,6 +19,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.OnApplyWindowInsetsListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import app.organicmaps.crashhandler.CrashReportClipboard;
 import app.organicmaps.downloader.DownloaderActivity;
 import app.organicmaps.intent.Factory;
 import app.organicmaps.sdk.location.LocationHelper;
@@ -26,8 +27,6 @@ import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.util.LocationUtils;
 import app.organicmaps.sdk.util.concurrency.UiThread;
 import app.organicmaps.sdk.util.log.Logger;
-import app.organicmaps.util.SharingUtils;
-import app.organicmaps.util.Utils;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.io.IOException;
 import java.util.Objects;
@@ -46,8 +45,6 @@ public class SplashActivity extends AppCompatActivity
   @SuppressWarnings("NotNullFieldNotInitialized")
   @NonNull
   private ActivityResultLauncher<String[]> mPermissionRequest;
-  @NonNull
-  private ActivityResultLauncher<SharingUtils.SharingIntent> mShareLauncher;
 
   @NonNull
   private final Runnable mInitCoreDelayedTask = this::init;
@@ -75,7 +72,6 @@ public class SplashActivity extends AppCompatActivity
       setResult(result.getResultCode(), result.getData());
       finish();
     });
-    mShareLauncher = SharingUtils.RegisterLauncher(this);
 
     if (MwmApplication.from(this).getDisplayManager().isCarDisplayUsed())
     {
@@ -124,8 +120,13 @@ public class SplashActivity extends AppCompatActivity
         .setTitle(titleId)
         .setMessage(messageId)
         .setPositiveButton(
-            R.string.report_a_bug,
-            (dialog, which) -> Utils.sendBugReport(mShareLauncher, this, "Fatal Error", Log.getStackTraceString(error)))
+            R.string.es_copy_crash_report,
+            (dialog, which) -> {
+              CrashReportClipboard.copyText(this, "ExploreSense " + app.organicmaps.BuildConfig.VERSION_NAME
+                  + "\n" + Log.getStackTraceString(error));
+              finish();
+            })
+        .setNegativeButton(android.R.string.cancel, (dialog, which) -> finish())
         .setCancelable(false)
         .show();
   }

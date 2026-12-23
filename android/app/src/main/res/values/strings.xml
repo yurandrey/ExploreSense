@@ -1087,4 +1087,11 @@
     <string name="exploresense_about_title">About ExploreSense</string>
     <string name="exploresense_about_headline">Offline navigation and outdoor instruments</string>
     <string name="exploresense_upstream_credit">Based on CoMaps and Organic Maps. Open-source software; see copyright and license information below.</string>
+    <string name="es_crash_title">ExploreSense needs to restart</string>
+    <string name="es_crash_local_explainer">The crash report is stored locally. Nothing is sent. You can copy it to the clipboard and decide what to share; it may contain sensitive details.</string>
+    <string name="es_copy_crash_report">Copy crash report</string>
+    <string name="es_restart_discard_report">Restart and discard report</string>
+    <string name="es_report_copied">Report copied to clipboard</string>
+    <string name="es_no_crash_report">No readable crash report</string>
+    <string name="es_copy_report_failed">Could not copy report</string>
 </resources>

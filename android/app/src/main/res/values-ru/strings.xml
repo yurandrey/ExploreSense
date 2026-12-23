@@ -1000,4 +1000,11 @@
     <string name="exploresense_about_title">Об ExploreSense</string>
     <string name="exploresense_about_headline">Автономная навигация и полевые измерительные инструменты</string>
     <string name="exploresense_upstream_credit">Основано на CoMaps и Organic Maps. Программное обеспечение с открытым исходным кодом; сведения об авторских правах и лицензиях приведены ниже.</string>
+    <string name="es_crash_title">ExploreSense необходимо перезапустить</string>
+    <string name="es_crash_local_explainer">Отчёт о сбое хранится локально. Ничего не отправляется. Можно скопировать его в буфер обмена и самостоятельно решить, чем поделиться; отчёт может содержать конфиденциальные сведения.</string>
+    <string name="es_copy_crash_report">Копировать отчёт о сбое</string>
+    <string name="es_restart_discard_report">Перезапустить и удалить отчёт</string>
+    <string name="es_report_copied">Отчёт скопирован в буфер обмена</string>
+    <string name="es_no_crash_report">Нет доступного отчёта о сбое</string>
+    <string name="es_copy_report_failed">Не удалось скопировать отчёт</string>
 </resources>
