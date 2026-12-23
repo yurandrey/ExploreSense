@@ -131,6 +131,7 @@ public final class HttpClient
           connection.setFixedLengthStreamingMode(p.data.length);
           try (OutputStream os = connection.getOutputStream())
           {
+            ExploreNetworkPolicy.requireAllowed(purpose);
             os.write(p.data);
           }
           Logger.d(TAG, "Sent " + p.httpMethod + " with content of size " + p.data.length);
@@ -139,18 +140,19 @@ public final class HttpClient
         {
           final File file = new File(p.inputFilePath);
           connection.setFixedLengthStreamingMode((int) file.length());
-          final BufferedInputStream istream = new BufferedInputStream(new FileInputStream(file), STREAM_BUFFER_SIZE);
-          final BufferedOutputStream ostream =
-              new BufferedOutputStream(connection.getOutputStream(), STREAM_BUFFER_SIZE);
-          final byte[] buffer = new byte[STREAM_BUFFER_SIZE];
-          int bytesRead;
-          while ((bytesRead = istream.read(buffer, 0, STREAM_BUFFER_SIZE)) > 0)
+          try (BufferedInputStream istream =
+                   new BufferedInputStream(new FileInputStream(file), STREAM_BUFFER_SIZE);
+               BufferedOutputStream ostream =
+                   new BufferedOutputStream(connection.getOutputStream(), STREAM_BUFFER_SIZE))
           {
-            ExploreNetworkPolicy.requireAllowed(purpose);
-          ostream.write(buffer, 0, bytesRead);
+            final byte[] buffer = new byte[STREAM_BUFFER_SIZE];
+            int bytesRead;
+            while ((bytesRead = istream.read(buffer, 0, STREAM_BUFFER_SIZE)) > 0)
+            {
+              ExploreNetworkPolicy.requireAllowed(purpose);
+              ostream.write(buffer, 0, bytesRead);
+            }
           }
-          istream.close(); // IOException
-          ostream.close(); // IOException
           Logger.d(TAG, "Sent " + p.httpMethod + " with file of size " + file.length());
         }
       }
@@ -187,30 +189,27 @@ public final class HttpClient
 
       try
       {
-        OutputStream ostream;
-        if (!TextUtils.isEmpty(p.outputFilePath))
-          ostream = new BufferedOutputStream(new FileOutputStream(p.outputFilePath), STREAM_BUFFER_SIZE);
-        else
-          ostream = new ByteArrayOutputStream(STREAM_BUFFER_SIZE);
-        // TODO(AlexZ): Add HTTP resume support in the future for partially downloaded files
-        final BufferedInputStream istream = new BufferedInputStream(getInputStream(connection), STREAM_BUFFER_SIZE);
-        final byte[] buffer = new byte[STREAM_BUFFER_SIZE];
-        // gzip encoding is transparently enabled and we can't use Content-Length for
-        // body reading if server has gzipped it.
-        int bytesRead;
-        while ((bytesRead = istream.read(buffer, 0, STREAM_BUFFER_SIZE)) > 0)
+        try (BufferedInputStream istream = new BufferedInputStream(getInputStream(connection), STREAM_BUFFER_SIZE);
+             OutputStream ostream = !TextUtils.isEmpty(p.outputFilePath)
+                 ? new BufferedOutputStream(new FileOutputStream(p.outputFilePath), STREAM_BUFFER_SIZE)
+                 : new ByteArrayOutputStream(STREAM_BUFFER_SIZE))
         {
-          // Read everything if Content-Length is not known in advance.
-          ostream.write(buffer, 0, bytesRead);
+          final byte[] buffer = new byte[STREAM_BUFFER_SIZE];
+          int bytesRead;
+          while ((bytesRead = istream.read(buffer, 0, STREAM_BUFFER_SIZE)) > 0)
+          {
+            ExploreNetworkPolicy.requireAllowed(purpose);
+            ostream.write(buffer, 0, bytesRead);
+          }
+          if (ostream instanceof ByteArrayOutputStream)
+            p.data = ((ByteArrayOutputStream) ostream).toByteArray();
         }
-        istream.close(); // IOException
-        ostream.close(); // IOException
-        if (ostream instanceof ByteArrayOutputStream)
-          p.data = ((ByteArrayOutputStream) ostream).toByteArray();
       }
       catch (IOException ex)
       {
-        // Exception here means that there is no body in the response.
+        // A revoked policy must be reported as a failed request, not an empty success.
+        ExploreNetworkPolicy.requireAllowed(purpose);
+        // Preserve the upstream handling of responses with no body.
       }
     }
     finally

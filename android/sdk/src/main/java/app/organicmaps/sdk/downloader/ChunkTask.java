@@ -15,7 +15,6 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
-import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -159,18 +158,19 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
       }
 
       ExploreNetworkPolicy.requireAllowed(mPurpose);
-      final Map<?, ?> requestParams = urlConnection.getRequestProperties();
 
       if (mPostBody != null)
       {
         urlConnection.setDoOutput(true);
         urlConnection.setFixedLengthStreamingMode(mPostBody.length);
 
-        final DataOutputStream os = new DataOutputStream(urlConnection.getOutputStream());
-        os.write(mPostBody);
-        os.flush();
-        mPostBody = null;
-        Utils.closeSafely(os);
+        try (DataOutputStream os = new DataOutputStream(urlConnection.getOutputStream()))
+        {
+          ExploreNetworkPolicy.requireAllowed(mPurpose);
+          os.write(mPostBody);
+          os.flush();
+          mPostBody = null;
+        }
       }
 
       if (isCancelled())
@@ -189,8 +189,7 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
       if ((isChunk && err != HttpURLConnection.HTTP_PARTIAL) || (!isChunk && err != HttpURLConnection.HTTP_OK))
       {
         // we've set error code so client should be notified about the error
-        Logger.w(TAG, "Error for " + urlConnection.getURL() + ": Server replied with code " + err
-                          + ", aborting download. " + Utils.mapPrettyPrint(requestParams));
+        Logger.w(TAG, "Map download: server replied with code " + err + ", aborting download.");
         return INCONSISTENT_FILE_SIZE;
       }
 
@@ -205,7 +204,7 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
         if (contentLength != mExpectedFileSize)
         {
           // we've set error code so client should be notified about the error
-          Logger.w(TAG, "Error for " + urlConnection.getURL() + ": Invalid file size received (" + contentLength
+          Logger.w(TAG, "Map download: invalid file size received (" + contentLength
                             + ") while expecting " + mExpectedFileSize + ". Aborting download.");
           return INCONSISTENT_FILE_SIZE;
         }
@@ -216,12 +215,12 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
     }
     catch (final MalformedURLException ex)
     {
-      Logger.e(TAG, "Invalid url: " + mUrl, ex);
+      Logger.e(TAG, "Invalid map download URL");
       return INVALID_URL;
     }
     catch (final IOException ex)
     {
-      Logger.d(TAG, "IOException in doInBackground for URL: " + mUrl, ex);
+      Logger.d(TAG, "Map download failed: " + ex.getClass().getSimpleName());
       return IO_EXCEPTION;
     }
     finally
@@ -250,7 +249,7 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
       }
       catch (final IOException ex)
       {
-        Logger.e(TAG, "IOException in downloadFromStream for buffer size: " + size, ex);
+        Logger.e(TAG, "Map download stream error at buffer size " + size + ": " + ex.getClass().getSimpleName());
       }
     }
 

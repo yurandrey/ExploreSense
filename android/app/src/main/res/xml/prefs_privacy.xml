@@ -18,7 +18,7 @@
     app:singleLineTitle="false" />
 
   <SwitchPreferenceCompat
-    android:defaultValue="true"
+    android:persistent="false"
     android:key="@string/pref_search_history"
     android:title="@string/search_history_title"
     android:widgetLayout="@layout/preference_switch"

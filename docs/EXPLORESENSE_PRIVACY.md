@@ -26,3 +26,7 @@ Added persisted network mode (Downloads only by default; offline before initiali
 ## Independent A-GPS preference
 
 Enabled by default in all three network modes. Only requests Android GNSS assistance while navigation location updates are started, with precise location permission, a connected network and an enabled GPS provider. Retains the 16-hour throttle on accepted requests and does not attempt to contact assistance servers directly. This setting is an explicit exception to the application's offline HTTP policy; disabling it suppresses ExploreSense requests, not independent Android, chipset or carrier assistance. Google/fused and network-based location providers remain governed by the previously implemented network-mode rules. Vendor assistance may use mobile data and does not guarantee a fix. Android integration has not yet been compiled.
+
+## Pre-checkpoint hardening
+
+Search history is opt-in for fresh profiles; explicit saved choices remain respected. The Java recents entry point refuses to save or return history when disabled. Turning it off in settings clears the existing history. Android HTTP logs redact URL userinfo/path/query/fragment and map-chunk errors no longer print headers or raw request URLs. HTTP request/response streams close even on cancellation or an exception, and policy is checked during stream transfers. This does not yet certify all native logs, redirects, explicit custom server authentication, external document providers, Android services or all dependencies. Continue the network inventory and traffic tests before release.

@@ -485,7 +485,7 @@ public final class Config
 
   public static boolean isSearchHistoryEnabled()
   {
-    return getBool(KEY_PREF_SEARCH_HISTORY, true);
+    return getBool(KEY_PREF_SEARCH_HISTORY, false);
   }
 
   public static void setSearchHistoryEnabled(boolean enabled)

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.text.TextUtils;
 import androidx.annotation.NonNull;
 import app.organicmaps.sdk.util.Language;
+import app.organicmaps.sdk.util.Config;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,7 +17,8 @@ public final class SearchRecents
   public static void refresh()
   {
     sRecents.clear();
-    nativeGetList(sRecents);
+    if (Config.isSearchHistoryEnabled())
+      nativeGetList(sRecents);
   }
 
   public static int getSize()
@@ -31,7 +33,7 @@ public final class SearchRecents
 
   public static boolean add(@NonNull String query, @NonNull Context context)
   {
-    if (TextUtils.isEmpty(query))
+    if (!Config.isSearchHistoryEnabled() || TextUtils.isEmpty(query))
       return false;
 
     nativeAdd(Language.getKeyboardLocale(context), query);

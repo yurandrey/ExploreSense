@@ -37,7 +37,19 @@ public class Utils
 
   static String makeUrlSafe(@NonNull final String url)
   {
-    return url.replaceAll("(token|password|key)=([^&]+)", "***");
+    // Never log URL userinfo, path, query or fragment (they can contain personal data).
+    try
+    {
+      java.net.URI uri = new java.net.URI(url);
+      if (uri.getHost() != null && ("https".equalsIgnoreCase(uri.getScheme()) ||
+                                   "http".equalsIgnoreCase(uri.getScheme())))
+        return uri.getScheme() + "://" + uri.getHost() + (uri.getPort() < 0 ? "" : ":" + uri.getPort());
+    }
+    catch (java.net.URISyntaxException ignored)
+    {
+      // Invalid or non-HTTP URL: do not log its contents.
+    }
+    return "[redacted URL]";
   }
 
   // Called from JNI.
