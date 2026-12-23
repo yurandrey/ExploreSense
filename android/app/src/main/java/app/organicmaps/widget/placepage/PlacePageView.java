@@ -322,6 +322,7 @@ public class PlacePageView extends Fragment
     mTvOsmDescription = mFrame.findViewById(R.id.tv__osm_description);
     mTvOsmDescription.setOnLongClickListener(this);
 
+    mPreview.findViewById(R.id.es_place_qr_button).setOnClickListener(v -> showSelectedPointQr());
     MaterialButton shareButton = mPreview.findViewById(R.id.share_button);
     shareButton.setOnClickListener(this::shareClickListener);
 
@@ -447,6 +448,7 @@ public class PlacePageView extends Fragment
   {
     refreshPreview();
     refreshDetails();
+    UiUtils.showIf(!mMapObject.isTrack(), mPreview.findViewById(R.id.es_place_qr_button));
     final Location loc = MwmApplication.from(requireContext()).getLocationHelper().getSavedLocation();
     if (mMapObject.isMyPosition())
       refreshMyPosition(loc);
@@ -979,6 +981,30 @@ public class PlacePageView extends Fragment
     ((MaterialTextView) mFrame.findViewById(R.id.es_coordinate_format_button)).setText(mCoordsFormat.getLabel());
   }
 
+  private void showSelectedPointQr()
+  {
+    if (mMapObject == null || mMapObject.isTrack())
+      return;
+
+    double lat = mMapObject.getLat(), lon = mMapObject.getLon();
+    if (mMapObject.isMyPosition())
+    {
+      final var helper = MwmApplication.from(requireContext()).getLocationHelper();
+      final Location fix = helper.isActive() ? helper.getSavedLocation() : null;
+      final long age = fix == null ? Long.MAX_VALUE :
+          android.os.SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos();
+      if (fix == null || age < 0 || age > 30_000_000_000L)
+      {
+        android.widget.Toast.makeText(requireContext(), R.string.unknown_current_position,
+            android.widget.Toast.LENGTH_SHORT).show();
+        return;
+      }
+      lat = fix.getLatitude();
+      lon = fix.getLongitude();
+    }
+    PointQrDialog.show(getParentFragmentManager(), lat, lon);
+  }
+
   private void showCoordinateFormats(View anchor)
   {
     if (mMapObject == null)
@@ -993,15 +1019,7 @@ public class PlacePageView extends Fragment
           .setCheckable(true).setChecked(format == mCoordsFormat).setEnabled(value != null);
     }
     popup.getMenu().setGroupCheckable(1, true, true);
-    final int qrMenuId = 100;
-    popup.getMenu().add(2, qrMenuId, 0, R.string.es_qr_point_title);
     popup.setOnMenuItemClickListener(item -> {
-      if (item.getItemId() == qrMenuId)
-      {
-        if (mMapObject != null)
-          PointQrDialog.show(getParentFragmentManager(), mMapObject.getLat(), mMapObject.getLon());
-        return true;
-      }
       mCoordsFormat = CoordinatesFormat.displayFromId(item.getItemId());
       MwmApplication.prefs(requireContext()).edit().putInt(PREF_COORDINATES_FORMAT, mCoordsFormat.getId()).apply();
       refreshLatLon();
