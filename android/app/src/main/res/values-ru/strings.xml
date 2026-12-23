@@ -1088,4 +1088,6 @@
     <string name="es_volume_zoom_step">Коэффициент масштаба за нажатие</string>
     <string name="es_map_crosshair_title">Перекрестие в центре карты</string>
     <string name="es_map_crosshair_summary">Показывать перекрестие на карте. При выборе точки и работе с линейкой оно отображается всегда.</string>
+    <string name="es_osm_credit">Картографические данные © OpenStreetMap · ODbL</string>
+    <string name="es_splash_continue">Продолжить</string>
 </resources>

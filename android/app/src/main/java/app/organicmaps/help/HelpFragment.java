@@ -31,7 +31,8 @@ public class HelpFragment extends BaseMwmFragment
 
     TextView osm = root.findViewById(R.id.osm_presentation);
     osm.setText(getString(R.string.osm_presentation,
-        DateUtils.getShortDateFormatter().format(Framework.getDataVersion())));
+        DateUtils.getShortDateFormatter().format(Framework.getDataVersion())) + "\n" +
+        getString(R.string.es_osm_credit) + "\nhttps://www.openstreetmap.org/copyright");
     Linkify.addLinks(osm, Linkify.WEB_URLS);
 
     root.findViewById(R.id.code_repo).setOnClickListener(v ->

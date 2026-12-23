@@ -146,7 +146,9 @@ public final class Map
     final int x = offsetX < 0 ? mBottomWidgetOffsetX : offsetX;
     final int y = offsetY < 0 ? mBottomWidgetOffsetY : offsetY;
     updateRulerOffset(context, x, y);
-    updateAttributionOffset(context, x, y);
+    // Device startup displays the attribution separately; keep the car widget.
+    if (mDisplayType != DisplayType.Device)
+      updateAttributionOffset(context, x, y);
     mBottomWidgetOffsetX = x;
     mBottomWidgetOffsetY = y;
   }

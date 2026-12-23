@@ -1175,4 +1175,6 @@
     <string name="es_volume_zoom_step">Zoom factor per press</string>
     <string name="es_map_crosshair_title">Map center crosshair</string>
     <string name="es_map_crosshair_summary">Show the crosshair on the map. Point selection and ruler mode always show it.</string>
+    <string name="es_osm_credit">Map data © OpenStreetMap contributors · ODbL</string>
+    <string name="es_splash_continue">Continue</string>
 </resources>

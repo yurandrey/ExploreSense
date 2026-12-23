@@ -30,11 +30,18 @@
       android:id="@+id/tv__splash_subtitle"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-      android:text="@string/splash_subtitle"
+      android:text="@string/es_osm_credit"
       android:layout_marginStart="@dimen/margin_double"
       android:layout_marginEnd="@dimen/margin_double"
       android:layout_marginBottom="@dimen/margin_double"
       android:gravity="center_horizontal"
       android:textAppearance="@style/MwmTextAppearance.Toolbar" />
+
+  <com.google.android.material.button.MaterialButton
+      android:id="@+id/es_splash_continue"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginBottom="@dimen/margin_base"
+      android:text="@string/es_splash_continue" />
 
 </LinearLayout>

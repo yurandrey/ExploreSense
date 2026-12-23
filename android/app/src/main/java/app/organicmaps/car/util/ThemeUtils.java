@@ -3,7 +3,6 @@ package app.organicmaps.car.util;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.location.Location;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
@@ -20,10 +19,8 @@ public final class ThemeUtils
 {
   public enum ThemeMode
   {
-    AUTO(R.string.auto, Config.UiTheme.AUTO),
-    SUNRISE_SUNSET(R.string.car_theme_sunrise_sunset, "sunrise_sunset"),
-    LIGHT(R.string.off, Config.UiTheme.DEFAULT),
-    NIGHT(R.string.on, Config.UiTheme.NIGHT);
+    LIGHT(R.string.es_theme_light, Config.UiTheme.DEFAULT),
+    NIGHT(R.string.es_theme_dark, Config.UiTheme.NIGHT);
 
     ThemeMode(@StringRes int titleId, @NonNull String config)
     {
@@ -66,6 +63,7 @@ public final class ThemeUtils
   @UiThread
   public static void update(@NonNull CarContext context, @NonNull ThemeMode oldThemeMode)
   {
+    MapAppearance.setDisplayColorMode(MapAppearance.DisplayColorMode.NORMAL);
     final MapAppearance newMapAppearance = isNight(context, oldThemeMode) ? MapAppearance.Dark : MapAppearance.Light;
 
     if (MapAppearance.get() != newMapAppearance)
@@ -76,10 +74,7 @@ public final class ThemeUtils
                                     || MwmApplication.from(context).getDisplayManager().isCarDisplayUsed();
     Framework.nativeSwitchToUsingVehicleStyle(useVehicleStyle);
 
-    if (oldThemeMode == ThemeMode.SUNRISE_SUNSET)
-      scheduleSunCheck(context);
-    else
-      cancelSunCheck();
+    cancelSunCheck();
   }
 
   public static boolean isNightMode(@NonNull CarContext context)
@@ -97,32 +92,9 @@ public final class ThemeUtils
     sSunCheck = null;
   }
 
-  private static void scheduleSunCheck(@NonNull CarContext context)
-  {
-    cancelSunCheck();
-    sSunCheck = () -> update(context);
-    app.organicmaps.sdk.util.concurrency.UiThread.runLater(sSunCheck, SUN_CHECK_INTERVAL_MS);
-  }
-
   private static boolean isNight(@NonNull CarContext context, @NonNull ThemeMode themeMode)
   {
-    if (themeMode == ThemeMode.NIGHT)
-      return true;
-    if (themeMode == ThemeMode.SUNRISE_SUNSET)
-      return !isDaytime(context);
-    if (themeMode == ThemeMode.AUTO)
-      return context.isDarkMode();
-    return false;
-  }
-
-  private static boolean isDaytime(@NonNull CarContext context)
-  {
-    final Location last = MwmApplication.from(context).getLocationHelper().getSavedLocation();
-    if (last == null)
-      return !context.isDarkMode();
-
-    final long currentTimeSec = System.currentTimeMillis() / 1000;
-    return Framework.nativeIsDayTime(currentTimeSec, last.getLatitude(), last.getLongitude());
+    return themeMode == ThemeMode.NIGHT;
   }
 
   @SuppressLint("ApplySharedPref")
@@ -136,14 +108,17 @@ public final class ThemeUtils
   @NonNull
   public static ThemeMode getThemeMode(@NonNull CarContext context)
   {
-    final String themeMode = getSharedPreferences(context).getString(THEME_KEY, ThemeMode.AUTO.getConfig());
+    final String themeMode = getSharedPreferences(context).getString(THEME_KEY, ThemeMode.LIGHT.getConfig());
 
     for (final ThemeMode mode : ThemeMode.values())
     {
       if (themeMode.equals(mode.getConfig()))
         return mode;
     }
-    throw new IllegalArgumentException("Unsupported value");
+    // Migrate old automatic car themes to the current fixed appearance.
+    final ThemeMode fixed = context.isDarkMode() ? ThemeMode.NIGHT : ThemeMode.LIGHT;
+    getSharedPreferences(context).edit().putString(THEME_KEY, fixed.getConfig()).apply();
+    return fixed;
   }
 
   @NonNull
