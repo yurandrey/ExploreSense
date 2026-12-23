@@ -26,10 +26,14 @@ public class AndroidNativeProvider extends BaseLocationProvider
 
   private class NativeLocationListener implements LocationListenerCompat
   {
+    private final int mSession;
+    NativeLocationListener(int session) { mSession = session; }
+    private boolean isCurrent() { return mSession == mGeneration; }
+
     @Override
     public void onLocationChanged(@NonNull Location location)
     {
-      if (!mProviders.isEmpty() && (ExploreNetworkPolicy.allowsOnlineFeatures() ||
+      if (isCurrent() && !mProviders.isEmpty() && (ExploreNetworkPolicy.allowsCombinedLocation() ||
           LocationManager.GPS_PROVIDER.equals(location.getProvider())))
         mListener.onLocationChanged(location);
     }
@@ -37,6 +41,8 @@ public class AndroidNativeProvider extends BaseLocationProvider
     @Override
     public void onProviderDisabled(@NonNull String provider)
     {
+      if (!isCurrent())
+        return;
       Logger.d(TAG, "Disabled location provider: " + provider);
       mProviders.remove(provider);
       if (mProviders.isEmpty())
@@ -46,9 +52,11 @@ public class AndroidNativeProvider extends BaseLocationProvider
     @Override
     public void onProviderEnabled(@NonNull String provider)
     {
+      if (!isCurrent())
+        return;
       Logger.d(TAG, "Enabled location provider: " + provider);
       // Only a registered, policy-authorized provider may participate.
-      if (ExploreNetworkPolicy.allowsOnlineFeatures() || LocationManager.GPS_PROVIDER.equals(provider))
+      if (ExploreNetworkPolicy.allowsCombinedLocation() || LocationManager.GPS_PROVIDER.equals(provider))
         mProviders.add(provider);
     }
 
@@ -66,8 +74,12 @@ public class AndroidNativeProvider extends BaseLocationProvider
   private final Set<String> mProviders;
   private int mGeneration;
 
-  @NonNull
-  final private NativeLocationListener mNativeLocationListener = new NativeLocationListener();
+  private NativeLocationListener mNativeLocationListener;
+
+  public String getRegisteredProviders()
+  {
+    return mProviders.isEmpty() ? "—" : android.text.TextUtils.join(", ", mProviders);
+  }
 
   public AndroidNativeProvider(@NonNull Context context, @NonNull BaseLocationProvider.Listener listener)
   {
@@ -87,17 +99,19 @@ public class AndroidNativeProvider extends BaseLocationProvider
   {
     Logger.d(TAG);
     final int generation = ++mGeneration;
-    if (!mProviders.isEmpty())
+    if (mNativeLocationListener != null)
       throw new IllegalStateException("Already started");
+    mNativeLocationListener = new NativeLocationListener(generation);
 
     final LocationRequestCompat locationRequest =
         new LocationRequestCompat
             .Builder(interval)
             // The quality is a hint to providers on how they should weigh power vs accuracy tradeoffs.
             .setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY)
+            .setMinUpdateIntervalMillis(interval)
             .build();
 
-    if (!ExploreNetworkPolicy.allowsOnlineFeatures())
+    if (!ExploreNetworkPolicy.allowsCombinedLocation())
     {
       if (LocationUtils.checkFineLocationPermission(mContext) &&
           mLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
@@ -131,16 +145,30 @@ public class AndroidNativeProvider extends BaseLocationProvider
     }
 
     Location recent = null;
-    for (String provider : mProviders)
+    for (String provider : new HashSet<>(mProviders))
     {
-      Logger.d(TAG, "Request Android native provider '" + provider + "' to get locations at this interval = " + interval
-                        + " ms");
-      LocationManagerCompat.requestLocationUpdates(mLocationManager, provider, locationRequest, mNativeLocationListener,
-                                                   Looper.myLooper());
-      // An already available fix can be delivered immediately, without a new network request.
-      Location cached = mLocationManager.getLastKnownLocation(provider);
-      if (cached != null && (recent == null || cached.getElapsedRealtimeNanos() > recent.getElapsedRealtimeNanos()))
-        recent = cached;
+      Logger.d(TAG, "Request Android native provider '" + provider + "' at interval " + interval + " ms");
+      try
+      {
+        LocationManagerCompat.requestLocationUpdates(mLocationManager, provider, locationRequest,
+                                                     mNativeLocationListener, Looper.getMainLooper());
+        Location cached = mLocationManager.getLastKnownLocation(provider);
+        if (cached != null && (recent == null || cached.getElapsedRealtimeNanos() > recent.getElapsedRealtimeNanos()))
+          recent = cached;
+      }
+      catch (SecurityException | IllegalArgumentException e)
+      {
+        mProviders.remove(provider);
+        Logger.w(TAG, "Could not register " + provider + ": " + e.getClass().getSimpleName());
+      }
+    }
+    if (mProviders.isEmpty())
+    {
+      runLater(() -> {
+        if (generation == mGeneration && mProviders.isEmpty())
+          mListener.onLocationDisabled();
+      });
+      return;
     }
     final Location cached = recent;
     if (cached != null)
@@ -159,6 +187,8 @@ public class AndroidNativeProvider extends BaseLocationProvider
     Logger.d(TAG);
     ++mGeneration;
     mProviders.clear();
-    LocationManagerCompat.removeUpdates(mLocationManager, mNativeLocationListener);
+    if (mNativeLocationListener != null)
+      LocationManagerCompat.removeUpdates(mLocationManager, mNativeLocationListener);
+    mNativeLocationListener = null;
   }
 }

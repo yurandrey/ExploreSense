@@ -19,6 +19,16 @@ public class ExploreNetworkPolicyTest
     assertEquals(DOWNLOADS, ExploreNetworkPolicy.Mode.fromValue("bad"));
   }
 
+  @Test public void combinedPositioningConsentDoesNotChangeHttpPolicy()
+  {
+    assertFalse(ExploreNetworkPolicy.allowsCombinedLocation(OFFLINE, false));
+    assertFalse(ExploreNetworkPolicy.allowsCombinedLocation(OFFLINE, true));
+    assertFalse(ExploreNetworkPolicy.allowsCombinedLocation(DOWNLOADS, false));
+    assertTrue(ExploreNetworkPolicy.allowsCombinedLocation(DOWNLOADS, true));
+    assertTrue(ExploreNetworkPolicy.allowsCombinedLocation(FULL, false));
+    assertFalse(ExploreNetworkPolicy.allows(DOWNLOADS, ONLINE_FEATURE));
+  }
+
   @Test public void mapPathsAndBody() throws Exception
   {
     assertEquals(DOWNLOAD, ExploreNetworkPolicy.classifyChunk(new URL("https://example.test/maps/1/Latvia.mwm"), false));

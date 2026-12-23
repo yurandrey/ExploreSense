@@ -70,6 +70,9 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private long mLastAcceptedNanos;
   private int mSatellitesVisible = -1;
   private int mSatellitesUsed = -1;
+  private boolean mGnssCallbackRegistered;
+  private boolean mGnssStarted;
+  private boolean mColdRecoveryAttempted;
   private long mReceivedFixes;
   private long mAcceptedFixes;
 
@@ -78,12 +81,14 @@ public class LocationHelper implements BaseLocationProvider.Listener
     @Override
     public void onStarted()
     {
+      mGnssStarted = true;
       Logger.d(TAG);
     }
 
     @Override
     public void onStopped()
     {
+      mGnssStarted = false;
       mSatellitesVisible = -1;
       mSatellitesUsed = -1;
       Logger.d(TAG);
@@ -108,6 +113,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
           fixed = true;
         }
       }
+      mGnssStarted = true;
       mSatellitesVisible = status.getSatelliteCount();
       mSatellitesUsed = used;
       Logger.d(TAG, "total = " + status.getSatelliteCount() + " used = " + used + " fixed = " + fixed);
@@ -194,6 +200,12 @@ public class LocationHelper implements BaseLocationProvider.Listener
   public int getSatellitesVisible() { return mSatellitesVisible; }
   public int getSatellitesUsed() { return mSatellitesUsed; }
   public String getProviderName() { return mLocationProvider.getClass().getSimpleName(); }
+  public String getRegisteredProviders()
+  {
+    return mLocationProvider instanceof AndroidNativeProvider provider ? provider.getRegisteredProviders() : getProviderName();
+  }
+  public boolean isGnssCallbackRegistered() { return mGnssCallbackRegistered; }
+  public boolean isGnssStarted() { return mGnssStarted; }
   public long getReceivedFixes() { return mReceivedFixes; }
   public long getAcceptedFixes() { return mAcceptedFixes; }
 
@@ -213,13 +225,17 @@ public class LocationHelper implements BaseLocationProvider.Listener
     // than permanently preferring a provider that has stopped delivering.
     resetProviderDecision();
     long now = android.os.SystemClock.elapsedRealtimeNanos();
-    if (mLastAcceptedNanos > 0 && now - mLastAcceptedNanos >= 60_000_000_000L &&
-        now - mLastRecoveryNanos >= 60_000_000_000L &&
+    boolean stalled = mLastAcceptedNanos > 0 && now - mLastAcceptedNanos >= 60_000_000_000L;
+    boolean neverStarted = mLastAcceptedNanos == 0 && mReceivedFixes == 0 && !mGnssStarted &&
+        !mColdRecoveryAttempted && now - mLastRecoveryNanos >= 90_000_000_000L;
+    if ((stalled || neverStarted) && now - mLastRecoveryNanos >= 60_000_000_000L &&
         !(mLocationProvider instanceof RouteSimulationProvider) &&
         LocationUtils.checkLocationPermission(mContext))
     {
       mLastRecoveryNanos = now;
-      // Recover a stalled registration, but never repeatedly restart a cold GNSS acquisition.
+      if (neverStarted)
+        mColdRecoveryAttempted = true;
+      // One cold recovery only if no GNSS activity or coordinates were observed.
       Logger.w(TAG, "Restarting stalled location subscription");
       try
       {
@@ -491,6 +507,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
     if (active)
       stop();
     mLocationProvider = mLocationProviderFactory.getProvider(mContext, this);
+    mSavedLocation = null;
+    mMyPosition = null;
     resetProviderDecision();
     if (active && LocationUtils.checkLocationPermission(mContext))
       start();
@@ -520,13 +538,14 @@ public class LocationHelper implements BaseLocationProvider.Listener
                       + " oldInterval = " + oldInterval + " interval = " + mInterval);
     resetProviderDecision();
     mLastAcceptedNanos = 0;
+    mColdRecoveryAttempted = false;
     mReceivedFixes = 0;
     mAcceptedFixes = 0;
     mLastRecoveryNanos = android.os.SystemClock.elapsedRealtimeNanos();
     mActive = true;
+    subscribeToGnssStatusUpdates();
     mLocationProvider.start(mInterval);
     mHandler.postDelayed(mLocationTimeoutRunnable, LOCATION_UPDATE_TIMEOUT_MS);
-    subscribeToGnssStatusUpdates();
   }
 
   /**
@@ -610,8 +629,9 @@ public class LocationHelper implements BaseLocationProvider.Listener
     {
       boolean dataAccepted = manager.sendExtraCommand(LocationManager.GPS_PROVIDER, "force_xtra_injection", null);
       boolean timeAccepted = manager.sendExtraCommand(LocationManager.GPS_PROVIDER, "force_time_injection", null);
-      if (dataAccepted || timeAccepted)
+      if (dataAccepted)
         Config.setAgpsTimestamp(currentTimestamp);
+      Logger.d(TAG, "GNSS assistance command accepted: data=" + dataAccepted + " time=" + timeAccepted);
     }
     catch (RuntimeException e)
     {
@@ -628,14 +648,16 @@ public class LocationHelper implements BaseLocationProvider.Listener
     if (!LocationUtils.checkFineLocationPermission(mContext))
       return;
     final LocationManager locationManager = (LocationManager) mContext.getSystemService(Context.LOCATION_SERVICE);
-    LocationManagerCompat.registerGnssStatusCallback(locationManager, ContextCompat.getMainExecutor(mContext),
-                                                     mGnssStatusCallback);
+    mGnssCallbackRegistered = LocationManagerCompat.registerGnssStatusCallback(
+        locationManager, ContextCompat.getMainExecutor(mContext), mGnssStatusCallback);
   }
 
   private void unsubscribeFromGnssStatusUpdates()
   {
     final LocationManager locationManager = (LocationManager) mContext.getSystemService(Context.LOCATION_SERVICE);
     LocationManagerCompat.unregisterGnssStatusCallback(locationManager, mGnssStatusCallback);
+    mGnssCallbackRegistered = false;
+    mGnssStarted = false;
   }
 
   @UiThread

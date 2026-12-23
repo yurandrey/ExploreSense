@@ -79,6 +79,18 @@ public final class ExploreNetworkPolicy
     return allows(Purpose.ONLINE_FEATURE);
   }
 
+  /** System positioning is distinct from app HTTP requests. Strict offline never
+   * requests a fused/network provider; downloads-only requires separate consent. */
+  public static boolean allowsCombinedLocation(Mode mode, boolean consent)
+  {
+    return mode == Mode.FULL || (mode == Mode.DOWNLOADS && consent);
+  }
+
+  public static boolean allowsCombinedLocation()
+  {
+    return allowsCombinedLocation(sMode, Config.isCombinedLocationEnabled());
+  }
+
   public static void setMode(@NonNull Mode mode)
   {
     ArrayList<HttpURLConnection> revoked = new ArrayList<>();

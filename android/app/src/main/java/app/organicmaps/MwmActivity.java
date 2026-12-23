@@ -2003,7 +2003,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
     // GPS-only modes require precise permission; approximate permission alone
     // cannot satisfy a GPS provider request on Android.
-    if (!ExploreNetworkPolicy.allowsOnlineFeatures() && LocationUtils.checkLocationPermission(this) &&
+    if (!ExploreNetworkPolicy.allowsCombinedLocation() && LocationUtils.checkLocationPermission(this) &&
         !LocationUtils.checkFineLocationPermission(this))
     {
       LocationState.nativeOnLocationError(LocationState.ERROR_DENIED);
@@ -2147,7 +2147,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     {
       final boolean hasFineLocationPermission = LocationUtils.checkFineLocationPermission(this);
 
-      if (hasFineLocationPermission || ExploreNetworkPolicy.allowsOnlineFeatures())
+      if (hasFineLocationPermission || ExploreNetworkPolicy.allowsCombinedLocation())
         LocationState.nativeStartPendingPositionMode();
 
       if (requestedForRecording && hasFineLocationPermission)
@@ -2580,8 +2580,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     String age = fix == null ? "—" : Math.max(0L,
         (android.os.SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos()) / 1_000_000_000L) + " s";
     String source = fix == null ? "—" : String.valueOf(fix.getProvider());
-    String yes = getString(android.R.string.yes);
-    String no = getString(android.R.string.no);
+    String yes = getString(R.string.es_diagnostic_yes);
+    String no = getString(R.string.es_diagnostic_no);
     int visible = helper.getSatellitesVisible();
     int used = helper.getSatellitesUsed();
     String message = getString(R.string.es_gnss_diagnostics_details,
@@ -2593,6 +2593,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
         PowerManagment.isSystemPowerSaveMode(this) ? yes : no);
     message += "\n" + getString(R.string.es_gnss_agps_status, Config.isAgpsEnabled() ? yes : no);
     message += "\n" + getString(R.string.es_gnss_fix_counts, helper.getReceivedFixes(), helper.getAcceptedFixes());
+    message += "\n" + getString(R.string.es_gnss_subscription, helper.getRegisteredProviders(),
+        helper.isGnssCallbackRegistered() ? yes : no, helper.isGnssStarted() ? yes : no);
     final String diagnostics = message;
     new PaletteAlertDialogBuilder(this)
         .setTitle(R.string.es_gnss_diagnostics)

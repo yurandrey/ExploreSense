@@ -31,6 +31,7 @@ public class PrivacySettingsFragment extends BaseXmlSettingsFragment
     super.onViewCreated(view, savedInstanceState);
     initNetworkMode();
     initAgpsPreference();
+    initCombinedLocation();
     initPlayServicesPrefsCallbacks();
     initSearchPrivacyPrefsCallbacks();
   }
@@ -51,9 +52,24 @@ public class PrivacySettingsFragment extends BaseXmlSettingsFragment
       final int index = pref.findIndexOfValue(next.value);
       if (index >= 0)
         pref.setSummary(pref.getEntries()[index]);
+      final Preference combined = findPreference("exploresense_combined_location");
+      if (combined != null)
+        combined.setEnabled(next == ExploreNetworkPolicy.Mode.DOWNLOADS);
       final Preference play = findPreference(getString(R.string.pref_play_services));
       if (play != null)
         play.setEnabled(ExploreNetworkPolicy.allowsOnlineFeatures());
+      MwmApplication.from(requireContext()).getLocationHelper().refreshLocationProvider();
+      return true;
+    });
+  }
+
+  private void initCombinedLocation()
+  {
+    final TwoStatePreference pref = getPreference("exploresense_combined_location");
+    pref.setChecked(Config.isCombinedLocationEnabled());
+    pref.setEnabled(ExploreNetworkPolicy.getMode() == ExploreNetworkPolicy.Mode.DOWNLOADS);
+    pref.setOnPreferenceChangeListener((preference, value) -> {
+      Config.setCombinedLocationEnabled((Boolean) value);
       MwmApplication.from(requireContext()).getLocationHelper().refreshLocationProvider();
       return true;
     });

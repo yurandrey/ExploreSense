@@ -1180,4 +1180,9 @@
     <string name="es_gnss_agps_status">A-GPS enabled: %1$s</string>
     <string name="es_gnss_copy">Copy diagnostics</string>
     <string name="es_gnss_fix_counts">Updates received / accepted: %1$d / %2$d</string>
+    <string name="es_combined_location">Combined positioning in downloads mode</string>
+    <string name="es_combined_location_summary">Allow the Android system location provider to use GNSS, Wi-Fi and cellular data when only downloads are allowed. The system may communicate with its location service. Strict offline remains GNSS-only; full access already allows combined positioning.</string>
+    <string name="es_diagnostic_yes">Yes</string>
+    <string name="es_diagnostic_no">No</string>
+    <string name="es_gnss_subscription">Registered providers: %1$s\nGNSS callback registered: %2$s\nGNSS started: %3$s</string>
 </resources>

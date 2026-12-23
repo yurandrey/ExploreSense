@@ -1093,4 +1093,9 @@
     <string name="es_gnss_agps_status">A-GPS включён: %1$s</string>
     <string name="es_gnss_copy">Копировать диагностику</string>
     <string name="es_gnss_fix_counts">Обновлений получено / принято: %1$d / %2$d</string>
+    <string name="es_combined_location">Комбинированное позиционирование при загрузках</string>
+    <string name="es_combined_location_summary">Разрешить системному провайдеру Android использовать GNSS, Wi-Fi и сотовые сети в режиме «Только загрузки». Система может обращаться к своему сервису геолокации. Строгий офлайн использует только GNSS, полный доступ уже разрешает комбинированное позиционирование.</string>
+    <string name="es_diagnostic_yes">Да</string>
+    <string name="es_diagnostic_no">Нет</string>
+    <string name="es_gnss_subscription">Запрошенные провайдеры: %1$s\nПодписка на статус GNSS: %2$s\nGNSS запущен: %3$s</string>
 </resources>

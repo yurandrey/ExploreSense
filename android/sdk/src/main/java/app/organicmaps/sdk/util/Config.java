@@ -35,6 +35,7 @@ public final class Config
   private static final String KEY_PREF_ZOOM_BUTTONS = "ZoomButtonsEnabled";
   private static final String KEY_PREF_USE_GS = "UseGoogleServices";
   private static final String KEY_PREF_AGPS = "ExploreSenseAgpsEnabled";
+  private static final String KEY_PREF_COMBINED_LOCATION = "ExploreSenseCombinedLocation";
   private static final String KEY_PREF_GLOVE = "ExploreSenseGloveMode";
   private static final String KEY_PREF_INTERFACE_SCALE = "ExploreSenseInterfaceScale";
   private static final String KEY_PREF_VOLUME_ZOOM = "ExploreSenseVolumeZoom";
@@ -446,6 +447,16 @@ public final class Config
   public static void setInterfaceScale(int value)
   {
     setInt(KEY_PREF_INTERFACE_SCALE, Math.max(100, Math.min(150, value)));
+  }
+
+  public static boolean isCombinedLocationEnabled()
+  {
+    return getBool(KEY_PREF_COMBINED_LOCATION, false);
+  }
+
+  public static void setCombinedLocationEnabled(boolean enabled)
+  {
+    setBool(KEY_PREF_COMBINED_LOCATION, enabled);
   }
 
   public static boolean isAgpsEnabled()
