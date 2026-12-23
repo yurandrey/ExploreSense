@@ -115,7 +115,10 @@ public enum TtsPlayer
   {
     try
     {
-      mTts.setLanguage(lang.locale);
+      Voice voice = lang.findOfflineVoice(mTts.getVoices());
+      if (voice == null || mTts.setVoice(voice) != TextToSpeech.SUCCESS ||
+          !LanguageData.isOfflineVoice(mTts.getVoice()))
+        return false;
       nativeSetTurnNotificationsLocale(lang.internalCode);
       Config.TTS.setLanguage(lang.internalCode);
 
@@ -296,13 +299,18 @@ public enum TtsPlayer
 
   public void speak(String textToSpeak)
   {
-    if (Config.TTS.isEnabled())
+    if (Config.TTS.isEnabled() && isReady())
       try
       {
+        if (!LanguageData.isOfflineVoice(mTts.getVoice()))
+          return;
         final boolean isMusicActive = mAudioManager.isMusicActive();
         AudioManagerCompat.requestAudioFocus(mAudioManager, mAudioFocusRequest);
         final long delay = isMusicActive ? TTS_SPEAK_DELAY_MILLIS : 0;
-        delayHandler.postDelayed(() -> mTts.speak(textToSpeak, TextToSpeech.QUEUE_ADD, mParams, textToSpeak), delay);
+        delayHandler.postDelayed(() -> {
+          if (isReady() && Config.TTS.isEnabled() && LanguageData.isOfflineVoice(mTts.getVoice()))
+            mTts.speak(textToSpeak, TextToSpeech.QUEUE_ADD, mParams, textToSpeak);
+        }, delay);
       }
       catch (IllegalArgumentException e)
       {
@@ -355,11 +363,12 @@ public enum TtsPlayer
 
   private boolean getUsableLanguages(List<LanguageData> outList)
   {
+    Set<Voice> voices = mTts.getVoices();
     for (final Pair<String, String> langNamePair : getSupportedLanguages())
     {
       try
       {
-        outList.add(new LanguageData(langNamePair.first, langNamePair.second, mTts));
+        outList.add(new LanguageData(langNamePair.first, langNamePair.second, mTts, voices));
       }
       catch (LanguageData.NotAvailableException ex)
       {

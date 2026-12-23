@@ -1,6 +1,8 @@
 package app.organicmaps.sdk.sound;
 
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
+import java.util.Set;
 import java.util.Locale;
 
 /**
@@ -22,7 +24,7 @@ public class LanguageData
   public final String internalCode;
   public final boolean downloaded;
 
-  LanguageData(String line, String name, TextToSpeech tts) throws NotAvailableException, IllegalArgumentException
+  LanguageData(String line, String name, TextToSpeech tts, Set<Voice> voices) throws NotAvailableException, IllegalArgumentException
   {
     this.name = name;
 
@@ -41,7 +43,35 @@ public class LanguageData
     if (status < TextToSpeech.LANG_MISSING_DATA)
       throw new NotAvailableException(locale);
 
-    downloaded = (status >= TextToSpeech.LANG_AVAILABLE);
+    downloaded = findOfflineVoice(voices) != null;
+  }
+
+  static boolean isOfflineVoice(Voice voice)
+  {
+    return voice != null && !voice.isNetworkConnectionRequired() &&
+        (voice.getFeatures() == null || !voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED));
+  }
+
+  Voice findOfflineVoice(Set<Voice> voices)
+  {
+    if (voices == null)
+      return null;
+    Voice best = null;
+    int bestScore = -1;
+    for (Voice voice : voices)
+    {
+      if (!isOfflineVoice(voice) || !matchesLocale(voice.getLocale()))
+        continue;
+      int score = locale.equals(voice.getLocale()) ? 2 :
+          locale.getCountry().equals(voice.getLocale().getCountry()) ? 1 : 0;
+      if (score > bestScore || (score == bestScore && best != null &&
+          voice.getQuality() > best.getQuality()))
+      {
+        best = voice;
+        bestScore = score;
+      }
+    }
+    return best;
   }
 
   boolean matchesLocale(Locale locale)

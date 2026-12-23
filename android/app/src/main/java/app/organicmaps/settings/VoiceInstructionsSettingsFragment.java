@@ -221,8 +221,7 @@ public class VoiceInstructionsSettingsFragment extends BaseXmlSettingsFragment
 
   private void setLanguage(@NonNull LanguageData lang)
   {
-    TtsPlayer.setEnabled(true);
-    TtsPlayer.INSTANCE.setLanguage(lang);
+    TtsPlayer.setEnabled(TtsPlayer.INSTANCE.setLanguage(lang));
     mTtsPrefLanguages.setSummary(lang.name);
 
     updateTts();

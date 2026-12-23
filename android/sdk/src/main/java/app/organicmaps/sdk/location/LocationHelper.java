@@ -66,6 +66,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private double mTimeAtLastProviderChange = Double.NaN;
   private String mCurrentProvider = null;
   private long mLastRecoveryNanos;
+  private long mLastAgpsAttemptMillis = -1;
   private long mLastAcceptedNanos;
   private int mSatellitesVisible = -1;
   private int mSatellitesUsed = -1;
@@ -203,6 +204,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
     }
 
     Logger.d(TAG, "No fresh location update");
+    checkForAgpsUpdates();
     // Release the provider preference on loss of fixes. Continue listening rather
     // than permanently preferring a provider that has stopped delivering.
     resetProviderDecision();
@@ -546,7 +548,10 @@ public class LocationHelper implements BaseLocationProvider.Listener
   public void resumeLocationInForeground()
   {
     if (isActive())
+    {
+      checkForAgpsUpdates();
       return;
+    }
     else if (!Map.isEngineCreated())
     {
       // LocationState.nativeGetMode() is initialized only after drape creation.
@@ -589,6 +594,10 @@ public class LocationHelper implements BaseLocationProvider.Listener
     if (manager == null || !manager.isProviderEnabled(LocationManager.GPS_PROVIDER))
       return;
 
+    long elapsed = android.os.SystemClock.elapsedRealtime();
+    if (mLastAgpsAttemptMillis >= 0 && elapsed - mLastAgpsAttemptMillis < 5 * 60 * 1000L)
+      return;
+    mLastAgpsAttemptMillis = elapsed;
     try
     {
       boolean dataAccepted = manager.sendExtraCommand(LocationManager.GPS_PROVIDER, "force_xtra_injection", null);

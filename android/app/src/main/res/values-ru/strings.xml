@@ -1090,4 +1090,6 @@
     <string name="es_map_crosshair_summary">Показывать перекрестие на карте. При выборе точки и работе с линейкой оно отображается всегда.</string>
     <string name="es_osm_credit">Картографические данные © OpenStreetMap · ODbL</string>
     <string name="es_splash_continue">Продолжить</string>
+    <string name="es_gnss_agps_status">A-GPS включён: %1$s</string>
+    <string name="es_gnss_copy">Копировать диагностику</string>
 </resources>

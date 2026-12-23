@@ -1177,4 +1177,6 @@
     <string name="es_map_crosshair_summary">Show the crosshair on the map. Point selection and ruler mode always show it.</string>
     <string name="es_osm_credit">Map data © OpenStreetMap contributors · ODbL</string>
     <string name="es_splash_continue">Continue</string>
+    <string name="es_gnss_agps_status">A-GPS enabled: %1$s</string>
+    <string name="es_gnss_copy">Copy diagnostics</string>
 </resources>

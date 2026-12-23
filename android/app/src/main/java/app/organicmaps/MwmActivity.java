@@ -2561,11 +2561,18 @@ public class MwmActivity extends BaseMwmFragmentActivity
         visible < 0 ? "—" : Integer.toString(visible),
         used < 0 ? "—" : Integer.toString(used),
         PowerManagment.isSystemPowerSaveMode(this) ? yes : no);
+    message += "\n" + getString(R.string.es_gnss_agps_status, Config.isAgpsEnabled() ? yes : no);
+    final String diagnostics = message;
     new PaletteAlertDialogBuilder(this)
         .setTitle(R.string.es_gnss_diagnostics)
         .setMessage(message)
         .setNeutralButton(R.string.es_gnss_refresh, (dialog, which) ->
             getWindow().getDecorView().post(this::showGnssDiagnostics))
+        .setNegativeButton(R.string.es_gnss_copy, (dialog, which) -> {
+          android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+          if (clipboard != null)
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("GNSS diagnostics", diagnostics));
+        })
         .setPositiveButton(android.R.string.ok, null)
         .show();
   }
