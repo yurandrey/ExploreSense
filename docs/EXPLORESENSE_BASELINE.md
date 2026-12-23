@@ -17,3 +17,7 @@
 - Initial V0.1 adjustment: About shortcut and duplicate map-menu entry removed; the existing Settings > About screen remains. Legacy help shortcut preference falls back to disabled; other configurable buttons and explicit help commands retained.
 - About screen identifies ExploreSense and credits upstream CoMaps and Organic Maps. Upstream community/support links and licenses retained. Further review of localized text, service endpoints and store assets is pending.
 - Next checkpoint: arm64-test, lint, install alongside the earlier Test APK and inspect launcher, splash, settings, About, map and routing. Do not mark the baseline accepted before the checks pass.
+
+## Integrated V0.1 candidate
+
+The working branch contains the requested V0.1 interface and location-tool additions, including independent A-GPS, screen timeout override, speedometer, configurable map data panel, QR export/import and seven appearance choices. Manual ARM64 WebBeta build and targeted tests are the next checkpoint. No post-baseline full Android build has yet run. See docs/EXPLORESENSE_V0.1_ACCEPTANCE.md for source checks, known limitations and the phone acceptance procedure. Keep V0.1 marked unverified until the build and acceptance tests actually pass.

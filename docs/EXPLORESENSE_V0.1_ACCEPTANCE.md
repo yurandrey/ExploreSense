@@ -1,6 +1,6 @@
 # V0.1 checkpoint and acceptance
 
-Do not start a build after each change. The next manual Android Check on v0.0-baseline should be arm64-test, only when the outstanding appearance modes are ready and preflight is complete. It assembles the ARM64 WebBeta APK and runs targeted JVM tests in the same Gradle invocation. Android Lint remains a separate job. The test job artifacts contain XML results. If a test fails, fix the failure before acceptance; do not mark a feature verified from source inspection alone.
+Do not start a build after each change. The next manual Android Check on v0.0-baseline should be arm64-test, at the V0.1 integrated checkpoint. It assembles the ARM64 WebBeta APK and runs targeted JVM tests in the same Gradle invocation. Android Lint remains a separate job. The test job artifacts contain XML results. If a test fails, fix the failure before acceptance; do not mark a feature verified from source inspection alone.
 
 ## Phone checklist (Pixel 9a, test APK)
 
@@ -22,11 +22,13 @@ Do not start a build after each change. The next manual Android Check on v0.0-ba
 | Privacy | New profile search history off, explicit enable/disable, disable clears. Check cloud backup exclusions and local diagnostic handling. |
 | Themes | Light/dark/automatic unchanged; red night and both light/dark contrast modes to be verified, including map symbols, dynamic position, routing, UI and transitions. |
 
-## Outstanding before requesting a build
+## Integrated checkpoint: source checks and remaining validation
 
-- Implement red night and high contrast appearance, retaining existing themes and map styles.
-- Complete targeted source audit for Android integration, native/JNI and resources. Verify dependency compatibility and network behavior; runtime tests necessarily follow build.
-- Confirm new GitHub workflow invokes the intended JVM test tasks; the targeted test selection has not been run yet.
+- Implemented all seven appearance choices, including red night and light/dark high contrast; the new choices retain the existing light/dark base map styles. Tested source wiring, not GPU rendering.
+- Compared the 21 commits after the last successfully built checkpoint (289ecdfaf61271b53ad223576d25c7ae36b7534c) through d64faee540ac414489f91083114cb532f17aceaf: 83 changed files. Checked references for 67 newly added es_* strings in both English and Russian; all found without duplicate additions. Checked the three new es_* resource IDs, all declared. This is a targeted source audit, not a successful lint/build.
+- The workflow is manual only. Select arm64-test. It includes the five targeted test classes (coordinate conversion, network policy, QR encoding, QR input validation, and appearance selection). The NDK Vulkan pack generation is integrated in preBuild; neither the generator nor these Gradle tasks have been executed here.
+- Candidate is ready for its first integrated test build, not a release. Dependency resolution, compilation, JNI, actual GPU rendering, phone tests, and comprehensive network/privacy verification are outstanding. In red/contrast modes an unsupported scene framebuffer may fall back to ordinary map colors; direct secondary windows and system UI may remain unfiltered. Assess these cases before accepting the themes.
+- Keep the installed Test app and its maps/bookmarks for the upgrade test. Do not clear application data merely to test fresh launch; use a separate Android profile or export data first. If a build fails, retain the first error from the failing job; if a phone crash occurs, copy its local report. Avoid starting another build until the failures are understood and grouped fixes are ready.
 
 No full Android build has been started for these changes. Phone and traffic inspection must not be reported as passed until actually performed.
 
