@@ -183,23 +183,24 @@ public class MapButtonsController extends Fragment
     if (mTrackRecordingStatusButton != null)
       mButtonsMap.put(MapButtons.trackRecordingStatus, mTrackRecordingStatusButton);
     showButton(false, MapButtons.trackRecordingStatus);
-    applyGloveControls();
+    applyInterfaceScale();
     mDataPanel = layoutMode != LayoutMode.navigation && layoutMode != LayoutMode.planning &&
         mFrame instanceof RelativeLayout relative ? new MapDataPanel(relative) : null;
     return mFrame;
   }
 
   /** Enlarge touch targets where the current layout has enough space. */
-  private void applyGloveControls()
+  private void applyInterfaceScale()
   {
     if (mFrame == null)
       return;
-    final boolean enabled = Config.isGloveModeEnabled();
+    final int scale = Config.getInterfaceScale();
     final int height = getResources().getConfiguration().screenHeightDp;
     final int width = getResources().getConfiguration().screenWidthDp;
     // The existing compact-landscape layout deliberately has tightly packed controls.
-    final int sideSize = dpToPx(height >= 400 ? 64 : 56, requireContext());
-    final int bottomSize = dpToPx(56, requireContext());
+    final int base = dpToPx(48, requireContext());
+    final int sideSize = dpToPx(Math.round(Math.min(height >= 400 ? 72 : 56, 48 * scale / 100f)), requireContext());
+    final int bottomSize = dpToPx(Math.round(Math.min(width >= 400 ? 64 : 56, 48 * scale / 100f)), requireContext());
     for (int id : new int[] {R.id.nav_zoom_in, R.id.nav_zoom_out, R.id.my_position, R.id.layers_button,
                             R.id.left_button, R.id.btn_search, R.id.btn_bookmarks, R.id.menu_button})
     {
@@ -213,21 +214,20 @@ public class MapButtonsController extends Fragment
                        id == R.id.btn_bookmarks || id == R.id.menu_button;
       int target = original;
       // Preserve the navigation search wheel and compact-screen spacing.
-      if (enabled && (!bottom || (width >= 400 && !isInNavigationMode())))
-        target = Math.max(original, bottom ? bottomSize : sideSize);
+      if (scale > 100 && (!bottom || !isInNavigationMode()))
+        target = Math.max(original > 0 ? original : base, bottom ? bottomSize : sideSize);
       if (button.getCustomSize() != target)
         button.setCustomSize(target);
     }
     final View position = mFrame.findViewById(R.id.my_position);
     if (position != null)
     {
-      position.setOnLongClickListener(enabled ? view -> {
+      position.setOnLongClickListener(view -> {
         ((MwmActivity) requireActivity()).lockMapTouches();
         return true;
-      } : null);
-      position.setLongClickable(enabled);
-      position.setContentDescription(getString(enabled ? R.string.es_glove_position_hint
-                                                       : app.organicmaps.sdk.R.string.core_my_position));
+      });
+      position.setLongClickable(true);
+      position.setContentDescription(getString(R.string.es_glove_position_hint));
     }
   }
 
@@ -309,7 +309,7 @@ public class MapButtonsController extends Fragment
       return;
     switch (button)
     {
-    case zoom: UiUtils.showIf(show && (Config.showZoomButtons() || Config.isGloveModeEnabled()), buttonView); break;
+    case zoom: UiUtils.showIf(show && Config.showZoomButtons(), buttonView); break;
     case toggleMapLayer:
       if (mToggleMapLayerButton != null)
         UiUtils.showIf(show && !isInNavigationMode(), mToggleMapLayerButton);
@@ -535,7 +535,7 @@ public class MapButtonsController extends Fragment
   {
     super.onResume();
     refreshDataPanel();
-    applyGloveControls();
+    applyInterfaceScale();
     updateButtonsVisibility();
     mSearchWheel.onResume();
     updateMenuBadge();

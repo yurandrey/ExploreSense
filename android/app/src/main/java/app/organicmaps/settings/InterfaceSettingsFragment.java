@@ -44,7 +44,7 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
 
     initMapStylePrefsCallbacks();
     initZoomPrefsCallbacks();
-    initGloveMode();
+    initInterfaceScale();
     initDataPanel();
     initLeftButtonPrefs();
   }
@@ -103,6 +103,8 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
   {
     final ListPreference pref = getPreference(getString(R.string.pref_map_style));
     CharSequence[] entries = java.util.Arrays.copyOf(pref.getEntries(), 7);
+    entries[0] = getString(R.string.es_theme_light);
+    entries[1] = getString(R.string.es_theme_dark);
     entries[4] = getString(R.string.es_theme_red_night);
     entries[5] = getString(R.string.es_theme_high_contrast);
     entries[6] = getString(R.string.es_theme_high_contrast_dark);
@@ -145,14 +147,24 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
     fields.setEntries(names);
     fields.setEntryValues(values);
     fields.setValues(MapDataPanel.fields(requireContext()));
+    fields.setOnPreferenceChangeListener((preference, value) -> {
+      MapDataPanel.setFields(requireContext(), (java.util.Set<String>) value);
+      return true;
+    });
   }
 
-  private void initGloveMode()
+  private void initInterfaceScale()
   {
-    final TwoStatePreference pref = getPreference("exploresense_glove_mode");
-    pref.setChecked(Config.isGloveModeEnabled());
+    final ListPreference pref = getPreference("exploresense_interface_scale");
+    CharSequence[] values = {"100", "110", "120", "130", "140", "150"};
+    CharSequence[] labels = {"100%", "110%", "120%", "130%", "140%", "150%"};
+    pref.setEntries(labels);
+    pref.setEntryValues(values);
+    pref.setValue(Integer.toString(Config.getInterfaceScale()));
+    pref.setSummary(pref.getEntry());
     pref.setOnPreferenceChangeListener((preference, value) -> {
-      Config.setGloveModeEnabled((Boolean) value);
+      Config.setInterfaceScale(Integer.parseInt(value.toString()));
+      pref.setSummary(value + "%");
       return true;
     });
   }

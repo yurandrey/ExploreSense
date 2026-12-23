@@ -13,6 +13,16 @@
       android:id="@+id/map"
       android:layout_width="match_parent"
       android:layout_height="match_parent" />
+    <ImageView
+      android:id="@+id/es_map_crosshair"
+      android:layout_width="24dp"
+      android:layout_height="24dp"
+      android:layout_centerInParent="true"
+      android:alpha="0.65"
+      android:clickable="false"
+      android:focusable="false"
+      android:importantForAccessibility="no"
+      android:src="@drawable/es_map_crosshair" />
     <include
       android:id="@+id/onmap_downloader"
       layout="@layout/onmap_downloader"

@@ -12,6 +12,7 @@ import app.organicmaps.sdk.downloader.CountryItem;
 import app.organicmaps.sdk.downloader.ExpandRetryConfirmationListener;
 import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.util.ConnectionState;
+import app.organicmaps.sdk.util.ExploreNetworkPolicy;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.lang.ref.WeakReference;
 
@@ -117,6 +118,11 @@ public class MapManagerHelper
 
   private static boolean warnOn3gInternal(Activity activity, @NonNull final Runnable onAcceptListener)
   {
+    if (!ExploreNetworkPolicy.allowsDownloads())
+    {
+      android.widget.Toast.makeText(activity, R.string.es_offline_download_blocked, android.widget.Toast.LENGTH_LONG).show();
+      return true;
+    }
     if (MapManager.nativeIsDownloadOn3gEnabled() || !ConnectionState.INSTANCE.isMobileConnected())
     {
       onAcceptListener.run();

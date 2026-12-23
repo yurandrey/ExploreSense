@@ -36,6 +36,7 @@ public final class Config
   private static final String KEY_PREF_USE_GS = "UseGoogleServices";
   private static final String KEY_PREF_AGPS = "ExploreSenseAgpsEnabled";
   private static final String KEY_PREF_GLOVE = "ExploreSenseGloveMode";
+  private static final String KEY_PREF_INTERFACE_SCALE = "ExploreSenseInterfaceScale";
 
   private static final String KEY_MISC_DISCLAIMER_ACCEPTED = "IsDisclaimerApproved";
   private static final String KEY_MISC_TTS_MESSAGE_DELIVERED = "TtsMessageDelivered";
@@ -379,14 +380,15 @@ public final class Config
     return getBool(KEY_MISC_USE_MOBILE_DATA_ROAMING, false);
   }
 
-  public static boolean isGloveModeEnabled()
+  public static int getInterfaceScale()
   {
-    return getBool(KEY_PREF_GLOVE, false);
+    int value = getInt(KEY_PREF_INTERFACE_SCALE, getBool(KEY_PREF_GLOVE, false) ? 130 : 100);
+    return Math.max(100, Math.min(150, value));
   }
 
-  public static void setGloveModeEnabled(boolean enabled)
+  public static void setInterfaceScale(int value)
   {
-    setBool(KEY_PREF_GLOVE, enabled);
+    setInt(KEY_PREF_INTERFACE_SCALE, Math.max(100, Math.min(150, value)));
   }
 
   public static boolean isAgpsEnabled()

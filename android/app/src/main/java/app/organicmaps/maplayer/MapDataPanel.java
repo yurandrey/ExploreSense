@@ -77,6 +77,12 @@ public final class MapDataPanel
     return stored == null ? defaultFields() : new HashSet<>(stored);
   }
 
+  public static void setFields(Context context, Set<String> fields)
+  {
+    PreferenceManager.getDefaultSharedPreferences(context).edit()
+        .putStringSet(FIELDS_KEY, new HashSet<>(fields)).apply();
+  }
+
   public MapDataPanel(@NonNull RelativeLayout parent)
   {
     mContext = parent.getContext();
@@ -114,6 +120,7 @@ public final class MapDataPanel
   public void setActive(boolean active)
   {
     mView.removeCallbacks(mRefresh);
+    mView.setTextSize(12f * app.organicmaps.sdk.util.Config.getInterfaceScale() / 100f);
     mRunning = active && isEnabled(mContext) && !fields(mContext).isEmpty();
     mView.setVisibility(mRunning ? View.VISIBLE : View.GONE);
     if (mRunning)

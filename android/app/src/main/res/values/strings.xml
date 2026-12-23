@@ -1154,4 +1154,11 @@
     <string name="es_theme_red_night">Red night</string>
     <string name="es_theme_high_contrast">High contrast (light)</string>
     <string name="es_theme_high_contrast_dark">High contrast (dark)</string>
+    <string name="es_color_appearance">Color appearance</string>
+    <string name="es_theme_light">Light</string>
+    <string name="es_theme_dark">Dark</string>
+    <string name="es_interface_scale">Map interface scale</string>
+    <string name="es_panel_fields_summary">Select which values to display on the map</string>
+    <string name="es_panel_configure">Configure data panel</string>
+    <string name="es_offline_download_blocked">Downloads are disabled in strictly offline mode. Change Internet access in Privacy settings.</string>
 </resources>

@@ -204,6 +204,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private MapController mMapController;
   @Nullable
   private FrameLayout mGloveTouchShield;
+  @Nullable
+  private androidx.activity.OnBackPressedCallback mTouchUnlockCallback;
 
   @SuppressWarnings("NotNullFieldNotInitialized")
   @NonNull
@@ -231,7 +233,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private boolean mRestoreRoutingPlanFragmentNeeded;
   @Nullable
   private Bundle mSavedForTabletState;
-  private String mDonatesUrl;
 
   private int mNavBarHeight;
 
@@ -2434,7 +2435,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) &&
         mMapController != null && mMapController.isRenderingActive() &&
         hasWindowFocus() && !(getCurrentFocus() instanceof EditText) &&
-        Config.isGloveModeEnabled() &&
         (event.getAction() == KeyEvent.ACTION_DOWN || event.getAction() == KeyEvent.ACTION_UP))
     {
       if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled())
@@ -2452,7 +2452,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   /** In-app touch lock; the system bars and physical back button remain usable. */
   public void lockMapTouches()
   {
-    if (!Config.isGloveModeEnabled() || mGloveTouchShield != null)
+    if (mGloveTouchShield != null)
       return;
     final View content = findViewById(android.R.id.content);
     if (!(content instanceof FrameLayout root))
@@ -2480,6 +2480,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
     mGloveTouchShield = shield;
     root.addView(shield, new FrameLayout.LayoutParams(
         FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    mTouchUnlockCallback = new androidx.activity.OnBackPressedCallback(true) {
+      @Override public void handleOnBackPressed() { unlockMapTouches(); }
+    };
+    getOnBackPressedDispatcher().addCallback(this, mTouchUnlockCallback);
     unlock.requestFocus();
   }
 
@@ -2490,6 +2494,11 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (mGloveTouchShield.getParent() instanceof FrameLayout root)
       root.removeView(mGloveTouchShield);
     mGloveTouchShield = null;
+    if (mTouchUnlockCallback != null)
+    {
+      mTouchUnlockCallback.remove();
+      mTouchUnlockCallback = null;
+    }
   }
 
   @Override
@@ -2520,6 +2529,35 @@ public class MwmActivity extends BaseMwmFragmentActivity
     new SpeedometerDialog().show(getSupportFragmentManager(), SpeedometerDialog.TAG);
   }
 
+  private void configureMapDataPanel()
+  {
+    MapDataPanel.Field[] fields = MapDataPanel.Field.values();
+    CharSequence[] labels = new CharSequence[fields.length];
+    boolean[] selected = new boolean[fields.length];
+    java.util.Set<String> values = MapDataPanel.fields(this);
+    for (int i = 0; i < fields.length; i++)
+    {
+      labels[i] = getString(fields[i].label);
+      selected[i] = values.contains(fields[i].key);
+    }
+    new PaletteAlertDialogBuilder(this)
+        .setTitle(R.string.es_panel_fields)
+        .setMultiChoiceItems(labels, selected, (dialog, which, checked) -> selected[which] = checked)
+        .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+          java.util.Set<String> chosen = new java.util.HashSet<>();
+          for (int i = 0; i < fields.length; i++)
+            if (selected[i])
+              chosen.add(fields[i].key);
+          MapDataPanel.setFields(this, chosen);
+          MapDataPanel.setEnabled(this, !chosen.isEmpty());
+          Fragment fragment = getSupportFragmentManager().findFragmentById(R.id.map_buttons);
+          if (fragment instanceof MapButtonsController controller)
+            controller.refreshDataPanel();
+        })
+        .setNegativeButton(android.R.string.cancel, null)
+        .show();
+  }
+
   private void toggleMapDataPanel()
   {
     MapDataPanel.setEnabled(this, !MapDataPanel.isEnabled(this));
@@ -2539,11 +2577,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
     RoutingController.get().cancel();
     closeFloatingPanels();
     showDownloader(false);
-  }
-
-  public void onDonateOptionSelected()
-  {
-    Utils.openUrl(this, mDonatesUrl);
   }
 
   public void onSettingsOptionSelected()
@@ -2704,10 +2737,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
       items.add(new MenuBottomSheetItem(R.string.download_maps, R.drawable.ic_download, getDownloadMapsCounter(),
                                         this::onDownloadMapsOptionSelected));
 
-      mDonatesUrl = Utils.getDonateUrl(getApplicationContext());
-      if (!mDonatesUrl.isEmpty())
-        items.add(new MenuBottomSheetItem(R.string.donate, R.drawable.ic_donate, this::onDonateOptionSelected));
-
       if (!BUTTON_SETTINGS_CODE.equals(activeLeftButton))
         items.add(new MenuBottomSheetItem(R.string.settings, R.drawable.ic_settings, this::onSettingsOptionSelected));
 
@@ -2721,10 +2750,11 @@ public class MwmActivity extends BaseMwmFragmentActivity
       items.add(new MenuBottomSheetItem(
           MapDataPanel.isEnabled(this) ? R.string.es_panel_hide : R.string.es_panel_show,
           R.drawable.ic_coordinates, this::toggleMapDataPanel));
+      items.add(new MenuBottomSheetItem(R.string.es_panel_configure, R.drawable.ic_settings,
+                                        this::configureMapDataPanel));
 
-      if (Config.isGloveModeEnabled())
-        items.add(new MenuBottomSheetItem(R.string.es_glove_lock, R.drawable.ic_mobile_lock_portrait,
-                                          this::lockMapTouches));
+      items.add(new MenuBottomSheetItem(R.string.es_glove_lock, R.drawable.ic_mobile_lock_portrait,
+                                        () -> getWindow().getDecorView().post(this::lockMapTouches)));
 
       items.add(new MenuBottomSheetItem(R.string.es_qr_menu, R.drawable.es_ic_qr,
                                         this::showQrMenu));

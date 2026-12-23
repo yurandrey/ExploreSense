@@ -5,7 +5,7 @@
   <ListPreference
     android:entries="@array/map_style"
     android:key="@string/pref_map_style"
-    android:title="@string/pref_map_style_title"
+    android:title="@string/es_color_appearance"
     app:icon="@drawable/ic_dark_mode"
     app:singleLineTitle="false" />
   <SwitchPreferenceCompat
@@ -14,12 +14,10 @@
     android:title="@string/pref_zoom_title"
     android:widgetLayout="@layout/preference_switch"
     app:singleLineTitle="false" />
-  <SwitchPreferenceCompat
-    android:key="exploresense_glove_mode"
+  <ListPreference
+    android:key="exploresense_interface_scale"
     android:persistent="false"
-    android:title="@string/es_glove_title"
-    android:summary="@string/es_glove_summary"
-    android:widgetLayout="@layout/preference_switch"
+    android:title="@string/es_interface_scale"
     app:singleLineTitle="false" />
   <SwitchPreferenceCompat
     android:key="exploresense_map_data_panel"
@@ -30,6 +28,8 @@
     app:singleLineTitle="false" />
   <MultiSelectListPreference
     android:key="exploresense_map_data_fields"
+    android:persistent="false"
+    android:summary="@string/es_panel_fields_summary"
     android:title="@string/es_panel_fields"
     app:singleLineTitle="false" />
   <ListPreference

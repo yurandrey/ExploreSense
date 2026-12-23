@@ -1067,4 +1067,11 @@
     <string name="es_theme_red_night">Красная ночная</string>
     <string name="es_theme_high_contrast">Высококонтрастная светлая</string>
     <string name="es_theme_high_contrast_dark">Высококонтрастная тёмная</string>
+    <string name="es_color_appearance">Цветовое оформление</string>
+    <string name="es_theme_light">Светлая</string>
+    <string name="es_theme_dark">Тёмная</string>
+    <string name="es_interface_scale">Масштаб интерфейса карты</string>
+    <string name="es_panel_fields_summary">Выберите параметры, отображаемые на карте</string>
+    <string name="es_panel_configure">Настроить панель данных</string>
+    <string name="es_offline_download_blocked">Загрузки запрещены в режиме «Строго офлайн». Измените доступ к интернету в настройках конфиденциальности.</string>
 </resources>
