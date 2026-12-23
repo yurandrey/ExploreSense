@@ -36,13 +36,6 @@ public class SplashActivity extends AppCompatActivity
   private static final String TAG = SplashActivity.class.getSimpleName();
 
   private static final long DELAY = 100;
-  private static final long ATTRIBUTION_VISIBLE_MS = 5000;
-  private long mAttributionVisibleSince;
-  private boolean mAttributionDismissed;
-  private boolean mNavigationReady;
-  private boolean mNavigationDispatched;
-  private boolean mResumed;
-  private final Runnable mFinishSplashTask = this::finishWhenAttributionReady;
 
   private boolean mCanceled = false;
 
@@ -62,14 +55,6 @@ public class SplashActivity extends AppCompatActivity
     super.onCreate(savedInstanceState);
     UiThread.cancelDelayedTasks(mInitCoreDelayedTask);
     setContentView(R.layout.activity_splash);
-    mAttributionDismissed = savedInstanceState != null && savedInstanceState.getBoolean("es_attribution_dismissed");
-    View continueButton = findViewById(R.id.es_splash_continue);
-    continueButton.setVisibility(mAttributionDismissed ? View.GONE : View.VISIBLE);
-    continueButton.setOnClickListener(v -> {
-      mAttributionDismissed = true;
-      v.setVisibility(View.GONE);
-      finishWhenAttributionReady();
-    });
 
     ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root_view), new OnApplyWindowInsetsListener() {
       @NonNull
@@ -99,7 +84,6 @@ public class SplashActivity extends AppCompatActivity
   protected void onResume()
   {
     super.onResume();
-    mResumed = true;
     if (mCanceled)
       return;
     if (!Config.isLocationRequested() && !LocationUtils.checkLocationPermission(this))
@@ -109,27 +93,14 @@ public class SplashActivity extends AppCompatActivity
       return;
     }
 
-    mAttributionVisibleSince = android.os.SystemClock.elapsedRealtime();
-    if (mNavigationReady)
-      finishWhenAttributionReady();
-    else
-      UiThread.runLater(mInitCoreDelayedTask, DELAY);
+    UiThread.runLater(mInitCoreDelayedTask, DELAY);
   }
 
   @Override
   protected void onPause()
   {
     super.onPause();
-    mResumed = false;
     UiThread.cancelDelayedTasks(mInitCoreDelayedTask);
-    UiThread.cancelDelayedTasks(mFinishSplashTask);
-  }
-
-  @Override
-  protected void onSaveInstanceState(@NonNull Bundle outState)
-  {
-    outState.putBoolean("es_attribution_dismissed", mAttributionDismissed);
-    super.onSaveInstanceState(outState);
   }
 
   @Override
@@ -196,24 +167,6 @@ public class SplashActivity extends AppCompatActivity
       Logger.w(TAG, "Ignore late callback from core because activity is already destroyed");
       return;
     }
-
-    mNavigationReady = true;
-    finishWhenAttributionReady();
-  }
-
-  private void finishWhenAttributionReady()
-  {
-    UiThread.cancelDelayedTasks(mFinishSplashTask);
-    if (!mResumed || !mNavigationReady || mNavigationDispatched || isDestroyed() || isFinishing() || mCanceled)
-      return;
-    long remaining = ATTRIBUTION_VISIBLE_MS -
-        (android.os.SystemClock.elapsedRealtime() - mAttributionVisibleSince);
-    if (!mAttributionDismissed && remaining > 0)
-    {
-      UiThread.runLater(mFinishSplashTask, remaining);
-      return;
-    }
-    mNavigationDispatched = true;
 
     // Re-use original intent with the known safe subset of flags to retain security permissions.
     // https://github.com/organicmaps/organicmaps/issues/6944

@@ -70,6 +70,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private long mLastAcceptedNanos;
   private int mSatellitesVisible = -1;
   private int mSatellitesUsed = -1;
+  private long mReceivedFixes;
+  private long mAcceptedFixes;
 
   @NonNull
   private final GnssStatusCompat.Callback mGnssStatusCallback = new GnssStatusCompat.Callback() {
@@ -192,6 +194,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
   public int getSatellitesVisible() { return mSatellitesVisible; }
   public int getSatellitesUsed() { return mSatellitesUsed; }
   public String getProviderName() { return mLocationProvider.getClass().getSimpleName(); }
+  public long getReceivedFixes() { return mReceivedFixes; }
+  public long getAcceptedFixes() { return mAcceptedFixes; }
 
   @SuppressLint("MissingPermission")
   private void notifyLocationUpdateTimeout()
@@ -242,9 +246,10 @@ public class LocationHelper implements BaseLocationProvider.Listener
       return;
     }
 
+    ++mReceivedFixes;
     if (!LocationUtils.isAccuracySatisfied(location))
     {
-      Logger.w(TAG, "Unsatisfied accuracy for location = " + location);
+      Logger.w(TAG, "Location rejected: missing accuracy");
       return;
     }
 
@@ -257,11 +262,11 @@ public class LocationHelper implements BaseLocationProvider.Listener
     updateProviderDecision(location);
     if (mCurrentProvider != null && !mCurrentProvider.equals(location.getProvider()))
     {
-      Logger.d(TAG, "REJECTED: provider = " + mLocationProvider.getClass().getSimpleName() + " location = " + location);
+      Logger.d(TAG, "Location rejected by provider selection");
       return;
     }
 
-    Logger.d(TAG, "provider = " + mLocationProvider.getClass().getSimpleName() + " location = " + location);
+    Logger.d(TAG, "Location received from " + location.getProvider());
 
     // Duplicate filtering
     // Android location system sometimes sends exact duplicate updates
@@ -274,12 +279,13 @@ public class LocationHelper implements BaseLocationProvider.Listener
                               && location.getLongitude() == mSavedLocation.getLongitude();
       if (isExactDuplicate)
       {
-        Logger.d(TAG, "Rejected exact duplicate: " + location);
+        Logger.d(TAG, "Rejected exact duplicate");
         return;
       }
     }
 
     mSavedLocation = location;
+    ++mAcceptedFixes;
     mLastAcceptedNanos = fixTime;
     mMyPosition = null;
     notifyLocationUpdated();
@@ -514,6 +520,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
                       + " oldInterval = " + oldInterval + " interval = " + mInterval);
     resetProviderDecision();
     mLastAcceptedNanos = 0;
+    mReceivedFixes = 0;
+    mAcceptedFixes = 0;
     mLastRecoveryNanos = android.os.SystemClock.elapsedRealtimeNanos();
     mActive = true;
     mLocationProvider.start(mInterval);

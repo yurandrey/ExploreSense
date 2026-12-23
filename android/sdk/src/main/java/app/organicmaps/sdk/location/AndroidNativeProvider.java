@@ -18,7 +18,6 @@ import app.organicmaps.sdk.util.LocationUtils;
 import app.organicmaps.sdk.util.ExploreNetworkPolicy;
 import app.organicmaps.sdk.util.log.Logger;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 public class AndroidNativeProvider extends BaseLocationProvider
@@ -30,7 +29,9 @@ public class AndroidNativeProvider extends BaseLocationProvider
     @Override
     public void onLocationChanged(@NonNull Location location)
     {
-      mListener.onLocationChanged(location);
+      if (!mProviders.isEmpty() && (ExploreNetworkPolicy.allowsOnlineFeatures() ||
+          LocationManager.GPS_PROVIDER.equals(location.getProvider())))
+        mListener.onLocationChanged(location);
     }
 
     @Override
@@ -46,7 +47,9 @@ public class AndroidNativeProvider extends BaseLocationProvider
     public void onProviderEnabled(@NonNull String provider)
     {
       Logger.d(TAG, "Enabled location provider: " + provider);
-      mProviders.add(provider);
+      // Only a registered, policy-authorized provider may participate.
+      if (ExploreNetworkPolicy.allowsOnlineFeatures() || LocationManager.GPS_PROVIDER.equals(provider))
+        mProviders.add(provider);
     }
 
     @Override
@@ -56,6 +59,8 @@ public class AndroidNativeProvider extends BaseLocationProvider
     }
   }
 
+  @NonNull
+  private final Context mContext;
   @NonNull
   private final LocationManager mLocationManager;
   private final Set<String> mProviders;
@@ -67,6 +72,7 @@ public class AndroidNativeProvider extends BaseLocationProvider
   public AndroidNativeProvider(@NonNull Context context, @NonNull BaseLocationProvider.Listener listener)
   {
     super(listener);
+    mContext = context;
     mLocationManager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
     mProviders = new HashSet<>();
     // This service is always available on all versions of Android
@@ -93,7 +99,8 @@ public class AndroidNativeProvider extends BaseLocationProvider
 
     if (!ExploreNetworkPolicy.allowsOnlineFeatures())
     {
-      if (mLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
+      if (LocationUtils.checkFineLocationPermission(mContext) &&
+          mLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
         mProviders.add(LocationManager.GPS_PROVIDER);
     }
     else if (mLocationManager.isProviderEnabled(LocationUtils.FUSED_PROVIDER))
@@ -104,7 +111,8 @@ public class AndroidNativeProvider extends BaseLocationProvider
     }
     else
     {
-      if (mLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
+      if (LocationUtils.checkFineLocationPermission(mContext) &&
+          mLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
         mProviders.add(LocationManager.GPS_PROVIDER);
 
       if (mLocationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
@@ -115,7 +123,10 @@ public class AndroidNativeProvider extends BaseLocationProvider
     {
       // Call this callback in the next event loop to allow LocationHelper::start() to finish.
       Logger.e(TAG, "No providers available");
-      runLater(mListener::onLocationDisabled);
+      runLater(() -> {
+        if (generation == mGeneration && mProviders.isEmpty())
+          mListener.onLocationDisabled();
+      });
       return;
     }
 

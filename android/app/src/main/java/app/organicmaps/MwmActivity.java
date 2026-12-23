@@ -121,6 +121,7 @@ import app.organicmaps.sdk.settings.RoadType;
 import app.organicmaps.sdk.settings.UnitLocale;
 import app.organicmaps.sdk.sound.TtsPlayer;
 import app.organicmaps.sdk.util.Config;
+import app.organicmaps.sdk.util.ExploreNetworkPolicy;
 import app.organicmaps.sdk.util.LocationUtils;
 import app.organicmaps.sdk.util.PowerManagment;
 import app.organicmaps.sdk.util.log.Logger;
@@ -2006,6 +2007,17 @@ public class MwmActivity extends BaseMwmFragmentActivity
       return;
     }
 
+    // GPS-only modes require precise permission; approximate permission alone
+    // cannot satisfy a GPS provider request on Android.
+    if (!ExploreNetworkPolicy.allowsOnlineFeatures() && LocationUtils.checkLocationPermission(this) &&
+        !LocationUtils.checkFineLocationPermission(this))
+    {
+      LocationState.nativeOnLocationError(LocationState.ERROR_DENIED);
+      dismissLocationErrorDialog();
+      mLocationPermissionRequest.launch(new String[] {ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION});
+      return;
+    }
+
     // Check for any location permissions.
     if (!LocationUtils.checkLocationPermission(this))
     {
@@ -2141,7 +2153,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     {
       final boolean hasFineLocationPermission = LocationUtils.checkFineLocationPermission(this);
 
-      LocationState.nativeStartPendingPositionMode();
+      if (hasFineLocationPermission || ExploreNetworkPolicy.allowsOnlineFeatures())
+        LocationState.nativeStartPendingPositionMode();
 
       if (requestedForRecording && hasFineLocationPermission)
         startTrackRecording();
@@ -2585,6 +2598,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
         used < 0 ? "—" : Integer.toString(used),
         PowerManagment.isSystemPowerSaveMode(this) ? yes : no);
     message += "\n" + getString(R.string.es_gnss_agps_status, Config.isAgpsEnabled() ? yes : no);
+    message += "\n" + getString(R.string.es_gnss_fix_counts, helper.getReceivedFixes(), helper.getAcceptedFixes());
     final String diagnostics = message;
     new PaletteAlertDialogBuilder(this)
         .setTitle(R.string.es_gnss_diagnostics)
