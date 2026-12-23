@@ -67,6 +67,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private String mCurrentProvider = null;
   private long mLastRecoveryNanos;
   private long mLastAcceptedNanos;
+  private int mSatellitesVisible = -1;
+  private int mSatellitesUsed = -1;
 
   @NonNull
   private final GnssStatusCompat.Callback mGnssStatusCallback = new GnssStatusCompat.Callback() {
@@ -79,6 +81,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
     @Override
     public void onStopped()
     {
+      mSatellitesVisible = -1;
+      mSatellitesUsed = -1;
       Logger.d(TAG);
     }
 
@@ -101,6 +105,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
           fixed = true;
         }
       }
+      mSatellitesVisible = status.getSatelliteCount();
+      mSatellitesUsed = used;
       Logger.d(TAG, "total = " + status.getSatelliteCount() + " used = " + used + " fixed = " + fixed);
     }
   };
@@ -182,6 +188,10 @@ public class LocationHelper implements BaseLocationProvider.Listener
                                         mSavedLocation.getBearing());
   }
 
+  public int getSatellitesVisible() { return mSatellitesVisible; }
+  public int getSatellitesUsed() { return mSatellitesUsed; }
+  public String getProviderName() { return mLocationProvider.getClass().getSimpleName(); }
+
   @SuppressLint("MissingPermission")
   private void notifyLocationUpdateTimeout()
   {
@@ -205,8 +215,15 @@ public class LocationHelper implements BaseLocationProvider.Listener
       mLastRecoveryNanos = now;
       // Recover a stalled registration, but never repeatedly restart a cold GNSS acquisition.
       Logger.w(TAG, "Restarting stalled location subscription");
-      mLocationProvider.stop();
-      mLocationProvider.start(mInterval);
+      try
+      {
+        mLocationProvider.stop();
+        mLocationProvider.start(mInterval);
+      }
+      catch (RuntimeException e)
+      {
+        Logger.w(TAG, "Location subscription recovery failed: " + e.getClass().getSimpleName());
+      }
     }
     mHandler.postDelayed(mLocationTimeoutRunnable, LOCATION_UPDATE_TIMEOUT_MS);
     mListenersIterator.rewind();
@@ -516,6 +533,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
     Logger.i(TAG);
     mLocationProvider.stop();
     unsubscribeFromGnssStatusUpdates();
+    mSatellitesVisible = -1;
+    mSatellitesUsed = -1;
     mSensorHelper.stop();
     mHandler.removeCallbacks(mLocationTimeoutRunnable);
     mActive = false;

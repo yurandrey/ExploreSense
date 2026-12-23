@@ -2527,6 +2527,33 @@ public class MwmActivity extends BaseMwmFragmentActivity
     }
   }
 
+  private void showGnssDiagnostics()
+  {
+    LocationHelper helper = MwmApplication.from(this).getLocationHelper();
+    Location fix = helper.getSavedLocation();
+    String age = fix == null ? "—" : Math.max(0L,
+        (android.os.SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos()) / 1_000_000_000L) + " s";
+    String source = fix == null ? "—" : String.valueOf(fix.getProvider());
+    String yes = getString(android.R.string.yes);
+    String no = getString(android.R.string.no);
+    int visible = helper.getSatellitesVisible();
+    int used = helper.getSatellitesUsed();
+    String message = getString(R.string.es_gnss_diagnostics_details,
+        LocationUtils.areLocationServicesTurnedOn(this) ? yes : no,
+        LocationUtils.checkFineLocationPermission(this) ? yes : no,
+        helper.isActive() ? yes : no, helper.getProviderName(), source, age,
+        visible < 0 ? "—" : Integer.toString(visible),
+        used < 0 ? "—" : Integer.toString(used),
+        PowerManagment.isSystemPowerSaveMode(this) ? yes : no);
+    new PaletteAlertDialogBuilder(this)
+        .setTitle(R.string.es_gnss_diagnostics)
+        .setMessage(message)
+        .setNeutralButton(R.string.es_gnss_refresh, (dialog, which) ->
+            getWindow().getDecorView().post(this::showGnssDiagnostics))
+        .setPositiveButton(android.R.string.ok, null)
+        .show();
+  }
+
   private void showSpeedometer()
   {
     if (getSupportFragmentManager().isStateSaved() ||
@@ -2753,6 +2780,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
       items.add(new MenuBottomSheetItem(R.string.es_speedometer_title, R.drawable.ic_speed,
                                         this::showSpeedometer));
+      items.add(new MenuBottomSheetItem(R.string.es_gnss_diagnostics, R.drawable.ic_coordinates,
+                                        this::showGnssDiagnostics));
 
       items.add(new MenuBottomSheetItem(
           MapDataPanel.isEnabled(this) ? R.string.es_panel_hide : R.string.es_panel_show,

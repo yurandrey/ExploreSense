@@ -1080,4 +1080,7 @@
     <string name="es_downloaded_areas">Загруженные области</string>
     <string name="es_downloaded_areas_summary">Подсвечивать границы установленных карт на обзорных масштабах 1–9.</string>
     <string name="es_isolines_source">Горизонтали отображаются там, где в загруженной карте есть данные о рельефе.</string>
+    <string name="es_gnss_diagnostics">Диагностика GNSS</string>
+    <string name="es_gnss_refresh">Обновить</string>
+    <string name="es_gnss_diagnostics_details">Геолокация включена: %1$s\nТочное местоположение разрешено: %2$s\nПодписка активна: %3$s\nПриёмник: %4$s\nИсточник последней точки: %5$s\nВозраст последней точки: %6$s\nСпутников видно: %7$s\nСпутников используется: %8$s\nЭнергосбережение: %9$s</string>
 </resources>

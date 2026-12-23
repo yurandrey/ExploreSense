@@ -26,6 +26,7 @@
       android:clickable="false"
       android:focusable="false"
       android:importantForAccessibility="no"
+      android:contentDescription="@null"
       android:src="@drawable/es_map_crosshair" />
     <include
       android:id="@+id/onmap_downloader"

@@ -1167,4 +1167,7 @@
     <string name="es_downloaded_areas">Downloaded regions</string>
     <string name="es_downloaded_areas_summary">Highlight installed map regions at overview zoom levels 1–9.</string>
     <string name="es_isolines_source">Contour lines appear where the installed map contains elevation contours.</string>
+    <string name="es_gnss_diagnostics">GNSS diagnostics</string>
+    <string name="es_gnss_refresh">Refresh</string>
+    <string name="es_gnss_diagnostics_details">Location services: %1$s\nPrecise permission: %2$s\nSubscription active: %3$s\nReceiver: %4$s\nLast fix source: %5$s\nLast fix age: %6$s\nSatellites visible: %7$s\nSatellites used: %8$s\nBattery saver: %9$s</string>
 </resources>

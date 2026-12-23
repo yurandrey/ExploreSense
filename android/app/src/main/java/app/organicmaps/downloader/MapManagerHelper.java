@@ -193,6 +193,8 @@ public class MapManagerHelper
    */
   public static void retryDownload(@NonNull String countryId)
   {
+    if (!ExploreNetworkPolicy.allowsDownloads())
+      return;
     DownloaderService.startForegroundService();
     MapManager.retryDownload(countryId);
   }
@@ -202,6 +204,8 @@ public class MapManagerHelper
    */
   public static void startUpdate(@NonNull String root)
   {
+    if (!ExploreNetworkPolicy.allowsDownloads())
+      return;
     DownloaderService.startForegroundService();
     MapManager.startUpdate(root);
   }
@@ -211,6 +215,8 @@ public class MapManagerHelper
    */
   public static void startDownload(String... countries)
   {
+    if (!ExploreNetworkPolicy.allowsDownloads())
+      return;
     DownloaderService.startForegroundService();
     for (var countryId : countries)
     {
@@ -223,6 +229,8 @@ public class MapManagerHelper
    */
   public static void startDownload(@NonNull String countryId)
   {
+    if (!ExploreNetworkPolicy.allowsDownloads())
+      return;
     DownloaderService.startForegroundService();
     MapManager.startDownload(countryId);
   }
