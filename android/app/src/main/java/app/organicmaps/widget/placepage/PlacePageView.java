@@ -21,6 +21,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
+import android.widget.PopupMenu;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.IdRes;
@@ -105,7 +106,7 @@ public class PlacePageView extends Fragment
                MenuBottomSheetFragment.MenuBottomSheetInterface, BookmarkManager.BookmarksSharingListener
 
 {
-  private static final String PREF_COORDINATES_FORMAT = "coordinates_format";
+  private static final String PREF_COORDINATES_FORMAT = CoordinatesFormat.PREFERENCE_KEY;
   private static final String ADD_REVIEW_FRAGMENT_TAG = "ADD_REVIEW_FRAGMENT_TAG";
   private static final String BOOKMARK_FRAGMENT_TAG = "BOOKMARK_FRAGMENT_TAG";
   private static final String TRACK_FRAGMENT_TAG = "TRACK_FRAGMENT_TAG";
@@ -120,8 +121,9 @@ public class PlacePageView extends Fragment
   private static final int SHORT_HORIZON_OPEN_MIN = 15;
 
   private static final List<CoordinatesFormat> visibleCoordsFormat =
-      Arrays.asList(CoordinatesFormat.LatLonDMS, CoordinatesFormat.LatLonDecimal, CoordinatesFormat.OLCFull,
-                    CoordinatesFormat.UTM, CoordinatesFormat.MGRS, CoordinatesFormat.OSMLink,
+      Arrays.asList(CoordinatesFormat.LatLonDecimal, CoordinatesFormat.LatLonDDM, CoordinatesFormat.LatLonDMS,
+                    CoordinatesFormat.UTM, CoordinatesFormat.MGRS, CoordinatesFormat.SK42Decimal,
+                    CoordinatesFormat.SK42GaussKruger, CoordinatesFormat.OLCFull, CoordinatesFormat.OSMLink,
                     CoordinatesFormat.CoMapsLink);
   private View mFrame;
 
@@ -260,7 +262,7 @@ public class PlacePageView extends Fragment
   {
     super.onViewCreated(view, savedInstanceState);
     mCoordsFormat =
-        CoordinatesFormat.fromId(MwmApplication.prefs(requireContext())
+        CoordinatesFormat.displayFromId(MwmApplication.prefs(requireContext())
                                      .getInt(PREF_COORDINATES_FORMAT, CoordinatesFormat.LatLonDecimal.getId()));
 
     Fragment parentFragment = getParentFragment();
@@ -334,6 +336,7 @@ public class PlacePageView extends Fragment
     openIn.setOnLongClickListener(this);
     openIn.setVisibility(VISIBLE);
     mTvLatlon = mFrame.findViewById(R.id.tv__place_latlon);
+    mFrame.findViewById(R.id.es_coordinate_format_button).setOnClickListener(this::showCoordinateFormats);
     mWifi = mFrame.findViewById(R.id.ll__place_wifi);
     mTvWiFi = mFrame.findViewById(R.id.tv__place_wifi);
     mOutdoorSeating = mFrame.findViewById(R.id.ll__place_outdoor_seating);
@@ -970,14 +973,32 @@ public class PlacePageView extends Fragment
     final double lat = mMapObject.getLat();
     final double lon = mMapObject.getLon();
     final String name = mMapObject.getName();
-    String latLon = Framework.nativeFormatLatLon(lat, lon, name, mCoordsFormat.getId());
-    if (latLon == null) // Some coordinates couldn't be converted to UTM and MGRS
-      latLon = "N/A";
+    String latLon = mCoordsFormat.labeled(lat, lon, name);
+    mTvLatlon.setText(latLon == null ? getString(R.string.es_coordinate_unavailable) : latLon);
+    ((MaterialTextView) mFrame.findViewById(R.id.es_coordinate_format_button)).setText(mCoordsFormat.getLabel());
+  }
 
-    if (mCoordsFormat.showLabel())
-      mTvLatlon.setText(mCoordsFormat.getLabel() + ": " + latLon);
-    else
-      mTvLatlon.setText(latLon);
+  private void showCoordinateFormats(View anchor)
+  {
+    if (mMapObject == null)
+      return;
+    PopupMenu popup = new PopupMenu(requireContext(), anchor);
+    for (CoordinatesFormat format : visibleCoordsFormat)
+    {
+      if (format.isLink())
+        continue;
+      String value = format.format(mMapObject.getLat(), mMapObject.getLon(), mMapObject.getName());
+      popup.getMenu().add(1, format.getId(), 0, format.getLabel())
+          .setCheckable(true).setChecked(format == mCoordsFormat).setEnabled(value != null);
+    }
+    popup.getMenu().setGroupCheckable(1, true, true);
+    popup.setOnMenuItemClickListener(item -> {
+      mCoordsFormat = CoordinatesFormat.displayFromId(item.getItemId());
+      MwmApplication.prefs(requireContext()).edit().putInt(PREF_COORDINATES_FORMAT, mCoordsFormat.getId()).apply();
+      refreshLatLon();
+      return true;
+    });
+    popup.show();
   }
 
   Runnable updateOpenState = this::refreshOpenState;
@@ -1130,10 +1151,12 @@ public class PlacePageView extends Fragment
       addPlace();
     else if (id == R.id.ll__place_latlon)
     {
-      final int formatIndex = visibleCoordsFormat.indexOf(mCoordsFormat);
-      mCoordsFormat = visibleCoordsFormat.get((formatIndex + 1) % visibleCoordsFormat.size());
-      MwmApplication.prefs(context).edit().putInt(PREF_COORDINATES_FORMAT, mCoordsFormat.getId()).apply();
-      refreshLatLon();
+      if (mMapObject != null)
+      {
+        String value = mCoordsFormat.labeled(mMapObject.getLat(), mMapObject.getLon(), mMapObject.getName());
+        if (value != null)
+          PlacePageUtils.copyToClipboard(context, mFrame, value);
+      }
     }
     else if (id == R.id.ll__place_open_in)
     {
@@ -1180,7 +1203,7 @@ public class PlacePageView extends Fragment
       final String name = mMapObject.getName();
       for (CoordinatesFormat format : visibleCoordsFormat)
       {
-        String formatted = Framework.nativeFormatLatLon(lat, lon, name, format.getId());
+        String formatted = format.labeled(lat, lon, name);
         if (formatted != null)
           items.add(formatted);
       }

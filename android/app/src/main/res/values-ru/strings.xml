@@ -1011,4 +1011,6 @@
     <string name="es_network_offline">Строго офлайн</string>
     <string name="es_network_downloads">Только загрузки</string>
     <string name="es_network_full">Полный функциональный доступ</string>
+    <string name="es_coordinate_format">Формат координат</string>
+    <string name="es_coordinate_unavailable">Недоступно в этой системе координат</string>
 </resources>

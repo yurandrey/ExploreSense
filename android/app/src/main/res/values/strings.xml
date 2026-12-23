@@ -1098,4 +1098,6 @@
     <string name="es_network_offline">Strictly offline</string>
     <string name="es_network_downloads">Downloads only</string>
     <string name="es_network_full">Full functional access</string>
+    <string name="es_coordinate_format">Coordinate format</string>
+    <string name="es_coordinate_unavailable">Not available in this coordinate system</string>
 </resources>

@@ -17,7 +17,24 @@
     android:id="@+id/tv__place_latlon"
     android:textAlignment="viewStart"
     style="@style/PlacePageMetadataText"
-    android:maxLines="1"
-    android:ellipsize="end"
-    tools:text="55.747, 37.616" />
+    android:layout_width="0dp"
+    android:layout_weight="1"
+    android:maxLines="3"
+    tools:text="55.747000, 37.616000" />
+
+  <com.google.android.material.textview.MaterialTextView
+    android:id="@+id/es_coordinate_format_button"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:minHeight="48dp"
+    android:minWidth="48dp"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp"
+    android:gravity="center"
+    android:clickable="true"
+    android:focusable="true"
+    android:background="?clickableBackground"
+    android:contentDescription="@string/es_coordinate_format"
+    android:textAppearance="@style/MwmTextAppearance.PlacePage.Accent"
+    tools:text="DD" />
 </LinearLayout>
