@@ -1020,4 +1020,6 @@
     <string name="es_glove_lock">Заблокировать касания карты</string>
     <string name="es_glove_hold_unlock">Удерживайте для разблокировки</string>
     <string name="es_glove_position_hint">Моё местоположение; удерживайте для блокировки касаний</string>
+    <string name="es_keep_screen_on_title">Не выключать экран</string>
+    <string name="es_keep_screen_on_summary">Не допускать автоматического выключения экрана, пока ExploreSense открыт, в том числе при навигации. Кнопка питания работает как обычно.</string>
 </resources>

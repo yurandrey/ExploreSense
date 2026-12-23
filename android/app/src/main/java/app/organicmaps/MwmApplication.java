@@ -204,6 +204,7 @@ public class MwmApplication extends Application implements Application.ActivityL
     }
     Logger.d(TAG, "activity = " + activity);
     Utils.showOnLockScreen(Config.isShowOnLockScreenEnabled(), activity);
+    Utils.keepScreenOn(Config.isKeepScreenOnEnabled(), activity.getWindow());
     getSensorHelper().setRotation(activity.getWindowManager().getDefaultDisplay().getRotation());
     mTopActivity = new WeakReference<>(activity);
   }
@@ -216,6 +217,7 @@ public class MwmApplication extends Application implements Application.ActivityL
       Logger.i(TAG, "Skipping onActivityPaused on crash handler");
       return;
     }
+    Utils.keepScreenOn(false, activity.getWindow());
     Logger.d(TAG, "activity = " + activity);
     mTopActivity = null;
   }

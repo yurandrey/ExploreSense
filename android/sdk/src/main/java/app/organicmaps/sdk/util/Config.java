@@ -197,7 +197,7 @@ public final class Config
 
   public static boolean isKeepScreenOnEnabled()
   {
-    return getBool(KEY_MISC_KEEP_SCREEN_ON, false);
+    return getBool(KEY_MISC_KEEP_SCREEN_ON, true);
   }
 
   public static void setKeepScreenOnEnabled(boolean enabled)

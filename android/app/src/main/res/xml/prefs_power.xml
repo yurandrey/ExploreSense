@@ -19,10 +19,10 @@
     app:icon="@drawable/ic_eco"
     app:singleLineTitle="false" />
   <SwitchPreferenceCompat
-    android:defaultValue="false"
+    android:persistent="false"
     android:key="@string/pref_keep_screen_on"
-    android:summary="@string/enable_keep_screen_on_description"
-    android:title="@string/enable_keep_screen_on"
+    android:summary="@string/es_keep_screen_on_summary"
+    android:title="@string/es_keep_screen_on_title"
     android:widgetLayout="@layout/preference_switch"
     app:singleLineTitle="false" />
   <SwitchPreferenceCompat

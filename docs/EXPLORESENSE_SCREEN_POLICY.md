@@ -1,0 +1,3 @@
+# Foreground screen policy
+
+Reuse the upstream native KeepScreenOn preference, default true for users without an existing explicit setting. Existing saved settings are respected. Settings > Power management > Keep screen on. The switch is applied immediately in settings and on resume of each ordinary app activity. On pause the window flag is cleared. Navigation no longer overrides an explicit off setting. No wake lock, device-policy or keyguard changes. The power button can still lock the device; show-on-lock-screen is a separate existing preference. The crash-handler process is excluded. No Android build or device test yet.

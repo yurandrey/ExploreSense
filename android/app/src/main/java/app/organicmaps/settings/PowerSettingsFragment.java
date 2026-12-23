@@ -67,14 +67,11 @@ public class PowerSettingsFragment extends BaseXmlSettingsFragment
   private void initScreenSleepEnabledPrefsCallbacks()
   {
     final Preference pref = getPreference(getString(R.string.pref_keep_screen_on));
-    final boolean isKeepScreenOnEnabled = Config.isKeepScreenOnEnabled();
-    ((TwoStatePreference) pref).setChecked(isKeepScreenOnEnabled);
+    ((TwoStatePreference) pref).setChecked(Config.isKeepScreenOnEnabled());
     pref.setOnPreferenceChangeListener((preference, newValue) -> {
-      boolean newVal = (Boolean) newValue;
-      if (isKeepScreenOnEnabled != newVal)
-      {
-        Config.setKeepScreenOnEnabled(newVal);
-      }
+      final boolean enabled = (Boolean) newValue;
+      Config.setKeepScreenOnEnabled(enabled);
+      Utils.keepScreenOn(enabled, requireActivity().getWindow());
       return true;
     });
   }
