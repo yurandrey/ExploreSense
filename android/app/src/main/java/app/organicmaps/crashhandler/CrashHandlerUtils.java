@@ -35,7 +35,8 @@ public class CrashHandlerUtils
     try
     {
       final String reportDir = getReportDir(context);
-      if (!(new File(reportDir)).mkdirs())
+      final File directory = new File(reportDir);
+      if (!directory.isDirectory() && !directory.mkdirs())
       {
         Log.e(TAG, "failed to mkdirs " + reportDir);
       }
@@ -75,7 +76,7 @@ public class CrashHandlerUtils
     {
       return;
     }
-    String[] logs = dir.list();
+    String[] logs = dir.list((parent, name) -> name.matches("crash_\\d+_\\d+_(java|native)\\.txt"));
     if (logs != null && logs.length > 0)
     {
       Intent i = new Intent(context, CrashHandlerActivity.class);
