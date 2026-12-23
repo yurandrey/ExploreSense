@@ -31,7 +31,7 @@ import java.util.Locale;
 public final class SpeedometerDialog extends DialogFragment
 {
   public static final String TAG = "ExploreSenseSpeedometer";
-  private static final long MAX_FIX_AGE_NS = 5_000_000_000L;
+  private static final long MAX_FIX_AGE_NS = 30_000_000_000L;
   private final Handler mHandler = new Handler(Looper.getMainLooper());
   private final Runnable mRefresh = this::refresh;
   private TextView mSpeed;

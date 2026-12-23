@@ -189,10 +189,9 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
     pref.setEntries(labels);
     pref.setEntryValues(values);
     pref.setValue(Integer.toString(Config.getInterfaceScale()));
-    pref.setSummary(pref.getEntry());
+    pref.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
     pref.setOnPreferenceChangeListener((preference, value) -> {
       Config.setInterfaceScale(Integer.parseInt(value.toString()));
-      pref.setSummary(value + "%");
       return true;
     });
   }
