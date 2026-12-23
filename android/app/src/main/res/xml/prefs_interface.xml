@@ -14,6 +14,13 @@
     android:title="@string/pref_zoom_title"
     android:widgetLayout="@layout/preference_switch"
     app:singleLineTitle="false" />
+  <SwitchPreferenceCompat
+    android:key="exploresense_glove_mode"
+    android:persistent="false"
+    android:title="@string/es_glove_title"
+    android:summary="@string/es_glove_summary"
+    android:widgetLayout="@layout/preference_switch"
+    app:singleLineTitle="false" />
   <ListPreference
     android:key="@string/pref_left_button"
     android:persistent="true"

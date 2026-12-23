@@ -42,6 +42,7 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
 
     initMapStylePrefsCallbacks();
     initZoomPrefsCallbacks();
+    initGloveMode();
     initLeftButtonPrefs();
   }
 
@@ -110,6 +111,16 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
       final ThemeMode mode = ThemeMode.getInstance(themeName);
       final CharSequence summary = pref.getEntries()[mode.ordinal()];
       pref.setSummary(summary);
+      return true;
+    });
+  }
+
+  private void initGloveMode()
+  {
+    final TwoStatePreference pref = getPreference("exploresense_glove_mode");
+    pref.setChecked(Config.isGloveModeEnabled());
+    pref.setOnPreferenceChangeListener((preference, value) -> {
+      Config.setGloveModeEnabled((Boolean) value);
       return true;
     });
   }

@@ -1102,4 +1102,9 @@
     <string name="es_coordinate_unavailable">Not available in this coordinate system</string>
     <string name="es_agps_title">A-GPS assistance</string>
     <string name="es_agps_summary">Request GNSS assistance when a connection is available, even in offline mode. Android may use its own assistance independently of this switch.</string>
+    <string name="es_glove_title">Glove mode</string>
+    <string name="es_glove_summary">Larger map controls and volume-key zoom. Long-press My position to lock touches.</string>
+    <string name="es_glove_lock">Lock map touches</string>
+    <string name="es_glove_hold_unlock">Hold to unlock touches</string>
+    <string name="es_glove_position_hint">My position; hold to lock touches</string>
 </resources>

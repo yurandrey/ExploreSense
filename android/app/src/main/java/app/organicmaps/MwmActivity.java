@@ -27,11 +27,15 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
@@ -174,6 +178,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @SuppressWarnings("NotNullFieldNotInitialized")
   @NonNull
   private MapController mMapController;
+  @Nullable
+  private FrameLayout mGloveTouchShield;
 
   @SuppressWarnings("NotNullFieldNotInitialized")
   @NonNull
@@ -1211,6 +1217,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   protected void onPause()
   {
+    unlockMapTouches();
     if (mOnmapDownloader != null)
       mOnmapDownloader.onPause();
     MwmApplication.from(this).getSensorHelper().removeListener(this);
@@ -1279,6 +1286,11 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onBackPressed()
   {
+    if (mGloveTouchShield != null)
+    {
+      unlockMapTouches();
+      return;
+    }
     final RoutingController routingController = RoutingController.get();
     if (!closeBottomSheet(MAIN_MENU_ID) && !closeBottomSheet(LAYERS_MENU_ID) && !collapseNavMenu() && !closePlacePage()
         && !closeSearchToolbar(true, true) && !closeSidePanel() && !closePositionChooser()
@@ -2394,6 +2406,72 @@ public class MwmActivity extends BaseMwmFragmentActivity
     showSearch(query);
   }
 
+  /** Physical volume keys become zoom controls only in the active map window. */
+  @Override
+  public boolean dispatchKeyEvent(KeyEvent event)
+  {
+    int code = event.getKeyCode();
+    if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) &&
+        mMapController != null && mMapController.isRenderingActive() &&
+        hasWindowFocus() && !(getCurrentFocus() instanceof EditText) &&
+        Config.isGloveModeEnabled() &&
+        (event.getAction() == KeyEvent.ACTION_DOWN || event.getAction() == KeyEvent.ACTION_UP))
+    {
+      if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled())
+      {
+        if (code == KeyEvent.KEYCODE_VOLUME_UP)
+          Map.zoomIn();
+        else
+          Map.zoomOut();
+      }
+      return true;
+    }
+    return super.dispatchKeyEvent(event);
+  }
+
+  /** In-app touch lock; the system bars and physical back button remain usable. */
+  public void lockMapTouches()
+  {
+    if (!Config.isGloveModeEnabled() || mGloveTouchShield != null)
+      return;
+    final View content = findViewById(android.R.id.content);
+    if (!(content instanceof FrameLayout root))
+      return;
+
+    FrameLayout shield = new FrameLayout(this);
+    shield.setClickable(true);
+    shield.setFocusable(true);
+    shield.setElevation(100 * getResources().getDisplayMetrics().density);
+
+    Button unlock = new Button(this);
+    unlock.setText(R.string.es_glove_hold_unlock);
+    unlock.setMinHeight(Math.round(64 * getResources().getDisplayMetrics().density));
+    unlock.setOnClickListener(v -> Toast.makeText(this, R.string.es_glove_hold_unlock, Toast.LENGTH_SHORT).show());
+    unlock.setOnLongClickListener(v -> {
+      unlockMapTouches();
+      return true;
+    });
+
+    FrameLayout.LayoutParams buttonParams = new FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+        Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+    buttonParams.topMargin = Math.round(72 * getResources().getDisplayMetrics().density);
+    shield.addView(unlock, buttonParams);
+    mGloveTouchShield = shield;
+    root.addView(shield, new FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    unlock.requestFocus();
+  }
+
+  private void unlockMapTouches()
+  {
+    if (mGloveTouchShield == null)
+      return;
+    if (mGloveTouchShield.getParent() instanceof FrameLayout root)
+      root.removeView(mGloveTouchShield);
+    mGloveTouchShield = null;
+  }
+
   @Override
   public boolean onKeyUp(int keyCode, KeyEvent event)
   {
@@ -2565,6 +2643,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
       if (!BUTTON_RECORD_TRACK_CODE.equals(activeLeftButton))
         items.add(new MenuBottomSheetItem(R.string.start_track_recording, R.drawable.ic_track_recording_off, -1,
                                           this::onTrackRecordingOptionSelected));
+
+      if (Config.isGloveModeEnabled())
+        items.add(new MenuBottomSheetItem(R.string.es_glove_lock, R.drawable.ic_mobile_lock_portrait,
+                                          this::lockMapTouches));
 
       items.add(new MenuBottomSheetItem(R.string.share_my_location, R.drawable.ic_share,
                                         this::onShareLocationOptionSelected));

@@ -1015,4 +1015,9 @@
     <string name="es_coordinate_unavailable">Недоступно в этой системе координат</string>
     <string name="es_agps_title">Помощь A-GPS</string>
     <string name="es_agps_summary">Запрашивать вспомогательные данные GNSS при наличии сети, в том числе в офлайн-режиме. Android может самостоятельно использовать A-GPS независимо от этого переключателя.</string>
+    <string name="es_glove_title">Режим перчаток</string>
+    <string name="es_glove_summary">Увеличенные кнопки карты и масштабирование клавишами громкости. Удерживайте кнопку местоположения для блокировки касаний.</string>
+    <string name="es_glove_lock">Заблокировать касания карты</string>
+    <string name="es_glove_hold_unlock">Удерживайте для разблокировки</string>
+    <string name="es_glove_position_hint">Моё местоположение; удерживайте для блокировки касаний</string>
 </resources>
