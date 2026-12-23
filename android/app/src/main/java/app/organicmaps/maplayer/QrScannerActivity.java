@@ -3,6 +3,9 @@ package app.organicmaps.maplayer;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.LinearLayout;
@@ -27,6 +30,8 @@ import com.google.zxing.BinaryBitmap;
 import com.google.zxing.DecodeHintType;
 import com.google.zxing.PlanarYUVLuminanceSource;
 import com.google.zxing.ReaderException;
+import com.google.zxing.RGBLuminanceSource;
+import java.io.InputStream;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.qrcode.QRCodeReader;
 import java.nio.ByteBuffer;
@@ -49,6 +54,7 @@ public final class QrScannerActivity extends AppCompatActivity
   private Preview mCameraPreview;
   private boolean mResumed;
   private boolean mStarting;
+  private boolean mDecodingImage;
   private volatile int mGeneration;
   private volatile boolean mAcceptFrames;
 
@@ -59,6 +65,12 @@ public final class QrScannerActivity extends AppCompatActivity
           startCamera();
         else
           mStatus.setText(R.string.es_qr_permission_denied);
+      });
+
+  private final ActivityResultLauncher<String[]> mImagePicker =
+      registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+        if (uri != null)
+          decodeImage(uri);
       });
 
   @Override
@@ -95,6 +107,13 @@ public final class QrScannerActivity extends AppCompatActivity
     mPermissionButton.setOnClickListener(v -> mPermission.launch(Manifest.permission.CAMERA));
     mPermissionButton.setVisibility(hasPermission() ? android.view.View.GONE : android.view.View.VISIBLE);
     root.addView(mPermissionButton);
+    MaterialButton image = new MaterialButton(this);
+    image.setText(R.string.es_qr_scan_image);
+    image.setOnClickListener(v -> {
+      if (!mDecodingImage)
+        mImagePicker.launch(new String[] {"image/*"});
+    });
+    root.addView(image);
     MaterialButton close = new MaterialButton(this);
     close.setText(android.R.string.cancel);
     close.setOnClickListener(v -> finish());
@@ -144,7 +163,7 @@ public final class QrScannerActivity extends AppCompatActivity
 
   private void startCamera()
   {
-    if (!mResumed || !hasPermission() || mStarting || mCameraPreview != null || mFound.get())
+    if (!mResumed || !hasPermission() || mStarting || mDecodingImage || mCameraPreview != null || mFound.get())
       return;
     mStarting = true;
     int generation = ++mGeneration;
@@ -193,6 +212,87 @@ public final class QrScannerActivity extends AppCompatActivity
     mAnalysis = null;
     mCameraPreview = null;
     mProvider = null;
+  }
+
+  /** Decode only the image explicitly selected by the user. No persistent URI grant or file copy. */
+  private void decodeImage(@NonNull Uri uri)
+  {
+    if (mDecodingImage || isFinishing() || isDestroyed())
+      return;
+    if (!"content".equals(uri.getScheme()))
+    {
+      mStatus.setText(R.string.es_qr_image_error);
+      return;
+    }
+    mDecodingImage = true;
+    stopCamera();
+    mStatus.setText(R.string.es_qr_reading_image);
+    mDecoder.execute(() -> {
+      String point = null;
+      Bitmap bitmap = null;
+      try
+      {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        try (InputStream input = getContentResolver().openInputStream(uri))
+        {
+          if (input != null)
+            BitmapFactory.decodeStream(input, null, options);
+        }
+        if (options.outWidth <= 0 || options.outHeight <= 0)
+          throw new IllegalArgumentException("Invalid image dimensions");
+        options.inSampleSize = 1;
+        while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 2048)
+          options.inSampleSize *= 2;
+        options.inJustDecodeBounds = false;
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        try (InputStream input = getContentResolver().openInputStream(uri))
+        {
+          if (input != null)
+            bitmap = BitmapFactory.decodeStream(input, null, options);
+        }
+        if (bitmap != null)
+        {
+          int width = bitmap.getWidth(), height = bitmap.getHeight();
+          if ((long) width * height <= 4_300_000L)
+          {
+            int[] pixels = new int[width * height];
+            bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
+            RGBLuminanceSource source = new RGBLuminanceSource(width, height, pixels);
+            String raw = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(source)),
+                Collections.singletonMap(DecodeHintType.TRY_HARDER, Boolean.TRUE)).getText();
+            point = QrPointPayload.normalize(raw);
+          }
+        }
+      }
+      catch (java.io.IOException | ReaderException | RuntimeException ignored)
+      {
+        // Unreadable image, provider error or unsupported QR payload.
+      }
+      finally
+      {
+        if (bitmap != null)
+          bitmap.recycle();
+      }
+      final String result = point;
+      runOnUiThread(() -> {
+        if (isFinishing() || isDestroyed())
+          return;
+        mDecodingImage = false;
+        if (result != null)
+        {
+          mFound.set(true);
+          stopCamera();
+          setResult(RESULT_OK, new Intent().putExtra(EXTRA_POINT, result));
+          finish();
+        }
+        else
+        {
+          startCamera();
+          mStatus.setText(R.string.es_qr_image_error);
+        }
+      });
+    });
   }
 
   private void analyze(@NonNull ImageProxy image, int generation)

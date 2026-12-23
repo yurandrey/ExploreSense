@@ -1061,4 +1061,7 @@
     <string name="es_qr_unsupported">Формат QR-кода не поддерживается. Нужен QR-код координат geo.</string>
     <string name="es_qr_confirm_title">Открыть полученные координаты?</string>
     <string name="es_qr_open_map">Показать на карте</string>
+    <string name="es_qr_scan_image">Сканировать из изображения</string>
+    <string name="es_qr_reading_image">Чтение выбранного изображения…</string>
+    <string name="es_qr_image_error">В выбранном изображении не найден поддерживаемый QR-код координат.</string>
 </resources>

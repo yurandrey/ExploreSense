@@ -1148,4 +1148,7 @@
     <string name="es_qr_unsupported">Unsupported QR code. Scan a plain geo location URI.</string>
     <string name="es_qr_confirm_title">Open scanned location?</string>
     <string name="es_qr_open_map">Show on map</string>
+    <string name="es_qr_scan_image">Scan from image</string>
+    <string name="es_qr_reading_image">Reading selected image…</string>
+    <string name="es_qr_image_error">No supported location QR found in the selected image.</string>
 </resources>
