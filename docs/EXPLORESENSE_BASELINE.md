@@ -21,3 +21,7 @@
 ## Integrated V0.1 candidate
 
 The working branch contains the requested V0.1 interface and location-tool additions, including independent A-GPS, screen timeout override, speedometer, configurable map data panel, QR export/import and seven appearance choices. Manual ARM64 WebBeta build and targeted tests are the next checkpoint. No post-baseline full Android build has yet run. See docs/EXPLORESENSE_V0.1_ACCEPTANCE.md for source checks, known limitations and the phone acceptance procedure. Keep V0.1 marked unverified until the build and acceptance tests actually pass.
+
+## Explicit checkpoint request
+
+Android Check remains manually dispatchable. For repository integrations without a workflow-dispatch action, a change to .github/exploresense-build-request.txt on v0.0-baseline explicitly requests one ARM64 WebBeta checkpoint. Ordinary development commits do not match the push path filter. Only change that marker when a build is requested or approved. Other manual build_scope selections remain available through workflow_dispatch.

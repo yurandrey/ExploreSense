@@ -1,6 +1,12 @@
 name: Android Check
 on:
-  workflow_dispatch: # Manual checkpoint builds only
+  # Explicit checkpoint request only; ordinary source pushes do not build.
+  push:
+    branches:
+      - v0.0-baseline
+    paths:
+      - '.github/exploresense-build-request.txt'
+  workflow_dispatch: # Manual checkpoint builds
     inputs:
       build_scope:
         description: Android build target
