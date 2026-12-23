@@ -55,14 +55,18 @@ project.ext["secretTestStoreFile"] = "comaps-test.keystore"
 project.ext["secretTestStorePassword"] = ""
 project.ext["secretTestKeyAlias"] = "CoMaps Test"
 project.ext["secretTestKeyPassword"] = ""
-project.ext["secretReleaseStoreFile"] = "comaps-release.keystore"
+project.ext["secretReleaseStoreFile"] = "exploresense-release.p12"
 project.ext["secretReleaseStorePassword"] = ""
-project.ext["secretReleaseKeyAlias"] = "CoMaps Release"
+project.ext["secretReleaseKeyAlias"] = "ExploreSense"
 project.ext["secretReleaseKeyPassword"] = ""
 
 val comapsDebugKeystorePath = "comaps-debug.keystore"
 val securePropertiesReleasePath = "${project.projectDir}/secure.properties.release"
 val securePropertiesTestPath = "${project.projectDir}/secure.properties.test"
+
+val exploreSenseReleaseStore = providers.environmentVariable("EXPLORESENSE_RELEASE_KEYSTORE").orNull
+val exploreSenseReleasePassword = providers.environmentVariable("EXPLORESENSE_RELEASE_PASSWORD").orNull
+val exploreSenseReleaseSigning = !exploreSenseReleaseStore.isNullOrBlank() && !exploreSenseReleasePassword.isNullOrBlank()
 
 val secureReleasePropertiesFileExists = File(securePropertiesReleasePath).exists()
 if (secureReleasePropertiesFileExists) {
@@ -207,7 +211,13 @@ android {
             }
         }
         create("release") {
-            if (!secureReleasePropertiesFileExists) {
+            if (exploreSenseReleaseSigning) {
+                storeFile = file(exploreSenseReleaseStore!!)
+                storePassword = exploreSenseReleasePassword!!
+                keyAlias = "ExploreSense"
+                keyPassword = exploreSenseReleasePassword
+                storeType = "PKCS12"
+            } else if (!secureReleasePropertiesFileExists) {
                 println("$securePropertiesReleasePath doesn't exist.")
             } else {
                 storeFile = project.projectDir.resolve(File(project.ext["secretReleaseStoreFile"] as String))
@@ -229,15 +239,11 @@ android {
             buildConfigField("String", "GIT_HASH", "\"${rootProject.ext["gitHash"]}\"")
         }
         release {
-            if (taskName.contains("release")) {
-                if (secureReleasePropertiesFileExists) {
-                    println("Using RELEASE signing keys from secure.properties.release")
-                    signingConfig = signingConfigs["release"]
-                } else {
-                    println("NO RELEASE signing keys found")
-                    println("Using DEBUG signing keys")
-                    signingConfig = signingConfigs["debug"]
-                }
+            if (exploreSenseReleaseSigning || secureReleasePropertiesFileExists) {
+                signingConfig = signingConfigs["release"]
+            } else if (taskName.contains("release") &&
+                listOf("assemble", "bundle", "package", "publish", "install").any { taskName.contains(it) }) {
+                throw GradleException("ExploreSense release requires a private release signing key. See docs/EXPLORESENSE_SIGNING.md.")
             }
 
             isMinifyEnabled = true

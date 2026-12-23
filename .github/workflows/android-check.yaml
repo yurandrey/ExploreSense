@@ -1,6 +1,18 @@
 name: Android Check
 on:
   workflow_dispatch: # Manual checkpoint builds only
+    inputs:
+      build_scope:
+        description: Android build target
+        type: choice
+        default: arm64-test
+        options:
+          - arm64-test
+          - all-test
+          - arm64-release
+
+permissions:
+  contents: read
 
 env:
   JAVA_HOME: /usr/lib/jvm/temurin-21-jdk-amd64  # Java 21 is required for Android Gradle 8 plugin
@@ -41,12 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavor: [WebBeta, FdroidDebug]
-        include:
-          - flavor: WebBeta
-            arch: arm64
-          - flavor: FdroidDebug
-            arch: arm32
+        include: ${{ fromJSON(inputs.build_scope == 'all-test' && '[{"flavor":"WebBeta","arch":"arm64"},{"flavor":"FdroidDebug","arch":"arm32"}]' || inputs.build_scope == 'arm64-release' && '[{"flavor":"WebRelease","arch":"arm64"}]' || '[{"flavor":"WebBeta","arch":"arm64"}]') }}
     # Cancels previous jobs if the same branch or PR was updated again.
     concurrency:
       group: ${{ github.workflow }}-${{ matrix.flavor }}-${{ github.event.pull_request.number || github.ref }}
@@ -87,16 +94,39 @@ jobs:
         with:
           key: ${{ github.workflow }}-${{ matrix.flavor }}
 
+      - name: Prepare ExploreSense release key
+        if: matrix.flavor == 'WebRelease'
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.EXPLORESENSE_RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.EXPLORESENSE_RELEASE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" ]]; then
+            echo "Missing ExploreSense release signing secrets." >&2
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/exploresense-release.p12"
+          test -s "$RUNNER_TEMP/exploresense-release.p12"
+
       - name: Compile ${{ matrix.flavor }}
         shell: bash
         working-directory: android
         env:
           CMAKE_C_COMPILER_LAUNCHER: ccache
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          EXPLORESENSE_RELEASE_KEYSTORE: ${{ matrix.flavor == 'WebRelease' && format('{0}/exploresense-release.p12', runner.temp) || '' }}
+          EXPLORESENSE_RELEASE_PASSWORD: ${{ matrix.flavor == 'WebRelease' && secrets.EXPLORESENSE_RELEASE_PASSWORD || '' }}
         run: |
           cmake --version
           ninja --version
           ./gradlew -P${{ matrix.arch }} assemble${{ matrix.flavor }}
+
+      - name: Remove temporary release key
+        if: always() && matrix.flavor == 'WebRelease'
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/exploresense-release.p12"
 
       - name: Upload ${{ matrix.flavor }} apk
         uses: actions/upload-artifact@v6
