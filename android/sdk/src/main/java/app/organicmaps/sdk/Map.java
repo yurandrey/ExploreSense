@@ -82,8 +82,6 @@ public final class Map
   private boolean mSurfaceAttached;
   private boolean mLaunchByDeepLink;
   @Nullable
-  private String mUiThemeOnPause;
-  @Nullable
   private MapRenderingListener mMapRenderingListener;
   @Nullable
   private CallbackUnsupported mCallbackUnsupported;
@@ -172,12 +170,6 @@ public final class Map
   {
     assert mLocationHelper != null : "LocationHelper must be initialized before calling onSurfaceCreated";
 
-    if (isThemeChangingProcess())
-    {
-      Logger.d(TAG, "Theme changing process, skip 'onSurfaceCreated' callback");
-      return;
-    }
-
     Logger.d(TAG, "mSurfaceCreated = " + mSurfaceCreated);
     if (nativeIsEngineCreated())
     {
@@ -229,12 +221,6 @@ public final class Map
   public void onSurfaceChanged(final Context context, final Surface surface, Rect surfaceFrame,
                                boolean isSurfaceCreating)
   {
-    if (isThemeChangingProcess())
-    {
-      Logger.d(TAG, "Theme changing process, skip 'onSurfaceChanged' callback");
-      return;
-    }
-
     Logger.d(TAG, "mSurfaceCreated = " + mSurfaceCreated);
     if (!mSurfaceCreated || (!mRequireResize && isSurfaceCreating))
       return;
@@ -290,8 +276,6 @@ public final class Map
 
   public void onPause()
   {
-    mUiThemeOnPause = Config.UiTheme.getCurrent();
-
     // Pause/Resume can be called without surface creation/destroy.
     if (mSurfaceAttached)
       nativePauseSurfaceRendering();
@@ -418,11 +402,6 @@ public final class Map
                       mHeight - Utils.dimen(context, R.dimen.margin_ruler) - offsetY, ANCHOR_LEFT_BOTTOM);
     if (mSurfaceCreated)
       nativeApplyWidgets();
-  }
-
-  private boolean isThemeChangingProcess()
-  {
-    return mUiThemeOnPause != null && !mUiThemeOnPause.equals(Config.UiTheme.getCurrent());
   }
 
   // Engine

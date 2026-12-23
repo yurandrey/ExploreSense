@@ -65,6 +65,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private final HashMap<String, Float> mProviderAccuracyMeans = new HashMap<>();
   private double mTimeAtLastProviderChange = Double.NaN;
   private String mCurrentProvider = null;
+  private long mLastRecoveryNanos;
+  private long mLastAcceptedNanos;
 
   @NonNull
   private final GnssStatusCompat.Callback mGnssStatusCallback = new GnssStatusCompat.Callback() {
@@ -180,6 +182,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
                                         mSavedLocation.getBearing());
   }
 
+  @SuppressLint("MissingPermission")
   private void notifyLocationUpdateTimeout()
   {
     mHandler.removeCallbacks(mLocationTimeoutRunnable);
@@ -189,7 +192,23 @@ public class LocationHelper implements BaseLocationProvider.Listener
       return;
     }
 
-    Logger.d(TAG);
+    Logger.d(TAG, "No fresh location update");
+    // Release the provider preference on loss of fixes. Continue listening rather
+    // than permanently preferring a provider that has stopped delivering.
+    resetProviderDecision();
+    long now = android.os.SystemClock.elapsedRealtimeNanos();
+    if (mLastAcceptedNanos > 0 && now - mLastAcceptedNanos >= 60_000_000_000L &&
+        now - mLastRecoveryNanos >= 60_000_000_000L &&
+        !(mLocationProvider instanceof RouteSimulationProvider) &&
+        LocationUtils.checkLocationPermission(mContext))
+    {
+      mLastRecoveryNanos = now;
+      // Recover a stalled registration, but never repeatedly restart a cold GNSS acquisition.
+      Logger.w(TAG, "Restarting stalled location subscription");
+      mLocationProvider.stop();
+      mLocationProvider.start(mInterval);
+    }
+    mHandler.postDelayed(mLocationTimeoutRunnable, LOCATION_UPDATE_TIMEOUT_MS);
     mListenersIterator.rewind();
     while (mListenersIterator.hasNext())
       mListenersIterator.next().onLocationUpdateTimeout();
@@ -210,6 +229,12 @@ public class LocationHelper implements BaseLocationProvider.Listener
       return;
     }
 
+    final long fixTime = location.getElapsedRealtimeNanos();
+    if (fixTime <= 0 || (mSavedLocation != null &&
+        fixTime < mSavedLocation.getElapsedRealtimeNanos()))
+      return;
+    if (mLastAcceptedNanos > 0 && fixTime - mLastAcceptedNanos > 5_000_000_000L)
+      resetProviderDecision();
     updateProviderDecision(location);
     if (mCurrentProvider != null && !mCurrentProvider.equals(location.getProvider()))
     {
@@ -236,6 +261,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
     }
 
     mSavedLocation = location;
+    mLastAcceptedNanos = fixTime;
     mMyPosition = null;
     notifyLocationUpdated();
   }
@@ -243,7 +269,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private void updateProviderDecision(Location location)
   {
     if (Double.isNaN(mTimeAtLastProviderChange))
-      mTimeAtLastProviderChange = location.getElapsedRealtimeNanos() * 1.0E-9;
+      mTimeAtLastProviderChange = location.getElapsedRealtimeNanos();
 
     String provider = location.getProvider();
 
@@ -278,6 +304,14 @@ public class LocationHelper implements BaseLocationProvider.Listener
       mProviderLocationCounts.clear();
       mProviderAccuracyMeans.clear();
     }
+  }
+
+  private void resetProviderDecision()
+  {
+    mCurrentProvider = null;
+    mProviderLocationCounts.clear();
+    mProviderAccuracyMeans.clear();
+    mTimeAtLastProviderChange = Double.NaN;
   }
 
   private String getMinAccuracyProvider()
@@ -432,10 +466,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
     if (active)
       stop();
     mLocationProvider = mLocationProviderFactory.getProvider(mContext, this);
-    mCurrentProvider = null;
-    mProviderLocationCounts.clear();
-    mProviderAccuracyMeans.clear();
-    mTimeAtLastProviderChange = Double.NaN;
+    resetProviderDecision();
     if (active && LocationUtils.checkLocationPermission(mContext))
       start();
   }
@@ -462,6 +493,9 @@ public class LocationHelper implements BaseLocationProvider.Listener
     mInterval = calcLocationUpdatesInterval();
     Logger.i(TAG, "provider = " + mLocationProvider.getClass().getSimpleName() + " mInFirstRun = " + mInFirstRun
                       + " oldInterval = " + oldInterval + " interval = " + mInterval);
+    resetProviderDecision();
+    mLastAcceptedNanos = 0;
+    mLastRecoveryNanos = android.os.SystemClock.elapsedRealtimeNanos();
     mActive = true;
     mLocationProvider.start(mInterval);
     mHandler.postDelayed(mLocationTimeoutRunnable, LOCATION_UPDATE_TIMEOUT_MS);

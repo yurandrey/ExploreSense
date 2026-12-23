@@ -59,6 +59,7 @@ public class AndroidNativeProvider extends BaseLocationProvider
   @NonNull
   private final LocationManager mLocationManager;
   private final Set<String> mProviders;
+  private int mGeneration;
 
   @NonNull
   final private NativeLocationListener mNativeLocationListener = new NativeLocationListener();
@@ -79,6 +80,7 @@ public class AndroidNativeProvider extends BaseLocationProvider
   public void start(long interval)
   {
     Logger.d(TAG);
+    final int generation = ++mGeneration;
     if (!mProviders.isEmpty())
       throw new IllegalStateException("Already started");
 
@@ -117,13 +119,25 @@ public class AndroidNativeProvider extends BaseLocationProvider
       return;
     }
 
+    Location recent = null;
     for (String provider : mProviders)
     {
       Logger.d(TAG, "Request Android native provider '" + provider + "' to get locations at this interval = " + interval
                         + " ms");
       LocationManagerCompat.requestLocationUpdates(mLocationManager, provider, locationRequest, mNativeLocationListener,
                                                    Looper.myLooper());
+      // An already available fix can be delivered immediately, without a new network request.
+      Location cached = mLocationManager.getLastKnownLocation(provider);
+      if (cached != null && (recent == null || cached.getElapsedRealtimeNanos() > recent.getElapsedRealtimeNanos()))
+        recent = cached;
     }
+    final Location cached = recent;
+    if (cached != null)
+      runLater(() -> {
+        long age = android.os.SystemClock.elapsedRealtimeNanos() - cached.getElapsedRealtimeNanos();
+        if (generation == mGeneration && !mProviders.isEmpty() && age >= 0 && age <= 5_000_000_000L)
+          mListener.onLocationChanged(cached);
+      });
   }
 
   @SuppressWarnings("MissingPermission")
@@ -132,6 +146,7 @@ public class AndroidNativeProvider extends BaseLocationProvider
   public void stop()
   {
     Logger.d(TAG);
+    ++mGeneration;
     mProviders.clear();
     LocationManagerCompat.removeUpdates(mLocationManager, mNativeLocationListener);
   }

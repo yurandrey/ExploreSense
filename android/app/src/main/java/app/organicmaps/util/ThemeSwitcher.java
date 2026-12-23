@@ -80,6 +80,9 @@ public enum ThemeSwitcher
   {
     UiModeManager uiModeManager = (UiModeManager) mContext.getSystemService(Context.UI_MODE_SERVICE);
     String oldTheme = Config.UiTheme.getCurrent();
+    boolean changed = !theme.equals(oldTheme);
+    if (changed)
+      Config.UiTheme.setCurrent(theme);
 
     MapAppearance mapAppearance;
     if (Config.UiTheme.isNight(theme))
@@ -114,26 +117,16 @@ public enum ThemeSwitcher
     }
     MapAppearance.setDisplayColorMode(colorMode);
 
-    if (!theme.equals(oldTheme))
-    {
-      Config.UiTheme.setCurrent(theme);
+    if (changed)
       DownloaderStatusIcon.clearCache();
+    final Activity activity = MwmApplication.from(mContext).getTopActivity();
+    if (activity != null && !activity.isFinishing())
+      DisplayPalette.apply(activity.getWindow(), theme);
 
-      final Activity a = MwmApplication.from(mContext).getTopActivity();
-      if (a != null && !a.isFinishing())
-      {
-        DisplayPalette.apply(a.getWindow(), theme);
-        a.recreate();
-      }
-    }
-    else
-    {
-      // If the UI theme is not changed we just need to change the map style if needed.
-      final MapAppearance currentMapAppearance = MapAppearance.get();
-      if (currentMapAppearance == mapAppearance)
-        return;
+    // AppCompat handles real light/dark configuration changes. Do not trigger a
+    // second recreation for a change between filters on the same base theme.
+    if (MapAppearance.get() != mapAppearance)
       SetMapAppearance(mapAppearance);
-    }
   }
 
   private void SetMapAppearance(MapAppearance mapAppearance)
@@ -166,7 +159,7 @@ public enum ThemeSwitcher
     else
     {
       int currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-      day = (currentHour < 18 && currentHour > 6);
+      day = (currentHour < 18 && currentHour >= 6);
     }
 
     return (day ? Config.UiTheme.DEFAULT : Config.UiTheme.NIGHT);
