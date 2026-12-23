@@ -45,8 +45,11 @@ fragment float4 fsScreenQuad(const Fragment_T in [[stage_in]],
       color.rgb = float3(0.70 * luminance, 0.0, 0.0);
     else
     {
-      float expanded = clamp((luminance - 0.5) * 1.65 + 0.5, 0.0, 1.0);
-      color.rgb = clamp(color.rgb + float3(expanded - luminance), 0.0, 1.0);
+      // Keep near-white light map details and near-black dark map details
+      // separated instead of clipping the majority of the background together.
+      float pivot = uniforms.u_displayColorMode < 2.5 ? 0.90 : 0.12;
+      float delta = 0.90 * (luminance - pivot);
+      color.rgb = clamp(color.rgb + float3(delta), 0.0, 1.0);
     }
   }
   color.a *= uniforms.u_opacity;

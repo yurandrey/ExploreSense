@@ -8,7 +8,7 @@ extern "C"
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_MapAppearance_nativeSetDisplayColorMode(JNIEnv *, jclass, jint mode)
 {
   using Mode = df::PostprocessRenderer::DisplayColorMode;
-  if (mode < static_cast<jint>(Mode::Normal) || mode > static_cast<jint>(Mode::HighContrast))
+  if (mode < static_cast<jint>(Mode::Normal) || mode > static_cast<jint>(Mode::HighContrastDark))
     return;
   if (df::PostprocessRenderer::SetDisplayColorMode(static_cast<Mode>(mode)) &&
       g_framework != nullptr)

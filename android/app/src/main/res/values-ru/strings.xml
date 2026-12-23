@@ -1074,4 +1074,7 @@
     <string name="es_panel_fields_summary">Выберите параметры, отображаемые на карте</string>
     <string name="es_panel_configure">Настроить панель данных</string>
     <string name="es_offline_download_blocked">Загрузки запрещены в режиме «Строго офлайн». Измените доступ к интернету в настройках конфиденциальности.</string>
+    <string name="es_about_repository">Исходный код на GitHub</string>
+    <string name="es_about_privacy">Конфиденциальность</string>
+    <string name="es_about_privacy_summary">ExploreSense не предусматривает сбор аналитики и отправку отчётов о сбоях. Карты и другие выбранные данные загружаются согласно сетевым настройкам. Местоположение и записи используются для навигации и выбранных локальных функций. A-GPS управляется отдельно; у Android и внешних поставщиков есть собственные правила.</string>
 </resources>

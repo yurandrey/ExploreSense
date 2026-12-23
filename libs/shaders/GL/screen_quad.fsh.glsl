@@ -22,8 +22,11 @@ void main()
       finalColor.rgb = vec3(0.70 * luminance, 0.0, 0.0);
     else
     {
-      float expanded = clamp((luminance - 0.5) * 1.65 + 0.5, 0.0, 1.0);
-      finalColor.rgb = clamp(finalColor.rgb + vec3(expanded - luminance), 0.0, 1.0);
+      // Keep near-white light map details and near-black dark map details
+      // separated instead of clipping the majority of the background together.
+      float pivot = u_displayColorMode < 2.5 ? 0.90 : 0.12;
+      float delta = 0.90 * (luminance - pivot);
+      finalColor.rgb = clamp(finalColor.rgb + vec3(delta), 0.0, 1.0);
     }
   }
   finalColor.a *= u_opacity;

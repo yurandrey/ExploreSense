@@ -1161,4 +1161,7 @@
     <string name="es_panel_fields_summary">Select which values to display on the map</string>
     <string name="es_panel_configure">Configure data panel</string>
     <string name="es_offline_download_blocked">Downloads are disabled in strictly offline mode. Change Internet access in Privacy settings.</string>
+    <string name="es_about_repository">Source code on GitHub</string>
+    <string name="es_about_privacy">Privacy</string>
+    <string name="es_about_privacy_summary">ExploreSense does not intentionally collect analytics or send crash reports. Maps and other selected data are downloaded according to the network settings. Location and recorded data are used for navigation and selected local functions. A-GPS is controlled separately; Android and external providers have their own policies.</string>
 </resources>

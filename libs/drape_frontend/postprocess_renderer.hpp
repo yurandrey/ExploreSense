@@ -41,7 +41,7 @@ public:
   };
 
   // Independent of the cartographic light/dark/outdoor style.
-  enum class DisplayColorMode : uint8_t { Normal = 0, RedNight = 1, HighContrast = 2 };
+  enum class DisplayColorMode : uint8_t { Normal = 0, RedNight = 1, HighContrast = 2, HighContrastDark = 3 };
   static bool SetDisplayColorMode(DisplayColorMode mode);
   bool ComposesDynamicLayers() const;
 

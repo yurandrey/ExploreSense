@@ -39,7 +39,7 @@ public enum MapAppearance
   // Kept separate from MapAppearance to preserve all native map-style identifiers.
   public enum DisplayColorMode
   {
-    NORMAL(0), RED_NIGHT(1), HIGH_CONTRAST(2);
+    NORMAL(0), RED_NIGHT(1), HIGH_CONTRAST(2), HIGH_CONTRAST_DARK(3);
     private final int value;
     DisplayColorMode(int value) { this.value = value; }
   }

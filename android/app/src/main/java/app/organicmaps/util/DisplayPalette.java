@@ -56,7 +56,7 @@ public final class DisplayPalette
       state = new PaletteState(root);
       root.setTag(R.id.es_palette_state, state);
     }
-    state.setMode(red ? 1 : 2);
+    state.setMode(red ? 1 : Config.UiTheme.HIGH_CONTRAST_DARK.equals(theme) ? 3 : 2);
   }
 
   private static Paint paintFor(int mode)
@@ -73,8 +73,9 @@ public final class DisplayPalette
     }
     else
     {
-      float r = .65f * .2126f, g = .65f * .7152f, b = .65f * .0722f;
-      float offset = -.325f * 255f;
+      float r = .90f * .2126f, g = .90f * .7152f, b = .90f * .0722f;
+      float pivot = mode == 3 ? .12f : .90f;
+      float offset = -.90f * pivot * 255f;
       matrix = new float[] {
           1 + r, g, b, 0, offset,
           r, 1 + g, b, 0, offset,
