@@ -1,4 +1,4 @@
 Explicit V0.1 ARM64 checkpoint requested by user.
-Source: c6f78ea6bd521d0c4c44487bbce14a9005b09074
+Source: 41f65492c817a326f0a5ab95fc147d181edcef53
 Target: WebBeta arm64
-Includes map view persistence, clickable data panel, settings reorganization and two-second unlock using existing position button.
+Includes one-second touch unlock, lock/unlock feedback and verified local JSON/ZIP/KMZ backup export. Downloaded coverage remains unchanged; minor zoom flicker accepted.
