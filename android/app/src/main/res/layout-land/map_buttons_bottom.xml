@@ -42,4 +42,12 @@
     android:layout_marginStart="@dimen/margin_base_plus"
     app:layout_constraintBottom_toBottomOf="parent"
     app:layout_constraintStart_toEndOf="@+id/btn_bookmarks" />
+  <include
+    android:id="@+id/my_position"
+    layout="@layout/map_buttons_myposition"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/margin_base_plus"
+    app:layout_constraintBottom_toBottomOf="parent"
+    app:layout_constraintStart_toEndOf="@+id/menu_button" />
 </androidx.constraintlayout.widget.ConstraintLayout>

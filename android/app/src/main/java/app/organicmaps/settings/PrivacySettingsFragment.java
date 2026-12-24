@@ -80,7 +80,7 @@ public class PrivacySettingsFragment extends BaseXmlSettingsFragment
     pref.setEntryValues(values);
     pref.setValue(Integer.toString(Config.getLocationUpdateIntervalMs()));
     pref.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
-    pref.setDialogMessage(R.string.es_location_interval_explanation);
+    // ListPreference must not set a dialog message: it replaces the list content.
     pref.setOnPreferenceChangeListener((preference, value) -> {
       Config.setLocationUpdateIntervalMs(Integer.parseInt(value.toString()));
       MwmApplication.from(requireContext()).getLocationHelper().applyLocationUpdateInterval();

@@ -200,7 +200,11 @@ public class MapButtonsController extends Fragment
     // The existing compact-landscape layout deliberately has tightly packed controls.
     final int base = dpToPx(48, requireContext());
     final int sideSize = dpToPx(Math.round(Math.min(height >= 400 ? 72 : 56, 48 * scale / 100f)), requireContext());
-    final int bottomSize = dpToPx(Math.round(Math.min(width >= 400 ? 64 : 56, 48 * scale / 100f)), requireContext());
+    // Reserve room for the four standard bottom buttons and the optional fifth shortcut.
+    View shortcut = mFrame.findViewById(R.id.left_button);
+    int count = shortcut != null && shortcut.getVisibility() == View.VISIBLE ? 5 : 4;
+    int maxBottomDp = Math.max(48, Math.min(64, (width - 24) / count - 8));
+    final int bottomSize = dpToPx(Math.round(Math.min(maxBottomDp, 48 * scale / 100f)), requireContext());
     for (int id : new int[] {R.id.nav_zoom_in, R.id.nav_zoom_out, R.id.my_position, R.id.layers_button,
                             R.id.left_button, R.id.btn_search, R.id.btn_bookmarks, R.id.menu_button})
     {
@@ -211,7 +215,8 @@ public class MapButtonsController extends Fragment
         mOriginalButtonSizes.put(button, button.getCustomSize());
       int original = mOriginalButtonSizes.get(button);
       boolean bottom = id == R.id.left_button || id == R.id.btn_search ||
-                       id == R.id.btn_bookmarks || id == R.id.menu_button;
+                       id == R.id.btn_bookmarks || id == R.id.menu_button ||
+                       (id == R.id.my_position && mBottomButtonsFrame != null);
       int target = original;
       // Preserve the navigation search wheel and compact-screen spacing.
       if (scale > 100 && (!bottom || !isInNavigationMode()))

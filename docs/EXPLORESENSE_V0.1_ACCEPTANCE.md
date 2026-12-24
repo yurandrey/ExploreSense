@@ -67,3 +67,7 @@ Added Settings > Privacy > Location update interval, choices 500, 1000, 2000, 50
 ## CI retry after dependency outage
 
 Run 51462092547 failed before compilation in both jobs because Codeberg returned HTTP 504 for comaps/jndcrash or its nested ndcrash repository. Retain the same pinned dependency revisions. Both checkout steps now retry up to four times with bounded parallelism (8 jobs) and exponential backoff; request a fresh ARM64 checkpoint via the build marker. No application source changes in this retry. Compilation and test results are still pending.
+
+## Build 51573695973 phone feedback
+
+All appearance, scaling/volume zoom, touch lock, crosshair, QR and speed hold checks passed. GPS-only modes still return no callbacks on this device (gps registered, GNSS status registration true, GNSS started false); combined location works but the observed cadence is ~10 s. Location interval ListPreference was blocked by the dialog message replacing its choice list; removed the message. Raw GPS now uses the named platform LocationManager requestLocationUpdates overload with zero distance threshold and selected time interval. No automatic enabling of fused in offline mode. Moved the location button to the regular map bottom row in all regular layout variants, retained routing-specific controls and long-press lock. Native coverage is not visible on phone and needs further correction. New fixes are not built or phone-tested.

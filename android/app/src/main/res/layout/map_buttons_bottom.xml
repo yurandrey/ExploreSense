@@ -17,7 +17,7 @@
       layout="@layout/map_buttons_help"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/margin_half_plus"
+        android:layout_marginHorizontal="@dimen/margin_quarter"
       app:layout_constraintBottom_toBottomOf="parent"
       app:layout_constraintEnd_toStartOf="@+id/btn_search"
       app:layout_constraintHorizontal_bias="0.5"
@@ -28,7 +28,7 @@
       layout="@layout/map_buttons_search_square"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/margin_half_plus"
+        android:layout_marginHorizontal="@dimen/margin_quarter"
       app:layout_constraintBottom_toBottomOf="parent"
       app:layout_constraintEnd_toStartOf="@+id/btn_bookmarks"
       app:layout_constraintHorizontal_bias="0.5"
@@ -38,7 +38,7 @@
       layout="@layout/map_buttons_bookmarks_square"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/margin_half_plus"
+        android:layout_marginHorizontal="@dimen/margin_quarter"
       app:layout_constraintBottom_toBottomOf="parent"
       app:layout_constraintEnd_toStartOf="@+id/menu_button"
       app:layout_constraintHorizontal_bias="0.5"
@@ -48,10 +48,20 @@
       layout="@layout/map_buttons_menu"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/margin_half_plus"
+        android:layout_marginHorizontal="@dimen/margin_quarter"
+      app:layout_constraintBottom_toBottomOf="parent"
+      app:layout_constraintEnd_toStartOf="@+id/my_position"
+      app:layout_constraintHorizontal_bias="0.5"
+      app:layout_constraintStart_toEndOf="@+id/btn_bookmarks" />
+    <include
+      android:id="@+id/my_position"
+      layout="@layout/map_buttons_myposition"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/margin_quarter"
       app:layout_constraintBottom_toBottomOf="parent"
       app:layout_constraintEnd_toEndOf="parent"
       app:layout_constraintHorizontal_bias="0.5"
-      app:layout_constraintStart_toEndOf="@+id/btn_bookmarks" />
+      app:layout_constraintStart_toEndOf="@+id/menu_button" />
   </androidx.constraintlayout.widget.ConstraintLayout>
 </RelativeLayout>

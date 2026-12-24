@@ -150,8 +150,14 @@ public class AndroidNativeProvider extends BaseLocationProvider
       Logger.d(TAG, "Request Android native provider '" + provider + "' at interval " + interval + " ms");
       try
       {
-        LocationManagerCompat.requestLocationUpdates(mLocationManager, provider, locationRequest,
-                                                     mNativeLocationListener, Looper.getMainLooper());
+        // Use the platform's explicit provider API for raw GPS. Do not select
+        // fused through Criteria or accidentally enable network location.
+        if (LocationManager.GPS_PROVIDER.equals(provider))
+          mLocationManager.requestLocationUpdates(provider, interval, 0.0f,
+                                                  mNativeLocationListener, Looper.getMainLooper());
+        else
+          LocationManagerCompat.requestLocationUpdates(mLocationManager, provider, locationRequest,
+                                                       mNativeLocationListener, Looper.getMainLooper());
         Location cached = mLocationManager.getLastKnownLocation(provider);
         if (cached != null && (recent == null || cached.getElapsedRealtimeNanos() > recent.getElapsedRealtimeNanos()))
           recent = cached;
