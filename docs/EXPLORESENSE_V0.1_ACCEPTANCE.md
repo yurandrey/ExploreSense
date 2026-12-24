@@ -81,3 +81,5 @@ User tested GPSTest for ten minutes and obtained no usable GNSS solution; multip
 ## Local storage maintenance
 
 Added explicit cache cleanup scheduled for next cold launch before native core initialization; confined to Android cache directory and does not traverse symlinks. Existing private settings/crash reports and map/bookmark/track files outside cache are preserved. Existing bookmark backup is restricted to the system external-storage document provider (local phone/SD), even on previously configured destinations; retention only runs after a successful backup and only matches backup folder names. Full versioned data export and validated restore are not implemented yet. Removed notification of disabled exported navigation provider. All require compilation/device verification; GPS reception checks deferred.
+
+Optional one-shot vibration near a maneuver is default-off, gated by fresh accuracy <=50 m and unique route/step, with a speed-dependent 40–180 m lead. Kept local speed-camera beep. No reliance on a network or speech engine. It requires real navigation validation later; not a substitute for the visual instruction.

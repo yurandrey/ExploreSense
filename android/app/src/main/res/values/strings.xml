@@ -1215,4 +1215,6 @@
     <string name="es_cache_done">Temporary cache cleared</string>
     <string name="es_cache_partial">Cleanup incomplete or unavailable</string>
     <string name="es_backup_local_only">Select local phone or SD-card storage, not a cloud provider.</string>
+    <string name="es_navigation_vibration">Vibration before maneuvers</string>
+    <string name="es_navigation_vibration_summary">One short vibration near the next maneuver when a fresh, sufficiently accurate fix is available. Visual guidance remains primary.</string>
 </resources>

@@ -48,4 +48,12 @@
     android:widgetLayout="@layout/preference_switch"
     app:singleLineTitle="false" />
 
+  <SwitchPreferenceCompat
+    android:key="exploresense_navigation_vibration"
+    android:defaultValue="false"
+    android:title="@string/es_navigation_vibration"
+    android:summary="@string/es_navigation_vibration_summary"
+    android:widgetLayout="@layout/preference_switch"
+    app:singleLineTitle="false" />
+
 </androidx.preference.PreferenceScreen>
