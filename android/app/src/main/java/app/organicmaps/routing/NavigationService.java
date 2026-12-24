@@ -53,8 +53,6 @@ public class NavigationService extends Service implements LocationListener
   @SuppressWarnings("NotNullFieldNotInitialized")
   @NonNull
   private MediaPlayerWrapper mPlayer;
-  private long mLastVibrationRoute = Long.MIN_VALUE;
-  private Integer mLastVibrationStep;
 
   // Destroyed in onDestroy()
   @SuppressLint("StaticFieldLeak")
@@ -65,7 +63,7 @@ public class NavigationService extends Service implements LocationListener
   private static NotificationCompat.Extender mCarNotificationExtender;
 
   /**
-   * Start the foreground service for turn-by-turn voice-guided navigation.
+   * Start the foreground service for turn-by-turn navigation.
    *
    * @param context Context to start service from.
    */
@@ -77,7 +75,7 @@ public class NavigationService extends Service implements LocationListener
   }
 
   /**
-   * Start the foreground service for turn-by-turn voice-guided navigation.
+   * Start the foreground service for turn-by-turn navigation.
    *
    * @param context                 Context to start service from.
    * @param carNotificationExtender Extender used for displaying notifications in the Android Auto
@@ -92,7 +90,7 @@ public class NavigationService extends Service implements LocationListener
   }
 
   /**
-   * Stop the foreground service for  turn-by-turn voice-guided navigation.
+   * Stop the foreground service for  turn-by-turn navigation.
    *
    * @param context Context to stop service from.
    */
@@ -290,7 +288,6 @@ public class NavigationService extends Service implements LocationListener
     if (routingInfo == null)
       return;
 
-    maybeVibrate(location, routingInfo);
     if (routingInfo.shouldPlayWarningSignal())
       mPlayer.playback(R.raw.speed_cams_beep);
 
@@ -320,39 +317,4 @@ public class NavigationService extends Service implements LocationListener
     // The notification object must be re-created for every update.
     NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notificationBuilder.build());
   }
-  @SuppressWarnings("deprecation")
-  private void maybeVibrate(Location fix, RoutingInfo info)
-  {
-    if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
-        .getBoolean("exploresense_navigation_vibration", false))
-      return;
-    if (info.nextStep == null || !info.distToTurn.isValid() || info.distToTurn.mDistanceStr.isEmpty() ||
-        !fix.hasAccuracy() || fix.getAccuracy() > 50f ||
-        android.os.SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos() > 15_000_000_000L)
-      return;
-    if (!info.carDirection.containsNextTurn() && !info.pedestrianTurnDirection.containsNextTurn())
-      return;
-
-    double metres = info.distToTurn.mDistance * switch (info.distToTurn.mUnits)
-    {
-      case Meters -> 1.0;
-      case Kilometers -> 1000.0;
-      case Feet -> 0.3048;
-      case Miles -> 1609.344;
-    };
-    double lead = Math.max(40.0, Math.min(180.0, fix.hasSpeed() ? fix.getSpeed() * 6.0 : 40.0));
-    if (metres > lead || (mLastVibrationRoute == info.routeId &&
-        info.nextStep.equals(mLastVibrationStep)))
-      return;
-
-    android.os.Vibrator vibrator = (android.os.Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-    if (vibrator == null || !vibrator.hasVibrator()) return;
-    mLastVibrationRoute = info.routeId;
-    mLastVibrationStep = info.nextStep;
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-      vibrator.vibrate(android.os.VibrationEffect.createOneShot(180, android.os.VibrationEffect.DEFAULT_AMPLITUDE));
-    else
-      vibrator.vibrate(180);
-  }
-
 }

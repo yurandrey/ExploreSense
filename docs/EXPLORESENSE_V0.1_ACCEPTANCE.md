@@ -85,3 +85,7 @@ Added explicit cache cleanup scheduled for next cold launch before native core i
 Optional one-shot vibration near a maneuver is default-off, gated by fresh accuracy <=50 m and unique route/step, with a speed-dependent 40–180 m lead. Kept local speed-camera beep. No reliance on a network or speech engine. It requires real navigation validation later; not a substitute for the visual instruction.
 
 External sensor foundation added: transport-neutral NMEA parsing and framing, typed scalar sample model and JVM tests. Bluetooth/USB/LAN connection managers and external-fix integration are not implemented yet; they belong to the subsequent external-device workstream. No satellite hardware tests are required for these parser tests.
+
+## Navigation feedback decision
+
+User rejected vibration guidance after its initial implementation. Removed the preference, implementation, stored preference on upgrade and explicit app manifest vibration permission. Visual navigation retained; the pre-existing local speed-camera warning sound is unchanged. Android notification settings remain system-controlled.
