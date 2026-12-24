@@ -34,6 +34,45 @@ public class UserDataArchiveTest
     return file;
   }
 
+  @Test public void localAuthoritiesAreExplicit()
+  {
+    assertTrue(LocalBackupDocuments.isLocalAuthority("com.android.externalstorage.documents"));
+    assertTrue(LocalBackupDocuments.isLocalAuthority("com.android.providers.downloads.documents"));
+    assertFalse(LocalBackupDocuments.isLocalAuthority("com.google.android.apps.docs.storage"));
+    assertFalse(LocalBackupDocuments.isLocalAuthority("com.android.externalstorage.documents.example"));
+    assertFalse(LocalBackupDocuments.isLocalAuthority(null));
+  }
+
+  @Test public void verifiesCompleteNonemptyFile() throws Exception
+  {
+    byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(KML);
+    LocalBackupDocuments.verifyContents(new java.io.ByteArrayInputStream(KML), KML.length, hash);
+  }
+
+  @Test(expected = IOException.class)
+  public void rejectsZeroLengthOutput() throws Exception
+  {
+    byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(KML);
+    LocalBackupDocuments.verifyContents(new java.io.ByteArrayInputStream(new byte[0]), KML.length, hash);
+  }
+
+  @Test(expected = IOException.class)
+  public void rejectsModifiedOutputWithSameSize() throws Exception
+  {
+    byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(KML);
+    byte[] changed = KML.clone();
+    changed[0] ^= 1;
+    LocalBackupDocuments.verifyContents(new java.io.ByteArrayInputStream(changed), KML.length, hash);
+  }
+
+  @Test(expected = IOException.class)
+  public void rejectsUnexpectedExtraBytes() throws Exception
+  {
+    byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(KML);
+    byte[] longer = java.util.Arrays.copyOf(KML, KML.length + 1);
+    LocalBackupDocuments.verifyContents(new java.io.ByteArrayInputStream(longer), KML.length, hash);
+  }
+
   @Test public void fixedNamesAndPreservedContent() throws IOException
   {
     File source = makeKmz("files/one.kml", "files/two.kml");

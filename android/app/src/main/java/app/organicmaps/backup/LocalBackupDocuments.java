@@ -59,20 +59,26 @@ public final class LocalBackupDocuments
       out.flush();
       if (total != expected) throw new IOException("Incomplete source");
     }
-    MessageDigest received = digest();
-    total = 0;
     try (InputStream in = context.getContentResolver().openInputStream(destination))
     {
-      if (in == null) throw new IOException("Cannot verify destination");
-      int count;
-      while ((count = in.read(buffer)) != -1)
-      {
-        if (count > expected - total) throw new IOException("Unexpected destination size");
-        received.update(buffer, 0, count);
-        total += count;
-      }
+      verifyContents(in, expected, sent.digest());
     }
-    if (total != expected || !Arrays.equals(sent.digest(), received.digest()))
+  }
+
+  static void verifyContents(InputStream in, long expected, byte[] hash) throws IOException
+  {
+    if (in == null || expected <= 0) throw new IOException("Cannot verify destination");
+    MessageDigest received = digest();
+    byte[] buffer = new byte[32768];
+    long total = 0;
+    int count;
+    while ((count = in.read(buffer)) != -1)
+    {
+      if (count > expected - total) throw new IOException("Unexpected destination size");
+      received.update(buffer, 0, count);
+      total += count;
+    }
+    if (total != expected || !Arrays.equals(hash, received.digest()))
       throw new IOException("Backup verification failed");
   }
 }

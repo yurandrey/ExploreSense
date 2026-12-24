@@ -51,7 +51,7 @@ public class DataManagementSettingsFragment extends BaseXmlSettingsFragment
         try
         {
           if (candidate.isFile() && candidate.length() > 0 &&
-              candidate.getCanonicalFile().equals(candidate.getAbsoluteFile()))
+              candidate.getCanonicalFile().equals(new File(requireContext().getCacheDir().getCanonicalFile(), name)))
           {
             preparedExport = candidate;
             preparedData = name.endsWith(".zip");
@@ -148,7 +148,7 @@ public class DataManagementSettingsFragment extends BaseXmlSettingsFragment
       final File ready = file;
       app.organicmaps.sdk.util.concurrency.UiThread.run(() -> {
         if (ready == null) { finishArchiveTask(R.string.es_backup_prepare_failed); return; }
-        if (!isAdded() || getView() == null)
+        if (!isAdded() || getView() == null || !isResumed())
         {
           ready.delete();
           archiveBusy = false;
