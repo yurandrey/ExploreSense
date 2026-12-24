@@ -1018,8 +1018,8 @@
     <string name="es_glove_title">Режим перчаток</string>
     <string name="es_glove_summary">Увеличенные кнопки карты и масштабирование клавишами громкости. Удерживайте кнопку местоположения для блокировки касаний.</string>
     <string name="es_glove_lock">Заблокировать касания карты</string>
-    <string name="es_glove_hold_unlock">Карта заблокирована. Удерживайте кнопку местоположения 2 секунды для разблокировки.</string>
-    <string name="es_glove_position_hint">Моё местоположение; удерживайте для блокировки, 2 секунды для разблокировки</string>
+    <string name="es_glove_hold_unlock">Карта заблокирована. Удерживайте кнопку местоположения 1 секунду для разблокировки.</string>
+    <string name="es_glove_position_hint">Моё местоположение; удерживайте для блокировки, 1 секунду для разблокировки</string>
     <string name="es_keep_screen_on_title">Не выключать экран</string>
     <string name="es_keep_screen_on_summary">Не допускать автоматического выключения экрана, пока ExploreSense открыт, в том числе при навигации. Кнопка питания работает как обычно.</string>
     <string name="es_panel_title">Панель данных карты</string>
@@ -1122,7 +1122,7 @@
     <string name="es_provider_accuracy">± %1$.1f м</string>
     <string name="es_provider_stats">%1$s\nПолучено / принято: %2$d / %3$d\nИнтервал: %4$s; точность: %5$s; возраст: %6$s</string>
     <string name="es_cache_cleanup">Очистка временного кэша</string>
-    <string name="es_cache_summary">Удаляются только временные файлы при следующем полном запуске.</string>
+    <string name="es_cache_summary">При следующем полном запуске удаляются временные файлы экспорта и импорта. Для обычной работы очистка не нужна.</string>
     <string name="es_cache_confirmation">Очистить временный кэш при следующем полном запуске? Загруженные карты, настройки, закладки, треки и отчёты о сбоях не удаляются.</string>
     <string name="es_cache_pending">Запланировано на следующий полный запуск</string>
     <string name="es_cache_done">Временный кэш очищен</string>
@@ -1150,13 +1150,13 @@
     <string name="es_settings_export">Экспорт настроек</string>
     <string name="es_settings_export_summary">Файл JSON с выбранными параметрами оформления, управления и геолокации. Закладки и треки сохраняются отдельно.</string>
     <string name="es_settings_import">Импорт настроек</string>
-    <string name="es_settings_cancel">Отменить ожидающее восстановление</string>
+    <string name="es_settings_cancel">Отменить восстановление при следующем запуске</string>
     <string name="es_settings_status">Состояние восстановления</string>
     <string name="es_settings_restore_confirm">Заменить поддерживаемые настройки при следующем полном запуске? Карты, закладки и треки не изменятся.</string>
     <string name="es_settings_restore_pending">Файл проверен. Настройки применятся при следующем полном запуске.</string>
     <string name="es_settings_restore_ok">Настройки восстановлены.</string>
     <string name="es_settings_restore_failed">Восстановление не выполнено или выполнено не полностью.</string>
-    <string name="es_settings_restore_none">Нет ожидающего восстановления.</string>
+    <string name="es_settings_restore_none">Нет настроек, ожидающих восстановления.</string>
     <string name="es_settings_export_ok">Настройки экспортированы.</string>
     <string name="es_settings_archive_failed">Не удалось прочитать, проверить или записать файл настроек.</string>
     <string name="es_data_archive">Архив пользовательских данных</string>
@@ -1191,4 +1191,6 @@
     <string name="es_category_map_controls">Управление картой</string>
     <string name="es_periodic_backup_title">Автоматические копии закладок и треков</string>
     <string name="es_periodic_backup_summary">Сохранение копий KMZ в локальную папку</string>
+    <string name="es_map_locked">Карта заблокирована</string>
+    <string name="es_map_unlocked">Карта разблокирована</string>
 </resources>

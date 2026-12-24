@@ -3,7 +3,7 @@ package app.organicmaps.maplayer;
 /** Monotonic, single-finger hold. A cancelled gesture must start with a new down. */
 public final class TouchUnlockGesture
 {
-  public static final long HOLD_MS = 2000L;
+  public static final long HOLD_MS = 1000L;
   private long startedMs = -1;
 
   public void begin(long nowMs, boolean insideButton)

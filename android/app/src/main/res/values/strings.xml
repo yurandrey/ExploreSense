@@ -1105,8 +1105,8 @@
     <string name="es_glove_title">Glove mode</string>
     <string name="es_glove_summary">Larger map controls and volume-key zoom. Long-press My position to lock touches.</string>
     <string name="es_glove_lock">Lock map touches</string>
-    <string name="es_glove_hold_unlock">Map is locked. Hold My position for 2 seconds to unlock.</string>
-    <string name="es_glove_position_hint">My position; hold to lock touches, hold for 2 seconds to unlock</string>
+    <string name="es_glove_hold_unlock">Map is locked. Hold My position for 1 second to unlock.</string>
+    <string name="es_glove_position_hint">My position; hold to lock touches, hold for 1 second to unlock</string>
     <string name="es_keep_screen_on_title">Keep screen on</string>
     <string name="es_keep_screen_on_summary">Prevent automatic screen timeout while ExploreSense is in the foreground, including navigation. The power button still locks the device.</string>
     <string name="es_panel_title">Map data panel</string>
@@ -1209,7 +1209,7 @@
     <string name="es_provider_accuracy">± %1$.1f m</string>
     <string name="es_provider_stats">%1$s\nReceived / accepted: %2$d / %3$d\nUpdate interval: %4$s; accuracy: %5$s; age: %6$s</string>
     <string name="es_cache_cleanup">Clear temporary cache</string>
-    <string name="es_cache_summary">Only temporary cache is removed on the next full launch.</string>
+    <string name="es_cache_summary">Temporary export and import files are removed on the next full launch. Not needed for normal operation.</string>
     <string name="es_cache_confirmation">Delete temporary application cache on the next cold launch? Saved maps, settings, bookmarks, tracks and crash reports are not removed.</string>
     <string name="es_cache_pending">Scheduled for the next full launch</string>
     <string name="es_cache_done">Temporary cache cleared</string>
@@ -1237,13 +1237,13 @@
     <string name="es_settings_export">Export settings</string>
     <string name="es_settings_export_summary">Portable JSON file with selected appearance, controls and location settings. Bookmarks and tracks are backed up separately.</string>
     <string name="es_settings_import">Import settings</string>
-    <string name="es_settings_cancel">Cancel pending restore</string>
+    <string name="es_settings_cancel">Cancel restore at next launch</string>
     <string name="es_settings_status">Restore status</string>
     <string name="es_settings_restore_confirm">Replace the supported settings on the next full launch? Maps, bookmarks and tracks will not be changed.</string>
     <string name="es_settings_restore_pending">Validated; will apply on the next full launch.</string>
     <string name="es_settings_restore_ok">Settings restored.</string>
     <string name="es_settings_restore_failed">Restore failed or incomplete.</string>
-    <string name="es_settings_restore_none">No pending restore.</string>
+    <string name="es_settings_restore_none">No settings waiting to be restored.</string>
     <string name="es_settings_export_ok">Settings exported.</string>
     <string name="es_settings_archive_failed">Could not read, validate or write the settings file.</string>
     <string name="es_data_archive">User data archive</string>
@@ -1278,4 +1278,6 @@
     <string name="es_category_map_controls">Map controls</string>
     <string name="es_periodic_backup_title">Automatic bookmark and track backup</string>
     <string name="es_periodic_backup_summary">Save KMZ copies to a local folder</string>
+    <string name="es_map_locked">Map locked</string>
+    <string name="es_map_unlocked">Map unlocked</string>
 </resources>

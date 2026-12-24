@@ -5,12 +5,12 @@ import static org.junit.Assert.*;
 
 public class TouchUnlockGestureTest
 {
-  @Test public void requiresTwoFullSeconds()
+  @Test public void requiresOneFullSecond()
   {
     TouchUnlockGesture gesture = new TouchUnlockGesture();
     gesture.begin(1000, true);
-    assertFalse(gesture.ready(2999));
-    assertTrue(gesture.ready(3000));
+    assertFalse(gesture.ready(1999));
+    assertTrue(gesture.ready(2000));
   }
 
   @Test public void outsideButtonCannotUnlock()
@@ -29,7 +29,8 @@ public class TouchUnlockGestureTest
     gesture.update(true);
     assertFalse(gesture.ready(5000));
     gesture.begin(5000, true);
-    assertTrue(gesture.ready(7000));
+    assertFalse(gesture.ready(5999));
+    assertTrue(gesture.ready(6000));
   }
 
   @Test public void releaseOrLifecycleCancellationClearsHold()

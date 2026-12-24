@@ -1244,7 +1244,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   protected void onPause()
   {
-    unlockMapTouches();
+    unlockMapTouches(false);
     mConsumeLockedGesture = false;
     if (mOnmapDownloader != null)
       mOnmapDownloader.onPause();
@@ -2476,8 +2476,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
     long now = SystemClock.uptimeMillis();
     if (now - mLastTouchLockHint < 2000L) return;
     mLastTouchLockHint = now;
+    showTouchLockMessage(R.string.es_glove_hold_unlock);
+  }
+
+  private void showTouchLockMessage(int message)
+  {
     if (mTouchLockHint != null) mTouchLockHint.cancel();
-    mTouchLockHint = Toast.makeText(this, R.string.es_glove_hold_unlock, Toast.LENGTH_SHORT);
+    mTouchLockHint = Toast.makeText(this, message, Toast.LENGTH_SHORT);
     mTouchLockHint.show();
   }
 
@@ -2564,6 +2569,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     cancelUnlockHold();
     mMapTouchesLocked = true;
     mLastTouchLockHint = -2000L;
+    showTouchLockMessage(R.string.es_map_locked);
     mTouchUnlockCallback = new androidx.activity.OnBackPressedCallback(true) {
       @Override public void handleOnBackPressed() { unlockMapTouches(); }
     };
@@ -2572,6 +2578,12 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   private void unlockMapTouches()
   {
+    unlockMapTouches(true);
+  }
+
+  private void unlockMapTouches(boolean notify)
+  {
+    boolean wasLocked = mMapTouchesLocked;
     cancelUnlockHold();
     mMapTouchesLocked = false;
     if (mTouchLockHint != null)
@@ -2584,6 +2596,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       mTouchUnlockCallback.remove();
       mTouchUnlockCallback = null;
     }
+    if (wasLocked && notify) showTouchLockMessage(R.string.es_map_unlocked);
     // Do not clear mConsumeLockedGesture here: consume the release as well.
   }
 
