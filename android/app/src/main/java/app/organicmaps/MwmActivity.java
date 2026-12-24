@@ -2512,7 +2512,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     Location fix = helper.getSavedLocation();
     String age = fix == null ? "—" : Math.max(0L,
         (android.os.SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos()) / 1_000_000_000L) + " s";
-    String source = fix == null ? "—" : String.valueOf(fix.getProvider());
+    String source = fix == null ? "—" : app.organicmaps.maplayer.LocationSourceLabel.describe(this, fix.getProvider());
     String yes = getString(R.string.es_diagnostic_yes);
     String no = getString(R.string.es_diagnostic_no);
     int visible = helper.getSatellitesVisible();
@@ -2532,6 +2532,19 @@ public class MwmActivity extends BaseMwmFragmentActivity
     String actual = actualInterval < 0 ? "—" :
         getString(R.string.es_gnss_interval_ms, actualInterval);
     message += "\n" + getString(R.string.es_gnss_interval_diagnostics, helper.getRequestedIntervalMs(), actual);
+    for (app.organicmaps.sdk.location.ProviderDiagnostics.Stats stats : helper.getProviderDiagnostics())
+    {
+      String interval = stats.intervalNs < 0 ? "—" :
+          getString(R.string.es_gnss_interval_ms, stats.intervalNs / 1_000_000L);
+      String accuracy = Float.isNaN(stats.accuracyM) ? "—" :
+          getString(R.string.es_provider_accuracy, stats.accuracyM);
+      String providerAge = stats.lastFixNs < 0 ? "—" :
+          getString(R.string.es_panel_seconds, Math.max(0,
+              (android.os.SystemClock.elapsedRealtimeNanos() - stats.lastFixNs) / 1_000_000_000L));
+      message += "\n\n" + getString(R.string.es_provider_stats,
+          app.organicmaps.maplayer.LocationSourceLabel.describe(this, stats.provider),
+          stats.received, stats.accepted, interval, accuracy, providerAge);
+    }
     final String diagnostics = message;
     new PaletteAlertDialogBuilder(this)
         .setTitle(R.string.es_gnss_diagnostics)

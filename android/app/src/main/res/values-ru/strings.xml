@@ -1113,4 +1113,12 @@
     <string name="es_net_other">Заблокировано / прочее</string>
     <string name="es_net_monitor_row">%1$s — %2$s\nЗапросов: %3$d; заблокировано: %4$d\nПолучено данных: %5$s; последний HTTP-статус: %6$s</string>
     <string name="es_net_reset">Сбросить счётчики сеанса</string>
+    <string name="es_panel_source">Источник координат</string>
+    <string name="es_source_gnss">Спутниковый GNSS</string>
+    <string name="es_source_network">Сетевой</string>
+    <string name="es_source_fused">Комбинированный (источник не раскрыт)</string>
+    <string name="es_source_external">Внешний GNSS</string>
+    <string name="es_source_passive">Пассивный</string>
+    <string name="es_provider_accuracy">± %1$.1f м</string>
+    <string name="es_provider_stats">%1$s\nПолучено / принято: %2$d / %3$d\nИнтервал: %4$s; точность: %5$s; возраст: %6$s</string>
 </resources>

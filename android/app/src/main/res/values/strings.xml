@@ -1200,4 +1200,12 @@
     <string name="es_net_other">Blocked / other</string>
     <string name="es_net_monitor_row">%1$s — %2$s\nRequests: %3$d; blocked: %4$d\nReceived payload: %5$s; last HTTP status: %6$s</string>
     <string name="es_net_reset">Reset session counters</string>
+    <string name="es_panel_source">Location source</string>
+    <string name="es_source_gnss">Satellite GNSS</string>
+    <string name="es_source_network">Network</string>
+    <string name="es_source_fused">Combined (source unknown)</string>
+    <string name="es_source_external">External GNSS</string>
+    <string name="es_source_passive">Passive</string>
+    <string name="es_provider_accuracy">± %1$.1f m</string>
+    <string name="es_provider_stats">%1$s\nReceived / accepted: %2$d / %3$d\nUpdate interval: %4$s; accuracy: %5$s; age: %6$s</string>
 </resources>

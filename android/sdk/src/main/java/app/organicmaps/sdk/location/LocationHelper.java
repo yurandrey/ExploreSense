@@ -71,6 +71,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private boolean mGnssCallbackRegistered;
   private boolean mGnssStarted;
   private boolean mColdRecoveryAttempted;
+  private final ProviderDiagnostics mProviderDiagnostics = new ProviderDiagnostics();
   private long mReceivedFixes;
   private long mAcceptedFixes;
 
@@ -204,6 +205,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
   }
   public boolean isGnssCallbackRegistered() { return mGnssCallbackRegistered; }
   public boolean isGnssStarted() { return mGnssStarted; }
+  public java.util.List<ProviderDiagnostics.Stats> getProviderDiagnostics() { return mProviderDiagnostics.snapshot(); }
   public long getReceivedFixes() { return mReceivedFixes; }
   public long getRequestedIntervalMs() { return isActive() ? mInterval : Config.getLocationUpdateIntervalMs(); }
   public long getLastFixIntervalMs() { return mLastFixIntervalNanos < 0 ? -1 : mLastFixIntervalNanos / 1_000_000L; }
@@ -263,6 +265,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
     }
 
     ++mReceivedFixes;
+    mProviderDiagnostics.received(location.getProvider(), location.getElapsedRealtimeNanos(),
+                                  location.hasAccuracy() ? location.getAccuracy() : Float.NaN);
     if (!LocationUtils.isAccuracySatisfied(location))
     {
       Logger.w(TAG, "Location rejected: missing accuracy");
@@ -303,6 +307,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
 
     mSavedLocation = location;
     ++mAcceptedFixes;
+    mProviderDiagnostics.accepted(location.getProvider());
     if (mLastAcceptedNanos > 0 && fixTime > mLastAcceptedNanos)
       mLastFixIntervalNanos = fixTime - mLastAcceptedNanos;
     mLastAcceptedNanos = fixTime;
@@ -499,6 +504,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
     mColdRecoveryAttempted = false;
     mReceivedFixes = 0;
     mAcceptedFixes = 0;
+    mProviderDiagnostics.reset();
     resetProviderDecision();
     mLocationProvider.start(newInterval);
     mHandler.removeCallbacks(mLocationTimeoutRunnable);
@@ -561,6 +567,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
     mColdRecoveryAttempted = false;
     mReceivedFixes = 0;
     mAcceptedFixes = 0;
+    mProviderDiagnostics.reset();
     mLastRecoveryNanos = android.os.SystemClock.elapsedRealtimeNanos();
     mActive = true;
     subscribeToGnssStatusUpdates();

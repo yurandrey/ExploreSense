@@ -39,7 +39,8 @@ public final class MapDataPanel
     ALTITUDE("altitude", R.string.es_panel_altitude),
     SPEED("speed", R.string.es_panel_speed),
     COURSE("course", R.string.es_panel_course),
-    AGE("age", R.string.es_panel_age);
+    AGE("age", R.string.es_panel_age),
+    SOURCE("source", R.string.es_panel_source);
 
     public final String key;
     public final int label;
@@ -58,7 +59,7 @@ public final class MapDataPanel
 
   public static Set<String> defaultFields()
   {
-    return new HashSet<>(Arrays.asList("coordinates", "accuracy", "altitude", "speed", "age"));
+    return new HashSet<>(Arrays.asList("coordinates", "accuracy", "altitude", "speed", "age", "source"));
   }
 
   public static boolean isEnabled(Context context)
@@ -178,6 +179,8 @@ public final class MapDataPanel
     if (fields.contains(Field.COURSE.key))
       measurements.add(label(Field.COURSE, fresh && fix.hasBearing() ?
           String.format(Locale.ROOT, "%03d°", Math.round(fix.getBearing()) % 360) : null));
+    if (fields.contains(Field.SOURCE.key))
+      lines.add(label(Field.SOURCE, fix == null ? null : LocationSourceLabel.describe(mContext, fix.getProvider())));
     if (fields.contains(Field.AGE.key))
       measurements.add(label(Field.AGE, age >= 0 ? mContext.getString(R.string.es_panel_seconds, age) : null));
     for (int i = 0; i < measurements.size(); i += 2)
