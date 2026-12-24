@@ -16,7 +16,6 @@ import androidx.preference.TwoStatePreference;
 import app.organicmaps.R;
 import app.organicmaps.dialog.CustomMapServerDialog;
 import app.organicmaps.sdk.Framework;
-import app.organicmaps.sdk.util.SharedPropertiesUtils;
 import app.organicmaps.sdk.util.log.LogsManager;
 import app.organicmaps.util.Utils;
 
@@ -35,7 +34,6 @@ public class AdvancedSettingsFragment extends BaseXmlSettingsFragment
     super.onViewCreated(view, savedInstanceState);
 
     initLoggingEnabledPrefsCallbacks();
-    initEmulationBadStorage();
     initOpenExternalLinksPrefsCallback();
     initCustomMapDownloadUrlPrefsCallbacks();
   }
@@ -68,15 +66,6 @@ public class AdvancedSettingsFragment extends BaseXmlSettingsFragment
       }
       return true;
     });
-  }
-
-  private void initEmulationBadStorage()
-  {
-    final Preference pref = findPreference(getString(R.string.pref_emulate_bad_external_storage));
-    if (pref == null)
-      return;
-    if (!SharedPropertiesUtils.shouldShowEmulateBadStorageSetting())
-      pref.setVisible(false);
   }
 
   private void initOpenExternalLinksPrefsCallback()

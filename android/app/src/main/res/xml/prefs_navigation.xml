@@ -40,10 +40,6 @@
     android:widgetLayout="@layout/preference_switch"
     app:icon="@drawable/ic_speed"
     app:singleLineTitle="true" />
-  <Preference
-    android:key="@string/pref_android_auto_support"
-    android:persistent="false"
-    android:title="@string/pref_aa_support_title" />
   <SwitchPreferenceCompat
     android:defaultValue="true"
     android:key="@string/pref_enable_auto_reroute"

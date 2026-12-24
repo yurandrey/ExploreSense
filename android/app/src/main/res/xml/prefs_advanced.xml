@@ -10,13 +10,6 @@
     android:widgetLayout="@layout/preference_switch"
     app:icon="@drawable/ic_browse_activity"
     app:singleLineTitle="false" />
-  <SwitchPreferenceCompat
-    android:defaultValue="false"
-    android:key="@string/pref_emulate_bad_external_storage"
-    android:title="@string/setting_emulate_bad_storage"
-    android:widgetLayout="@layout/preference_switch"
-    app:isPreferenceVisible="false"
-    app:singleLineTitle="false" />
   <Preference
     android:key="@string/pref_open_external_links"
     android:persistent="false"

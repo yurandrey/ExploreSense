@@ -59,7 +59,6 @@ import app.organicmaps.sdk.bookmarks.data.KmlFileType;
 import app.organicmaps.sdk.bookmarks.data.MapObject;
 import app.organicmaps.sdk.bookmarks.data.Metadata;
 import app.organicmaps.sdk.bookmarks.data.PredefinedColors;
-import app.organicmaps.sdk.bookmarks.data.Review;
 import app.organicmaps.sdk.bookmarks.data.Track;
 import app.organicmaps.sdk.downloader.CountryItem;
 import app.organicmaps.sdk.downloader.MapManager;
@@ -80,7 +79,6 @@ import app.organicmaps.util.Utils;
 import app.organicmaps.util.bottomsheet.MenuBottomSheetFragment;
 import app.organicmaps.util.bottomsheet.MenuBottomSheetItem;
 import app.organicmaps.widget.ArrowView;
-import app.organicmaps.widget.StarRatingView;
 import app.organicmaps.widget.placepage.sections.PlacePageAddReviewFragment;
 import app.organicmaps.widget.placepage.sections.PlacePageBookmarkFragment;
 import app.organicmaps.widget.placepage.sections.PlacePageChargeSocketsFragment;
@@ -132,9 +130,6 @@ public class PlacePageView extends Fragment
   private MaterialToolbar mToolbar;
   private MaterialTextView mTvTitle;
   private View mRatingContainer;
-  private MaterialTextView mTvRatingNum;
-  private StarRatingView mRatingStars;
-  private MaterialTextView mTvNumReviews;
   private MaterialTextView mTvSecondaryTitle;
   private MaterialTextView mTvSubtitle;
   private MaterialTextView mTvOpenState;
@@ -285,12 +280,7 @@ public class PlacePageView extends Fragment
     mTvTitle.setOnClickListener(this);
 
     mRatingContainer = mPreview.findViewById(R.id.rating_container);
-    mTvRatingNum = mPreview.findViewById(R.id.tv__rating_num);
-    mTvRatingNum.setOnClickListener(v -> showReviewList());
-    mRatingStars = mPreview.findViewById(R.id.rating_stars);
-    mRatingStars.setOnClickListener(v -> showReviewList());
-    mTvNumReviews = mPreview.findViewById(R.id.tv__num_reviews);
-    mTvNumReviews.setOnClickListener(v -> showReviewList());
+    UiUtils.hide(mRatingContainer);
 
     mTvSecondaryTitle = mPreview.findViewById(R.id.tv__secondary_title);
     mTvSecondaryTitle.setOnLongClickListener(this);
@@ -404,13 +394,7 @@ public class PlacePageView extends Fragment
     mDownloaderInfo = mPreview.findViewById(R.id.tv__downloader_details);
   }
 
-  private void showReviewList() {
-    ArrayList<Review> reviews = mMapObject.getReviews();
-    if (!reviews.isEmpty())
-    {
-      ReviewListActivity.start(requireContext(), mMapObject.getTitle(), reviews, mMapObject.getReviewEditorAppName(), mMapObject.getFeatureId());
-    }
-  }
+
 
   @Override
   public void onStart()
@@ -548,15 +532,7 @@ public class PlacePageView extends Fragment
     else
       UiUtils.setTextAndHideIfEmpty(mTvTitle, mMapObject.getTitle());
 
-    if (mMapObject.getStarRating() != null)
-    {
-      mTvRatingNum.setText(String.format(Locale.ROOT, "%.1f", mMapObject.getStarRating()));
-      mRatingStars.setRating(mMapObject.getStarRating());
-      mTvNumReviews.setText(String.format(Locale.ROOT, "(%d)", mMapObject.getReviewCount()));
-      UiUtils.show(mRatingContainer);
-    } else {
-      UiUtils.hide(mRatingContainer);
-    }
+    UiUtils.hide(mRatingContainer);
 
     UiUtils.setTextAndHideIfEmpty(mTvSecondaryTitle, mMapObject.getSecondaryTitle());
     refreshOpenState();
