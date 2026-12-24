@@ -97,7 +97,7 @@ BookmarkManager::SharingResult ExportSingleFileKml(
 {
   std::string const fileName = GetFileNameForExport(kmlToShare);
 
-  auto const filePath = base::JoinPath(GetPlatform().TmpDir(), fileName + std::string{kKmlExtension});
+  auto const filePath = GenerateUniqueFileName(GetPlatform().TmpDir(), fileName, kKmlExtension);
   SCOPE_GUARD(fileGuard, std::bind(&base::DeleteFileX, filePath));
 
   auto const categoryId = kmlToShare.second->m_categoryData.m_id;
@@ -105,7 +105,7 @@ BookmarkManager::SharingResult ExportSingleFileKml(
   if (!SaveKmlFileSafe(*kmlToShare.second, filePath, KmlFileType::Text))
     return {{categoryId}, BookmarkManager::SharingResult::Code::FileError, "Bookmarks file does not exist."};
 
-  auto tmpFilePath = base::JoinPath(GetPlatform().TmpDir(), fileName + std::string{kKmzExtension});
+  auto tmpFilePath = GenerateUniqueFileName(GetPlatform().TmpDir(), fileName, kKmzExtension);
 
   if (!CreateZipFromFiles({filePath}, tmpFilePath))
     return {{categoryId}, BookmarkManager::SharingResult::Code::ArchiveError, "Could not create archive."};
@@ -117,7 +117,7 @@ BookmarkManager::SharingResult ExportSingleFileGpx(
     BookmarkManager::KMLDataCollectionPtr::element_type::value_type const & kmlToShare)
 {
   std::string const fileName = GetFileNameForExport(kmlToShare);
-  auto filePath = base::JoinPath(GetPlatform().TmpDir(), fileName + std::string{kGpxExtension});
+  auto filePath = GenerateUniqueFileName(GetPlatform().TmpDir(), fileName, kGpxExtension);
   auto const categoryId = kmlToShare.second->m_categoryData.m_id;
   if (!SaveKmlFileSafe(*kmlToShare.second, filePath, KmlFileType::Gpx))
     return {{categoryId}, BookmarkManager::SharingResult::Code::FileError, "Bookmarks file does not exist."};
@@ -126,7 +126,7 @@ BookmarkManager::SharingResult ExportSingleFileGpx(
 
 std::string BuildIndexFile(std::vector<std::string> const & filesForIndex)
 {
-  std::string const filePath = base::JoinPath(GetPlatform().TmpDir(), "doc.kml");
+  std::string const filePath = GenerateUniqueFileName(GetPlatform().TmpDir(), "exploresense-index", kKmlExtension);
   FileWriter fileWriter(filePath);
   std::string content =
       "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
@@ -151,7 +151,7 @@ std::string BuildIndexFile(std::vector<std::string> const & filesForIndex)
 BookmarkManager::SharingResult ExportMultipleFiles(BookmarkManager::KMLDataCollectionPtr collection)
 {
   auto const kmzFileName = "CoMaps_backup_" + std::to_string(base::GenerateYYMMDD(time(nullptr)));
-  auto kmzFilePath = base::JoinPath(GetPlatform().TmpDir(), kmzFileName + std::string{kKmzExtension});
+  auto kmzFilePath = GenerateUniqueFileName(GetPlatform().TmpDir(), kmzFileName, kKmzExtension);
   auto const filesDir = "files/";
   kml::GroupIdCollection categoriesIds;
   for (auto const & kmlToExport : *collection)
@@ -168,14 +168,14 @@ BookmarkManager::SharingResult ExportMultipleFiles(BookmarkManager::KMLDataColle
   int suffix = 1;
   for (auto const & kmlToExport : *collection)
   {
-    std::string fileName = base::FilenameWithoutExt(GetFileNameForExport(kmlToExport));
-    if (!strings::IsASCIIString(fileName))
-      fileName = "CoMaps_" + std::to_string(suffix++);
-    auto const kmlPath = base::JoinPath(GetPlatform().TmpDir(), fileName + std::string{kKmlExtension});
+    // Category names are stored inside KML. ASCII ordinal paths avoid name
+    // collisions, XML escaping issues in the index, and ambiguous ZIP entries.
+    std::string const fileName = "category_" + std::to_string(suffix++);
+    auto const kmlPath = GenerateUniqueFileName(GetPlatform().TmpDir(), fileName, kKmlExtension);
     auto const filePathInArchive = filesDir + fileName + std::string{kKmlExtension};
-    if (!SaveKmlFileSafe(*kmlToExport.second, kmlPath, KmlFileType::Text))
-      continue;
     pathsForArchive.push_back(kmlPath);
+    if (!SaveKmlFileSafe(*kmlToExport.second, kmlPath, KmlFileType::Text))
+      return {std::move(categoriesIds), BookmarkManager::SharingResult::Code::FileError, "Category export failed."};
     filesInArchive.push_back(filePathInArchive);
   }
   std::string indexFilePath;

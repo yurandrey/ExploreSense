@@ -72,3 +72,7 @@ Map-file URLs (including redirects) with query strings or fragments are rejected
 ## Backup retention safety
 
 New bookmark backups use unique ExploreSense-prefixed folders containing bookmarks.kmz and a small ownership marker created only after copying succeeds. Retention considers only folders with the exact two-file layout and verified marker content. Deletes only the two named files, never recursively deletes a directory; intentionally leaves empty directories to avoid concurrent external-write races. Older backup folders are preserved, and malformed or modified backups are excluded from retention. Supported retention values are 3 or 10. The full single-file backup remains separate future work.
+
+## Backup export correctness
+
+Native KMZ export now uses unique temporary output files and ordinal ASCII archive member names; a category write failure aborts the export instead of silently omitting data. Android backup requests have a separate JNI callback channel from ordinary sharing, with one active backup snapshot; results are delivered on the UI thread, not using a JNIEnv captured on a different thread. Periodic/manual backup use the dedicated API. Source-level changes not yet compiled.

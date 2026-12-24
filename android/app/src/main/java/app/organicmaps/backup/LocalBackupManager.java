@@ -10,7 +10,6 @@ import androidx.documentfile.provider.DocumentFile;
 import app.organicmaps.sdk.bookmarks.data.BookmarkCategory;
 import app.organicmaps.sdk.bookmarks.data.BookmarkManager;
 import app.organicmaps.sdk.bookmarks.data.BookmarkSharingResult;
-import app.organicmaps.sdk.bookmarks.data.KmlFileType;
 import app.organicmaps.sdk.util.concurrency.ThreadPool;
 import app.organicmaps.sdk.util.concurrency.UiThread;
 import app.organicmaps.sdk.util.log.Logger;
@@ -38,12 +37,10 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
 
   public void doBackup()
   {
-    BookmarkManager.INSTANCE.addSharingListener(this);
-
-    prepareBookmarkCategoriesForSharing();
-
     if (listener != null)
       listener.onBackupStarted();
+    if (!prepareBookmarkCategoriesForSharing() && listener != null)
+      listener.onBackupFailed(ErrorCode.FILE_ERROR);
   }
 
   public void setListener(@NonNull Listener listener)
@@ -54,8 +51,6 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
   @Override
   public void onPreparedFileForSharing(@NonNull BookmarkSharingResult result)
   {
-    BookmarkManager.INSTANCE.removeSharingListener(this);
-
     ThreadPool.getWorker().execute(() -> {
       ErrorCode errorCode = null;
       switch (result.getCode())
@@ -160,13 +155,13 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
     }
   }
 
-  private void prepareBookmarkCategoriesForSharing()
+  private boolean prepareBookmarkCategoriesForSharing()
   {
     List<BookmarkCategory> categories = BookmarkManager.INSTANCE.getCategories();
     long[] categoryIds = new long[categories.size()];
     for (int i = 0; i < categories.size(); i++)
       categoryIds[i] = categories.get(i).getId();
-    BookmarkManager.INSTANCE.prepareCategoriesForSharing(categoryIds, KmlFileType.Text);
+    return BookmarkManager.INSTANCE.prepareCategoriesForBackup(categoryIds, this);
   }
 
   public interface Listener

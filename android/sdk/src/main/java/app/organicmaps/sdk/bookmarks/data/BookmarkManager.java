@@ -72,6 +72,7 @@ public enum BookmarkManager {
 
   @NonNull
   private final List<BookmarksSharingListener> mSharingListeners = new ArrayList<>();
+  @Nullable private BookmarksSharingListener mBackupListener;
 
   @Nullable
   private OnElevationCurrentPositionChangedListener mOnElevationCurrentPositionChangedListener;
@@ -214,8 +215,10 @@ public enum BookmarkManager {
   @MainThread
   public void onPreparedFileForSharing(BookmarkSharingResult result)
   {
-    for (BookmarksSharingListener listener : mSharingListeners)
-      listener.onPreparedFileForSharing(result);
+    UiThread.run(() -> {
+      for (BookmarksSharingListener listener : new ArrayList<>(mSharingListeners))
+        listener.onPreparedFileForSharing(result);
+    });
   }
 
   // Called from JNI.
@@ -543,6 +546,34 @@ public enum BookmarkManager {
     nativeSetChildCategoriesVisibility(catId, visible);
   }
 
+  /** Dedicated backup result channel, independent of ordinary sharing. */
+  public boolean prepareCategoriesForBackup(long[] catIds, @NonNull BookmarksSharingListener listener)
+  {
+    if (mBackupListener != null || catIds.length == 0) return false;
+    mBackupListener = listener;
+    try
+    {
+      nativePrepareFileForBackup(catIds);
+      return true;
+    }
+    catch (RuntimeException e)
+    {
+      mBackupListener = null;
+      throw e;
+    }
+  }
+
+  @Keep
+  @SuppressWarnings("unused")
+  public void onPreparedFileForBackup(BookmarkSharingResult result)
+  {
+    UiThread.run(() -> {
+      BookmarksSharingListener listener = mBackupListener;
+      mBackupListener = null;
+      if (listener != null) listener.onPreparedFileForSharing(result);
+    });
+  }
+
   public void prepareCategoriesForSharing(long[] catIds, KmlFileType kmlFileType)
   {
     nativePrepareFileForSharing(catIds, kmlFileType.ordinal());
@@ -859,6 +890,7 @@ public enum BookmarkManager {
   private static native void nativeSetAllCategoriesVisibility(boolean visible);
 
   private static native void nativePrepareFileForSharing(long[] catIds, int kmlFileType);
+  private static native void nativePrepareFileForBackup(long[] catIds);
 
   private static native void nativePrepareTrackFileForSharing(long trackId, int kmlFileType);
 
