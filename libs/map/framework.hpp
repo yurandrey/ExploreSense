@@ -210,6 +210,7 @@ protected:
   std::unique_ptr<SearchAPI> m_searchAPI;
 
   ScreenBase m_currentModelView;
+  bool m_hasRenderedViewport = false;
   m2::RectD m_visibleViewport;
 
   using TViewportChangedFn = df::DrapeEngine::ModelViewChangedHandler;
@@ -579,8 +580,6 @@ public:
 
 private:
   /// Depends on initialized Drape engine.
-  void SaveViewport();
-  /// Depends on initialized Drape engine.
   void LoadViewport();
 
   df::OnGraphicsContextInitialized m_onGraphicsContextInitialized;
@@ -821,6 +820,8 @@ public:
   void MemoryWarning();
   void EnterBackground();
   void EnterForeground();
+  /// Persist the latest valid map view on the GUI thread.
+  void SaveViewport();
 
   /// Set the localized strings bundle
   void AddString(std::string const & name, std::string const & value) { m_stringsBundle.SetString(name, value); }

@@ -101,6 +101,12 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Map_nativeDestroySurfaceOnDe
   return g_framework->DestroySurfaceOnDetach();
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Map_nativeSaveViewport(JNIEnv *, jclass)
+{
+  if (g_framework)
+    g_framework->NativeFramework()->SaveViewport();
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Map_nativePauseSurfaceRendering(JNIEnv *, jclass)
 {
   g_framework->PauseSurfaceRendering();

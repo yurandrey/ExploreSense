@@ -103,6 +103,7 @@
 #include "defines.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 using namespace location;
 using namespace routing;
@@ -138,6 +139,22 @@ std::string_view constexpr kFontScaleFactor = "FontScaleFactor";
 std::string_view constexpr kPreferredGraphicsAPI = "PreferredGraphicsAPI";
 std::string_view constexpr kShowDebugInfo = "DebugInfo";
 std::string_view constexpr kScreenViewport = "ScreenClipRect";
+
+// A rotated or world-scale viewport can extend past the world boundary.
+// Its center and scale must be usable, but its entire bounding box need not
+// fit inside the map. Reject uninitialized and non-finite rectangles.
+bool IsRestorableViewport(m2::AnyRectD const & rect)
+{
+  auto const world = df::GetWorldRect();
+  auto const center = rect.Center();
+  auto const & local = rect.GetLocalRect();
+  double const width = local.SizeX();
+  double const height = local.SizeY();
+  return std::isfinite(center.x) && std::isfinite(center.y) &&
+         std::isfinite(rect.Angle().val()) && std::isfinite(width) && std::isfinite(height) &&
+         world.IsPointInside(center) && width > 0.0 && height > 0.0 &&
+         width <= 2.0 * world.SizeX() && height <= 2.0 * world.SizeY();
+}
 
 // Old (pre-modes) settings keys, kept for backward-compatible fallback reads.
 std::string_view constexpr kOldTrafficEnabledKey = "TrafficEnabled";
@@ -307,10 +324,12 @@ void Framework::OnViewportChanged(ScreenBase const & screen)
   // Additional filtering may be done by each subsystem.
   auto const isSameViewport =
       m2::IsEqual(screen.ClipRect(), m_currentModelView.ClipRect(), kMwmPointAccuracy, kMwmPointAccuracy);
+  // Preserve the actual camera, including rotation even if its bounding box
+  // is unchanged. The filter below is only for downstream viewport consumers.
+  m_currentModelView = screen;
+  m_hasRenderedViewport = true;
   if (isSameViewport)
     return;
-
-  m_currentModelView = screen;
 
   GetSearchAPI().OnViewportChanged(GetCurrentViewport());
 
@@ -1036,7 +1055,7 @@ void Framework::PrepareToShutdown()
 
 void Framework::SaveViewport()
 {
-  if (m_routingManager.IsRoutingActive())
+  if (!m_hasRenderedViewport || m_routingManager.IsRoutingActive())
     return;
 
   m2::AnyRectD rect;
@@ -1050,13 +1069,21 @@ void Framework::SaveViewport()
   {
     rect = m_currentModelView.GlobalRect();
   }
-  settings::Set(kScreenViewport, rect);
+  if (!IsRestorableViewport(rect))
+    return;
+
+  // The Android checkpoint timer also runs when the map is stationary.
+  // Avoid rewriting the settings file unless the serialized view changed.
+  std::string const value = settings::ToString(rect);
+  std::string previous;
+  if (!settings::Get(kScreenViewport, previous) || previous != value)
+    settings::Set(kScreenViewport, value);
 }
 
 void Framework::LoadViewport()
 {
   m2::AnyRectD rect;
-  if (settings::Get(kScreenViewport, rect) && df::GetWorldRect().IsRectInside(rect.GetGlobalRect()))
+  if (settings::Get(kScreenViewport, rect) && IsRestorableViewport(rect))
   {
     if (m_drapeEngine != nullptr)
       m_drapeEngine->SetModelViewAnyRect(rect, false /* isAnim */, false /* useVisibleViewport */);
@@ -1724,6 +1751,7 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
       simplifiedTrafficColors, std::nullopt /* arrow3dCustomDecl */, std::move(overlaysShowStatsFn),
       std::move(onGraphicsContextInitialized), std::move(params.m_renderInjectionHandler));
 
+  m_hasRenderedViewport = false;
   m_drapeEngine = make_unique_dp<df::DrapeEngine>(std::move(p));
   m_drapeEngine->SetModelViewListener([this](ScreenBase const & screen)
   { GetPlatform().RunTask(Platform::Thread::Gui, [this, screen]() { OnViewportChanged(screen); }); });

@@ -2,6 +2,8 @@ package app.organicmaps.sdk;
 
 import android.content.Context;
 import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.MotionEvent;
 import android.view.Surface;
 import androidx.annotation.Keep;
@@ -89,6 +91,16 @@ public final class Map
   AccessibilityUpdateCallback mAccessibilityUpdateCallback;
 
   private static int sCurrentDpi = 0;
+  private static final long VIEWPORT_SAVE_INTERVAL_MS = 2000;
+  private final Handler mViewportHandler = new Handler(Looper.getMainLooper());
+  private final Runnable mSaveViewport = new Runnable() {
+    @Override public void run()
+    {
+      if (mSurfaceAttached)
+        nativeSaveViewport();
+      mViewportHandler.postDelayed(this, VIEWPORT_SAVE_INTERVAL_MS);
+    }
+  };
 
   public Map(@NonNull DisplayType mapType)
   {
@@ -240,6 +252,7 @@ public final class Map
     if (!mSurfaceCreated || !mSurfaceAttached)
       return;
 
+    nativeSaveViewport();
     nativeDetachSurface(!activityIsChangingConfigurations);
     mSurfaceCreated = !nativeDestroySurfaceOnDetach();
     mSurfaceAttached = false;
@@ -271,14 +284,21 @@ public final class Map
 
   public void onStop()
   {
+    mViewportHandler.removeCallbacks(mSaveViewport);
+    if (mSurfaceAttached)
+      nativeSaveViewport();
     nativeSetRenderingInitializationFinishedListener(null);
   }
 
   public void onPause()
   {
-    // Pause/Resume can be called without surface creation/destroy.
+    mViewportHandler.removeCallbacks(mSaveViewport);
+    // Save before pausing rendering, without relying on process onStop.
     if (mSurfaceAttached)
+    {
+      nativeSaveViewport();
       nativePauseSurfaceRendering();
+    }
   }
 
   public void onResume()
@@ -286,6 +306,8 @@ public final class Map
     // Pause/Resume can be called without surface creation/destroy.
     if (mSurfaceAttached)
       nativeResumeSurfaceRendering();
+    mViewportHandler.removeCallbacks(mSaveViewport);
+    mViewportHandler.postDelayed(mSaveViewport, VIEWPORT_SAVE_INTERVAL_MS);
   }
 
   public boolean isContextCreated()
@@ -424,6 +446,8 @@ public final class Map
   private static native void nativeSurfaceChanged(Surface surface, int w, int h);
 
   private static native boolean nativeDestroySurfaceOnDetach();
+
+  private static native void nativeSaveViewport();
 
   private static native void nativePauseSurfaceRendering();
 
