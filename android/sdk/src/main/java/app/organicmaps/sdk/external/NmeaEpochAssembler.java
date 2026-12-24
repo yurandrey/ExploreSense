@@ -17,6 +17,7 @@ public final class NmeaEpochAssembler
   private long lastEmittedEpochMs = -1;
   private long lastEmissionNs = -1;
   private Nmea0183.Sentence gga, rmc, gst;
+  private boolean invalidPositionSeen;
 
   public interface Listener { void onFix(Fix fix); }
 
@@ -76,6 +77,7 @@ public final class NmeaEpochAssembler
   {
     epochMs = firstReceiptNs = lastReceiptNs = -1;
     gga = rmc = gst = null;
+    invalidPositionSeen = false;
   }
 
   private static long forwardDelta(long next, long previous)
@@ -115,6 +117,8 @@ public final class NmeaEpochAssembler
       firstReceiptNs = receivedNs;
     }
     lastReceiptNs = receivedNs;
+    if (sentence.kind != Nmea0183.Kind.GST && !sentence.positionValid)
+      invalidPositionSeen = true;
     switch (sentence.kind)
     {
       case GGA -> gga = sentence;
@@ -140,7 +144,7 @@ public final class NmeaEpochAssembler
     long lastReceipt = lastReceiptNs;
     Fix fix = null;
     // Do not turn contradictory validity flags into a positive fix.
-    if ((gga != null || rmc != null) &&
+    if (!invalidPositionSeen && (gga != null || rmc != null) &&
         (gga == null || gga.positionValid) && (rmc == null || rmc.positionValid))
     {
       // GGA/RMC should represent the same solution. A 15 m mismatch is

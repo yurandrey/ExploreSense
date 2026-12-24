@@ -94,4 +94,15 @@ public class NmeaEpochAssemblerTest
     a.tick(2_000_000_000L);
     assertEquals(2, fixes.size());
   }
+  @Test public void contradictoryDuplicateCannotReviveInvalidEpoch()
+  {
+    List<NmeaEpochAssembler.Fix> fixes = new ArrayList<>();
+    NmeaEpochAssembler a = new NmeaEpochAssembler("receiver5", fixes::add);
+    a.accept(rmc("123519", "V"), 100);
+    a.accept(rmc("123519", "A"), 200);
+    a.accept(gga("123519"), 300);
+    a.accept(gst("123519"), 400);
+    assertTrue(fixes.isEmpty());
+  }
+
 }
