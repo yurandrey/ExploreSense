@@ -579,6 +579,11 @@ void Framework::LoadMapsAsync(std::function<void()> && callback)
 
     GetPlatform().RunTask(Platform::Thread::Gui, [this, callback = std::move(callback)]()
     {
+      // RegisterAllMaps ran on a worker. Only the storage owner can query
+      // IsNodeDownloaded. Publish coverage once registration has completed.
+      RefreshDownloadedAreaIds();
+      InvalidateRect(mercator::Bounds::FullRect());
+
       /// @todo Investigate if we can call it async after "Editor initialized".
       InitRouting();
 
@@ -597,7 +602,14 @@ void Framework::RegisterAllMaps()
   m_storage.GetLocalMaps(maps);
   for (auto const & localFile : maps)
     UNUSED_VALUE(RegisterMap(*localFile));
-  RefreshDownloadedAreaIds();
+
+  // Also called synchronously (e.g. after changing map storage).
+  // Asynchronous startup refreshes coverage in its GUI completion instead.
+  if (m_storage.GetThreadChecker().CalledOnOriginalThread())
+  {
+    RefreshDownloadedAreaIds();
+    InvalidateRect(mercator::Bounds::FullRect());
+  }
 }
 
 void Framework::DeregisterAllMaps()
@@ -1572,8 +1584,13 @@ bool Framework::GetDistanceAndAzimut(m2::PointD const & point, double lat, doubl
 
 void Framework::RefreshDownloadedAreaIds()
 {
-  // Use the same on-disk leaf-map inventory as the original working Android
-  // overlay. Storage is GUI-thread-owned; tile workers receive only the snapshot.
+  // Storage is GUI-thread-owned. Never read its inventory or call its
+  // thread-checked methods from a renderer or the asynchronous startup worker.
+  if (!m_storage.GetThreadChecker().CalledOnOriginalThread())
+  {
+    LOG(LWARNING, ("Skipped downloaded coverage refresh outside storage owner thread"));
+    return;
+  }
   std::vector<storage::LocalFilePtr> maps;
   m_storage.GetLocalMaps(maps);
   std::vector<storage::CountryInfoGetterBase::RegionId> ids;
@@ -1597,8 +1614,7 @@ void Framework::SetDownloadedAreasEnabled(bool enabled)
   settings::Set("ExploreSenseDownloadedAreas", enabled);
   if (m_downloadedAreasEnabled.exchange(enabled) != enabled)
   {
-    if (enabled)
-      RefreshDownloadedAreaIds();
+    // The inventory is maintained independently of visibility.
     df::g_downloadedCoverageDiagnostics.ResetTileCounters();
     InvalidateRect(mercator::Bounds::FullRect());
   }
@@ -1609,7 +1625,8 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
   bool coverageEnabled = true;
   settings::Get("ExploreSenseDownloadedAreas", coverageEnabled);
   m_downloadedAreasEnabled.store(coverageEnabled);
-  RefreshDownloadedAreaIds();
+  // Renderer creation may overlap asynchronous map registration.
+  // Read only the published snapshot, refreshed on the storage owner thread.
   df::g_downloadedCoverageDiagnostics.ResetTileCounters();
   auto readCoverage = [this](m2::RectD const & rect, int scale)
   {
