@@ -21,20 +21,21 @@ import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.location.Location;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.text.TextUtils;
-import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
@@ -73,6 +74,7 @@ import app.organicmaps.location.TrackRecordingService;
 import app.organicmaps.maplayer.MapButtonsController;
 import app.organicmaps.maplayer.MapButtonsViewModel;
 import app.organicmaps.maplayer.MapDataPanel;
+import app.organicmaps.maplayer.TouchUnlockGesture;
 import app.organicmaps.maplayer.SpeedometerDialog;
 import app.organicmaps.maplayer.PointQrDialog;
 import app.organicmaps.maplayer.QrScannerActivity;
@@ -198,8 +200,20 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @SuppressWarnings("NotNullFieldNotInitialized")
   @NonNull
   private MapController mMapController;
-  @Nullable
-  private FrameLayout mGloveTouchShield;
+  private boolean mMapTouchesLocked;
+  // A gesture that began while locked stays consumed even after the timer unlocks.
+  private boolean mConsumeLockedGesture;
+  private final TouchUnlockGesture mUnlockGesture = new TouchUnlockGesture();
+  private final Handler mTouchLockHandler = new Handler(Looper.getMainLooper());
+  @Nullable private View mUnlockPositionButton;
+  @Nullable private Toast mTouchLockHint;
+  private long mLastTouchLockHint = -2000L;
+  private final Runnable mCompleteUnlock = () -> {
+    if (mMapTouchesLocked && mConsumeLockedGesture && hasWindowFocus() &&
+        mUnlockPositionButton != null && mUnlockPositionButton.isShown() &&
+        mUnlockGesture.ready(SystemClock.uptimeMillis()))
+      unlockMapTouches();
+  };
   @Nullable
   private androidx.activity.OnBackPressedCallback mTouchUnlockCallback;
 
@@ -907,6 +921,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onMapButtonClick(MapButtonsController.MapButtons button)
   {
+    if (mMapTouchesLocked) return;
     switch (button)
     {
     case zoomIn -> Map.zoomIn();
@@ -1230,6 +1245,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   protected void onPause()
   {
     unlockMapTouches();
+    mConsumeLockedGesture = false;
     if (mOnmapDownloader != null)
       mOnmapDownloader.onPause();
     MwmApplication.from(this).getSensorHelper().removeListener(this);
@@ -1296,7 +1312,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onBackPressed()
   {
-    if (mGloveTouchShield != null)
+    if (mMapTouchesLocked)
     {
       unlockMapTouches();
       return;
@@ -2434,56 +2450,133 @@ public class MwmActivity extends BaseMwmFragmentActivity
     return super.dispatchKeyEvent(event);
   }
 
-  /** In-app touch lock; the system bars and physical back button remain usable. */
+  @Nullable
+  private View getPositionButtonForUnlock()
+  {
+    Fragment fragment = getSupportFragmentManager().findFragmentById(R.id.map_buttons);
+    View controls = fragment == null ? null : fragment.getView();
+    View position = controls == null ? null : controls.findViewById(R.id.my_position);
+    return position != null && position.isShown() && position.getWidth() > 0 &&
+        position.getHeight() > 0 ? position : null;
+  }
+
+  private static boolean isInsidePositionButton(@Nullable View button, MotionEvent event)
+  {
+    if (button == null || !button.isShown()) return false;
+    Rect visible = new Rect();
+    if (!button.getLocalVisibleRect(visible)) return false;
+    int[] location = new int[2];
+    button.getLocationOnScreen(location);
+    return visible.contains((int) Math.floor(event.getRawX() - location[0]),
+                            (int) Math.floor(event.getRawY() - location[1]));
+  }
+
+  private void showTouchLockHint()
+  {
+    long now = SystemClock.uptimeMillis();
+    if (now - mLastTouchLockHint < 2000L) return;
+    mLastTouchLockHint = now;
+    if (mTouchLockHint != null) mTouchLockHint.cancel();
+    mTouchLockHint = Toast.makeText(this, R.string.es_glove_hold_unlock, Toast.LENGTH_SHORT);
+    mTouchLockHint.show();
+  }
+
+  private void cancelUnlockHold()
+  {
+    mTouchLockHandler.removeCallbacks(mCompleteUnlock);
+    mUnlockGesture.cancel();
+    mUnlockPositionButton = null;
+  }
+
+  /** Intercept locked touch streams before map, panel and buttons see them.
+   * The original long-press that engaged the lock is allowed to finish normally.
+   */
+  @Override
+  public boolean dispatchTouchEvent(MotionEvent event)
+  {
+    int action = event.getActionMasked();
+    if (action == MotionEvent.ACTION_DOWN)
+    {
+      cancelUnlockHold();
+      mConsumeLockedGesture = mMapTouchesLocked;
+      if (mConsumeLockedGesture)
+      {
+        mUnlockPositionButton = getPositionButtonForUnlock();
+        boolean inside = event.getPointerCount() == 1 &&
+            isInsidePositionButton(mUnlockPositionButton, event);
+        mUnlockGesture.begin(SystemClock.uptimeMillis(), inside);
+        if (inside)
+          mTouchLockHandler.postDelayed(mCompleteUnlock, TouchUnlockGesture.HOLD_MS);
+        else
+          showTouchLockHint();
+      }
+    }
+
+    if (!mConsumeLockedGesture)
+      return super.dispatchTouchEvent(event);
+
+    if (mMapTouchesLocked)
+    {
+      if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_POINTER_DOWN ||
+          action == MotionEvent.ACTION_POINTER_UP)
+      {
+        mUnlockGesture.update(action == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1 &&
+            mUnlockPositionButton == getPositionButtonForUnlock() &&
+            isInsidePositionButton(mUnlockPositionButton, event));
+        if (!mUnlockGesture.isHolding())
+        {
+          cancelUnlockHold();
+          showTouchLockHint();
+        }
+      }
+      else if (action == MotionEvent.ACTION_UP)
+      {
+        // The timer may have been delayed by a busy UI thread.
+        if (mUnlockGesture.ready(SystemClock.uptimeMillis()) &&
+            mUnlockPositionButton == getPositionButtonForUnlock() &&
+            isInsidePositionButton(mUnlockPositionButton, event))
+          unlockMapTouches();
+        else
+          showTouchLockHint();
+      }
+    }
+    if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
+    {
+      cancelUnlockHold();
+      mConsumeLockedGesture = false;
+    }
+    return true;
+  }
+
+  /** Lock touch input without drawing any permanent overlay. */
   public void lockMapTouches()
   {
-    if (mGloveTouchShield != null)
+    if (mMapTouchesLocked || getPositionButtonForUnlock() == null)
       return;
-    final View content = findViewById(android.R.id.content);
-    if (!(content instanceof FrameLayout root))
-      return;
-
-    FrameLayout shield = new FrameLayout(this);
-    shield.setClickable(true);
-    shield.setFocusable(true);
-    shield.setElevation(100 * getResources().getDisplayMetrics().density);
-
-    Button unlock = new Button(this);
-    unlock.setText(R.string.es_glove_hold_unlock);
-    unlock.setMinHeight(Math.round(64 * getResources().getDisplayMetrics().density));
-    unlock.setOnClickListener(v -> Toast.makeText(this, R.string.es_glove_hold_unlock, Toast.LENGTH_SHORT).show());
-    unlock.setOnLongClickListener(v -> {
-      unlockMapTouches();
-      return true;
-    });
-
-    FrameLayout.LayoutParams buttonParams = new FrameLayout.LayoutParams(
-        FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-        Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-    buttonParams.topMargin = Math.round(72 * getResources().getDisplayMetrics().density);
-    shield.addView(unlock, buttonParams);
-    mGloveTouchShield = shield;
-    root.addView(shield, new FrameLayout.LayoutParams(
-        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    cancelUnlockHold();
+    mMapTouchesLocked = true;
+    mLastTouchLockHint = -2000L;
     mTouchUnlockCallback = new androidx.activity.OnBackPressedCallback(true) {
       @Override public void handleOnBackPressed() { unlockMapTouches(); }
     };
     getOnBackPressedDispatcher().addCallback(this, mTouchUnlockCallback);
-    unlock.requestFocus();
   }
 
   private void unlockMapTouches()
   {
-    if (mGloveTouchShield == null)
-      return;
-    if (mGloveTouchShield.getParent() instanceof FrameLayout root)
-      root.removeView(mGloveTouchShield);
-    mGloveTouchShield = null;
+    cancelUnlockHold();
+    mMapTouchesLocked = false;
+    if (mTouchLockHint != null)
+    {
+      mTouchLockHint.cancel();
+      mTouchLockHint = null;
+    }
     if (mTouchUnlockCallback != null)
     {
       mTouchUnlockCallback.remove();
       mTouchUnlockCallback = null;
     }
+    // Do not clear mConsumeLockedGesture here: consume the release as well.
   }
 
   @Override
@@ -2570,7 +2663,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   public void configureMapDataPanel()
   {
-    if (mGloveTouchShield != null || isFinishing())
+    if (mMapTouchesLocked || isFinishing())
       return;
     MapDataPanel.Field[] fields = MapDataPanel.Field.values();
     CharSequence[] labels = new CharSequence[fields.length];

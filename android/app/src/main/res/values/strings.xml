@@ -1105,8 +1105,8 @@
     <string name="es_glove_title">Glove mode</string>
     <string name="es_glove_summary">Larger map controls and volume-key zoom. Long-press My position to lock touches.</string>
     <string name="es_glove_lock">Lock map touches</string>
-    <string name="es_glove_hold_unlock">Hold to unlock touches</string>
-    <string name="es_glove_position_hint">My position; hold to lock touches</string>
+    <string name="es_glove_hold_unlock">Map is locked. Hold My position for 2 seconds to unlock.</string>
+    <string name="es_glove_position_hint">My position; hold to lock touches, hold for 2 seconds to unlock</string>
     <string name="es_keep_screen_on_title">Keep screen on</string>
     <string name="es_keep_screen_on_summary">Prevent automatic screen timeout while ExploreSense is in the foreground, including navigation. The power button still locks the device.</string>
     <string name="es_panel_title">Map data panel</string>

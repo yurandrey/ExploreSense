@@ -160,6 +160,7 @@ jobs:
               :app:testWebBetaUnitTest --tests 'app.organicmaps.maplayer.PointQrTest' \
               --tests 'app.organicmaps.maplayer.QrPointPayloadTest' \
               --tests 'app.organicmaps.backup.UserDataArchiveTest' \
+              --tests 'app.organicmaps.maplayer.TouchUnlockGestureTest' \
               :sdk:testBetaUnitTest --tests 'app.organicmaps.sdk.widget.placepage.ExploreCoordinatesTest' \
               --tests 'app.organicmaps.sdk.util.ExploreNetworkPolicyTest' \
               --tests 'app.organicmaps.sdk.util.NetworkActivityMonitorTest' \
