@@ -89,6 +89,17 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
       }
       }
 
+      // Dedicated export files are temporary and no longer shared with other consumers.
+      if (result.getCode() == BookmarkSharingResult.SUCCESS)
+      {
+        File exported = new File(result.getSharingPath());
+        try
+        {
+          if (exported.getCanonicalPath().startsWith(activity.getCacheDir().getCanonicalPath() + File.separator))
+            exported.delete();
+        }
+        catch (java.io.IOException ignored) {}
+      }
       ErrorCode finalErrorCode = errorCode;
       UiThread.run(() -> {
         if (listener != null)
@@ -157,6 +168,7 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
 
   private boolean prepareBookmarkCategoriesForSharing()
   {
+    if (BookmarkManager.INSTANCE.isAsyncBookmarksLoadingInProgress()) return false;
     List<BookmarkCategory> categories = BookmarkManager.INSTANCE.getCategories();
     long[] categoryIds = new long[categories.size()];
     for (int i = 0; i < categories.size(); i++)

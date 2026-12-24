@@ -89,3 +89,7 @@ External sensor foundation added: transport-neutral NMEA parsing and framing, ty
 ## Navigation feedback decision
 
 User rejected vibration guidance after its initial implementation. Removed the preference, implementation, stored preference on upgrade and explicit app manifest vibration permission. Visual navigation retained; the pre-existing local speed-camera warning sound is unchanged. Android notification settings remain system-controlled.
+
+## Portable archive acceptance
+
+Manual local ZIP export/import added; saved nonempty bookmark/track categories and supported settings only. Existing data are not deleted, repeated import can duplicate categories, settings apply on next cold launch; semantic KML import is not all-or-nothing. Check settings-only export, export with several categories/tracks, import on a clean test profile, import into an existing profile, cancellation, malformed ZIP and offline operation. Added JVM tests for bounded nested archive normalization, traversal/empty path rejection, foreign payload and CRC mismatch, registered in the app WebBeta CI task. Periodic backup now deletes its temporary native export after processing and declines export during async bookmark loading. Build and tests not run yet.

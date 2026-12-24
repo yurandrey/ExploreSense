@@ -81,7 +81,7 @@ public final class UserDataArchive
 
   /** Repack only bounded KML entries into fixed names; native code never sees
    * the original ZIP paths, extra fields or ambiguous central directory. */
-  private static void normalizeKmz(File source, File target) throws IOException
+  static void normalizeKmz(File source, File target) throws IOException
   {
     try (ZipFile input = new ZipFile(source);
          ZipOutputStream output = new ZipOutputStream(new FileOutputStream(target)))
@@ -98,8 +98,10 @@ public final class UserDataArchive
             name.isEmpty() || name.length() > 512 || name.startsWith("/") ||
             name.indexOf('\\') >= 0 || name.indexOf(':') >= 0)
           throw new IOException("Invalid KMZ member");
-        for (String part : name.split("/", -1))
-          if ("..".equals(part) || ".".equals(part)) throw new IOException("Invalid KMZ path");
+        String path = entry.isDirectory() && name.endsWith("/") ? name.substring(0, name.length() - 1) : name;
+        for (String part : path.split("/", -1))
+          if (part.isEmpty() || "..".equals(part) || ".".equals(part))
+            throw new IOException("Invalid KMZ path");
         if (entry.isDirectory())
         {
           if (!"files/".equals(name)) throw new IOException("Unknown directory");
