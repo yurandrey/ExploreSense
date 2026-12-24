@@ -29,6 +29,13 @@
     android:summary="@string/es_cache_summary"
     app:singleLineTitle="false" />
 
+  <PreferenceCategory android:title="@string/es_data_archive">
+    <Preference android:key="es_export_data" android:persistent="false"
+      android:title="@string/es_data_export" android:summary="@string/es_data_export_summary" />
+    <Preference android:key="es_import_data" android:persistent="false"
+      android:title="@string/es_data_import" />
+  </PreferenceCategory>
+
   <PreferenceCategory android:title="@string/es_settings_archive">
     <Preference android:key="es_export_settings" android:persistent="false"
       android:title="@string/es_settings_export" android:summary="@string/es_settings_export_summary" />

@@ -1159,4 +1159,13 @@
     <string name="es_settings_restore_none">Нет ожидающего восстановления.</string>
     <string name="es_settings_export_ok">Настройки экспортированы.</string>
     <string name="es_settings_archive_failed">Не удалось прочитать, проверить или записать файл настроек.</string>
+    <string name="es_data_archive">Архив пользовательских данных</string>
+    <string name="es_data_export">Экспорт данных</string>
+    <string name="es_data_export_summary">Поддерживаемые настройки, сохранённые закладки и треки в локальном ZIP. Карты и пустые коллекции не включаются.</string>
+    <string name="es_data_import">Импорт данных</string>
+    <string name="es_data_archive_busy">Выполняется другая операция с закладками. Повторите после её завершения.</string>
+    <string name="es_data_restore_confirm">Импортировать архив? Поддерживаемые настройки будут применены при следующем полном запуске. Закладки и треки добавляются к существующим; повторный импорт может создать дубликаты.</string>
+    <string name="es_data_restore_queued">Архив проверен. Импорт закладок запущен, настройки применятся при следующем полном запуске. Проверьте импортированные коллекции.</string>
+    <string name="es_data_restore_partial">Настройки подготовлены, но импорт закладок не удалось запустить.</string>
+    <string name="es_data_export_ok">Архив пользовательских данных сохранён.</string>
 </resources>

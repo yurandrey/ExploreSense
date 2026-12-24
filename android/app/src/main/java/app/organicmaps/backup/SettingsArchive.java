@@ -10,6 +10,7 @@ import app.organicmaps.maplayer.MapDataPanel;
 import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.widget.placepage.CoordinatesFormat;
 import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -157,6 +158,21 @@ public final class SettingsArchive
     if (!isLocalDocument(uri)) throw new IOException("Not a local document");
     JSONObject json;
     try (InputStream in = context.getContentResolver().openInputStream(uri)) { json = read(in); }
+    stageValidated(context, json);
+  }
+
+  static void validateBytes(byte[] data) throws IOException, JSONException
+  {
+    read(new ByteArrayInputStream(data));
+  }
+
+  static synchronized void stageBytes(Context context, byte[] data) throws IOException, JSONException
+  {
+    stageValidated(context, read(new ByteArrayInputStream(data)));
+  }
+
+  private static void stageValidated(Context context, JSONObject json) throws IOException
+  {
     byte[] data = json.toString().getBytes(StandardCharsets.UTF_8);
     AtomicFile file = pendingFile(context);
     FileOutputStream out = file.startWrite();

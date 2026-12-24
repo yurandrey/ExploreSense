@@ -1246,4 +1246,13 @@
     <string name="es_settings_restore_none">No pending restore.</string>
     <string name="es_settings_export_ok">Settings exported.</string>
     <string name="es_settings_archive_failed">Could not read, validate or write the settings file.</string>
+    <string name="es_data_archive">User data archive</string>
+    <string name="es_data_export">Export data</string>
+    <string name="es_data_export_summary">Supported settings, saved bookmarks and tracks in a local ZIP. Maps and empty collections are not included.</string>
+    <string name="es_data_import">Import data</string>
+    <string name="es_data_archive_busy">Another bookmark operation is in progress. Try again after it completes.</string>
+    <string name="es_data_restore_confirm">Import this backup? Supported settings will be staged for next full launch. Bookmarks and tracks are added to existing collections; repeat imports may create duplicates.</string>
+    <string name="es_data_restore_queued">Archive verified. Bookmark import submitted; settings will apply on the next full launch. Check imported collections afterward.</string>
+    <string name="es_data_restore_partial">Settings staged, but bookmark import could not start.</string>
+    <string name="es_data_export_ok">User data archive saved.</string>
 </resources>

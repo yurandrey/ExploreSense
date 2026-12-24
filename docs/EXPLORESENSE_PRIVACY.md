@@ -76,3 +76,7 @@ New bookmark backups use unique ExploreSense-prefixed folders containing bookmar
 ## Backup export correctness
 
 Native KMZ export now uses unique temporary output files and ordinal ASCII archive member names; a category write failure aborts the export instead of silently omitting data. Android backup requests have a separate JNI callback channel from ordinary sharing, with one active backup snapshot; results are delivered on the UI thread, not using a JNIEnv captured on a different thread. Periodic/manual backup use the dedicated API. Source-level changes not yet compiled.
+
+## Portable user data archive v1
+
+Settings > Data management > User data archive: manual local ZIP export/import of version marker, supported settings JSON, optional KMZ of nonempty saved bookmark/track categories. No maps, unsaved active tracks, empty collections, logs or credentials. Outer size limit 256 MiB, nested KML 512 MiB total/128 MiB per entry, 2048 entries. Validate exact outer entries, version, settings schema, CRC and bounded decompression; repack nested KML with fixed names before passing to the existing importer. Validation concerns archive structure, not full semantic correctness of every KML record. Import stages settings for next cold launch and submits bookmarks/tracks to existing asynchronous importer; it is additive, not a transactional replacement. Duplicates/partial semantic imports are possible; UI reports queued, not completed. User is explicitly warned. Android compile and device validation pending.
