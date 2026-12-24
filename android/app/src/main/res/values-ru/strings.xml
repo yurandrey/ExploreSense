@@ -1146,4 +1146,17 @@
     <string name="es_external_fix_age">Возраст решения: %1$d мс</string>
     <string name="es_external_fix_coordinates">Широта: %1$.7f\nДолгота: %2$.7f</string>
     <string name="es_external_no_fix">Нет свежего спутникового решения</string>
+    <string name="es_settings_archive">Резервная копия настроек</string>
+    <string name="es_settings_export">Экспорт настроек</string>
+    <string name="es_settings_export_summary">Файл JSON с выбранными параметрами оформления, управления и геолокации. Закладки и треки сохраняются отдельно.</string>
+    <string name="es_settings_import">Импорт настроек</string>
+    <string name="es_settings_cancel">Отменить ожидающее восстановление</string>
+    <string name="es_settings_status">Состояние восстановления</string>
+    <string name="es_settings_restore_confirm">Заменить поддерживаемые настройки при следующем полном запуске? Карты, закладки и треки не изменятся.</string>
+    <string name="es_settings_restore_pending">Файл проверен. Настройки применятся при следующем полном запуске.</string>
+    <string name="es_settings_restore_ok">Настройки восстановлены.</string>
+    <string name="es_settings_restore_failed">Восстановление не выполнено или выполнено не полностью.</string>
+    <string name="es_settings_restore_none">Нет ожидающего восстановления.</string>
+    <string name="es_settings_export_ok">Настройки экспортированы.</string>
+    <string name="es_settings_archive_failed">Не удалось прочитать, проверить или записать файл настроек.</string>
 </resources>

@@ -1,7 +1,17 @@
 package app.organicmaps.settings;
 import androidx.annotation.Keep;
 
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import app.organicmaps.backup.SettingsArchive;
+import app.organicmaps.util.PaletteAlertDialogBuilder;
+import app.organicmaps.sdk.util.concurrency.ThreadPool;
+import java.io.OutputStream;
 import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -14,6 +24,116 @@ import app.organicmaps.sdk.util.Config;
 @Keep
 public class DataManagementSettingsFragment extends BaseXmlSettingsFragment
 {
+  private boolean archiveBusy;
+  private final ActivityResultLauncher<Intent> exportSettings = registerForActivityResult(
+      new ActivityResultContracts.StartActivityForResult(), result -> {
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || !isAdded()) return;
+        Uri uri = result.getData().getData();
+        if (!SettingsArchive.isLocalDocument(uri))
+        {
+          archiveMessage(R.string.es_backup_local_only);
+          return;
+        }
+        try
+        {
+          byte[] snapshot = SettingsArchive.snapshot(requireContext());
+          Context context = requireContext().getApplicationContext();
+          archiveBusy = true;
+          refreshArchiveControls();
+          ThreadPool.getWorker().execute(() -> {
+            boolean ok = false;
+            try (OutputStream out = context.getContentResolver().openOutputStream(uri, "wt"))
+            {
+              if (out != null) { out.write(snapshot); out.flush(); ok = true; }
+            }
+            catch (Exception ignored) { ok = false; }
+            finishArchiveTask(ok ? R.string.es_settings_export_ok : R.string.es_settings_archive_failed);
+          });
+        }
+        catch (Exception ignored) { archiveMessage(R.string.es_settings_archive_failed); }
+      });
+
+  private final ActivityResultLauncher<Intent> importSettings = registerForActivityResult(
+      new ActivityResultContracts.StartActivityForResult(), result -> {
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || !isAdded()) return;
+        Uri uri = result.getData().getData();
+        if (!SettingsArchive.isLocalDocument(uri))
+        {
+          archiveMessage(R.string.es_backup_local_only);
+          return;
+        }
+        new PaletteAlertDialogBuilder(requireContext())
+            .setMessage(R.string.es_settings_restore_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+              Context context = requireContext().getApplicationContext();
+              archiveBusy = true;
+              refreshArchiveControls();
+              ThreadPool.getWorker().execute(() -> {
+                boolean ok = false;
+                try { SettingsArchive.stage(context, uri); ok = true; }
+                catch (Exception ignored) {}
+                finishArchiveTask(ok ? R.string.es_settings_restore_pending : R.string.es_settings_archive_failed);
+              });
+            }).show();
+      });
+
+  private void finishArchiveTask(int message)
+  {
+    new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+      archiveBusy = false;
+      if (!isAdded() || getView() == null) return;
+      refreshArchiveControls();
+      archiveMessage(message);
+    });
+  }
+
+  private void archiveMessage(int message)
+  {
+    new PaletteAlertDialogBuilder(requireContext()).setMessage(message)
+        .setPositiveButton(android.R.string.ok, null).show();
+  }
+
+  private void refreshArchiveControls()
+  {
+    boolean pending = SettingsArchive.isPending(requireContext());
+    getPreference("es_export_settings").setEnabled(!archiveBusy);
+    getPreference("es_import_settings").setEnabled(!archiveBusy);
+    getPreference("es_cancel_settings_restore").setEnabled(!archiveBusy && pending);
+    Preference status = getPreference("es_settings_restore_status");
+    String result = SettingsArchive.lastResult(requireContext());
+    status.setSummary(pending ? R.string.es_settings_restore_pending :
+        "ok".equals(result) ? R.string.es_settings_restore_ok :
+        "failed".equals(result) ? R.string.es_settings_restore_failed : R.string.es_settings_restore_none);
+  }
+
+  private void initSettingsArchive()
+  {
+    getPreference("es_export_settings").setOnPreferenceClickListener(pref -> {
+      Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
+          .addCategory(Intent.CATEGORY_OPENABLE);
+      intent.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
+      intent.putExtra(Intent.EXTRA_TITLE, "ExploreSense-settings.json");
+      try { exportSettings.launch(intent); }
+      catch (android.content.ActivityNotFoundException ignored) { archiveMessage(R.string.error_no_file_manager_app); }
+      return true;
+    });
+    getPreference("es_import_settings").setOnPreferenceClickListener(pref -> {
+      Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json")
+          .addCategory(Intent.CATEGORY_OPENABLE);
+      intent.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
+      try { importSettings.launch(intent); }
+      catch (android.content.ActivityNotFoundException ignored) { archiveMessage(R.string.error_no_file_manager_app); }
+      return true;
+    });
+    getPreference("es_cancel_settings_restore").setOnPreferenceClickListener(pref -> {
+      SettingsArchive.cancel(requireContext());
+      refreshArchiveControls();
+      return true;
+    });
+    refreshArchiveControls();
+  }
+
   @Override
   protected int getXmlResources()
   {
@@ -28,6 +148,7 @@ public class DataManagementSettingsFragment extends BaseXmlSettingsFragment
     initStoragePrefCallbacks();
     initBackupPrefCallback();
     initCacheCleanup();
+    initSettingsArchive();
     initAutoDownloadPrefsCallbacks();
   }
 

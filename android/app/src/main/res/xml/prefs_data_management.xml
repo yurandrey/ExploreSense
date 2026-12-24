@@ -29,4 +29,15 @@
     android:summary="@string/es_cache_summary"
     app:singleLineTitle="false" />
 
+  <PreferenceCategory android:title="@string/es_settings_archive">
+    <Preference android:key="es_export_settings" android:persistent="false"
+      android:title="@string/es_settings_export" android:summary="@string/es_settings_export_summary" />
+    <Preference android:key="es_import_settings" android:persistent="false"
+      android:title="@string/es_settings_import" />
+    <Preference android:key="es_cancel_settings_restore" android:persistent="false"
+      android:title="@string/es_settings_cancel" />
+    <Preference android:key="es_settings_restore_status" android:persistent="false"
+      android:selectable="false" android:title="@string/es_settings_status" />
+  </PreferenceCategory>
+
 </androidx.preference.PreferenceScreen>

@@ -170,6 +170,7 @@ public class MwmApplication extends Application implements Application.ActivityL
       throw new IllegalStateException("Can't init OMCore on crash handler");
     return mOrganicMaps.init(() -> {
       WorkManager.getInstance(this).cancelUniqueWork("UploadOsmChanges");
+      app.organicmaps.backup.SettingsArchive.applyPending(this);
       ThemeSwitcher.INSTANCE.initialize(this);
       ThemeSwitcher.INSTANCE.restart(false);
       ProcessLifecycleOwner.get().getLifecycle().addObserver(mProcessLifecycleObserver);

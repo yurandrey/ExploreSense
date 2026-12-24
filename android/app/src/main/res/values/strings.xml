@@ -1233,4 +1233,17 @@
     <string name="es_external_fix_age">Fix age: %1$d ms</string>
     <string name="es_external_fix_coordinates">Latitude: %1$.7f\nLongitude: %2$.7f</string>
     <string name="es_external_no_fix">No fresh satellite fix</string>
+    <string name="es_settings_archive">Settings archive</string>
+    <string name="es_settings_export">Export settings</string>
+    <string name="es_settings_export_summary">Portable JSON file with selected appearance, controls and location settings. Bookmarks and tracks are backed up separately.</string>
+    <string name="es_settings_import">Import settings</string>
+    <string name="es_settings_cancel">Cancel pending restore</string>
+    <string name="es_settings_status">Restore status</string>
+    <string name="es_settings_restore_confirm">Replace the supported settings on the next full launch? Maps, bookmarks and tracks will not be changed.</string>
+    <string name="es_settings_restore_pending">Validated; will apply on the next full launch.</string>
+    <string name="es_settings_restore_ok">Settings restored.</string>
+    <string name="es_settings_restore_failed">Restore failed or incomplete.</string>
+    <string name="es_settings_restore_none">No pending restore.</string>
+    <string name="es_settings_export_ok">Settings exported.</string>
+    <string name="es_settings_archive_failed">Could not read, validate or write the settings file.</string>
 </resources>
