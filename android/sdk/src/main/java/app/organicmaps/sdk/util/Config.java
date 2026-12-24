@@ -34,9 +34,9 @@ public final class Config
   private static final String KEY_DOWNLOADER_AUTO = "AutoDownloadEnabled";
   private static final String KEY_PREF_ZOOM_BUTTONS = "ZoomButtonsEnabled";
   private static final String KEY_PREF_USE_GS = "UseGoogleServices";
-  private static final String KEY_PREF_AGPS = "ExploreSenseAgpsEnabled";
+
   private static final String KEY_PREF_LOCATION_INTERVAL = "ExploreSenseLocationIntervalMs";
-  private static final String KEY_PREF_COMBINED_LOCATION = "ExploreSenseCombinedLocation";
+
   private static final String KEY_PREF_GLOVE = "ExploreSenseGloveMode";
   private static final String KEY_PREF_INTERFACE_SCALE = "ExploreSenseInterfaceScale";
   private static final String KEY_PREF_VOLUME_ZOOM = "ExploreSenseVolumeZoom";
@@ -452,12 +452,12 @@ public final class Config
 
   public static boolean isCombinedLocationEnabled()
   {
-    return getBool(KEY_PREF_COMBINED_LOCATION, false);
+    return true;
   }
 
   public static void setCombinedLocationEnabled(boolean enabled)
   {
-    setBool(KEY_PREF_COMBINED_LOCATION, enabled);
+    // Legacy setter: combined positioning is always allowed.
   }
 
   public static int getLocationUpdateIntervalMs()
@@ -473,12 +473,12 @@ public final class Config
 
   public static boolean isAgpsEnabled()
   {
-    return getBool(KEY_PREF_AGPS, true);
+    return true;
   }
 
   public static void setAgpsEnabled(boolean enabled)
   {
-    setBool(KEY_PREF_AGPS, enabled);
+    // Legacy setter: A-GPS is always allowed.
   }
 
   public static void setAgpsTimestamp(long timestamp)

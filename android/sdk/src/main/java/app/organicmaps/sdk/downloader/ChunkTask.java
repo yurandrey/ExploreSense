@@ -1,7 +1,6 @@
 package app.organicmaps.sdk.downloader;
 
 import android.os.AsyncTask;
-import android.util.Base64;
 import androidx.annotation.Keep;
 import app.organicmaps.sdk.util.Constants;
 import app.organicmaps.sdk.util.ExploreNetworkPolicy;
@@ -140,13 +139,7 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
       urlConnection.setConnectTimeout(TIMEOUT_IN_SECONDS * 1000);
       urlConnection.setReadTimeout(TIMEOUT_IN_SECONDS * 1000);
 
-      // Provide authorization credentials
-      String creds = url.getUserInfo();
-      if (creds != null)
-      {
-        String value = "Basic " + Base64.encodeToString(creds.getBytes(), Base64.DEFAULT);
-        urlConnection.setRequestProperty("Authorization", value);
-      }
+      urlConnection.setRequestProperty("User-Agent", "ExploreSense");
 
       // use Range header only if we don't download whole file from start
       if (!(mBeg == 0 && mEnd < 0))

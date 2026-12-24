@@ -3,32 +3,9 @@
   xmlns:app="http://schemas.android.com/apk/res-auto">
 
   <ListPreference
-    android:key="exploresense_network_mode_ui"
-    android:persistent="false"
-    android:title="@string/es_network_mode"
-    app:icon="@drawable/ic_wifi_find"
-    app:singleLineTitle="false" />
-
-  <ListPreference
     android:key="exploresense_location_interval"
     android:persistent="false"
     android:title="@string/es_location_interval"
-    app:singleLineTitle="false" />
-
-  <SwitchPreferenceCompat
-    android:key="exploresense_agps"
-    android:persistent="false"
-    android:title="@string/es_agps_title"
-    android:summary="@string/es_agps_summary"
-    android:widgetLayout="@layout/preference_switch"
-    app:singleLineTitle="false" />
-
-  <SwitchPreferenceCompat
-    android:key="exploresense_combined_location"
-    android:persistent="false"
-    android:title="@string/es_combined_location"
-    android:summary="@string/es_combined_location_summary"
-    android:widgetLayout="@layout/preference_switch"
     app:singleLineTitle="false" />
 
   <SwitchPreferenceCompat

@@ -63,7 +63,8 @@ public final class HttpClient
       throw new IllegalArgumentException("Please set valid HTTP method for request at Params.httpMethod field.");
 
     boolean mapMetadata = false;
-    boolean credentials = !TextUtils.isEmpty(p.cookies);
+    final URL requestUrl = new URL(p.url);
+    boolean credentials = !TextUtils.isEmpty(p.cookies) || requestUrl.getUserInfo() != null;
     for (KeyValue header : p.headers)
     {
       if (ExploreNetworkPolicy.MAP_METADATA_HEADER.equalsIgnoreCase(header.getKey()))
@@ -80,7 +81,7 @@ public final class HttpClient
 
     try
     {
-      connection = (HttpURLConnection) new URL(p.url).openConnection();
+      connection = (HttpURLConnection) requestUrl.openConnection();
       ExploreNetworkPolicy.register(connection, purpose);
       Android7RootCertificateWorkaround.applyFixIfNeeded(connection);
 
@@ -109,8 +110,14 @@ public final class HttpClient
       if (!TextUtils.isEmpty(p.cookies))
         connection.setRequestProperty("Cookie", p.cookies);
 
+      // Send a generic client identity, not the application build or device model.
+      connection.setRequestProperty("User-Agent", "ExploreSense");
       for (KeyValue header : p.headers)
-        if (!ExploreNetworkPolicy.MAP_METADATA_HEADER.equalsIgnoreCase(header.getKey()))
+        if ("Accept".equalsIgnoreCase(header.getKey()) ||
+            "Accept-Encoding".equalsIgnoreCase(header.getKey()) ||
+            "Range".equalsIgnoreCase(header.getKey()) ||
+            "If-Modified-Since".equalsIgnoreCase(header.getKey()) ||
+            "If-None-Match".equalsIgnoreCase(header.getKey()))
           connection.setRequestProperty(header.getKey(), header.getValue());
 
       ExploreNetworkPolicy.requireAllowed(purpose);

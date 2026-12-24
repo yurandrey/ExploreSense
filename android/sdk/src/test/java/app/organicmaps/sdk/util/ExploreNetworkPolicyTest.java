@@ -8,25 +8,17 @@ import static app.organicmaps.sdk.util.ExploreNetworkPolicy.Purpose.*;
 
 public class ExploreNetworkPolicyTest
 {
-  @Test public void modeMatrix()
+  @Test public void legacyModesCannotChangeFixedCapabilities()
   {
-    assertFalse(ExploreNetworkPolicy.allows(OFFLINE, DOWNLOAD));
-    assertFalse(ExploreNetworkPolicy.allows(OFFLINE, ONLINE_FEATURE));
-    assertTrue(ExploreNetworkPolicy.allows(DOWNLOADS, DOWNLOAD));
-    assertFalse(ExploreNetworkPolicy.allows(DOWNLOADS, ONLINE_FEATURE));
-    assertTrue(ExploreNetworkPolicy.allows(FULL, DOWNLOAD));
-    assertTrue(ExploreNetworkPolicy.allows(FULL, ONLINE_FEATURE));
-    assertEquals(DOWNLOADS, ExploreNetworkPolicy.Mode.fromValue("bad"));
-  }
-
-  @Test public void combinedPositioningConsentDoesNotChangeHttpPolicy()
-  {
-    assertFalse(ExploreNetworkPolicy.allowsCombinedLocation(OFFLINE, false));
-    assertFalse(ExploreNetworkPolicy.allowsCombinedLocation(OFFLINE, true));
-    assertFalse(ExploreNetworkPolicy.allowsCombinedLocation(DOWNLOADS, false));
-    assertTrue(ExploreNetworkPolicy.allowsCombinedLocation(DOWNLOADS, true));
-    assertTrue(ExploreNetworkPolicy.allowsCombinedLocation(FULL, false));
-    assertFalse(ExploreNetworkPolicy.allows(DOWNLOADS, ONLINE_FEATURE));
+    for (ExploreNetworkPolicy.Mode mode : ExploreNetworkPolicy.Mode.values())
+    {
+      assertTrue(ExploreNetworkPolicy.allows(mode, DOWNLOAD));
+      assertFalse(ExploreNetworkPolicy.allows(mode, ONLINE_FEATURE));
+      assertTrue(ExploreNetworkPolicy.allowsCombinedLocation(mode, false));
+    }
+    assertTrue(ExploreNetworkPolicy.allowsDownloads());
+    assertFalse(ExploreNetworkPolicy.allowsOnlineFeatures());
+    assertTrue(ExploreNetworkPolicy.allowsCombinedLocation());
   }
 
   @Test public void mapPathsAndBody() throws Exception
@@ -36,6 +28,7 @@ public class ExploreNetworkPolicyTest
     assertEquals(DOWNLOAD, ExploreNetworkPolicy.classifyChunk(new URL("https://example.test/maps/1/countries.txt.sig"), false));
     assertEquals(ONLINE_FEATURE, ExploreNetworkPolicy.classifyChunk(new URL("https://example.test/maps/1/Latvia.mwm"), true));
     assertEquals(ONLINE_FEATURE, ExploreNetworkPolicy.classifyChunk(new URL("https://example.test/analytics"), false));
+    assertEquals(ONLINE_FEATURE, ExploreNetworkPolicy.classifyChunk(new URL("https://user:secret@example.test/Latvia.mwm"), false));
     assertEquals(ONLINE_FEATURE, ExploreNetworkPolicy.classifyChunk(new URL("https://example.test/other?file=Latvia.mwm"), false));
   }
 

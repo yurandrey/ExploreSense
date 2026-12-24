@@ -22,7 +22,7 @@ public class LocationProviderFactoryImpl implements LocationProviderFactory
 
   public BaseLocationProvider getProvider(@NonNull Context context, @NonNull BaseLocationProvider.Listener listener)
   {
-    if (ExploreNetworkPolicy.allowsOnlineFeatures() && Config.useGoogleServices() && isGoogleLocationAvailable(context))
+    if (ExploreNetworkPolicy.allowsCombinedLocation() && Config.useGoogleServices() && isGoogleLocationAvailable(context))
     {
       Logger.d(TAG, "Use google provider.");
       return new GoogleFusedLocationProvider(context, listener);

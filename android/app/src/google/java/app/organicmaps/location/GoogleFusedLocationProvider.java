@@ -42,7 +42,7 @@ class GoogleFusedLocationProvider extends BaseLocationProvider
     @Override
     public void onLocationResult(@NonNull LocationResult result)
     {
-      if (this != mCallback || !app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsOnlineFeatures())
+      if (this != mCallback || !app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsCombinedLocation())
         return;
       final Location location = result.getLastLocation();
       if (location != null)
@@ -99,13 +99,13 @@ class GoogleFusedLocationProvider extends BaseLocationProvider
 
     mSettingsClient.checkLocationSettings(locationSettingsRequest)
         .addOnSuccessListener(locationSettingsResponse -> {
-          if (mCallback != callback || !app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsOnlineFeatures())
+          if (mCallback != callback || !app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsCombinedLocation())
             return;
           Logger.d(TAG, "Service is available");
           mFusedLocationClient.requestLocationUpdates(locationRequest, callback, Looper.getMainLooper());
         })
         .addOnFailureListener(e -> {
-          if (mCallback != callback || !app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsOnlineFeatures())
+          if (mCallback != callback || !app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsCombinedLocation())
             return;
           try
           {
@@ -135,7 +135,7 @@ class GoogleFusedLocationProvider extends BaseLocationProvider
               final PendingIntent pendingIntent = resolvable.getResolution();
               // Call this callback in the next event loop to allow LocationHelper::start() to finish.
               runLater(() -> {
-                if (mCallback == callback && app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsOnlineFeatures())
+                if (mCallback == callback && app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsCombinedLocation())
                   mListener.onLocationResolutionRequired(pendingIntent);
               });
               return;
@@ -152,7 +152,7 @@ class GoogleFusedLocationProvider extends BaseLocationProvider
           Logger.e(TAG, "Service is not available: " + e);
           // Call this callback in the next event loop to allow LocationHelper::start() to finish.
           runLater(() -> {
-            if (mCallback == callback && app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsOnlineFeatures())
+            if (mCallback == callback && app.organicmaps.sdk.util.ExploreNetworkPolicy.allowsCombinedLocation())
               mListener.onFusedLocationUnsupported();
           });
         });
