@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto">
+  <Preference
+    android:key="es_external_connect"
+    android:persistent="false"
+    android:title="@string/es_external_connect"
+    android:summary="@string/es_external_connect_summary"
+    app:singleLineTitle="false" />
+  <Preference
+    android:key="es_external_disconnect"
+    android:persistent="false"
+    android:title="@string/es_external_disconnect" />
+  <Preference
+    android:key="es_external_status"
+    android:persistent="false"
+    android:selectable="false"
+    android:title="@string/es_external_status"
+    app:singleLineTitle="false" />
+</androidx.preference.PreferenceScreen>

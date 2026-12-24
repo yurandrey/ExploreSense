@@ -137,6 +137,7 @@ public final class NmeaEpochAssembler
   {
     long time = epochMs;
     long receipt = firstReceiptNs;
+    long lastReceipt = lastReceiptNs;
     Fix fix = null;
     // Do not turn contradictory validity flags into a positive fix.
     if ((gga != null || rmc != null) &&
@@ -150,7 +151,7 @@ public final class NmeaEpochAssembler
     clearPending();
     // Mark invalid epochs too, preventing later fragments from reviving them.
     lastEmittedEpochMs = time;
-    lastEmissionNs = receipt;
+    lastEmissionNs = lastReceipt;
     if (fix != null) listener.onFix(fix);
   }
 

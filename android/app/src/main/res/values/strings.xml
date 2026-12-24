@@ -1215,4 +1215,22 @@
     <string name="es_cache_done">Temporary cache cleared</string>
     <string name="es_cache_partial">Cleanup incomplete or unavailable</string>
     <string name="es_backup_local_only">Select local phone or SD-card storage, not a cloud provider.</string>
+    <string name="es_external_devices">External devices</string>
+    <string name="es_external_devices_summary">Bluetooth GNSS diagnostics</string>
+    <string name="es_external_connect">Connect a Bluetooth GNSS receiver</string>
+    <string name="es_external_connect_summary">Already paired Classic SPP devices only. Diagnostic read-only connection; closes when leaving this screen.</string>
+    <string name="es_external_disconnect">Disconnect</string>
+    <string name="es_external_status">Connection status</string>
+    <string name="es_external_permission_denied">Bluetooth connection permission was not granted.</string>
+    <string name="es_external_bluetooth_disabled">Enable Bluetooth in Android settings first.</string>
+    <string name="es_external_no_paired">Pair the receiver in Android settings first.</string>
+    <string name="es_external_unnamed">Unnamed device</string>
+    <string name="es_external_connecting">Connecting…</string>
+    <string name="es_external_connected">Connected</string>
+    <string name="es_external_disconnected">Disconnected</string>
+    <string name="es_external_failed">Connection failed</string>
+    <string name="es_external_counts">Received bytes: %1$d\nParsed sentences: %2$d\nValid fixes: %3$d</string>
+    <string name="es_external_fix_age">Fix age: %1$d ms</string>
+    <string name="es_external_fix_coordinates">Latitude: %1$.7f\nLongitude: %2$.7f</string>
+    <string name="es_external_no_fix">No fresh satellite fix</string>
 </resources>

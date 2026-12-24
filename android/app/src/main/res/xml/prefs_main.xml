@@ -46,6 +46,12 @@
     android:summary="@string/prefs_group_privacy_summary" />
 
   <PreferenceScreen
+    android:key="pref_screen_external_devices"
+    android:title="@string/es_external_devices"
+    app:fragment="app.organicmaps.settings.ExternalDevicesSettingsFragment"
+    android:summary="@string/es_external_devices_summary" />
+
+  <PreferenceScreen
     android:key="pref_screen_advanced"
     android:title="@string/prefs_group_advanced"
     app:fragment="app.organicmaps.settings.AdvancedSettingsFragment"

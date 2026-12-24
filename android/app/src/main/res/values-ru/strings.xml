@@ -1128,4 +1128,22 @@
     <string name="es_cache_done">Временный кэш очищен</string>
     <string name="es_cache_partial">Очистка выполнена не полностью или недоступна</string>
     <string name="es_backup_local_only">Выберите локальную память телефона или SD-карту, а не облачное хранилище.</string>
+    <string name="es_external_devices">Внешние устройства</string>
+    <string name="es_external_devices_summary">Диагностика GNSS через Bluetooth</string>
+    <string name="es_external_connect">Подключить GNSS-приёмник Bluetooth</string>
+    <string name="es_external_connect_summary">Только ранее сопряжённые устройства Classic SPP. Диагностическое чтение; соединение закрывается при выходе с экрана.</string>
+    <string name="es_external_disconnect">Отключить</string>
+    <string name="es_external_status">Состояние соединения</string>
+    <string name="es_external_permission_denied">Разрешение на подключение Bluetooth не предоставлено.</string>
+    <string name="es_external_bluetooth_disabled">Сначала включите Bluetooth в настройках Android.</string>
+    <string name="es_external_no_paired">Сначала сопрягите приёмник в настройках Android.</string>
+    <string name="es_external_unnamed">Устройство без имени</string>
+    <string name="es_external_connecting">Подключение…</string>
+    <string name="es_external_connected">Подключено</string>
+    <string name="es_external_disconnected">Отключено</string>
+    <string name="es_external_failed">Ошибка подключения</string>
+    <string name="es_external_counts">Принято байт: %1$d\nРазобрано сообщений: %2$d\nДостоверных решений: %3$d</string>
+    <string name="es_external_fix_age">Возраст решения: %1$d мс</string>
+    <string name="es_external_fix_coordinates">Широта: %1$.7f\nДолгота: %2$.7f</string>
+    <string name="es_external_no_fix">Нет свежего спутникового решения</string>
 </resources>

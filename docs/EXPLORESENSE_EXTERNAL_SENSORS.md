@@ -22,3 +22,7 @@ Full user-data archive/restore remains planned: versioned format, explicit local
 ## Epoch assembler
 
 Implemented per-session NmeaEpochAssembler for exact millisecond UTC epochs, with a 750 ms assembly deadline, midnight wrap, duplicate/out-of-order rejection and disconnect reset. Contradictory validity or positions differing by more than 15 m suppress the entire assembled epoch. Missing GGA/RMC/GST measurements remain NaN. No automatic fallback or Android Location injection yet. Leap-second epochs are withheld, and a long-disconnected receiver must start a new session. Tests cover same-epoch joining, isolation, invalid fixes, midnight and disconnect.
+
+## First physical transport: Bluetooth Classic SPP diagnostic
+
+Settings > External devices opens a receive-only connection to an explicitly chosen device already bonded in Android. Uses secure RFCOMM SPP service UUID, no discovery, automatic pairing, device persistence, writes or automatic reconnect. Android 12+ connection permission requested only after pressing Connect. A worker thread reads bounded chunks and the session retains only the latest assembled fix and counters. The connection is closed on leaving the screen; it cannot yet drive map location, recording or navigation. Android API reference: https://developer.android.com/reference/android/bluetooth/BluetoothSocket. USB, BLE and local network transport remain pending. Hardware and compilation not yet verified.
