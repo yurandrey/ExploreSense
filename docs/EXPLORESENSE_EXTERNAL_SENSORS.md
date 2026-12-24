@@ -18,3 +18,7 @@ Build an epoch assembler matching GGA/RMC/GST from the same receiver and GNSS ti
 Other sensors: pressure, temperature, humidity, wind, magnetic/true heading, elevation, distance, battery and further measurement types. Integrate with shared data panel and later track/sensor logging. Store only data required by explicitly enabled recording. Support optional source-specific calibration and uncertainty.
 
 Full user-data archive/restore remains planned: versioned format, explicit local destination, no cached files, no OAuth tokens, no diagnostic logs by default, preserve bookmarks/tracks/settings, validate before restore, no silent overwrite.
+
+## Epoch assembler
+
+Implemented per-session NmeaEpochAssembler for exact millisecond UTC epochs, with a 750 ms assembly deadline, midnight wrap, duplicate/out-of-order rejection and disconnect reset. Contradictory validity or positions differing by more than 15 m suppress the entire assembled epoch. Missing GGA/RMC/GST measurements remain NaN. No automatic fallback or Android Location injection yet. Leap-second epochs are withheld, and a long-disconnected receiver must start a new session. Tests cover same-epoch joining, isolation, invalid fixes, midnight and disconnect.
