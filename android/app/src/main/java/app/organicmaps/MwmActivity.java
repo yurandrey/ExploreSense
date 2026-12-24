@@ -210,7 +210,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private long mLastTouchLockHint = -2000L;
   private final Runnable mCompleteUnlock = () -> {
     if (mMapTouchesLocked && mConsumeLockedGesture && hasWindowFocus() &&
-        mUnlockPositionButton != null && mUnlockPositionButton.isShown() &&
+        mUnlockPositionButton != null && mUnlockPositionButton == getPositionButtonForUnlock() &&
         mUnlockGesture.ready(SystemClock.uptimeMillis()))
       unlockMapTouches();
   };
@@ -2517,8 +2517,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
     if (mMapTouchesLocked)
     {
-      if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_POINTER_DOWN ||
-          action == MotionEvent.ACTION_POINTER_UP)
+      if (mUnlockGesture.isHolding() &&
+          (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_POINTER_DOWN ||
+           action == MotionEvent.ACTION_POINTER_UP))
       {
         mUnlockGesture.update(action == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1 &&
             mUnlockPositionButton == getPositionButtonForUnlock() &&
@@ -2532,7 +2533,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       else if (action == MotionEvent.ACTION_UP)
       {
         // The timer may have been delayed by a busy UI thread.
-        if (mUnlockGesture.ready(SystemClock.uptimeMillis()) &&
+        if (hasWindowFocus() && mUnlockGesture.ready(SystemClock.uptimeMillis()) &&
             mUnlockPositionButton == getPositionButtonForUnlock() &&
             isInsidePositionButton(mUnlockPositionButton, event))
           unlockMapTouches();
@@ -2546,6 +2547,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
       mConsumeLockedGesture = false;
     }
     return true;
+  }
+
+  @Override
+  public void onWindowFocusChanged(boolean hasFocus)
+  {
+    super.onWindowFocusChanged(hasFocus);
+    if (!hasFocus) cancelUnlockHold();
   }
 
   /** Lock touch input without drawing any permanent overlay. */
