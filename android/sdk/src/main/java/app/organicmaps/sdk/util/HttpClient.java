@@ -73,7 +73,8 @@ public final class HttpClient
         credentials = true;
     }
     ExploreNetworkPolicy.Purpose purpose = ExploreNetworkPolicy.classifyHttp(
-        mapMetadata, p.httpMethod, !TextUtils.isEmpty(p.inputFilePath) || p.data != null, credentials);
+        mapMetadata && ExploreNetworkPolicy.isMapMetadata(requestUrl), p.httpMethod,
+        !TextUtils.isEmpty(p.inputFilePath) || p.data != null, credentials);
     ExploreNetworkPolicy.requireAllowed(purpose);
     HttpURLConnection connection = null;
 
@@ -101,7 +102,8 @@ public final class HttpClient
       //
       // Looks like this bug was fixed by switching to OkHttp implementation in this commit:
       // https://android.googlesource.com/platform/libcore/+/2503556d17b28c7b4e6e514540a77df1627857d0
-      connection.setInstanceFollowRedirects(p.followRedirects);
+      // Metadata must stay on the explicitly authorized endpoint.
+      connection.setInstanceFollowRedirects(false);
       connection.setConnectTimeout(p.timeoutMillisec);
       connection.setReadTimeout(p.timeoutMillisec);
       connection.setUseCaches(false);
@@ -117,7 +119,9 @@ public final class HttpClient
             "Accept-Encoding".equalsIgnoreCase(header.getKey()) ||
             "Range".equalsIgnoreCase(header.getKey()) ||
             "If-Modified-Since".equalsIgnoreCase(header.getKey()) ||
-            "If-None-Match".equalsIgnoreCase(header.getKey()))
+            "If-None-Match".equalsIgnoreCase(header.getKey()) ||
+            ("X-OM-DataVersion".equalsIgnoreCase(header.getKey()) &&
+             header.getValue().matches("[0-9]+")))
           connection.setRequestProperty(header.getKey(), header.getValue());
 
       ExploreNetworkPolicy.requireAllowed(purpose);

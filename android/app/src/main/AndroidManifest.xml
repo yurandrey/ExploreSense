@@ -65,9 +65,6 @@
 
   <queries>
     <intent>
-      <action android:name="android.intent.action.TTS_SERVICE"/>
-    </intent>
-    <intent>
       <action android:name="android.intent.action.OPEN_DOCUMENT_TREE"/>
     </intent>
     <intent>
@@ -452,27 +449,6 @@
         android:screenOrientation="fullUser"
         android:parentActivityName="app.organicmaps.bookmarks.BookmarkCategoriesActivity"
         android:windowSoftInputMode="adjustResize" />
-
-    <activity
-        android:name="app.organicmaps.editor.EditorActivity"
-        android:configChanges="orientation|screenLayout|screenSize"
-        android:screenOrientation="fullUser"
-        android:label="@string/edit_place"
-        android:parentActivityName="app.organicmaps.MwmActivity"
-        android:windowSoftInputMode="adjustResize" />
-
-    <activity
-        android:name="app.organicmaps.editor.ProfileActivity"
-        android:parentActivityName="app.organicmaps.settings.SettingsActivity" />
-
-    <activity
-        android:name="app.organicmaps.editor.FeatureCategoryActivity"
-        android:parentActivityName="app.organicmaps.MwmActivity"
-        android:windowSoftInputMode="adjustResize" />
-
-    <activity
-        android:name="app.organicmaps.editor.OsmLoginActivity"
-        android:parentActivityName="app.organicmaps.MwmActivity" />
 
     <activity
       android:name="app.organicmaps.bookmarks.BookmarkCategorySettingsActivity"

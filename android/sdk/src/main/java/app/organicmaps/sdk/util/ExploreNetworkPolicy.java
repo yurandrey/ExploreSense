@@ -88,6 +88,16 @@ public final class ExploreNetworkPolicy
            path.endsWith("/countries.txt.sig");
   }
 
+  /** Official metadata endpoint; custom map servers bypass metadata discovery. */
+  public static boolean isMapMetadata(URL url)
+  {
+    return "https".equalsIgnoreCase(url.getProtocol()) &&
+           "cdn-us-1.comaps.app".equalsIgnoreCase(url.getHost()) &&
+           (url.getPort() == -1 || url.getPort() == 443) &&
+           "/servers".equals(url.getPath()) && url.getUserInfo() == null &&
+           url.getQuery() == null && url.getRef() == null;
+  }
+
   public static Purpose classifyChunk(URL url, boolean hasBody)
   {
     return !hasBody && isMapDownload(url) ? Purpose.DOWNLOAD : Purpose.ONLINE_FEATURE;

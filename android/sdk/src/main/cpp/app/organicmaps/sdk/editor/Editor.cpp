@@ -207,14 +207,7 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_editor_Editor_nativeSetHasWifi(J
 
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_editor_Editor_nativeSaveEditedFeature(JNIEnv *, jclass)
 {
-  switch (g_framework->NativeFramework()->SaveEditedMapObject(g_editableMapObject))
-  {
-  case osm::Editor::SaveResult::NothingWasChanged:
-  case osm::Editor::SaveResult::SavedSuccessfully: return true;
-  case osm::Editor::SaveResult::NoFreeSpaceError:
-  case osm::Editor::SaveResult::NoUnderlyingMapError:
-  case osm::Editor::SaveResult::SavingError: return false;
-  }
+  return false;
 }
 
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_editor_Editor_nativeShouldShowEditPlace(JNIEnv *, jclass)
@@ -396,42 +389,31 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_editor_Editor_nativeStartEdit(JN
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_editor_Editor_nativeCreateMapObject(JNIEnv * env, jclass,
                                                                                     jstring featureType)
 {
-  ::Framework * frm = g_framework->NativeFramework();
-  auto const type = classif().GetTypeByReadableObjectName(jni::ToNativeString(env, featureType));
-  CHECK(frm->CreateMapObject(frm->GetViewportCenter(), type, g_editableMapObject),
-        ("Couldn't create mapobject, wrong coordinates of missing mwm"));
 }
 
 // static void nativeCreateNote(String text);
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_editor_Editor_nativeCreateNote(JNIEnv * env, jclass clazz, jstring text)
 {
-  g_framework->NativeFramework()->CreateNote(g_editableMapObject, osm::Editor::NoteProblemType::General,
-                                             jni::ToNativeString(env, text));
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_editor_Editor_nativeCreateStandaloneNote(JNIEnv * env, jclass clazz,
                                                                                          jdouble lat, jdouble lon,
                                                                                          jstring text)
 {
-  osm::Editor::Instance().CreateStandaloneNote(ms::LatLon(lat, lon), jni::ToNativeString(env, text));
 }
 
 // static void nativePlaceDoesNotExist(String comment);
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_editor_Editor_nativePlaceDoesNotExist(JNIEnv * env, jclass clazz,
                                                                                       jstring comment)
 {
-  g_framework->NativeFramework()->CreateNote(g_editableMapObject, osm::Editor::NoteProblemType::PlaceDoesNotExist,
-                                             jni::ToNativeString(env, comment));
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_editor_Editor_nativeRollbackMapObject(JNIEnv * env, jclass clazz)
 {
-  g_framework->NativeFramework()->RollBackChanges(g_editableMapObject.GetID());
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_editor_Editor_nativeMarkPlaceAsDisused(JNIEnv * env, jclass clazz)
 {
-  g_framework->NativeFramework()->MarkPlaceAsDisused(g_editableMapObject);
 }
 
 JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_editor_Editor_nativeGetAllCreatableFeatureTypes(JNIEnv * env,

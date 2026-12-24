@@ -32,6 +32,14 @@ public class ExploreNetworkPolicyTest
     assertEquals(ONLINE_FEATURE, ExploreNetworkPolicy.classifyChunk(new URL("https://example.test/other?file=Latvia.mwm"), false));
   }
 
+  @Test public void metadataEndpoint() throws Exception
+  {
+    assertTrue(ExploreNetworkPolicy.isMapMetadata(new URL("https://cdn-us-1.comaps.app/servers")));
+    assertFalse(ExploreNetworkPolicy.isMapMetadata(new URL("https://example.test/servers")));
+    assertFalse(ExploreNetworkPolicy.isMapMetadata(new URL("https://cdn-us-1.comaps.app/servers?id=private")));
+    assertFalse(ExploreNetworkPolicy.isMapMetadata(new URL("http://cdn-us-1.comaps.app/servers")));
+  }
+
   @Test public void metadataOnly()
   {
     assertEquals(DOWNLOAD, ExploreNetworkPolicy.classifyHttp(true, "GET", false, false));
