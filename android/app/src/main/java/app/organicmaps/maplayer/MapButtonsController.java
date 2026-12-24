@@ -185,7 +185,8 @@ public class MapButtonsController extends Fragment
     showButton(false, MapButtons.trackRecordingStatus);
     applyInterfaceScale();
     mDataPanel = layoutMode != LayoutMode.navigation && layoutMode != LayoutMode.planning &&
-        mFrame instanceof RelativeLayout relative ? new MapDataPanel(relative) : null;
+        mFrame instanceof RelativeLayout relative ?
+        new MapDataPanel(relative, ((MwmActivity) activity)::configureMapDataPanel) : null;
     return mFrame;
   }
 

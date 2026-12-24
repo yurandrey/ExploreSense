@@ -84,7 +84,7 @@ public final class MapDataPanel
         .putStringSet(FIELDS_KEY, new HashSet<>(fields)).apply();
   }
 
-  public MapDataPanel(@NonNull RelativeLayout parent)
+  public MapDataPanel(@NonNull RelativeLayout parent, @NonNull Runnable onConfigure)
   {
     mContext = parent.getContext();
     mLocation = MwmApplication.from(mContext).getLocationHelper();
@@ -101,6 +101,10 @@ public final class MapDataPanel
     mView.setElevation(dp(2));
     mView.setVisibility(View.GONE);
     mView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+    mView.setClickable(true);
+    mView.setFocusable(true);
+    mView.setOnClickListener(v -> onConfigure.run());
+    androidx.appcompat.widget.TooltipCompat.setTooltipText(mView, mContext.getString(R.string.es_panel_configure));
     mView.setMaxWidth(dp(Math.max(100, Math.min(360,
         mContext.getResources().getConfiguration().screenWidthDp - 160))));
     RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(

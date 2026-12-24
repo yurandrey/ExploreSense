@@ -2568,8 +2568,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
     new SpeedometerDialog().show(getSupportFragmentManager(), SpeedometerDialog.TAG);
   }
 
-  private void configureMapDataPanel()
+  public void configureMapDataPanel()
   {
+    if (mGloveTouchShield != null || isFinishing())
+      return;
     MapDataPanel.Field[] fields = MapDataPanel.Field.values();
     CharSequence[] labels = new CharSequence[fields.length];
     boolean[] selected = new boolean[fields.length];
