@@ -1214,7 +1214,7 @@
     <string name="es_cache_pending">Scheduled for the next full launch</string>
     <string name="es_cache_done">Temporary cache cleared</string>
     <string name="es_cache_partial">Cleanup incomplete or unavailable</string>
-    <string name="es_backup_local_only">Select local phone or SD-card storage, not a cloud provider.</string>
+    <string name="es_backup_local_only">Select internal storage, Downloads or an SD card using the Android system file picker. This provider is not supported.</string>
     <string name="es_external_devices">External devices</string>
     <string name="es_external_devices_summary">Bluetooth GNSS diagnostics</string>
     <string name="es_external_connect">Connect a Bluetooth GNSS receiver</string>
@@ -1280,4 +1280,7 @@
     <string name="es_periodic_backup_summary">Save KMZ copies to a local folder</string>
     <string name="es_map_locked">Map locked</string>
     <string name="es_map_unlocked">Map unlocked</string>
+    <string name="es_backup_downloads">Downloads (local storage)</string>
+    <string name="es_backup_prepare_failed">The backup could not be prepared. No export destination was written.</string>
+    <string name="es_backup_write_failed">Could not write or verify the backup. Do not use the incomplete destination file.</string>
 </resources>

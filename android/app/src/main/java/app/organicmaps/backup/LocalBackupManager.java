@@ -1,7 +1,6 @@
 package app.organicmaps.backup;
 
 import static app.organicmaps.backup.BackupUtils.getBackupFolders;
-import static app.organicmaps.sdk.util.StorageUtils.copyFileToDocumentFile;
 
 import android.app.Activity;
 import android.net.Uri;
@@ -129,9 +128,10 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
         if (backupFolder != null)
         {
           DocumentFile backupFile = backupFolder.createFile(result.getMimeType(), "bookmarks.kmz");
-          if (backupFile != null && copyFileToDocumentFile(activity, new File(result.getSharingPath()), backupFile))
+          if (backupFile != null)
           {
-            Logger.i(TAG, "Local bookmark backup saved");
+            LocalBackupDocuments.writeVerified(activity, backupFile.getUri(), new File(result.getSharingPath()));
+            Logger.i(TAG, "Local bookmark backup saved and verified");
             isSuccess = true;
             if (!BackupUtils.markOwned(activity, backupFolder))
               Logger.w(TAG, "Backup saved, but excluded from automatic retention");

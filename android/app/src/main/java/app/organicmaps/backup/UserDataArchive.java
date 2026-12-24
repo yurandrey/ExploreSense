@@ -120,13 +120,14 @@ public final class UserDataArchive
       throw new IOException("Normalized archive exceeds limit");
   }
 
-  public static void write(Context context, Uri destination, byte[] settings, File kmz)
+  /** Build the complete archive before the document picker can create a destination. */
+  public static File prepareExport(Context context, byte[] settings, File kmz)
       throws IOException, JSONException
   {
-    if (!SettingsArchive.isLocalDocument(destination)) throw new IOException("Not local storage");
     SettingsArchive.validateBytes(settings);
     File normalized = null;
-    File staged = File.createTempFile("es-backup-", ".zip", context.getCacheDir());
+    File staged = File.createTempFile("es-export-", ".zip", context.getCacheDir());
+    boolean success = false;
     try
     {
       if (kmz != null)
@@ -153,18 +154,14 @@ public final class UserDataArchive
           zip.closeEntry();
         }
       }
-      if (staged.length() > MAX_ARCHIVE) throw new IOException("Archive too large");
-      try (InputStream in = new FileInputStream(staged);
-           OutputStream out = context.getContentResolver().openOutputStream(destination, "wt"))
-      {
-        if (out == null) throw new IOException("Missing output");
-        transfer(in, out, MAX_ARCHIVE, null);
-        out.flush();
-      }
+      if (staged.length() <= 0 || staged.length() > MAX_ARCHIVE)
+        throw new IOException("Invalid archive size");
+      success = true;
+      return staged;
     }
     finally
     {
-      staged.delete();
+      if (!success) staged.delete();
       if (normalized != null) normalized.delete();
     }
   }

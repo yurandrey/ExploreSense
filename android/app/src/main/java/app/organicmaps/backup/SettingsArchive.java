@@ -35,8 +35,7 @@ public final class SettingsArchive
 
   public static boolean isLocalDocument(Uri uri)
   {
-    return uri != null && "content".equals(uri.getScheme()) &&
-        "com.android.externalstorage.documents".equals(uri.getAuthority());
+    return LocalBackupDocuments.isLocal(uri);
   }
 
   public static byte[] snapshot(Context context) throws JSONException

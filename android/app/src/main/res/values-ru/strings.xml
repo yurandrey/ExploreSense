@@ -1127,7 +1127,7 @@
     <string name="es_cache_pending">Запланировано на следующий полный запуск</string>
     <string name="es_cache_done">Временный кэш очищен</string>
     <string name="es_cache_partial">Очистка выполнена не полностью или недоступна</string>
-    <string name="es_backup_local_only">Выберите локальную память телефона или SD-карту, а не облачное хранилище.</string>
+    <string name="es_backup_local_only">Выберите память телефона, папку «Загрузки» или SD-карту в системном проводнике Android. Этот поставщик файлов не поддерживается.</string>
     <string name="es_external_devices">Внешние устройства</string>
     <string name="es_external_devices_summary">Диагностика GNSS через Bluetooth</string>
     <string name="es_external_connect">Подключить GNSS-приёмник Bluetooth</string>
@@ -1193,4 +1193,7 @@
     <string name="es_periodic_backup_summary">Сохранение копий KMZ в локальную папку</string>
     <string name="es_map_locked">Карта заблокирована</string>
     <string name="es_map_unlocked">Карта разблокирована</string>
+    <string name="es_backup_downloads">Загрузки (локальное хранилище)</string>
+    <string name="es_backup_prepare_failed">Не удалось подготовить резервную копию. Запись в выбранный файл не выполнялась.</string>
+    <string name="es_backup_write_failed">Не удалось записать или проверить резервную копию. Не используйте неполный файл.</string>
 </resources>

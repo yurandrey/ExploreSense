@@ -40,6 +40,8 @@ public class BackupUtils
 
   public static CharSequence formatReadableFolderPath(Context context, @NonNull Uri uri)
   {
+    if ("com.android.providers.downloads.documents".equals(uri.getAuthority()))
+      return context.getString(R.string.es_backup_downloads);
     String docId = DocumentsContract.getTreeDocumentId(uri);
     String volumeId;
     String subPath = "";
@@ -174,8 +176,9 @@ public class BackupUtils
   {
     if (TextUtils.isEmpty(path)) return false;
     Uri uri = Uri.parse(path);
-    return "content".equals(uri.getScheme()) &&
-           "com.android.externalstorage.documents".equals(uri.getAuthority());
+    if (!LocalBackupDocuments.isLocal(uri)) return false;
+    try { return !TextUtils.isEmpty(DocumentsContract.getTreeDocumentId(uri)); }
+    catch (IllegalArgumentException ignored) { return false; }
   }
 
   public static boolean isBackupFolderAvailable(Context context, String storedFolderPath)
