@@ -164,7 +164,8 @@ jobs:
               --tests 'app.organicmaps.sdk.util.NetworkActivityMonitorTest' \
               --tests 'app.organicmaps.sdk.util.ExploreThemeTest' \
               --tests 'app.organicmaps.sdk.location.LocationUpdateIntervalTest' \
-              --tests 'app.organicmaps.sdk.location.ProviderDiagnosticsTest'
+              --tests 'app.organicmaps.sdk.location.ProviderDiagnosticsTest' \
+              --tests 'app.organicmaps.sdk.external.Nmea0183Test'
           else
             ./gradlew -P${{ matrix.arch }} assemble${{ matrix.flavor }}
           fi

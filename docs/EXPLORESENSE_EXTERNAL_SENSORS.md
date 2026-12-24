@@ -1,0 +1,20 @@
+# External sensors
+
+Approved: external GNSS and other sensors, via Bluetooth (Classic SPP and BLE), USB serial and explicitly selected LAN/TCP/UDP sources. The app must not silently scan, connect, upload or request additional permissions before a user chooses the feature. Physical satellite reception validation is deferred; development and decoder tests continue without GNSS hardware.
+
+## Implemented foundation
+
+- Transport-independent NMEA 0183 GGA/RMC/GST decoder and bounded stream framing. Checksums are mandatory; invalid, estimated/manual/simulated fixes are not considered valid GNSS positions. GGA altitude above mean sea level and ellipsoid altitude are separate, and GST error standard deviations are retained separately. HDOP is dimensionless, not a metre accuracy. Missing measurements are NaN, not false zeros.
+- Scalar external sample model: source, quantity, value, uncertainty (optional), local monotonic receipt time. No automatic storage, no network behavior.
+- JVM tests for standard NMEA examples, invalid fixes, accuracy fields, fragmentation and resynchronization.
+- Reference: https://gpsd.gitlab.io/gpsd/NMEA.html (GGA, RMC, GST sentence formats).
+
+## Next integration
+
+A single device manager and explicit source-selection UI should own device connections. Implement Bluetooth Classic SPP and USB CDC/serial first; BLE environmental sensing with standardized characteristics and vendor-specific GNSS UART service profiles follows. LAN TCP/UDP are user-configured connections, not general HTTP. Add transport lifecycle, permission checks, bounded queues, disconnect and reconnection behavior; no automatic pairing. Device-specific transport support must be verified before claiming hardware compatibility.
+
+Build an epoch assembler matching GGA/RMC/GST from the same receiver and GNSS time, checking timestamp, staleness and uncertainty before introducing external position into LocationHelper. Do not mix samples from different receivers or treat a recent RMC speed as belonging to a different GGA epoch. Preserve MSL/ellipsoid differences. An external device must be a selected source; native location can remain an explicitly configured fallback, with source shown in the UI. No automatic route/track use of unvalidated input. Replay synthetic/test streams only in tests or explicit diagnostic mode, never silently as a location fix.
+
+Other sensors: pressure, temperature, humidity, wind, magnetic/true heading, elevation, distance, battery and further measurement types. Integrate with shared data panel and later track/sensor logging. Store only data required by explicitly enabled recording. Support optional source-specific calibration and uncertainty.
+
+Full user-data archive/restore remains planned: versioned format, explicit local destination, no cached files, no OAuth tokens, no diagnostic logs by default, preserve bookmarks/tracks/settings, validate before restore, no silent overwrite.
