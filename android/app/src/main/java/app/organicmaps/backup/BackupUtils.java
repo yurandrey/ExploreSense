@@ -18,6 +18,11 @@ import androidx.documentfile.provider.DocumentFile;
 import app.organicmaps.R;
 import app.organicmaps.sdk.util.log.Logger;
 import java.time.LocalDateTime;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,7 +30,9 @@ import java.util.Locale;
 
 public class BackupUtils
 {
-  private static final String BACKUP_PREFIX = "backup_";
+  private static final String BACKUP_PREFIX = "exploresense_backup_";
+  private static final String OWNER_FILE = "exploresense-owner.txt";
+  private static final byte[] OWNER_CONTENT = "ExploreSense bookmark backup v1\n".getBytes(StandardCharsets.US_ASCII);
   private static final String BACKUP_EXTENSION = ".kmz";
   private static final DateTimeFormatter DATE_FORMATTER =
       DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss").withLocale(Locale.US);
@@ -67,7 +74,8 @@ public class BackupUtils
     String rawValue = prefs.getString(MAX_BACKUPS_KEY, String.valueOf(MAX_BACKUPS_DEFAULT_COUNT));
     try
     {
-      return Integer.parseInt(rawValue);
+      int count = Integer.parseInt(rawValue);
+      return count == 3 || count == 10 ? count : MAX_BACKUPS_DEFAULT_COUNT;
     }
     catch (NumberFormatException e)
     {
@@ -82,7 +90,8 @@ public class BackupUtils
 
   public static DocumentFile createUniqueBackupFolder(@NonNull DocumentFile parentDir, LocalDateTime backupTime)
   {
-    String folderName = BACKUP_PREFIX + backupTime.format(DATE_FORMATTER);
+    String folderName = BACKUP_PREFIX + backupTime.format(DATE_FORMATTER) + "_" +
+        UUID.randomUUID().toString().substring(0, 8);
     return parentDir.createDirectory(folderName);
   }
 
@@ -92,12 +101,69 @@ public class BackupUtils
     return BACKUP_PREFIX + formattedBackupTime + BACKUP_EXTENSION;
   }
 
-  public static DocumentFile[] getBackupFolders(DocumentFile parentDir)
+  /** Mark only a successfully written archive. Legacy folders have no marker. */
+  public static boolean markOwned(Context context, DocumentFile folder)
+  {
+    DocumentFile marker = folder.createFile("text/plain", OWNER_FILE);
+    if (marker == null) return false;
+    try (OutputStream out = context.getContentResolver().openOutputStream(marker.getUri(), "wt"))
+    {
+      if (out == null) return false;
+      out.write(OWNER_CONTENT);
+      out.flush();
+      return true;
+    }
+    catch (IOException | RuntimeException ignored) { return false; }
+  }
+
+  private static boolean ownsFolder(Context context, DocumentFile folder)
+  {
+    String name = folder.getName();
+    if (!folder.isDirectory() || name == null ||
+        !name.matches("exploresense_backup_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[0-9a-f]{8}"))
+      return false;
+    DocumentFile[] children = folder.listFiles();
+    if (children.length != 2) return false;
+    DocumentFile marker = null;
+    DocumentFile archive = null;
+    for (DocumentFile child : children)
+    {
+      if (!child.isFile()) return false;
+      String childName = child.getName();
+      if (OWNER_FILE.equals(childName)) marker = child;
+      else if ("bookmarks.kmz".equals(childName)) archive = child;
+      else return false;
+    }
+    if (marker == null || archive == null || archive.length() <= 0) return false;
+    try (InputStream in = context.getContentResolver().openInputStream(marker.getUri()))
+    {
+      if (in == null) return false;
+      for (byte expected : OWNER_CONTENT)
+        if (in.read() != (expected & 0xFF)) return false;
+      return in.read() == -1;
+    }
+    catch (IOException | RuntimeException ignored) { return false; }
+  }
+
+  /** No recursive deletion: only the two exact owned files can be removed. */
+  public static boolean deleteOwnedBackup(Context context, DocumentFile folder)
+  {
+    if (!ownsFolder(context, folder)) return false;
+    DocumentFile archive = folder.findFile("bookmarks.kmz");
+    DocumentFile marker = folder.findFile(OWNER_FILE);
+    if (archive == null || marker == null || !archive.delete()) return false;
+    if (!marker.delete()) return false;
+    // Do not call recursive deletion even if a provider has added other files.
+    // Leave the empty folder rather than risk a concurrent external write.
+    return true;
+  }
+
+  public static DocumentFile[] getBackupFolders(Context context, DocumentFile parentDir)
   {
     List<DocumentFile> backupFolders = new ArrayList<>();
     for (DocumentFile file : parentDir.listFiles())
     {
-      if (file.isDirectory() && file.getName() != null && file.getName().matches("backup_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}(?:_[0-9]+)?"))
+      if (ownsFolder(context, file))
         backupFolders.add(file);
     }
     return backupFolders.toArray(new DocumentFile[0]);

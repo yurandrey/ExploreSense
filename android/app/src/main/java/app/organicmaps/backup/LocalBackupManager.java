@@ -1,9 +1,7 @@
 package app.organicmaps.backup;
 
 import static app.organicmaps.backup.BackupUtils.getBackupFolders;
-import static app.organicmaps.backup.BackupUtils.getBackupName;
 import static app.organicmaps.sdk.util.StorageUtils.copyFileToDocumentFile;
-import static app.organicmaps.sdk.util.StorageUtils.deleteDirectoryRecursive;
 
 import android.app.Activity;
 import android.net.Uri;
@@ -35,7 +33,7 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
   {
     this.activity = activity;
     this.backupFolderPath = backupFolderPath;
-    this.maxBackups = maxBackups;
+    this.maxBackups = maxBackups == 3 || maxBackups == 10 ? maxBackups : 10;
   }
 
   public void doBackup()
@@ -124,12 +122,13 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
         DocumentFile backupFolder = BackupUtils.createUniqueBackupFolder(parentFolder, now);
         if (backupFolder != null)
         {
-          String backupName = getBackupName(now);
-          DocumentFile backupFile = backupFolder.createFile(result.getMimeType(), backupName);
+          DocumentFile backupFile = backupFolder.createFile(result.getMimeType(), "bookmarks.kmz");
           if (backupFile != null && copyFileToDocumentFile(activity, new File(result.getSharingPath()), backupFile))
           {
-            Logger.i(TAG, "Backup saved to " + backupFile.getUri());
+            Logger.i(TAG, "Local bookmark backup saved");
             isSuccess = true;
+            if (!BackupUtils.markOwned(activity, backupFolder))
+              Logger.w(TAG, "Backup saved, but excluded from automatic retention");
           }
         }
         else
@@ -149,14 +148,14 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
 
   public void cleanOldBackups(DocumentFile parentDir)
   {
-    DocumentFile[] backupFolders = getBackupFolders(parentDir);
+    DocumentFile[] backupFolders = getBackupFolders(activity, parentDir);
     if (backupFolders.length > maxBackups)
     {
       Arrays.sort(backupFolders, Comparator.comparing(DocumentFile::getName));
       for (int i = 0; i < backupFolders.length - maxBackups; i++)
       {
-        Logger.i(TAG, "Delete old backup " + backupFolders[i].getUri());
-        deleteDirectoryRecursive(backupFolders[i]);
+        if (!BackupUtils.deleteOwnedBackup(activity, backupFolders[i]))
+          Logger.w(TAG, "Skipped old backup: ownership or deletion check failed");
       }
     }
   }

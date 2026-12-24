@@ -68,3 +68,7 @@ Explicit local JSON export/import for a fixed subset of appearance, map controls
 ## Map request minimization follow-up
 
 Map-file URLs (including redirects) with query strings or fragments are rejected; the standard CoMaps path-based downloader remains supported. Signed URL/custom mirror schemes using query parameters will not work under this policy. Metadata requests no longer forward conditional ETag/time or Range headers, return Set-Cookie/Set-Cookie2 headers to JNI, or log full URLs in Java. Existing native downloader logs still need review, and global OS HTTP behavior is not a packet capture. Tests added for query/fragment rejection; real server compatibility remains to be verified.
+
+## Backup retention safety
+
+New bookmark backups use unique ExploreSense-prefixed folders containing bookmarks.kmz and a small ownership marker created only after copying succeeds. Retention considers only folders with the exact two-file layout and verified marker content. Deletes only the two named files, never recursively deletes a directory; intentionally leaves empty directories to avoid concurrent external-write races. Older backup folders are preserved, and malformed or modified backups are excluded from retention. Supported retention values are 3 or 10. The full single-file backup remains separate future work.
