@@ -44,6 +44,7 @@
 
 #include "search/reverse_geocoder.hpp"
 
+#include "storage/country_info_getter.hpp"
 #include "storage/downloading_policy.hpp"
 #include "storage/storage.hpp"
 #include "storage/storage_defines.hpp"

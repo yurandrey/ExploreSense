@@ -109,27 +109,21 @@ public class AndroidNativeProvider extends BaseLocationProvider
             // The quality is a hint to providers on how they should weigh power vs accuracy tradeoffs.
             .setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY)
             .setMinUpdateIntervalMillis(interval)
+            .setMaxUpdateDelayMillis(0L)
+            .setMinUpdateDistanceMeters(0f)
             .build();
 
-    if (!ExploreNetworkPolicy.allowsCombinedLocation())
-    {
-      if (LocationUtils.checkFineLocationPermission(mContext) &&
-          mLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
-        mProviders.add(LocationManager.GPS_PROVIDER);
-    }
-    else if (mLocationManager.isProviderEnabled(LocationUtils.FUSED_PROVIDER))
-    {
-      // The FUSED provider takes into account both GPS and NETWORK and potentially other sensors as well.
-      // https://issuetracker.google.com/issues/215186921#comment3
-      mProviders.add(LocationUtils.FUSED_PROVIDER);
-    }
-    else
-    {
-      if (LocationUtils.checkFineLocationPermission(mContext) &&
-          mLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
-        mProviders.add(LocationManager.GPS_PROVIDER);
+    // Always request the satellite provider when precise permission is available.
+    // In combined mode it can supply more frequent fixes independently of fused.
+    if (LocationUtils.checkFineLocationPermission(mContext) &&
+        mLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
+      mProviders.add(LocationManager.GPS_PROVIDER);
 
-      if (mLocationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
+    if (ExploreNetworkPolicy.allowsCombinedLocation())
+    {
+      if (mLocationManager.isProviderEnabled(LocationUtils.FUSED_PROVIDER))
+        mProviders.add(LocationUtils.FUSED_PROVIDER);
+      else if (mLocationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
         mProviders.add(LocationManager.NETWORK_PROVIDER);
     }
     

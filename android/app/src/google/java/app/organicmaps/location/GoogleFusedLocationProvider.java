@@ -78,6 +78,8 @@ class GoogleFusedLocationProvider extends BaseLocationProvider
         new LocationRequest
             .Builder(Priority.PRIORITY_HIGH_ACCURACY, interval)
             .setMinUpdateIntervalMillis(interval)
+            .setMaxUpdateDelayMillis(0L)
+            .setMinUpdateDistanceMeters(0f)
             // Wait a few seconds for accurate locations initially, when accurate locations could not be computed on the
             // device immediately. https://github.com/organicmaps/organicmaps/issues/2149
             .setWaitForAccurateLocation(true)
