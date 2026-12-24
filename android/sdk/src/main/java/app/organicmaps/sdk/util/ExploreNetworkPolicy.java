@@ -80,7 +80,9 @@ public final class ExploreNetworkPolicy
     String protocol = url.getProtocol();
     if (!"https".equalsIgnoreCase(protocol) && !"http".equalsIgnoreCase(protocol))
       return false;
-    if (url.getUserInfo() != null || url.getHost().isEmpty())
+    // No query parameters or fragments: map requests must be plain resource URLs.
+    if (url.getUserInfo() != null || url.getHost().isEmpty() ||
+        url.getQuery() != null || url.getRef() != null)
       return false;
     String path = url.getPath().toLowerCase(Locale.ROOT);
     return path.endsWith(".mwm") || path.endsWith(".mwmdiff") ||

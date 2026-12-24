@@ -30,6 +30,8 @@ public class ExploreNetworkPolicyTest
     assertEquals(ONLINE_FEATURE, ExploreNetworkPolicy.classifyChunk(new URL("https://example.test/analytics"), false));
     assertEquals(ONLINE_FEATURE, ExploreNetworkPolicy.classifyChunk(new URL("https://user:secret@example.test/Latvia.mwm"), false));
     assertEquals(ONLINE_FEATURE, ExploreNetworkPolicy.classifyChunk(new URL("https://example.test/other?file=Latvia.mwm"), false));
+    assertEquals(ONLINE_FEATURE, ExploreNetworkPolicy.classifyChunk(new URL("https://example.test/Latvia.mwm?token=private"), false));
+    assertEquals(ONLINE_FEATURE, ExploreNetworkPolicy.classifyChunk(new URL("https://example.test/Latvia.mwm#private"), false));
   }
 
   @Test public void validateMapRedirects() throws Exception
@@ -39,6 +41,7 @@ public class ExploreNetworkPolicyTest
     assertFalse(ExploreNetworkPolicy.allowsMapRedirect(original, new URL("http://mirror.example/Latvia.mwm")));
     assertFalse(ExploreNetworkPolicy.allowsMapRedirect(original, new URL("https://example.test/analytics")));
     assertFalse(ExploreNetworkPolicy.allowsMapRedirect(original, new URL("https://user:token@mirror.example/Latvia.mwm")));
+    assertFalse(ExploreNetworkPolicy.allowsMapRedirect(original, new URL("https://mirror.example/Latvia.mwm?id=private")));
   }
 
   @Test public void metadataEndpoint() throws Exception

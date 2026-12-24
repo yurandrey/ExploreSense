@@ -64,3 +64,7 @@ Local network activity screen records only host, functional category, attempt/bl
 ## Portable settings archive v1
 
 Explicit local JSON export/import for a fixed subset of appearance, map controls, panel fields, coordinate format, GPS interval, auto-download and screen settings. No raw private folders, credentials, permissions, search history, positions, paths or logs. Local external-storage document provider only; bounded 64 KiB input, version and full typed schema validation, AtomicFile staging, user confirmation and cancel. Applies after native core initialization before theme setup on a cold launch. Native settings writes are not an atomic transaction; failure is reported. Existing KMZ bookmark/track backup remains separate; complete single-file archive not yet implemented. Compilation and device tests pending.
+
+## Map request minimization follow-up
+
+Map-file URLs (including redirects) with query strings or fragments are rejected; the standard CoMaps path-based downloader remains supported. Signed URL/custom mirror schemes using query parameters will not work under this policy. Metadata requests no longer forward conditional ETag/time or Range headers, return Set-Cookie/Set-Cookie2 headers to JNI, or log full URLs in Java. Existing native downloader logs still need review, and global OS HTTP behavior is not a packet capture. Tests added for query/fragment rejection; real server compatibility remains to be verified.

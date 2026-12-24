@@ -78,7 +78,7 @@ public final class HttpClient
     ExploreNetworkPolicy.requireAllowed(purpose);
     HttpURLConnection connection = null;
 
-    Logger.d(TAG, "Connecting to " + Utils.makeUrlSafe(p.url));
+    Logger.d(TAG, "Map metadata request to " + requestUrl.getHost());
 
     try
     {
@@ -114,21 +114,15 @@ public final class HttpClient
       for (KeyValue header : p.headers)
         if ("Accept".equalsIgnoreCase(header.getKey()) ||
             "Accept-Encoding".equalsIgnoreCase(header.getKey()) ||
-            "Range".equalsIgnoreCase(header.getKey()) ||
-            "If-Modified-Since".equalsIgnoreCase(header.getKey()) ||
-            "If-None-Match".equalsIgnoreCase(header.getKey()) ||
             ("X-OM-DataVersion".equalsIgnoreCase(header.getKey()) &&
              header.getValue().matches("[0-9]+")))
           connection.setRequestProperty(header.getKey(), header.getValue());
 
-      ExploreNetworkPolicy.requireAllowed(purpose);
-
-      // GET data from the server or receive response body
+      // Read-only metadata request. Never send a body.
       ExploreNetworkPolicy.requireAllowed(purpose);
       p.httpResponseCode = connection.getResponseCode();
       networkRecord.response(p.httpResponseCode);
-      Logger.d(TAG, "Received HTTP " + p.httpResponseCode + " from server, content encoding = "
-                        + connection.getContentEncoding() + ", for request = " + Utils.makeUrlSafe(p.url));
+      Logger.d(TAG, "Map metadata HTTP " + p.httpResponseCode + " from " + requestUrl.getHost());
 
       if (p.httpResponseCode >= 300 && p.httpResponseCode < 400)
         p.receivedUrl = connection.getHeaderField("Location");
@@ -141,18 +135,14 @@ public final class HttpClient
         for (Map.Entry<String, List<String>> header : connection.getHeaderFields().entrySet())
         {
           // Some implementations include a mapping for the null key.
-          if (header.getKey() == null || header.getValue() == null)
+          if (header.getKey() == null || header.getValue() == null ||
+              "Set-Cookie".equalsIgnoreCase(header.getKey()) ||
+              "Set-Cookie2".equalsIgnoreCase(header.getKey()))
             continue;
 
           p.headers.add(
               new KeyValue(StringUtils.toLowerCase(header.getKey()), TextUtils.join(", ", header.getValue())));
         }
-      }
-      else
-      {
-        List<String> cookies = connection.getHeaderFields().get("Set-Cookie");
-        if (cookies != null)
-          p.headers.add(new KeyValue("Set-Cookie", TextUtils.join(", ", cookies)));
       }
 
       try
