@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto">
+
+  <ListPreference
+    android:key="exploresense_location_interval"
+    android:persistent="false"
+    android:title="@string/es_location_interval"
+    app:singleLineTitle="false" />
+
+  <SwitchPreferenceCompat
+    android:defaultValue="false"
+    android:key="@string/pref_play_services"
+    android:summary="@string/pref_use_google_play"
+    android:title="@string/google_play_services"
+    android:widgetLayout="@layout/preference_switch"
+    app:icon="@drawable/ic_wifi_find"
+    app:singleLineTitle="false" />
+
+  <Preference android:persistent="false" android:selectable="false"
+    android:summary="@string/es_location_interval_explanation" />
+
+</androidx.preference.PreferenceScreen>

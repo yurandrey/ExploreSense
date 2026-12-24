@@ -1,17 +1,12 @@
 package app.organicmaps.settings;
-import android.annotation.SuppressLint;
 import android.os.Bundle;
 import android.view.View;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.preference.Preference;
-import androidx.preference.ListPreference;
 import androidx.preference.TwoStatePreference;
-import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
-import app.organicmaps.sdk.location.LocationHelper;
-import app.organicmaps.sdk.location.LocationUpdateInterval;
 import app.organicmaps.sdk.search.SearchRecents;
 import app.organicmaps.sdk.util.Config;
 
@@ -28,12 +23,10 @@ public class PrivacySettingsFragment extends BaseXmlSettingsFragment
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState)
   {
     super.onViewCreated(view, savedInstanceState);
-    initLocationInterval();
     getPreference("exploresense_network_activity").setOnPreferenceClickListener(preference -> {
       showNetworkActivity();
       return true;
     });
-    initPlayServicesPrefsCallbacks();
     initSearchPrivacyPrefsCallbacks();
   }
 
@@ -74,64 +67,6 @@ public class PrivacySettingsFragment extends BaseXmlSettingsFragment
             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("ExploreSense network", report));
         })
         .setPositiveButton(android.R.string.ok, null).show();
-  }
-
-  private void initLocationInterval()
-  {
-    final ListPreference pref = getPreference("exploresense_location_interval");
-    int[] options = LocationUpdateInterval.optionsMillis();
-    CharSequence[] entries = new CharSequence[options.length];
-    CharSequence[] values = new CharSequence[options.length];
-    for (int i = 0; i < options.length; ++i)
-    {
-      entries[i] = getString(R.string.es_location_interval_value, options[i] / 1000.0, 1000.0 / options[i]);
-      values[i] = Integer.toString(options[i]);
-    }
-    pref.setEntries(entries);
-    pref.setEntryValues(values);
-    pref.setValue(Integer.toString(Config.getLocationUpdateIntervalMs()));
-    pref.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
-    // ListPreference must not set a dialog message: it replaces the list content.
-    pref.setOnPreferenceChangeListener((preference, value) -> {
-      Config.setLocationUpdateIntervalMs(Integer.parseInt(value.toString()));
-      MwmApplication.from(requireContext()).getLocationHelper().applyLocationUpdateInterval();
-      return true;
-    });
-  }
-
-  private void initPlayServicesPrefsCallbacks()
-  {
-    final Preference pref = findPreference(getString(R.string.pref_play_services));
-    if (pref == null)
-      return;
-
-    if (!MwmApplication.from(requireContext())
-             .getLocationProviderFactory()
-             .isGoogleLocationAvailable(requireActivity().getApplicationContext()))
-    {
-      pref.setVisible(false);
-    }
-    else
-    {
-      pref.setEnabled(true);
-      ((TwoStatePreference) pref).setChecked(Config.useGoogleServices());
-      pref.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
-        @SuppressLint("MissingPermission")
-        @Override
-        public boolean onPreferenceChange(@NonNull Preference preference, Object newValue)
-        {
-          final LocationHelper locationHelper = MwmApplication.from(requireContext()).getLocationHelper();
-          boolean oldVal = Config.useGoogleServices();
-          boolean newVal = (Boolean) newValue;
-          if (oldVal != newVal)
-          {
-            Config.setUseGoogleService(newVal);
-            locationHelper.refreshLocationProvider();
-          }
-          return true;
-        }
-      });
-    }
   }
 
   private void initSearchPrivacyPrefsCallbacks()

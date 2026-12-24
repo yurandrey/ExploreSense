@@ -2,11 +2,6 @@
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto">
 
-  <ListPreference
-    android:key="exploresense_location_interval"
-    android:persistent="false"
-    android:title="@string/es_location_interval"
-    app:singleLineTitle="false" />
 
   <SwitchPreferenceCompat
     android:persistent="false"
@@ -14,14 +9,6 @@
     android:title="@string/search_history_title"
     android:widgetLayout="@layout/preference_switch"
     app:icon="@drawable/ic_search_recent_st"
-    app:singleLineTitle="false" />
-  <SwitchPreferenceCompat
-    android:defaultValue="false"
-    android:key="@string/pref_play_services"
-    android:summary="@string/pref_use_google_play"
-    android:title="@string/google_play_services"
-    android:widgetLayout="@layout/preference_switch"
-    app:icon="@drawable/ic_wifi_find"
     app:singleLineTitle="false" />
 
   <Preference

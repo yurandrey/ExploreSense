@@ -1168,4 +1168,27 @@
     <string name="es_data_restore_queued">Архив проверен. Импорт закладок запущен, настройки применятся при следующем полном запуске. Проверьте импортированные коллекции.</string>
     <string name="es_data_restore_partial">Настройки подготовлены, но импорт закладок не удалось запустить.</string>
     <string name="es_data_export_ok">Архив пользовательских данных сохранён.</string>
+    <string name="es_group_map">Оформление карты</string>
+    <string name="es_group_map_summary">Подписи, язык карты, здания и загруженные области</string>
+    <string name="es_group_interface">Интерфейс и управление</string>
+    <string name="es_group_interface_summary">Цветовое оформление, масштаб, кнопки, панель данных</string>
+    <string name="es_group_navigation">Навигация</string>
+    <string name="es_group_navigation_summary">Маршруты, единицы измерения, автомасштаб и перестроение</string>
+    <string name="es_group_positioning">Позиционирование</string>
+    <string name="es_group_positioning_summary">Интервал обновления координат и службы геолокации Android</string>
+    <string name="es_group_storage">Карты и хранилище</string>
+    <string name="es_group_storage_summary">Хранение карт, автоматическая загрузка, очистка кэша</string>
+    <string name="es_group_backup">Резервное копирование и восстановление</string>
+    <string name="es_group_backup_summary">Экспорт и импорт архивов, настроек, автоматические копии закладок</string>
+    <string name="es_group_power">Экран и энергосбережение</string>
+    <string name="es_group_power_summary">Тайм-аут экрана, экран блокировки, энергосбережение и мобильные данные</string>
+    <string name="es_group_privacy">Конфиденциальность и сеть</string>
+    <string name="es_group_privacy_summary">История поиска и локальная статистика сетевой активности</string>
+    <string name="es_group_advanced">Дополнительно</string>
+    <string name="es_group_advanced_summary">Локальные журналы, сервер карт и обработка ссылок</string>
+    <string name="es_group_periodic_backup">Автоматическое резервное копирование</string>
+    <string name="es_category_appearance">Оформление и язык</string>
+    <string name="es_category_map_controls">Управление картой</string>
+    <string name="es_periodic_backup_title">Автоматические копии закладок и треков</string>
+    <string name="es_periodic_backup_summary">Сохранение копий KMZ в локальную папку</string>
 </resources>

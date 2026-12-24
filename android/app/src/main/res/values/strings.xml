@@ -1255,4 +1255,27 @@
     <string name="es_data_restore_queued">Archive verified. Bookmark import submitted; settings will apply on the next full launch. Check imported collections afterward.</string>
     <string name="es_data_restore_partial">Settings staged, but bookmark import could not start.</string>
     <string name="es_data_export_ok">User data archive saved.</string>
+    <string name="es_group_map">Map appearance</string>
+    <string name="es_group_map_summary">Map labels, language, buildings and downloaded regions</string>
+    <string name="es_group_interface">Interface and controls</string>
+    <string name="es_group_interface_summary">Color theme, interface scale, buttons, data panel</string>
+    <string name="es_group_navigation">Navigation</string>
+    <string name="es_group_navigation_summary">Routes, measurement units, auto zoom and rerouting</string>
+    <string name="es_group_positioning">Positioning</string>
+    <string name="es_group_positioning_summary">Location update interval and Android location provider</string>
+    <string name="es_group_storage">Maps and storage</string>
+    <string name="es_group_storage_summary">Map storage, automatic download, cache cleanup</string>
+    <string name="es_group_backup">Backup and restore</string>
+    <string name="es_group_backup_summary">Export/import archives, settings and automatic bookmark backups</string>
+    <string name="es_group_power">Screen and power</string>
+    <string name="es_group_power_summary">Screen timeout, lock screen, power saving and mobile data</string>
+    <string name="es_group_privacy">Privacy and network diagnostics</string>
+    <string name="es_group_privacy_summary">Search history and local network activity counters</string>
+    <string name="es_group_advanced">Advanced</string>
+    <string name="es_group_advanced_summary">Local diagnostic logs, custom map server and link handling</string>
+    <string name="es_group_periodic_backup">Automatic backup</string>
+    <string name="es_category_appearance">Appearance and language</string>
+    <string name="es_category_map_controls">Map controls</string>
+    <string name="es_periodic_backup_title">Automatic bookmark and track backup</string>
+    <string name="es_periodic_backup_summary">Save KMZ copies to a local folder</string>
 </resources>
