@@ -32,8 +32,6 @@ import app.organicmaps.sdk.util.log.Logger;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -109,9 +107,6 @@ public final class HttpClient
       connection.setUseCaches(false);
       connection.setRequestMethod(p.httpMethod);
 
-      if (!TextUtils.isEmpty(p.cookies))
-        connection.setRequestProperty("Cookie", p.cookies);
-
       // Send a generic client identity, not the application build or device model.
       connection.setRequestProperty("User-Agent", "ExploreSense");
       for (KeyValue header : p.headers)
@@ -126,47 +121,6 @@ public final class HttpClient
 
       ExploreNetworkPolicy.requireAllowed(purpose);
 
-      if (!TextUtils.isEmpty(p.inputFilePath) || p.data != null)
-      {
-        // Send (POST, PUT...) data to the server.
-        if (TextUtils.isEmpty(connection.getRequestProperty("Content-Type")))
-          throw new NullPointerException("Please set Content-Type for request.");
-
-        // Work-around for situation when more than one consequent POST requests can lead to stable
-        // "java.net.ProtocolException: Unexpected status line:" on a client and Nginx HTTP 499 errors.
-        // The only found reference to this bug is http://stackoverflow.com/a/24303115/1209392
-        connection.setRequestProperty("Connection", "close");
-        connection.setDoOutput(true);
-        if (p.data != null)
-        {
-          connection.setFixedLengthStreamingMode(p.data.length);
-          try (OutputStream os = connection.getOutputStream())
-          {
-            ExploreNetworkPolicy.requireAllowed(purpose);
-            os.write(p.data);
-          }
-          Logger.d(TAG, "Sent " + p.httpMethod + " with content of size " + p.data.length);
-        }
-        else
-        {
-          final File file = new File(p.inputFilePath);
-          connection.setFixedLengthStreamingMode((int) file.length());
-          try (BufferedInputStream istream =
-                   new BufferedInputStream(new FileInputStream(file), STREAM_BUFFER_SIZE);
-               BufferedOutputStream ostream =
-                   new BufferedOutputStream(connection.getOutputStream(), STREAM_BUFFER_SIZE))
-          {
-            final byte[] buffer = new byte[STREAM_BUFFER_SIZE];
-            int bytesRead;
-            while ((bytesRead = istream.read(buffer, 0, STREAM_BUFFER_SIZE)) > 0)
-            {
-              ExploreNetworkPolicy.requireAllowed(purpose);
-              ostream.write(buffer, 0, bytesRead);
-            }
-          }
-          Logger.d(TAG, "Sent " + p.httpMethod + " with file of size " + file.length());
-        }
-      }
       // GET data from the server or receive response body
       ExploreNetworkPolicy.requireAllowed(purpose);
       p.httpResponseCode = connection.getResponseCode();

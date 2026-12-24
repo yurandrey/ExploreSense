@@ -32,6 +32,15 @@ public class ExploreNetworkPolicyTest
     assertEquals(ONLINE_FEATURE, ExploreNetworkPolicy.classifyChunk(new URL("https://example.test/other?file=Latvia.mwm"), false));
   }
 
+  @Test public void validateMapRedirects() throws Exception
+  {
+    URL original = new URL("https://cdn.example/maps/1/Latvia.mwm");
+    assertTrue(ExploreNetworkPolicy.allowsMapRedirect(original, new URL("https://mirror.example/Latvia.mwm")));
+    assertFalse(ExploreNetworkPolicy.allowsMapRedirect(original, new URL("http://mirror.example/Latvia.mwm")));
+    assertFalse(ExploreNetworkPolicy.allowsMapRedirect(original, new URL("https://example.test/analytics")));
+    assertFalse(ExploreNetworkPolicy.allowsMapRedirect(original, new URL("https://user:token@mirror.example/Latvia.mwm")));
+  }
+
   @Test public void metadataEndpoint() throws Exception
   {
     assertTrue(ExploreNetworkPolicy.isMapMetadata(new URL("https://cdn-us-1.comaps.app/servers")));

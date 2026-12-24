@@ -98,6 +98,13 @@ public final class ExploreNetworkPolicy
            url.getQuery() == null && url.getRef() == null;
   }
 
+  /** A download redirect must still be a map resource and must not downgrade HTTPS. */
+  public static boolean allowsMapRedirect(URL previous, URL target)
+  {
+    return isMapDownload(target) &&
+        (!"https".equalsIgnoreCase(previous.getProtocol()) || "https".equalsIgnoreCase(target.getProtocol()));
+  }
+
   public static Purpose classifyChunk(URL url, boolean hasBody)
   {
     return !hasBody && isMapDownload(url) ? Purpose.DOWNLOAD : Purpose.ONLINE_FEATURE;

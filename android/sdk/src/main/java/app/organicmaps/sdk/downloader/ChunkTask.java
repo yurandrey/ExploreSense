@@ -8,7 +8,6 @@ import app.organicmaps.sdk.util.StringUtils;
 import app.organicmaps.sdk.util.Utils;
 import app.organicmaps.sdk.util.log.Logger;
 import java.io.BufferedInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -124,58 +123,50 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
 
     try
     {
-      final URL url = new URL(mUrl);
+      URL url = new URL(mUrl);
       mPurpose = ExploreNetworkPolicy.classifyChunk(url, mPostBody != null);
       ExploreNetworkPolicy.requireAllowed(mPurpose);
-      urlConnection = (HttpURLConnection) url.openConnection();
-      ExploreNetworkPolicy.register(urlConnection, mPurpose);
-
-      if (isCancelled())
-        return CANCELLED;
-
-      Android7RootCertificateWorkaround.applyFixIfNeeded(urlConnection);
-
-      urlConnection.setUseCaches(false);
-      urlConnection.setConnectTimeout(TIMEOUT_IN_SECONDS * 1000);
-      urlConnection.setReadTimeout(TIMEOUT_IN_SECONDS * 1000);
-
-      urlConnection.setRequestProperty("User-Agent", "ExploreSense");
-
-      // use Range header only if we don't download whole file from start
-      if (!(mBeg == 0 && mEnd < 0))
+      int err;
+      int redirects = 0;
+      while (true)
       {
-        if (mEnd > 0)
-          urlConnection.setRequestProperty("Range", StringUtils.formatUsingUsLocale("bytes=%d-%d", mBeg, mEnd));
-        else
-          urlConnection.setRequestProperty("Range", StringUtils.formatUsingUsLocale("bytes=%d-", mBeg));
-      }
+        if (isCancelled())
+          return CANCELLED;
+        urlConnection = (HttpURLConnection) url.openConnection();
+        ExploreNetworkPolicy.register(urlConnection, mPurpose);
+        Android7RootCertificateWorkaround.applyFixIfNeeded(urlConnection);
+        urlConnection.setInstanceFollowRedirects(false);
+        urlConnection.setUseCaches(false);
+        urlConnection.setConnectTimeout(TIMEOUT_IN_SECONDS * 1000);
+        urlConnection.setReadTimeout(TIMEOUT_IN_SECONDS * 1000);
+        urlConnection.setRequestProperty("User-Agent", "ExploreSense");
 
-      ExploreNetworkPolicy.requireAllowed(mPurpose);
-
-      if (mPostBody != null)
-      {
-        urlConnection.setDoOutput(true);
-        urlConnection.setFixedLengthStreamingMode(mPostBody.length);
-
-        try (DataOutputStream os = new DataOutputStream(urlConnection.getOutputStream()))
+        // Preserve the requested byte range on each authorized CDN redirect.
+        if (!(mBeg == 0 && mEnd < 0))
         {
-          ExploreNetworkPolicy.requireAllowed(mPurpose);
-          os.write(mPostBody);
-          os.flush();
-          mPostBody = null;
+          if (mEnd > 0)
+            urlConnection.setRequestProperty("Range", StringUtils.formatUsingUsLocale("bytes=%d-%d", mBeg, mEnd));
+          else
+            urlConnection.setRequestProperty("Range", StringUtils.formatUsingUsLocale("bytes=%d-", mBeg));
         }
+        err = urlConnection.getResponseCode();
+        if (err != 301 && err != 302 && err != 303 && err != 307 && err != 308)
+          break;
+
+        String location = urlConnection.getHeaderField("Location");
+        if (location == null || ++redirects > 5)
+          return IO_EXCEPTION;
+        URL target = new URL(url, location);
+        if (!ExploreNetworkPolicy.allowsMapRedirect(url, target))
+          return IO_EXCEPTION;
+        ExploreNetworkPolicy.unregister(urlConnection);
+        urlConnection.disconnect();
+        urlConnection = null;
+        url = target;
       }
-
-      if (isCancelled())
-        return CANCELLED;
-
-      ExploreNetworkPolicy.requireAllowed(mPurpose);
-      final int err = urlConnection.getResponseCode();
       if (err == HttpURLConnection.HTTP_NOT_FOUND)
         return err;
 
-      // @TODO We can handle redirect (301, 302 and 307) here and display redirected page to user,
-      // to avoid situation when downloading is always failed by "unknown" reason
       // When we didn't ask for chunks, code should be 200
       // When we asked for a chunk, code should be 206
       final boolean isChunk = !(mBeg == 0 && mEnd < 0);
