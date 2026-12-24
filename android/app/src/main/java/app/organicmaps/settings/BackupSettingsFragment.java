@@ -3,7 +3,7 @@ import androidx.annotation.Keep;
 
 import static app.organicmaps.backup.BackupUtils.formatReadableFolderPath;
 import static app.organicmaps.backup.BackupUtils.getMaxBackups;
-import static app.organicmaps.sdk.util.StorageUtils.isFolderWritable;
+import static app.organicmaps.backup.BackupUtils.isBackupFolderAvailable;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -84,6 +84,11 @@ public class BackupSettingsFragment extends BaseXmlSettingsFragment
         Uri uri = data.getData();
         if (uri != null)
         {
+          if (!app.organicmaps.backup.BackupUtils.isLocalBackupFolder(uri.toString()))
+          {
+            showBackupErrorAlertDialog(getString(R.string.es_backup_local_only));
+            return;
+          }
           takePersistableUriPermission(uri);
           Logger.i(TAG, "Backup location changed to " + uri);
           prefs.edit().putString(BACKUP_FOLDER_PATH_KEY, uri.toString()).apply();
@@ -107,7 +112,7 @@ public class BackupSettingsFragment extends BaseXmlSettingsFragment
           Logger.i(TAG, "Backup settings reset");
           initBackupLocationOption();
         }
-        else if (isFolderWritable(requireActivity(), lastFolderPath))
+        else if (isBackupFolderAvailable(requireActivity(), lastFolderPath))
         {
           Logger.i(TAG, "Backup location not changed, using previous value " + lastFolderPath);
           isSuccess = true;
@@ -149,7 +154,7 @@ public class BackupSettingsFragment extends BaseXmlSettingsFragment
     boolean isEnabled = false;
     if (!TextUtils.isEmpty(storedFolderPath))
     {
-      if (isFolderWritable(requireContext(), storedFolderPath))
+      if (isBackupFolderAvailable(requireContext(), storedFolderPath))
       {
         setFormattedBackupPath(Uri.parse(storedFolderPath));
         isEnabled = true;
@@ -255,7 +260,7 @@ public class BackupSettingsFragment extends BaseXmlSettingsFragment
     String currentFolderPath = prefs.getString(BACKUP_FOLDER_PATH_KEY, null);
     if (!TextUtils.isEmpty(currentFolderPath))
     {
-      if (isFolderWritable(requireContext(), currentFolderPath))
+      if (isBackupFolderAvailable(requireContext(), currentFolderPath))
       {
         mBackupManager = new LocalBackupManager(requireActivity(), currentFolderPath, getMaxBackups(prefs));
         mBackupManager.setListener(new LocalBackupManager.Listener() {
@@ -327,6 +332,7 @@ public class BackupSettingsFragment extends BaseXmlSettingsFragment
     intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
     intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
     intent.putExtra("android.content.extra.SHOW_ADVANCED", true);
+    intent.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
 
     PackageManager packageManager = requireActivity().getPackageManager();
     if (intent.resolveActivity(packageManager) != null)

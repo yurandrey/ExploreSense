@@ -97,14 +97,23 @@ public class BackupUtils
     List<DocumentFile> backupFolders = new ArrayList<>();
     for (DocumentFile file : parentDir.listFiles())
     {
-      if (file.isDirectory() && file.getName() != null && file.getName().startsWith(BACKUP_PREFIX))
+      if (file.isDirectory() && file.getName() != null && file.getName().matches("backup_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}(?:_[0-9]+)?"))
         backupFolders.add(file);
     }
     return backupFolders.toArray(new DocumentFile[0]);
   }
 
+  /** Only the system local-storage document provider, never a cloud provider. */
+  public static boolean isLocalBackupFolder(String path)
+  {
+    if (TextUtils.isEmpty(path)) return false;
+    Uri uri = Uri.parse(path);
+    return "content".equals(uri.getScheme()) &&
+           "com.android.externalstorage.documents".equals(uri.getAuthority());
+  }
+
   public static boolean isBackupFolderAvailable(Context context, String storedFolderPath)
   {
-    return !TextUtils.isEmpty(storedFolderPath) && isFolderWritable(context, storedFolderPath);
+    return isLocalBackupFolder(storedFolderPath) && isFolderWritable(context, storedFolderPath);
   }
 }

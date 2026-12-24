@@ -143,6 +143,7 @@ public class MwmApplication extends Application implements Application.ActivityL
     }
 
     CrashHandlerUtils.installHandlers(this);
+    app.organicmaps.util.CacheMaintenance.runPending(this);
 
     sInstance = this;
 
@@ -280,9 +281,7 @@ public class MwmApplication extends Application implements Application.ActivityL
     if (mIsCrashHandler)
       throw new IllegalStateException("Can't call onBackground on crash handler");
 
-    if (!mDisplayManager.isDeviceDisplayUsed())
-      Logger.i(LOCATION_TAG, "Android Auto is active, keeping location in the background");
-    else if (RoutingController.get().isNavigating())
+    if (RoutingController.get().isNavigating())
       Logger.i(LOCATION_TAG, "Navigation is in progress, keeping location in the background");
     else if (!Map.isEngineCreated() || LocationState.getMode() == LocationState.PENDING_POSITION)
       Logger.i(LOCATION_TAG, "PENDING_POSITION mode, keeping location in the background");

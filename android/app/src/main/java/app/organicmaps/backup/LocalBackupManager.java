@@ -112,6 +112,8 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
   private boolean saveBackup(@NonNull BookmarkSharingResult result)
   {
     boolean isSuccess = false;
+    if (!BackupUtils.isLocalBackupFolder(backupFolderPath))
+      return false;
     Uri folderUri = Uri.parse(backupFolderPath);
     try
     {
@@ -135,7 +137,8 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
           Logger.e(TAG, "Failed to create backup folder");
         }
       }
-      cleanOldBackups(parentFolder);
+      if (isSuccess && parentFolder != null)
+        cleanOldBackups(parentFolder);
     }
     catch (Exception e)
     {

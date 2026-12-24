@@ -27,7 +27,31 @@ public class DataManagementSettingsFragment extends BaseXmlSettingsFragment
 
     initStoragePrefCallbacks();
     initBackupPrefCallback();
+    initCacheCleanup();
     initAutoDownloadPrefsCallbacks();
+  }
+
+  private void initCacheCleanup()
+  {
+    Preference pref = getPreference("exploresense_clear_cache");
+    String result = app.organicmaps.util.CacheMaintenance.lastResult(requireContext());
+    if (app.organicmaps.util.CacheMaintenance.pending(requireContext()))
+      pref.setSummary(R.string.es_cache_pending);
+    else if ("ok".equals(result))
+      pref.setSummary(R.string.es_cache_done);
+    else if ("partial".equals(result))
+      pref.setSummary(R.string.es_cache_partial);
+    pref.setOnPreferenceClickListener(preference -> {
+      new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+          .setTitle(R.string.es_cache_cleanup)
+          .setMessage(R.string.es_cache_confirmation)
+          .setNegativeButton(android.R.string.cancel, null)
+          .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+            boolean saved = app.organicmaps.util.CacheMaintenance.schedule(requireContext());
+            pref.setSummary(saved ? R.string.es_cache_pending : R.string.es_cache_partial);
+          }).show();
+      return true;
+    });
   }
 
   private void initStoragePrefCallbacks()

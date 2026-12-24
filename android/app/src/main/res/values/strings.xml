@@ -1208,4 +1208,11 @@
     <string name="es_source_passive">Passive</string>
     <string name="es_provider_accuracy">± %1$.1f m</string>
     <string name="es_provider_stats">%1$s\nReceived / accepted: %2$d / %3$d\nUpdate interval: %4$s; accuracy: %5$s; age: %6$s</string>
+    <string name="es_cache_cleanup">Clear temporary cache</string>
+    <string name="es_cache_summary">Only temporary cache is removed on the next full launch.</string>
+    <string name="es_cache_confirmation">Delete temporary application cache on the next cold launch? Saved maps, settings, bookmarks, tracks and crash reports are not removed.</string>
+    <string name="es_cache_pending">Scheduled for the next full launch</string>
+    <string name="es_cache_done">Temporary cache cleared</string>
+    <string name="es_cache_partial">Cleanup incomplete or unavailable</string>
+    <string name="es_backup_local_only">Select local phone or SD-card storage, not a cloud provider.</string>
 </resources>

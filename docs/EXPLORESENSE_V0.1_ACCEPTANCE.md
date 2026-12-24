@@ -77,3 +77,7 @@ Native coverage follow-up: return to the same Storage::GetLocalMaps leaf IDs use
 ## Deferred satellite reception and source diagnostics
 
 User tested GPSTest for ten minutes and obtained no usable GNSS solution; multiple devices/receivers currently exhibit the problem. Physical satellite-reception validation is deferred rather than blocking V0.1. Combined and assisted positioning remain allowed. Added optional position-source field in the map data panel and per-provider received/accepted counts, intervals, accuracy and age in the existing diagnostics. Fused fixes are explicitly not classified as satellite fixes. Raw coordinates are not stored by the diagnostic counters. New fields require UI/device validation when possible; no hardware fix claimed.
+
+## Local storage maintenance
+
+Added explicit cache cleanup scheduled for next cold launch before native core initialization; confined to Android cache directory and does not traverse symlinks. Existing private settings/crash reports and map/bookmark/track files outside cache are preserved. Existing bookmark backup is restricted to the system external-storage document provider (local phone/SD), even on previously configured destinations; retention only runs after a successful backup and only matches backup folder names. Full versioned data export and validated restore are not implemented yet. Removed notification of disabled exported navigation provider. All require compilation/device verification; GPS reception checks deferred.
