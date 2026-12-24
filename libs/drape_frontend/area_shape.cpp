@@ -65,6 +65,8 @@ void AreaShape::DrawArea(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::Batch
   auto const areaProgram = m_params.m_color.GetAlpha() == 255 ? gpu::Program::Area : gpu::Program::TransparentArea;
   auto state = CreateRenderState(areaProgram, m_params.m_depthLayer);
   state.SetDepthTestEnabled(m_params.m_depthTestEnabled);
+  if (m_params.m_depthLayer == DepthLayer::DownloadedCoverageLayer)
+    state.SetBlending(dp::Blending(true));
   state.SetColorTexture(texture);
 
   dp::AttributeProvider provider(1, static_cast<uint32_t>(vertexes.size()));

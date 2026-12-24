@@ -1,4 +1,5 @@
 #include "drape_frontend/frontend_renderer.hpp"
+#include "drape_frontend/downloaded_coverage_diagnostics.hpp"
 
 #include "drape_frontend/animation/interpolation_holder.hpp"
 #include "drape_frontend/animation_system.hpp"
@@ -295,6 +296,8 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     if (key.m_zoomLevel == GetCurrentZoom() && CheckTileGenerations(key))
     {
       PrepareBucket(state, bucket);
+      if (GetDepthLayer(state) == DepthLayer::DownloadedCoverageLayer)
+        g_downloadedCoverageDiagnostics.m_bucketsUploaded.fetch_add(1, std::memory_order_relaxed);
       AddToRenderGroup<RenderGroup>(state, std::move(bucket), key);
     }
     break;
@@ -1570,13 +1573,18 @@ void FrontendRenderer::Render2dLayer(ScreenBase const & modelView)
 
   // Paint coverage with the same modelView as the base map, before labels,
   // user marks and routes. Never display retained overview tiles at detail zoom.
+  auto & stats = g_downloadedCoverageDiagnostics;
+  stats.m_zoom.store(GetCurrentZoom(), std::memory_order_relaxed);
   if (GetCurrentZoom() <= 9)
   {
     auto & coverage = m_layers[static_cast<size_t>(DepthLayer::DownloadedCoverageLayer)];
     coverage.Sort(make_ref(m_overlayTree));
+    stats.m_visibleGroups.store(coverage.m_renderGroups.size(), std::memory_order_relaxed);
     for (auto const & group : coverage.m_renderGroups)
       RenderSingleGroup(m_context, modelView, make_ref(group));
   }
+  else
+    stats.m_visibleGroups.store(0, std::memory_order_relaxed);
 }
 
 void FrontendRenderer::PreRender3dLayer(ScreenBase const & modelView)

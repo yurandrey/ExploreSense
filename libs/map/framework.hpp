@@ -69,6 +69,7 @@
 
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -215,6 +216,9 @@ protected:
 
   drape_ptr<df::DrapeEngine> m_drapeEngine;
   std::atomic<bool> m_downloadedAreasEnabled{true};
+  mutable std::mutex m_downloadedAreasMutex;
+  std::vector<storage::CountryInfoGetterBase::RegionId> m_downloadedAreaIds;
+  void RefreshDownloadedAreaIds();
 
   StorageDownloadingPolicy m_storageDownloadingPolicy;
   storage::Storage m_storage;

@@ -2,6 +2,7 @@
 
 #include "drape_frontend/apply_feature_functors.hpp"
 #include "drape_frontend/area_shape.hpp"
+#include "drape_frontend/downloaded_coverage_diagnostics.hpp"
 #include "indexer/map_style_reader.hpp"
 #include "drape_frontend/engine_context.hpp"
 #include "drape_frontend/metaline_manager.hpp"
@@ -426,11 +427,12 @@ void RuleDrawer::DrawDownloadedCoverage(std::vector<m2::PointD> triangles)
   params.m_depthTestEnabled = false;
   params.m_depthLayer = DepthLayer::DownloadedCoverageLayer;
   bool const dark = MapStyleIsDark(GetStyleReader().GetCurrentStyle());
-  params.m_color = dark ? dp::Color(88, 240, 160, 40) : dp::Color(69, 164, 108, 38);
+  params.m_color = dark ? dp::Color(88, 240, 160, 78) : dp::Color(50, 165, 92, 82);
   auto shape = make_unique_dp<AreaShape>(std::move(triangles), BuildingOutline{}, params);
   shape->Prepare(m_context->GetTextureManager());
   TMapShapes shapes;
   shapes.push_back(std::move(shape));
+  g_downloadedCoverageDiagnostics.m_shapesQueued.fetch_add(1, std::memory_order_relaxed);
   m_context->Flush(std::move(shapes));
 }
 

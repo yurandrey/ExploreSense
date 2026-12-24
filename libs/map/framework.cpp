@@ -76,6 +76,7 @@
 
 #include "geometry/angles.hpp"
 #include "geometry/clipping.hpp"
+#include "drape_frontend/downloaded_coverage_diagnostics.hpp"
 #include "geometry/any_rect2d.hpp"
 #include "geometry/distance_on_sphere.hpp"
 #include "geometry/latlon.hpp"
@@ -467,6 +468,7 @@ void Framework::OnCountryFileDownloaded(storage::CountryId const &, storage::Loc
 
   m_transitManager.Invalidate();
   m_isolinesManager.Invalidate();
+  RefreshDownloadedAreaIds();
 
   InvalidateRect(rect);
   GetSearchAPI().ClearCaches();
@@ -490,6 +492,15 @@ bool Framework::OnCountryFileDelete(storage::CountryId const & countryId, storag
     rect = m_infoGetter->GetLimitRectForLeaf(countryId);
     m_featuresFetcher.DeregisterMap(platform::CountryFile(countryId));
     deferredDelete = true;
+  }
+  // The storage delete callback runs before the inventory is modified.
+  // Remove its region immediately; never repopulate from the pre-delete inventory.
+  {
+    std::lock_guard lock(m_downloadedAreasMutex);
+    auto const id = m_infoGetter->GetRegionId(countryId);
+    m_downloadedAreaIds.erase(std::remove(m_downloadedAreaIds.begin(), m_downloadedAreaIds.end(), id),
+                              m_downloadedAreaIds.end());
+    df::g_downloadedCoverageDiagnostics.m_installedRegions.store(m_downloadedAreaIds.size());
   }
   InvalidateRect(rect);
 
@@ -586,12 +597,18 @@ void Framework::RegisterAllMaps()
   m_storage.GetLocalMaps(maps);
   for (auto const & localFile : maps)
     UNUSED_VALUE(RegisterMap(*localFile));
+  RefreshDownloadedAreaIds();
 }
 
 void Framework::DeregisterAllMaps()
 {
   m_featuresFetcher.Clear();
   m_storage.Clear();
+  {
+    std::lock_guard lock(m_downloadedAreasMutex);
+    m_downloadedAreaIds.clear();
+    df::g_downloadedCoverageDiagnostics.m_installedRegions.store(0);
+  }
 }
 
 void Framework::LoadBookmarks()
@@ -1553,11 +1570,38 @@ bool Framework::GetDistanceAndAzimut(m2::PointD const & point, double lat, doubl
   return (d < 25000.0);
 }
 
+void Framework::RefreshDownloadedAreaIds()
+{
+  // Use the same on-disk leaf-map inventory as the original working Android
+  // overlay. Storage is GUI-thread-owned; tile workers receive only the snapshot.
+  std::vector<storage::LocalFilePtr> maps;
+  m_storage.GetLocalMaps(maps);
+  std::vector<storage::CountryInfoGetterBase::RegionId> ids;
+  for (auto const & file : maps)
+  {
+    if (!file || !m_storage.IsNodeDownloaded(file->GetCountryName()))
+      continue;
+    auto const id = m_infoGetter->GetRegionId(file->GetCountryName());
+    if (id != storage::CountryInfoGetterBase::kInvalidId)
+      ids.push_back(id);
+  }
+  std::sort(ids.begin(), ids.end());
+  ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+  std::lock_guard lock(m_downloadedAreasMutex);
+  m_downloadedAreaIds = std::move(ids);
+  df::g_downloadedCoverageDiagnostics.m_installedRegions.store(m_downloadedAreaIds.size());
+}
+
 void Framework::SetDownloadedAreasEnabled(bool enabled)
 {
   settings::Set("ExploreSenseDownloadedAreas", enabled);
   if (m_downloadedAreasEnabled.exchange(enabled) != enabled)
+  {
+    if (enabled)
+      RefreshDownloadedAreaIds();
+    df::g_downloadedCoverageDiagnostics.ResetTileCounters();
     InvalidateRect(mercator::Bounds::FullRect());
+  }
 }
 
 void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFactory, DrapeCreationParams && params)
@@ -1565,20 +1609,28 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
   bool coverageEnabled = true;
   settings::Get("ExploreSenseDownloadedAreas", coverageEnabled);
   m_downloadedAreasEnabled.store(coverageEnabled);
+  RefreshDownloadedAreaIds();
+  df::g_downloadedCoverageDiagnostics.ResetTileCounters();
   auto readCoverage = [this](m2::RectD const & rect, int scale)
   {
     std::vector<m2::PointD> result;
     if (scale > 9 || !m_downloadedAreasEnabled.load())
       return result;
-    // Like Organic Maps' synthetic region features, resolve the installed
-    // country names from the registered data source on the tile reader thread.
-    auto names = m_featuresFetcher.GetDataSource().GetLoadedCountryNames(rect);
-    for (auto const & name : names)
+    auto & stats = df::g_downloadedCoverageDiagnostics;
+    stats.m_tileRequests.fetch_add(1, std::memory_order_relaxed);
+    std::vector<storage::CountryInfoGetterBase::RegionId> ids;
     {
-      auto const id = m_infoGetter->GetRegionId(name);
-      if (id == storage::CountryInfoGetterBase::kInvalidId)
+      std::lock_guard lock(m_downloadedAreasMutex);
+      ids = m_downloadedAreaIds;
+    }
+    auto const & countries = m_infoGetter->GetCountries();
+    for (auto const id : ids)
+    {
+      if (id >= countries.size() || !countries[id].m_rect.IsIntersect(rect))
         continue;
+      stats.m_matchingRegions.fetch_add(1, std::memory_order_relaxed);
       auto const triangles = m_infoGetter->GetRegionTriangles(id);
+      stats.m_sourceTriangles.fetch_add(triangles->size() / 3, std::memory_order_relaxed);
       for (size_t i = 0; i + 2 < triangles->size(); i += 3)
       {
         auto const & a = (*triangles)[i];
@@ -1596,6 +1648,7 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
         });
       }
     }
+    stats.m_clippedTriangles.fetch_add(result.size() / 3, std::memory_order_relaxed);
     return result;
   };
   auto idReadFn = [this](df::MapDataProvider::TReadCallback<FeatureID const> const & fn, m2::RectD const & r,

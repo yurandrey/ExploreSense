@@ -115,6 +115,7 @@ public class Framework
 
   /** Rebuild native overview tiles when the coverage setting changes. */
   public static native void nativeSetDownloadedAreasEnabled(boolean enabled);
+  public static native long[] nativeGetDownloadedCoverageDiagnostics();
 
   public static native DistanceAndAzimut nativeGetDistanceAndAzimuth(double dstMerX, double dstMerY, double srcLat,
                                                                      double srcLon, double north);

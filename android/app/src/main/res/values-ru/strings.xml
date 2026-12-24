@@ -1103,4 +1103,6 @@
     <string name="es_location_interval_explanation">Запрашиваемый интервал обновления координат, в том числе при записи трека и навигации. Фактическая частота зависит от приёмника, сигнала и энергосбережения Android.</string>
     <string name="es_gnss_interval_ms">%1$d мс</string>
     <string name="es_gnss_interval_diagnostics">Запрошенный интервал: %1$d мс\nИнтервал между последними принятыми точками: %2$s</string>
+    <string name="es_coverage_diagnostics">Диагностика подсветки областей</string>
+    <string name="es_coverage_diagnostics_details">Установлено регионов: %1$d\nЗапрошено тайлов: %2$d\nСовпадений регионов: %3$d\nИсходных треугольников: %4$d\nТреугольников после обрезки: %5$d\nГеометрия в очереди: %6$d\nЗагружено буферов: %7$d\nГрупп при последней отрисовке: %8$d\nПоследний масштаб: %9$d</string>
 </resources>

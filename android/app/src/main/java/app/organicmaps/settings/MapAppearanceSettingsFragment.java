@@ -36,6 +36,7 @@ public class MapAppearanceSettingsFragment extends BaseXmlSettingsFragment imple
     super.onViewCreated(view, savedInstanceState);
 
     initDownloadedAreas();
+    initDownloadedCoverageDiagnostics();
     init3dModePrefsCallbacks();
     initLargeFontSizePrefsCallbacks();
     initTransliterationPrefsCallbacks();
@@ -92,6 +93,29 @@ public class MapAppearanceSettingsFragment extends BaseXmlSettingsFragment imple
     pref.setOnPreferenceChangeListener((preference, value) -> {
       Config.setDownloadedAreasEnabled((Boolean) value);
       app.organicmaps.sdk.Framework.nativeSetDownloadedAreasEnabled((Boolean) value);
+      return true;
+    });
+  }
+
+  private void initDownloadedCoverageDiagnostics()
+  {
+    Preference pref = getPreference("exploresense_coverage_diagnostics");
+    pref.setOnPreferenceClickListener(preference -> {
+      long[] data = Framework.nativeGetDownloadedCoverageDiagnostics();
+      if (data == null || data.length != 9)
+        return true;
+      String diagnostic = getString(R.string.es_coverage_diagnostics_details,
+          data[0], data[1], data[2], data[3], data[4], data[5], data[6], data[7], data[8]);
+      new app.organicmaps.util.PaletteAlertDialogBuilder(requireContext())
+          .setTitle(R.string.es_coverage_diagnostics)
+          .setMessage(diagnostic)
+          .setNeutralButton(R.string.es_gnss_copy, (dialog, which) -> {
+            android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
+                requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            if (clipboard != null)
+              clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Coverage diagnostics", diagnostic));
+          })
+          .setPositiveButton(android.R.string.ok, null).show();
       return true;
     });
   }

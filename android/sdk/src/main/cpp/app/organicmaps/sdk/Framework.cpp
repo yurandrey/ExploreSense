@@ -1,4 +1,5 @@
 #include "app/organicmaps/sdk/Framework.hpp"
+#include "drape_frontend/downloaded_coverage_diagnostics.hpp"
 
 #include "app/organicmaps/sdk/UserMarkHelper.hpp"
 #include "app/organicmaps/sdk/core/jni_helper.hpp"
@@ -1249,6 +1250,21 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetLatLo
   jdoubleArray result = env->NewDoubleArray(2);
   if (result != nullptr)
     env->SetDoubleArrayRegion(result, 0, 2, latlon);
+  return result;
+}
+
+JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetDownloadedCoverageDiagnostics(
+    JNIEnv * env, jclass)
+{
+  auto const & stats = df::g_downloadedCoverageDiagnostics;
+  jlong const values[] = {static_cast<jlong>(stats.m_installedRegions.load()),
+    static_cast<jlong>(stats.m_tileRequests.load()), static_cast<jlong>(stats.m_matchingRegions.load()),
+    static_cast<jlong>(stats.m_sourceTriangles.load()), static_cast<jlong>(stats.m_clippedTriangles.load()),
+    static_cast<jlong>(stats.m_shapesQueued.load()), static_cast<jlong>(stats.m_bucketsUploaded.load()),
+    static_cast<jlong>(stats.m_visibleGroups.load()), static_cast<jlong>(stats.m_zoom.load())};
+  jlongArray result = env->NewLongArray(9);
+  if (result != nullptr)
+    env->SetLongArrayRegion(result, 0, 9, values);
   return result;
 }
 

@@ -1190,4 +1190,6 @@
     <string name="es_location_interval_explanation">Desired request interval for Android location services, including track recording and navigation. Actual updates depend on the receiver, signal and Android power management.</string>
     <string name="es_gnss_interval_ms">%1$d ms</string>
     <string name="es_gnss_interval_diagnostics">Requested interval: %1$d ms\nLast accepted fix interval: %2$s</string>
+    <string name="es_coverage_diagnostics">Downloaded coverage diagnostics</string>
+    <string name="es_coverage_diagnostics_details">Installed regions: %1$d\nTile requests: %2$d\nMatching regions: %3$d\nSource triangles: %4$d\nClipped triangles: %5$d\nQueued shapes: %6$d\nUploaded buckets: %7$d\nLast rendered groups: %8$d\nLast rendered zoom: %9$d</string>
 </resources>

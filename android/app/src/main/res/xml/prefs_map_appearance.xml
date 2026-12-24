@@ -10,6 +10,12 @@
     app:singleLineTitle="false" />
 
 
+  <Preference
+    android:key="exploresense_coverage_diagnostics"
+    android:persistent="false"
+    android:title="@string/es_coverage_diagnostics"
+    app:singleLineTitle="false" />
+
   <SwitchPreferenceCompat
     android:key="@string/pref_3d_buildings"
     android:title="@string/pref_map_3d_buildings_title"
