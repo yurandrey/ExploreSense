@@ -1105,4 +1105,12 @@
     <string name="es_gnss_interval_diagnostics">Запрошенный интервал: %1$d мс\nИнтервал между последними принятыми точками: %2$s</string>
     <string name="es_coverage_diagnostics">Диагностика подсветки областей</string>
     <string name="es_coverage_diagnostics_details">Установлено регионов: %1$d\nЗапрошено тайлов: %2$d\nСовпадений регионов: %3$d\nИсходных треугольников: %4$d\nТреугольников после обрезки: %5$d\nГеометрия в очереди: %6$d\nЗагружено буферов: %7$d\nГрупп при последней отрисовке: %8$d\nПоследний масштаб: %9$d</string>
+    <string name="es_net_monitor">Сетевая активность</string>
+    <string name="es_net_monitor_explanation">Локальные счётчики запросов карт за сеанс. В памяти хранятся только сервер, назначение, количество запросов и объём полученных данных. Передача тела запроса запрещена. Общие счётчики Android включают служебный трафик приложения с момента загрузки устройства, но не сетевую активность системного позиционирования.</string>
+    <string name="es_net_uid_bytes">Счётчики Android с момента загрузки: принято %1$s, передано %2$s</string>
+    <string name="es_net_maps">Файлы карт</string>
+    <string name="es_net_metadata">Метаданные карт</string>
+    <string name="es_net_other">Заблокировано / прочее</string>
+    <string name="es_net_monitor_row">%1$s — %2$s\nЗапросов: %3$d; заблокировано: %4$d\nПолучено данных: %5$s; последний HTTP-статус: %6$s</string>
+    <string name="es_net_reset">Сбросить счётчики сеанса</string>
 </resources>

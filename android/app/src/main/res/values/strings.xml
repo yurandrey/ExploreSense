@@ -1192,4 +1192,12 @@
     <string name="es_gnss_interval_diagnostics">Requested interval: %1$d ms\nLast accepted fix interval: %2$s</string>
     <string name="es_coverage_diagnostics">Downloaded coverage diagnostics</string>
     <string name="es_coverage_diagnostics_details">Installed regions: %1$d\nTile requests: %2$d\nMatching regions: %3$d\nSource triangles: %4$d\nClipped triangles: %5$d\nQueued shapes: %6$d\nUploaded buckets: %7$d\nLast rendered groups: %8$d\nLast rendered zoom: %9$d</string>
+    <string name="es_net_monitor">Network activity</string>
+    <string name="es_net_monitor_explanation">Local session counters for map requests. Only host, purpose, counts and response payload size are retained in memory. Request bodies are forbidden. Android UID totals include protocol overhead and other traffic attributed to this app since device boot, but not system positioning traffic.</string>
+    <string name="es_net_uid_bytes">Android UID totals (since boot): received %1$s, sent %2$s</string>
+    <string name="es_net_maps">Map files</string>
+    <string name="es_net_metadata">Map metadata</string>
+    <string name="es_net_other">Blocked / other</string>
+    <string name="es_net_monitor_row">%1$s — %2$s\nRequests: %3$d; blocked: %4$d\nReceived payload: %5$s; last HTTP status: %6$s</string>
+    <string name="es_net_reset">Reset session counters</string>
 </resources>

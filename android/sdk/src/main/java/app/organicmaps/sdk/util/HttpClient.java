@@ -73,6 +73,8 @@ public final class HttpClient
     ExploreNetworkPolicy.Purpose purpose = ExploreNetworkPolicy.classifyHttp(
         mapMetadata && ExploreNetworkPolicy.isMapMetadata(requestUrl), p.httpMethod,
         !TextUtils.isEmpty(p.inputFilePath) || p.data != null, credentials);
+    NetworkActivityMonitor.Record networkRecord = NetworkActivityMonitor.attempt(requestUrl,
+        NetworkActivityMonitor.Kind.MAP_METADATA, ExploreNetworkPolicy.allows(purpose));
     ExploreNetworkPolicy.requireAllowed(purpose);
     HttpURLConnection connection = null;
 
@@ -124,6 +126,7 @@ public final class HttpClient
       // GET data from the server or receive response body
       ExploreNetworkPolicy.requireAllowed(purpose);
       p.httpResponseCode = connection.getResponseCode();
+      networkRecord.response(p.httpResponseCode);
       Logger.d(TAG, "Received HTTP " + p.httpResponseCode + " from server, content encoding = "
                         + connection.getContentEncoding() + ", for request = " + Utils.makeUrlSafe(p.url));
 
@@ -164,6 +167,7 @@ public final class HttpClient
           while ((bytesRead = istream.read(buffer, 0, STREAM_BUFFER_SIZE)) > 0)
           {
             ExploreNetworkPolicy.requireAllowed(purpose);
+            networkRecord.received(bytesRead);
             ostream.write(buffer, 0, bytesRead);
           }
           if (ostream instanceof ByteArrayOutputStream)

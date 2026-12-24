@@ -161,6 +161,7 @@ jobs:
               --tests 'app.organicmaps.maplayer.QrPointPayloadTest' \
               :sdk:testBetaUnitTest --tests 'app.organicmaps.sdk.widget.placepage.ExploreCoordinatesTest' \
               --tests 'app.organicmaps.sdk.util.ExploreNetworkPolicyTest' \
+              --tests 'app.organicmaps.sdk.util.NetworkActivityMonitorTest' \
               --tests 'app.organicmaps.sdk.util.ExploreThemeTest' \
               --tests 'app.organicmaps.sdk.location.LocationUpdateIntervalTest'
           else

@@ -4,6 +4,7 @@ import android.os.AsyncTask;
 import androidx.annotation.Keep;
 import app.organicmaps.sdk.util.Constants;
 import app.organicmaps.sdk.util.ExploreNetworkPolicy;
+import app.organicmaps.sdk.util.NetworkActivityMonitor;
 import app.organicmaps.sdk.util.StringUtils;
 import app.organicmaps.sdk.util.Utils;
 import app.organicmaps.sdk.util.log.Logger;
@@ -32,6 +33,7 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
   private final long mExpectedFileSize;
   private byte[] mPostBody;
   private ExploreNetworkPolicy.Purpose mPurpose;
+  private NetworkActivityMonitor.Record mNetworkRecord;
 
   private static final int IO_EXCEPTION = -1;
   private static final int WRITE_EXCEPTION = -2;
@@ -125,6 +127,8 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
     {
       URL url = new URL(mUrl);
       mPurpose = ExploreNetworkPolicy.classifyChunk(url, mPostBody != null);
+      if (!ExploreNetworkPolicy.allows(mPurpose))
+        NetworkActivityMonitor.attempt(url, NetworkActivityMonitor.Kind.MAP_FILE, false);
       ExploreNetworkPolicy.requireAllowed(mPurpose);
       int err;
       int redirects = 0;
@@ -132,6 +136,7 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
       {
         if (isCancelled())
           return CANCELLED;
+        mNetworkRecord = NetworkActivityMonitor.attempt(url, NetworkActivityMonitor.Kind.MAP_FILE, true);
         urlConnection = (HttpURLConnection) url.openConnection();
         ExploreNetworkPolicy.register(urlConnection, mPurpose);
         Android7RootCertificateWorkaround.applyFixIfNeeded(urlConnection);
@@ -150,6 +155,7 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
             urlConnection.setRequestProperty("Range", StringUtils.formatUsingUsLocale("bytes=%d-", mBeg));
         }
         err = urlConnection.getResponseCode();
+        mNetworkRecord.response(err);
         if (err != 301 && err != 302 && err != 303 && err != 307 && err != 308)
           break;
 
@@ -158,7 +164,10 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
           return IO_EXCEPTION;
         URL target = new URL(url, location);
         if (!ExploreNetworkPolicy.allowsMapRedirect(url, target))
+        {
+          NetworkActivityMonitor.attempt(target, NetworkActivityMonitor.Kind.MAP_FILE, false);
           return IO_EXCEPTION;
+        }
         ExploreNetworkPolicy.unregister(urlConnection);
         urlConnection.disconnect();
         urlConnection = null;
@@ -251,6 +260,8 @@ class ChunkTask extends AsyncTask<Void, byte[], Integer>
     int readBytes;
     while ((readBytes = stream.read(tempBuf)) > 0)
     {
+      if (mNetworkRecord != null)
+        mNetworkRecord.received(readBytes);
       if (!ExploreNetworkPolicy.allows(mPurpose))
         return IO_EXCEPTION;
       if (isCancelled())

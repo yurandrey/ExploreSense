@@ -24,4 +24,10 @@
     app:icon="@drawable/ic_wifi_find"
     app:singleLineTitle="false" />
 
+  <Preference
+    android:key="exploresense_network_activity"
+    android:persistent="false"
+    android:title="@string/es_net_monitor"
+    app:singleLineTitle="false" />
+
 </androidx.preference.PreferenceScreen>
