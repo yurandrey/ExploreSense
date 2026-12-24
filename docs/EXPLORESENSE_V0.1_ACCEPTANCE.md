@@ -63,3 +63,7 @@ The build passed Android Lint and targeted JVM tests. User confirms data panel, 
 ## Configurable location cadence
 
 Added Settings > Privacy > Location update interval, choices 500, 1000, 2000, 5000 and 10000 ms (default 1000 ms). Applies to location requests in navigation and track recording, persists across launches, and re-registers an active provider only; route simulation and manually disabled location are left alone. Requested frequency is a hint, not a guarantee of GNSS hardware throughput. Diagnostics show the requested period and actual time between the last two accepted fixes using the monotonic timestamps. The UI refreshes independently. Provider selection timeout scales with the requested interval, and the 30 s loss-of-data threshold remains. Google Fused async registration is fenced by per-session callbacks and full-mode checks. JVM tests cover supported values, fallback and longer provider timeouts. Test on a phone at 0.5, 1 and 10 seconds, without resetting any previously successful unrelated tests.
+
+## CI retry after dependency outage
+
+Run 51462092547 failed before compilation in both jobs because Codeberg returned HTTP 504 for comaps/jndcrash or its nested ndcrash repository. Retain the same pinned dependency revisions. Both checkout steps now retry up to four times with bounded parallelism (8 jobs) and exponential backoff; request a fresh ARM64 checkpoint via the build marker. No application source changes in this retry. Compilation and test results are still pending.

@@ -1,3 +1,4 @@
-Explicit V0.1 ARM64 test checkpoint requested by user.
-Source: 172267945596c620e114daacac87448f4eb72a26
+Explicit retry of V0.1 ARM64 checkpoint after upstream HTTP 504.
+Previous run: 51462092547
+Source: ceff522a5552c7ca52de2d3a2d752629cfa6d361
 Target: WebBeta arm64
