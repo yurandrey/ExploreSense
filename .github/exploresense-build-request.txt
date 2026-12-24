@@ -1,4 +1,4 @@
-Explicit V0.1 ARM64 checkpoint requested by user.
-Source: 3933c94bc45bbed69b842f7317b92d61533c135b
+V0.1 ARM64 startup regression checkpoint.
+Source: 19dac5d611862823a250cd04084aec656b446003
 Target: WebBeta arm64
-Includes privacy cleanup, positioning, coverage, external SPP diagnostics and local data archive.
+Fix native storage thread violation in downloaded map coverage after async startup.
