@@ -12,8 +12,6 @@ import app.organicmaps.sdk.editor.data.Language;
 import app.organicmaps.sdk.editor.data.LocalizedName;
 import app.organicmaps.sdk.editor.data.LocalizedStreet;
 import app.organicmaps.sdk.editor.data.NamesDataSource;
-import app.organicmaps.sdk.util.Config;
-import app.organicmaps.sdk.util.log.Logger;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
@@ -22,7 +20,6 @@ import java.lang.annotation.RetentionPolicy;
  */
 public final class Editor
 {
-  private static final String TAG = Editor.class.getSimpleName();
   // Should correspond to core osm::FeatureStatus.
   @Retention(RetentionPolicy.SOURCE)
   @IntDef({UNTOUCHED, DELETED, OBSOLETE, MODIFIED, CREATED})
@@ -45,19 +42,12 @@ public final class Editor
   private static native void nativeInit();
 
   @WorkerThread
-  public static void uploadChanges()
-  {
-    if (nativeHasSomethingToUpload() && OsmOAuth.isAuthorized())
-    {
-      Logger.i(TAG, "Uploading OSM changes...");
-      nativeUploadChanges(OsmOAuth.getAuthToken(), Config.getVersionName(), Config.getApplicationId());
-    }
-  }
+  public static void uploadChanges() {}
 
-  public static native boolean nativeShouldShowEditPlace();
-  public static native boolean nativeShouldShowAddPlace();
-  public static native boolean nativeShouldEnableEditPlace();
-  public static native boolean nativeShouldEnableAddPlace();
+  public static boolean nativeShouldShowEditPlace() { return false; }
+  public static boolean nativeShouldShowAddPlace() { return false; }
+  public static boolean nativeShouldEnableEditPlace() { return false; }
+  public static boolean nativeShouldEnableAddPlace() { return false; }
   @NonNull
   public static native int[] nativeGetEditableProperties();
 
@@ -132,8 +122,6 @@ public final class Editor
   public static native boolean nativeIsNameValid(String name);
 
   public static native boolean nativeHasSomethingToUpload();
-  @WorkerThread
-  private static native void nativeUploadChanges(String oauthToken, String appVersion, String appId);
 
   /**
    * @return array [total edits count, uploaded edits count, last upload timestamp in seconds]

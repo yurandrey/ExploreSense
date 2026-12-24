@@ -364,17 +364,6 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_editor_Editor_nativeHasSomet
   return Editor::Instance().HaveMapEditsOrNotesToUpload();
 }
 
-JNIEXPORT void JNICALL Java_app_organicmaps_sdk_editor_Editor_nativeUploadChanges(JNIEnv * env, jclass clazz,
-                                                                                  jstring token, jstring appVersion,
-                                                                                  jstring appId)
-{
-  // TODO: Handle upload status in callback
-  Editor::Instance().UploadChanges(jni::ToNativeString(env, token),
-                                   {{"created_by", "CoMaps " OMIM_OS_NAME " " + jni::ToNativeString(env, appVersion)},
-                                    {"bundle_id", jni::ToNativeString(env, appId)}},
-                                   nullptr);
-}
-
 JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_editor_Editor_nativeGetStats(JNIEnv * env, jclass clazz)
 {
   auto const stats = Editor::Instance().GetStats();

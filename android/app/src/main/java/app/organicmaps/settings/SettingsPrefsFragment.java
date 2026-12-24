@@ -10,9 +10,7 @@ import androidx.preference.Preference;
 
 import app.organicmaps.BuildConfig;
 import app.organicmaps.R;
-import app.organicmaps.editor.ProfileActivity;
 import app.organicmaps.help.HelpActivity;
-import app.organicmaps.sdk.editor.OsmOAuth;
 
 public class SettingsPrefsFragment extends BaseXmlSettingsFragment
 {
@@ -32,7 +30,6 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment
   public void onResume()
   {
     super.onResume();
-    updateProfileSettingsPrefsSummary();
     updateAboutSummary();
   }
 
@@ -40,24 +37,11 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment
   public boolean onPreferenceTreeClick(Preference preference)
   {
     final String key = preference.getKey();
-    if (key != null && key.equals(getString(R.string.pref_osm_profile)))
-    {
-      startActivity(new Intent(requireActivity(), ProfileActivity.class));
-    }
-    else if (key != null && key.equals(getString(R.string.pref_about)))
+    if (key != null && key.equals(getString(R.string.pref_about)))
     {
       startActivity(new Intent(requireActivity(), HelpActivity.class));
     }
     return super.onPreferenceTreeClick(preference);
-  }
-
-  private void updateProfileSettingsPrefsSummary()
-  {
-    final Preference pref = getPreference(getString(R.string.pref_osm_profile));
-    if (OsmOAuth.isAuthorized())
-      pref.setSummary(OsmOAuth.getUsername());
-    else
-      pref.setSummary(R.string.not_signed_in);
   }
 
   private void updateAboutSummary()

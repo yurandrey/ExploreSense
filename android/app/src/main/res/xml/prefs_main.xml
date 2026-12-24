@@ -3,13 +3,6 @@
   xmlns:app="http://schemas.android.com/apk/res-auto"
   xmlns:tools="http://schemas.android.com/tools">
 
-  <Preference
-    android:key="@string/pref_osm_profile"
-    android:title="@string/profile"
-    app:icon="@drawable/ic_profile"
-    app:singleLineTitle="false"
-    tools:summary="LongLongUsernameHere" />
-
   <PreferenceScreen
       android:key="pref_screen_nav"
       android:title="@string/prefs_group_route"

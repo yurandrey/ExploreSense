@@ -15,7 +15,7 @@ import androidx.lifecycle.LifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ProcessLifecycleOwner;
 import androidx.preference.PreferenceManager;
-import app.organicmaps.background.OsmUploadWork;
+import androidx.work.WorkManager;
 import app.organicmaps.crashhandler.CrashHandlerUtils;
 import app.organicmaps.downloader.DownloaderNotifier;
 import app.organicmaps.location.LocationProviderFactoryImpl;
@@ -166,6 +166,7 @@ public class MwmApplication extends Application implements Application.ActivityL
     if (mIsCrashHandler)
       throw new IllegalStateException("Can't init OMCore on crash handler");
     return mOrganicMaps.init(() -> {
+      WorkManager.getInstance(this).cancelUniqueWork("UploadOsmChanges");
       ThemeSwitcher.INSTANCE.initialize(this);
       ThemeSwitcher.INSTANCE.restart(false);
       ProcessLifecycleOwner.get().getLifecycle().addObserver(mProcessLifecycleObserver);
@@ -278,8 +279,6 @@ public class MwmApplication extends Application implements Application.ActivityL
 
     if (mIsCrashHandler)
       throw new IllegalStateException("Can't call onBackground on crash handler");
-
-    OsmUploadWork.startActionUploadOsmChanges(this);
 
     if (!mDisplayManager.isDeviceDisplayUsed())
       Logger.i(LOCATION_TAG, "Android Auto is active, keeping location in the background");

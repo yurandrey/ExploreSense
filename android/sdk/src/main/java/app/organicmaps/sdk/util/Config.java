@@ -606,12 +606,12 @@ public final class Config
 
     public static boolean isEnabled()
     {
-      return getBool(Keys.ENABLED, Defaults.ENABLED);
+      return false;
     }
 
     public static void setEnabled(final boolean enabled)
     {
-      setBool(Keys.ENABLED, enabled);
+      // Voice guidance is permanently disabled in ExploreSense.
     }
 
     @NonNull

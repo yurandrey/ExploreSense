@@ -33,12 +33,6 @@
     android:title="@string/pref_map_auto_zoom"
     android:widgetLayout="@layout/preference_switch"
     app:singleLineTitle="false" />
-  <Preference
-    android:key="@string/pref_tts_screen"
-    android:persistent="false"
-    android:title="@string/pref_tts_enable_title"
-    app:icon="@drawable/ic_record_voice_over"
-    app:singleLineTitle="false"/>
   <SwitchPreferenceCompat
     android:defaultValue="true"
     android:key="@string/pref_speedlimit"

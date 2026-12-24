@@ -4,7 +4,6 @@ import static android.Manifest.permission.ACCESS_COARSE_LOCATION;
 import static android.Manifest.permission.ACCESS_FINE_LOCATION;
 import static android.Manifest.permission.POST_NOTIFICATIONS;
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
-import static app.organicmaps.leftbutton.LeftButtonsHolder.BUTTON_ADD_PLACE_CODE;
 import static app.organicmaps.leftbutton.LeftButtonsHolder.BUTTON_RECORD_TRACK_CODE;
 import static app.organicmaps.leftbutton.LeftButtonsHolder.BUTTON_SETTINGS_CODE;
 import static app.organicmaps.sdk.location.LocationState.FOLLOW;
@@ -63,9 +62,7 @@ import app.organicmaps.bookmarks.BookmarkCategoriesActivity;
 import app.organicmaps.downloader.DownloaderActivity;
 import app.organicmaps.downloader.DownloaderFragment;
 import app.organicmaps.downloader.OnmapDownloader;
-import app.organicmaps.editor.EditorActivity;
 import app.organicmaps.editor.EditorHostFragment;
-import app.organicmaps.editor.FeatureCategoryActivity;
 import app.organicmaps.help.HelpActivity;
 import app.organicmaps.intent.Factory;
 import app.organicmaps.intent.IntentProcessor;
@@ -105,7 +102,6 @@ import app.organicmaps.sdk.display.DisplayManager;
 import app.organicmaps.sdk.display.DisplayType;
 import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.downloader.UpdateInfo;
-import app.organicmaps.sdk.editor.Editor;
 import app.organicmaps.sdk.location.LocationHelper;
 import app.organicmaps.sdk.location.LocationListener;
 import app.organicmaps.sdk.location.LocationState;
@@ -119,7 +115,6 @@ import app.organicmaps.sdk.routing.RoutingOptions;
 import app.organicmaps.sdk.search.SearchEngine;
 import app.organicmaps.sdk.settings.RoadType;
 import app.organicmaps.sdk.settings.UnitLocale;
-import app.organicmaps.sdk.sound.TtsPlayer;
 import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.util.ExploreNetworkPolicy;
 import app.organicmaps.sdk.util.LocationUtils;
@@ -456,12 +451,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   public void showEditor()
   {
-    // TODO(yunikkk) think about refactoring. It probably should be called in editor.
-    Editor.nativeStartEdit();
-    if (mIsTabletLayout)
-      replaceFragment(EditorHostFragment.class, null, null);
-    else
-      EditorActivity.start(this);
+    // OSM editing is not supported. Local bookmark editing is separate.
   }
 
   private void shareMyLocation()
@@ -732,17 +722,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
         finish();
         break;
       case Editor:
-        if (Framework.nativeIsDownloadedMapAtScreenCenter())
-          startActivity(new Intent(MwmActivity.this, FeatureCategoryActivity.class));
-        else
-        {
-          dismissAlertDialog();
-          mAlertDialog = new PaletteAlertDialogBuilder(this)
-                             .setTitle(R.string.message_invalid_feature_position)
-                             .setPositiveButton(R.string.ok, null)
-                             .setOnDismissListener(dialog -> mAlertDialog = null)
-                             .show();
-        }
+        // Ignore a restored legacy editor selection.
         break;
       case None: throw new IllegalStateException("Unexpected Framework.nativeGetChoosePositionMode()");
       }
@@ -799,7 +779,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   public void showPositionChooserForEditor(boolean isBusiness, boolean applyPosition)
   {
-    showPositionChooser(ChoosePositionMode.Editor, isBusiness, applyPosition);
+    // OSM editing is not supported.
   }
 
   private void showPositionChooser(ChoosePositionMode mode, boolean isBusiness, boolean applyPosition)
@@ -835,31 +815,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private void prepareNavigationButtons()
   {
     buttonsHolder = LeftButtonsHolder.getInstance(this);
-    buttonsHolder.registerButton(new LeftButton() {
-      @Override
-      public String getCode()
-      {
-        return BUTTON_ADD_PLACE_CODE;
-      }
-
-      @Override
-      public String getPrefsName()
-      {
-        return getString(R.string.placepage_add_place_button);
-      }
-
-      @Override
-      public void drawIcon(FloatingActionButton imageView)
-      {
-        imageView.setImageResource(R.drawable.ic_plus);
-      }
-
-      @Override
-      public void onClick(FloatingActionButton left)
-      {
-        onAddPlace();
-      }
-    });
     buttonsHolder.registerButton(new LeftButton() {
       @Override
       public String getCode()
@@ -1929,26 +1884,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
     return false;
   }
 
-  private void deliverTtsMessage()
-  {
-    if (Config.isTtsMessageDelivered())
-      return;
-
-    String languageDisplayName = TtsPlayer.INSTANCE.getLanguageDisplayName();
-
-    if (languageDisplayName != null)
-    {
-      String navigationStartMessage = getResources().getString(R.string.navigation_start_tts_message);
-      navigationStartMessage += languageDisplayName;
-      Toast.makeText(this, navigationStartMessage, Toast.LENGTH_LONG).show();
-    }
-    else
-      Toast.makeText(this, getResources().getString(R.string.navigation_start_tts_disabled_message), Toast.LENGTH_LONG)
-          .show();
-
-    Config.setTtsMessageDelivered();
-  }
-
   private boolean showStartPointNotice()
   {
     final RoutingController controller = RoutingController.get();
@@ -2335,8 +2270,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
     if (!showRoutingDisclaimer())
       return;
-
-    deliverTtsMessage();
 
     closeFloatingPanels();
     setFullscreen(false);
@@ -2825,10 +2758,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
     {
       final String activeLeftButton = buttonsHolder.getActiveButtonCode();
       ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
-
-      if (!BUTTON_ADD_PLACE_CODE.equals(activeLeftButton))
-        items.add(new MenuBottomSheetItem(R.string.placepage_add_place_button, R.drawable.ic_plus,
-                                          this::onAddPlaceOptionSelected));
 
       items.add(new MenuBottomSheetItem(R.string.download_maps, R.drawable.ic_download, getDownloadMapsCounter(),
                                         this::onDownloadMapsOptionSelected));
