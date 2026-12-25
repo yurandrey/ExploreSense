@@ -4,6 +4,11 @@ Last updated: 2026-12-25.
 
 ## Current checkpoint — V0.3 integration, 2026-12-25
 
+## V0.3 first consolidated CI result and corrective build
+
+Run [51843570629](https://github.com/yurandrey/ExploreSense/actions/runs/51843570629), exact tested commit `1e5dab95a9219d175d072964731e0e915fd9f26b`, completed overall failure. Android WebBeta ARM64 assemble and configured app/SDK Java tests passed (`BUILD SUCCESSFUL in 12m 56s`), UI resource regression passed. APK artifact `17871897543` (android-WebBeta, 94,064,206 bytes, not expired); unit-test XML artifact `17870459794`. Android Lint failed on one MissingPermission at MwmActivity.java:2562 (533 app warnings, SDK 21 warnings and one baseline-filtered error). Native routing test build failed on TEST_ALMOST_EQUAL_ABS(double, int, double) in mixed_journey_test.cpp:52; actual native tests skipped. Corrected permission checks and SecurityException handling at mixed completion in both Activity and service, leaving ordinary behavior untouched; corrected expected azimuth literal to double 90.0. No lint suppression or baseline change. Build request marker changed for one consolidated retry; new run/results must be checked separately. No phone validation or V0.3 acceptance yet.
+
+
 ## V0.3 consolidated CI run — started
 
 GitHub Actions Android Check run [51843570629](https://github.com/yurandrey/ExploreSense/actions/runs/51843570629), exact tested commit `1e5dab95a9219d175d072964731e0e915fd9f26b`, source parent `0d0fa4ef891f244bd6d93916cce2aff5f52ed423`. Observed in_progress: Android Lint job 160279729499, Native routing regression (Linux) job 160279729727, Build Android apps (WebBeta, arm64) job 160279729912. No terminal results or APK verified yet. Next action: inspect run/jobs/logs, fix actual failures and retry only as needed for this authorized checkpoint; do not begin V0.4 or mark V0.3 accepted until build and device validation. The documentation-only recording commit does not trigger a new build.

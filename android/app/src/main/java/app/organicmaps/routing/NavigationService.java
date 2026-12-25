@@ -280,7 +280,18 @@ public class NavigationService extends Service implements LocationListener
     {
       if (routingController.consumeMixedRoadStop())
       {
-        MwmApplication.from(this).getLocationHelper().restartWithNewMode();
+        if (ContextCompat.checkSelfPermission(this, ACCESS_COARSE_LOCATION) == PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(this, ACCESS_FINE_LOCATION) == PERMISSION_GRANTED)
+        {
+          try
+          {
+            MwmApplication.from(this).getLocationHelper().restartWithNewMode();
+          }
+          catch (SecurityException e)
+          {
+            Logger.w(TAG, "Location permission revoked during mixed leg transition");
+          }
+        }
         stopSelf();
         return;
       }

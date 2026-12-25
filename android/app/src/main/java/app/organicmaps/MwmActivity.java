@@ -2559,7 +2559,19 @@ public class MwmActivity extends BaseMwmFragmentActivity
     final RoutingController routing = RoutingController.get();
     if (routing.isMixedJourney() && routing.consumeMixedRoadStop())
     {
-      MwmApplication.from(this).getLocationHelper().restartWithNewMode();
+      if (ContextCompat.checkSelfPermission(this, ACCESS_COARSE_LOCATION) == PERMISSION_GRANTED ||
+          ContextCompat.checkSelfPermission(this, ACCESS_FINE_LOCATION) == PERMISSION_GRANTED)
+      {
+        try
+        {
+          MwmApplication.from(this).getLocationHelper().restartWithNewMode();
+        }
+        catch (SecurityException e)
+        {
+          // Permission can be revoked between checking and restarting the provider.
+          Logger.w(LOCATION_TAG, "Location permission revoked during mixed leg transition");
+        }
+      }
       return;
     }
     if (!routing.isNavigating())

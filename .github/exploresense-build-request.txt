@@ -1,4 +1,4 @@
-Explicit V0.3 consolidated ARM64 checkpoint requested by user.
-Source parent: 0d0fa4ef891f244bd6d93916cce2aff5f52ed423
+V0.3 checkpoint retry after run 51843570629.
+Source parent: 229080517b275f7a1afd17fa22a4254d385168ce
 Target: WebBeta arm64
-Run UI source regression, Android lint, configured existing and new routing unit tests, and separate Linux native routing regression. No desktop app or release signing.
+Fix actual MissingPermission in mixed leg completion (Activity and service) and mismatched double/int in native journey test. Repeat full configured CI, no additional features.

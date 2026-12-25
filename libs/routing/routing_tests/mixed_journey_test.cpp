@@ -49,7 +49,7 @@ UNIT_TEST(MixedJourney_RerouteCreatesConnectorAndDirectArrivalIsExplicit)
   TEST_EQUAL(walk->m_finish, m2::PointD(1,0), ());
   auto info = journey->GetDirectInfo(walk->m_token, walk->m_start, 5);
   TEST(info && info->m_trueBearingDeg && !info->m_nearTarget, ());
-  TEST_ALMOST_EQUAL_ABS(*info->m_trueBearingDeg, 90, 0.001, ());
+  TEST_ALMOST_EQUAL_ABS(*info->m_trueBearingDeg, 90.0, 0.001, ());
   TEST(!journey->ConfirmDirectArrival(walk->m_token, walk->m_start, 5), ());
   TEST(!journey->ConfirmDirectArrival(walk->m_token, walk->m_finish, 31), ());
   TEST(!journey->ConfirmDirectArrival(car->m_token, walk->m_finish, 1), ());
