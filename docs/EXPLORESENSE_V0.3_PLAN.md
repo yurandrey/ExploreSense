@@ -2,6 +2,11 @@
 
 ## Current checkpoint — V0.3 integration, 2026-12-25
 
+## V0.3 consolidated CI — passed, device acceptance pending
+
+Run [51846849576](https://github.com/yurandrey/ExploreSense/actions/runs/51846849576), attempt 2, completed SUCCESS on exact source `a921cc6d36b3b7dc42907555f8f3588d26b13258`. Android WebBeta ARM64 job 160297463114 completed SUCCESS (`BUILD SUCCESSFUL in 15m 50s`), configured app and SDK Java tests and UI source regression passed; APK ZIP [android-WebBeta](https://github.com/yurandrey/ExploreSense/actions/runs/51846849576/artifacts/17874013112) artifact 17874013112, 94,062,474 bytes, nonexpired when checked. Successful unit-test XML artifact 17873697980 (not previous failed attempt artifact 17872811807). Lint and native routing regression carried forward SUCCESS from first attempt, 27/27 native tests, artifact 17872792246. No source modifications or test suppression on retry. Actual Pixel 9a upgrade, field navigation, sensor and recovery acceptance remain pending; do not mark V0.3 accepted or start V0.4. Use this APK for device acceptance matrix. Documentation-only update, no new build.
+
+
 ## V0.3 second CI result and selective retry
 
 Run [51846849576](https://github.com/yurandrey/ExploreSense/actions/runs/51846849576), exact tested source `a921cc6d36b3b7dc42907555f8f3588d26b13258`: Android Lint SUCCESS; native Linux routing regression SUCCESS (27/27 tests actually executed, all passed, artifact 17872792246). Android WebBeta ARM64 job failed at `:app:testWebBetaUnitTest`, MixedRouteLibraryTest classMethod (MavenArtifactFetcher AssertionError caused by ExecutionException/HttpURLConnection IOException while fetching Robolectric dependency; 17 tests completed, one failed). Not a demonstrated source compile or assertion failure; no APK artifact for this attempt. Unit-test artifact 17872811807. Requested rerun of failed jobs only via GitHub API, success acknowledged, run observed queued. Preserve successful native/Lint results, retry same source without modifying or suppressing tests. If Maven failure recurs, inspect exact dependency URL/status and improve CI dependency availability. Do not mark accepted until APK and actual device validation. Docs-only commit does not trigger a new build.
