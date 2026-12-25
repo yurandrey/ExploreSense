@@ -318,3 +318,7 @@ Quick access explicitly means the three-line bottom menu. Notes and Settings are
 ## Nested notes UI and catalog
 
 Notes now use one atomic UTF-8 catalog, nested logical folders (up to 32 levels), create/open/parent/rename, move note, empty-folder-only deletion, root and original note text preserved. Legacy UUID text files migrate after verified catalog write. Catalog backup merge validates complete tree before writing, unions folders by path and preserves conflicting local note IDs by deterministic imported copies; repeated import idempotent. Limits: 32768 UTF-16 code units per note, 16 MiB serialized catalog, 10000 entries each for notes and folders. Added three Robolectric tests for hierarchy, migration, merge and malformed archive preservation. UI and tests not executed. Backup integration next; no APK trigger.
+
+## Notes in manual user data archive
+
+UserDataArchive v3 includes notes.json when notes or empty folders exist; older v1/v2 exports and imports unchanged when no notes. Strict version/entry consistency, bounded CRC-checked ZIP member, validated complete notes hierarchy before settings stage. Additive atomic merge preserves local notes and empty folders; conflict copies and repeat-import dedup. Restore UI reports notes, and partial transaction failure accurately (settings/routes may have been staged/merged; native KMZ not started). Maps, live route progress excluded. Periodic backup integration next. No APK trigger.

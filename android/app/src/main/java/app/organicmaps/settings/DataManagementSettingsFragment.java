@@ -244,19 +244,22 @@ public class DataManagementSettingsFragment extends BaseXmlSettingsFragment
                       catch (RuntimeException ignored)
                       {
                         kmz.delete();
-                        finishArchiveTask(restored.routesIncluded ? R.string.es_data_restore_routes_kmz_failed :
+                        finishArchiveTask(restored.notesIncluded ? R.string.es_data_restore_notes_kmz_failed :
+                            restored.routesIncluded ? R.string.es_data_restore_routes_kmz_failed :
                             R.string.es_data_restore_partial);
                         return;
                       }
                     }
-                    finishArchiveTask(restored.routesIncluded ?
+                    finishArchiveTask(restored.notesIncluded ?
+                        (kmz == null ? R.string.es_data_restore_notes_ok : R.string.es_data_restore_notes_queued) :
+                        restored.routesIncluded ?
                         (kmz == null ? R.string.es_data_restore_routes_ok : R.string.es_data_restore_routes_queued) :
                         (kmz == null ? R.string.es_settings_restore_pending : R.string.es_data_restore_queued));
                   });
                 }
                 catch (UserDataArchive.PartialRestoreException ignored)
                 {
-                  finishArchiveTask(R.string.es_data_restore_routes_failed);
+                  finishArchiveTask(R.string.es_data_restore_merge_failed);
                 }
                 catch (Exception ignored) { finishArchiveTask(R.string.es_settings_archive_failed); }
               });

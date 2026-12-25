@@ -1248,10 +1248,10 @@
     <string name="es_settings_archive_failed">Could not read, validate or write the settings file.</string>
     <string name="es_data_archive">User data archive</string>
     <string name="es_data_export">Export data</string>
-    <string name="es_data_export_summary">Supported settings, saved bookmarks, tracks and mixed routes in a local ZIP. Maps and empty collections are not included.</string>
+    <string name="es_data_export_summary">Supported settings, saved bookmarks, tracks, mixed routes and notes with folders in a local ZIP. Maps and empty bookmark collections are not included.</string>
     <string name="es_data_import">Import data</string>
     <string name="es_data_archive_busy">Another bookmark operation is in progress. Try again after it completes.</string>
-    <string name="es_data_restore_confirm">Import this backup? Supported settings will be staged for next full launch. Bookmarks and tracks are added to existing collections; repeat imports may create duplicates. Saved mixed routes are merged without overwriting existing ones.</string>
+    <string name="es_data_restore_confirm">Import this backup? Supported settings will be staged for next full launch. Bookmarks and tracks are added to existing collections; repeat imports may create duplicates. Saved mixed routes and notes are merged without overwriting existing ones.</string>
     <string name="es_data_restore_queued">Archive verified. Bookmark import submitted; settings will apply on the next full launch. Check imported collections afterward.</string>
     <string name="es_data_restore_partial">Settings staged, but bookmark import could not start.</string>
     <string name="es_data_export_ok">User data archive saved.</string>
@@ -1643,7 +1643,7 @@
     <string name="es_notes_untitled">Empty note</string>
     <string name="es_notes_error">Could not read or save notes. Unsaved text may not be retained.</string>
     <string name="es_notes_copied">Text copied</string>
-    <string name="es_notes_help">Notes are kept locally on this device. Changes are saved when you leave the editor. Notes are not included in the current backup archive.</string>
+    <string name="es_notes_help">Notes are kept locally on this device. Changes are saved when you leave the editor. Notes and folders are included in user data backups.</string>
     <string name="es_speedometer_return_map">Return to map to enable location</string>
     <string name="es_notes_root">All notes / root</string>
     <string name="es_notes_folder_path">Folder: %1$s</string>
@@ -1657,4 +1657,8 @@
     <string name="es_notes_delete_folder_confirm">Delete this empty folder?</string>
     <string name="es_notes_folder_not_empty">Move or delete its contents before deleting the folder.</string>
     <string name="es_notes_move">Move note to folder</string>
+    <string name="es_data_restore_notes_ok">Notes and folders imported; saved routes, if included, merged. Settings will apply on the next full launch.</string>
+    <string name="es_data_restore_notes_queued">Notes and folders imported; saved routes, if included, merged. Bookmark and track import submitted; settings will apply on the next full launch.</string>
+    <string name="es_data_restore_notes_kmz_failed">Settings staged and notes imported, but bookmark and track import could not start. Saved routes, if included, were merged.</string>
+    <string name="es_data_restore_merge_failed">Restore incomplete. Settings were staged and some data may have been merged, but routes or notes could not be fully imported. Bookmark and track import was not started.</string>
 </resources>
