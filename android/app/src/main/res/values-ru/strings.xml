@@ -1432,7 +1432,7 @@
     <string name="es_geo_invalid">Недопустимые координаты, азимут или расстояние.</string>
     <string name="es_route_analysis">Анализ</string>
     <string name="es_route_analysis_missing">Задайте хотя бы две точки маршрута.</string>
-    <string name="es_route_analysis_leg">%1$d → %2$d: %3$.1f м · %4$s</string>
+    <string name="es_route_analysis_leg">%1$d → %2$d: %3$.1f м · азимут %4$s</string>
     <string name="es_route_analysis_direct_total">Сумма прямых расстояний: %1$.1f м</string>
     <string name="es_route_analysis_geometry">Длина геометрии построенного маршрута: %1$.1f м</string>
     <string name="es_route_analysis_ratio">Отношение длины маршрута к прямой: %1$.3f</string>

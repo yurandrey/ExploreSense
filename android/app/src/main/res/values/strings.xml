@@ -1519,7 +1519,7 @@
     <string name="es_geo_invalid">Invalid coordinates, bearing or distance.</string>
     <string name="es_route_analysis">Analysis</string>
     <string name="es_route_analysis_missing">Set at least two route points.</string>
-    <string name="es_route_analysis_leg">%1$d → %2$d: %3$.1f m · %4$s</string>
+    <string name="es_route_analysis_leg">%1$d → %2$d: %3$.1f m · azimuth %4$s</string>
     <string name="es_route_analysis_direct_total">Sum of direct distances: %1$.1f m</string>
     <string name="es_route_analysis_geometry">Built route geometry length: %1$.1f m</string>
     <string name="es_route_analysis_ratio">Geometry/direct distance ratio: %1$.3f</string>

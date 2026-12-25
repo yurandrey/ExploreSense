@@ -612,14 +612,12 @@ void RoutingManager::Init(std::shared_ptr<routing::NumMwmIds> ptr)
   SetRouterImpl(GetLastUsedRouter());
 }
 
-void RoutingManager::SetRouterImpl(RouterType type)
+MixedRouterComponents RoutingManager::CreateRouterComponents(RouterType type, bool loadAltitudes) const
 {
   VehicleType const vehicleType = GetVehicleType(type);
-
-  m_loadAltitudes = (vehicleType != VehicleType::Car) && (vehicleType != VehicleType::Decoder);
-
-  std::unique_ptr<IRouter> router;
-  std::unique_ptr<AbsentRegionsFinder> absentFinder;
+  MixedRouterComponents components;
+  auto & router = components.m_router;
+  auto & absentFinder = components.m_finder;
 
   if (type == RouterType::Ruler)
     router = make_unique<RulerRouter>();
@@ -648,14 +646,22 @@ void RoutingManager::SetRouterImpl(RouterType type)
     auto const getMwmRectByName = [this](string const & countryId)
     { return m_callbacks.m_countryInfoGetter().GetLimitRectForLeaf(countryId); };
 
-    router = make_unique<IndexRouter>(vehicleType, m_loadAltitudes, m_callbacks.m_countryParentNameGetterFn,
+    router = make_unique<IndexRouter>(vehicleType, loadAltitudes, m_callbacks.m_countryParentNameGetterFn,
                                       countryFileGetter, getMwmRectByName, m_numMwmIDs, m_numMwmTree, m_routingSession,
                                       dataSource);
     absentFinder = make_unique<AbsentRegionsFinder>(countryFileGetter, localFileChecker, m_numMwmIDs, dataSource);
   }
 
+  return components;
+}
+
+void RoutingManager::SetRouterImpl(RouterType type)
+{
+  VehicleType const vehicleType = GetVehicleType(type);
+  m_loadAltitudes = (vehicleType != VehicleType::Car) && (vehicleType != VehicleType::Decoder);
+  auto components = CreateRouterComponents(type, m_loadAltitudes);
   m_routingSession.SetRoutingSettings(GetRoutingSettings(vehicleType));
-  m_routingSession.SetRouter(std::move(router), std::move(absentFinder));
+  m_routingSession.SetRouter(std::move(components.m_router), std::move(components.m_finder));
   m_currentRouterType = type;
 }
 

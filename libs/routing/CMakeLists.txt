@@ -99,6 +99,8 @@ set(SRC
   maxspeeds.hpp
   maxspeeds_serialization.cpp
   maxspeeds_serialization.hpp
+  mixed_route.cpp
+  mixed_route.hpp
   mwm_hierarchy_handler.cpp
   mwm_hierarchy_handler.hpp
   nearest_edge_finder.cpp

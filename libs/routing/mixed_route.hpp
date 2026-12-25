@@ -1,0 +1,61 @@
+#pragma once
+
+#include "routing/absent_regions_finder.hpp"
+#include "routing/router.hpp"
+#include "routing/route.hpp"
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace routing
+{
+/// Independent router and optional offline missing-region finder.
+struct MixedRouterComponents
+{
+  std::unique_ptr<IRouter> m_router;
+  std::unique_ptr<AbsentRegionsFinder> m_finder;
+};
+
+struct MixedRouteRequest
+{
+  uint64_t m_revision = 0;
+  std::vector<m2::PointD> m_points;
+  std::vector<RouterType> m_modes;
+  // Bounded independently of the active route's native point limit.
+  static size_t constexpr kMaxLegs = 64;
+  bool IsValid() const;
+};
+
+struct MixedLegResult
+{
+  RouterType m_mode = RouterType::Count;
+  RouterResultCode m_code = RouterResultCode::InternalError;
+  std::shared_ptr<Route const> m_route;
+  std::set<std::string> m_missingRegions;
+  std::optional<double> m_distanceM;
+  std::optional<double> m_timeSec;
+  bool m_hasAltitudes = false;
+};
+
+struct MixedRouteResult
+{
+  uint64_t m_revision = 0;
+  bool m_validRequest = false;
+  bool m_cancelled = false;
+  std::vector<MixedLegResult> m_legs;
+  bool IsComplete(size_t expectedLegs) const;
+};
+
+using MixedRouterFactory = std::function<MixedRouterComponents(RouterType)>;
+
+/// Synchronous worker primitive; caller owns cancellation, lifetime and UI dispatch.
+/// Never installs routes into RoutingSession. Each leg retains separate native geometry.
+/// The factory and underlying map data must outlive the call. Do not call on GUI thread.
+MixedRouteResult CalculateMixedRoute(MixedRouteRequest const & request, MixedRouterFactory const & factory,
+                                     RouterDelegate const & delegate);
+}  // namespace routing

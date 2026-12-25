@@ -4,6 +4,7 @@
 #include "map/routing_mark.hpp"
 #include "map/transit/transit_display.hpp"
 
+#include "routing/mixed_route.hpp"
 #include "routing/route.hpp"
 #include "routing/router.hpp"
 #include "routing/router_delegate.hpp"
@@ -357,6 +358,7 @@ public:
   std::vector<double> GetIntermediateStopsProgress() const { return m_routingSession.GetIntermediateStopsProgress(); }
 
 private:
+  routing::MixedRouterComponents CreateRouterComponents(routing::RouterType type, bool loadAltitudes) const;
   void SetRouterImpl(routing::RouterType type);
 
   /// \returns true if the route has warnings.
