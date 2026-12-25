@@ -18,6 +18,8 @@ public final class PhoneTilt implements SensorEventListener
   private Sensor active;
   private int demand;
   private long timestamp;
+  private long lastEvent;
+  private long startedAt;
   private double x, y, z;
 
   PhoneTilt(Context context)
@@ -45,6 +47,8 @@ public final class PhoneTilt implements SensorEventListener
   private void start()
   {
     timestamp = 0;
+    lastEvent = 0;
+    startedAt = SystemClock.elapsedRealtimeNanos();
     if (sensors == null) return;
     if (!register(Sensor.TYPE_GRAVITY)) register(Sensor.TYPE_ACCELEROMETER);
   }
@@ -82,8 +86,9 @@ public final class PhoneTilt implements SensorEventListener
   @Override public void onSensorChanged(SensorEvent event)
   {
     if (active == null || event.sensor != active || event.values.length < 3 ||
-        event.timestamp <= timestamp || event.timestamp <= 0 ||
+        event.timestamp <= lastEvent || event.timestamp < startedAt ||
         event.timestamp > SystemClock.elapsedRealtimeNanos()) return;
+    lastEvent = event.timestamp;
     double a = event.values[0], b = event.values[1], c = event.values[2];
     // Reject implausible gravity magnitudes, including free fall and strong acceleration.
     if (TiltReading.fromGravity(a, b, c, 0) == null)

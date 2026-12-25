@@ -44,3 +44,7 @@ Offline-first Android outdoor navigator; no telemetry, analytics, accounts, remo
 
 - 2026-12-25: GitHub connector read and repository permissions verified (pull/push/admin). Direct terminal clone failed on DNS resolution; this does not establish a connector outage. Use the connected GitHub integration for repository reads and writes; verify branch HEAD and each resulting commit. Never infer write failure from an unrelated network path.
 - At the start of a new development chat, read this file, the active stage plan, and actual `v0.0-baseline` HEAD. Treat the repository as authoritative for code and acceptance; conversational memory is supplementary. Record new requirements even if implementation is blocked, clearly marking them pending. Do not claim changes/builds/tests without observed results.
+
+## V0.3 tilt source checkpoint
+
+- TiltReading local JDK 21 harness passed 17/17 assertions; SHA of the compiled copied source matched the committed blob d5660b04ffd16f081ca97f9853c9756737e852c9. Checked all 10 new EN/RU resource keys (exactly once each) and both preference keys/callbacks. Added a per-subscription monotonic timestamp fence to reject late or out-of-order sensor events. Android lifecycle, rendering, accuracy, Lint and full Gradle tests remain unverified. No build triggered.
