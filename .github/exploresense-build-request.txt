@@ -1,5 +1,5 @@
-Explicit V0.2 ARM64 checkpoint retry requested by user.
-Previous failed run: 51789079429
-Source parent: 0d87823f227c555ffef9ca44db7af61d0d7f53cd
+Explicit V0.2 ARM64 build repair requested by user.
+Previous run: 51791642170
+Source parent: d1753e7e8d7e7362eb4c2a7aa20b164d62376555
 Target: WebBeta arm64
-Remove remaining retired interface scale accessor in MapDataPanel; retain fixed 12sp text and all V0.2 tests and lint.
+Fix API 21–22 permission check for removing diagnostic location listener. Cache dependencies and retry HTTP 429. Keep lint and all tests enabled.

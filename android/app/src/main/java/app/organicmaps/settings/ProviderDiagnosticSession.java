@@ -1,13 +1,17 @@
 package app.organicmaps.settings;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
 import android.os.SystemClock;
+import androidx.core.content.ContextCompat;
 import app.organicmaps.sdk.util.LocationUtils;
 
 /** Explicit foreground request to one real Android provider. Never injects a fix into navigation. */
@@ -52,7 +56,11 @@ final class ProviderDiagnosticSession implements LocationListener
   void stop()
   {
     running = false;
-    if (manager != null)
+    // API 21–22 require a location permission even for removing a listener.
+    // On newer releases always attempt cleanup, including after permission revocation.
+    if (manager != null && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED))
       try { manager.removeUpdates(this); }
       catch (RuntimeException ignored) {}
     latest = null;

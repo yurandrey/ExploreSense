@@ -62,10 +62,18 @@ jobs:
         shell: bash
         run: ./configure.sh
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: ${{ runner.os }}-exploresense-gradle-dependencies-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-exploresense-gradle-dependencies-
+
       - name: Lint
         shell: bash
         working-directory: android
-        run: ./gradlew -Pandroidauto=true lint
+        run: bash ../tools/unix/gradle_retry_429.sh -Pandroidauto=true lint
 
   android-check:
     name: Build Android apps
@@ -123,6 +131,14 @@ jobs:
             sleep "$delay"
           done
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: ${{ runner.os }}-exploresense-gradle-dependencies-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-exploresense-gradle-dependencies-
+
       - name: Configure ccache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
@@ -156,7 +172,7 @@ jobs:
           cmake --version
           ninja --version
           if [[ "${{ matrix.flavor }}" == "WebBeta" ]]; then
-            ./gradlew -P${{ matrix.arch }} :app:assembleWebBeta \
+            bash ../tools/unix/gradle_retry_429.sh -P${{ matrix.arch }} :app:assembleWebBeta \
               :app:testWebBetaUnitTest --tests 'app.organicmaps.maplayer.PointQrTest' \
               --tests 'app.organicmaps.maplayer.QrPointPayloadTest' \
               --tests 'app.organicmaps.backup.UserDataArchiveTest' \
@@ -172,7 +188,7 @@ jobs:
               --tests 'app.organicmaps.sdk.external.ExternalGnssSessionTest' \
               --tests 'app.organicmaps.sdk.measurements.InstrumentMathTest'
           else
-            ./gradlew -P${{ matrix.arch }} assemble${{ matrix.flavor }}
+            bash ../tools/unix/gradle_retry_429.sh -P${{ matrix.arch }} assemble${{ matrix.flavor }}
           fi
 
       - name: Remove temporary release key
