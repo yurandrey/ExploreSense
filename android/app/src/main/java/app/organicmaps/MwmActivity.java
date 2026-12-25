@@ -621,6 +621,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   }
 
   private boolean mQrCenterSelection;
+  private androidx.appcompat.app.AlertDialog mMixedPlanningDialog;
 
   private void refreshCrosshair()
   {
@@ -689,6 +690,18 @@ public class MwmActivity extends BaseMwmFragmentActivity
           closePlacePage();
         })
         .setNegativeButton(android.R.string.cancel, null).show();
+  }
+
+  public void showMixedRoutePlanner()
+  {
+    if (!canEditRoutePoints())
+    {
+      Toast.makeText(this, R.string.es_route_edit_unavailable, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    if (mMixedPlanningDialog != null) mMixedPlanningDialog.dismiss();
+    mMixedPlanningDialog = app.organicmaps.routing.MixedRouteDialog.show(this,
+        Framework.nativeGetRoutePoints(), RoutingController.get().getLastRouterType());
   }
 
   public void showRouteAnalysis()
@@ -1447,6 +1460,11 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   protected void onPause()
   {
+    if (mMixedPlanningDialog != null)
+    {
+      mMixedPlanningDialog.dismiss();
+      mMixedPlanningDialog = null;
+    }
     unlockMapTouches(false);
     mConsumeLockedGesture = false;
     if (mOnmapDownloader != null)

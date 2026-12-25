@@ -150,10 +150,14 @@
     android:id="@+id/es_route_point_actions"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
+    android:orientation="vertical"
     android:background="?attr/cardBackground"
     android:paddingStart="8dp"
     android:paddingEnd="8dp">
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="horizontal">
     <com.google.android.material.button.MaterialButton
       android:id="@+id/es_route_center_point"
       android:layout_width="0dp"
@@ -177,6 +181,13 @@
       android:layout_marginStart="8dp"
       android:textAllCaps="false"
       android:text="@string/es_route_analysis" />
+    </LinearLayout>
+    <com.google.android.material.button.MaterialButton
+      android:id="@+id/es_route_mixed"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textAllCaps="false"
+      android:text="@string/es_mixed_title" />
   </LinearLayout>
   <FrameLayout
     android:id="@+id/routing_options_banner"

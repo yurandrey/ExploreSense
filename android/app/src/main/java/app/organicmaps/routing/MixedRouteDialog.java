@@ -1,0 +1,460 @@
+package app.organicmaps.routing;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.location.Location;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.appcompat.app.AlertDialog;
+import app.organicmaps.MwmApplication;
+import app.organicmaps.R;
+import app.organicmaps.sdk.Framework;
+import app.organicmaps.sdk.Router;
+import app.organicmaps.sdk.routing.MixedRoutePlan;
+import app.organicmaps.sdk.routing.MixedRoutePlan.Mode;
+import app.organicmaps.sdk.routing.ResultCodes;
+import app.organicmaps.sdk.routing.RouteMarkData;
+import app.organicmaps.sdk.routing.RouteMarkType;
+import app.organicmaps.util.PaletteAlertDialogBuilder;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Planning-only mixed route: one explicit mode per leg, no mutation of the ordinary route. */
+public final class MixedRouteDialog
+{
+  private static final int MAX_LEGS = 64;
+  private static final int MAX_PREVIEW_POINTS = 40_000;
+  private static final Mode[] MODES = Mode.values();
+
+  private final Activity activity;
+  private final Handler handler = new Handler(Looper.getMainLooper());
+  private final List<TextView> legResults = new ArrayList<>();
+  private final List<Button> modeButtons = new ArrayList<>();
+  private MixedRoutePlan plan;
+  private AlertDialog dialog;
+  private TextView status, totals, previewNote;
+  private Button build, cancel;
+  private Diagram diagram;
+  private long job;
+  private boolean displayed;
+
+  private MixedRouteDialog(Activity activity, MixedRoutePlan plan)
+  {
+    this.activity = activity;
+    this.plan = plan;
+  }
+
+  public static AlertDialog show(Activity activity, RouteMarkData[] points, Router initialMode)
+  {
+    if (points == null || points.length < 2 || points.length - 1 > MAX_LEGS ||
+        points[0].mPointType != RouteMarkType.Start ||
+        points[points.length - 1].mPointType != RouteMarkType.Finish)
+    {
+      Toast.makeText(activity, R.string.es_mixed_point_limit, Toast.LENGTH_SHORT).show();
+      return null;
+    }
+    List<MixedRoutePlan.Waypoint> waypoints = new ArrayList<>();
+    for (int i = 0; i < points.length; i++)
+    {
+      RouteMarkData point = points[i];
+      if (point.mIsPassed)
+      {
+        Toast.makeText(activity, R.string.es_mixed_unavailable, Toast.LENGTH_SHORT).show();
+        return null;
+      }
+      double lat = point.mLat, lon = point.mLon;
+      if (point.mIsMyPosition)
+      {
+        Location fix = MwmApplication.from(activity).getLocationHelper().getSavedLocation();
+        long now = SystemClock.elapsedRealtimeNanos();
+        if (fix == null || fix.isFromMockProvider() || !fix.hasAccuracy() ||
+            !(fix.getAccuracy() >= 0 && fix.getAccuracy() <= 100) ||
+            fix.getElapsedRealtimeNanos() <= 0 || now < fix.getElapsedRealtimeNanos() ||
+            now - fix.getElapsedRealtimeNanos() > 30_000_000_000L)
+        {
+          Toast.makeText(activity, R.string.es_mixed_location_missing, Toast.LENGTH_LONG).show();
+          return null;
+        }
+        lat = fix.getLatitude();
+        lon = fix.getLongitude();
+      }
+      if (!(lat >= -85.0511287798066 && lat <= 85.0511287798066 && lon >= -180 && lon <= 180))
+      {
+        Toast.makeText(activity, R.string.es_geo_invalid, Toast.LENGTH_SHORT).show();
+        return null;
+      }
+      waypoints.add(new MixedRoutePlan.Waypoint(i + 1, lat, lon));
+    }
+    Mode initial = switch (initialMode)
+    {
+      case Vehicle -> Mode.VEHICLE;
+      case Pedestrian -> Mode.PEDESTRIAN;
+      case Bicycle -> Mode.BICYCLE;
+      case Transit -> Mode.TRANSIT;
+      case Ruler -> Mode.RULER;
+    };
+    return new MixedRouteDialog(activity, MixedRoutePlan.uniform(waypoints, initial)).open();
+  }
+
+  private AlertDialog open()
+  {
+    ScrollView scroll = new ScrollView(activity);
+    LinearLayout body = new LinearLayout(activity);
+    body.setOrientation(LinearLayout.VERTICAL);
+    int pad = dp(activity, 16);
+    body.setPadding(pad, pad, pad, pad);
+    scroll.addView(body);
+    text(body, activity.getString(R.string.es_mixed_help));
+    for (int i = 0; i < plan.legCount(); i++)
+    {
+      final int leg = i;
+      MixedRoutePlan.Waypoint a = plan.points().get(i), b = plan.points().get(i+1);
+      TextView title = text(body, activity.getString(R.string.es_mixed_leg, i+1, i+2));
+      title.setTextSize(17);
+      text(body, String.format(Locale.ROOT, "%.5f, %.5f → %.5f, %.5f", a.lat, a.lon, b.lat, b.lon));
+      Button mode = button(body, activity.getString(label(plan.modes().get(i))));
+      mode.setOnClickListener(v -> chooseMode(leg));
+      modeButtons.add(mode);
+      legResults.add(text(body, "—"));
+    }
+
+    LinearLayout actions = new LinearLayout(activity);
+    actions.setOrientation(LinearLayout.HORIZONTAL);
+    body.addView(actions);
+    build = weightedButton(actions, activity.getString(R.string.es_mixed_build));
+    cancel = weightedButton(actions, activity.getString(R.string.es_mixed_cancel));
+    build.setOnClickListener(v -> start());
+    cancel.setOnClickListener(v -> clearJob(R.string.es_mixed_cancelled));
+    status = text(body, activity.getString(R.string.es_mixed_idle));
+    totals = text(body, "");
+    previewNote = text(body, "");
+    diagram = new Diagram(activity);
+    diagram.setVisibility(View.GONE);
+    body.addView(diagram, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 240)));
+    dialog = new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_mixed_title)
+        .setView(scroll).setPositiveButton(android.R.string.ok, null).create();
+    dialog.setOnDismissListener(d -> {
+      handler.removeCallbacks(poll);
+      if (job != 0) Framework.nativeCancelMixedPlanning(job);
+      job = 0;
+    });
+    updateButtons(false);
+    dialog.show();
+    return dialog;
+  }
+
+  private void chooseMode(int leg)
+  {
+    CharSequence[] labels = new CharSequence[MODES.length];
+    for (int i = 0; i < MODES.length; i++) labels[i] = activity.getText(label(MODES[i]));
+    new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_mixed_mode)
+        .setSingleChoiceItems(labels, plan.modes().get(leg).ordinal(), (d, which) -> {
+          if (plan.modes().get(leg) != MODES[which])
+          {
+            clearJob(R.string.es_mixed_idle);
+            plan = plan.withMode(leg, MODES[which]);
+            modeButtons.get(leg).setText(label(MODES[which]));
+          }
+          d.dismiss();
+        }).setNegativeButton(android.R.string.cancel, null).show();
+  }
+
+  private static int wire(Mode mode)
+  {
+    return switch (mode)
+    {
+      case VEHICLE -> 0;
+      case PEDESTRIAN -> 1;
+      case BICYCLE -> 2;
+      case TRANSIT -> 3;
+      case RULER -> 4;
+    };
+  }
+
+  private static int label(Mode mode)
+  {
+    return switch (mode)
+    {
+      case VEHICLE -> R.string.es_mixed_vehicle;
+      case PEDESTRIAN -> R.string.es_mixed_pedestrian;
+      case BICYCLE -> R.string.es_mixed_bicycle;
+      case TRANSIT -> R.string.es_mixed_transit;
+      case RULER -> R.string.es_mixed_ruler;
+    };
+  }
+
+  private void start()
+  {
+    clearJob(R.string.es_mixed_idle);
+    if (!plan.ready()) return;
+    double[] pairs = new double[plan.points().size()*2];
+    int[] modes = new int[plan.legCount()];
+    for (int i = 0; i < plan.points().size(); i++)
+    {
+      pairs[2*i] = plan.points().get(i).lat;
+      pairs[2*i+1] = plan.points().get(i).lon;
+    }
+    for (int i = 0; i < modes.length; i++) modes[i] = wire(plan.modes().get(i));
+    job = Framework.nativeStartMixedPlanning(plan.revision, pairs, modes);
+    if (job == 0)
+    {
+      status.setText(R.string.es_mixed_unavailable);
+      return;
+    }
+    displayed = false;
+    status.setText(R.string.es_mixed_running);
+    updateButtons(true);
+    handler.post(poll);
+  }
+
+  private final Runnable poll = new Runnable() {
+    @Override public void run()
+    {
+      if (job == 0 || dialog == null || !dialog.isShowing() || activity.isFinishing()) return;
+      int state = Framework.nativeGetMixedPlanningStatus(job);
+      if (state == 0 || state == 3 || state == 4)
+      {
+        clearJob(state == 3 ? R.string.es_mixed_failed : R.string.es_mixed_cancelled);
+        return;
+      }
+      if (state == 2 && !displayed)
+      {
+        displayed = true;
+        showResult();
+        updateButtons(false);
+      }
+      // Continue lightweight generation validation even after completion.
+      if (job != 0) handler.postDelayed(this, displayed ? 500 : 200);
+    }
+  };
+
+  private void clearJob(int message)
+  {
+    handler.removeCallbacks(poll);
+    if (job != 0) Framework.nativeCancelMixedPlanning(job);
+    job = 0;
+    displayed = false;
+    for (TextView result : legResults) result.setText("—");
+    if (status != null) status.setText(message);
+    if (totals != null) totals.setText("");
+    if (previewNote != null) previewNote.setText("");
+    if (diagram != null)
+    {
+      diagram.setLines(new ArrayList<>());
+      diagram.setVisibility(View.GONE);
+    }
+    updateButtons(false);
+  }
+
+  private void updateButtons(boolean running)
+  {
+    if (build == null) return;
+    build.setEnabled(!running);
+    cancel.setEnabled(job != 0);
+  }
+
+  private String time(double seconds)
+  {
+    if (!(seconds >= 0 && seconds < 1e12)) return "—";
+    long s = Math.round(seconds);
+    return String.format(Locale.getDefault(), "%d:%02d:%02d", s/3600, s/60%60, s%60);
+  }
+
+  private void showResult()
+  {
+    double[] metrics = Framework.nativeGetMixedPlanningMetrics(job);
+    if (metrics == null || metrics.length != plan.legCount()*4)
+    {
+      clearJob(R.string.es_mixed_failed);
+      return;
+    }
+    double distance = 0, seconds = 0;
+    boolean allTime = true, previewAvailable = true;
+    int success = 0, totalPoints = 0;
+    List<Line> lines = new ArrayList<>();
+    for (int i = 0; i < plan.legCount(); i++)
+    {
+      int code = (int) metrics[i*4];
+      double d = metrics[i*4+1], t = metrics[i*4+2];
+      if ((code == ResultCodes.NO_ERROR || code == ResultCodes.HAS_WARNINGS) && d > 0 && !Double.isInfinite(d))
+      {
+        success++;
+        distance += d;
+        allTime &= t >= 0 && !Double.isInfinite(t);
+        if (t >= 0 && !Double.isInfinite(t)) seconds += t;
+        legResults.get(i).setText(activity.getString(R.string.es_mixed_leg_ok, d/1000, time(t)));
+        if (previewAvailable)
+        {
+          double[] geometry = Framework.nativeGetMixedPlanningGeometry(job, i);
+          if (geometry == null || geometry.length < 4 || geometry.length%2 != 0 ||
+              geometry.length/2 > MAX_PREVIEW_POINTS-totalPoints)
+          {
+            previewAvailable = false;
+            lines.clear();
+          }
+          else
+          {
+            totalPoints += geometry.length/2;
+            lines.add(new Line(i, plan.modes().get(i), geometry));
+          }
+        }
+      }
+      else
+      {
+        allTime = false;
+        String[] maps = Framework.nativeGetMixedPlanningMissingMaps(job, i);
+        String error = activity.getString(code == ResultCodes.NEED_MORE_MAPS ?
+            R.string.es_mixed_missing_maps : R.string.es_mixed_leg_error, code);
+        if (maps != null && maps.length > 0)
+          error += "\n" + android.text.TextUtils.join(", ", maps);
+        legResults.get(i).setText(error);
+      }
+    }
+    boolean complete = success == plan.legCount();
+    status.setText(complete ? R.string.es_mixed_complete : R.string.es_mixed_partial);
+    totals.setText(activity.getString(complete ? R.string.es_mixed_total : R.string.es_mixed_subtotal,
+        success, plan.legCount(), distance/1000, complete && allTime ? time(seconds) : "—"));
+    if (previewAvailable && !lines.isEmpty())
+    {
+      diagram.setLines(lines);
+      diagram.setVisibility(View.VISIBLE);
+      previewNote.setText(R.string.es_mixed_diagram);
+    }
+    else if (success > 0) previewNote.setText(R.string.es_mixed_diagram_unavailable);
+  }
+
+  private static TextView text(LinearLayout parent, String value)
+  {
+    TextView view = new TextView(parent.getContext());
+    view.setText(value);
+    view.setPadding(0, dp(parent.getContext(), 4), 0, dp(parent.getContext(), 4));
+    parent.addView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT));
+    return view;
+  }
+
+  private static Button button(LinearLayout parent, String value)
+  {
+    Button button = new Button(parent.getContext());
+    button.setText(value);
+    button.setAllCaps(false);
+    parent.addView(button, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT));
+    return button;
+  }
+
+  private static Button weightedButton(LinearLayout parent, String value)
+  {
+    Button button = new Button(parent.getContext());
+    button.setText(value);
+    button.setAllCaps(false);
+    parent.addView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+    return button;
+  }
+
+  private static int dp(Context context, int value)
+  {
+    return Math.round(context.getResources().getDisplayMetrics().density * value);
+  }
+
+  private static final class Line
+  {
+    final int index;
+    final Mode mode;
+    final double[] xy;
+    Line(int index, Mode mode, double[] xy) { this.index = index; this.mode = mode; this.xy = xy; }
+  }
+
+  private static final class Diagram extends View
+  {
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path path = new Path();
+    private List<Line> lines = new ArrayList<>();
+    private double minX, maxX, minY, maxY;
+
+    Diagram(Context context)
+    {
+      super(context);
+      setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    void setLines(List<Line> input)
+    {
+      lines = input;
+      minX = minY = Double.POSITIVE_INFINITY;
+      maxX = maxY = Double.NEGATIVE_INFINITY;
+      double reference = Double.NaN;
+      for (Line line : lines)
+      {
+        for (int i = 0; i < line.xy.length; i += 2)
+        {
+          double x = line.xy[i], y = line.xy[i+1];
+          // Unwrap across the dateline, without drawing a connector between different legs.
+          if (!Double.isNaN(reference)) x += 360 * Math.rint((reference-x)/360);
+          line.xy[i] = x;
+          reference = x;
+          minX = Math.min(minX,x); maxX = Math.max(maxX,x);
+          minY = Math.min(minY,y); maxY = Math.max(maxY,y);
+        }
+      }
+      invalidate();
+    }
+
+    private int color(Mode mode)
+    {
+      return switch (mode)
+      {
+        case VEHICLE -> 0xff347dca;
+        case PEDESTRIAN -> 0xff258b62;
+        case BICYCLE -> 0xffd18426;
+        case TRANSIT -> 0xffa05ac7;
+        case RULER -> 0xff808080;
+      };
+    }
+
+    @Override protected void onDraw(Canvas canvas)
+    {
+      super.onDraw(canvas);
+      if (lines.isEmpty()) return;
+      float pad = dp(getContext(), 18);
+      double w = maxX-minX, h = maxY-minY;
+      if (getWidth() <= 2*pad || getHeight() <= 2*pad) return;
+      double scale = Math.min((getWidth()-2*pad)/Math.max(w,1e-10),
+          (getHeight()-2*pad)/Math.max(h,1e-10));
+      float cx = getWidth()/2f, cy = getHeight()/2f;
+      double mx = (minX+maxX)/2, my = (minY+maxY)/2;
+      paint.setStrokeWidth(dp(getContext(), 3));
+      paint.setStrokeJoin(Paint.Join.ROUND);
+      paint.setStrokeCap(Paint.Cap.ROUND);
+      for (Line line : lines)
+      {
+        paint.setColor(color(line.mode));
+        paint.setStyle(Paint.Style.STROKE);
+        path.reset();
+        for (int i = 0; i < line.xy.length; i += 2)
+        {
+          float x = cx+(float)((line.xy[i]-mx)*scale), y = cy-(float)((line.xy[i+1]-my)*scale);
+          if (i == 0) path.moveTo(x,y); else path.lineTo(x,y);
+        }
+        canvas.drawPath(path,paint);
+        paint.setStyle(Paint.Style.FILL);
+        float x = cx+(float)((line.xy[0]-mx)*scale), y = cy-(float)((line.xy[1]-my)*scale);
+        canvas.drawCircle(x,y,dp(getContext(),4),paint);
+        paint.setTextSize(dp(getContext(),12));
+        canvas.drawText(Integer.toString(line.index+1),x+dp(getContext(),5),y-dp(getContext(),5),paint);
+      }
+    }
+  }
+}
