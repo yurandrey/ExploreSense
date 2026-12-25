@@ -1567,4 +1567,16 @@
     <string name="es_mixed_close_map">Close mixed route preview</string>
     <string name="es_mixed_map_unavailable">Map preview unavailable. The calculation results remain available.</string>
     <string name="es_mixed_map_planning_only">Mixed route preview only. Close it before starting ordinary navigation.</string>
+    <string name="es_mixed_save">Save route</string>
+    <string name="es_mixed_name">Route name</string>
+    <string name="es_mixed_save_help">Save the named itinerary locally, including fixed coordinates and each travel mode. It will be recalculated when needed.</string>
+    <string name="es_mixed_saved">Route saved</string>
+    <string name="es_mixed_saved_routes">Saved mixed routes</string>
+    <string name="es_mixed_library_empty">No saved mixed routes.</string>
+    <string name="es_mixed_library_error">Could not read or write saved routes. Existing data was not intentionally overwritten.</string>
+    <string name="es_mixed_saved_item">%1$s · %2$d legs</string>
+    <string name="es_mixed_load">Load</string>
+    <string name="es_mixed_load_confirm">Load these points and modes into the planner? This replaces the current planning draft, not saved routes.</string>
+    <string name="es_mixed_delete">Delete</string>
+    <string name="es_mixed_delete_confirm">Delete this saved route? Other routes are unchanged.</string>
 </resources>

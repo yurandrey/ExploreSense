@@ -507,6 +507,36 @@ public class RoutingController
     return true;
   }
 
+  /** Load an ordered fixed-point draft without building a misleading uniform-mode route. */
+  public boolean loadMixedDraft(@NonNull MixedRoutePlan plan)
+  {
+    if (isNavigating() || isBuilding() || isPreviewingTurn() || !plan.ready() ||
+        plan.points().size() < 2 || plan.points().size() > 65) return false;
+    for (var point : plan.points())
+      if (!(point.lat >= -85.0511287798066 && point.lat <= 85.0511287798066 &&
+            point.lon >= -180 && point.lon <= 180)) return false;
+
+    cancel();
+    applyRemovingIntermediatePointsTransaction();
+    Framework.nativeRemoveRoutePoints();
+    for (int i = 0; i < plan.points().size(); i++)
+    {
+      var point = plan.points().get(i);
+      RouteMarkType type = i == 0 ? RouteMarkType.Start :
+          i == plan.points().size()-1 ? RouteMarkType.Finish : RouteMarkType.Intermediate;
+      Framework.nativeAddRoutePoint("", "", type, type == RouteMarkType.Intermediate ? i-1 : 0,
+          false, point.lat, point.lon, false);
+    }
+    mCachedRoutingInfo = null;
+    mCachedRoutePlan = null;
+    mLastBuildProgress = 0;
+    setBuildState(BuildState.NONE);
+    setState(State.PREPARE);
+    startPlanning();
+    if (mContainer != null) mContainer.onPlanningStarted();
+    return true;
+  }
+
   public void launchPlanning()
   {
     build();

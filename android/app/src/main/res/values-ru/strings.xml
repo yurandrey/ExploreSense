@@ -1480,4 +1480,16 @@
     <string name="es_mixed_close_map">Закрыть предпросмотр комбинированного маршрута</string>
     <string name="es_mixed_map_unavailable">Предпросмотр на карте недоступен. Результаты расчёта сохранены.</string>
     <string name="es_mixed_map_planning_only">Только предпросмотр комбинированного маршрута. Закройте его перед запуском обычной навигации.</string>
+    <string name="es_mixed_save">Сохранить маршрут</string>
+    <string name="es_mixed_name">Название маршрута</string>
+    <string name="es_mixed_save_help">Сохранение на устройстве фиксированных координат и способа движения каждого участка. При необходимости маршрут будет рассчитан заново.</string>
+    <string name="es_mixed_saved">Маршрут сохранён</string>
+    <string name="es_mixed_saved_routes">Сохранённые комбинированные маршруты</string>
+    <string name="es_mixed_library_empty">Нет сохранённых комбинированных маршрутов.</string>
+    <string name="es_mixed_library_error">Не удалось прочитать или записать сохранённые маршруты. Существующие данные не заменялись намеренно.</string>
+    <string name="es_mixed_saved_item">%1$s · участков: %2$d</string>
+    <string name="es_mixed_load">Загрузить</string>
+    <string name="es_mixed_load_confirm">Загрузить эти точки и режимы в планировщик? Текущий черновик будет заменён, сохранённые маршруты останутся.</string>
+    <string name="es_mixed_delete">Удалить</string>
+    <string name="es_mixed_delete_confirm">Удалить этот сохранённый маршрут? Остальные маршруты останутся.</string>
 </resources>

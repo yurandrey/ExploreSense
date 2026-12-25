@@ -188,6 +188,12 @@
       android:layout_height="wrap_content"
       android:textAllCaps="false"
       android:text="@string/es_mixed_title" />
+    <com.google.android.material.button.MaterialButton
+      android:id="@+id/es_route_saved_mixed"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textAllCaps="false"
+      android:text="@string/es_mixed_saved_routes" />
   </LinearLayout>
   <FrameLayout
     android:id="@+id/routing_options_banner"

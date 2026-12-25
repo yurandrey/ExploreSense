@@ -52,7 +52,8 @@ public final class MixedRouteDialog
   private AlertDialog dialog;
   private AlertDialog modeDialog;
   private TextView status, totals, previewNote;
-  private Button build, cancel, showMap;
+  private Button build, cancel, showMap, save;
+  private boolean saving;
   private Diagram diagram;
   private long job;
   private boolean displayed, mapAvailable, keepPreview;
@@ -162,6 +163,8 @@ public final class MixedRouteDialog
     previewNote = text(body, "");
     showMap = button(body, activity.getString(R.string.es_mixed_show_map));
     showMap.setOnClickListener(v -> showOnMap());
+    save = button(body, activity.getString(R.string.es_mixed_save));
+    save.setOnClickListener(v -> saveNamed());
     diagram = new Diagram(activity);
     diagram.setVisibility(View.GONE);
     body.addView(diagram, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 240)));
@@ -300,7 +303,51 @@ public final class MixedRouteDialog
     build.setEnabled(!running && plan.ready());
     cancel.setEnabled(job != 0);
     if (showMap != null) showMap.setEnabled(!running && job != 0 && mapAvailable);
+    if (save != null) save.setEnabled(!saving && plan.ready());
     if (!running && !plan.ready()) status.setText(R.string.es_mixed_assign_all);
+  }
+
+  private void saveNamed()
+  {
+    if (!plan.ready() || saving) return;
+    android.widget.EditText name = new android.widget.EditText(activity);
+    name.setSingleLine(true);
+    name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(MixedRouteLibrary.MAX_NAME)});
+    name.setHint(R.string.es_mixed_name);
+    if (modeDialog != null) modeDialog.dismiss();
+    modeDialog = new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_mixed_save)
+        .setMessage(R.string.es_mixed_save_help).setView(name)
+        .setPositiveButton(android.R.string.ok, null).setNegativeButton(android.R.string.cancel, null).create();
+    modeDialog.setOnDismissListener(d -> { if (modeDialog == d) modeDialog = null; });
+    modeDialog.show();
+    modeDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+      String title = name.getText().toString().trim();
+      if (title.isEmpty())
+      {
+        name.setError(activity.getString(R.string.es_mixed_name));
+        return;
+      }
+      MixedRoutePlan snapshot = plan;
+      saving = true;
+      save.setEnabled(false);
+      modeDialog.dismiss();
+      Context context = activity.getApplicationContext();
+      app.organicmaps.sdk.util.concurrency.ThreadPool.getStorage().execute(() -> {
+        boolean ok = false;
+        try { MixedRouteLibrary.save(context, title, snapshot); ok = true; }
+        catch (Exception ignored) {}
+        final boolean success = ok;
+        handler.post(() -> {
+          saving = false;
+          if (!activity.isFinishing() && !activity.isDestroyed() && dialog.isShowing())
+          {
+            save.setEnabled(plan.ready());
+            Toast.makeText(activity, success ? R.string.es_mixed_saved : R.string.es_mixed_library_error,
+                Toast.LENGTH_LONG).show();
+          }
+        });
+      });
+    });
   }
 
   private void showOnMap()
