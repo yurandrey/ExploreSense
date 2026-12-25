@@ -53,7 +53,6 @@ import app.organicmaps.sdk.bookmarks.data.Bookmark;
 import app.organicmaps.sdk.bookmarks.data.BookmarkCategory;
 import app.organicmaps.sdk.bookmarks.data.BookmarkManager;
 import app.organicmaps.sdk.bookmarks.data.BookmarkSharingResult;
-import app.organicmaps.sdk.bookmarks.data.DistanceAndAzimut;
 import app.organicmaps.sdk.bookmarks.data.Icon;
 import app.organicmaps.sdk.bookmarks.data.KmlFileType;
 import app.organicmaps.sdk.bookmarks.data.MapObject;
@@ -867,9 +866,12 @@ public class PlacePageView extends Fragment
 
     double lat = mMapObject.getLat();
     double lon = mMapObject.getLon();
-    DistanceAndAzimut distanceAndAzimuth =
-        Framework.nativeGetDistanceAndAzimuthFromLatLon(lat, lon, l.getLatitude(), l.getLongitude(), 0.0);
-    mTvDistance.setText(distanceAndAzimuth.getDistance().toString(requireContext()));
+    try
+    {
+      var direction = app.organicmaps.sdk.measurements.TargetDirection.between(l.getLatitude(),l.getLongitude(),lat,lon);
+      mTvDistance.setText(app.organicmaps.sdk.util.StringUtils.nativeFormatDistance(direction.distanceM).toString(requireContext()));
+    }
+    catch (IllegalArgumentException ex) { UiUtils.hide(mTvDistance); }
   }
 
   private void refreshLatLon()

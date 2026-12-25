@@ -85,6 +85,28 @@ public class UserDataArchiveNotesTest
     assertTrue(SettingsArchive.isPending(target));
   }
 
+  @Test public void routeReferenceAndNoteSurviveFullArchive() throws Exception
+  {
+    Context origin = localContext(), target = localContext();
+    String id = "d9e12ef0-03b3-4f34-a5b1-d5cfc680bf84";
+    NotesStore.merge(origin,notes());
+    var draft = new app.organicmaps.sdk.routing.MixedRouteDraft();
+    var plan = draft.reconcile(new double[]{60,24,61,24},app.organicmaps.sdk.routing.MixedRoutePlan.Mode.PEDESTRIAN);
+    app.organicmaps.routing.MixedRouteLibrary.save(origin,"Trip",plan);
+    var entry = app.organicmaps.routing.MixedRouteLibrary.list(origin).get(0);
+    app.organicmaps.routing.MixedRouteLibrary.setNote(origin,entry,app.organicmaps.settings.NoteLinks.withLink("",id));
+    File zip = UserDataArchive.prepareExport(origin,settings(),null);
+    var restored = UserDataArchive.restoreStaged(target,zip);
+    assertTrue(restored.notesIncluded);
+    assertTrue(restored.routesIncluded);
+    var route = app.organicmaps.routing.MixedRouteLibrary.list(target).get(0);
+    assertEquals(id,app.organicmaps.settings.NoteLinks.id(route.note));
+    assertEquals("Текст заметки",NotesStore.open(target).read(id));
+    assertFalse(route.note.contains("Текст заметки"));
+    UserDataArchive.restoreStaged(target,zip);
+    assertEquals(1,app.organicmaps.routing.MixedRouteLibrary.list(target).size());
+  }
+
   @Test public void olderArchiveDoesNotEraseLocalNotes() throws Exception
   {
     Context origin = localContext(), target = localContext();

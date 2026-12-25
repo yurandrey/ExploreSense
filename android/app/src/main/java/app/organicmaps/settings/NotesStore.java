@@ -349,6 +349,21 @@ public final class NotesStore
     }
   }
 
+  /** Update the canonical text without changing its folder or overwriting another editor. */
+  void updateText(String id,String expected,String value) throws IOException
+  {
+    if (!validId(id) || value.length() > MAX_CHARS) throw new IllegalArgumentException("Invalid note");
+    synchronized (LOCK)
+    {
+      Catalog data = load();
+      Note note = data.notes.get(id);
+      if (note == null || !note.text.equals(expected)) throw new IOException("Note changed");
+      if (note.text.equals(value)) return;
+      data.notes.put(id,new Note(id,note.folder,value,System.currentTimeMillis()));
+      commit(data);
+    }
+  }
+
   void delete(String id) throws IOException
   {
     if (!validId(id)) throw new IllegalArgumentException("Invalid note ID");

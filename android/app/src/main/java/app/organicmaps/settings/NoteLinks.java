@@ -49,8 +49,13 @@ public final class NoteLinks
     ArrayList<String> result = new ArrayList<>();
     BookmarkManager manager = BookmarkManager.INSTANCE;
     if (manager.isAsyncBookmarksLoadingInProgress()) throw new IOException("Bookmarks loading");
-    for (var category : manager.getCategories())
+    var categories = new java.util.ArrayDeque<>(manager.getCategories());
+    var visited = new java.util.HashSet<Long>();
+    while (!categories.isEmpty())
     {
+      var category = categories.removeFirst();
+      if (!visited.add(category.getId())) continue;
+      categories.addAll(manager.getChildrenCategories(category.getId()));
       for (int i = 0; i < category.getBookmarksCount(); ++i)
       {
         long id = manager.getBookmarkIdByPosition(category.getId(),i);

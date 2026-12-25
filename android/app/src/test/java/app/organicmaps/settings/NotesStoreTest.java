@@ -99,6 +99,33 @@ public class NotesStoreTest
     NotesStore.validateArchive(store.snapshot());
   }
 
+  @Test public void linkedObjectsResolveOneCanonicalTextAndPreserveDescription() throws Exception
+  {
+    NotesStore store = new NotesStore(folder.newFolder());
+    String id = NotesStore.newId(), other = NotesStore.newId();
+    String description = "<p>Existing description</p>\n";
+    store.write(id,"first");
+    String bookmark = NoteLinks.withLink(description,id), route = NoteLinks.withLink("",id);
+    assertEquals(description,NoteLinks.description(bookmark));
+    assertEquals(id,NoteLinks.id(bookmark));
+    assertEquals(id,NoteLinks.id(route));
+    assertEquals("",NoteLinks.description(route));
+    assertEquals(description,NoteLinks.withLink(bookmark,null));
+    assertEquals(other,NoteLinks.id(NoteLinks.withLink(bookmark,other)));
+    assertEquals(description,NoteLinks.description(NoteLinks.withLink(bookmark,other)));
+    assertNull(NoteLinks.id(bookmark+"suffix"));
+    store.updateText(NoteLinks.id(bookmark),"first","second");
+    assertEquals("second",store.read(NoteLinks.id(route)));
+    try { store.updateText(id,"first","stale"); fail(); }
+    catch (IOException expected) {}
+    assertEquals("second",store.read(id));
+    String path = store.createFolder("","Trip");
+    store.move(id,path);
+    store.updateText(id,"second","third");
+    assertEquals(path,store.folderOf(id));
+    assertEquals("third",store.read(NoteLinks.id(bookmark)));
+  }
+
   @Test public void rejectsInvalidIdAndOverlongEditWithoutOverwrite() throws Exception
   {
     NotesStore store = new NotesStore(folder.newFolder());

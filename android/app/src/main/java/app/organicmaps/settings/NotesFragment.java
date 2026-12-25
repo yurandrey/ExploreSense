@@ -226,6 +226,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE |
         InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
     editor.setFilters(new InputFilter[]{new InputFilter.LengthFilter(NotesStore.MAX_CHARS)});
+    editor.setSaveEnabled(false);
     editor.setMinLines(8);
     editor.setHint(R.string.es_notes_hint);
     editor.setText(draft);
@@ -254,8 +255,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     if (value.equals(savedText) || (!existing && value.trim().isEmpty())) return true;
     try
     {
-      if (existing && store.read(editingId) == null) throw new IOException("Note removed");
-      store.write(editingId,folder,value);
+      if (existing) store.updateText(editingId,savedText,value);
+      else store.write(editingId,folder,value);
       savedText = value;
       existing = true;
       return true;

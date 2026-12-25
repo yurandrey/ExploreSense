@@ -538,6 +538,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     super.onSafeCreate(savedInstanceState);
     mQrCenterSelection = savedInstanceState != null && savedInstanceState.getBoolean("es_qr_center_selection");
+    routeForNoteEditor = savedInstanceState == null ? null : savedInstanceState.getString("es_route_note_editor");
 
     mIsTabletLayout = getResources().getBoolean(R.bool.tabletLayout);
 
@@ -1739,6 +1740,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
     outState.putBoolean(POWER_SAVE_DISCLAIMER_SHOWN, mPowerSaveDisclaimerShown);
     outState.putBoolean("es_qr_center_selection", mQrCenterSelection);
+    outState.putString("es_route_note_editor",routeForNoteEditor);
     super.onSaveInstanceState(outState);
   }
 
