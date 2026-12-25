@@ -49,6 +49,7 @@ public final class MapDataPanel
     TRUE_HEADING("true_heading", R.string.es_instrument_true, Quantity.TRUE_HEADING_DEG),
     PRESSURE("pressure", R.string.es_instrument_pressure, Quantity.PRESSURE_PA),
     PRESSURE_ALTITUDE("pressure_altitude", R.string.es_instrument_pressure_altitude, Quantity.PRESSURE_ALTITUDE_M),
+    CALIBRATED_ALTITUDE("calibrated_altitude", R.string.es_instrument_calibrated_altitude, Quantity.CALIBRATED_ALTITUDE_M),
     TEMPERATURE("temperature", R.string.es_instrument_temperature, Quantity.TEMPERATURE_C),
     HUMIDITY("humidity", R.string.es_instrument_humidity, Quantity.HUMIDITY_PERCENT),
     LIGHT("light", R.string.es_instrument_light, Quantity.LIGHT_LX);

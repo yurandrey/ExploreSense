@@ -33,10 +33,12 @@ public final class PhoneMeasurements implements SensorEventListener
   private final Map<Quantity, Sensor> registered = new EnumMap<>(Quantity.class);
   private final Map<Quantity, Measurement> latest = new EnumMap<>(Quantity.class);
   private boolean compassAcquired;
+  private final BarometerCalibration calibration;
 
   public PhoneMeasurements(Context context, SensorHelper compass, LocationHelper location)
   {
     sensors = (SensorManager) context.getApplicationContext().getSystemService(Context.SENSOR_SERVICE);
+    calibration = new BarometerCalibration(context);
     this.compass = compass;
     this.location = location;
   }
@@ -69,6 +71,8 @@ public final class PhoneMeasurements implements SensorEventListener
 
   public Subscription subscribe(Set<Quantity> requested) { return new Subscription(requested); }
 
+  public BarometerCalibration barometerCalibration() { return calibration; }
+
   private int count(Quantity q)
   {
     Integer n = demand.get(q);
@@ -85,7 +89,8 @@ public final class PhoneMeasurements implements SensorEventListener
       else compass.releaseInstrumentCompass();
     }
     update(Quantity.PRESSURE_PA, Sensor.TYPE_PRESSURE,
-        count(Quantity.PRESSURE_PA) > 0 || count(Quantity.PRESSURE_ALTITUDE_M) > 0);
+        count(Quantity.PRESSURE_PA) > 0 || count(Quantity.PRESSURE_ALTITUDE_M) > 0 ||
+            count(Quantity.CALIBRATED_ALTITUDE_M) > 0);
     update(Quantity.TEMPERATURE_C, Sensor.TYPE_AMBIENT_TEMPERATURE, count(Quantity.TEMPERATURE_C) > 0);
     update(Quantity.HUMIDITY_PERCENT, Sensor.TYPE_RELATIVE_HUMIDITY, count(Quantity.HUMIDITY_PERCENT) > 0);
     update(Quantity.LIGHT_LX, Sensor.TYPE_LIGHT, count(Quantity.LIGHT_LX) > 0);
@@ -158,11 +163,16 @@ public final class PhoneMeasurements implements SensorEventListener
   public Measurement latest(Quantity q)
   {
     if (count(q) == 0) return null;
-    if (q == Quantity.PRESSURE_ALTITUDE_M)
+    if (q == Quantity.PRESSURE_ALTITUDE_M || q == Quantity.CALIBRATED_ALTITUDE_M)
     {
       Measurement pressure = latest.get(Quantity.PRESSURE_PA);
       if (pressure == null) return null;
-      double altitude = InstrumentMath.pressureAltitude(pressure.value, InstrumentMath.STANDARD_PRESSURE_PA);
+      double reference = q == Quantity.CALIBRATED_ALTITUDE_M ?
+          calibration.referencePa() : InstrumentMath.STANDARD_PRESSURE_PA;
+      if (Double.isNaN(reference)) return null;
+      double altitude = InstrumentMath.pressureAltitude(pressure.value, reference);
+      // The formula assumes the standard tropospheric temperature profile.
+      if (altitude < -500 || altitude > 11000) return null;
       return derived(q, altitude, pressure.monotonicNs);
     }
     if (q == Quantity.MAGNETIC_HEADING_DEG || q == Quantity.TRUE_HEADING_DEG)

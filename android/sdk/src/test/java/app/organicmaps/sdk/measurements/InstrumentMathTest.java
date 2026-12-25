@@ -21,6 +21,26 @@ public class InstrumentMathTest
     assertTrue(Double.isNaN(InstrumentMath.pressureAltitude(0, 101325)));
   }
 
+  @Test public void calibrationInvertsPressureAltitude()
+  {
+    double reference = InstrumentMath.referencePressure(95000, 500);
+    assertTrue(InstrumentMath.validReferencePressure(reference));
+    assertEquals(500, InstrumentMath.pressureAltitude(95000, reference), 0.00001);
+    assertEquals(101325, InstrumentMath.referencePressure(101325, 0), 0.00001);
+    assertEquals(-100, InstrumentMath.pressureAltitude(102000,
+        InstrumentMath.referencePressure(102000, -100)), 0.00001);
+  }
+
+  @Test public void rejectsInvalidCalibration()
+  {
+    assertTrue(Double.isNaN(InstrumentMath.referencePressure(0, 100)));
+    assertTrue(Double.isNaN(InstrumentMath.referencePressure(100000, 12000)));
+    assertTrue(Double.isNaN(InstrumentMath.referencePressure(100000, Double.NaN)));
+    assertTrue(Double.isNaN(InstrumentMath.referencePressure(100000, 5000)));
+    assertFalse(InstrumentMath.validReferencePressure(Double.POSITIVE_INFINITY));
+    assertFalse(InstrumentMath.validReferencePressure(Double.NaN));
+  }
+
   @Test public void freshnessUsesMonotonicTime()
   {
     Measurement reading = new Measurement("phone", Measurement.Quantity.PRESSURE_PA,

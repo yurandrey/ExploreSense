@@ -23,7 +23,7 @@ public final class MeasurementFormatter
       case HUMIDITY_PERCENT -> String.format(locale, "%.1f %%", sample.value);
       case LIGHT_LX -> String.format(locale, "%.1f lx", sample.value);
       case MAGNETIC_HEADING_DEG, TRUE_HEADING_DEG -> String.format(locale, "%03d°", Math.round(sample.value) % 360);
-      case PRESSURE_ALTITUDE_M -> String.format(locale, "%.0f m", sample.value);
+      case PRESSURE_ALTITUDE_M, CALIBRATED_ALTITUDE_M -> String.format(locale, "%.0f m", sample.value);
     };
     return sample.isFresh(nowNs) ? result : context.getString(R.string.es_instrument_last_value, result);
   }

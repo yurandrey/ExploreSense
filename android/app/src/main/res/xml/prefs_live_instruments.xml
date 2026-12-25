@@ -18,6 +18,9 @@
   <Preference android:key="instrument_PRESSURE_ALTITUDE_M" android:persistent="false"
     android:selectable="false" android:title="@string/es_instrument_pressure_altitude"
     android:summary="—" app:singleLineTitle="false" />
+  <Preference android:key="instrument_CALIBRATED_ALTITUDE_M" android:persistent="false"
+    android:selectable="false" android:title="@string/es_instrument_calibrated_altitude"
+    android:summary="—" app:singleLineTitle="false" />
   <Preference android:key="instrument_TEMPERATURE_C" android:persistent="false"
     android:selectable="false" android:title="@string/es_instrument_temperature"
     android:summary="—" app:singleLineTitle="false" />
@@ -27,4 +30,15 @@
   <Preference android:key="instrument_LIGHT_LX" android:persistent="false"
     android:selectable="false" android:title="@string/es_instrument_light"
     android:summary="—" app:singleLineTitle="false" />
+  <PreferenceCategory android:title="@string/es_calibration_group">
+    <Preference android:key="instrument_calibration_status" android:persistent="false"
+      android:selectable="false" android:title="@string/es_calibration_group"
+      android:summary="@string/es_calibration_none" app:singleLineTitle="false" />
+    <Preference android:key="instrument_calibration_height" android:persistent="false"
+      android:title="@string/es_calibration_height" app:singleLineTitle="false" />
+    <Preference android:key="instrument_calibration_pressure" android:persistent="false"
+      android:title="@string/es_calibration_pressure" app:singleLineTitle="false" />
+    <Preference android:key="instrument_calibration_reset" android:persistent="false"
+      android:title="@string/es_calibration_reset" />
+  </PreferenceCategory>
 </androidx.preference.PreferenceScreen>

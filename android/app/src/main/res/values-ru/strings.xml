@@ -1227,4 +1227,21 @@
     <string name="es_compass_quality_medium">Средняя</string>
     <string name="es_compass_quality_high">Высокая</string>
     <string name="es_compass_quality_unknown">Неизвестна</string>
+    <string name="es_instrument_calibrated_altitude">Откалиброванная барометрическая высота</string>
+    <string name="es_calibration_group">Калибровка барометра</string>
+    <string name="es_calibration_none">Не откалиброван</string>
+    <string name="es_calibration_status">Опорное давление: %1$.2f гПа; установлено: %2$s. Повторите калибровку при изменении погоды.</string>
+    <string name="es_calibration_height">Калибровать по известной высоте</string>
+    <string name="es_calibration_pressure">Задать давление на уровне моря</string>
+    <string name="es_calibration_reset">Сбросить калибровку</string>
+    <string name="es_calibration_reset_confirm">Удалить опорное давление? Высота по стандартному давлению останется доступной.</string>
+    <string name="es_calibration_height_hint">Высота, м</string>
+    <string name="es_calibration_pressure_hint">Давление, гПа</string>
+    <string name="es_calibration_height_help">Введите известную высоту над уровнем моря в текущей точке. Нужно свежее показание барометра. Результат остаётся оценкой, зависящей от погоды и температуры.</string>
+    <string name="es_calibration_pressure_help">Введите местное приведённое к уровню моря давление (QNH), а не фактическое давление на высоте метеостанции.</string>
+    <string name="es_calibration_height_range">Введите высоту от −500 до 11000 м.</string>
+    <string name="es_calibration_pressure_range">Введите давление от 800 до 1150 гПа.</string>
+    <string name="es_calibration_need_pressure">Дождитесь свежего показания барометра.</string>
+    <string name="es_calibration_inconsistent">Высота и измеренное давление дают недопустимое опорное давление.</string>
+    <string name="es_calibration_save_error">Не удалось сохранить калибровку.</string>
 </resources>

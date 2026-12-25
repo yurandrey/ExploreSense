@@ -1314,4 +1314,21 @@
     <string name="es_compass_quality_medium">Medium</string>
     <string name="es_compass_quality_high">High</string>
     <string name="es_compass_quality_unknown">Unknown</string>
+    <string name="es_instrument_calibrated_altitude">Calibrated barometric altitude</string>
+    <string name="es_calibration_group">Barometer calibration</string>
+    <string name="es_calibration_none">Not calibrated</string>
+    <string name="es_calibration_status">Reference: %1$.2f hPa; set: %2$s. Recalibrate when weather changes.</string>
+    <string name="es_calibration_height">Calibrate by known altitude</string>
+    <string name="es_calibration_pressure">Set sea-level reference pressure</string>
+    <string name="es_calibration_reset">Reset calibration</string>
+    <string name="es_calibration_reset_confirm">Remove the barometer reference? Standard pressure altitude remains available.</string>
+    <string name="es_calibration_height_hint">Altitude, m</string>
+    <string name="es_calibration_pressure_hint">Pressure, hPa</string>
+    <string name="es_calibration_height_help">Enter known altitude above sea level at your present position. A fresh pressure reading is required. The result remains an estimate affected by weather and temperature.</string>
+    <string name="es_calibration_pressure_help">Enter local sea-level reference pressure (QNH), not the raw station pressure at elevation.</string>
+    <string name="es_calibration_height_range">Enter an altitude between −500 and 11000 m.</string>
+    <string name="es_calibration_pressure_range">Enter pressure from 800 to 1150 hPa.</string>
+    <string name="es_calibration_need_pressure">Wait for a fresh barometer reading.</string>
+    <string name="es_calibration_inconsistent">Altitude and measured pressure imply an implausible reference pressure.</string>
+    <string name="es_calibration_save_error">Could not save calibration.</string>
 </resources>

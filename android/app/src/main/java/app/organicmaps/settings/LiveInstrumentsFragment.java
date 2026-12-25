@@ -1,6 +1,20 @@
 package app.organicmaps.settings;
 
+import android.os.Bundle;
 import android.os.Handler;
+import android.text.InputType;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
+import app.organicmaps.measurements.BarometerCalibration;
+import app.organicmaps.sdk.measurements.InstrumentMath;
+import app.organicmaps.util.PaletteAlertDialogBuilder;
+import java.text.DateFormat;
+import java.util.Date;
+import java.util.Locale;
 import android.os.Looper;
 import android.os.SystemClock;
 import androidx.annotation.Keep;
@@ -40,11 +54,115 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
         case UNAVAILABLE -> R.string.es_sensor_unavailable;
       };
       getPreference("instrument_compass_quality").setSummary(quality);
+      BarometerCalibration calibration = measurements.barometerCalibration();
+      double reference = calibration.referencePa();
+      long time = calibration.calibrationTimeMs();
+      getPreference("instrument_calibration_status").setSummary(Double.isNaN(reference) ?
+          getString(R.string.es_calibration_none) :
+          getString(R.string.es_calibration_status, reference / 100.0,
+              time > 0 ? DateFormat.getDateTimeInstance().format(new Date(time)) : "—"));
+      getPreference("instrument_calibration_reset").setEnabled(!Double.isNaN(reference));
       handler.postDelayed(this, 500);
     }
   };
 
   @Override protected int getXmlResources() { return R.xml.prefs_live_instruments; }
+
+  @Override public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState)
+  {
+    super.onViewCreated(view, savedInstanceState);
+    getPreference("instrument_calibration_height").setOnPreferenceClickListener(pref -> {
+      showCalibration(true);
+      return true;
+    });
+    getPreference("instrument_calibration_pressure").setOnPreferenceClickListener(pref -> {
+      showCalibration(false);
+      return true;
+    });
+    getPreference("instrument_calibration_reset").setOnPreferenceClickListener(pref -> {
+      if (measurements != null)
+        new PaletteAlertDialogBuilder(requireContext())
+            .setMessage(R.string.es_calibration_reset_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+              if (measurements != null && !measurements.barometerCalibration().clear())
+                showCalibrationError();
+            }).show();
+      return true;
+    });
+  }
+
+  private void showCalibrationError()
+  {
+    if (isAdded())
+      new PaletteAlertDialogBuilder(requireContext()).setMessage(R.string.es_calibration_save_error)
+          .setPositiveButton(android.R.string.ok, null).show();
+  }
+
+  private void showCalibration(boolean fromHeight)
+  {
+    if (measurements == null || !isResumed()) return;
+    EditText input = new EditText(requireContext());
+    input.setSingleLine(true);
+    input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL |
+        (fromHeight ? InputType.TYPE_NUMBER_FLAG_SIGNED : 0));
+    input.setHint(fromHeight ? R.string.es_calibration_height_hint : R.string.es_calibration_pressure_hint);
+    if (!fromHeight)
+    {
+      double reference = measurements.barometerCalibration().referencePa();
+      if (!Double.isNaN(reference))
+        input.setText(String.format(Locale.getDefault(), "%.2f", reference / 100.0));
+    }
+    FrameLayout container = new FrameLayout(requireContext());
+    int padding = Math.round(24 * getResources().getDisplayMetrics().density);
+    container.setPadding(padding, 0, padding, 0);
+    container.addView(input, new FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+    AlertDialog dialog = new PaletteAlertDialogBuilder(requireContext())
+        .setTitle(fromHeight ? R.string.es_calibration_height : R.string.es_calibration_pressure)
+        .setMessage(fromHeight ? R.string.es_calibration_height_help : R.string.es_calibration_pressure_help)
+        .setView(container)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(android.R.string.ok, null).create();
+    dialog.show();
+    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+      if (measurements == null || !isResumed()) { dialog.dismiss(); return; }
+      double entered;
+      try
+      {
+        entered = Double.parseDouble(input.getText().toString().trim().replace(',', '.'));
+      }
+      catch (NumberFormatException ignored) { entered = Double.NaN; }
+      double reference = entered * 100.0;
+      if (fromHeight)
+      {
+        if (!(entered >= -500 && entered <= 11000))
+        {
+          input.setError(getString(R.string.es_calibration_height_range));
+          return;
+        }
+        Measurement pressure = measurements.latest(Quantity.PRESSURE_PA);
+        long now = SystemClock.elapsedRealtimeNanos();
+        if (pressure == null || pressure.ageNs(now) < 0 || pressure.ageNs(now) > 5_000_000_000L)
+        {
+          input.setError(getString(R.string.es_calibration_need_pressure));
+          return;
+        }
+        reference = InstrumentMath.referencePressure(pressure.value, entered);
+      }
+      if (!InstrumentMath.validReferencePressure(reference))
+      {
+        input.setError(getString(fromHeight ? R.string.es_calibration_inconsistent : R.string.es_calibration_pressure_range));
+        return;
+      }
+      if (!measurements.barometerCalibration().setReferencePa(reference))
+      {
+        input.setError(getString(R.string.es_calibration_save_error));
+        return;
+      }
+      dialog.dismiss();
+    });
+  }
 
   @Override public void onResume()
   {
