@@ -1465,6 +1465,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
         new app.organicmaps.weather.WeatherDialog().show(getSupportFragmentManager(), "ExploreSenseWeather");
     }
     case instruments -> startActivity(new Intent(this, app.organicmaps.settings.InstrumentsActivity.class));
+    case notes -> startActivity(new Intent(this, app.organicmaps.settings.NotesActivity.class));
     case routePlanner ->
     {
       RoutingController controller = RoutingController.get();

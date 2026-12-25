@@ -1545,4 +1545,16 @@
     <string name="es_astro_play">Воспроизвести</string>
     <string name="es_astro_previous_hour">−1 ч</string>
     <string name="es_astro_next_hour">+1 ч</string>
+    <string name="es_notes_title">Заметки</string>
+    <string name="es_notes_new">Новая заметка</string>
+    <string name="es_notes_empty">Заметок пока нет.</string>
+    <string name="es_notes_hint">Введите текст заметки</string>
+    <string name="es_notes_done">Готово</string>
+    <string name="es_notes_copy">Копировать текст</string>
+    <string name="es_notes_delete">Удалить</string>
+    <string name="es_notes_delete_confirm">Удалить эту заметку без возможности восстановления?</string>
+    <string name="es_notes_untitled">Пустая заметка</string>
+    <string name="es_notes_error">Не удалось прочитать или сохранить заметки. Несохранённый текст может быть потерян.</string>
+    <string name="es_notes_copied">Текст скопирован</string>
+    <string name="es_notes_help">Заметки хранятся только на устройстве. Изменения сохраняются при выходе из редактора. Заметки пока не входят в общий архив резервного копирования.</string>
 </resources>

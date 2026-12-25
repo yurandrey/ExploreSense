@@ -1632,4 +1632,16 @@
     <string name="es_astro_play">Play</string>
     <string name="es_astro_previous_hour">−1 h</string>
     <string name="es_astro_next_hour">+1 h</string>
+    <string name="es_notes_title">Notes</string>
+    <string name="es_notes_new">New note</string>
+    <string name="es_notes_empty">No notes yet.</string>
+    <string name="es_notes_hint">Enter note text</string>
+    <string name="es_notes_done">Done</string>
+    <string name="es_notes_copy">Copy text</string>
+    <string name="es_notes_delete">Delete</string>
+    <string name="es_notes_delete_confirm">Delete this note permanently?</string>
+    <string name="es_notes_untitled">Empty note</string>
+    <string name="es_notes_error">Could not read or save notes. Unsaved text may not be retained.</string>
+    <string name="es_notes_copied">Text copied</string>
+    <string name="es_notes_help">Notes are kept locally on this device. Changes are saved when you leave the editor. Notes are not included in the current backup archive.</string>
 </resources>
