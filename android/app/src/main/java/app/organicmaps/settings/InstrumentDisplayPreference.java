@@ -15,6 +15,8 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceViewHolder;
 import app.organicmaps.R;
 import app.organicmaps.sdk.measurements.Measurement;
+import app.organicmaps.sdk.measurements.HeadingAnimation;
+import app.organicmaps.widget.CompassRose;
 import java.util.Locale;
 
 /** Graphical compass and variometer using the existing foreground readings.
@@ -79,6 +81,8 @@ public final class InstrumentDisplayPreference extends Preference
   {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path pointer = new Path();
+    private final HeadingAnimation animation = new HeadingAnimation();
+    private boolean trueNorth;
     private final float density;
     private final int ink;
 
@@ -111,6 +115,10 @@ public final class InstrumentDisplayPreference extends Preference
     {
       long now = SystemClock.elapsedRealtimeNanos();
       Measurement t = fresh(geographic, now), m = fresh(magnetic, now), v = fresh(verticalSpeed, now);
+      Measurement selected = t != null ? t : m;
+      if (selected == null || trueNorth != (t != null)) animation.clear();
+      trueNorth = t != null;
+      if (selected != null) animation.retarget(selected.value, SystemClock.elapsedRealtime());
       String description = getContext().getString(R.string.es_instrument_true) + ": " + heading(t) + "; " +
           getContext().getString(R.string.es_instrument_magnetic) + ": " + heading(m) + "; " +
           getContext().getString(R.string.es_instrument_vertical_speed) + ": " + rate(v);
@@ -147,44 +155,16 @@ public final class InstrumentDisplayPreference extends Preference
       float x = getWidth() / 2f, y = dp(110), radius = Math.min(x - dp(20), dp(85));
       label(canvas, getContext().getString(t != null ? R.string.es_instrument_true :
           R.string.es_instrument_magnetic), x, dp(18), 14);
-      paint.setColor(ink);
-      paint.setAlpha(110);
-      paint.setStrokeWidth(dp(1));
-      paint.setStyle(Paint.Style.STROKE);
-      canvas.drawCircle(x, y, radius, paint);
-      paint.setAlpha(255);
-      paint.setStyle(Paint.Style.FILL);
-      // Without a valid heading do not present a stationary compass rose as a measurement.
+      long frameTime = SystemClock.elapsedRealtime();
+      if (heading == null || trueNorth != (t != null)) animation.clear();
       if (heading != null)
       {
-        for (int angle = 0; angle < 360; angle += 5)
-        {
-          double a = Math.toRadians(angle - heading.value);
-          float dx = (float) Math.sin(a), dy = -(float) Math.cos(a);
-          float inner = radius - dp(angle % 30 == 0 ? 11 : 5);
-          line(canvas, x + inner * dx, y + inner * dy,
-              x + radius * dx, y + radius * dy, angle % 30 == 0 ? 220 : 100);
-          if (angle % 90 == 0)
-          {
-            int id = switch (angle) {
-              case 0 -> R.string.es_compass_north;
-              case 90 -> R.string.es_compass_east;
-              case 180 -> R.string.es_compass_south;
-              default -> R.string.es_compass_west;
-            };
-            float r = radius - dp(22);
-            label(canvas, getContext().getString(id), x + r * dx, y + r * dy + dp(4), 12);
-          }
-        }
-        pointer.reset();
-        pointer.moveTo(x, y - radius - dp(2));
-        pointer.lineTo(x - dp(5), y - radius + dp(8));
-        pointer.lineTo(x + dp(5), y - radius + dp(8));
-        pointer.close();
-        paint.setColor(ink);
-        canvas.drawPath(pointer, paint);
+        trueNorth = t != null;
+        animation.retarget(heading.value, frameTime);
       }
-      label(canvas, heading(heading), x, y + dp(8), 27);
+      CompassRose.draw(getContext(), canvas, paint, pointer, ink, x, y, radius,
+          animation.value(frameTime), heading == null ? Double.NaN : heading.value, Double.NaN);
+      if (animation.running(frameTime)) postInvalidateOnAnimation();
 
       label(canvas, getContext().getString(R.string.es_instrument_vertical_speed), x, dp(225), 14);
       label(canvas, rate(speed), x, dp(253), 24);

@@ -12,3 +12,10 @@ Routing and route planning, ruler integration and route analysis. Preserve origi
 
 ## Acceptance
 Test only changed or affected functionality plus essential startup and data-preservation smoke checks. Verify smooth compass transitions across north, target arrow alignment, missing-data behavior, and diagnostic descriptions. Keep manual checkpoint builds infrequent; run full configured CI and device tests at the next requested checkpoint. GNSS accuracy and physical reception tests remain deferred until adequate reception is available.
+
+
+## V0.3 continuation and compass implementation
+
+User confirmed the full remaining roadmap on 25 December 2026 and requested immediate documentation of new decisions/checkpoints for continuity across chats. Work on v0.0-baseline, starting from accepted V0.2 commit 7e7bbc5; main is the upstream baseline, not the development branch. Preserve existing tested features. Additional V0.3 scope: standalone inclinometer, level, step counter, stopwatch/timers, local Sun/Moon astronomy, solar compass, Polaris direction, shadows/calendar; then routing/ruler, mixed legs, waypoint editing, geodetic measurements and route metrics. These are pending, not completed by accepting V0.2. Weather and full external devices remain deferred per roadmap; generic external API review immediately before V0.8. No CI build without explicit request.
+
+Shared CompassRose drawing introduced for live and target compass; 250 ms shortest-arc easing retargets from displayed angle, repeated samples do not restart animation, missing/stale readings clear interpolation. Target screen uses true heading only, existing distance/bearing validity checks unchanged, with a separate target arrow. Adjacent text retains actual measured angle, not interpolated angle. Both portrait and landscape layouts updated; targeted JVM test added to InstrumentMathTest. Source changes are not compiled or phone-tested. Next: localized diagnostic purpose descriptions, then standalone instruments and astronomy. Check both north transitions, invalid/stale heading, target within fix uncertainty, pause/resume, theme and compact landscape/portrait at next checkpoint.

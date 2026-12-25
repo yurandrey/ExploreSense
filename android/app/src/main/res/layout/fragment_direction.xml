@@ -8,13 +8,12 @@
   android:paddingStart="@dimen/margin_direction_side"
   android:paddingEnd="@dimen/margin_direction_side"
   tools:background="@color/bg_dialog_translucent">
-  <app.organicmaps.widget.ArrowView
+  <app.organicmaps.widget.TargetCompassView
     android:id="@+id/av__direction"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
+    android:layout_width="192dp"
+    android:layout_height="192dp"
     android:layout_centerInParent="true"
-    android:layout_marginTop="@dimen/margin_direction_small"
-    app:srcCompat="@drawable/ic_direction_fullscreen"/>
+    android:layout_marginTop="@dimen/margin_direction_small"/>
 
   <com.google.android.material.textview.MaterialTextView
     android:id="@+id/tv__subtitle"

@@ -19,7 +19,7 @@ import app.organicmaps.sdk.bookmarks.data.DistanceAndAzimut;
 import app.organicmaps.sdk.bookmarks.data.MapObject;
 import app.organicmaps.util.UiUtils;
 import app.organicmaps.util.Utils;
-import app.organicmaps.widget.ArrowView;
+import app.organicmaps.widget.TargetCompassView;
 import app.organicmaps.measurements.PhoneMeasurements;
 import app.organicmaps.sdk.measurements.Measurement;
 import app.organicmaps.sdk.measurements.Measurement.Quantity;
@@ -33,7 +33,7 @@ public class DirectionFragment extends DialogFragment
 {
   private static final String EXTRA_MAP_OBJECT = "MapObject";
 
-  private ArrowView mAvDirection;
+  private TargetCompassView mAvDirection;
   private MaterialTextView mTvTitle;
   private MaterialTextView mTvSubtitle;
   private MaterialTextView mTvDistance;
@@ -83,7 +83,7 @@ public class DirectionFragment extends DialogFragment
     mTvSubtitle = root.findViewById(R.id.tv__subtitle);
     mTvDistance = root.findViewById(R.id.tv__straight_distance);
     mTvAzimuth = root.findViewById(R.id.tv__azimuth);
-    mAvDirection.setVisibility(View.INVISIBLE);
+    mAvDirection.setInk(mTvDistance.getCurrentTextColor());
     mTvDistance.setText("—");
     mTvAzimuth.setText(R.string.es_target_wait_position);
 
@@ -126,6 +126,7 @@ public class DirectionFragment extends DialogFragment
   public void onPause()
   {
     handler.removeCallbacks(refreshDirection);
+    if (mAvDirection != null) mAvDirection.update(null, Double.NaN);
     if (subscription != null) subscription.close();
     subscription = null;
     measurements = null;
@@ -147,7 +148,9 @@ public class DirectionFragment extends DialogFragment
     long now = SystemClock.elapsedRealtimeNanos();
     Location fix = location.isActive() ? location.getSavedLocation() : null;
     long age = fix == null ? Long.MAX_VALUE : now - fix.getElapsedRealtimeNanos();
-    boolean showArrow = false;
+    double targetBearing = Double.NaN;
+    Measurement heading = measurements.latest(Quantity.TRUE_HEADING_DEG);
+    if (heading != null && !heading.isFresh(now)) heading = null;
     String distanceText = "—";
     String details = getString(R.string.es_target_wait_position);
     if (fix != null && fix.getElapsedRealtimeNanos() > 0 && age >= 0 && age <= 30_000_000_000L)
@@ -165,14 +168,11 @@ public class DirectionFragment extends DialogFragment
         {
           String bearing = String.format(Locale.getDefault(), "%03d°", Math.round(target.bearingDeg) % 360);
           details = getString(R.string.es_target_true_bearing, bearing);
-          Measurement heading = measurements.latest(Quantity.TRUE_HEADING_DEG);
-          if (heading == null || !heading.isFresh(now))
+          if (heading == null)
             details += "\n" + getString(R.string.es_target_wait_compass);
           else
           {
-            double relative = target.relativeHeading(heading.value);
-            mAvDirection.setAzimuth(Math.toRadians(relative));
-            showArrow = true;
+            targetBearing = target.bearingDeg;
             details += "\n" + getString(R.string.es_target_phone_heading,
                 String.format(Locale.getDefault(), "%03d°", Math.round(heading.value) % 360));
           }
@@ -180,12 +180,12 @@ public class DirectionFragment extends DialogFragment
       }
       catch (IllegalArgumentException ignored)
       {
-        showArrow = false;
+        targetBearing = Double.NaN;
         distanceText = "—";
         details = getString(R.string.es_target_wait_position);
       }
     }
-    mAvDirection.setVisibility(showArrow ? View.VISIBLE : View.INVISIBLE);
+    mAvDirection.update(heading, targetBearing);
     if (!android.text.TextUtils.equals(mTvDistance.getText(), distanceText))
       mTvDistance.setText(distanceText);
     if (!android.text.TextUtils.equals(mTvAzimuth.getText(), details))

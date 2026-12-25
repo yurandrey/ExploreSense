@@ -13,6 +13,25 @@ public class InstrumentMathTest
     assertTrue(Double.isNaN(InstrumentMath.normalizeHeading(Double.POSITIVE_INFINITY)));
   }
 
+  @Test public void compassAnimationUsesShortestArcAndRetargets()
+  {
+    HeadingAnimation a = new HeadingAnimation();
+    a.retarget(359, 0);
+    a.retarget(1, 100);
+    assertEquals(0, a.value(225), 0.00001);
+    a.retarget(350, 225);
+    assertEquals(0, a.value(225), 0.00001);
+    assertEquals(355, a.value(350), 0.00001);
+    a.retarget(350, 350); // repeated samples must not restart the animation
+    assertEquals(350, a.value(475), 0.00001);
+    assertFalse(a.running(475));
+    a.clear();
+    assertTrue(Double.isNaN(a.value(500)));
+    a.retarget(1, 600);
+    a.retarget(359, 700);
+    assertEquals(0, a.value(825), 0.00001);
+  }
+
   @Test public void standardPressureAltitude()
   {
     assertEquals(0, InstrumentMath.pressureAltitude(101325, 101325), 0.001);
