@@ -788,8 +788,10 @@ void RouteRenderer::SetSubrouteVisibility(dp::DrapeID id, bool isVisible)
 
 bool RouteRenderer::HasTransitData() const
 {
+  bool const mixed = std::any_of(m_subroutes.begin(), m_subroutes.end(), [](SubrouteInfo const & info)
+  { return info.m_subroute->m_isMixedPreview; });
   for (auto const & subroute : m_subroutes)
-    if (!subroute.m_subroute->m_isMixedPreview && subroute.m_subroute->m_routeType == RouteType::Transit)
+    if (subroute.m_subroute->m_isMixedPreview == mixed && subroute.m_subroute->m_routeType == RouteType::Transit)
       return true;
 
   return false;
@@ -797,8 +799,10 @@ bool RouteRenderer::HasTransitData() const
 
 bool RouteRenderer::IsRulerRoute() const
 {
+  bool const mixed = std::any_of(m_subroutes.begin(), m_subroutes.end(), [](SubrouteInfo const & info)
+  { return info.m_subroute->m_isMixedPreview; });
   for (auto const & subroute : m_subroutes)
-    if (!subroute.m_subroute->m_isMixedPreview && subroute.m_subroute->m_routeType == RouteType::Ruler)
+    if (subroute.m_subroute->m_isMixedPreview == mixed && subroute.m_subroute->m_routeType == RouteType::Ruler)
       return true;
 
   return false;

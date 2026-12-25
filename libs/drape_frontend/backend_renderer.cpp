@@ -356,7 +356,10 @@ void BackendRenderer::AcceptMessage(ref_ptr<Message> message)
   case Message::Type::RemoveSubroute:
   {
     ref_ptr<RemoveSubrouteMessage> msg = message;
-    m_routeBuilder->ClearRouteCache();
+    if (msg->NeedDeactivateFollowing() || msg->GetSegmentId() == 0)
+      m_routeBuilder->ClearRouteCache();
+    else
+      m_routeBuilder->RemoveSubrouteFromCache(msg->GetSegmentId());
     // We have to resend the message to FR, because it guaranties that
     // RemoveSubroute will be processed after FlushSubrouteMessage.
     m_commutator->PostMessage(

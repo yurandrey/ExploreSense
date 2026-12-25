@@ -36,6 +36,7 @@ public:
                    std::vector<ArrowBorders> const & borders, ref_ptr<dp::TextureManager> textures, int recacheId);
 
   void ClearRouteCache();
+  void RemoveSubrouteFromCache(dp::DrapeID id);
 
 private:
   FlushFn m_flushFn;

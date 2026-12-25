@@ -53,6 +53,11 @@ void RouteBuilder::ClearRouteCache()
   m_routeCache.clear();
 }
 
+void RouteBuilder::RemoveSubrouteFromCache(dp::DrapeID id)
+{
+  m_routeCache.erase(id);
+}
+
 void RouteBuilder::BuildArrows(ref_ptr<dp::GraphicsContext> context, dp::DrapeID subrouteId,
                                std::vector<ArrowBorders> const & borders, ref_ptr<dp::TextureManager> textures,
                                int recacheId)

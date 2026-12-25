@@ -194,6 +194,7 @@ public final class MixedRouteDialog
             clearJob(R.string.es_mixed_idle);
             plan = draft.assign(leg, MODES[which]);
             modeButtons.get(leg).setText(label(MODES[which]));
+            status.setText(plan.ready() ? R.string.es_mixed_idle : R.string.es_mixed_assign_all);
             updateButtons(false);
           }
           d.dismiss();

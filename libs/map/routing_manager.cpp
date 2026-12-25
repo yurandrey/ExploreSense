@@ -739,6 +739,7 @@ void RoutingManager::OnNeedMoreMaps(uint64_t routeId, storage::CountriesSet cons
   if (m_routingSession.IsRouteValid() && !m_routingSession.IsRouteId(routeId))
     return;
 
+  CancelMixedPlanning();
   HidePreviewSegments();
   CallRouteBuilded(RouterResultCode::NeedMoreMaps, absentCountries);
 }
@@ -856,6 +857,7 @@ void RoutingManager::SetRouterImpl(RouterType type)
 
 void RoutingManager::RemoveRoute(bool deactivateFollowing)
 {
+  CancelMixedPlanning();
   ClearPreviewedTurn();
 
   GetPlatform().RunTask(Platform::Thread::Gui, [this, deactivateFollowing]()
