@@ -1285,4 +1285,17 @@
     <string name="es_backup_write_failed">Could not write or verify the backup. Do not use the incomplete destination file.</string>
     <string name="es_debug_functions">Debug functions</string>
     <string name="es_debug_functions_summary">Show optional GNSS and map coverage diagnostics and local logging controls.</string>
+    <string name="es_phone_sensors">Phone sensors</string>
+    <string name="es_phone_sensors_summary">Available instruments and reported hardware characteristics</string>
+    <string name="es_phone_sensors_info">Default Android sensors. These are reported specifications, not live readings or measured accuracy.</string>
+    <string name="es_sensor_acceleration">Accelerometer</string>
+    <string name="es_sensor_gyro">Gyroscope</string>
+    <string name="es_sensor_magnetic">Magnetometer</string>
+    <string name="es_sensor_pressure">Barometer</string>
+    <string name="es_sensor_temperature">Ambient temperature</string>
+    <string name="es_sensor_humidity">Relative humidity</string>
+    <string name="es_sensor_light">Ambient light</string>
+    <string name="es_sensor_unavailable">Unavailable</string>
+    <string name="es_sensor_specs">Range: %1$.4g %3$s; resolution: %2$.4g %3$s</string>
+    <string name="es_sensor_min_interval">Minimum reported interval: %1$.3g ms</string>
 </resources>

@@ -31,6 +31,10 @@ public final class PositioningSettingsFragment extends BaseXmlSettingsFragment
     super.onViewCreated(view, savedInstanceState);
     initLocationInterval();
     initPlayServicesPrefsCallbacks();
+    getPreference("exploresense_phone_sensors").setOnPreferenceClickListener(pref -> {
+      PhoneSensorsDialog.show(requireContext());
+      return true;
+    });
     getPreference("exploresense_gnss_diagnostics").setOnPreferenceClickListener(pref -> {
       showGnssDiagnostics();
       return true;

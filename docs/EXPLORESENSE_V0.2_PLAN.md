@@ -21,3 +21,9 @@ Continue the agreed sensor and measurement subsystem: internal sensor inventory,
 ## Acceptance and release discipline
 
 Use unit tests and static checks during implementation, checkpoint builds only by explicit request. Regression-test the moved settings and QR/panel entry points, debug visibility, sensor availability, missing/stale readings, and coverage zoom transitions. Physical satellite reception, external receiver tests and map update checks remain deferred until suitable conditions/equipment/update are available. Privacy constraints unchanged: no telemetry or account upload, only intended map network operations and OS positioning; local-only diagnostics and user-initiated exports.
+
+## First implementation checkpoint
+
+Quick access now has direct QR scanning instead of the creation submenu, no GNSS or panel controls. Point-card QR and panel tap-to-configure remain unchanged. GNSS diagnostics moved to Positioning and coverage diagnostics remain in Map appearance; both are visible only with the new default-off Advanced debug switch. File logging is also gated by that switch at SDK startup and stopped on disabling it. Normal network monitor, crash report clipboard and custom map server remain available. Lightweight diagnostic counters have not yet been gated; that requires separate review of rendering and location dependencies.
+
+Added normal (non-debug) Phone sensors inventory under Positioning for Android default accelerometer, gyroscope, magnetometer, barometer, ambient temperature, humidity and light sensors. Shows availability and reported range/resolution/minimum delay; no active sampling or persistent recording. This is the first internal-sensor step, not the full measurement service. No new external-device implementation before API agreement. Coverage flicker investigation remains pending. Static inspection only; no build requested.

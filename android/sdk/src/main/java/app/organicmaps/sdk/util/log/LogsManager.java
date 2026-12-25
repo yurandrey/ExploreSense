@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat;
 import app.organicmaps.sdk.BuildConfig;
 import app.organicmaps.sdk.R;
 import app.organicmaps.sdk.util.Config;
+import app.organicmaps.sdk.util.DebugFunctions;
 import app.organicmaps.sdk.util.ROMUtils;
 import app.organicmaps.sdk.util.StringUtils;
 import java.io.File;
@@ -84,7 +85,8 @@ public final class LogsManager
     mApplicationContext = context.getApplicationContext();
     mPrefs = prefs;
 
-    mIsFileLoggingEnabled = mPrefs.getBoolean(mApplicationContext.getString(R.string.pref_enable_logging), false);
+    mIsFileLoggingEnabled = DebugFunctions.isEnabled(mApplicationContext) &&
+        mPrefs.getBoolean(mApplicationContext.getString(R.string.pref_enable_logging), false);
     Log.i(TAG, "isFileLoggingEnabled preference: " + mIsFileLoggingEnabled);
     mIsFileLoggingEnabled = mIsFileLoggingEnabled && ensureLogsFolder() != null;
 

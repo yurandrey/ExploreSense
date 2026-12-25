@@ -1198,4 +1198,17 @@
     <string name="es_backup_write_failed">Не удалось записать или проверить резервную копию. Не используйте неполный файл.</string>
     <string name="es_debug_functions">Отладочные функции</string>
     <string name="es_debug_functions_summary">Показывать дополнительную диагностику GNSS, подсветки областей и настройки локальных журналов.</string>
+    <string name="es_phone_sensors">Датчики телефона</string>
+    <string name="es_phone_sensors_summary">Доступные приборы и их заявленные характеристики</string>
+    <string name="es_phone_sensors_info">Основные датчики Android. Указаны заявленные характеристики, а не текущие измерения или фактическая точность.</string>
+    <string name="es_sensor_acceleration">Акселерометр</string>
+    <string name="es_sensor_gyro">Гироскоп</string>
+    <string name="es_sensor_magnetic">Магнитометр</string>
+    <string name="es_sensor_pressure">Барометр</string>
+    <string name="es_sensor_temperature">Температура окружающей среды</string>
+    <string name="es_sensor_humidity">Относительная влажность</string>
+    <string name="es_sensor_light">Освещённость</string>
+    <string name="es_sensor_unavailable">Недоступен</string>
+    <string name="es_sensor_specs">Диапазон: %1$.4g %3$s; разрешение: %2$.4g %3$s</string>
+    <string name="es_sensor_min_interval">Минимальный заявленный интервал: %1$.3g мс</string>
 </resources>

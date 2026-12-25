@@ -1,16 +1,16 @@
 package app.organicmaps.settings;
 
 import android.content.Context;
-import androidx.preference.PreferenceManager;
+import app.organicmaps.sdk.util.DebugFunctions;
 
 /** Optional developer UI, separate from normal instruments and privacy controls. */
 public final class DebugSettings
 {
-  public static final String KEY = "exploresense_debug_functions";
+  public static final String KEY = DebugFunctions.KEY;
   private DebugSettings() {}
 
   public static boolean isEnabled(Context context)
   {
-    return PreferenceManager.getDefaultSharedPreferences(context).getBoolean(KEY, false);
+    return DebugFunctions.isEnabled(context);
   }
 }

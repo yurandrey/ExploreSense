@@ -20,6 +20,10 @@
   <Preference android:persistent="false" android:selectable="false"
     android:summary="@string/es_location_interval_explanation" />
 
+  <Preference android:key="exploresense_phone_sensors"
+    android:persistent="false" android:title="@string/es_phone_sensors"
+    android:summary="@string/es_phone_sensors_summary" app:singleLineTitle="false" />
+
   <Preference android:key="exploresense_gnss_diagnostics"
     android:persistent="false" android:title="@string/es_gnss_diagnostics"
     app:isPreferenceVisible="false" app:singleLineTitle="false" />
