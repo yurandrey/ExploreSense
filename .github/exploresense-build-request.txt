@@ -1,4 +1,4 @@
-V0.3 checkpoint retry after run 51843570629.
-Source parent: 229080517b275f7a1afd17fa22a4254d385168ce
+Explicit V0.3 consolidated post-device-feedback checkpoint requested 2026-12-26.
+Source parent: 76bb5023bb32cce01782b1a4eb1a5924ca2a901a
 Target: WebBeta arm64
-Fix actual MissingPermission in mixed leg completion (Activity and service) and mismatched double/int in native journey test. Repeat full configured CI, no additional features.
+All V0.3 revisions including shared note UUID links, menu/notes backup and WGS84 GeographicLib; full configured Lint, native routing and Java regression suite.
