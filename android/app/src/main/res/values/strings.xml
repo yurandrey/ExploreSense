@@ -1340,4 +1340,23 @@
     <string name="es_panel_map_zoom">Map zoom level</string>
     <string name="es_coverage_max_zoom">Downloaded coverage maximum zoom</string>
     <string name="es_coverage_max_zoom_summary">Coverage is visible through this integer draw zoom, inclusive. Higher levels may increase rendering work.</string>
+    <string name="es_diag_title">Measurement diagnostics</string>
+    <string name="es_diag_summary">Live providers, GNSS signals and every Android sensor</string>
+    <string name="es_diag_explanation">Read-only live diagnostics. Only received provider fixes are shown. Select one sensor below. E: ephemeris; A: almanac; U: used in fix. No recording.</string>
+    <string name="es_diag_providers">Position sources</string>
+    <string name="es_diag_satellites">Satellite signals</string>
+    <string name="es_diag_live_sensor">Selected sensor</string>
+    <string name="es_diag_sensor_count">Available sensors: %1$d</string>
+    <string name="es_diag_sensor_specs">Range: %1$.3f; resolution: %2$.5f; power: %3$.3f mA; min interval: %4$.3f ms; reporting mode: %5$d</string>
+    <string name="es_diag_select_sensor">Select a sensor below.</string>
+    <string name="es_diag_sensor_not_subscribed">No continuous subscription available.</string>
+    <string name="es_diag_raw_values">Raw Android values</string>
+    <string name="es_diag_sample_status">Events: %1$d; interval: %2$s; rate: %3$s; age: %4$s; Android accuracy status: %5$s</string>
+    <string name="es_diag_requested_providers">Requested providers: %1$s</string>
+    <string name="es_diag_hacc">Horizontal accuracy</string>
+    <string name="es_diag_vacc">Vertical accuracy</string>
+    <string name="es_diag_ellipsoid">Ellipsoid altitude</string>
+    <string name="es_diag_msl">MSL altitude</string>
+    <string name="es_diag_ttff">TTFF: %1$s</string>
+    <string name="es_diag_status_age">Satellite status age: %1$s</string>
 </resources>

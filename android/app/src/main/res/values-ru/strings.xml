@@ -1253,4 +1253,23 @@
     <string name="es_panel_map_zoom">Уровень масштаба карты</string>
     <string name="es_coverage_max_zoom">Максимальный масштаб подсветки</string>
     <string name="es_coverage_max_zoom_summary">Подсветка отображается до указанного уровня включительно. Большие значения могут увеличить нагрузку на отрисовку.</string>
+    <string name="es_diag_title">Диагностика измерений</string>
+    <string name="es_diag_summary">Источники координат, спутники и все датчики Android</string>
+    <string name="es_diag_explanation">Текущая диагностика без записи. Показаны только полученные координаты. Выберите один датчик ниже. E — эфемериды, A — альманах, U — использован в решении.</string>
+    <string name="es_diag_providers">Источники позиционирования</string>
+    <string name="es_diag_satellites">Сигналы спутников</string>
+    <string name="es_diag_live_sensor">Выбранный датчик</string>
+    <string name="es_diag_sensor_count">Доступные датчики: %1$d</string>
+    <string name="es_diag_sensor_specs">Диапазон: %1$.3f; разрешение: %2$.5f; ток: %3$.3f мА; мин. интервал: %4$.3f мс; режим событий: %5$d</string>
+    <string name="es_diag_select_sensor">Выберите датчик ниже.</string>
+    <string name="es_diag_sensor_not_subscribed">Непрерывная подписка недоступна.</string>
+    <string name="es_diag_raw_values">Исходные значения Android</string>
+    <string name="es_diag_sample_status">Событий: %1$d; интервал: %2$s; частота: %3$s; возраст: %4$s; статус точности Android: %5$s</string>
+    <string name="es_diag_requested_providers">Запрошенные источники: %1$s</string>
+    <string name="es_diag_hacc">Горизонтальная точность</string>
+    <string name="es_diag_vacc">Вертикальная точность</string>
+    <string name="es_diag_ellipsoid">Высота над эллипсоидом</string>
+    <string name="es_diag_msl">Высота над уровнем моря</string>
+    <string name="es_diag_ttff">TTFF: %1$s</string>
+    <string name="es_diag_status_age">Возраст статуса спутников: %1$s</string>
 </resources>

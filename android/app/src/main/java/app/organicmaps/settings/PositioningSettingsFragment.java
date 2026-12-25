@@ -104,6 +104,7 @@ public final class PositioningSettingsFragment extends BaseXmlSettingsFragment
   {
     super.onResume();
     getPreference("exploresense_gnss_diagnostics").setVisible(DebugSettings.isEnabled(requireContext()));
+    getPreference("exploresense_measurement_diagnostics").setVisible(DebugSettings.isEnabled(requireContext()));
   }
 
   private void showGnssDiagnostics()

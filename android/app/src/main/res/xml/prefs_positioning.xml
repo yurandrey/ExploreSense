@@ -28,6 +28,10 @@
     android:persistent="false" android:title="@string/es_phone_sensors"
     android:summary="@string/es_phone_sensors_summary" app:singleLineTitle="false" />
 
+  <PreferenceScreen android:key="exploresense_measurement_diagnostics"
+    android:title="@string/es_diag_title" android:summary="@string/es_diag_summary"
+    app:isPreferenceVisible="false" app:fragment="app.organicmaps.settings.MeasurementDiagnosticsFragment" />
+
   <Preference android:key="exploresense_gnss_diagnostics"
     android:persistent="false" android:title="@string/es_gnss_diagnostics"
     app:isPreferenceVisible="false" app:singleLineTitle="false" />

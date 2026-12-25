@@ -74,6 +74,11 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private final ProviderDiagnostics mProviderDiagnostics = new ProviderDiagnostics();
   private long mReceivedFixes;
   private long mAcceptedFixes;
+  private boolean mDetailedDiagnostics;
+  private GnssStatusCompat mDetailedGnssStatus;
+  private long mDetailedGnssTimeNs = -1;
+  private int mTtffMs = -1;
+  private final java.util.Map<String, Location> mDetailedFixes = new java.util.LinkedHashMap<>();
 
   @NonNull
   private final GnssStatusCompat.Callback mGnssStatusCallback = new GnssStatusCompat.Callback() {
@@ -81,6 +86,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
     public void onStarted()
     {
       mGnssStarted = true;
+      mTtffMs = -1;
       Logger.d(TAG);
     }
 
@@ -90,12 +96,16 @@ public class LocationHelper implements BaseLocationProvider.Listener
       mGnssStarted = false;
       mSatellitesVisible = -1;
       mSatellitesUsed = -1;
+      mDetailedGnssStatus = null;
+      mDetailedGnssTimeNs = -1;
+      mTtffMs = -1;
       Logger.d(TAG);
     }
 
     @Override
     public void onFirstFix(int ttffMillis)
     {
+      mTtffMs = ttffMillis;
       Logger.d(TAG, "ttffMillis = " + ttffMillis);
     }
 
@@ -115,6 +125,11 @@ public class LocationHelper implements BaseLocationProvider.Listener
       mGnssStarted = true;
       mSatellitesVisible = status.getSatelliteCount();
       mSatellitesUsed = used;
+      if (mDetailedDiagnostics)
+      {
+        mDetailedGnssStatus = status;
+        mDetailedGnssTimeNs = android.os.SystemClock.elapsedRealtimeNanos();
+      }
       Logger.d(TAG, "total = " + status.getSatelliteCount() + " used = " + used + " fixed = " + fixed);
     }
   };
@@ -196,6 +211,26 @@ public class LocationHelper implements BaseLocationProvider.Listener
                                         mSavedLocation.getBearing());
   }
 
+  /** Foreground diagnostic observer only; does not change location requests. */
+  public void setDetailedDiagnostics(boolean enabled)
+  {
+    mDetailedDiagnostics = enabled;
+    mDetailedFixes.clear();
+    mDetailedGnssStatus = null;
+    mDetailedGnssTimeNs = -1;
+  }
+
+  public java.util.List<Location> getDetailedFixes()
+  {
+    java.util.List<Location> result = new java.util.ArrayList<>();
+    for (Location fix : mDetailedFixes.values()) result.add(new Location(fix));
+    return result;
+  }
+
+  @Nullable public GnssStatusCompat getDetailedGnssStatus() { return mDetailedGnssStatus; }
+  public long getDetailedGnssTimeNs() { return mDetailedGnssTimeNs; }
+  public int getTtffMs() { return mTtffMs; }
+
   public int getSatellitesVisible() { return mSatellitesVisible; }
   public int getSatellitesUsed() { return mSatellitesUsed; }
   public String getProviderName() { return mLocationProvider.getClass().getSimpleName(); }
@@ -264,6 +299,14 @@ public class LocationHelper implements BaseLocationProvider.Listener
       return;
     }
 
+    if (mDetailedDiagnostics)
+    {
+      String key = location.getProvider() == null ? "unknown" : location.getProvider();
+      Location previous = mDetailedFixes.get(key);
+      if ((previous != null || mDetailedFixes.size() < 16) &&
+          (previous == null || location.getElapsedRealtimeNanos() > previous.getElapsedRealtimeNanos()))
+        mDetailedFixes.put(key, new Location(location));
+    }
     ++mReceivedFixes;
     mProviderDiagnostics.received(location.getProvider(), location.getElapsedRealtimeNanos(),
                                   location.hasAccuracy() ? location.getAccuracy() : Float.NaN);
@@ -685,6 +728,10 @@ public class LocationHelper implements BaseLocationProvider.Listener
     LocationManagerCompat.unregisterGnssStatusCallback(locationManager, mGnssStatusCallback);
     mGnssCallbackRegistered = false;
     mGnssStarted = false;
+    mDetailedGnssStatus = null;
+    mDetailedGnssTimeNs = -1;
+    mTtffMs = -1;
+    mDetailedFixes.clear();
   }
 
   @UiThread
