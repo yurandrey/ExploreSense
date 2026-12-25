@@ -93,7 +93,10 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     boolean index = "index".equals(sourceKind);
     category.setVisible(index);
     position.setVisible(index);
-    explanation.setVisible(index);
+    explanation.setVisible(true);
+    if ("provider".equals(sourceKind)) explanation.setSummary(DiagnosticPurpose.provider(providerName));
+    if ("gnss".equals(sourceKind)) explanation.setSummary(R.string.es_purpose_gnss);
+    if ("raw".equals(sourceKind)) explanation.setSummary(R.string.es_purpose_raw_gnss);
     providers.setVisible("provider".equals(sourceKind));
     satellites.setVisible("gnss".equals(sourceKind));
     live.setVisible("sensor".equals(sourceKind));
@@ -124,9 +127,15 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
         if (identity(sensor).equals(args.getString(SENSOR_IDENTITY))) selected = sensor;
       }
       if (selected == null)
+      {
+        explanation.setSummary(R.string.es_diag_sensor_unavailable_now);
         live.setSummary(R.string.es_diag_sensor_unavailable_now);
+      }
       else
+      {
+        explanation.setSummary(DiagnosticPurpose.sensor(selected.getType()));
         live.setTitle(selected.getName());
+      }
       return;
     }
     if (!index) return;
