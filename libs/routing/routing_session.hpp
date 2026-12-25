@@ -315,6 +315,7 @@ private:
   int m_moveAwayCounterSinceLastAnnounce = 0;
   m2::PointD m_lastGoodPosition;
   bool m_autoReroute = true;
+  bool m_installedMixedLeg = false;
 
   m2::PointD m_userCurrentPosition;
   bool m_userCurrentPositionValid = false;

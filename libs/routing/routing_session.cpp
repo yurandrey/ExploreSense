@@ -110,6 +110,7 @@ uint64_t RoutingSession::InstallCalculatedLeg(RouterType mode, Route const & sou
   route->m_routeId = id;
   SetRouter(std::move(router), std::move(finder));
   SetRoutingSettings(settings);
+  m_installedMixedLeg = true;
   m_checkpoints = Checkpoints(start, finish);
   ClearPositionAccumulator();
   m_projectedToRoadGraph = false;
@@ -191,6 +192,8 @@ void RoutingSession::RemoveRoute()
 void RoutingSession::RebuildRouteOnTrafficUpdate()
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
+  // Mixed legs reroute only via the journey's token-checked current-mode path.
+  if (m_installedMixedLeg) return;
   m2::PointD startPoint;
 
   {
@@ -291,6 +294,7 @@ void RoutingSession::Reset()
   m_router->ClearState();
 
   m_passedDistanceOnRouteMeters = 0.0;
+  m_installedMixedLeg = false;
   m_isFollowing = false;
   m_lastCompletionPercent = 0;
 

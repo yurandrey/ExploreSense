@@ -1537,6 +1537,120 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeShowMixedPla
   return id > 0 && frm()->GetRoutingManager().ShowMixedPlanningPreview(static_cast<uint64_t>(id));
 }
 
+// The wire phase/mode/action numbers are explicit, independent of future enum changes.
+static std::optional<routing::MixedJourney::Token> CheckedJourneyToken(jlong id, jlong attempt, jint step)
+{
+  if (id <= 0 || attempt < 0 || step < 0 || step >= 127)
+    return std::nullopt;
+  routing::MixedJourney::Token token{static_cast<uint64_t>(id), static_cast<uint64_t>(attempt),
+                                     static_cast<size_t>(step)};
+  auto const * journey = frm()->GetRoutingManager().GetMixedJourney();
+  if (!journey || !(journey->GetStep().m_token == token))
+    return std::nullopt;
+  return token;
+}
+
+static bool ValidJourneyFix(double lat, double lon, double accuracy)
+{
+  return std::isfinite(lat) && std::isfinite(lon) && std::isfinite(accuracy) &&
+      std::abs(lat) <= mercator::YToLat(mercator::Bounds::kMaxY) && mercator::ValidLon(lon) &&
+      accuracy >= 0.0 && accuracy <= 100.0;
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeBeginMixedJourney(JNIEnv *, jclass, jlong id)
+{
+  return id > 0 && frm()->GetRoutingManager().BeginMixedJourney(static_cast<uint64_t>(id));
+}
+
+JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMixedJourneyState(JNIEnv * env, jclass)
+{
+  auto & manager = frm()->GetRoutingManager();
+  manager.PollMixedJourney();
+  auto const * journey = manager.GetMixedJourney();
+  if (!journey) return nullptr;
+  auto const step = journey->GetStep();
+  jint mode, phase;
+  switch (step.m_leg.m_mode)
+  {
+  case routing::RouterType::Vehicle: mode = 0; break;
+  case routing::RouterType::Pedestrian: mode = 1; break;
+  case routing::RouterType::Bicycle: mode = 2; break;
+  case routing::RouterType::Ruler: mode = 4; break;
+  default: return nullptr;
+  }
+  using Phase = routing::MixedJourney::Phase;
+  switch (journey->GetPhase())
+  {
+  case Phase::AwaitingLeg: phase = 0; break;
+  case Phase::Preparing: phase = 1; break;
+  case Phase::Ready: phase = 2; break;
+  case Phase::Following: phase = 3; break;
+  case Phase::Manual: phase = 4; break;
+  case Phase::AwaitingTransition: phase = 5; break;
+  case Phase::Failed: phase = 6; break;
+  case Phase::Finished: phase = 7; break;
+  case Phase::Cancelled: phase = 8; break;
+  default: return nullptr;
+  }
+  jlong const values[] = {static_cast<jlong>(step.m_token.m_session), static_cast<jlong>(step.m_token.m_attempt),
+      static_cast<jlong>(step.m_token.m_leg), static_cast<jlong>(journey->GetStepCount()),
+      static_cast<jlong>(step.m_leg.m_sourceLeg), mode, phase,
+      (step.m_leg.m_manual ? 1 : 0) | (step.m_leg.m_isConnection ? 2 : 0),
+      static_cast<jlong>(journey->GetActiveRouteId())};
+  auto array = env->NewLongArray(9);
+  if (array) env->SetLongArrayRegion(array, 0, 9, values);
+  return array;
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMixedJourneyStep(
+    JNIEnv * env, jclass, jlong id, jlong attempt, jint index)
+{
+  if (!CheckedJourneyToken(id,attempt,index)) return nullptr;
+  auto const step = frm()->GetRoutingManager().GetMixedJourney()->GetStep();
+  auto const a = mercator::ToLatLon(step.m_start), b = mercator::ToLatLon(step.m_finish);
+  jdouble const values[] = {a.m_lat, a.m_lon, b.m_lat, b.m_lon, step.m_distanceM,
+                           step.m_timeSec.value_or(std::numeric_limits<double>::quiet_NaN())};
+  auto array = env->NewDoubleArray(6);
+  if (array) env->SetDoubleArrayRegion(array, 0, 6, values);
+  return array;
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeMixedJourneyAction(
+    JNIEnv *, jclass, jlong id, jlong attempt, jint index, jint action, jdouble lat, jdouble lon, jdouble accuracy)
+{
+  auto const token = CheckedJourneyToken(id,attempt,index);
+  if (!token) return false;
+  auto & manager = frm()->GetRoutingManager();
+  switch (action)
+  {
+  case 0: return manager.PrepareMixedJourneyStep(*token);
+  case 1:
+    return ValidJourneyFix(lat,lon,accuracy) &&
+        manager.StartMixedRoadStep(*token, mercator::FromLatLon(lat,lon),accuracy);
+  case 2:
+    return ValidJourneyFix(lat,lon,accuracy) &&
+        manager.ConfirmMixedDirectStep(*token, mercator::FromLatLon(lat,lon),accuracy);
+  case 3: return manager.AdvanceMixedJourney(*token);
+  case 4: return manager.CancelMixedJourney(token->m_session);
+  default: return false;
+  }
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMixedDirectInfo(
+    JNIEnv * env, jclass, jlong id, jlong attempt, jint index, jdouble lat, jdouble lon, jdouble accuracy)
+{
+  auto const token = CheckedJourneyToken(id,attempt,index);
+  if (!token || !ValidJourneyFix(lat,lon,accuracy)) return nullptr;
+  auto const info = frm()->GetRoutingManager().GetMixedJourney()->GetDirectInfo(
+      *token, mercator::FromLatLon(lat,lon),accuracy);
+  if (!info) return nullptr;
+  jdouble const values[] = {info->m_distanceM,
+      info->m_trueBearingDeg.value_or(std::numeric_limits<double>::quiet_NaN()), info->m_nearTarget ? 1.0 : 0.0};
+  auto array = env->NewDoubleArray(3);
+  if (array) env->SetDoubleArrayRegion(array,0,3,values);
+  return array;
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeCancelMixedPlanning(JNIEnv *, jclass, jlong id)
 {
   if (id > 0)

@@ -882,17 +882,23 @@ void RoutingManager::PollMixedJourney()
       !m_routingSession.IsFinished())
     return;
   auto const step = m_mixedJourney->GetStep();
-  m_routingSession.RouteCall([this,&step](Route const & route)
+  bool arrived = false;
+  m_routingSession.RouteCall([this,&step,&arrived](Route const & route)
   {
     if (route.IsValid())
-      m_mixedJourney->ArriveRoad(step.m_token, step.m_leg.m_mode, route.GetRouteId(), route.GetPoly().Back());
+      arrived = m_mixedJourney->ArriveRoad(step.m_token, step.m_leg.m_mode, route.GetRouteId(), route.GetPoly().Back());
   });
+  // Release the completed active road route outside the RouteCall callback.
+  if (arrived) ResetMixedLeg();
 }
 
 bool RoutingManager::ConfirmMixedDirectStep(MixedJourney::Token token, m2::PointD const & position, double accuracyM)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ("ConfirmMixedDirectStep"));
-  return m_mixedJourney && m_mixedJourney->ConfirmDirectArrival(token, position, accuracyM);
+  if (!m_mixedJourney || !m_mixedJourney->ConfirmDirectArrival(token, position, accuracyM))
+    return false;
+  ResetMixedLeg();
+  return true;
 }
 
 bool RoutingManager::AdvanceMixedJourney(MixedJourney::Token token)
@@ -1903,7 +1909,8 @@ void RoutingManager::CallRouteBuilded(RouterResultCode code, storage::CountriesS
 
 void RoutingManager::MatchLocationToRoute(location::GpsInfo & location, location::RouteMatchingInfo & routeMatchingInfo)
 {
-  if (!IsRoutingActive())
+  if (!IsRoutingActive() ||
+      (m_mixedJourney && m_mixedJourney->GetPhase() != MixedJourney::Phase::Following))
     return;
 
   bool const matchedToRoute = m_routingSession.MatchLocationToRoute(location, routeMatchingInfo);
@@ -2161,6 +2168,11 @@ bool RoutingManager::HasSavedRoutePoints() const
 
 void RoutingManager::LoadRoutePoints(LoadRouteHandler const & handler)
 {
+  if (m_mixedJourney)
+  {
+    if (handler) handler(false);
+    return;
+  }
   GetPlatform().RunTask(Platform::Thread::File, [this, handler]()
   {
     if (!HasSavedRoutePoints())
@@ -2196,6 +2208,11 @@ void RoutingManager::LoadRoutePoints(LoadRouteHandler const & handler)
 
     GetPlatform().RunTask(Platform::Thread::Gui, [this, handler, points = std::move(points)]() mutable
     {
+      if (m_mixedJourney)
+      {
+        if (handler) handler(false);
+        return;
+      }
       ASSERT(m_bmManager != nullptr, ());
       // If we have found my position and the saved route used the user's position, we use my position as start point.
       bool routeUsedPosition = false;
