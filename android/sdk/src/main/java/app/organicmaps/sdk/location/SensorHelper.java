@@ -29,6 +29,9 @@ public class SensorHelper implements SensorEventListener
   private int mLastAccuracy = -42;
   private double mSavedNorth = Double.NaN;
   private int mRotation = 0;
+  private long mNorthTimestampNs = -1;
+  private boolean mLocationDemand;
+  private int mInstrumentDemand;
 
   @NonNull
   private final Set<SensorListener> mListeners = new LinkedHashSet<>();
@@ -59,13 +62,17 @@ public class SensorHelper implements SensorEventListener
     }
 
     if (event.accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE)
+    {
+      mNorthTimestampNs = -1;
       return;
+    }
 
     SensorManager.getRotationMatrixFromVector(mRotationMatrix, event.values);
     SensorManager.getOrientation(mRotationMatrix, mRotationValues);
 
     // mRotationValues indexes: 0 - yaw (azimuth), 1 - pitch, 2 - roll.
     mSavedNorth = LocationUtils.correctCompassAngle(mRotation, mRotationValues[0]);
+    mNorthTimestampNs = event.timestamp;
     for (SensorListener listener : mListeners)
       listener.onCompassUpdated(mSavedNorth);
   }
@@ -89,9 +96,14 @@ public class SensorHelper implements SensorEventListener
     return mSavedNorth;
   }
 
+  public long getNorthTimestampNs() { return mNorthTimestampNs; }
+
+  public int getCompassAccuracy() { return mLastAccuracy; }
+
   public void setRotation(int rotation)
   {
     Logger.i(TAG, "rotation = " + rotation);
+    if (mRotation != rotation) mNorthTimestampNs = -1;
     mRotation = rotation;
   }
 
@@ -122,6 +134,25 @@ public class SensorHelper implements SensorEventListener
 
   public void start()
   {
+    mLocationDemand = true;
+    startIfNeeded();
+  }
+
+  /** Additional independent foreground instrument demand; UI thread only. */
+  public void acquireInstrumentCompass()
+  {
+    ++mInstrumentDemand;
+    startIfNeeded();
+  }
+
+  public void releaseInstrumentCompass()
+  {
+    if (mInstrumentDemand > 0) --mInstrumentDemand;
+    stopIfUnused();
+  }
+
+  private void startIfNeeded()
+  {
     if (mRotationVectorSensor != null)
     {
       Logger.d(TAG, "Already started");
@@ -142,16 +173,25 @@ public class SensorHelper implements SensorEventListener
     }
 
     Logger.d(TAG);
-    mSensorManager.registerListener(this, mRotationVectorSensor, SensorManager.SENSOR_DELAY_UI);
+    mNorthTimestampNs = -1;
+    if (!mSensorManager.registerListener(this, mRotationVectorSensor, SensorManager.SENSOR_DELAY_UI))
+      mRotationVectorSensor = null;
   }
 
   public void stop()
   {
-    if (mRotationVectorSensor == null)
+    mLocationDemand = false;
+    stopIfUnused();
+  }
+
+  private void stopIfUnused()
+  {
+    if (mLocationDemand || mInstrumentDemand > 0 || mRotationVectorSensor == null)
       return;
     Logger.d(TAG);
 
     mSensorManager.unregisterListener(this);
     mRotationVectorSensor = null;
+    mNorthTimestampNs = -1;
   }
 }

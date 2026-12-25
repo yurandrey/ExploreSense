@@ -1298,4 +1298,5 @@
     <string name="es_sensor_unavailable">Unavailable</string>
     <string name="es_sensor_specs">Range: %1$.4g %3$s; resolution: %2$.4g %3$s</string>
     <string name="es_sensor_min_interval">Minimum reported interval: %1$.3g ms</string>
+    <string name="es_instrument_last_value">%1$s (last reading)</string>
 </resources>

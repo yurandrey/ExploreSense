@@ -169,7 +169,8 @@ jobs:
               --tests 'app.organicmaps.sdk.location.ProviderDiagnosticsTest' \
               --tests 'app.organicmaps.sdk.external.Nmea0183Test' \
               --tests 'app.organicmaps.sdk.external.NmeaEpochAssemblerTest' \
-              --tests 'app.organicmaps.sdk.external.ExternalGnssSessionTest'
+              --tests 'app.organicmaps.sdk.external.ExternalGnssSessionTest' \
+              --tests 'app.organicmaps.sdk.measurements.InstrumentMathTest'
           else
             ./gradlew -P${{ matrix.arch }} assemble${{ matrix.flavor }}
           fi

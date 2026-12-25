@@ -1211,4 +1211,5 @@
     <string name="es_sensor_unavailable">Недоступен</string>
     <string name="es_sensor_specs">Диапазон: %1$.4g %3$s; разрешение: %2$.4g %3$s</string>
     <string name="es_sensor_min_interval">Минимальный заявленный интервал: %1$.3g мс</string>
+    <string name="es_instrument_last_value">%1$s (последнее измерение)</string>
 </resources>

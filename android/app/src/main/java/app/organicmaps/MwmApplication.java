@@ -90,7 +90,15 @@ public class MwmApplication extends Application implements Application.ActivityL
     return getOrganicMaps().getLocationHelper();
   }
 
-  @NonNull
+  private app.organicmaps.measurements.PhoneMeasurements mPhoneMeasurements;
+
+  public app.organicmaps.measurements.PhoneMeasurements getPhoneMeasurements()
+  {
+    if (mPhoneMeasurements == null)
+      mPhoneMeasurements = new app.organicmaps.measurements.PhoneMeasurements(this, getSensorHelper(), getLocationHelper());
+    return mPhoneMeasurements;
+  }
+
   public SensorHelper getSensorHelper()
   {
     return getOrganicMaps().getSensorHelper();
