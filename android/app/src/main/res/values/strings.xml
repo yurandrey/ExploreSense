@@ -1626,4 +1626,10 @@
     <string name="es_route_append">Add next route point at crosshair</string>
     <string name="es_route_calculate">Calculate route</string>
     <string name="es_route_append_failed">Point not added. Check for duplicate coordinates, route point limit or active calculation.</string>
+    <string name="es_astro_day_chart">Daily sky</string>
+    <string name="es_astro_chart_legend">Gold — Sun · blue — Moon · violet — Polaris. Background: daylight, civil, nautical, astronomical twilight and night. Dashed line: horizon.</string>
+    <string name="es_astro_timeline">Time within selected day</string>
+    <string name="es_astro_play">Play</string>
+    <string name="es_astro_previous_hour">−1 h</string>
+    <string name="es_astro_next_hour">+1 h</string>
 </resources>

@@ -285,3 +285,7 @@ Native AppendDraftPoint adds first Start then Finish; each subsequent Finish pro
 ## V0.3 routing UX controls
 
 Added dedicated route planning button to regular quick menu (portrait/landscape), right-side sequential crosshair append FAB in all three planning layouts, explicit Calculate route action. Old point-choice/editor controls retained. Mode switch on sequential draft waits for calculate; already calculated ordinary route suppresses automatic full-route framing. Current route-point limit remains pending coordinated review across native/Java/JNI/archive/recovery and map marker indices. No build or device test yet. No APK trigger.
+
+## V0.3 astronomy visualization
+
+Added Ventusky-inspired local day timeline (documented reference https://my.ventusky.com/es/guide/help/user-guide-7/ and https://www.youtube.com/watch?v=QRiKJFOfaVM), 3 altitude curves for Sun/Moon/Polaris, geometric horizon, daylight/twilight/night colored bands, moving exact ephemeris markers, scrubber, previous/next hour and 24-second full-day animation. Uses actual civil-day duration including 23/25h DST, refreshes expensive daily events only on explicit calculation, live moment details and shadow compass update during animation, pauses on leaving screen. Existing rise/set/twilight, moon phases, Polaris, shadow and seven-day/selected-date calendars retained. This is a new local visualization inspired by timeline/playback, not a copy of Ventusky's exact astronomical screen or terrain map. No network or new permissions. Android compilation/device visuals pending. No APK trigger.

@@ -1,5 +1,6 @@
 package app.organicmaps.settings;
 
+import android.animation.ValueAnimator;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.Context;
@@ -19,6 +20,8 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.view.animation.LinearInterpolator;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.Keep;
@@ -56,6 +59,15 @@ public final class AstronomyFragment extends Fragment
   private CheckBox utc;
   private TextView zoneLabel, sunText, moonText, starText, shadowText, selectedCalendarText, weekCalendarText;
   private SolarRose solarRose;
+  private AstronomyDayChart dayChart;
+  private LinearLayout timelinePanel;
+  private SeekBar timeline;
+  private Button play;
+  private ValueAnimator playback;
+  private boolean settingTimeline;
+  private long timelineStart, timelineEnd, lastMomentUpdate;
+  private String solarDetails, lunarDetails;
+  private double chartLat, chartLon, chartRod;
   private final TextWatcher inputs = new TextWatcher() {
     @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
     @Override public void onTextChanged(CharSequence s, int start, int before, int count) { clearResults(); }
@@ -99,6 +111,39 @@ public final class AstronomyFragment extends Fragment
     height = number(page.body, R.string.es_astro_rod, false);
     height.setText(state == null ? "1" : state.getString("height", "1"));
     page.button(page.body, R.string.es_astro_calculate).setOnClickListener(v -> calculate());
+    timelinePanel = new LinearLayout(context);
+    timelinePanel.setOrientation(LinearLayout.VERTICAL);
+    page.body.addView(timelinePanel, new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    page.text(timelinePanel, 20, false).setText(R.string.es_astro_day_chart);
+    dayChart = new AstronomyDayChart(context);
+    timelinePanel.addView(dayChart, new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, page.dp(270)));
+    page.text(timelinePanel, 13, false).setText(R.string.es_astro_chart_legend);
+    timeline = new SeekBar(context);
+    timeline.setMax(1440);
+    timeline.setContentDescription(getString(R.string.es_astro_timeline));
+    timelinePanel.addView(timeline);
+    LinearLayout playbackRow = page.row(timelinePanel);
+    play = page.button(playbackRow, R.string.es_astro_play);
+    play.setOnClickListener(v -> {
+      if (playback != null) stopPlayback();
+      else startPlayback();
+    });
+    page.button(playbackRow, R.string.es_astro_previous_hour).setOnClickListener(v -> shiftHour(-1));
+    page.button(playbackRow, R.string.es_astro_next_hour).setOnClickListener(v -> shiftHour(1));
+    timeline.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+      @Override public void onProgressChanged(SeekBar bar, int progress, boolean user)
+      {
+        if (user && !settingTimeline && timelineEnd > timelineStart)
+        {
+          stopPlayback();
+          showTimelineFraction(progress / 1440.0, true);
+        }
+      }
+      @Override public void onStartTrackingTouch(SeekBar bar) { stopPlayback(); }
+      @Override public void onStopTrackingTouch(SeekBar bar) {}
+    });
     page.text(page.body, 20, false).setText(R.string.es_astro_sun);
     sunText = page.text(page.body, 16, false);
     page.text(page.body, 20, false).setText(R.string.es_astro_moon);
@@ -231,6 +276,10 @@ public final class AstronomyFragment extends Fragment
   private void clearMomentResults()
   {
     if (sunText == null) return;
+    stopPlayback();
+    timelineStart = timelineEnd = 0;
+    solarDetails = lunarDetails = null;
+    if (timelinePanel != null) timelinePanel.setVisibility(View.GONE);
     sunText.setText(R.string.es_astro_calculate_prompt);
     moonText.setText("—");
     starText.setText("—");
@@ -314,38 +363,113 @@ public final class AstronomyFragment extends Fragment
     try
     {
       long start = dayStart(selected), end = nextDay(start), duration = end - start;
-      Horizontal sun = Astronomy.position(Body.SUN, lat, lon, selected);
-      Horizontal moon = Astronomy.position(Body.MOON, lat, lon, selected);
-      Horizontal star = Astronomy.position(Body.POLARIS, lat, lon, selected);
       DayEvents solar = Astronomy.events(Body.SUN, lat, lon, start, end, Astronomy.SUN_HORIZON);
       DayEvents lunar = Astronomy.events(Body.MOON, lat, lon, start, end, Astronomy.MOON_HORIZON);
-      sunText.setText(direction(sun) + "\n" + crossings(R.string.es_astro_sun_horizon, solar, duration)
+      solarDetails = crossings(R.string.es_astro_sun_horizon, solar, duration)
           + "\n" + daylight(solar)
           + "\n" + crossings(R.string.es_astro_civil, Astronomy.events(Body.SUN, lat, lon, start, end, -6), duration)
           + "\n" + crossings(R.string.es_astro_nautical, Astronomy.events(Body.SUN, lat, lon, start, end, -12), duration)
-          + "\n" + crossings(R.string.es_astro_astronomical, Astronomy.events(Body.SUN, lat, lon, start, end, -18), duration));
-      moonText.setText(direction(moon) + "\n" + phase(selected) + "\n"
-          + crossings(R.string.es_astro_moon_horizon, lunar, duration));
-      starText.setText(direction(star) + (star.altitudeDeg <= 0 ?
-          "\n" + getString(R.string.es_astro_below_horizon) : ""));
-      Astronomy.Shadow shadow = Astronomy.shadow(sun, rod);
-      if (!(rod >= 0.001 && rod <= 1000)) shadowText.setText(R.string.es_astro_bad_rod);
-      else if (shadow == null) shadowText.setText(R.string.es_astro_no_shadow);
-      else
-      {
-        shadowText.setText(getString(R.string.es_astro_shadow_result,
-            shadow.lengthM, shadow.azimuthDeg, shadow.northRelativeDeg)
-            + "\n" + getString(R.string.es_astro_compass_help));
-        solarRose.bearing = shadow.azimuthDeg;
-        solarRose.setVisibility(View.VISIBLE);
-        solarRose.invalidate();
-      }
+          + "\n" + crossings(R.string.es_astro_astronomical, Astronomy.events(Body.SUN, lat, lon, start, end, -18), duration);
+      lunarDetails = crossings(R.string.es_astro_moon_horizon, lunar, duration);
+      timelineStart = start; timelineEnd = end;
+      chartLat = lat; chartLon = lon; chartRod = rod;
+      dayChart.setDay(lat, lon, start, end, zone());
+      timelinePanel.setVisibility(View.VISIBLE);
+      showTimelineFraction((selected-start)/(double)duration,true);
     }
     catch (IllegalArgumentException ex)
     {
       clearMomentResults();
       message(R.string.es_astro_bad_date);
     }
+  }
+
+  private void updateInstantDetails()
+  {
+    Horizontal sun = Astronomy.position(Body.SUN, chartLat, chartLon, selected);
+    Horizontal moon = Astronomy.position(Body.MOON, chartLat, chartLon, selected);
+    Horizontal star = Astronomy.position(Body.POLARIS, chartLat, chartLon, selected);
+    sunText.setText(direction(sun) + "\n" + solarDetails);
+    moonText.setText(direction(moon) + "\n" + phase(selected) + "\n" + lunarDetails);
+    starText.setText(direction(star) + (star.altitudeDeg <= 0 ?
+        "\n" + getString(R.string.es_astro_below_horizon) : ""));
+    Astronomy.Shadow shadow = Astronomy.shadow(sun, chartRod);
+    if (!(chartRod >= 0.001 && chartRod <= 1000)) shadowText.setText(R.string.es_astro_bad_rod);
+    else if (shadow == null) shadowText.setText(R.string.es_astro_no_shadow);
+    else shadowText.setText(getString(R.string.es_astro_shadow_result,
+        shadow.lengthM, shadow.azimuthDeg, shadow.northRelativeDeg)
+        + "\n" + getString(R.string.es_astro_compass_help));
+    boolean visible = chartRod >= 0.001 && chartRod <= 1000 && shadow != null;
+    solarRose.bearing = visible ? shadow.azimuthDeg : Double.NaN;
+    solarRose.setVisibility(visible ? View.VISIBLE : View.GONE);
+    solarRose.invalidate();
+  }
+
+  private void showTimelineFraction(double fraction, boolean exact)
+  {
+    if (timelineEnd <= timelineStart || dayChart == null) return;
+    fraction = Math.max(0,Math.min(1,fraction));
+    selected = Math.min(timelineEnd-1,timelineStart+Math.round((timelineEnd-timelineStart)*fraction));
+    dayChart.setMoment(selected);
+    settingTimeline = true;
+    timeline.setProgress((int)Math.round(fraction*1440));
+    settingTimeline = false;
+    long now = SystemClock.elapsedRealtime();
+    if (exact || now-lastMomentUpdate >= 100)
+    {
+      lastMomentUpdate = now;
+      refreshMoment();
+      updateInstantDetails();
+    }
+  }
+
+  private void shiftHour(int direction)
+  {
+    if (timelineEnd <= timelineStart) return;
+    stopPlayback();
+    showTimelineFraction((selected-timelineStart+direction*3600000L)/(double)(timelineEnd-timelineStart),true);
+  }
+
+  private void startPlayback()
+  {
+    if (timelineEnd <= timelineStart || !isResumed()) return;
+    float start = (float)((selected-timelineStart)/(double)(timelineEnd-timelineStart));
+    if (start >= 0.999f) start = 0;
+    ValueAnimator animator = ValueAnimator.ofFloat(start,1f);
+    animator.setInterpolator(new LinearInterpolator());
+    animator.setDuration(Math.max(100,Math.round((1-start)*24000)));
+    animator.addUpdateListener(value -> showTimelineFraction((Float)value.getAnimatedValue(),false));
+    animator.addListener(new android.animation.AnimatorListenerAdapter() {
+      @Override public void onAnimationEnd(android.animation.Animator value)
+      {
+        if (playback != animator) return;
+        playback = null;
+        play.setText(R.string.es_astro_play);
+        showTimelineFraction(1,true);
+      }
+    });
+    playback = animator;
+    play.setText(R.string.es_instrument_pause);
+    animator.start();
+  }
+
+  private void stopPlayback()
+  {
+    ValueAnimator old = playback;
+    playback = null;
+    if (old != null)
+    {
+      old.cancel();
+      if (timelineEnd > timelineStart && dayChart != null)
+        showTimelineFraction((selected-timelineStart)/(double)(timelineEnd-timelineStart),true);
+    }
+    if (play != null) play.setText(R.string.es_astro_play);
+  }
+
+  @Override public void onPause()
+  {
+    stopPlayback();
+    super.onPause();
   }
 
   /** Week starts today in the selected zone, independent of the selected ephemeris date. */
@@ -411,6 +535,11 @@ public final class AstronomyFragment extends Fragment
 
   @Override public void onDestroyView()
   {
+    stopPlayback();
+    dayChart = null;
+    timelinePanel = null;
+    timeline = null;
+    play = null;
     latitude = longitude = height = null;
     date = time = null;
     utc = null;

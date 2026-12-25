@@ -1539,4 +1539,10 @@
     <string name="es_route_append">Добавить следующую точку маршрута в перекрестии</string>
     <string name="es_route_calculate">Рассчитать маршрут</string>
     <string name="es_route_append_failed">Точка не добавлена. Проверьте совпадение координат, ограничение числа точек или активный расчёт.</string>
+    <string name="es_astro_day_chart">Небо в течение суток</string>
+    <string name="es_astro_chart_legend">Золотой — Солнце · голубой — Луна · фиолетовый — Полярная звезда. Фон: день, гражданские, навигационные, астрономические сумерки и ночь. Пунктир — горизонт.</string>
+    <string name="es_astro_timeline">Время в пределах выбранных суток</string>
+    <string name="es_astro_play">Воспроизвести</string>
+    <string name="es_astro_previous_hour">−1 ч</string>
+    <string name="es_astro_next_hour">+1 ч</string>
 </resources>
