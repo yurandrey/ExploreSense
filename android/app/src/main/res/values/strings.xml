@@ -1266,7 +1266,7 @@
     <string name="es_group_storage">Maps and storage</string>
     <string name="es_group_storage_summary">Map storage, automatic download, cache cleanup</string>
     <string name="es_group_backup">Backup and restore</string>
-    <string name="es_group_backup_summary">Export/import archives, settings and automatic bookmark backups</string>
+    <string name="es_group_backup_summary">Export/import archives, settings and automatic user data backups</string>
     <string name="es_group_power">Screen and power</string>
     <string name="es_group_power_summary">Screen timeout, lock screen, power saving and mobile data</string>
     <string name="es_group_privacy">Privacy and network diagnostics</string>
@@ -1276,8 +1276,8 @@
     <string name="es_group_periodic_backup">Automatic backup</string>
     <string name="es_category_appearance">Appearance and language</string>
     <string name="es_category_map_controls">Map controls</string>
-    <string name="es_periodic_backup_title">Automatic bookmark and track backup</string>
-    <string name="es_periodic_backup_summary">Save KMZ copies to a local folder</string>
+    <string name="es_periodic_backup_title">Automatic user data backup</string>
+    <string name="es_periodic_backup_summary">Save local ZIP copies of settings, bookmarks, tracks, routes, notes and folders; restore through Import data.</string>
     <string name="es_map_locked">Map locked</string>
     <string name="es_map_unlocked">Map unlocked</string>
     <string name="es_backup_downloads">Downloads (local storage)</string>

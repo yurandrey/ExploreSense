@@ -26,6 +26,7 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
   private final String backupFolderPath;
   private final int maxBackups;
   private Listener listener;
+  private byte[] settingsSnapshot;
 
   public LocalBackupManager(@NonNull Activity activity, @NonNull String backupFolderPath, int maxBackups)
   {
@@ -38,6 +39,12 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
   {
     if (listener != null)
       listener.onBackupStarted();
+    try { settingsSnapshot = SettingsArchive.snapshot(activity); }
+    catch (Exception ex)
+    {
+      if (listener != null) listener.onBackupFailed(ErrorCode.FILE_ERROR);
+      return;
+    }
     if (!prepareBookmarkCategoriesForSharing() && listener != null)
       listener.onBackupFailed(ErrorCode.FILE_ERROR);
   }
@@ -50,13 +57,13 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
   @Override
   public void onPreparedFileForSharing(@NonNull BookmarkSharingResult result)
   {
-    ThreadPool.getWorker().execute(() -> {
+    ThreadPool.getStorage().execute(() -> {
       ErrorCode errorCode = null;
       switch (result.getCode())
       {
       case BookmarkSharingResult.SUCCESS ->
       {
-        if (!saveBackup(result))
+        if (!saveBackup(new File(result.getSharingPath())))
         {
           Logger.e(TAG, "Failed to save backup. See system log above");
           errorCode = ErrorCode.FILE_ERROR;
@@ -68,8 +75,8 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
       }
       case BookmarkSharingResult.EMPTY_CATEGORY ->
       {
-        errorCode = ErrorCode.EMPTY_CATEGORY;
-        Logger.e(TAG, "Failed to create backup. Category is empty");
+        // A notes/settings-only backup is valid even when there are no bookmarks.
+        if (!saveBackup(null)) errorCode = ErrorCode.FILE_ERROR;
       }
       case BookmarkSharingResult.ARCHIVE_ERROR ->
       {
@@ -112,14 +119,16 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
     });
   }
 
-  private boolean saveBackup(@NonNull BookmarkSharingResult result)
+  private boolean saveBackup(File kmz)
   {
     boolean isSuccess = false;
     if (!BackupUtils.isLocalBackupFolder(backupFolderPath))
       return false;
     Uri folderUri = Uri.parse(backupFolderPath);
+    File staged = null;
     try
     {
+      staged = UserDataArchive.prepareExport(activity,settingsSnapshot,kmz);
       DocumentFile parentFolder = DocumentFile.fromTreeUri(activity, folderUri);
       if (parentFolder != null && parentFolder.canWrite())
       {
@@ -127,11 +136,11 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
         DocumentFile backupFolder = BackupUtils.createUniqueBackupFolder(parentFolder, now);
         if (backupFolder != null)
         {
-          DocumentFile backupFile = backupFolder.createFile(result.getMimeType(), "bookmarks.kmz");
+          DocumentFile backupFile = backupFolder.createFile("application/zip", "backup.zip");
           if (backupFile != null)
           {
-            LocalBackupDocuments.writeVerified(activity, backupFile.getUri(), new File(result.getSharingPath()));
-            Logger.i(TAG, "Local bookmark backup saved and verified");
+            LocalBackupDocuments.writeVerified(activity, backupFile.getUri(), staged);
+            Logger.i(TAG, "Local user data backup saved and verified");
             isSuccess = true;
             if (!BackupUtils.markOwned(activity, backupFolder))
               Logger.w(TAG, "Backup saved, but excluded from automatic retention");
@@ -148,6 +157,10 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
     catch (Exception e)
     {
       Logger.e(TAG, "Failed to save backup", e);
+    }
+    finally
+    {
+      if (staged != null) staged.delete();
     }
     return isSuccess;
   }
@@ -170,10 +183,23 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
   {
     if (BookmarkManager.INSTANCE.isAsyncBookmarksLoadingInProgress()) return false;
     List<BookmarkCategory> categories = BookmarkManager.INSTANCE.getCategories();
-    long[] categoryIds = new long[categories.size()];
-    for (int i = 0; i < categories.size(); i++)
-      categoryIds[i] = categories.get(i).getId();
-    return BookmarkManager.INSTANCE.prepareCategoriesForBackup(categoryIds, this);
+    long[] nonempty = new long[categories.size()];
+    int count = 0;
+    for (BookmarkCategory category : categories)
+      if (category.size() > 0) nonempty[count++] = category.getId();
+    if (count == 0)
+    {
+      ThreadPool.getStorage().execute(() -> {
+        boolean ok = saveBackup(null);
+        UiThread.run(() -> {
+          if (listener == null) return;
+          if (ok) listener.onBackupFinished();
+          else listener.onBackupFailed(ErrorCode.FILE_ERROR);
+        });
+      });
+      return true;
+    }
+    return BookmarkManager.INSTANCE.prepareCategoriesForBackup(Arrays.copyOf(nonempty,count), this);
   }
 
   public interface Listener

@@ -1179,7 +1179,7 @@
     <string name="es_group_storage">Карты и хранилище</string>
     <string name="es_group_storage_summary">Хранение карт, автоматическая загрузка, очистка кэша</string>
     <string name="es_group_backup">Резервное копирование и восстановление</string>
-    <string name="es_group_backup_summary">Экспорт и импорт архивов, настроек, автоматические копии закладок</string>
+    <string name="es_group_backup_summary">Экспорт и импорт архивов, настроек, автоматические копии пользовательских данных</string>
     <string name="es_group_power">Экран и энергосбережение</string>
     <string name="es_group_power_summary">Тайм-аут экрана, экран блокировки, энергосбережение и мобильные данные</string>
     <string name="es_group_privacy">Конфиденциальность и сеть</string>
@@ -1189,8 +1189,8 @@
     <string name="es_group_periodic_backup">Автоматическое резервное копирование</string>
     <string name="es_category_appearance">Оформление и язык</string>
     <string name="es_category_map_controls">Управление картой</string>
-    <string name="es_periodic_backup_title">Автоматические копии закладок и треков</string>
-    <string name="es_periodic_backup_summary">Сохранение копий KMZ в локальную папку</string>
+    <string name="es_periodic_backup_title">Автоматические резервные копии данных</string>
+    <string name="es_periodic_backup_summary">Локальные ZIP-копии настроек, закладок, треков, маршрутов, заметок и папок; восстановление через импорт данных.</string>
     <string name="es_map_locked">Карта заблокирована</string>
     <string name="es_map_unlocked">Карта разблокирована</string>
     <string name="es_backup_downloads">Загрузки (локальное хранилище)</string>

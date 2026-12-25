@@ -329,3 +329,7 @@ Notes now use one atomic UTF-8 catalog, nested logical folders (up to 32 levels)
 ## Notes in manual user data archive
 
 UserDataArchive v3 includes notes.json when notes or empty folders exist; older v1/v2 exports and imports unchanged when no notes. Strict version/entry consistency, bounded CRC-checked ZIP member, validated complete notes hierarchy before settings stage. Additive atomic merge preserves local notes and empty folders; conflict copies and repeat-import dedup. Restore UI reports notes, and partial transaction failure accurately (settings/routes may have been staged/merged; native KMZ not started). Maps, live route progress excluded. Periodic backup integration next. No APK trigger.
+
+## Notes in automatic and immediate local-folder backups
+
+Existing LocalBackupManager now writes the same verified portable UserDataArchive ZIP (backup.zip) for periodic and Backup now actions, including supported settings, routes, notes/folders and KMZ when nonempty. Snapshot settings before asynchronous work; storage executor handles archive creation; notes/settings-only backup succeeds with no bookmark categories. New ownership marker v2 tied to exact backup.zip, old KMZ-only folders and v1 marker remain recognized for existing retention. No recursive deletion, no new background services or cloud providers. New automatic backups restore via Import data, not directly as KMZ. Native KMZ export/SAF and retention require integration tests. No APK trigger.

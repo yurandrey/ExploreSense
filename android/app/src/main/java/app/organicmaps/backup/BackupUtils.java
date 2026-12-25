@@ -33,6 +33,7 @@ public class BackupUtils
   private static final String BACKUP_PREFIX = "exploresense_backup_";
   private static final String OWNER_FILE = "exploresense-owner.txt";
   private static final byte[] OWNER_CONTENT = "ExploreSense bookmark backup v1\n".getBytes(StandardCharsets.US_ASCII);
+  private static final byte[] OWNER_CONTENT_V2 = "ExploreSense user data backup v2\n".getBytes(StandardCharsets.US_ASCII);
   private static final String BACKUP_EXTENSION = ".kmz";
   private static final DateTimeFormatter DATE_FORMATTER =
       DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss").withLocale(Locale.US);
@@ -111,7 +112,7 @@ public class BackupUtils
     try (OutputStream out = context.getContentResolver().openOutputStream(marker.getUri(), "wt"))
     {
       if (out == null) return false;
-      out.write(OWNER_CONTENT);
+      out.write(OWNER_CONTENT_V2);
       out.flush();
       return true;
     }
@@ -133,14 +134,15 @@ public class BackupUtils
       if (!child.isFile()) return false;
       String childName = child.getName();
       if (OWNER_FILE.equals(childName)) marker = child;
-      else if ("bookmarks.kmz".equals(childName)) archive = child;
+      else if ("bookmarks.kmz".equals(childName) || "backup.zip".equals(childName)) archive = child;
       else return false;
     }
     if (marker == null || archive == null || archive.length() <= 0) return false;
     try (InputStream in = context.getContentResolver().openInputStream(marker.getUri()))
     {
       if (in == null) return false;
-      for (byte expected : OWNER_CONTENT)
+      byte[] expectedOwner = "backup.zip".equals(archive.getName()) ? OWNER_CONTENT_V2 : OWNER_CONTENT;
+      for (byte expected : expectedOwner)
         if (in.read() != (expected & 0xFF)) return false;
       return in.read() == -1;
     }
@@ -151,7 +153,8 @@ public class BackupUtils
   public static boolean deleteOwnedBackup(Context context, DocumentFile folder)
   {
     if (!ownsFolder(context, folder)) return false;
-    DocumentFile archive = folder.findFile("bookmarks.kmz");
+    DocumentFile archive = folder.findFile("backup.zip");
+    if (archive == null) archive = folder.findFile("bookmarks.kmz");
     DocumentFile marker = folder.findFile(OWNER_FILE);
     if (archive == null || marker == null || !archive.delete()) return false;
     if (!marker.delete()) return false;
