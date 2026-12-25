@@ -901,7 +901,7 @@ FeatureID Framework::BuildFeatureId(JNIEnv * env, jobject featureId)
 // The wire phase/mode/action numbers are explicit, independent of future enum changes.
 static std::optional<routing::MixedJourney::Token> CheckedJourneyToken(jlong id, jlong attempt, jint step)
 {
-  if (id <= 0 || attempt < 0 || step < 0 || step >= 127)
+  if (id <= 0 || attempt < 0 || step < 0)
     return std::nullopt;
   routing::MixedJourney::Token token{static_cast<uint64_t>(id), static_cast<uint64_t>(attempt),
                                      static_cast<size_t>(step)};

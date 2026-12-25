@@ -743,7 +743,7 @@ public class RoutingController
   public boolean loadMixedDraft(@NonNull MixedRoutePlan plan)
   {
     if (isMixedJourney() || isNavigating() || isBuilding() || isPreviewingTurn() || !plan.ready() ||
-        plan.points().size() < 2 || plan.points().size() > 65) return false;
+        plan.points().size() < 2 || plan.legCount() > MixedRoutePlan.MAX_LEGS) return false;
     for (var point : plan.points())
       if (!(point.lat >= -85.0511287798066 && point.lat <= 85.0511287798066 &&
             point.lon >= -180 && point.lon <= 180)) return false;

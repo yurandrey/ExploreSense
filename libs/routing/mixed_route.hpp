@@ -1,3 +1,4 @@
+#include <limits>
 #pragma once
 
 #include "routing/absent_regions_finder.hpp"
@@ -27,8 +28,8 @@ struct MixedRouteRequest
   uint64_t m_revision = 0;
   std::vector<m2::PointD> m_points;
   std::vector<RouterType> m_modes;
-  // Bounded independently of the active route's native point limit.
-  static size_t constexpr kMaxLegs = 64;
+  // Representation bound only: the JNI transition array has six elements per leg.
+  static size_t constexpr kMaxLegs = static_cast<size_t>(std::numeric_limits<int32_t>::max()) / 6;
   bool IsValid() const;
 };
 

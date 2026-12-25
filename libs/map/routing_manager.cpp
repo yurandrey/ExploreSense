@@ -1831,8 +1831,9 @@ void RoutingManager::ReorderIntermediatePoints()
   CancelMixedPlanning();
   vector<RouteMarkPoint *> prevPoints;
   vector<m2::PointD> prevPositions;
-  prevPoints.reserve(RoutePointsLayout::kMaxIntermediatePointsCount);
-  prevPositions.reserve(RoutePointsLayout::kMaxIntermediatePointsCount);
+  auto const markCount = m_bmManager->GetUserMarkIds(UserMark::Type::ROUTING).size();
+  prevPoints.reserve(markCount);
+  prevPositions.reserve(markCount);
   RoutePointsLayout routePoints(*m_bmManager);
 
   RouteMarkPoint * addedPoint = nullptr;

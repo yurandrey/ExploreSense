@@ -106,7 +106,7 @@ public final class MixedRouteLibrary
         if (!UUID.fromString(id).toString().equals(id) || !ids.add(id))
           throw new JSONException("Duplicate or invalid ID");
         JSONArray points = item.getJSONArray("points"), legs = item.getJSONArray("modes");
-        if (points.length() < 2 || points.length() > 65 || legs.length() != points.length()-1)
+        if (points.length() < 2 || points.length()-1 > MixedRoutePlan.MAX_LEGS || legs.length() != points.length()-1)
           throw new JSONException("Invalid waypoint count");
         double[] xy = new double[points.length()*2];
         String[] modes = new String[legs.length()];

@@ -45,7 +45,7 @@ public:
 
   static std::optional<MixedFollowSequence> Create(uint64_t session, std::vector<Leg> legs)
   {
-    if (session == 0 || legs.empty() || legs.size() > 127)
+    if (session == 0 || legs.empty() || legs.size() > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
       return std::nullopt;
     return MixedFollowSequence(session, std::move(legs));
   }
@@ -76,7 +76,7 @@ public:
         m_legs[next] = *connection;
       else
       {
-        if (m_legs.size() >= 127) return false;
+        if (m_legs.size() >= static_cast<size_t>(std::numeric_limits<int32_t>::max())) return false;
         m_legs.insert(m_legs.begin() + next, *connection);
       }
     }

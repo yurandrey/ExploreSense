@@ -3,12 +3,17 @@ package app.organicmaps.sdk.routing;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 
 /** Immutable per-leg planning request, not an active navigation route. */
 public final class MixedRoutePlan
 {
+  // JNI transition arrays contain up to six elements per leg.
+  public static final int MAX_LEGS = Integer.MAX_VALUE / 6;
+
   public enum Mode { VEHICLE, PEDESTRIAN, BICYCLE, TRANSIT, RULER }
 
   public static final class Waypoint
@@ -36,7 +41,7 @@ public final class MixedRoutePlan
 
   private MixedRoutePlan(long revision, List<Waypoint> points, List<Mode> modes)
   {
-    if (revision < 0 || points == null || modes == null || points.size() < 2 ||
+    if (revision < 0 || points == null || modes == null || points.size() < 2 || points.size()-1 > MAX_LEGS ||
         modes.size() != points.size()-1)
       throw new IllegalArgumentException("Invalid leg count");
     Set<Long> ids = new HashSet<>();
@@ -104,16 +109,13 @@ public final class MixedRoutePlan
     for (int i = 0; i < next.size(); i++)
       same &= i < points.size() && next.get(i).same(points.get(i));
     if (same) return this;
+    Map<Long, Integer> oldStarts = new HashMap<>();
+    for (int j = 0; j < legCount(); j++) oldStarts.put(points.get(j).id, j);
     for (int i = 0; i + 1 < next.size(); i++)
     {
-      Mode selected = null;
-      for (int j = 0; j < legCount(); j++)
-        if (next.get(i).same(points.get(j)) && next.get(i+1).same(points.get(j+1)))
-        {
-          selected = modes.get(j);
-          break;
-        }
-      result.add(selected);
+      Integer j = oldStarts.get(next.get(i).id);
+      result.add(j != null && next.get(i).same(points.get(j)) &&
+          next.get(i+1).same(points.get(j+1)) ? modes.get(j) : null);
     }
     return new MixedRoutePlan(nextRevision(), next, result);
   }

@@ -1,3 +1,4 @@
+#include <limits>
 #include "map/routing_mark.hpp"
 
 #include "drape_frontend/color_constants.hpp"
@@ -203,8 +204,9 @@ drape_ptr<df::UserPointMark::SymbolNameZoomInfo> RouteMarkPoint::GetSymbolNames(
   return symbol;
 }
 
-// This should be tested if the routing algorithm can handle this
-size_t const RoutePointsLayout::kMaxIntermediatePointsCount = 100;
+// Only the signed Android route-mark index representation bounds the point count.
+size_t const RoutePointsLayout::kMaxIntermediatePointsCount =
+    static_cast<size_t>(std::numeric_limits<int>::max()) - 2;
 
 RoutePointsLayout::RoutePointsLayout(BookmarkManager & manager)
   : m_manager(manager)
@@ -214,7 +216,7 @@ RoutePointsLayout::RoutePointsLayout(BookmarkManager & manager)
 void RoutePointsLayout::AddRoutePoint(RouteMarkData && data)
 {
   auto const count = m_manager.GetUserMarkIds(UserMark::Type::ROUTING).size();
-  if (count == kMaxIntermediatePointsCount + 2)
+  if (count >= kMaxIntermediatePointsCount + 2)
     return;
 
   RouteMarkPoint * sameTypePoint = GetRoutePointForEdit(data.m_pointType, data.m_intermediateIndex);

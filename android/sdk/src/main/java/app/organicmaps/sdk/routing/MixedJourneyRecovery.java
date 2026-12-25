@@ -21,8 +21,9 @@ public final class MixedJourneyRecovery
 {
   private static final int MAGIC = 0x45534D4A; // ESMJ
   private static final int VERSION = 1;
-  private static final int MAX_VALUES = 2 + 64*3;
-  private static final int MAX_BYTES = 16 + MAX_VALUES*8;
+  // Limit corrupt or excessively large files by bytes, not a 64-leg planning policy.
+  static final int MAX_BYTES = 2 * 1024 * 1024;
+  private static final int MAX_VALUES = (MAX_BYTES - 16) / 8;
   private MixedJourneyRecovery() {}
 
   public static final class Snapshot

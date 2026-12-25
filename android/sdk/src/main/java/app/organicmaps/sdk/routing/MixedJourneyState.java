@@ -26,8 +26,8 @@ public final class MixedJourneyState
   @Nullable public static MixedJourneyState decode(@Nullable long[] raw)
   {
     if (raw == null || raw.length != 9 || raw[0] <= 0 || raw[1] < 0 ||
-        raw[2] < 0 || raw[3] < 1 || raw[3] > 127 || raw[2] >= raw[3] ||
-        raw[4] < 0 || raw[4] >= 64 ||
+        raw[2] < 0 || raw[3] < 1 || raw[3] > Integer.MAX_VALUE || raw[2] >= raw[3] ||
+        raw[4] < 0 || raw[4] >= MixedRoutePlan.MAX_LEGS || raw[4] > raw[2] ||
         !(raw[5] == 0 || raw[5] == 1 || raw[5] == 2 || raw[5] == 4) ||
         raw[6] < 0 || raw[6] >= Phase.values().length || raw[7] < 0 || raw[7] > 3 || raw[8] < 0)
       return null;
