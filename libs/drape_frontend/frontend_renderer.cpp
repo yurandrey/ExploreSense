@@ -253,6 +253,15 @@ void FrontendRenderer::Teardown()
 #endif
 }
 
+bool FrontendRenderer::IsCoverageFallback(RenderGroup const & group) const
+{
+  int const maxZoom = g_downloadedCoverageMaxZoom.load();
+  return GetDepthLayer(group.GetState()) == DepthLayer::DownloadedCoverageLayer &&
+         m_coverageDisplayZoom >= 0 && m_coverageDisplayZoom <= maxZoom &&
+         GetCurrentZoom() <= maxZoom && m_coverageDisplayZoom != GetCurrentZoom() &&
+         group.GetTileKey().m_zoomLevel == m_coverageDisplayZoom;
+}
+
 void FrontendRenderer::UpdateCanBeDeletedStatus()
 {
   m2::RectD const & screenRect = m_userEventStream.GetCurrentScreen().ClipRect();
@@ -268,7 +277,7 @@ void FrontendRenderer::UpdateCanBeDeletedStatus()
     auto & layer = m_layers[i];
     for (auto & group : layer.m_renderGroups)
     {
-      if (!group->IsPendingOnDelete())
+      if (!group->IsPendingOnDelete() || IsCoverageFallback(*group))
         continue;
 
       bool canBeDeleted = true;
@@ -1039,6 +1048,7 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
 template <class MessageT>
 void FrontendRenderer::UpdateAll()
 {
+  m_coverageDisplayZoom = -1;
 #ifdef BUILD_DESIGNER
   classificator::Load();
 
@@ -1159,6 +1169,14 @@ void FrontendRenderer::InvalidateRect(m2::RectD const & gRect)
       if (rect.IsIntersect(key.GetGlobalRect()))
         tiles.insert(key);
     });
+
+    // Never hold obsolete overview geometry after an explicit data/style
+    // invalidation. Retain unaffected tiles at the current zoom.
+    m_coverageDisplayZoom = -1;
+    auto & coverage = m_layers[static_cast<size_t>(DepthLayer::DownloadedCoverageLayer)];
+    coverage.m_isDirty |= RemoveGroups([this](drape_ptr<RenderGroup> const & group)
+    { return group->GetTileKey().m_zoomLevel != GetCurrentZoom(); },
+        coverage.m_renderGroups, GetOverlayTree(DepthLayer::DownloadedCoverageLayer));
 
     // Remove tiles to invalidate from screen.
     auto eraseFunction = [&tiles](drape_ptr<RenderGroup> const & group)
@@ -1571,20 +1589,43 @@ void FrontendRenderer::Render2dLayer(ScreenBase const & modelView)
   for (drape_ptr<RenderGroup> const & group : layer2d.m_renderGroups)
     RenderSingleGroup(m_context, modelView, make_ref(group));
 
-  // Paint coverage with the same modelView as the base map, before labels,
-  // user marks and routes. Never display retained overview tiles at detail zoom.
+  // Paint exactly one coverage zoom. Cross-zoom alpha blending darkens the
+  // same region twice while old and new clipped geometry coexist.
+  // Keep the last complete zoom until all requested tiles have finished;
+  // FinishTileRead follows the uploaded geometry on the render queue.
+  // A tile with no coverage also counts as complete.
+  // Other map layers retain their original per-tile replacement policy.
   auto & stats = g_downloadedCoverageDiagnostics;
   stats.m_zoom.store(GetCurrentZoom(), std::memory_order_relaxed);
   if (GetCurrentZoom() <= g_downloadedCoverageMaxZoom.load())
   {
     auto & coverage = m_layers[static_cast<size_t>(DepthLayer::DownloadedCoverageLayer)];
+    if (m_notFinishedTiles.empty())
+    {
+      m_coverageDisplayZoom = GetCurrentZoom();
+      coverage.m_isDirty |= RemoveGroups([this](drape_ptr<RenderGroup> const & group)
+      { return group->GetTileKey().m_zoomLevel != m_coverageDisplayZoom; },
+          coverage.m_renderGroups, GetOverlayTree(DepthLayer::DownloadedCoverageLayer));
+    }
+    int const displayZoom = m_coverageDisplayZoom >= 0 &&
+        m_coverageDisplayZoom <= g_downloadedCoverageMaxZoom.load() ?
+        m_coverageDisplayZoom : GetCurrentZoom();
     coverage.Sort(make_ref(m_overlayTree));
-    stats.m_visibleGroups.store(coverage.m_renderGroups.size(), std::memory_order_relaxed);
+    size_t visible = 0;
     for (auto const & group : coverage.m_renderGroups)
+    {
+      if (group->GetTileKey().m_zoomLevel != displayZoom)
+        continue;
       RenderSingleGroup(m_context, modelView, make_ref(group));
+      ++visible;
+    }
+    stats.m_visibleGroups.store(visible, std::memory_order_relaxed);
   }
   else
+  {
+    m_coverageDisplayZoom = -1;
     stats.m_visibleGroups.store(0, std::memory_order_relaxed);
+  }
 }
 
 void FrontendRenderer::PreRender3dLayer(ScreenBase const & modelView)
@@ -2419,6 +2460,7 @@ void FrontendRenderer::OnContextDestroy()
     m_renderInjectionHandler(m_context, m_texMng, make_ref(m_gpuProgramManager), true);
 
   // Clear all graphics.
+  m_coverageDisplayZoom = -1;
   for (RenderLayer & layer : m_layers)
   {
     layer.m_renderGroups.clear();
@@ -2590,6 +2632,7 @@ void FrontendRenderer::Routine::Do()
 
 void FrontendRenderer::ReleaseResources()
 {
+  m_coverageDisplayZoom = -1;
   for (RenderLayer & layer : m_layers)
     layer.m_renderGroups.clear();
 
@@ -2703,6 +2746,7 @@ void FrontendRenderer::UpdateScene(ScreenBase const & modelView)
 
   auto removePredicate = [this](drape_ptr<RenderGroup> const & group)
   {
+    if (IsCoverageFallback(*group)) return false;
     uint32_t constexpr kMaxGenerationRange = 5;
     TileKey const & key = group->GetTileKey();
 

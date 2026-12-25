@@ -393,6 +393,9 @@ private:
   }
 
   int m_currentZoomLevel = -1;
+  // Last fully read coverage zoom, retained until the next scale is ready.
+  int m_coverageDisplayZoom = -1;
+  bool IsCoverageFallback(RenderGroup const & group) const;
 
   ref_ptr<RequestedTiles> m_requestedTiles;
   uint64_t m_maxGeneration;
