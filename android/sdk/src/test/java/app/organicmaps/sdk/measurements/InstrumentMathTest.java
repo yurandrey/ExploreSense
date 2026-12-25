@@ -86,6 +86,16 @@ public class InstrumentMathTest
     assertFalse(steps.active());
   }
 
+  @Test public void elevationGestureAnchorsAndClamps()
+  {
+    RouteElevation e = new RouteElevation(new double[]{0,0,1000,20});
+    double[] zoom = e.gestureWindow(1,0,2,0.5,0.5);
+    assertArrayEquals(new double[]{250,750}, zoom, 0.00001);
+    assertArrayEquals(new double[]{350,850}, e.gestureWindow(2,250,1,0,-0.2), 0.00001);
+    assertArrayEquals(new double[]{500,1000}, e.gestureWindow(2,250,1,0,-10), 0.00001);
+    assertArrayEquals(new double[]{0,1000}, e.gestureWindow(2,250,0.1,0.5,0.5), 0.00001);
+  }
+
   @Test public void stepResetWhileRunningKeepsCounterBaseline()
   {
     StepSession steps = new StepSession(0);

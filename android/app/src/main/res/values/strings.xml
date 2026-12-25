@@ -1532,7 +1532,7 @@
     <string name="es_profile_zoom_in">Zoom in</string>
     <string name="es_profile_zoom_out">Zoom out</string>
     <string name="es_profile_pan">Move visible distance interval</string>
-    <string name="es_profile_help">Zoom and move along the route. Vertical scale adjusts to the visible altitude range. Based on existing routing altitude samples, not a separate terrain model.</string>
+    <string name="es_profile_help">Pinch with two fingers to zoom, drag horizontally to move, double-tap to reset the view. Vertical scale adjusts to the visible altitude range. Based on existing routing altitude samples, not a separate terrain model.</string>
     <string name="es_profile_unavailable">No usable altitude profile for this route, or the profile exceeds the supported sample limit.</string>
     <string name="es_mixed_title">Mixed route</string>
     <string name="es_mixed_help">Choose a mode for each leg of the current waypoint list. This is separate planning only: the ordinary route and navigation are unchanged. Coordinates are snapshotted when this dialog opens. Modes remain in the current draft. Close to cancel, or show the result on the map.</string>

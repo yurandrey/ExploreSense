@@ -5,13 +5,13 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.view.Gravity;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.SeekBar;
 import android.widget.TextView;
 import app.organicmaps.R;
 import app.organicmaps.sdk.Framework;
@@ -49,39 +49,10 @@ public final class RouteElevationDialog
     TextView range = text(body, "");
     Chart chart = new Chart(activity, data);
     body.addView(chart, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 240)));
-    LinearLayout buttons = new LinearLayout(activity);
-    buttons.setGravity(Gravity.CENTER);
-    body.addView(buttons);
-    Button out = button(buttons, "−"), reset = button(buttons, activity.getString(R.string.es_profile_reset)),
-        in = button(buttons, "+");
-    out.setContentDescription(activity.getString(R.string.es_profile_zoom_out));
-    in.setContentDescription(activity.getString(R.string.es_profile_zoom_in));
-    SeekBar pan = new SeekBar(activity);
-    pan.setMax(1000);
-    pan.setContentDescription(activity.getString(R.string.es_profile_pan));
-    body.addView(pan, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT));
-    Runnable refresh = () -> {
-      double[] bounds = data.window(chart.zoom, pan.getProgress()/1000.0);
-      chart.start = bounds[0];
-      chart.end = bounds[1];
-      range.setText(activity.getString(R.string.es_profile_range,
-          chart.start/1000, chart.end/1000, chart.zoom));
-      pan.setEnabled(chart.zoom > 1);
-      in.setEnabled(chart.zoom < 64);
-      out.setEnabled(chart.zoom > 1);
-      chart.invalidate();
-    };
-    in.setOnClickListener(v -> { chart.zoom = Math.min(64, chart.zoom*2); refresh.run(); });
-    out.setOnClickListener(v -> { chart.zoom = Math.max(1, chart.zoom/2); refresh.run(); });
-    reset.setOnClickListener(v -> { chart.zoom = 1; pan.setProgress(0); refresh.run(); });
-    pan.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-      @Override public void onProgressChanged(SeekBar bar, int progress, boolean user) { refresh.run(); }
-      @Override public void onStartTrackingTouch(SeekBar bar) {}
-      @Override public void onStopTrackingTouch(SeekBar bar) {}
-    });
+    chart.setRangeListener(() -> range.setText(activity.getString(R.string.es_profile_range,
+        chart.start/1000, chart.end/1000, chart.zoom)));
     text(body, activity.getString(R.string.es_profile_help));
-    refresh.run();
+    chart.refresh();
     new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_profile_title)
         .setView(scroll).setPositiveButton(android.R.string.ok, null).show();
   }
@@ -103,15 +74,6 @@ public final class RouteElevationDialog
     body.addView(view);
     return view;
   }
-  private static Button button(LinearLayout body, String value)
-  {
-    Button button = new Button(body.getContext());
-    button.setText(value);
-    button.setAllCaps(false);
-    body.addView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-    return button;
-  }
-
   private static final class Chart extends View
   {
     final RouteElevation data;
@@ -119,14 +81,91 @@ public final class RouteElevationDialog
     final Path path = new Path();
     final int ink;
     double zoom = 1, start, end;
+    final ScaleGestureDetector scale;
+    final GestureDetector gestures;
+    Runnable rangeListener;
+    boolean multiTouch;
+    float lastFocus;
 
     Chart(Context context, RouteElevation data)
     {
       super(context);
       this.data = data;
+      end = data.distanceM;
       ink = new TextView(context).getCurrentTextColor();
-      setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+      setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+      scale = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        @Override public boolean onScaleBegin(ScaleGestureDetector d)
+        {
+          lastFocus = d.getFocusX();
+          return true;
+        }
+        @Override public boolean onScale(ScaleGestureDetector d)
+        {
+          float width = plotWidth();
+          if (width <= 0) return false;
+          double oldFocus = fraction(lastFocus), newFocus = fraction(d.getFocusX());
+          double[] window = data.gestureWindow(zoom,start,d.getScaleFactor(),oldFocus,newFocus);
+          apply(window);
+          lastFocus = d.getFocusX();
+          return true;
+        }
+      });
+      scale.setQuickScaleEnabled(false);
+      gestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+        @Override public boolean onDown(MotionEvent e) { return true; }
+        @Override public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy)
+        {
+          if (multiTouch || scale.isInProgress() || plotWidth() <= 0) return false;
+          double[] window = data.gestureWindow(zoom,start,1,0, -dx/plotWidth());
+          apply(window);
+          return true;
+        }
+        @Override public boolean onDoubleTap(MotionEvent e)
+        {
+          apply(new double[]{0,data.distanceM});
+          return true;
+        }
+        @Override public boolean onSingleTapConfirmed(MotionEvent e) { return performClick(); }
+      });
     }
+
+    private float plotWidth() { return getWidth()-dp(getContext(),48)-dp(getContext(),12); }
+    private double fraction(float x) { return Math.max(0,Math.min(1,(x-dp(getContext(),48))/plotWidth())); }
+
+    void setRangeListener(Runnable listener) { rangeListener = listener; }
+
+    void refresh()
+    {
+      if (rangeListener != null) rangeListener.run();
+      setContentDescription(getContext().getString(R.string.es_profile_range,start/1000,end/1000,zoom));
+      invalidate();
+    }
+
+    private void apply(double[] window)
+    {
+      start = window[0]; end = window[1];
+      zoom = Math.max(1,Math.min(64,data.distanceM/(end-start)));
+      refresh();
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event)
+    {
+      int action = event.getActionMasked();
+      if (action == MotionEvent.ACTION_DOWN)
+      {
+        multiTouch = false;
+        getParent().requestDisallowInterceptTouchEvent(true);
+      }
+      if (event.getPointerCount() > 1) multiTouch = true;
+      scale.onTouchEvent(event);
+      gestures.onTouchEvent(event);
+      if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
+        getParent().requestDisallowInterceptTouchEvent(false);
+      return true;
+    }
+
+    @Override public boolean performClick() { super.performClick(); return true; }
 
     @Override protected void onDraw(Canvas canvas)
     {

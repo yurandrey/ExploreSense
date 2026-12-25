@@ -59,6 +59,20 @@ public final class RouteElevation
     return altitude(i-1) + k*(altitude(i)-altitude(i-1));
   }
 
+  /** Pinch anchored at old and new finger focus; panning uses a scale factor of one. */
+  public double[] gestureWindow(double zoom, double start, double factor, double oldFocus, double newFocus)
+  {
+    if (!(zoom >= 1 && zoom <= 64 && start >= 0 && start <= distanceM && factor > 0) ||
+        !Double.isFinite(factor) || !Double.isFinite(oldFocus) || !Double.isFinite(newFocus))
+      throw new IllegalArgumentException("Invalid profile gesture");
+    double oldWidth = distanceM / zoom;
+    double nextZoom = Math.max(1, Math.min(64, zoom * factor));
+    double width = distanceM / nextZoom;
+    double anchor = start + oldFocus * oldWidth;
+    double left = Math.max(0, Math.min(distanceM-width, anchor-newFocus*width));
+    return new double[]{left, Math.min(distanceM,left+width)};
+  }
+
   /** Horizontal visible interval. Fraction 0/1 moves to start/end. */
   public double[] window(double zoom, double fraction)
   {
