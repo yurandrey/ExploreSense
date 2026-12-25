@@ -44,7 +44,8 @@ public final class SettingsArchive
     json.put("format", "ExploreSense-settings");
     json.put("version", 2);
     json.put("theme", Config.UiTheme.getUiThemeSettings());
-    json.put("interfaceScale", Config.getInterfaceScale());
+    // Legacy archive field retained for older versions; user scaling was removed.
+    json.put("interfaceScale", 100);
     json.put("volumeZoomStep", Config.getVolumeZoomStep());
     json.put("gpsIntervalMs", Config.getLocationUpdateIntervalMs());
     json.put("coordinatesFormat", CoordinatesFormat.displayFromId(MwmApplication.prefs(context)
@@ -218,7 +219,7 @@ public final class SettingsArchive
       file.delete();
       Set<String> fields = panelFields(json);
       Config.UiTheme.setUiThemeSettings(json.getString("theme"));
-      Config.setInterfaceScale(integer(json, "interfaceScale"));
+      // Ignore the retired interfaceScale setting in older archives.
       Config.setVolumeZoomStep(integer(json, "volumeZoomStep"));
       Config.setLocationUpdateIntervalMs(integer(json, "gpsIntervalMs"));
       Config.setShowZoomButtons(json.getBoolean("zoomButtons"));

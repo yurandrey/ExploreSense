@@ -37,8 +37,6 @@ public final class Config
 
   private static final String KEY_PREF_LOCATION_INTERVAL = "ExploreSenseLocationIntervalMs";
 
-  private static final String KEY_PREF_GLOVE = "ExploreSenseGloveMode";
-  private static final String KEY_PREF_INTERFACE_SCALE = "ExploreSenseInterfaceScale";
   private static final String KEY_PREF_VOLUME_ZOOM = "ExploreSenseVolumeZoom";
   private static final String KEY_PREF_VOLUME_ZOOM_STEP = "ExploreSenseVolumeZoomStep";
   private static final String KEY_PREF_MAP_CROSSHAIR = "ExploreSenseMapCrosshair";
@@ -448,17 +446,6 @@ public final class Config
   public static void setMapCrosshairEnabled(boolean enabled)
   {
     setBool(KEY_PREF_MAP_CROSSHAIR, enabled);
-  }
-
-  public static int getInterfaceScale()
-  {
-    int value = getInt(KEY_PREF_INTERFACE_SCALE, getBool(KEY_PREF_GLOVE, false) ? 130 : 100);
-    return Math.max(100, Math.min(150, value));
-  }
-
-  public static void setInterfaceScale(int value)
-  {
-    setInt(KEY_PREF_INTERFACE_SCALE, Math.max(100, Math.min(150, value)));
   }
 
   public static boolean isCombinedLocationEnabled()

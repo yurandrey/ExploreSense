@@ -91,3 +91,7 @@ Added a read-only graphical compass with rotating 5-degree ticks and a symmetric
 ## Pre-build review
 
 Corrected graphical instrument lifecycle: clear samples on pause, retain the bound view until view destruction so resume can redraw without RecyclerView rebinding. Clear retained diagnostic preference text on pause, including raw NMEA and test coordinates. Stale automatic altitude and vertical speed are withheld rather than formatted as current values. Added EXPLORESENSE_V0.2_ACCEPTANCE.md for changed-feature checks. Reviewed native zoom setter initialization guard, portable backup v1/v2 validation, source fragment arguments, direct GPS observer scope, Android altitude conversion API and GNSS compatibility API. Full build and phone checks remain pending.
+
+## Final V0.2 UI request
+
+Add Instruments next to Weather in the regular map row; opens the same LiveInstrumentsFragment via private InstrumentsActivity. Remove user glove/interface scaling setting and obsolete native configuration accessors. Archive v1/v2 layout remains compatible: export 100 for legacy interfaceScale, validate but ignore on restore. Standard controls remain, only the regular bottom row automatically compacts for available width. Preserve long-press map lock and volume zoom. Verify narrow screens and optional shortcut on hardware. No additional sensor/network clients.

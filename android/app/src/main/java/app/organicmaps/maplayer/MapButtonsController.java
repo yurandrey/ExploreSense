@@ -101,7 +101,6 @@ public class MapButtonsController extends Fragment
   private LeftButton mLeftButton;
   @Nullable
   private MapDataPanel mDataPanel;
-  private final Map<FloatingActionButton, Integer> mOriginalButtonSizes = new HashMap<>();
 
   @Nullable
   @Override
@@ -140,7 +139,6 @@ public class MapButtonsController extends Fragment
           v -> mMapButtonClickListener.onMapButtonClick(MapButtons.routePreviewNext));
 
     mButtonsMap = new HashMap<>();
-    mOriginalButtonSizes.clear();
 
     initBottomButtons();
 
@@ -183,50 +181,40 @@ public class MapButtonsController extends Fragment
     if (mTrackRecordingStatusButton != null)
       mButtonsMap.put(MapButtons.trackRecordingStatus, mTrackRecordingStatusButton);
     showButton(false, MapButtons.trackRecordingStatus);
-    applyInterfaceScale();
+    fitBottomButtons();
     mDataPanel = layoutMode != LayoutMode.navigation && layoutMode != LayoutMode.planning &&
         mFrame instanceof RelativeLayout relative ?
         new MapDataPanel(relative, ((MwmActivity) activity)::configureMapDataPanel) : null;
     return mFrame;
   }
 
-  /** Enlarge touch targets where the current layout has enough space. */
-  private void applyInterfaceScale()
+  /** Keep standard button sizes, compact only the regular bottom row when necessary. */
+  private void fitBottomButtons()
   {
-    if (mFrame == null)
-      return;
-    final int scale = Config.getInterfaceScale();
-    final int height = getResources().getConfiguration().screenHeightDp;
-    final int width = getResources().getConfiguration().screenWidthDp;
-    // The existing compact-landscape layout deliberately has tightly packed controls.
-    final int base = dpToPx(48, requireContext());
-    final int sideSize = dpToPx(Math.round(Math.min(height >= 400 ? 72 : 56, 48 * scale / 100f)), requireContext());
-    // Reserve room for weather as well as existing buttons and the optional shortcut.
-    View shortcut = mFrame.findViewById(R.id.left_button);
-    int count = shortcut != null && shortcut.getVisibility() == View.VISIBLE ? 5 : 4;
-    if (mFrame.findViewById(R.id.btn_weather) != null) ++count;
-    int maxBottomDp = Math.max(40, Math.min(64, (width - 24) / count - 8));
-    final int bottomSize = dpToPx(Math.round(Math.min(maxBottomDp, 48 * scale / 100f)), requireContext());
-    for (int id : new int[] {R.id.nav_zoom_in, R.id.nav_zoom_out, R.id.my_position, R.id.layers_button,
-                            R.id.left_button, R.id.btn_search, R.id.btn_weather, R.id.btn_bookmarks, R.id.menu_button})
+    if (mFrame == null) return;
+    if (mFrame.findViewById(R.id.btn_instruments) != null && !isInNavigationMode())
     {
-      View view = mFrame.findViewById(id);
-      if (!(view instanceof FloatingActionButton button))
-        continue;
-      if (!mOriginalButtonSizes.containsKey(button))
-        mOriginalButtonSizes.put(button, button.getCustomSize());
-      int original = mOriginalButtonSizes.get(button);
-      boolean bottom = id == R.id.left_button || id == R.id.btn_search ||
-                       id == R.id.btn_bookmarks || id == R.id.btn_weather || id == R.id.menu_button ||
-                       (id == R.id.my_position && mBottomButtonsFrame != null);
-      int target = original;
-      // Preserve the navigation search wheel and compact-screen spacing.
-      if (bottom && !isInNavigationMode())
-        target = Math.min(dpToPx(maxBottomDp, requireContext()), Math.max(original > 0 ? original : base, bottomSize));
-      else if (scale > 100 && !bottom)
-        target = Math.max(original > 0 ? original : base, sideSize);
-      if (button.getCustomSize() != target)
-        button.setCustomSize(target);
+      int[] ids = {R.id.left_button, R.id.btn_search, R.id.btn_weather, R.id.btn_instruments,
+                   R.id.btn_bookmarks, R.id.menu_button, R.id.my_position};
+      int count = 0;
+      for (int id : ids)
+      {
+        View view = mFrame.findViewById(id);
+        if (view != null && view.getVisibility() != View.GONE) ++count;
+      }
+      int width = getResources().getConfiguration().screenWidthDp;
+      // Leave space for container padding and horizontal margins.
+      int size = Math.max(32, Math.min(48, (width - 24) / Math.max(1, count) - 4));
+      for (int id : ids)
+      {
+        View view = mFrame.findViewById(id);
+        if (view instanceof FloatingActionButton button)
+        {
+          button.setEnsureMinTouchTargetSize(size >= 48);
+          int target = dpToPx(size, requireContext());
+          if (button.getCustomSize() != target) button.setCustomSize(target);
+        }
+      }
     }
     final View position = mFrame.findViewById(R.id.my_position);
     if (position != null)
@@ -266,6 +254,13 @@ public class MapButtonsController extends Fragment
     {
       weatherButton.setOnClickListener(v -> mMapButtonClickListener.onMapButtonClick(MapButtons.weather));
       mButtonsMap.put(MapButtons.weather, weatherButton);
+    }
+
+    View instrumentsButton = mFrame.findViewById(R.id.btn_instruments);
+    if (instrumentsButton != null)
+    {
+      instrumentsButton.setOnClickListener(v -> mMapButtonClickListener.onMapButtonClick(MapButtons.instruments));
+      mButtonsMap.put(MapButtons.instruments, instrumentsButton);
     }
 
     // menu button
@@ -337,6 +332,7 @@ public class MapButtonsController extends Fragment
     case search: mSearchWheel.show(show);
     case bookmarks:
     case weather:
+    case instruments:
     case menu: UiUtils.showIf(show, buttonView); break;
     case trackRecordingStatus:
       UiUtils.showIf(show, buttonView);
@@ -552,7 +548,7 @@ public class MapButtonsController extends Fragment
   {
     super.onResume();
     refreshDataPanel();
-    applyInterfaceScale();
+    fitBottomButtons();
     updateButtonsVisibility();
     mSearchWheel.onResume();
     updateMenuBadge();
@@ -633,6 +629,7 @@ public class MapButtonsController extends Fragment
   {
     setLeftButton(leftButton);
     applyLeftButton();
+    fitBottomButtons();
   }
 
   private void updateLeftButtonToggleState(boolean isEnabled)
@@ -662,6 +659,7 @@ public class MapButtonsController extends Fragment
     search,
     bookmarks,
     weather,
+    instruments,
     menu,
     help,
     trackRecordingStatus,

@@ -6,7 +6,7 @@ Avoid repeating unrelated V0.1 checks unless a changed component affects them.
 
 ## Startup and navigation UI
 - Install over V0.1, preserve maps, bookmarks, tracks, settings and map viewport.
-- Check normal map in portrait and landscape, 100% and 150% UI scale and optional shortcut. Weather button, search, bookmarks, menu, position button, route planning and visual navigation.
+- Check normal map in portrait and landscape, compact and wide screens with and without optional shortcut. Instruments and weather buttons, search, bookmarks, menu, position button, route planning and visual navigation.
 - Weather entry reports development state; no fabricated forecast or network request.
 - Quick access contains scan QR, not QR generation, GNSS diagnostics or panel controls. Point-card QR and panel tap-to-configure remain usable.
 - Debug master defaults off; optional diagnostics and debug zoom field hidden when off; selected zoom field returns when reenabled. Local network diagnostics remains visible.
@@ -43,3 +43,5 @@ Avoid repeating unrelated V0.1 checks unless a changed component affects them.
 Run existing Android Lint, ARM64 WebBeta compilation and configured JVM tests on next explicitly requested checkpoint. InstrumentMathTest covers measurement validation, heading, target bearing, pressure calibration, vertical speed, automatic reference and NMEA parsing. Source-level resource/handler checks are not a substitute for compilation or execution. Do not create CI build-request marker until authorized.
 
 Weather downloader/layers remain later data-stage work; external-sensor API design deferred until before V0.8. No new network clients or external adapters in V0.2.
+
+User interface scale setting removed: old values ignored, old backup formats remain readable; volume-key zoom and touch lock remain independent. Check the direct instruments activity and Back, rotation, and return to map. Check compact-row touch targets.

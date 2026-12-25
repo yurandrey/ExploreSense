@@ -944,6 +944,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
           getSupportFragmentManager().findFragmentByTag("ExploreSenseWeather") == null)
         new app.organicmaps.weather.WeatherDialog().show(getSupportFragmentManager(), "ExploreSenseWeather");
     }
+    case instruments -> startActivity(new Intent(this, app.organicmaps.settings.InstrumentsActivity.class));
     case menu ->
     {
       closeFloatingPanels();

@@ -414,6 +414,12 @@
         android:windowSoftInputMode="stateVisible|adjustResize" />
 
     <activity
+        android:name="app.organicmaps.settings.InstrumentsActivity"
+        android:exported="false"
+        android:screenOrientation="fullUser"
+        android:windowSoftInputMode="adjustResize" />
+
+    <activity
         android:name="app.organicmaps.settings.SettingsActivity"
         android:configChanges="orientation|screenLayout|screenSize"
         android:screenOrientation="fullUser"

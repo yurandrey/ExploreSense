@@ -45,7 +45,6 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
     initMapStylePrefsCallbacks();
     initZoomPrefsCallbacks();
     initVolumeZoomAndCrosshair();
-    initInterfaceScale();
     initDataPanel();
     initLeftButtonPrefs();
   }
@@ -178,21 +177,6 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
     crosshair.setChecked(Config.isMapCrosshairEnabled());
     crosshair.setOnPreferenceChangeListener((preference, value) -> {
       Config.setMapCrosshairEnabled((Boolean) value);
-      return true;
-    });
-  }
-
-  private void initInterfaceScale()
-  {
-    final ListPreference pref = getPreference("exploresense_interface_scale");
-    CharSequence[] values = {"100", "110", "120", "130", "140", "150"};
-    CharSequence[] labels = {"100%", "110%", "120%", "130%", "140%", "150%"};
-    pref.setEntries(labels);
-    pref.setEntryValues(values);
-    pref.setValue(Integer.toString(Config.getInterfaceScale()));
-    pref.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
-    pref.setOnPreferenceChangeListener((preference, value) -> {
-      Config.setInterfaceScale(Integer.parseInt(value.toString()));
       return true;
     });
   }

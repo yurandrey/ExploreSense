@@ -9,11 +9,6 @@
       android:title="@string/es_color_appearance"
       app:icon="@drawable/ic_dark_mode"
       app:singleLineTitle="false" />
-    <ListPreference
-      android:key="exploresense_interface_scale"
-      android:persistent="false"
-      android:title="@string/es_interface_scale"
-      app:singleLineTitle="false" />
     <Preference
       android:key="@string/pref_app_locale"
       android:persistent="false"
