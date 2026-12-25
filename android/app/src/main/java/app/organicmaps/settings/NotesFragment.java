@@ -14,6 +14,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Toast;
+import android.widget.TextView;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -32,6 +33,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private String editingId, savedText;
   private boolean existing;
   private String folder = "";
+  private boolean directEditor;
 
   @Nullable @Override public View onCreateView(@NonNull LayoutInflater inflater,
       @Nullable ViewGroup parent, @Nullable Bundle state)
@@ -41,13 +43,18 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     store = NotesStore.open(context);
     folder = state == null ? "" : state.getString("notes_folder","");
     renderList();
-    if (state != null && state.getString("note_id") != null)
+    String requested = getArguments() == null ? null : getArguments().getString(NotesActivity.EXTRA_OPEN_ID);
+    directEditor = requested != null;
+    String id = state == null ? requested : state.getString("note_id",requested);
+    if (id != null)
     {
-      String id = state.getString("note_id");
       try
       {
         String stored = store.read(id);
-        showEditor(id,stored,state.getString("note_text",stored == null ? "" : stored));
+        if (directEditor && stored == null) throw new IOException("Missing linked note");
+        if (stored != null) folder = store.folderOf(id);
+        showEditor(id,stored,state == null ? (stored == null ? "" : stored) :
+            state.getString("note_text",stored == null ? "" : stored));
       }
       catch (IOException | IllegalArgumentException ex) { error(); }
     }
@@ -189,7 +196,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
             {
               store.move(id,choices.get(which));
               folder = choices.get(which);
-              renderList();
+              leaveEditor();
             }
             catch (IOException ex) { error(); }
           }).setNegativeButton(android.R.string.cancel,null).show();
@@ -203,6 +210,17 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     existing = stored != null;
     savedText = stored;
     page.body.removeAllViews();
+    if (existing)
+    {
+      TextView assignments = page.text(page.body,14,false);
+      try
+      {
+        var links = NoteLinks.assignedObjects(requireContext(),id);
+        assignments.setText(links.isEmpty() ? getString(R.string.es_note_unassigned) :
+            getString(R.string.es_note_assignments,android.text.TextUtils.join("\n",links)));
+      }
+      catch (Exception ex) { assignments.setText(R.string.es_note_assignments_unavailable); }
+    }
     editor = new EditText(requireContext());
     editor.setGravity(Gravity.TOP | Gravity.START);
     editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE |
@@ -215,7 +233,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     LinearLayout actions = page.row(page.body);
     page.button(actions,R.string.es_notes_done).setOnClickListener(v -> {
-      if (save()) renderList();
+      if (save()) leaveEditor();
     });
     page.button(actions,R.string.es_notes_copy).setOnClickListener(v -> {
       ClipboardManager clipboard = (ClipboardManager) requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
@@ -236,6 +254,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     if (value.equals(savedText) || (!existing && value.trim().isEmpty())) return true;
     try
     {
+      if (existing && store.read(editingId) == null) throw new IOException("Note removed");
       store.write(editingId,folder,value);
       savedText = value;
       existing = true;
@@ -244,18 +263,44 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     catch (IOException | IllegalArgumentException ex) { error(); return false; }
   }
 
+  private void leaveEditor()
+  {
+    if (directEditor) requireActivity().finish();
+    else renderList();
+  }
+
   private void confirmDelete(String id)
   {
+    try
+    {
+      if (!NoteLinks.assignedObjects(requireContext(),id).isEmpty())
+      {
+        Toast.makeText(requireContext(),R.string.es_note_delete_linked,Toast.LENGTH_LONG).show();
+        return;
+      }
+    }
+    catch (Exception ex)
+    {
+      Toast.makeText(requireContext(),R.string.es_note_assignments_unavailable,Toast.LENGTH_LONG).show();
+      return;
+    }
     new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_delete)
         .setMessage(R.string.es_notes_delete_confirm)
         .setNegativeButton(android.R.string.cancel,null)
         .setPositiveButton(R.string.es_notes_delete,(d,w) -> {
           try
           {
+            if (!NoteLinks.assignedObjects(requireContext(),id).isEmpty())
+            {
+              Toast.makeText(requireContext(),R.string.es_note_delete_linked,Toast.LENGTH_LONG).show();
+              return;
+            }
             store.delete(id);
-            renderList();
+            editor = null;
+            editingId = null;
+            leaveEditor();
           }
-          catch (IOException ex) { error(); }
+          catch (Exception ex) { error(); }
         }).show();
   }
 
@@ -263,7 +308,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   {
     if (editor != null)
     {
-      if (save()) renderList();
+      if (save()) leaveEditor();
       return true;
     }
     if (!folder.isEmpty())

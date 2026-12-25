@@ -306,7 +306,6 @@ public final class NotesStore
       LinkedHashMap<String,String> result = new LinkedHashMap<>();
       for (Note note : notes)
       {
-        if (note.text.trim().isEmpty()) continue;
         String preview = note.text.trim();
         if (preview.length() > 120) preview = preview.substring(0,120);
         result.put(note.id,note.folder.isEmpty() ? preview : note.folder + " / " + preview);
@@ -320,10 +319,20 @@ public final class NotesStore
     synchronized (LOCK) { ArrayList<String> out = new ArrayList<>(load().folders); out.sort(String.CASE_INSENSITIVE_ORDER); return out; }
   }
 
-  @Nullable String read(String id) throws IOException
+  @Nullable public String read(String id) throws IOException
   {
     if (!validId(id)) throw new IllegalArgumentException("Invalid note ID");
     synchronized (LOCK) { Note note = load().notes.get(id); return note == null ? null : note.text; }
+  }
+
+  String folderOf(String id) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      Note note = load().notes.get(id);
+      if (note == null) throw new IOException("Missing note");
+      return note.folder;
+    }
   }
 
   void write(String id,String value) throws IOException { write(id,"",value); }

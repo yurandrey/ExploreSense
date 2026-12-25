@@ -1575,11 +1575,20 @@
     <string name="es_data_restore_notes_kmz_failed">Настройки подготовлены, заметки добавлены, но импорт закладок и треков не удалось запустить. Маршруты из архива, если были, добавлены.</string>
     <string name="es_data_restore_merge_failed">Восстановление не завершено. Настройки подготовлены, часть данных могла быть добавлена, но маршруты или заметки не удалось полностью импортировать. Импорт закладок и треков не запущен.</string>
     <string name="es_target_map_bearing">Азимут на карте: %1$s</string>
-    <string name="es_note_attach">Прикрепить заметку</string>
-    <string name="es_note_replace">Заменить прикреплённую заметку</string>
-    <string name="es_note_detach">Удалить прикреплённую заметку</string>
-    <string name="es_note_detach_confirm">Удалить прикреплённую копию? Исходная заметка останется в заметках.</string>
-    <string name="es_note_pick_title">Выберите заметку для копирования</string>
-    <string name="es_note_pick_empty">Нет непустых заметок. Сначала создайте заметку.</string>
+    <string name="es_note_attach">Назначить заметку</string>
+    <string name="es_note_replace">Изменить назначенную заметку</string>
+    <string name="es_note_detach">Отвязать заметку</string>
+    <string name="es_note_detach_confirm">Удалить связь? Заметка останется в заметках.</string>
+    <string name="es_note_pick_title">Выберите заметку для привязки</string>
+    <string name="es_note_pick_empty">Нет заметок. Сначала создайте заметку.</string>
     <string name="es_note_attachment_too_long">Общее описание превышает допустимую длину. Сначала отредактируйте прежнее описание.</string>
+    <string name="es_note_edit">Редактировать связанную заметку</string>
+    <string name="es_note_missing">Связанная заметка отсутствует. Восстановите полный архив или выберите другую заметку.</string>
+    <string name="es_note_unassigned">Не назначена сохранённым объектам</string>
+    <string name="es_note_assignments">Назначена:\n%1$s</string>
+    <string name="es_note_assignments_unavailable">Не удалось проверить связи. Дождитесь загрузки избранного.</string>
+    <string name="es_note_delete_linked">Перед удалением отвяжите заметку от сохранённых объектов.</string>
+    <string name="es_note_target_bookmark">Избранное: %1$s / %2$s (%3$s)</string>
+    <string name="es_note_target_track">Трек: %1$s / %2$s</string>
+    <string name="es_note_target_route">Маршрут: %1$s</string>
 </resources>

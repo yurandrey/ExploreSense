@@ -1662,11 +1662,20 @@
     <string name="es_data_restore_notes_kmz_failed">Settings staged and notes imported, but bookmark and track import could not start. Saved routes, if included, were merged.</string>
     <string name="es_data_restore_merge_failed">Restore incomplete. Settings were staged and some data may have been merged, but routes or notes could not be fully imported. Bookmark and track import was not started.</string>
     <string name="es_target_map_bearing">Map bearing: %1$s</string>
-    <string name="es_note_attach">Attach note</string>
-    <string name="es_note_replace">Replace attached note</string>
-    <string name="es_note_detach">Remove attached note</string>
-    <string name="es_note_detach_confirm">Remove the attached copy? The original note stays in Notes.</string>
-    <string name="es_note_pick_title">Choose note to copy</string>
-    <string name="es_note_pick_empty">No nonempty notes. Create a note first.</string>
+    <string name="es_note_attach">Link note</string>
+    <string name="es_note_replace">Change linked note</string>
+    <string name="es_note_detach">Unlink note</string>
+    <string name="es_note_detach_confirm">Remove the link? The note stays in Notes.</string>
+    <string name="es_note_pick_title">Choose note to link</string>
+    <string name="es_note_pick_empty">No notes. Create a note first.</string>
     <string name="es_note_attachment_too_long">The combined description exceeds the text limit. Edit the existing description first.</string>
+    <string name="es_note_edit">Edit linked note</string>
+    <string name="es_note_missing">Linked note is missing. Restore the full backup or select another note.</string>
+    <string name="es_note_unassigned">Not assigned to any saved object</string>
+    <string name="es_note_assignments">Assigned to:\n%1$s</string>
+    <string name="es_note_assignments_unavailable">Could not check linked objects. Wait for bookmarks to finish loading.</string>
+    <string name="es_note_delete_linked">Detach this note from saved objects before deleting it.</string>
+    <string name="es_note_target_bookmark">Favorite: %1$s / %2$s (%3$s)</string>
+    <string name="es_note_target_track">Track: %1$s / %2$s</string>
+    <string name="es_note_target_route">Route: %1$s</string>
 </resources>
