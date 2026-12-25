@@ -26,3 +26,7 @@ Implemented per-session NmeaEpochAssembler for exact millisecond UTC epochs, wit
 ## First physical transport: Bluetooth Classic SPP diagnostic
 
 Settings > External devices opens a receive-only connection to an explicitly chosen device already bonded in Android. Uses secure RFCOMM SPP service UUID, no discovery, automatic pairing, device persistence, writes or automatic reconnect. Android 12+ connection permission requested only after pressing Connect. A worker thread reads bounded chunks and the session retains only the latest assembled fix and counters. The connection is closed on leaving the screen; it cannot yet drive map location, recording or navigation. Android API reference: https://developer.android.com/reference/android/bluetooth/BluetoothSocket. USB, BLE and local network transport remain pending. Hardware and compilation not yet verified.
+
+## Mandatory design gate (V0.2)
+
+Before developing the full external sensor subsystem, design a simple and functional device-independent API and agree its contract with the user. Measurement consumers must not depend on device models, transport or vendor packet formats. Existing SPP/NMEA diagnostics are a prototype only. Future transport and protocol adapters implement the common API; do not extend the prototype into the full subsystem before this design gate. See EXPLORESENSE_SENSOR_API.md.

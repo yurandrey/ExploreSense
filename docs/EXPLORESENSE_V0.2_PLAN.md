@@ -10,6 +10,10 @@ V0.1 accepted by user on 25 December 2026. Start from tested ARM64 WebBeta commi
 - Remove data panel controls from quick access; retain Interface settings and the existing tap-to-configure behavior of the visible panel. Respect touch lock.
 - In the QR quick-access group retain scan only. Remove quick-access creation actions; preserve creation from selected point/bookmark cards. Do not remove unrelated core map actions.
 
+## Mandatory external-device API gate
+
+User decision, 25 December 2026: before implementing the full external sensor subsystem, design and review a simple, functional, device-independent API. No measurement consumer may depend on a particular receiver, vendor, model, transport or wire protocol. Define and approve the contract and conformance tests first. The existing NMEA/SPP diagnostic prototype can remain, but no full device-manager/transport expansion or navigation integration until the API contract is agreed. See EXPLORESENSE_SENSOR_API.md.
+
 ## Main V0.2 workstream
 
 Continue the agreed sensor and measurement subsystem: internal sensor inventory, magnetic/true heading, pressure/barometric altitude, GNSS/network source and quality, explicit data freshness and missing values; expose useful readings through the configurable panel and appropriate instrument screens. Introduce a shared source-aware measurement model, calibration where appropriate, and lifecycle-safe subscriptions. Avoid creating a parallel location stack or recording data without explicit consent. Continue external sensor groundwork and integration incrementally; Bluetooth SPP diagnostics already implemented but not hardware-validated. USB/BLE/LAN and external position integration still pending; do not mark as implemented.

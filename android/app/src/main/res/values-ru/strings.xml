@@ -1196,4 +1196,6 @@
     <string name="es_backup_downloads">Загрузки (локальное хранилище)</string>
     <string name="es_backup_prepare_failed">Не удалось подготовить резервную копию. Запись в выбранный файл не выполнялась.</string>
     <string name="es_backup_write_failed">Не удалось записать или проверить резервную копию. Не используйте неполный файл.</string>
+    <string name="es_debug_functions">Отладочные функции</string>
+    <string name="es_debug_functions_summary">Показывать дополнительную диагностику GNSS, подсветки областей и настройки локальных журналов.</string>
 </resources>

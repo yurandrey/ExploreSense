@@ -1,6 +1,11 @@
 package app.organicmaps.settings;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
+import android.location.Location;
+import app.organicmaps.sdk.util.LocationUtils;
+import app.organicmaps.sdk.util.PowerManagment;
+import app.organicmaps.util.PaletteAlertDialogBuilder;
 import android.os.Bundle;
 import android.view.View;
 import androidx.annotation.Keep;
@@ -26,6 +31,10 @@ public final class PositioningSettingsFragment extends BaseXmlSettingsFragment
     super.onViewCreated(view, savedInstanceState);
     initLocationInterval();
     initPlayServicesPrefsCallbacks();
+    getPreference("exploresense_gnss_diagnostics").setOnPreferenceClickListener(pref -> {
+      showGnssDiagnostics();
+      return true;
+    });
   }
 
   private void initLocationInterval()
@@ -86,4 +95,66 @@ public final class PositioningSettingsFragment extends BaseXmlSettingsFragment
     }
   }
 
+  @Override
+  public void onResume()
+  {
+    super.onResume();
+    getPreference("exploresense_gnss_diagnostics").setVisible(DebugSettings.isEnabled(requireContext()));
+  }
+
+  private void showGnssDiagnostics()
+  {
+    if (!isResumed()) return;
+    Context context = requireContext();
+    LocationHelper helper = MwmApplication.from(context).getLocationHelper();
+    Location fix = helper.getSavedLocation();
+    String age = fix == null ? "—" : Math.max(0L,
+        (android.os.SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos()) / 1_000_000_000L) + " s";
+    String source = fix == null ? "—" : app.organicmaps.maplayer.LocationSourceLabel.describe(context, fix.getProvider());
+    String yes = getString(R.string.es_diagnostic_yes);
+    String no = getString(R.string.es_diagnostic_no);
+    int visible = helper.getSatellitesVisible();
+    int used = helper.getSatellitesUsed();
+    String message = getString(R.string.es_gnss_diagnostics_details,
+        LocationUtils.areLocationServicesTurnedOn(context) ? yes : no,
+        LocationUtils.checkFineLocationPermission(context) ? yes : no,
+        helper.isActive() ? yes : no, helper.getProviderName(), source, age,
+        visible < 0 ? "—" : Integer.toString(visible),
+        used < 0 ? "—" : Integer.toString(used),
+        PowerManagment.isSystemPowerSaveMode(context) ? yes : no);
+    message += "\n" + getString(R.string.es_gnss_agps_status, Config.isAgpsEnabled() ? yes : no);
+    message += "\n" + getString(R.string.es_gnss_fix_counts, helper.getReceivedFixes(), helper.getAcceptedFixes());
+    message += "\n" + getString(R.string.es_gnss_subscription, helper.getRegisteredProviders(),
+        helper.isGnssCallbackRegistered() ? yes : no, helper.isGnssStarted() ? yes : no);
+    long actualInterval = helper.getLastFixIntervalMs();
+    String actual = actualInterval < 0 ? "—" :
+        getString(R.string.es_gnss_interval_ms, actualInterval);
+    message += "\n" + getString(R.string.es_gnss_interval_diagnostics, helper.getRequestedIntervalMs(), actual);
+    for (app.organicmaps.sdk.location.ProviderDiagnostics.Stats stats : helper.getProviderDiagnostics())
+    {
+      String interval = stats.intervalNs < 0 ? "—" :
+          getString(R.string.es_gnss_interval_ms, stats.intervalNs / 1_000_000L);
+      String accuracy = Float.isNaN(stats.accuracyM) ? "—" :
+          getString(R.string.es_provider_accuracy, stats.accuracyM);
+      String providerAge = stats.lastFixNs < 0 ? "—" :
+          getString(R.string.es_panel_seconds, Math.max(0,
+              (android.os.SystemClock.elapsedRealtimeNanos() - stats.lastFixNs) / 1_000_000_000L));
+      message += "\n\n" + getString(R.string.es_provider_stats,
+          app.organicmaps.maplayer.LocationSourceLabel.describe(context, stats.provider),
+          stats.received, stats.accepted, interval, accuracy, providerAge);
+    }
+    final String diagnostics = message;
+    new PaletteAlertDialogBuilder(context)
+        .setTitle(R.string.es_gnss_diagnostics)
+        .setMessage(message)
+        .setNeutralButton(R.string.es_gnss_refresh, (dialog, which) ->
+            requireView().post(this::showGnssDiagnostics))
+        .setNegativeButton(R.string.es_gnss_copy, (dialog, which) -> {
+          android.content.ClipboardManager clipboard = (android.content.ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+          if (clipboard != null)
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("GNSS diagnostics", diagnostics));
+        })
+        .setPositiveButton(android.R.string.ok, null)
+        .show();
+  }
 }

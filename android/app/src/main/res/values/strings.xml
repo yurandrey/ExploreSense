@@ -1283,4 +1283,6 @@
     <string name="es_backup_downloads">Downloads (local storage)</string>
     <string name="es_backup_prepare_failed">The backup could not be prepared. No export destination was written.</string>
     <string name="es_backup_write_failed">Could not write or verify the backup. Do not use the incomplete destination file.</string>
+    <string name="es_debug_functions">Debug functions</string>
+    <string name="es_debug_functions_summary">Show optional GNSS and map coverage diagnostics and local logging controls.</string>
 </resources>

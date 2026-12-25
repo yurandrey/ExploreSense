@@ -49,6 +49,7 @@ public class MapAppearanceSettingsFragment extends BaseXmlSettingsFragment imple
   {
     super.onResume();
     updateMapLanguageCodeSummary();
+    getPreference("exploresense_coverage_diagnostics").setVisible(DebugSettings.isEnabled(requireContext()));
   }
 
   @Override

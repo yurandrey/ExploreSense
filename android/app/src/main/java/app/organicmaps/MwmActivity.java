@@ -2620,60 +2620,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
     }
   }
 
-  private void showGnssDiagnostics()
-  {
-    LocationHelper helper = MwmApplication.from(this).getLocationHelper();
-    Location fix = helper.getSavedLocation();
-    String age = fix == null ? "—" : Math.max(0L,
-        (android.os.SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos()) / 1_000_000_000L) + " s";
-    String source = fix == null ? "—" : app.organicmaps.maplayer.LocationSourceLabel.describe(this, fix.getProvider());
-    String yes = getString(R.string.es_diagnostic_yes);
-    String no = getString(R.string.es_diagnostic_no);
-    int visible = helper.getSatellitesVisible();
-    int used = helper.getSatellitesUsed();
-    String message = getString(R.string.es_gnss_diagnostics_details,
-        LocationUtils.areLocationServicesTurnedOn(this) ? yes : no,
-        LocationUtils.checkFineLocationPermission(this) ? yes : no,
-        helper.isActive() ? yes : no, helper.getProviderName(), source, age,
-        visible < 0 ? "—" : Integer.toString(visible),
-        used < 0 ? "—" : Integer.toString(used),
-        PowerManagment.isSystemPowerSaveMode(this) ? yes : no);
-    message += "\n" + getString(R.string.es_gnss_agps_status, Config.isAgpsEnabled() ? yes : no);
-    message += "\n" + getString(R.string.es_gnss_fix_counts, helper.getReceivedFixes(), helper.getAcceptedFixes());
-    message += "\n" + getString(R.string.es_gnss_subscription, helper.getRegisteredProviders(),
-        helper.isGnssCallbackRegistered() ? yes : no, helper.isGnssStarted() ? yes : no);
-    long actualInterval = helper.getLastFixIntervalMs();
-    String actual = actualInterval < 0 ? "—" :
-        getString(R.string.es_gnss_interval_ms, actualInterval);
-    message += "\n" + getString(R.string.es_gnss_interval_diagnostics, helper.getRequestedIntervalMs(), actual);
-    for (app.organicmaps.sdk.location.ProviderDiagnostics.Stats stats : helper.getProviderDiagnostics())
-    {
-      String interval = stats.intervalNs < 0 ? "—" :
-          getString(R.string.es_gnss_interval_ms, stats.intervalNs / 1_000_000L);
-      String accuracy = Float.isNaN(stats.accuracyM) ? "—" :
-          getString(R.string.es_provider_accuracy, stats.accuracyM);
-      String providerAge = stats.lastFixNs < 0 ? "—" :
-          getString(R.string.es_panel_seconds, Math.max(0,
-              (android.os.SystemClock.elapsedRealtimeNanos() - stats.lastFixNs) / 1_000_000_000L));
-      message += "\n\n" + getString(R.string.es_provider_stats,
-          app.organicmaps.maplayer.LocationSourceLabel.describe(this, stats.provider),
-          stats.received, stats.accepted, interval, accuracy, providerAge);
-    }
-    final String diagnostics = message;
-    new PaletteAlertDialogBuilder(this)
-        .setTitle(R.string.es_gnss_diagnostics)
-        .setMessage(message)
-        .setNeutralButton(R.string.es_gnss_refresh, (dialog, which) ->
-            getWindow().getDecorView().post(this::showGnssDiagnostics))
-        .setNegativeButton(R.string.es_gnss_copy, (dialog, which) -> {
-          android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-          if (clipboard != null)
-            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("GNSS diagnostics", diagnostics));
-        })
-        .setPositiveButton(android.R.string.ok, null)
-        .show();
-  }
-
   private void showSpeedometer()
   {
     if (getSupportFragmentManager().isStateSaved() ||
@@ -2711,14 +2657,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
         })
         .setNegativeButton(android.R.string.cancel, null)
         .show();
-  }
-
-  private void toggleMapDataPanel()
-  {
-    MapDataPanel.setEnabled(this, !MapDataPanel.isEnabled(this));
-    Fragment fragment = getSupportFragmentManager().findFragmentById(R.id.map_buttons);
-    if (fragment instanceof MapButtonsController controller)
-      controller.refreshDataPanel();
   }
 
   public void onAddPlaceOptionSelected()
@@ -2835,42 +2773,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
     mAlertDialog.show();
   }
 
-  private void showQrMenu()
+  private void scanQrCode()
   {
-    new PaletteAlertDialogBuilder(this)
-        .setTitle(R.string.es_qr_menu)
-        .setItems(new CharSequence[] {getString(R.string.es_qr_scan),
-            getString(R.string.es_qr_my_location), getString(R.string.es_qr_map_center)}, (dialog, which) -> {
-          if (which == 0)
-            mQrScanner.launch(new Intent(this, QrScannerActivity.class));
-          else if (which == 1)
-            showMyLocationQr();
-          else if (which == 2 && mMapController != null && mMapController.isRenderingActive())
-          {
-            closeFloatingToolbarsAndPanels(true);
-            mQrCenterSelection = true;
-            mPointChooserToolbar.setTitle(R.string.es_qr_map_center);
-            UiUtils.show(mPointChooser);
-            mMapButtonsViewModel.setButtonsHidden(true);
-            refreshLightStatusBar();
-          }
-        })
-        .setNegativeButton(android.R.string.cancel, null)
-        .show();
-  }
-
-  private void showMyLocationQr()
-  {
-    final LocationHelper helper = MwmApplication.from(this).getLocationHelper();
-    final Location fix = helper.isActive() ? helper.getSavedLocation() : null;
-    long age = fix == null ? Long.MAX_VALUE :
-        android.os.SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos();
-    if (fix == null || age < 0 || age > 30_000_000_000L)
-    {
-      Toast.makeText(this, R.string.unknown_current_position, Toast.LENGTH_SHORT).show();
-      return;
-    }
-    PointQrDialog.show(getSupportFragmentManager(), fix.getLatitude(), fix.getLongitude());
+    mQrScanner.launch(new Intent(this, QrScannerActivity.class));
   }
 
   public void onShareLocationOptionSelected()
@@ -2900,20 +2805,11 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
       items.add(new MenuBottomSheetItem(R.string.es_speedometer_title, R.drawable.ic_speed,
                                         this::showSpeedometer));
-      items.add(new MenuBottomSheetItem(R.string.es_gnss_diagnostics, R.drawable.ic_coordinates,
-                                        this::showGnssDiagnostics));
-
-      items.add(new MenuBottomSheetItem(
-          MapDataPanel.isEnabled(this) ? R.string.es_panel_hide : R.string.es_panel_show,
-          R.drawable.ic_coordinates, this::toggleMapDataPanel));
-      items.add(new MenuBottomSheetItem(R.string.es_panel_configure, R.drawable.ic_settings,
-                                        this::configureMapDataPanel));
-
       items.add(new MenuBottomSheetItem(R.string.es_glove_lock, R.drawable.ic_mobile_lock_portrait,
                                         () -> getWindow().getDecorView().post(this::lockMapTouches)));
 
-      items.add(new MenuBottomSheetItem(R.string.es_qr_menu, R.drawable.es_ic_qr,
-                                        this::showQrMenu));
+      items.add(new MenuBottomSheetItem(R.string.es_qr_scan, R.drawable.es_ic_qr,
+                                        this::scanQrCode));
       items.add(new MenuBottomSheetItem(R.string.share_my_location, R.drawable.ic_share,
                                         this::onShareLocationOptionSelected));
 

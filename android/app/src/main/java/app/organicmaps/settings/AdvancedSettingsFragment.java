@@ -34,6 +34,7 @@ public class AdvancedSettingsFragment extends BaseXmlSettingsFragment
     super.onViewCreated(view, savedInstanceState);
 
     initLoggingEnabledPrefsCallbacks();
+    initDebugFunctions();
     initOpenExternalLinksPrefsCallback();
     initCustomMapDownloadUrlPrefsCallbacks();
   }
@@ -52,6 +53,29 @@ public class AdvancedSettingsFragment extends BaseXmlSettingsFragment
       startActivity(intent);
     }
     return super.onPreferenceTreeClick(preference);
+  }
+
+  private void initDebugFunctions()
+  {
+    TwoStatePreference enabled = getPreference(DebugSettings.KEY);
+    Preference logging = getPreference(getString(R.string.pref_enable_logging));
+    enabled.setChecked(DebugSettings.isEnabled(requireContext()));
+    logging.setVisible(enabled.isChecked());
+    if (!enabled.isChecked() && LogsManager.INSTANCE.isFileLoggingEnabled())
+    {
+      LogsManager.INSTANCE.setFileLoggingEnabled(false);
+      ((TwoStatePreference) logging).setChecked(false);
+    }
+    enabled.setOnPreferenceChangeListener((pref, value) -> {
+      boolean visible = (Boolean) value;
+      if (!visible)
+      {
+        if (!LogsManager.INSTANCE.setFileLoggingEnabled(false)) return false;
+        ((TwoStatePreference) logging).setChecked(false);
+      }
+      logging.setVisible(visible);
+      return true;
+    });
   }
 
   private void initLoggingEnabledPrefsCallbacks()

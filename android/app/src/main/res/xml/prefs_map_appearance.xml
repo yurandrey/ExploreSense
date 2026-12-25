@@ -14,6 +14,7 @@
     android:key="exploresense_coverage_diagnostics"
     android:persistent="false"
     android:title="@string/es_coverage_diagnostics"
+    app:isPreferenceVisible="false"
     app:singleLineTitle="false" />
 
   <SwitchPreferenceCompat
