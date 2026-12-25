@@ -1281,4 +1281,8 @@
     <string name="es_diag_bearing">Путевой угол</string>
     <string name="es_diag_wait_source">Ожидание координат от этого источника. Диагностика не запускает независимый запрос позиционирования.</string>
     <string name="es_instrument_vertical_speed">Барометрическая вертикальная скорость</string>
+    <string name="es_diag_sky_chart">Карта неба и уровни сигналов. Закрашенные отметки используются в решении.</string>
+    <string name="es_diag_history_chart">История датчика: первые 4 канала, 60 с</string>
+    <string name="es_diag_chart_wait">Ожидание свежих измерений</string>
+    <string name="es_diag_chart_cn0">C/N₀ (дБ-Гц): сильнейшие %1$d из %2$d</string>
 </resources>

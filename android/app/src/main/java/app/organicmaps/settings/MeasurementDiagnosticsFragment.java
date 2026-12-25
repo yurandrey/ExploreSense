@@ -49,6 +49,7 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
   private Preference live;
   private Preference providers;
   private Preference satellites;
+  private DiagnosticChartPreference chart;
   private final Runnable refresh = new Runnable() {
     @Override public void run()
     {
@@ -69,6 +70,7 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     providers = getPreference("diagnostics_providers");
     satellites = getPreference("diagnostics_satellites");
     live = getPreference("diagnostics_sensor_live");
+    chart = getPreference("diagnostics_chart");
     PreferenceCategory category = getPreference("diagnostics_sensor_list");
     PreferenceCategory position = getPreference("diagnostics_provider_list");
     Preference explanation = getPreference("diagnostics_explanation");
@@ -83,6 +85,8 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     providers.setVisible("provider".equals(sourceKind));
     satellites.setVisible("gnss".equals(sourceKind));
     live.setVisible("sensor".equals(sourceKind));
+    chart.setVisible("gnss".equals(sourceKind) || "sensor".equals(sourceKind));
+    chart.setSkyMode("gnss".equals(sourceKind));
     if ("sensor".equals(sourceKind))
     {
       int sensorIndex = args == null ? -1 : args.getInt(SENSOR_INDEX, -1);
@@ -190,6 +194,7 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
   {
     handler.removeCallbacks(refresh);
     stopSensor();
+    chart.clear();
     if (location != null && ("provider".equals(sourceKind) || "gnss".equals(sourceKind)))
       location.setDetailedDiagnostics(false);
     location = null;
@@ -204,6 +209,7 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     values = event.values.clone();
     accuracy = event.accuracy;
     ++count;
+    chart.offer(timestamp, values);
   }
 
   @Override public void onAccuracyChanged(Sensor sensor, int value)
@@ -245,6 +251,7 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
           accuracy < 0 ? "—" : Integer.toString(accuracy)));
     }
     live.setSummary(result.toString());
+    chart.redraw();
   }
 
   private void refreshPosition()
@@ -255,6 +262,7 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
       return;
     }
     GnssStatusCompat status = location.getDetailedGnssStatus();
+    chart.updateSatellites(status, location.getDetailedGnssTimeNs());
     StringBuilder sv = new StringBuilder(getString(R.string.es_diag_ttff,
         location.getTtffMs() < 0 ? "—" : number(location.getTtffMs() / 1000.0) + " s"));
     sv.append("\n").append(getString(R.string.es_diag_status_age, age(location.getDetailedGnssTimeNs())));

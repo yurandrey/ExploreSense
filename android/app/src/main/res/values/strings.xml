@@ -1368,4 +1368,8 @@
     <string name="es_diag_bearing">Course over ground</string>
     <string name="es_diag_wait_source">Waiting for a fix from this provider. The diagnostic page does not start an independent location request.</string>
     <string name="es_instrument_vertical_speed">Barometric vertical speed</string>
+    <string name="es_diag_sky_chart">Satellite sky plot and signal strength. Filled marks are used in fix.</string>
+    <string name="es_diag_history_chart">Sensor history: first 4 channels, 60 s</string>
+    <string name="es_diag_chart_wait">Waiting for fresh measurements</string>
+    <string name="es_diag_chart_cn0">C/N₀ (dB-Hz): strongest %1$d of %2$d</string>
 </resources>

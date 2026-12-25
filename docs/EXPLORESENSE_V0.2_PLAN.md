@@ -65,3 +65,7 @@ Measurement diagnostics is now an index, with a separate page for each listed po
 ## Vertical speed
 
 Added barometric vertical speed in the live instruments and optional panel fields. Fit an altitude slope by least squares over up to 8 seconds of pressure events, minimum 3 samples spanning 2 seconds; reset on gaps over 3 seconds, show missing when stale. Use standard-pressure altitude so manual calibration changes cannot create artificial climb. No recording; bounded in-memory samples only while the field is subscribed. Weather drift and sensor noise remain limitations. Added pure-Java tests for irregular sampling, stationary, descent and stale/gap behavior. User clarified that external API design is deferred until the transition to V0.8; internal measurement work is not the final external API. No new build.
+
+## Diagnostic plots
+
+Satellite page now includes azimuth/elevation sky plot and C/N0 bars (strongest 16 signals, full text list remains). Filled markers indicate used in fix, outlines otherwise. Plot withheld if status older than 10 s. Sensor pages show independent raw channel plots, first four channels, last 60 s, at most 601 samples and 10 Hz; all raw values remain in text. Time spacing uses monotonic timestamps, gaps are not interpolated, buffers clear on pause. Per-source pages unchanged. No disk recording or network. No build.
