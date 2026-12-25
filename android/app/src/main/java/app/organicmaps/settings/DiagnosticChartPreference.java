@@ -2,7 +2,6 @@ package app.organicmaps.settings;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.os.SystemClock;
 import android.util.AttributeSet;
@@ -92,6 +91,8 @@ public final class DiagnosticChartPreference extends Preference
   {
     if (bound != null) bound.invalidate();
   }
+
+  public void releaseView() { bound = null; }
 
   @Override public void onBindViewHolder(@NonNull PreferenceViewHolder holder)
   {
@@ -194,7 +195,7 @@ public final class DiagnosticChartPreference extends Preference
         float cn = satellites.getCn0DbHz(i);
         if (cn >= 0 && !Float.isInfinite(cn)) order.add(i);
       }
-      order.sort((a,b) -> Float.compare(satellites.getCn0DbHz(b), satellites.getCn0DbHz(a)));
+      java.util.Collections.sort(order, (a,b) -> Float.compare(satellites.getCn0DbHz(b), satellites.getCn0DbHz(a)));
       int n = Math.min(MAX_BARS, order.size());
       label(c, getContext().getString(R.string.es_diag_chart_cn0, n, order.size()), dp(12), dp(260), 12);
       float left = dp(30), right = w-dp(8), top=dp(278), bottom=dp(395);

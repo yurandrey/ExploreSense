@@ -201,6 +201,12 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     super.onPause();
   }
 
+  @Override public void onDestroyView()
+  {
+    if (chart != null) chart.releaseView();
+    super.onDestroyView();
+  }
+
   @Override public void onSensorChanged(SensorEvent event)
   {
     if (!registered || event.sensor != selected || event.timestamp <= timestamp) return;
