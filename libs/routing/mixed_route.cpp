@@ -2,6 +2,8 @@
 
 #include "routing/checkpoints.hpp"
 #include "routing/router_delegate.hpp"
+#include "routing/routing_settings.hpp"
+#include "base/assert.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -13,6 +15,24 @@
 
 namespace routing
 {
+RoutingSettings GetMixedLegSettings(RouterType mode)
+{
+  VehicleType vehicle = VehicleType::Count;
+  switch (mode)
+  {
+  case RouterType::Vehicle: vehicle = VehicleType::Car; break;
+  case RouterType::Pedestrian: vehicle = VehicleType::Pedestrian; break;
+  case RouterType::Bicycle: vehicle = VehicleType::Bicycle; break;
+  case RouterType::Transit:
+  case RouterType::Ruler: vehicle = VehicleType::Transit; break;
+  default: CHECK(false, ("Invalid mixed routing mode", mode));
+  }
+  auto settings = GetRoutingSettings(vehicle);
+  // ExploreSense provides visual guidance only.
+  settings.m_soundDirection = false;
+  return settings;
+}
+
 bool MixedRouteRequest::IsValid() const
 {
   if (m_modes.empty() || m_modes.size() > kMaxLegs || m_points.size() != m_modes.size() + 1)
@@ -51,6 +71,28 @@ bool MixedRouteResult::IsComplete(size_t expectedLegs) const
   return true;
 }
 
+std::vector<std::optional<double>> MixedRouteResult::GetTransitionGapsM() const
+{
+  std::vector<std::optional<double>> gaps;
+  if (!m_validRequest || m_cancelled || m_legs.size() < 2)
+    return gaps;
+  gaps.reserve(m_legs.size()-1);
+  for (size_t i = 1; i < m_legs.size(); ++i)
+  {
+    auto const & a = m_legs[i-1].m_route;
+    auto const & b = m_legs[i].m_route;
+    std::optional<double> gap;
+    if (a && b && a->IsValid() && b->IsValid())
+    {
+      double const distance = mercator::DistanceOnEarth(a->GetPoly().Back(), b->GetPoly().Front());
+      if (std::isfinite(distance) && distance >= 0)
+        gap = distance;
+    }
+    gaps.push_back(gap);
+  }
+  return gaps;
+}
+
 MixedRouteResult CalculateMixedRoute(MixedRouteRequest const & request, MixedRouterFactory const & factory,
                                      RouterDelegate const & delegate)
 {
@@ -60,6 +102,7 @@ MixedRouteResult CalculateMixedRoute(MixedRouteRequest const & request, MixedRou
   if (!result.m_validRequest)
     return result;
 
+  result.m_requestedPoints = request.m_points;
   result.m_legs.reserve(request.m_modes.size());
   for (size_t i = 0; i < request.m_modes.size(); ++i)
   {
@@ -77,6 +120,7 @@ MixedRouteResult CalculateMixedRoute(MixedRouteRequest const & request, MixedRou
       {
         Checkpoints const checkpoints(request.m_points[i], request.m_points[i + 1]);
         auto route = std::make_shared<Route>(components.m_router->GetName(), i + 1);
+        route->SetRoutingSettings(GetMixedLegSettings(leg.m_mode));
         leg.m_code = RouterResultCode::NoError;
         if (components.m_finder)
           leg.m_code = components.m_finder->GenerateAbsentRegions(checkpoints, delegate);

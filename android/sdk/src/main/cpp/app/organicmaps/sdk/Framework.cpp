@@ -1462,6 +1462,26 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMixed
   return array;
 }
 
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMixedPlanningTransitions(
+    JNIEnv * env, jclass, jlong id)
+{
+  if (id <= 0)
+    return nullptr;
+  auto const snapshot = frm()->GetRoutingManager().GetMixedPlanningSnapshot();
+  if (snapshot.m_id != static_cast<uint64_t>(id) || !snapshot.m_result || snapshot.m_result->m_cancelled)
+    return nullptr;
+  auto const gaps = snapshot.m_result->GetTransitionGapsM();
+  std::vector<jdouble> values;
+  values.reserve(gaps.size());
+  for (auto const & gap : gaps)
+    values.push_back(gap.value_or(std::numeric_limits<double>::quiet_NaN()));
+  auto const count = static_cast<jsize>(values.size());
+  auto array = env->NewDoubleArray(count);
+  if (array && count > 0)
+    env->SetDoubleArrayRegion(array, 0, count, values.data());
+  return array;
+}
+
 JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMixedPlanningMissingMaps(
     JNIEnv * env, jclass, jlong id, jint legIndex)
 {

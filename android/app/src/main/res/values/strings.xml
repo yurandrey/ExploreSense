@@ -1583,4 +1583,5 @@
     <string name="es_data_restore_routes_queued">Saved mixed routes imported. Bookmark and track import submitted; settings will apply on the next full launch.</string>
     <string name="es_data_restore_routes_failed">Settings staged, but saved mixed routes could not be merged. Bookmark and track import was not started.</string>
     <string name="es_data_restore_routes_kmz_failed">Settings staged and saved mixed routes imported, but bookmark and track import could not start.</string>
+    <string name="es_mixed_transition_gap">Gap to next leg: %1$.1f m (not routed or included in total)</string>
 </resources>

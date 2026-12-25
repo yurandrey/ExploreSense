@@ -223,6 +223,8 @@ public class Framework
   // For each completed leg: result code, distance metres, time seconds, altitude flag.
   // NaN means unavailable, including ruler time.
   @Nullable public static native double[] nativeGetMixedPlanningMetrics(long id);
+  // Endpoint gap between consecutive legs, NaN where either leg is unavailable.
+  @Nullable public static native double[] nativeGetMixedPlanningTransitions(long id);
   @Nullable public static native String[] nativeGetMixedPlanningMissingMaps(long id, int leg);
   // Raw Mercator x/y pairs, not latitude/longitude. Null if unavailable or above transfer cap.
   @Nullable public static native double[] nativeGetMixedPlanningGeometry(long id, int leg);

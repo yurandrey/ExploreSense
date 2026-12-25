@@ -28,6 +28,11 @@ UNIT_TEST(MixedRoute_RulerLegsStayIndependent)
   TEST_EQUAL(result.m_revision, 42, ());
   TEST(result.IsComplete(2), ());
   TEST_EQUAL(result.m_legs.size(), 2, ());
+  TEST_EQUAL(result.m_requestedPoints.size(), 3, ());
+  auto const gaps = result.GetTransitionGapsM();
+  TEST_EQUAL(gaps.size(), 1, ());
+  TEST(gaps[0], ());
+  TEST_ALMOST_EQUAL_ABS(*gaps[0], 0.0, 0.001, ());
   for (size_t i = 0; i < 2; ++i)
   {
     auto const & leg = result.m_legs[i];
@@ -52,6 +57,9 @@ UNIT_TEST(MixedRoute_FailedRoadLegDoesNotBecomeRuler)
   TEST(!result.m_legs[0].m_distanceM, ());
   TEST_EQUAL(result.m_legs[0].m_code, RouterResultCode::InternalError, ());
   TEST(result.m_legs[1].m_route, ());
+  auto const gaps = result.GetTransitionGapsM();
+  TEST_EQUAL(gaps.size(), 1, ());
+  TEST(!gaps[0], ());
 }
 
 UNIT_TEST(MixedRoute_InvalidRequestsAndCancellation)
@@ -73,5 +81,37 @@ UNIT_TEST(MixedRoute_InvalidRequestsAndCancellation)
   TEST(result.m_cancelled, ());
   TEST(result.m_legs.empty(), ());
   TEST(!result.IsComplete(1), ());
+}
+UNIT_TEST(MixedRoute_ModeSettingsAreIndependent)
+{
+  auto const car = GetMixedLegSettings(RouterType::Vehicle);
+  auto const walk = GetMixedLegSettings(RouterType::Pedestrian);
+  auto const bike = GetMixedLegSettings(RouterType::Bicycle);
+  auto const transit = GetMixedLegSettings(RouterType::Transit);
+  TEST(car.m_useDirectionForRouteBuilding, ());
+  TEST(!walk.m_useDirectionForRouteBuilding, ());
+  TEST(!walk.m_matchRoute, ());
+  TEST(bike.m_matchRoute, ());
+  TEST_EQUAL(walk.m_matchingThresholdM, 20.0, ());
+  TEST_EQUAL(transit.m_matchingThresholdM, 40.0, ());
+  TEST(!car.m_soundDirection && !walk.m_soundDirection && !bike.m_soundDirection &&
+       !transit.m_soundDirection && !GetMixedLegSettings(RouterType::Ruler).m_soundDirection, ());
+}
+
+UNIT_TEST(MixedRoute_TransitionGapUsesActualGeometry)
+{
+  MixedRouteResult result;
+  result.m_validRequest = true;
+  MixedLegResult a, b;
+  a.m_route = std::make_shared<Route>("a", std::vector<m2::PointD>{{0,0},{1,0}}, 1);
+  b.m_route = std::make_shared<Route>("b", std::vector<m2::PointD>{{1.01,0},{2,0}}, 2);
+  result.m_legs.push_back(a);
+  result.m_legs.push_back(b);
+  auto const gaps = result.GetTransitionGapsM();
+  TEST_EQUAL(gaps.size(), 1, ());
+  TEST(gaps[0], ());
+  TEST_ALMOST_EQUAL_ABS(*gaps[0], mercator::DistanceOnEarth({1,0},{1.01,0}), 0.001, ());
+  result.m_cancelled = true;
+  TEST(result.GetTransitionGapsM().empty(), ());
 }
 }  // namespace

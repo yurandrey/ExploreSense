@@ -419,6 +419,11 @@ public final class MixedRouteDialog
         legResults.get(i).setText(error);
       }
     }
+    double[] transitions = Framework.nativeGetMixedPlanningTransitions(job);
+    if (transitions != null && transitions.length == plan.legCount()-1)
+      for (int i = 0; i < transitions.length; i++)
+        if (transitions[i] > 1 && !Double.isInfinite(transitions[i]))
+          legResults.get(i).append("\n" + activity.getString(R.string.es_mixed_transition_gap, transitions[i]));
     mapAvailable = success > 0;
     boolean complete = success == plan.legCount();
     status.setText(complete ? R.string.es_mixed_complete : R.string.es_mixed_partial);

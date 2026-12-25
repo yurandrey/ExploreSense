@@ -48,8 +48,14 @@ struct MixedRouteResult
   bool m_validRequest = false;
   bool m_cancelled = false;
   std::vector<MixedLegResult> m_legs;
+  std::vector<m2::PointD> m_requestedPoints;
   bool IsComplete(size_t expectedLegs) const;
+  // Actual geometry endpoint gap at every boundary; unavailable if either leg failed.
+  // Never added to route length or presented as a calculated connecting path.
+  std::vector<std::optional<double>> GetTransitionGapsM() const;
 };
+
+RoutingSettings GetMixedLegSettings(RouterType mode);
 
 using MixedRouterFactory = std::function<MixedRouterComponents(RouterType)>;
 
