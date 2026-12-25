@@ -1,5 +1,6 @@
 package app.organicmaps.settings;
 
+import android.content.Context;
 import android.util.AtomicFile;
 import androidx.annotation.Nullable;
 import java.io.ByteArrayOutputStream;
@@ -8,23 +9,37 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.json.JSONTokener;
 
-/** Local text notes, one atomic UTF-8 file per note. No network or external storage. */
-final class NotesStore
+/** One atomic catalog for local notes and nested folders. Folder paths are logical, never filesystem paths. */
+public final class NotesStore
 {
-  static final int MAX_CHARS = 32_768;
-  private static final int MAX_BYTES = MAX_CHARS * 4;
+  public static final int MAX_CHARS = 32_768;
+  public static final int MAX_ARCHIVE_BYTES = 16 * 1024 * 1024;
+  private static final int MAX_ENTRIES = 10000;
+  private static final Object LOCK = new Object();
   private final File directory;
 
   NotesStore(File directory) { this.directory = directory; }
+
+  public static NotesStore open(Context context)
+  {
+    return new NotesStore(new File(context.getNoBackupFilesDir(),"exploresense-notes"));
+  }
 
   static String newId() { return UUID.randomUUID().toString(); }
 
@@ -33,76 +48,366 @@ final class NotesStore
     return id != null && id.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
   }
 
-  private AtomicFile file(String id)
+  static String parent(String path)
   {
-    if (!validId(id)) throw new IllegalArgumentException("Invalid note ID");
-    return new AtomicFile(new File(directory,id+".txt"));
+    int slash = path.lastIndexOf('/');
+    return slash < 0 ? "" : path.substring(0,slash);
   }
 
-  List<String> list() throws IOException
+  static String name(String path)
   {
-    List<String> ids = new ArrayList<>();
-    if (!directory.exists()) return ids;
-    File[] files = directory.listFiles();
-    if (files == null) throw new IOException("Cannot list notes");
-    Set<String> seen = new HashSet<>();
-    for (File entry : files)
+    return path.substring(path.lastIndexOf('/')+1);
+  }
+
+  private static String child(String parent, String name)
+  {
+    name = name.trim();
+    if (name.isEmpty() || name.length() > 120 || ".".equals(name) || "..".equals(name) ||
+        name.indexOf('/') >= 0 || name.indexOf('\\') >= 0)
+      throw new IllegalArgumentException("Invalid folder name");
+    for (int i = 0; i < name.length(); i++)
+      if (Character.isISOControl(name.charAt(i))) throw new IllegalArgumentException("Invalid folder name");
+    String path = parent.isEmpty() ? name : parent+"/"+name;
+    if (path.length() > 2048 || path.split("/",-1).length > 32)
+      throw new IllegalArgumentException("Folder nesting limit");
+    return path;
+  }
+
+  private static boolean validPath(String path)
+  {
+    if (path == null) return false;
+    String built = "";
+    try
     {
-      String name = entry.getName();
-      if (name.endsWith(".txt.bak")) name = name.substring(0,name.length()-4);
-      if (!name.endsWith(".txt")) continue;
-      String id = name.substring(0,name.length()-4);
-      if (validId(id) && seen.add(id)) ids.add(id);
+      if (!path.isEmpty())
+        for (String part : path.split("/",-1)) built = child(built,part);
+      return built.equals(path);
     }
-    ids.sort(Comparator.comparingLong((String id) -> {
-      File base = file(id).getBaseFile();
-      return Math.max(base.lastModified(),new File(base.getPath()+".bak").lastModified());
-    }).reversed().thenComparing(Comparator.naturalOrder()));
-    return ids;
+    catch (IllegalArgumentException ex) { return false; }
   }
 
-  @Nullable String read(String id) throws IOException
+  private static final class Note
   {
-    AtomicFile target = file(id);
-    try (FileInputStream in = target.openRead())
+    final String id, folder, text;
+    final long modified;
+    Note(String id,String folder,String text,long modified)
+    { this.id=id; this.folder=folder; this.text=text; this.modified=modified; }
+    boolean same(Note other) { return other != null && folder.equals(other.folder) && text.equals(other.text); }
+  }
+
+  private static final class Catalog
+  {
+    final Set<String> folders = new LinkedHashSet<>();
+    final LinkedHashMap<String,Note> notes = new LinkedHashMap<>();
+    boolean hasFolder(String path) { return "".equals(path) || folders.contains(path); }
+  }
+
+  private AtomicFile catalogFile() { return new AtomicFile(new File(directory,"catalog.json")); }
+
+  @Nullable private static byte[] readRaw(AtomicFile file,int limit) throws IOException
+  {
+    try (FileInputStream in = file.openRead())
     {
       ByteArrayOutputStream bytes = new ByteArrayOutputStream();
       byte[] buffer = new byte[4096];
       int n;
       while ((n = in.read(buffer)) != -1)
       {
-        if (bytes.size()+n > MAX_BYTES) throw new IOException("Note too large");
+        if (n > limit-bytes.size()) throw new IOException("Notes size limit");
         bytes.write(buffer,0,n);
       }
-      String value = new String(bytes.toByteArray(),StandardCharsets.UTF_8);
-      if (value.length() > MAX_CHARS) throw new IOException("Note too long");
-      return value;
+      return bytes.toByteArray();
     }
     catch (FileNotFoundException ex)
     {
-      if (target.getBaseFile().exists() || new File(target.getBaseFile().getPath()+".bak").exists()) throw ex;
+      if (file.getBaseFile().exists() || new File(file.getBaseFile().getPath()+".bak").exists()) throw ex;
       return null;
     }
   }
 
-  void write(String id, String value) throws IOException
+  private static String utf8(byte[] bytes) throws IOException
   {
-    AtomicFile target = file(id);
-    if (value.length() > MAX_CHARS) throw new IllegalArgumentException("Note too long");
+    return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
+  }
+
+  private static void validate(Catalog data) throws IOException
+  {
+    if (data.folders.size() > MAX_ENTRIES || data.notes.size() > MAX_ENTRIES)
+      throw new IOException("Notes entry limit");
+    for (String path : data.folders)
+      if (path.isEmpty() || !validPath(path) || !data.hasFolder(parent(path)))
+        throw new IOException("Invalid folder hierarchy");
+    for (Note note : data.notes.values())
+      if (!validId(note.id) || !data.hasFolder(note.folder) || note.text.length() > MAX_CHARS ||
+          note.modified < 0)
+        throw new IOException("Invalid note");
+  }
+
+  private static byte[] encode(Catalog data) throws IOException
+  {
+    validate(data);
+    try
+    {
+      JSONObject root = new JSONObject();
+      root.put("format","ExploreSense-notes");
+      root.put("version",1);
+      JSONArray folders = new JSONArray();
+      for (String path : data.folders) folders.put(path);
+      root.put("folders",folders);
+      JSONArray notes = new JSONArray();
+      for (Note note : data.notes.values())
+      {
+        JSONObject item = new JSONObject();
+        item.put("id",note.id);
+        item.put("folder",note.folder);
+        item.put("text",note.text);
+        item.put("modified",note.modified);
+        notes.put(item);
+      }
+      root.put("notes",notes);
+      byte[] bytes = root.toString().getBytes(StandardCharsets.UTF_8);
+      if (bytes.length > MAX_ARCHIVE_BYTES) throw new IOException("Notes archive too large");
+      return bytes;
+    }
+    catch (JSONException ex) { throw new IOException("Invalid notes catalog",ex); }
+  }
+
+  private static Catalog decode(byte[] bytes) throws IOException
+  {
+    if (bytes == null || bytes.length == 0 || bytes.length > MAX_ARCHIVE_BYTES)
+      throw new IOException("Invalid notes archive size");
+    try
+    {
+      JSONTokener tokener = new JSONTokener(utf8(bytes));
+      Object value = tokener.nextValue();
+      if (!(value instanceof JSONObject root) || tokener.nextClean() != 0 || root.length() != 4 ||
+          !"ExploreSense-notes".equals(root.get("format")) || !Integer.valueOf(1).equals(root.get("version")))
+        throw new IOException("Unknown notes archive format");
+      JSONArray folders = root.getJSONArray("folders"), notes = root.getJSONArray("notes");
+      if (folders.length() > MAX_ENTRIES || notes.length() > MAX_ENTRIES)
+        throw new IOException("Notes entry limit");
+      Catalog result = new Catalog();
+      for (int i = 0; i < folders.length(); i++)
+      {
+        Object path = folders.get(i);
+        if (!(path instanceof String text) || !result.folders.add(text))
+          throw new IOException("Duplicate/invalid folder");
+      }
+      for (int i = 0; i < notes.length(); i++)
+      {
+        JSONObject item = notes.getJSONObject(i);
+        if (item.length() != 4 || !(item.get("id") instanceof String id) ||
+            !(item.get("folder") instanceof String folder) || !(item.get("text") instanceof String text))
+          throw new IOException("Invalid note fields");
+        Object modified = item.get("modified");
+        if (!(modified instanceof Integer || modified instanceof Long) ||
+            result.notes.put(id,new Note(id,folder,text,((Number)modified).longValue())) != null)
+          throw new IOException("Duplicate/invalid note");
+      }
+      validate(result);
+      return result;
+    }
+    catch (JSONException ex) { throw new IOException("Invalid notes archive",ex); }
+  }
+
+  private void commit(Catalog data) throws IOException
+  {
+    byte[] bytes = encode(data);
     if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory())
       throw new IOException("Cannot create notes directory");
-    byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+    AtomicFile target = catalogFile();
     FileOutputStream out = target.startWrite();
     try { out.write(bytes); target.finishWrite(out); }
     catch (IOException | RuntimeException ex) { target.failWrite(out); throw ex; }
-    String actual = read(id);
-    if (actual == null || !Arrays.equals(bytes,actual.getBytes(StandardCharsets.UTF_8)))
-      throw new IOException("Note write not verified");
+    if (!Arrays.equals(bytes,readRaw(target,MAX_ARCHIVE_BYTES)))
+      throw new IOException("Notes write not verified");
+  }
+
+  private Catalog load() throws IOException
+  {
+    byte[] bytes = readRaw(catalogFile(),MAX_ARCHIVE_BYTES);
+    if (bytes != null) return decode(bytes);
+    // Migrate the former UUID.txt format into root only after a verified catalog write.
+    Catalog result = new Catalog();
+    if (!directory.exists()) return result;
+    File[] entries = directory.listFiles();
+    if (entries == null) throw new IOException("Cannot list notes");
+    Set<String> seen = new LinkedHashSet<>();
+    for (File entry : entries)
+    {
+      String name = entry.getName();
+      if (name.endsWith(".txt.bak")) name = name.substring(0,name.length()-4);
+      if (!name.endsWith(".txt")) continue;
+      String id = name.substring(0,name.length()-4);
+      if (!validId(id) || !seen.add(id)) continue;
+      AtomicFile old = new AtomicFile(new File(directory,id+".txt"));
+      byte[] text = readRaw(old,MAX_CHARS*4);
+      if (text == null) continue;
+      result.notes.put(id,new Note(id,"",utf8(text),old.getBaseFile().lastModified()));
+    }
+    if (!result.notes.isEmpty())
+    {
+      commit(result);
+      for (String id : result.notes.keySet()) new AtomicFile(new File(directory,id+".txt")).delete();
+    }
+    return result;
+  }
+
+  List<String> list() throws IOException { return list(""); }
+
+  List<String> list(String folder) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      Catalog data = load();
+      ArrayList<Note> notes = new ArrayList<>();
+      for (Note note : data.notes.values()) if (folder.equals(note.folder)) notes.add(note);
+      notes.sort(Comparator.comparingLong((Note n)->n.modified).reversed().thenComparing(n->n.id));
+      ArrayList<String> ids = new ArrayList<>();
+      for (Note note : notes) ids.add(note.id);
+      return ids;
+    }
+  }
+
+  List<String> folders() throws IOException
+  {
+    synchronized (LOCK) { ArrayList<String> out = new ArrayList<>(load().folders); out.sort(String.CASE_INSENSITIVE_ORDER); return out; }
+  }
+
+  @Nullable String read(String id) throws IOException
+  {
+    if (!validId(id)) throw new IllegalArgumentException("Invalid note ID");
+    synchronized (LOCK) { Note note = load().notes.get(id); return note == null ? null : note.text; }
+  }
+
+  void write(String id,String value) throws IOException { write(id,"",value); }
+
+  void write(String id,String folder,String value) throws IOException
+  {
+    if (!validId(id) || value.length() > MAX_CHARS) throw new IllegalArgumentException("Invalid note");
+    synchronized (LOCK)
+    {
+      Catalog data = load();
+      if (!data.hasFolder(folder)) throw new IOException("Missing folder");
+      data.notes.put(id,new Note(id,folder,value,System.currentTimeMillis()));
+      commit(data);
+    }
   }
 
   void delete(String id) throws IOException
   {
-    file(id).delete();
-    if (read(id) != null) throw new IOException("Note deletion failed");
+    if (!validId(id)) throw new IllegalArgumentException("Invalid note ID");
+    synchronized (LOCK) { Catalog data = load(); if (data.notes.remove(id) != null) commit(data); }
   }
+
+  String createFolder(String parent,String name) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      Catalog data = load();
+      String path = child(parent,name);
+      if (!data.hasFolder(parent) || !data.folders.add(path)) throw new IOException("Folder already exists or missing parent");
+      commit(data);
+      return path;
+    }
+  }
+
+  String renameFolder(String path,String newName) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      Catalog data = load();
+      if (!data.folders.contains(path)) throw new IOException("Missing folder");
+      String next = child(parent(path),newName);
+      if (next.equals(path)) return path;
+      if (data.folders.contains(next)) throw new IOException("Folder already exists");
+      Catalog updated = new Catalog();
+      for (String item : data.folders)
+        updated.folders.add(item.equals(path) || item.startsWith(path+"/") ? next+item.substring(path.length()) : item);
+      for (Note note : data.notes.values())
+      {
+        String folder = note.folder.equals(path) || note.folder.startsWith(path+"/") ?
+            next+note.folder.substring(path.length()) : note.folder;
+        updated.notes.put(note.id,new Note(note.id,folder,note.text,note.modified));
+      }
+      commit(updated);
+      return next;
+    }
+  }
+
+  boolean deleteEmptyFolder(String path) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      Catalog data = load();
+      if (!data.folders.contains(path)) return false;
+      for (String item : data.folders) if (parent(item).equals(path)) return false;
+      for (Note note : data.notes.values()) if (note.folder.equals(path)) return false;
+      data.folders.remove(path);
+      commit(data);
+      return true;
+    }
+  }
+
+  void move(String id,String folder) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      Catalog data = load();
+      Note note = data.notes.get(id);
+      if (note == null || !data.hasFolder(folder)) throw new IOException("Missing note or folder");
+      if (!note.folder.equals(folder))
+      {
+        data.notes.put(id,new Note(id,folder,note.text,System.currentTimeMillis()));
+        commit(data);
+      }
+    }
+  }
+
+  @Nullable byte[] snapshot() throws IOException
+  {
+    synchronized (LOCK)
+    {
+      Catalog data = load();
+      return data.folders.isEmpty() && data.notes.isEmpty() ? null : encode(data);
+    }
+  }
+
+  public static void validateArchive(byte[] bytes) throws IOException { decode(bytes); }
+
+  void merge(byte[] bytes) throws IOException
+  {
+    Catalog incoming = decode(bytes);
+    synchronized (LOCK)
+    {
+      Catalog data = load();
+      boolean changed = data.folders.addAll(incoming.folders);
+      for (Note note : incoming.notes.values())
+      {
+        String id = note.id;
+        Note old = data.notes.get(id);
+        if (note.same(old)) continue;
+        if (old != null)
+        {
+          // Deterministic conflict copy: repeated import is idempotent and never overwrites local edits.
+          int counter = 0;
+          do
+          {
+            String seed = note.id+"\n"+note.folder+"\n"+note.text+"\n"+counter++;
+            id = UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8)).toString();
+            old = data.notes.get(id);
+          }
+          while (old != null && !note.same(old));
+          if (note.same(old)) continue;
+        }
+        data.notes.put(id,new Note(id,note.folder,note.text,note.modified));
+        changed = true;
+      }
+      if (changed) commit(data);
+    }
+  }
+
+  @Nullable public static byte[] snapshot(Context context) throws IOException { return open(context).snapshot(); }
+  public static void merge(Context context,byte[] bytes) throws IOException { open(context).merge(bytes); }
 }
