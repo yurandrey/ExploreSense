@@ -43,6 +43,16 @@ struct MixedLegResult
   bool m_hasAltitudes = false;
 };
 
+struct MixedWalkingConnection
+{
+  m2::PointD m_start, m_finish;
+  double m_distanceM, m_timeSec;
+  // Strictly greater than 10 m; estimated walking speed 5 km/h.
+  static double constexpr kThresholdM = 10.0;
+  static double constexpr kSpeedMps = 5.0 / 3.6;
+  static bool Required(double distanceM);
+};
+
 struct MixedRouteResult
 {
   uint64_t m_revision = 0;
@@ -53,8 +63,9 @@ struct MixedRouteResult
   bool IsComplete(size_t expectedLegs) const;
   std::optional<MixedFollowSequence> MakeFollowSequence(uint64_t session) const;
   // Actual geometry endpoint gap at every boundary; unavailable if either leg failed.
-  // Never added to route length or presented as a calculated connecting path.
   std::vector<std::optional<double>> GetTransitionGapsM() const;
+  // Straight walking only between successful adjacent legs, never across failed legs.
+  std::vector<std::optional<MixedWalkingConnection>> GetWalkingConnections() const;
 };
 
 RoutingSettings GetMixedLegSettings(RouterType mode);

@@ -76,17 +76,21 @@ std::optional<MixedFollowSequence> MixedRouteResult::MakeFollowSequence(uint64_t
   if (m_requestedPoints.size() < 2 || !IsComplete(m_requestedPoints.size()-1))
     return std::nullopt;
   std::vector<MixedFollowSequence::Leg> legs;
-  for (auto const & leg : m_legs)
+  auto const connections = GetWalkingConnections();
+  for (size_t i = 0; i < m_legs.size(); ++i)
   {
+    auto const & leg = m_legs[i];
     switch (leg.m_mode)
     {
     case RouterType::Vehicle:
     case RouterType::Pedestrian:
-    case RouterType::Bicycle: legs.push_back({leg.m_mode, false}); break;
+    case RouterType::Bicycle: legs.push_back({leg.m_mode, false, false, i}); break;
     case RouterType::Transit:
-    case RouterType::Ruler: legs.push_back({leg.m_mode, true}); break;
+    case RouterType::Ruler: legs.push_back({leg.m_mode, true, false, i}); break;
     default: return std::nullopt;
     }
+    if (i < connections.size() && connections[i])
+      legs.push_back({RouterType::Pedestrian, true, true, i});
   }
   return MixedFollowSequence::Create(session, std::move(legs));
 }
@@ -111,6 +115,25 @@ std::vector<std::optional<double>> MixedRouteResult::GetTransitionGapsM() const
     gaps.push_back(gap);
   }
   return gaps;
+}
+
+bool MixedWalkingConnection::Required(double distanceM)
+{
+  return std::isfinite(distanceM) && distanceM > kThresholdM;
+}
+
+std::vector<std::optional<MixedWalkingConnection>> MixedRouteResult::GetWalkingConnections() const
+{
+  auto const gaps = GetTransitionGapsM();
+  std::vector<std::optional<MixedWalkingConnection>> result(gaps.size());
+  for (size_t i = 0; i < gaps.size(); ++i)
+  {
+    if (!gaps[i] || !MixedWalkingConnection::Required(*gaps[i]))
+      continue;
+    result[i] = MixedWalkingConnection{m_legs[i].m_route->GetPoly().Back(),
+        m_legs[i+1].m_route->GetPoly().Front(), *gaps[i], *gaps[i] / MixedWalkingConnection::kSpeedMps};
+  }
+  return result;
 }
 
 MixedRouteResult CalculateMixedRoute(MixedRouteRequest const & request, MixedRouterFactory const & factory,

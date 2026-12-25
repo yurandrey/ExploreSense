@@ -570,8 +570,10 @@ bool RoutingManager::ShowMixedPlanningPreview(uint64_t id)
   {
     auto const getMwmId = [this](routing::NumMwmId numMwmId)
     { return m_callbacks.m_dataSourceGetter().GetMwmIdByCountryFile(m_numMwmIDs->GetFile(numMwmId)); };
-    for (auto const & leg : snapshot.m_result->m_legs)
+    auto const connections = snapshot.m_result->GetWalkingConnections();
+    for (size_t legIndex = 0; legIndex < snapshot.m_result->m_legs.size(); ++legIndex)
     {
+      auto const & leg = snapshot.m_result->m_legs[legIndex];
       if (!leg.m_route)
         continue;
       auto const & route = *leg.m_route;
@@ -630,6 +632,40 @@ bool RoutingManager::ShowMixedPlanningPreview(uint64_t id)
       }
       if (prepared.size() == begin)
         return false;
+      if (legIndex < connections.size() && connections[legIndex])
+      {
+        auto const & connection = *connections[legIndex];
+        auto addLine = [&prepared](m2::PointD const & a, m2::PointD const & b)
+        {
+          if (a == b) return;
+          auto line = std::make_shared<df::Subroute>();
+          line->m_routeType = df::RouteType::Pedestrian;
+          line->m_polyline = m2::PolylineD(std::vector<m2::PointD>{a, b});
+          line->m_headFakeDistance = -1.0;
+          line->m_tailFakeDistance = line->m_polyline.GetLength() + 1.0;
+          line->m_isMixedPreview = true;
+          line->AddStyle(df::SubrouteStyle(df::kRoutePedestrian, df::RoutePattern(4.0, 2.0)));
+          prepared.push_back(std::move(line));
+        };
+        auto const a = connection.m_start, b = connection.m_finish;
+        // Split a short crossing of the antimeridian rather than drawing across the world.
+        double const dx = b.x - a.x;
+        if (std::abs(dx) > 180.0)
+        {
+          double const edge = dx > 0 ? -180.0 : 180.0;
+          double const unwrapped = b.x + (dx > 0 ? -360.0 : 360.0);
+          if (unwrapped == a.x)
+            addLine(a, {a.x, b.y});
+          else
+          {
+            double const y = a.y + (b.y-a.y) * (edge-a.x) / (unwrapped-a.x);
+            addLine(a, {edge,y});
+            addLine({-edge,y}, b);
+          }
+        }
+        else
+          addLine(a,b);
+      }
     }
   }
   catch (RootException const & e)

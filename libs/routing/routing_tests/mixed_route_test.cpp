@@ -68,6 +68,7 @@ UNIT_TEST(MixedRoute_FailedRoadLegDoesNotBecomeRuler)
   auto const gaps = result.GetTransitionGapsM();
   TEST_EQUAL(gaps.size(), 1, ());
   TEST(!gaps[0], ());
+  TEST(!result.GetWalkingConnections()[0], ());
 }
 
 UNIT_TEST(MixedRoute_InvalidRequestsAndCancellation)
@@ -119,8 +120,18 @@ UNIT_TEST(MixedRoute_TransitionGapUsesActualGeometry)
   TEST_EQUAL(gaps.size(), 1, ());
   TEST(gaps[0], ());
   TEST_ALMOST_EQUAL_ABS(*gaps[0], mercator::DistanceOnEarth({1,0},{1.01,0}), 0.001, ());
+  auto const connections = result.GetWalkingConnections();
+  TEST_EQUAL(connections.size(), 1, ());
+  TEST(connections[0], ());
+  TEST_ALMOST_EQUAL_ABS(connections[0]->m_distanceM, *gaps[0], 0.001, ());
+  TEST_ALMOST_EQUAL_ABS(connections[0]->m_timeSec, *gaps[0] / (5.0/3.6), 0.001, ());
+  TEST(!MixedWalkingConnection::Required(9.999), ());
+  TEST(!MixedWalkingConnection::Required(10.0), ());
+  TEST(MixedWalkingConnection::Required(10.001), ());
+  TEST(!MixedWalkingConnection::Required(std::numeric_limits<double>::quiet_NaN()), ());
   result.m_cancelled = true;
   TEST(result.GetTransitionGapsM().empty(), ());
+  TEST(result.GetWalkingConnections().empty(), ());
 }
 UNIT_TEST(MixedFollowSequence_ConfirmedTransitionsAndStaleEvents)
 {

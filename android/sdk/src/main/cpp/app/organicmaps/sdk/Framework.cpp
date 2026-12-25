@@ -1470,11 +1470,17 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMixed
   auto const snapshot = frm()->GetRoutingManager().GetMixedPlanningSnapshot();
   if (snapshot.m_id != static_cast<uint64_t>(id) || !snapshot.m_result || snapshot.m_result->m_cancelled)
     return nullptr;
-  auto const gaps = snapshot.m_result->GetTransitionGapsM();
+  auto const connections = snapshot.m_result->GetWalkingConnections();
   std::vector<jdouble> values;
-  values.reserve(gaps.size());
-  for (auto const & gap : gaps)
-    values.push_back(gap.value_or(std::numeric_limits<double>::quiet_NaN()));
+  values.reserve(connections.size()*6);
+  for (auto const & connection : connections)
+  {
+    if (connection)
+      values.insert(values.end(), {connection->m_distanceM, connection->m_timeSec,
+          connection->m_start.x, connection->m_start.y, connection->m_finish.x, connection->m_finish.y});
+    else
+      values.insert(values.end(), 6, std::numeric_limits<double>::quiet_NaN());
+  }
   auto const count = static_cast<jsize>(values.size());
   auto array = env->NewDoubleArray(count);
   if (array && count > 0)

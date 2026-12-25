@@ -420,10 +420,37 @@ public final class MixedRouteDialog
       }
     }
     double[] transitions = Framework.nativeGetMixedPlanningTransitions(job);
-    if (transitions != null && transitions.length == plan.legCount()-1)
-      for (int i = 0; i < transitions.length; i++)
-        if (transitions[i] > 1 && !Double.isInfinite(transitions[i]))
-          legResults.get(i).append("\n" + activity.getString(R.string.es_mixed_transition_gap, transitions[i]));
+    if (transitions == null || transitions.length != (plan.legCount()-1)*6)
+    {
+      clearJob(R.string.es_mixed_failed);
+      return;
+    }
+    for (int i = 0; i < plan.legCount()-1; i++)
+    {
+      int offset = i*6;
+      double d = transitions[offset], t = transitions[offset+1];
+      if (!(d > 10) || Double.isInfinite(d)) continue;
+      distance += d;
+      if (t >= 0 && !Double.isInfinite(t)) seconds += t;
+      else allTime = false;
+      legResults.get(i).append("\n" + activity.getString(R.string.es_mixed_transition_gap, d, time(t)));
+      if (previewAvailable)
+      {
+        if (totalPoints > MAX_PREVIEW_POINTS-2)
+        {
+          previewAvailable = false;
+          lines.clear();
+        }
+        else
+        {
+          totalPoints += 2;
+          int position = 0;
+          while (position < lines.size() && lines.get(position).index <= i) position++;
+          lines.add(position, new Line(i, Mode.PEDESTRIAN,
+              java.util.Arrays.copyOfRange(transitions, offset+2, offset+6), true));
+        }
+      }
+    }
     mapAvailable = success > 0;
     boolean complete = success == plan.legCount();
     status.setText(complete ? R.string.es_mixed_complete : R.string.es_mixed_partial);
@@ -477,7 +504,10 @@ public final class MixedRouteDialog
     final int index;
     final Mode mode;
     final double[] xy;
-    Line(int index, Mode mode, double[] xy) { this.index = index; this.mode = mode; this.xy = xy; }
+    final boolean connection;
+    Line(int index, Mode mode, double[] xy) { this(index, mode, xy, false); }
+    Line(int index, Mode mode, double[] xy, boolean connection)
+    { this.index = index; this.mode = mode; this.xy = xy; this.connection = connection; }
   }
 
   private static final class Diagram extends View
@@ -559,6 +589,7 @@ public final class MixedRouteDialog
         }
         canvas.drawPath(path,paint);
         paint.setPathEffect(null);
+        if (line.connection) continue;
         paint.setStyle(Paint.Style.FILL);
         float x = cx+(float)((line.xy[0]-mx)*scale), y = cy-(float)((line.xy[1]-my)*scale);
         canvas.drawCircle(x,y,dp(getContext(),4),paint);

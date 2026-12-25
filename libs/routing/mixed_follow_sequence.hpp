@@ -24,6 +24,8 @@ public:
   {
     RouterType m_mode;
     bool m_manual;
+    bool m_isConnection = false;
+    size_t m_sourceLeg = 0;
   };
   struct Token
   {
@@ -43,7 +45,7 @@ public:
 
   static std::optional<MixedFollowSequence> Create(uint64_t session, std::vector<Leg> legs)
   {
-    if (session == 0 || legs.empty() || legs.size() > 64)
+    if (session == 0 || legs.empty() || legs.size() > 127)
       return std::nullopt;
     return MixedFollowSequence(session, std::move(legs));
   }
