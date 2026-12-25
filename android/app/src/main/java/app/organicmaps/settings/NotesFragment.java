@@ -24,7 +24,7 @@ import java.io.IOException;
 
 /** Explicitly opened local notes. Saves on Done or when leaving the editor. */
 @Keep
-public final class NotesFragment extends Fragment
+public final class NotesFragment extends Fragment implements app.organicmaps.base.OnBackPressListener
 {
   private InstrumentPage page;
   private NotesStore store;
@@ -257,6 +257,22 @@ public final class NotesFragment extends Fragment
           }
           catch (IOException ex) { error(); }
         }).show();
+  }
+
+  @Override public boolean onBackPressed()
+  {
+    if (editor != null)
+    {
+      if (save()) renderList();
+      return true;
+    }
+    if (!folder.isEmpty())
+    {
+      folder = NotesStore.parent(folder);
+      renderList();
+      return true;
+    }
+    return false;
   }
 
   @Override public void onPause()

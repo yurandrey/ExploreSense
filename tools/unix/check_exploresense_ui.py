@@ -21,6 +21,11 @@ assert row.get(A + "orientation") == "horizontal"
 expected = ["left_button", "btn_search", "btn_weather", "btn_instruments",
             "btn_route_planner", "btn_bookmarks", "menu_button", "my_position"]
 assert [v.get(A + "id") for v in row.findall("include")] == ["@+id/" + x for x in expected]
+land = ET.parse(ROOT / "layout-land/map_buttons_bottom.xml").getroot()
+assert [v.get(A + "id") for v in land.findall("include")] == ["@+id/" + x for x in expected]
+position = ET.parse(ROOT / "layout/map_buttons_myposition.xml").getroot()
+assert position.get("style") == "@style/MwmWidget.M3.FAB.MapButton.Square"
+assert position.get("{http://schemas.android.com/apk/res-auto}shapeAppearanceOverlay") == "@style/MwmWidget.M3.FAB.MapButton.Square"
 # Android versions before API 26 restrict log tags to 23 characters.
 import re
 for cls in ("DiagnosticChartPreference", "InstrumentDisplayPreference"):

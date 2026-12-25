@@ -6,9 +6,8 @@ import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
 import android.util.SparseArray;
 import android.view.View;
-import android.view.animation.Animation;
+import android.animation.ValueAnimator;
 import android.view.animation.LinearInterpolator;
-import android.view.animation.RotateAnimation;
 import androidx.annotation.AttrRes;
 import androidx.annotation.DimenRes;
 import androidx.annotation.DrawableRes;
@@ -28,15 +27,20 @@ public class MyPositionButton
 
   @NonNull
   private final FloatingActionButton mButton;
-  private static final SparseArray<Drawable> mIcons = new SparseArray<>(); // Location mode -> Button icon
+  private final SparseArray<Drawable> mIcons = new SparseArray<>(); // Location mode -> Button icon
 
   private final int mFollowPaddingShift;
+  private ValueAnimator pendingAnimation;
+  private int currentMode;
 
   public MyPositionButton(@NonNull View button, @NonNull View.OnClickListener listener)
   {
     mButton = (FloatingActionButton) button;
     mButton.setOnClickListener(listener);
-    mIcons.clear();
+    mButton.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+      @Override public void onViewAttachedToWindow(@NonNull View view) { update(currentMode); }
+      @Override public void onViewDetachedFromWindow(@NonNull View view) { stopPendingAnimation(); }
+    });
     mFollowPaddingShift = (int) (FOLLOW_SHIFT * button.getResources().getDisplayMetrics().density);
     final int locationMode = Map.isEngineCreated() ? LocationState.getMode() : LocationState.NOT_FOLLOW_NO_POSITION;
     update(locationMode);
@@ -44,6 +48,8 @@ public class MyPositionButton
 
   public void update(int mode)
   {
+    stopPendingAnimation();
+    currentMode = mode;
     Drawable image = mIcons.get(mode);
     @AttrRes
     int colorAttr = R.attr.iconTint;
@@ -65,7 +71,7 @@ public class MyPositionButton
       @DrawableRes
       int drawableRes = switch (mode)
       {
-        case LocationState.PENDING_POSITION -> R.drawable.ic_menu_location_pending;
+        case LocationState.PENDING_POSITION -> R.drawable.ic_es_location_pending_rotate;
         case LocationState.NOT_FOLLOW_NO_POSITION -> R.drawable.ic_location_off;
         case LocationState.NOT_FOLLOW -> R.drawable.ic_location_crosshair;
         case LocationState.FOLLOW -> R.drawable.ic_follow;
@@ -81,19 +87,26 @@ public class MyPositionButton
     ImageViewCompat.setImageTintList(mButton, ColorStateList.valueOf(ThemeUtils.getColor(context, colorAttr)));
     updatePadding(mode);
 
-    if (mode == LocationState.PENDING_POSITION)
+    if (mode == LocationState.PENDING_POSITION && image != null && mButton.isAttachedToWindow())
     {
-      final RotateAnimation rotate =
-          new RotateAnimation(0, 360, Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f);
-
-      rotate.setDuration(1000);
-      rotate.setRepeatCount(Animation.INFINITE);
-      rotate.setInterpolator(new LinearInterpolator());
-
-      mButton.startAnimation(rotate);
+      // Only rotate the icon; a square button must not rotate with the indicator.
+      final Drawable pendingIcon = image;
+      pendingAnimation = ValueAnimator.ofInt(0,10000);
+      pendingAnimation.setDuration(1000);
+      pendingAnimation.setRepeatCount(ValueAnimator.INFINITE);
+      pendingAnimation.setInterpolator(new LinearInterpolator());
+      pendingAnimation.addUpdateListener(animation -> pendingIcon.setLevel((Integer)animation.getAnimatedValue()));
+      pendingAnimation.start();
     }
-    else
-      mButton.clearAnimation();
+  }
+
+  private void stopPendingAnimation()
+  {
+    if (pendingAnimation != null)
+    {
+      pendingAnimation.cancel();
+      pendingAnimation = null;
+    }
   }
 
   private void updatePadding(int mode)

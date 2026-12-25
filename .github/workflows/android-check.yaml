@@ -192,6 +192,7 @@ jobs:
               :app:testWebBetaUnitTest --tests 'app.organicmaps.maplayer.PointQrTest' \
               --tests 'app.organicmaps.maplayer.QrPointPayloadTest' \
               --tests 'app.organicmaps.backup.UserDataArchiveTest' \
+              --tests 'app.organicmaps.backup.UserDataArchiveNotesTest' \
               --tests 'app.organicmaps.maplayer.TouchUnlockGestureTest' \
               --tests 'app.organicmaps.routing.MixedRouteLibraryTest' \
               --tests 'app.organicmaps.settings.NotesStoreTest' \

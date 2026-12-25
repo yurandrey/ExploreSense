@@ -135,13 +135,23 @@ public final class NotesStore
   {
     if (data.folders.size() > MAX_ENTRIES || data.notes.size() > MAX_ENTRIES)
       throw new IOException("Notes entry limit");
+    long characters = 0;
     for (String path : data.folders)
-      if (path.isEmpty() || !validPath(path) || !data.hasFolder(parent(path)))
+    {
+      if (path.isEmpty() || !validPath(path) || !data.hasFolder(parent(path)) ||
+          !StandardCharsets.UTF_8.newEncoder().canEncode(path))
         throw new IOException("Invalid folder hierarchy");
+      characters += path.length();
+    }
     for (Note note : data.notes.values())
+    {
       if (!validId(note.id) || !data.hasFolder(note.folder) || note.text.length() > MAX_CHARS ||
-          note.modified < 0)
+          note.modified < 0 || !StandardCharsets.UTF_8.newEncoder().canEncode(note.text))
         throw new IOException("Invalid note");
+      characters += note.text.length()+note.folder.length()+note.id.length();
+      if (characters > MAX_ARCHIVE_BYTES) throw new IOException("Notes catalog too large");
+    }
+    if (characters > MAX_ARCHIVE_BYTES) throw new IOException("Notes catalog too large");
   }
 
   private static byte[] encode(Catalog data) throws IOException

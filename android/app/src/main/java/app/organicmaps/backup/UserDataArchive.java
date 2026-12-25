@@ -198,9 +198,6 @@ public final class UserDataArchive
   {
     if (!SettingsArchive.isLocalDocument(source)) throw new IOException("Not local storage");
     File staged = File.createTempFile("es-restore-", ".zip", context.getCacheDir());
-    File nested = null;
-    File result = null;
-    boolean success = false;
     try
     {
       try (InputStream in = context.getContentResolver().openInputStream(source);
@@ -208,6 +205,21 @@ public final class UserDataArchive
       {
         transfer(in, out, MAX_ARCHIVE, null);
       }
+      return restoreStaged(context,staged);
+    }
+    finally { staged.delete(); }
+  }
+
+  /** Internal restore from an already staged archive, shared with integration tests. */
+  static RestoreResult restoreStaged(Context context, File staged) throws IOException, JSONException
+  {
+    if (!staged.isFile() || staged.length() <= 0 || staged.length() > MAX_ARCHIVE)
+      throw new IOException("Invalid archive size");
+    File nested = null;
+    File result = null;
+    boolean success = false;
+    try
+    {
       byte[] settings;
       byte[] routes = null, notes = null;
       try (ZipFile zip = new ZipFile(staged))
@@ -270,7 +282,6 @@ public final class UserDataArchive
     }
     finally
     {
-      staged.delete();
       if (nested != null) nested.delete();
       if (!success && result != null) result.delete();
     }

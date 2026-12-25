@@ -333,3 +333,7 @@ UserDataArchive v3 includes notes.json when notes or empty folders exist; older 
 ## Notes in automatic and immediate local-folder backups
 
 Existing LocalBackupManager now writes the same verified portable UserDataArchive ZIP (backup.zip) for periodic and Backup now actions, including supported settings, routes, notes/folders and KMZ when nonempty. Snapshot settings before asynchronous work; storage executor handles archive creation; notes/settings-only backup succeeds with no bookmark categories. New ownership marker v2 tied to exact backup.zip, old KMZ-only folders and v1 marker remain recognized for existing retention. No recursive deletion, no new background services or cloud providers. New automatic backups restore via Import data, not directly as KMZ. Native KMZ export/SAF and retention require integration tests. No APK trigger.
+
+## Notes/backup integration and interface safeguards
+
+Added three actual Robolectric archive integration cases (notes-only v3 round-trip and repeated import, legacy v1 preservation, malformed notes rejected before settings stage) in next CI. Notes Back exits editor only after successful save or goes to parent folder. UTF-8 invalid text and oversized aggregate rejected before serialization. Position pending icon rotates by drawable level, not square button, animation cancelled on detach. Static UI checks now include both bottom layouts and square position style. No build trigger; tests not executed yet.
