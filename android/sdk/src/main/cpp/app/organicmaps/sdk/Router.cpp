@@ -17,7 +17,7 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Router_nativeSet(JNIEnv *, jclas
   case 0: type = Type::Vehicle; break;
   case 1: type = Type::Pedestrian; break;
   case 2: type = Type::Bicycle; break;
-  case 3: type = Type::Transit; break;
+  case 3: return; // Disabled in ExploreSense Android.
   case 4: type = Type::Ruler; break;
   default: ASSERT(false, (routerType)); return;
   }

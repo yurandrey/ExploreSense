@@ -1411,7 +1411,7 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_Framework_nativeStartMixedPlann
     case 0: request.m_modes.push_back(routing::RouterType::Vehicle); break;
     case 1: request.m_modes.push_back(routing::RouterType::Pedestrian); break;
     case 2: request.m_modes.push_back(routing::RouterType::Bicycle); break;
-    case 3: request.m_modes.push_back(routing::RouterType::Transit); break;
+    case 3: return 0; // Transit mode disabled until schedule-aware routing is implemented.
     case 4: request.m_modes.push_back(routing::RouterType::Ruler); break;
     default: return 0;
     }

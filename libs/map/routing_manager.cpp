@@ -818,6 +818,11 @@ RouterType routing::GetLastUsedRouter()
     return RouterType::Vehicle;
 
   auto const routerType = FromString(routerTypeStr);
+#ifdef OMIM_OS_ANDROID
+  // Legacy ordinary preference only; no migration of saved mixed itinerary modes.
+  if (routerType == RouterType::Transit)
+    return RouterType::Pedestrian;
+#endif
 
   switch (routerType)
   {
@@ -1813,6 +1818,10 @@ std::string DebugPrint(RoutingManager::DistanceAltitude const & da)
 
 void RoutingManager::SetRouter(RouterType type)
 {
+#ifdef OMIM_OS_ANDROID
+  if (type == RouterType::Transit)
+    return;
+#endif
   CancelMixedPlanning();
   CHECK_THREAD_CHECKER(m_threadChecker, ("SetRouter"));
 

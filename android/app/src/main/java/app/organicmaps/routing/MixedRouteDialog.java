@@ -38,7 +38,7 @@ public final class MixedRouteDialog
 {
   private static final int MAX_LEGS = 64;
   private static final int MAX_PREVIEW_POINTS = 40_000;
-  private static final Mode[] MODES = Mode.values();
+  private static final Mode[] MODES = {Mode.VEHICLE, Mode.PEDESTRIAN, Mode.BICYCLE, Mode.RULER};
 
   public interface PreviewListener { void onPreview(long id); }
 
@@ -115,7 +115,7 @@ public final class MixedRouteDialog
       case Vehicle -> Mode.VEHICLE;
       case Pedestrian -> Mode.PEDESTRIAN;
       case Bicycle -> Mode.BICYCLE;
-      case Transit -> Mode.TRANSIT;
+      case Transit -> Mode.PEDESTRIAN; // Legacy ordinary preference only.
       case Ruler -> Mode.RULER;
     };
     try
@@ -158,7 +158,7 @@ public final class MixedRouteDialog
     cancel = weightedButton(actions, activity.getString(R.string.es_mixed_cancel));
     build.setOnClickListener(v -> start());
     cancel.setOnClickListener(v -> clearJob(R.string.es_mixed_cancelled));
-    status = text(body, activity.getString(plan.ready() ? R.string.es_mixed_idle : R.string.es_mixed_assign_all));
+    status = text(body, activity.getString(readyForCalculation() ? R.string.es_mixed_idle : R.string.es_mixed_assign_all));
     totals = text(body, "");
     previewNote = text(body, "");
     showMap = button(body, activity.getString(R.string.es_mixed_show_map));
@@ -191,13 +191,13 @@ public final class MixedRouteDialog
     for (int i = 0; i < MODES.length; i++) labels[i] = activity.getText(label(MODES[i]));
     if (modeDialog != null) modeDialog.dismiss();
     modeDialog = new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_mixed_mode)
-        .setSingleChoiceItems(labels, plan.modes().get(leg) == null ? -1 : plan.modes().get(leg).ordinal(), (d, which) -> {
+        .setSingleChoiceItems(labels, java.util.Arrays.asList(MODES).indexOf(plan.modes().get(leg)), (d, which) -> {
           if (plan.modes().get(leg) != MODES[which])
           {
             clearJob(R.string.es_mixed_idle);
             plan = draft.assign(leg, MODES[which]);
             modeButtons.get(leg).setText(label(MODES[which]));
-            status.setText(plan.ready() ? R.string.es_mixed_idle : R.string.es_mixed_assign_all);
+            status.setText(readyForCalculation() ? R.string.es_mixed_idle : R.string.es_mixed_assign_all);
             updateButtons(false);
           }
           d.dismiss();
@@ -228,15 +228,20 @@ public final class MixedRouteDialog
       case VEHICLE -> R.string.es_mixed_vehicle;
       case PEDESTRIAN -> R.string.es_mixed_pedestrian;
       case BICYCLE -> R.string.es_mixed_bicycle;
-      case TRANSIT -> R.string.es_mixed_transit;
+      case TRANSIT -> R.string.es_mixed_transit_disabled;
       case RULER -> R.string.es_mixed_ruler;
     };
+  }
+
+  private boolean readyForCalculation()
+  {
+    return plan.ready() && !plan.modes().contains(Mode.TRANSIT);
   }
 
   private void start()
   {
     clearJob(R.string.es_mixed_idle);
-    if (!plan.ready()) return;
+    if (!readyForCalculation()) return;
     double[] pairs = new double[plan.points().size()*2];
     int[] modes = new int[plan.legCount()];
     for (int i = 0; i < plan.points().size(); i++)
@@ -300,16 +305,18 @@ public final class MixedRouteDialog
   private void updateButtons(boolean running)
   {
     if (build == null) return;
-    build.setEnabled(!running && plan.ready());
+    build.setEnabled(!running && readyForCalculation());
     cancel.setEnabled(job != 0);
     if (showMap != null) showMap.setEnabled(!running && job != 0 && mapAvailable);
-    if (save != null) save.setEnabled(!saving && plan.ready());
-    if (!running && !plan.ready()) status.setText(R.string.es_mixed_assign_all);
+    if (save != null) save.setEnabled(!saving && readyForCalculation());
+    if (!running && !readyForCalculation())
+      status.setText(plan.modes().contains(Mode.TRANSIT) ? R.string.es_mixed_replace_transit :
+          R.string.es_mixed_assign_all);
   }
 
   private void saveNamed()
   {
-    if (!plan.ready() || saving) return;
+    if (!readyForCalculation() || saving) return;
     android.widget.EditText name = new android.widget.EditText(activity);
     name.setSingleLine(true);
     name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(MixedRouteLibrary.MAX_NAME)});
@@ -341,7 +348,7 @@ public final class MixedRouteDialog
           saving = false;
           if (!activity.isFinishing() && !activity.isDestroyed() && dialog.isShowing())
           {
-            save.setEnabled(plan.ready());
+            save.setEnabled(readyForCalculation());
             Toast.makeText(activity, success ? R.string.es_mixed_saved : R.string.es_mixed_library_error,
                 Toast.LENGTH_LONG).show();
           }

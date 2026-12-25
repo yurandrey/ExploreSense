@@ -83,6 +83,8 @@ UNIT_TEST(MixedRoute_InvalidRequestsAndCancellation)
   request.m_points = {{0, 0}, {1, 0}};
   request.m_modes[0] = RouterType::Count;
   TEST(!request.IsValid(), ());
+  request.m_modes[0] = RouterType::Transit;
+  TEST(!request.IsValid(), ());
   request.m_modes[0] = RouterType::Ruler;
   TEST(request.IsValid(), ());
   delegate.Cancel();

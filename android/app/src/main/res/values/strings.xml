@@ -1559,7 +1559,7 @@
     <string name="es_mixed_partial">Some legs failed. No complete route.</string>
     <string name="es_mixed_total">Legs: %1$d/%2$d\nTotal length: %3$.3f km\nTotal estimated time: %4$s</string>
     <string name="es_mixed_subtotal">Successful legs: %1$d/%2$d\nPartial length: %3$.3f km\nTotal time: %4$s</string>
-    <string name="es_mixed_diagram">Geometry diagram (no basemap). Only successful legs are drawn. Blue: car; green: walking; orange: bicycle; purple: transit; gray: ruler.</string>
+    <string name="es_mixed_diagram">Geometry diagram (no basemap). Only successful legs are drawn. Blue: car; green: walking; orange: bicycle; gray: ruler.</string>
     <string name="es_mixed_diagram_unavailable">Diagram unavailable: missing geometry or more than 40,000 preview points. Native distances remain available.</string>
     <string name="es_mixed_unassigned">Select mode</string>
     <string name="es_mixed_assign_all">Choose modes for all new or changed legs.</string>
@@ -1584,4 +1584,6 @@
     <string name="es_data_restore_routes_failed">Settings staged, but saved mixed routes could not be merged. Bookmark and track import was not started.</string>
     <string name="es_data_restore_routes_kmz_failed">Settings staged and saved mixed routes imported, but bookmark and track import could not start.</string>
     <string name="es_mixed_transition_gap">Straight walking connection: %1$.1f m · approx. %2$s (included; no path verification)</string>
+    <string name="es_mixed_transit_disabled">Public transport (disabled — select another mode)</string>
+    <string name="es_mixed_replace_transit">Public transport is disabled. Choose a replacement for each affected leg.</string>
 </resources>

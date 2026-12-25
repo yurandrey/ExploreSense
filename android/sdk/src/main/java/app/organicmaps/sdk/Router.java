@@ -17,7 +17,8 @@ public enum Router
 
   public static void set(@NonNull Router routerType)
   {
-    nativeSet(routerType.type);
+    if (routerType != Transit)
+      nativeSet(routerType.type);
   }
 
   public static Router get()

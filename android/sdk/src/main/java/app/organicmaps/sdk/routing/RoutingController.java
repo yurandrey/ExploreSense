@@ -409,6 +409,7 @@ public class RoutingController
 
   public void prepare(final @Nullable MapObject startPoint, final @Nullable MapObject endPoint, Router routerType)
   {
+    if (routerType == Router.Transit) return;
     cancel();
     mCachedRoutingInfo = null;
     mCachedRoutePlan = null;
@@ -974,6 +975,7 @@ public class RoutingController
 
   public void setRouterType(Router router)
   {
+    if (router == Router.Transit) return;
     Logger.d(TAG, "setRouterType: " + mLastRouterType + " -> " + router);
 
     // Repeating tap on Taxi icon should trigger the route building always,

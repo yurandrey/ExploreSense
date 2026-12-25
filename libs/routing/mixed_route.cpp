@@ -49,7 +49,6 @@ bool MixedRouteRequest::IsValid() const
     case RouterType::Vehicle:
     case RouterType::Pedestrian:
     case RouterType::Bicycle:
-    case RouterType::Transit:
     case RouterType::Ruler: break;
     default: return false;
     }
@@ -85,7 +84,6 @@ std::optional<MixedFollowSequence> MixedRouteResult::MakeFollowSequence(uint64_t
     case RouterType::Vehicle:
     case RouterType::Pedestrian:
     case RouterType::Bicycle: legs.push_back({leg.m_mode, false, false, i}); break;
-    case RouterType::Transit:
     case RouterType::Ruler: legs.push_back({leg.m_mode, true, false, i}); break;
     default: return std::nullopt;
     }
