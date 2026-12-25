@@ -36,7 +36,6 @@ import java.util.Locale;
 /** Planning-only mixed route: one explicit mode per leg, no mutation of the ordinary route. */
 public final class MixedRouteDialog
 {
-  private static final int MAX_LEGS = 64;
   private static final int MAX_PREVIEW_POINTS = 40_000;
   private static final Mode[] MODES = {Mode.VEHICLE, Mode.PEDESTRIAN, Mode.BICYCLE, Mode.RULER};
 
@@ -73,7 +72,7 @@ public final class MixedRouteDialog
   public static AlertDialog show(Activity activity, RouteMarkData[] points, Router initialMode,
                                  MixedRouteDraft draft, PreviewListener previewListener, JourneyListener journeyListener)
   {
-    if (points == null || points.length < 2 || points.length - 1 > MAX_LEGS ||
+    if (points == null || points.length < 2 || points.length - 1 > MixedRoutePlan.MAX_LEGS ||
         points[0].mPointType != RouteMarkType.Start ||
         points[points.length - 1].mPointType != RouteMarkType.Finish)
     {

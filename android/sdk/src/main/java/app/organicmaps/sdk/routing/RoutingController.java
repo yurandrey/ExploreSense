@@ -82,6 +82,8 @@ public class RoutingController
   private State mState = State.NONE;
   private long mMixedJourneyId;
   private boolean mSequentialDraft;
+  private final MixedRouteDraft mMixedDraft = new MixedRouteDraft();
+  public MixedRouteDraft getMixedDraft() { return mMixedDraft; }
   @Nullable private Context mMixedRecoveryContext;
   private int mRecoveryStep = -1;
   private boolean mRecoveryCompleted;
@@ -831,6 +833,7 @@ public class RoutingController
 
     mWaitingPoiPickType = null;
     mSequentialDraft = false;
+    mMixedDraft.clear();
 
     setBuildState(BuildState.NONE);
     setState(State.NONE);

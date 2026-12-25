@@ -52,6 +52,21 @@ UNIT_TEST(MixedRoute_RulerLegsStayIndependent)
   }
 }
 
+UNIT_TEST(MixedRoute_BeyondFormerLegLimit)
+{
+  MixedRouteRequest request;
+  for (size_t i = 0; i <= 257; ++i)
+    request.m_points.emplace_back(static_cast<double>(i) / 1000.0, 0.0);
+  request.m_modes.assign(257, RouterType::Ruler);
+  TEST(request.IsValid(), ());
+  RouterDelegate delegate;
+  auto const result = CalculateMixedRoute(request, RulerFactory, delegate);
+  TEST(result.IsComplete(257), ());
+  auto sequence = result.MakeFollowSequence(10);
+  TEST(sequence, ());
+  TEST_EQUAL(sequence->GetLegCount(), 257, ());
+}
+
 UNIT_TEST(MixedRoute_FailedRoadLegDoesNotBecomeRuler)
 {
   MixedRouteRequest request{1, {{0, 0}, {1, 0}, {1, 1}}, {RouterType::Pedestrian, RouterType::Ruler}};

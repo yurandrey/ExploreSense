@@ -19,7 +19,7 @@ assert row is not None and row.get(A + "layout_width") == "match_parent"
 assert row.get("style") is None and row.get(A + "maxWidth") is None
 assert row.get(A + "orientation") == "horizontal"
 expected = ["left_button", "btn_search", "btn_weather", "btn_instruments",
-            "btn_bookmarks", "menu_button", "my_position"]
+            "btn_route_planner", "btn_bookmarks", "menu_button", "my_position"]
 assert [v.get(A + "id") for v in row.findall("include")] == ["@+id/" + x for x in expected]
 # Android versions before API 26 restrict log tags to 23 characters.
 import re

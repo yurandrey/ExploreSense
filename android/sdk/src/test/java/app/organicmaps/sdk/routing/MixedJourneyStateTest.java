@@ -8,10 +8,11 @@ public class MixedJourneyStateTest
   @Test public void decodesLongTokensWithoutPrecisionLoss()
   {
     long id = 9007199254740993L;
-    var state = MixedJourneyState.decode(new long[]{id,4,126,127,63,1,4,3,0});
+    var state = MixedJourneyState.decode(new long[]{id,4,512,513,256,1,4,3,0});
     assertNotNull(state);
     assertEquals(id,state.id);
-    assertEquals(126,state.index);
+    assertEquals(512,state.index);
+    assertEquals(256,state.sourceLeg);
     assertTrue(state.connection);
     assertEquals(MixedJourneyState.Phase.DIRECT,state.phase);
   }

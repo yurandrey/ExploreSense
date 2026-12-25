@@ -460,7 +460,7 @@ public final class AstronomyFragment extends Fragment
     if (old != null)
     {
       old.cancel();
-      if (timelineEnd > timelineStart && dayChart != null)
+      if (timelineEnd > timelineStart && dayChart != null && selected >= timelineStart && selected < timelineEnd)
         showTimelineFraction((selected-timelineStart)/(double)(timelineEnd-timelineStart),true);
     }
     if (play != null) play.setText(R.string.es_astro_play);

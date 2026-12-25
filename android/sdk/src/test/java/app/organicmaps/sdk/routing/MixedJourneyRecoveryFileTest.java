@@ -51,7 +51,7 @@ public class MixedJourneyRecoveryFileTest
   {
     Context context = localContext();
     File file = new File(context.getFilesDir(),"exploresense-unfinished-journey.bin");
-    for (byte[] bytes : new byte[][]{new byte[16], new byte[1569]})
+    for (byte[] bytes : new byte[][]{new byte[16], new byte[MixedJourneyRecovery.MAX_BYTES + 1]})
     {
       try (FileOutputStream stream = new FileOutputStream(file)) { stream.write(bytes); }
       try { MixedJourneyRecovery.read(context); fail(); }

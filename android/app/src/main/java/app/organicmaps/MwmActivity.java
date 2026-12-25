@@ -625,7 +625,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private boolean mQrCenterSelection;
   private androidx.appcompat.app.AlertDialog mMixedPlanningDialog;
   private final app.organicmaps.sdk.routing.MixedRouteDraft mMixedDraft =
-      new app.organicmaps.sdk.routing.MixedRouteDraft();
+      RoutingController.get().getMixedDraft();
   private long mMixedPreviewId;
   private long mMixedLibraryRequest;
   private final Handler mMixedPreviewHandler = new Handler(Looper.getMainLooper());
@@ -976,7 +976,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private void saveMixedDraft(Bundle out)
   {
     var plan = mMixedDraft.plan();
-    if (plan == null) return;
+    // Keep large drafts in the process-wide routing controller, not the Binder state parcel.
+    if (plan == null || plan.points().size() > 2048) return;
     long[] ids = new long[plan.points().size()];
     double[] coordinates = new double[ids.length * 2];
     String[] modes = new String[plan.legCount()];
@@ -1001,7 +1002,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private void restoreMixedDraft(Bundle in)
   {
     Bundle state = in.getBundle("es_mixed_draft");
-    if (state == null) return;
+    if (state == null || mMixedDraft.plan() != null) return;
     try
     {
       mMixedDraft.restore(state.getLong("revision", -1), state.getLong("next", 0),

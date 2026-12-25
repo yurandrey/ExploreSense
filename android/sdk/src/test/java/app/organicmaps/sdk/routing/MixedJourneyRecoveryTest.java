@@ -46,17 +46,17 @@ public class MixedJourneyRecoveryTest
     catch (IllegalArgumentException expected) {}
   }
 
-  @Test public void maximum64Legs() throws Exception
+  @Test public void roundTripBeyondFormerLimit() throws Exception
   {
-    double[] raw = new double[194];
-    for (int i = 0; i < 64; i++)
+    double[] raw = new double[2+257*3];
+    for (int i = 0; i < 257; i++)
     {
       raw[2+3*i] = i%2 == 0 ? 0 : 1;
       raw[3+3*i] = (i+1)*0.01;
       raw[4+3*i] = 24;
     }
     var snapshot = MixedJourneyRecovery.decode(MixedJourneyRecovery.encode(MixedJourneyRecovery.fromValues(raw)));
-    assertEquals(64,snapshot.legCount());
-    assertEquals(65,snapshot.draft().plan().points().size());
+    assertEquals(257,snapshot.legCount());
+    assertEquals(258,snapshot.draft().plan().points().size());
   }
 }
