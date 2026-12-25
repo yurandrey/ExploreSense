@@ -76,6 +76,17 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
     mTime.setText(Utils.formatRoutingTime(mAscent.getContext(), (int) stats.getDuration(), R.dimen.text_size_body_2));
   }
 
+  public void renderRoute(app.organicmaps.sdk.measurements.RouteElevation profile)
+  {
+    mElevationInfo = null;
+    mChartController.setRouteData(profile);
+    UiUtils.hide(mTitleContainer,mDifficultyContainer,mTimeContainer);
+    mAscent.setText(Framework.nativeFormatAltitude(profile.ascentM));
+    mDescent.setText(Framework.nativeFormatAltitude(profile.descentM));
+    mMaxAltitude.setText(Framework.nativeFormatAltitude(profile.maxM));
+    mMinAltitude.setText(Framework.nativeFormatAltitude(profile.minM));
+  }
+
   @NonNull
   private static String formatDistance(final Context context, int distance)
   {

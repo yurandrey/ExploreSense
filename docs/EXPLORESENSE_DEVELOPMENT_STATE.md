@@ -338,3 +338,7 @@ Source checkpoint through `e5b394a583910a72c32c844d3f7e9a3f1c7cf237` plus retent
 ## Direction audit and note size
 
 Inherited arrow uses mercator ang::Azimuth with raw magnetic SensorHelper north; custom used spherical initial bearing, declination-corrected heading and 250ms retargeted animation. Both graphical target indicators now use original native map azimuth with same true-north corrected heading, fresh/uncertain fix guards; full compass separately reports spherical true initial bearing and map bearing, no artificial animation lag in target screen. Ordinary compass unchanged. This changes inherited arrow's magnetic correction intentionally, not a claim that field accuracy has been verified. Note limit raised 32768 to 262144 UTF-16 units; aggregate 16MiB unchanged. Large editor text not copied into Binder bundle; save on state capture. No build trigger.
+
+## Reuse original CoMaps elevation profile
+
+The preview tap now opens the inherited elevation_profile_bottom_sheet layout and ElevationProfileViewRenderer/ChartController, with the same line styling, markers, axis formats and gestures as saved tracks. Extracted shared setProfile; route samples are directly adapted, no fake native track and no invalid track JNI calls. Removed custom Canvas graph from RouteElevationDialog. Original track rendering unchanged. Numeric route data validation retained. Device validation pending. Future feature work must first audit and reuse equivalent inherited functions and report any intentional duplication. No build trigger.

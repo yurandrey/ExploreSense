@@ -144,7 +144,23 @@ public class ChartController implements OnChartValueSelectedListener
 
     for (ElevationInfo.Point point : info.getPoints())
       values.add(new Entry((float) point.getDistance(), point.getAltitude(), point));
+    setProfile(values,stats.getMinElevation(),stats.getMaxElevation());
+    highlightActivePointManually();
+  }
 
+  /** Calculated route data uses the identical chart renderer, without a fake saved track. */
+  public void setRouteData(app.organicmaps.sdk.measurements.RouteElevation profile)
+  {
+    mTrackId = Utils.INVALID_ID;
+    mCurrentPositionOutOfTrack = true;
+    List<Entry> values = new ArrayList<>();
+    for (int i = 0; i < profile.size(); ++i)
+      values.add(new Entry((float)profile.distance(i),(float)profile.altitude(i)));
+    setProfile(values,profile.minM,profile.maxM);
+  }
+
+  private void setProfile(List<Entry> values,double minimum,double maximum)
+  {
     LineDataSet set = new LineDataSet(values, ELEVATION_PROFILE_POINTS);
     set.setMode(LineDataSet.Mode.CUBIC_BEZIER);
     set.setCubicIntensity(CUBIC_INTENSITY);
@@ -168,22 +184,18 @@ public class ChartController implements OnChartValueSelectedListener
     mChart.setData(data);
     mChart.animateX(CHART_ANIMATION_DURATION);
 
-    mMinAltitude.setText(Framework.nativeFormatAltitude(stats.getMinElevation()));
-    mMaxAltitude.setText(Framework.nativeFormatAltitude(stats.getMaxElevation()));
-
-    highlightActivePointManually();
+    mMinAltitude.setText(Framework.nativeFormatAltitude(minimum));
+    mMaxAltitude.setText(Framework.nativeFormatAltitude(maximum));
   }
 
   @Override
   public void onValueSelected(Entry e, Highlight h)
   {
     mFloatingMarkerView.updateOffsets(e, h);
-    Highlight curPos = getCurrentPosHighlight();
-
-    if (mCurrentPositionOutOfTrack)
+    if (mTrackId == Utils.INVALID_ID || mCurrentPositionOutOfTrack)
       mChart.highlightValues(Collections.singletonList(h), Collections.singletonList(mFloatingMarkerView));
     else
-      mChart.highlightValues(Arrays.asList(curPos, h), Arrays.asList(mCurrentLocationMarkerView, mFloatingMarkerView));
+      mChart.highlightValues(Arrays.asList(getCurrentPosHighlight(), h), Arrays.asList(mCurrentLocationMarkerView, mFloatingMarkerView));
     if (mTrackId == Utils.INVALID_ID)
       return;
 
@@ -202,7 +214,7 @@ public class ChartController implements OnChartValueSelectedListener
   @Override
   public void onNothingSelected()
   {
-    if (mCurrentPositionOutOfTrack)
+    if (mTrackId == Utils.INVALID_ID || mCurrentPositionOutOfTrack)
       return;
 
     highlightChartCurrentLocation();
