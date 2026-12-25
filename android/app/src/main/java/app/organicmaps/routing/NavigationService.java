@@ -276,7 +276,16 @@ public class NavigationService extends Service implements LocationListener
     // the core to the platform code (https://github.com/organicmaps/organicmaps/issues/3589),
     // because calling the native method 'nativeIsRouteFinished'
     // too often can result in poor UI performance.
-    if (Framework.nativeIsRouteFinished())
+    if (routingController.isMixedJourney())
+    {
+      if (routingController.consumeMixedRoadStop())
+      {
+        MwmApplication.from(this).getLocationHelper().restartWithNewMode();
+        stopSelf();
+        return;
+      }
+    }
+    else if (Framework.nativeIsRouteFinished())
     {
       routingController.cancel();
       MwmApplication.from(this).getLocationHelper().restartWithNewMode();

@@ -1,6 +1,8 @@
 package app.organicmaps.sdk.routing;
 
 import android.text.TextUtils;
+import android.location.Location;
+import android.os.SystemClock;
 import androidx.annotation.IntRange;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
@@ -48,6 +50,7 @@ public class RoutingController
     default void updateMenu() {}
     default void onNavigationCancelled() {}
     default void onNavigationStarted() {}
+    default void onMixedJourneyChanged() {}
     default void onPlanningCancelled() {}
     default void onPlanningStarted() {}
     default void onRouterTypeChanged() {}
@@ -76,6 +79,7 @@ public class RoutingController
 
   private BuildState mBuildState = BuildState.NONE;
   private State mState = State.NONE;
+  private long mMixedJourneyId;
   private boolean mIsPreviewingTurn;
   private int mPreviewedTurnSegmentIndex = -1;
   @Nullable
@@ -110,6 +114,16 @@ public class RoutingController
     public void onRoutingEvent(final int resultCode, @Nullable final String[] missingMaps)
     {
       Logger.d(TAG, "onRoutingEvent(resultCode: " + resultCode + ")");
+      if (isMixedJourney())
+      {
+        if (isNavigating())
+        {
+          updateCachedRoutingInfo(Framework.nativeGetRouteFollowingInfo());
+          updateRouteGeometry();
+          if (mContainer != null) mContainer.refreshNavigationController();
+        }
+        return;
+      }
       mLastResultCode = resultCode;
       mLastMissingMaps = missingMaps;
       mContainsCachedResult = true;
@@ -195,6 +209,7 @@ public class RoutingController
 
   private final RoutingProgressListener mRoutingProgressListener = progress ->
   {
+    if (isMixedJourney()) return;
     mLastBuildProgress = (int) progress;
     updateProgress();
   };
@@ -266,7 +281,7 @@ public class RoutingController
     mBuildState = newState;
 
     final MapObject startPoint = getStartPoint();
-    if (mBuildState == BuildState.BUILT && (startPoint == null || !startPoint.isMyPosition()))
+    if (!isMixedJourney() && mBuildState == BuildState.BUILT && (startPoint == null || !startPoint.isMyPosition()))
       Framework.nativeDisableFollowing();
 
     if (mContainer != null)
@@ -340,7 +355,12 @@ public class RoutingController
       mContainer.showNavigation(isNavigating());
       mContainer.updateMenu();
     }
-    processRoutingEvent();
+    if (isMixedJourney())
+    {
+      consumeMixedRoadStop();
+      if (mContainer != null && isPlanning()) mContainer.onMixedJourneyChanged();
+    }
+    else processRoutingEvent();
   }
 
   public void onSaveState()
@@ -350,6 +370,7 @@ public class RoutingController
 
   private void build()
   {
+    if (isMixedJourney()) return;
     Framework.nativeRemoveRoute();
     mCachedRoutingInfo = null;
     mCachedRoutePlan = null;
@@ -389,6 +410,7 @@ public class RoutingController
 
   public void rebuildLastRoute()
   {
+    if (isMixedJourney()) return;
     setState(State.NONE);
     setBuildState(BuildState.NONE);
     prepare(getStartPoint(), getEndPoint());
@@ -396,6 +418,7 @@ public class RoutingController
 
   public void prepare(@Nullable MapObject startPoint, @Nullable MapObject endPoint)
   {
+    if (isMixedJourney()) return;
     Logger.d(TAG, "prepare (" + (endPoint == null ? "route)" : "p2p)"));
     initLastRouteType(startPoint, endPoint);
     prepare(startPoint, endPoint, mLastRouterType);
@@ -409,7 +432,7 @@ public class RoutingController
 
   public void prepare(final @Nullable MapObject startPoint, final @Nullable MapObject endPoint, Router routerType)
   {
-    if (routerType == Router.Transit) return;
+    if (isMixedJourney() || routerType == Router.Transit) return;
     cancel();
     mCachedRoutingInfo = null;
     mCachedRoutePlan = null;
@@ -424,8 +447,139 @@ public class RoutingController
     startPlanning(startPoint, endPoint);
   }
 
+  public boolean isMixedJourney() { return mMixedJourneyId != 0; }
+
+  @Nullable public MixedJourneyState getMixedJourney()
+  {
+    if (!isMixedJourney()) return null;
+    MixedJourneyState state = MixedJourneyState.read();
+    return state != null && state.id == mMixedJourneyId ? state : null;
+  }
+
+  /** Explicitly start an itinerary from a complete, still-current planning result. */
+  public boolean beginMixedJourney(long planningId)
+  {
+    if (isMixedJourney() || !isPlanning() || isBuilding() || isPreviewingTurn() || planningId <= 0)
+      return false;
+    applyRemovingIntermediatePointsTransaction();
+    if (!Framework.nativeBeginMixedJourney(planningId)) return false;
+    mMixedJourneyId = planningId;
+    mWaitingPoiPickType = null;
+    mContainsCachedResult = false;
+    MixedJourneyState state = getMixedJourney();
+    if (state == null)
+    {
+      cancel();
+      return false;
+    }
+    state.prepare();
+    refreshMixedPlanning();
+    return true;
+  }
+
+  private void refreshMixedPlanning()
+  {
+    mLastRouterType = Router.get();
+    mCachedRoutingInfo = null;
+    mCachedRoutePlan = null;
+    mRouteGeometry = RouteGeometry.empty(mRouteGeometry.mRevision + 1);
+    notifyRouteChanged();
+    mLastBuildProgress = 0;
+    setBuildState(BuildState.NONE);
+    updatePlan();
+    if (mContainer != null) mContainer.onRouterTypeChanged();
+  }
+
+  public static boolean validMixedFix(@Nullable Location fix)
+  {
+    if (fix == null || fix.isFromMockProvider() || !fix.hasAccuracy() ||
+        !(fix.getAccuracy() >= 0 && fix.getAccuracy() <= 100) ||
+        !(fix.getLatitude() >= -85.0511287798066 && fix.getLatitude() <= 85.0511287798066) ||
+        !(fix.getLongitude() >= -180 && fix.getLongitude() <= 180))
+      return false;
+    long now = SystemClock.elapsedRealtimeNanos(), elapsed = fix.getElapsedRealtimeNanos();
+    return elapsed > 0 && now >= elapsed && now-elapsed <= 30_000_000_000L;
+  }
+
+  private boolean matchesMixed(MixedJourneyState expected, MixedJourneyState.Phase phase)
+  {
+    MixedJourneyState actual = getMixedJourney();
+    return isPlanning() && expected != null && actual != null && actual.phase == phase &&
+        actual.sameAttempt(expected) && actual.phase == expected.phase;
+  }
+
+  public boolean startMixedRoad(MixedJourneyState expected, @Nullable Location fix)
+  {
+    if (!validMixedFix(fix) || !matchesMixed(expected, MixedJourneyState.Phase.READY))
+      return false;
+    if (!expected.startRoad(fix.getLatitude(),fix.getLongitude(),fix.getAccuracy()))
+      return false;
+    mLastRouterType = expected.mode;
+    setBuildState(BuildState.BUILT);
+    updateCachedRoutingInfo(Framework.nativeGetRouteFollowingInfo());
+    updateRouteGeometry();
+    setState(State.NAVIGATION);
+    cancelPlanning(false);
+    startNavigation();
+    return true;
+  }
+
+  public boolean confirmMixedDirect(MixedJourneyState expected, @Nullable Location fix)
+  {
+    if (!validMixedFix(fix) || !matchesMixed(expected, MixedJourneyState.Phase.DIRECT))
+      return false;
+    if (!expected.confirmDirect(fix.getLatitude(),fix.getLongitude(),fix.getAccuracy()))
+      return false;
+    refreshMixedPlanning();
+    return true;
+  }
+
+  public boolean nextMixedStep(MixedJourneyState expected)
+  {
+    MixedJourneyState actual = getMixedJourney();
+    if (!isPlanning() || actual == null || !actual.sameAttempt(expected) || actual.phase != expected.phase)
+      return false;
+    if (actual.phase == MixedJourneyState.Phase.TRANSITION)
+    {
+      if (!actual.advance()) return false;
+      actual = getMixedJourney();
+      if (actual == null) return false;
+    }
+    if (actual.phase != MixedJourneyState.Phase.AWAITING_LEG && actual.phase != MixedJourneyState.Phase.FAILED)
+      return false;
+    boolean prepared = actual.prepare();
+    refreshMixedPlanning();
+    return prepared;
+  }
+
+  /** Called by the existing navigation service and Activity on the main thread.
+   * True means ordinary road guidance has stopped; keep the mixed itinerary for confirmation. */
+  public boolean consumeMixedRoadStop()
+  {
+    if (!isMixedJourney()) return false;
+    MixedJourneyState state = getMixedJourney();
+    if (state == null || state.phase == MixedJourneyState.Phase.CANCELLED)
+    {
+      cancel();
+      return true;
+    }
+    if (!isNavigating() || state.phase == MixedJourneyState.Phase.FOLLOWING)
+      return false;
+    setState(State.PREPARE);
+    cancelNavigation(false);
+    refreshMixedPlanning();
+    startPlanning();
+    if (mContainer != null)
+    {
+      mContainer.onResetToPlanningState();
+      mContainer.onMixedJourneyChanged();
+    }
+    return true;
+  }
+
   public void start()
   {
+    if (isMixedJourney()) return;
     Logger.d(TAG, "start");
 
     // This saving is needed just for situation when the user starts navigation
@@ -443,6 +597,7 @@ public class RoutingController
 
   public void addStop(@NonNull MapObject mapObject)
   {
+    if (isMixedJourney()) return;
     addRoutePoint(RouteMarkType.Intermediate, mapObject);
     build();
     if (mContainer != null)
@@ -452,6 +607,7 @@ public class RoutingController
 
   public void removeStop(@NonNull MapObject mapObject)
   {
+    if (isMixedJourney()) return;
     RoutePointInfo info = mapObject.getRoutePointInfo();
     if (info == null)
       throw new AssertionError("A stop point must have the route point info!");
@@ -471,6 +627,7 @@ public class RoutingController
    */
   public boolean editIntermediatePoint(@NonNull RouteMarkData[] expected, int index, int delta)
   {
+    if (isMixedJourney()) return false;
     if (!isPlanning() || isBuilding() || isPreviewingTurn() || delta < -1 || delta > 1) return false;
     RouteMarkData[] points = Framework.nativeGetRoutePoints();
     if (points.length != expected.length || points.length < 3 || index <= 0 ||
@@ -511,7 +668,7 @@ public class RoutingController
   /** Load an ordered fixed-point draft without building a misleading uniform-mode route. */
   public boolean loadMixedDraft(@NonNull MixedRoutePlan plan)
   {
-    if (isNavigating() || isBuilding() || isPreviewingTurn() || !plan.ready() ||
+    if (isMixedJourney() || isNavigating() || isBuilding() || isPreviewingTurn() || !plan.ready() ||
         plan.points().size() < 2 || plan.points().size() > 65) return false;
     for (var point : plan.points())
       if (!(point.lat >= -85.0511287798066 && point.lat <= 85.0511287798066 &&
@@ -540,6 +697,7 @@ public class RoutingController
 
   public void launchPlanning()
   {
+    if (isMixedJourney()) return;
     build();
     setState(State.PREPARE);
     startPlanning();
@@ -554,6 +712,7 @@ public class RoutingController
    */
   public boolean resetToPlanningStateIfNavigating()
   {
+    if (isMixedJourney()) return false;
     if (isNavigating())
     {
       build();
@@ -579,7 +738,7 @@ public class RoutingController
 
   public boolean isStopPointAllowed()
   {
-    return Framework.nativeCouldAddIntermediatePoint();
+    return !isMixedJourney() && Framework.nativeCouldAddIntermediatePoint();
   }
 
   public boolean isRoutePoint(@NonNull MapObject mapObject)
@@ -604,6 +763,12 @@ public class RoutingController
     applyRemovingIntermediatePointsTransaction();
     Framework.nativeDeleteSavedRoutePoints();
     Framework.nativeCloseRouting();
+    if (isMixedJourney())
+    {
+      mMixedJourneyId = 0;
+      mLastRouterType = Router.getLastUsed();
+      mContainsCachedResult = false;
+    }
     mCachedRoutingInfo = null;
     mCachedRoutePlan = null;
 
@@ -806,6 +971,7 @@ public class RoutingController
 
   private void setPointsInternal(@Nullable MapObject startPoint, @Nullable MapObject endPoint)
   {
+    if (isMixedJourney()) return;
     final boolean hasStart = startPoint != null;
     final boolean hasEnd = endPoint != null;
     final boolean hasOnePointAtLeast = hasStart || hasEnd;
@@ -825,6 +991,7 @@ public class RoutingController
 
   public void checkAndBuildRoute()
   {
+    if (isMixedJourney()) return;
     if (isWaitingPoiPick())
       showRoutePlan();
 
@@ -845,6 +1012,7 @@ public class RoutingController
   @SuppressWarnings("Duplicates")
   public boolean setStartPoint(@Nullable MapObject point)
   {
+    if (isMixedJourney()) return false;
     Logger.d(TAG, "setStartPoint");
     MapObject startPoint = getStartPoint();
     MapObject endPoint = getEndPoint();
@@ -893,6 +1061,7 @@ public class RoutingController
   @SuppressWarnings("Duplicates")
   public boolean setEndPoint(@Nullable MapObject point)
   {
+    if (isMixedJourney()) return false;
     Logger.d(TAG, "setEndPoint");
     MapObject startPoint = getStartPoint();
     MapObject endPoint = getEndPoint();
@@ -959,6 +1128,7 @@ public class RoutingController
 
   public void swapPoints()
   {
+    if (isMixedJourney()) return;
     Logger.d(TAG, "swapPoints");
 
     MapObject startPoint = getStartPoint();
@@ -975,7 +1145,7 @@ public class RoutingController
 
   public void setRouterType(Router router)
   {
-    if (router == Router.Transit) return;
+    if (isMixedJourney() || router == Router.Transit) return;
     Logger.d(TAG, "setRouterType: " + mLastRouterType + " -> " + router);
 
     // Repeating tap on Taxi icon should trigger the route building always,
