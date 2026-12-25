@@ -75,6 +75,9 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private long mReceivedFixes;
   private long mAcceptedFixes;
   private boolean mDetailedDiagnostics;
+  private boolean mBarometerGpsDemand;
+  private long mBarometerGpsEpoch;
+  @Nullable private Location mBarometerGpsObservation;
   private GnssStatusCompat mDetailedGnssStatus;
   private long mDetailedGnssTimeNs = -1;
   private int mTtffMs = -1;
@@ -211,6 +214,29 @@ public class LocationHelper implements BaseLocationProvider.Listener
                                         mSavedLocation.getBearing());
   }
 
+  /** Keep one direct GPS observation while automatic altitude is displayed.
+   * This observer does not request updates or participate in navigation selection. */
+  public void setBarometerGpsDemand(boolean enabled)
+  {
+    if (mBarometerGpsDemand == enabled) return;
+    mBarometerGpsDemand = enabled;
+    clearBarometerGpsObservation();
+  }
+
+  private void clearBarometerGpsObservation()
+  {
+    mBarometerGpsObservation = null;
+    ++mBarometerGpsEpoch;
+  }
+
+  public long getBarometerGpsEpoch() { return mBarometerGpsEpoch; }
+
+  @Nullable public Location getBarometerGpsObservation()
+  {
+    return mBarometerGpsDemand && isActive() && mLocationProvider instanceof AndroidNativeProvider &&
+        mBarometerGpsObservation != null ? new Location(mBarometerGpsObservation) : null;
+  }
+
   /** Foreground diagnostic observer only; does not change location requests. */
   public void setDetailedDiagnostics(boolean enabled)
   {
@@ -317,6 +343,15 @@ public class LocationHelper implements BaseLocationProvider.Listener
     }
 
     final long fixTime = location.getElapsedRealtimeNanos();
+    // Observe GPS independently of the horizontal navigation provider decision.
+    // The automatic altitude layer additionally checks time, vertical accuracy,
+    // height datum and pressure pairing; no coordinates are persisted.
+    if (mBarometerGpsDemand && mLocationProvider instanceof AndroidNativeProvider &&
+        LocationManager.GPS_PROVIDER.equals(location.getProvider()) &&
+        !location.isFromMockProvider() && location.hasAltitude() && fixTime > 0 &&
+        (mBarometerGpsObservation == null ||
+         fixTime > mBarometerGpsObservation.getElapsedRealtimeNanos()))
+      mBarometerGpsObservation = new Location(location);
     if (fixTime <= 0 || (mSavedLocation != null &&
         fixTime < mSavedLocation.getElapsedRealtimeNanos()))
       return;
@@ -460,6 +495,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
     Logger.d(TAG, "provider = " + mLocationProvider.getClass().getSimpleName() + " is not supported,"
                       + " downgrading to use native provider");
     mLocationProvider.stop();
+    clearBarometerGpsObservation();
     mLocationProvider = new AndroidNativeProvider(mContext, this);
     mActive = true;
     mLocationProvider.start(mInterval);
@@ -471,6 +507,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
   {
     Logger.i(TAG);
     mLocationProvider.stop();
+    clearBarometerGpsObservation();
     mLocationProvider = new RouteSimulationProvider(mContext, this, points);
     mActive = true;
     mLocationProvider.start(mInterval);
@@ -574,6 +611,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
     final boolean active = isActive();
     if (active)
       stop();
+    clearBarometerGpsObservation();
     mLocationProvider = mLocationProviderFactory.getProvider(mContext, this);
     mSavedLocation = null;
     mMyPosition = null;
@@ -623,6 +661,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
    */
   public void stop()
   {
+    clearBarometerGpsObservation();
     if (!isActive())
     {
       Logger.d(TAG, "Already stopped");

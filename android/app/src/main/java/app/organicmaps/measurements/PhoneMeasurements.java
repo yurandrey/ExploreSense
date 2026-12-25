@@ -106,6 +106,7 @@ public final class PhoneMeasurements implements SensorEventListener
     if (needsAuto != autoDemand)
     {
       autoDemand = needsAuto;
+      location.setBarometerGpsDemand(needsAuto && PlatformMslAltitude.supported());
       ++autoGeneration;
       lastAutoFixNs = -1;
       automaticReference.clear();
@@ -187,7 +188,7 @@ public final class PhoneMeasurements implements SensorEventListener
       return;
     // Do not assume a fused or network fix is independent of the barometer.
     if (!"AndroidNativeProvider".equals(location.getProviderName())) return;
-    Location fix = location.getSavedLocation();
+    Location fix = location.getBarometerGpsObservation();
     Measurement pressure = latest.get(Quantity.PRESSURE_PA);
     long now = SystemClock.elapsedRealtimeNanos();
     if (fix == null || pressure == null || !LocationManager.GPS_PROVIDER.equals(fix.getProvider()) ||
@@ -198,7 +199,7 @@ public final class PhoneMeasurements implements SensorEventListener
         pressure.ageNs(now) < 0 || pressure.ageNs(now) > 20_000_000_000L ||
         Math.abs(pressure.monotonicNs - fix.getElapsedRealtimeNanos()) > 5_000_000_000L)
       return;
-    queueMslConversion(new Location(fix), pressure);
+    queueMslConversion(fix, pressure);
   }
 
   @RequiresApi(34)
@@ -206,12 +207,14 @@ public final class PhoneMeasurements implements SensorEventListener
   {
     lastAutoFixNs = copy.getElapsedRealtimeNanos();
     int generation = autoGeneration;
+    long locationEpoch = location.getBarometerGpsEpoch();
     autoConversionPending = true;
     ThreadPool.getStorage().execute(() -> {
       Location converted = PlatformMslAltitude.convert(context, copy);
       handler.post(() -> {
         autoConversionPending = false;
-        if (!autoDemand || generation != autoGeneration || converted == null ||
+        if (!autoDemand || generation != autoGeneration || locationEpoch != location.getBarometerGpsEpoch() ||
+            converted == null ||
             !location.isActive() || !"AndroidNativeProvider".equals(location.getProviderName()))
           return;
         automaticReference.offer(pressure.value, pressure.monotonicNs, converted.getMslAltitudeMeters(),
