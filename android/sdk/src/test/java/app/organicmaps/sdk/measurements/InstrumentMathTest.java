@@ -247,6 +247,44 @@ public class InstrumentMathTest
     new DeadlineCountdown(1000, 1001, 0);
   }
 
+  @Test public void geodesicEquatorAndDateline()
+  {
+    Geodesy.Inverse g = Geodesy.inverse(0, 0, 0, 1);
+    assertEquals(111319.490793, g.distanceM, 0.001);
+    assertEquals(90, g.initialDeg, 0.00001);
+    assertEquals(90, g.finalDeg, 0.00001);
+    assertFalse(g.approximate);
+    Geodesy.Inverse date = Geodesy.inverse(0, 179, 0, -179);
+    assertEquals(222638.981586, date.distanceM, 0.001);
+    Geodesy.Point p = Geodesy.direct(0, 179, 90, date.distanceM);
+    assertEquals(0, p.lat, 0.000001);
+    assertEquals(-179, p.lon, 0.000001);
+  }
+
+  @Test public void geodesicReferenceAndRoundtrip()
+  {
+    Geodesy.Inverse g = Geodesy.inverse(-37.95103341666667, 144.42486788888888,
+        -37.65282113888889, 143.92649552777777);
+    assertEquals(54972.271, g.distanceM, 0.02);
+    assertEquals(306.868159, g.initialDeg, 0.0001);
+    Geodesy.Point p = Geodesy.direct(-37.95103341666667, 144.42486788888888, g.initialDeg, g.distanceM);
+    assertEquals(-37.65282113888889, p.lat, 0.000001);
+    assertEquals(143.92649552777777, p.lon, 0.000001);
+    Geodesy.Inverse coincident = Geodesy.inverse(60, 180, 60, -180);
+    assertEquals(0, coincident.distanceM, 0);
+    assertTrue(Double.isNaN(coincident.initialDeg));
+    Geodesy.Inverse antipodal = Geodesy.inverse(0, 0, 0, 180);
+    assertTrue(antipodal.approximate);
+    assertTrue(Double.isNaN(antipodal.initialDeg));
+    assertEquals(20015114.44, antipodal.distanceM, 0.1);
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void geodesicRejectsInvalidCoordinates()
+  {
+    Geodesy.inverse(91, 0, 0, 0);
+  }
+
   @Test public void standardPressureAltitude()
   {
     assertEquals(0, InstrumentMath.pressureAltitude(101325, 101325), 0.001);

@@ -169,6 +169,13 @@
       android:layout_marginStart="8dp"
       android:textAllCaps="false"
       android:text="@string/es_route_waypoints" />
+    <com.google.android.material.button.MaterialButton
+      android:id="@+id/es_route_analysis"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="8dp"
+      android:textAllCaps="false"
+      android:text="@string/es_route_analysis" />
   </LinearLayout>
   <FrameLayout
     android:id="@+id/routing_options_banner"

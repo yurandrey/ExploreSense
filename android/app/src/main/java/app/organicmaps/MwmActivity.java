@@ -691,6 +691,80 @@ public class MwmActivity extends BaseMwmFragmentActivity
         .setNegativeButton(android.R.string.cancel, null).show();
   }
 
+  public void showRouteAnalysis()
+  {
+    if (!canEditRoutePoints())
+    {
+      Toast.makeText(this, R.string.es_route_edit_unavailable, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    RouteMarkData[] points = Framework.nativeGetRoutePoints();
+    if (points.length < 2)
+    {
+      Toast.makeText(this, R.string.es_route_analysis_missing, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    StringBuilder output = new StringBuilder();
+    double total = 0;
+    boolean approximate = false;
+    for (int i = 1; i < points.length; i++)
+    {
+      RouteMarkData a = points[i-1], b = points[i];
+      if (!app.organicmaps.sdk.measurements.Geodesy.valid(a.mLat, a.mLon) ||
+          !app.organicmaps.sdk.measurements.Geodesy.valid(b.mLat, b.mLon))
+      {
+        Toast.makeText(this, R.string.es_geo_invalid, Toast.LENGTH_SHORT).show();
+        return;
+      }
+      app.organicmaps.sdk.measurements.Geodesy.Inverse leg =
+          app.organicmaps.sdk.measurements.Geodesy.inverse(a.mLat, a.mLon, b.mLat, b.mLon);
+      total += leg.distanceM;
+      approximate |= leg.approximate;
+      String heading = Double.isNaN(leg.initialDeg) ? "—" : getString(R.string.es_astro_angle, leg.initialDeg);
+      output.append(getString(R.string.es_route_analysis_leg, i, i+1, leg.distanceM, heading)).append("\n");
+    }
+    output.append("\n").append(getString(R.string.es_route_analysis_direct_total, total));
+    if (approximate) output.append("\n").append(getString(R.string.es_geo_approximate));
+    RoutingController controller = RoutingController.get();
+    if (controller.isBuilt())
+    {
+      var geometry = controller.getRouteGeometry();
+      double length = 0;
+      boolean valid = geometry.getPointCount() >= 2;
+      for (int i = 1; valid && i < geometry.mJunctions.length; i++)
+      {
+        var a = geometry.mJunctions[i-1];
+        var b = geometry.mJunctions[i];
+        if (a == null || b == null || !app.organicmaps.sdk.measurements.Geodesy.valid(a.mLat, a.mLon) ||
+            !app.organicmaps.sdk.measurements.Geodesy.valid(b.mLat, b.mLon))
+          valid = false;
+        else length += app.organicmaps.sdk.measurements.Geodesy.inverse(a.mLat, a.mLon, b.mLat, b.mLon).distanceM;
+      }
+      if (valid)
+      {
+        output.append("\n").append(getString(R.string.es_route_analysis_geometry, length));
+        if (total > 0) output.append("\n").append(getString(R.string.es_route_analysis_ratio, length / total));
+      }
+      if (!controller.isRulerRouterType() && !controller.isTransitType() && controller.getCachedRoutingInfo() != null)
+      {
+        int seconds = controller.getCachedRoutingInfo().totalTimeInSeconds;
+        if (seconds > 0)
+          output.append("\n").append(getString(R.string.es_route_analysis_time,
+              seconds / 3600, seconds / 60 % 60, seconds % 60));
+      }
+      else if (controller.isTransitType() && controller.getCachedTransitInfo() != null)
+      {
+        int seconds = controller.getCachedTransitInfo().getTotalTime();
+        if (seconds > 0)
+          output.append("\n").append(getString(R.string.es_route_analysis_time,
+              seconds / 3600, seconds / 60 % 60, seconds % 60));
+      }
+    }
+    else output.append("\n").append(getString(R.string.es_route_analysis_not_built));
+    new PaletteAlertDialogBuilder(this).setTitle(R.string.es_route_analysis)
+        .setMessage(output.toString()).setPositiveButton(android.R.string.ok, null).show();
+  }
+
   public void showRouteWaypointEditor()
   {
     if (!canEditRoutePoints())

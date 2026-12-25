@@ -1503,4 +1503,26 @@
     <string name="es_route_waypoint_earlier">Move one point earlier</string>
     <string name="es_route_waypoint_later">Move one point later</string>
     <string name="es_route_waypoint_remove">Remove waypoint</string>
+    <string name="es_geo_title">Geodesy</string>
+    <string name="es_geo_help">WGS84 ellipsoid. Inverse: distance and initial/final forward true bearings between two points. Direct: destination from start, bearing and distance. Near antipodes a nonconvergent inverse uses a clearly marked spherical approximation. Bearings at coincident points or poles may be undefined.</string>
+    <string name="es_geo_start_lat">Start latitude (°)</string>
+    <string name="es_geo_start_lon">Start longitude (°)</string>
+    <string name="es_geo_end_lat">End latitude (°)</string>
+    <string name="es_geo_end_lon">End longitude (°)</string>
+    <string name="es_geo_inverse">Inverse geodesic</string>
+    <string name="es_geo_direct">Direct geodesic</string>
+    <string name="es_geo_azimuth">True bearing (0–360°)</string>
+    <string name="es_geo_distance">Distance (m, up to 20,000 km)</string>
+    <string name="es_geo_inverse_result">Distance: %1$.2f m\nInitial bearing: %2$s\nFinal forward bearing: %3$s</string>
+    <string name="es_geo_direct_result">Destination: %1$.7f°, %2$.7f°</string>
+    <string name="es_geo_approximate">Approximate spherical result near antipodes.</string>
+    <string name="es_geo_invalid">Invalid coordinates, bearing or distance.</string>
+    <string name="es_route_analysis">Analysis</string>
+    <string name="es_route_analysis_missing">Set at least two route points.</string>
+    <string name="es_route_analysis_leg">%1$d → %2$d: %3$.1f m · %4$s</string>
+    <string name="es_route_analysis_direct_total">Sum of direct distances: %1$.1f m</string>
+    <string name="es_route_analysis_geometry">Built route geometry length: %1$.1f m</string>
+    <string name="es_route_analysis_ratio">Geometry/direct distance ratio: %1$.3f</string>
+    <string name="es_route_analysis_time">Estimated travel time: %1$d:%2$02d:%3$02d</string>
+    <string name="es_route_analysis_not_built">Route not built; direct measurements only.</string>
 </resources>

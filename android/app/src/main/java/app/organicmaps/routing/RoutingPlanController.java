@@ -101,6 +101,9 @@ public class RoutingPlanController extends ToolbarController
     mPointActions.findViewById(R.id.es_route_edit_waypoints).setOnClickListener(v -> {
       if (activity instanceof MwmActivity map) map.showRouteWaypointEditor();
     });
+    mPointActions.findViewById(R.id.es_route_analysis).setOnClickListener(v -> {
+      if (activity instanceof MwmActivity map) map.showRouteAnalysis();
+    });
 
     setupRouterButtons();
 

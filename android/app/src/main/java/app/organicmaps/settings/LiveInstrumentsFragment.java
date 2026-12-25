@@ -94,6 +94,8 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
     getPreference("instrument_timers").setOnPreferenceClickListener(pref -> openTime(true));
     getPreference("instrument_astronomy").setOnPreferenceClickListener(pref ->
         openInstrument(AstronomyFragment.class, R.string.es_astro_title, null));
+    getPreference("instrument_geodesy").setOnPreferenceClickListener(pref ->
+        openInstrument(GeodesyFragment.class, R.string.es_geo_title, null));
     getPreference("instrument_calibration_height").setOnPreferenceClickListener(pref -> {
       showCalibration(true);
       return true;
