@@ -2,7 +2,8 @@
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
   <Preference android:key="diagnostics_explanation" android:selectable="false" android:summary="@string/es_diag_explanation"/>
   <Preference android:key="diagnostics_providers" android:title="@string/es_diag_providers" android:selectable="false"/>
-  <app.organicmaps.settings.DiagnosticChartPreference android:key="diagnostics_chart" android:persistent="false" />
+  <app.organicmaps.settings.DiagnosticChartPreference android:layout="@layout/preference_diagnostic_chart"
+    android:key="diagnostics_chart" android:persistent="false" />
   <Preference android:key="diagnostics_satellites" android:title="@string/es_diag_satellites" android:selectable="false"/>
   <Preference android:key="diagnostics_sensor_live" android:title="@string/es_diag_live_sensor" android:selectable="false"/>
   <Preference android:key="diagnostics_test_button" android:persistent="false" android:title="@string/es_diag_test_start"/>

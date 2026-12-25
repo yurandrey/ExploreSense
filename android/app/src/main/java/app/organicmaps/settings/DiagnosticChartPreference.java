@@ -97,7 +97,14 @@ public final class DiagnosticChartPreference extends Preference
   @Override public void onBindViewHolder(@NonNull PreferenceViewHolder holder)
   {
     super.onBindViewHolder(holder);
-    android.widget.FrameLayout container = (android.widget.FrameLayout) holder.findViewById(R.id.es_diagnostic_chart);
+    // AndroidX owns the item root ID. Find the dedicated child directly.
+    View chart = holder.itemView.findViewById(R.id.es_diagnostic_chart);
+    if (!(chart instanceof android.widget.FrameLayout container))
+    {
+      bound = null;
+      android.util.Log.e("DiagnosticChartPreference", "Missing diagnostic chart container");
+      return;
+    }
     container.removeAllViews();
     bound = new ChartView(getContext());
     container.addView(bound, new android.widget.FrameLayout.LayoutParams(

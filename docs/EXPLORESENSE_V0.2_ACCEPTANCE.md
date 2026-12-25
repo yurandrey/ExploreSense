@@ -45,3 +45,6 @@ Run existing Android Lint, ARM64 WebBeta compilation and configured JVM tests on
 Weather downloader/layers remain later data-stage work; external-sensor API design deferred until before V0.8. No new network clients or external adapters in V0.2.
 
 User interface scale setting removed: old values ignored, old backup formats remain readable; volume-key zoom and touch lock remain independent. Check the direct instruments activity and Back, rotation, and return to map. Check compact-row touch targets.
+
+## First device test, b17410c
+User confirmed startup, data/viewport preservation, quick-access/debug changes, all coverage tests including flicker, and all panel fields. Portrait row clipped at edges, live instruments and diagnostic graphs crash at binding. The legacy sensor inventory dialog opens normally. Correct chart root-ID collision by nesting the identified FrameLayout and explicitly setting both preference layouts; guard missing child. Replace capped portrait row with full-width centered horizontal LinearLayout and fit measured available width. Landscape passed; preserve its layout. Add source-level UI resource regression checks to lint workflow. Remaining device tests: instruments, diagnostics and backup threshold. GNSS hardware tests still deferred. No change to coverage rendering.

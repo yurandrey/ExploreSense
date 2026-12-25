@@ -55,7 +55,14 @@ public final class InstrumentDisplayPreference extends Preference
   @Override public void onBindViewHolder(@NonNull PreferenceViewHolder holder)
   {
     super.onBindViewHolder(holder);
-    FrameLayout container = (FrameLayout) holder.findViewById(R.id.es_diagnostic_chart);
+    // AndroidX owns the item root ID. Find the dedicated child directly.
+    View chart = holder.itemView.findViewById(R.id.es_diagnostic_chart);
+    if (!(chart instanceof FrameLayout container))
+    {
+      bound = null;
+      android.util.Log.e("InstrumentDisplayPreference", "Missing diagnostic chart container");
+      return;
+    }
     container.removeAllViews();
     bound = new InstrumentView(getContext());
     container.addView(bound, new FrameLayout.LayoutParams(

@@ -5,11 +5,14 @@
   android:id="@+id/map_buttons_bottom"
   android:layout_width="match_parent"
   android:layout_height="wrap_content">
-  <androidx.constraintlayout.widget.ConstraintLayout
-    style="@style/MwmWidget.M3.FAB.MapButton.Bottom"
-    android:layout_width="wrap_content"
+  <LinearLayout
+    android:id="@+id/es_map_bottom_row"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_centerInParent="true"
+    android:orientation="horizontal"
+    android:gravity="center"
+    android:padding="@dimen/nav_frame_padding"
     android:clipChildren="false"
     android:clipToPadding="false">
     <include
@@ -17,71 +20,49 @@
       layout="@layout/map_buttons_help"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-        android:layout_marginHorizontal="2dp"
-      app:layout_constraintBottom_toBottomOf="parent"
-      app:layout_constraintEnd_toStartOf="@+id/btn_search"
-      app:layout_constraintHorizontal_bias="0.5"
-      app:layout_constraintHorizontal_chainStyle="spread_inside"
-      app:layout_constraintStart_toStartOf="parent" />
+      android:layout_marginStart="2dp"
+      android:layout_marginEnd="2dp" />
     <include
       android:id="@+id/btn_search"
       layout="@layout/map_buttons_search_square"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-        android:layout_marginHorizontal="2dp"
-      app:layout_constraintBottom_toBottomOf="parent"
-      app:layout_constraintEnd_toStartOf="@+id/btn_weather"
-      app:layout_constraintHorizontal_bias="0.5"
-      app:layout_constraintStart_toEndOf="@+id/left_button" />
+      android:layout_marginStart="2dp"
+      android:layout_marginEnd="2dp" />
     <include
       android:id="@+id/btn_weather"
       layout="@layout/map_buttons_weather"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-        android:layout_marginHorizontal="2dp"
-      app:layout_constraintBottom_toBottomOf="parent"
-      app:layout_constraintEnd_toStartOf="@+id/btn_instruments"
-      app:layout_constraintHorizontal_bias="0.5"
-      app:layout_constraintStart_toEndOf="@+id/btn_search" />
+      android:layout_marginStart="2dp"
+      android:layout_marginEnd="2dp" />
     <include
       android:id="@+id/btn_instruments"
       layout="@layout/map_buttons_instruments"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-        android:layout_marginHorizontal="2dp"
-      app:layout_constraintBottom_toBottomOf="parent"
-      app:layout_constraintEnd_toStartOf="@+id/btn_bookmarks"
-      app:layout_constraintHorizontal_bias="0.5"
-      app:layout_constraintStart_toEndOf="@+id/btn_weather" />
+      android:layout_marginStart="2dp"
+      android:layout_marginEnd="2dp" />
     <include
       android:id="@+id/btn_bookmarks"
       layout="@layout/map_buttons_bookmarks_square"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-        android:layout_marginHorizontal="2dp"
-      app:layout_constraintBottom_toBottomOf="parent"
-      app:layout_constraintEnd_toStartOf="@+id/menu_button"
-      app:layout_constraintHorizontal_bias="0.5"
-      app:layout_constraintStart_toEndOf="@+id/btn_instruments" />
+      android:layout_marginStart="2dp"
+      android:layout_marginEnd="2dp" />
     <include
       android:id="@+id/menu_button"
       layout="@layout/map_buttons_menu"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-        android:layout_marginHorizontal="2dp"
-      app:layout_constraintBottom_toBottomOf="parent"
-      app:layout_constraintEnd_toStartOf="@+id/my_position"
-      app:layout_constraintHorizontal_bias="0.5"
-      app:layout_constraintStart_toEndOf="@+id/btn_bookmarks" />
+      android:layout_marginStart="2dp"
+      android:layout_marginEnd="2dp" />
     <include
       android:id="@+id/my_position"
       layout="@layout/map_buttons_myposition"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-        android:layout_marginHorizontal="2dp"
-      app:layout_constraintBottom_toBottomOf="parent"
-      app:layout_constraintEnd_toEndOf="parent"
-      app:layout_constraintHorizontal_bias="0.5"
-      app:layout_constraintStart_toEndOf="@+id/menu_button" />
-  </androidx.constraintlayout.widget.ConstraintLayout>
+      android:layout_marginStart="2dp"
+      android:layout_marginEnd="2dp" />
+  </LinearLayout>
 </RelativeLayout>

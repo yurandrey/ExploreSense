@@ -3,7 +3,8 @@
   xmlns:app="http://schemas.android.com/apk/res-auto">
   <Preference android:persistent="false" android:selectable="false"
     android:summary="@string/es_instruments_explanation" app:singleLineTitle="false" />
-  <app.organicmaps.settings.InstrumentDisplayPreference android:key="instrument_display"
+  <app.organicmaps.settings.InstrumentDisplayPreference android:layout="@layout/preference_diagnostic_chart"
+    android:key="instrument_display"
     android:persistent="false" android:selectable="false"/>
   <Preference android:key="instrument_MAGNETIC_HEADING_DEG" android:persistent="false"
     android:selectable="false" android:title="@string/es_instrument_magnetic"

@@ -175,6 +175,12 @@ public class MapButtonsController extends Fragment
     mFrame.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
       if (v == mFrame && right - left != oldRight - oldLeft) fitBottomButtons();
     });
+    final View bottomRow = mFrame.findViewById(R.id.es_map_bottom_row);
+    if (bottomRow != null)
+      bottomRow.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+        if (mFrame != null && v == mFrame.findViewById(R.id.es_map_bottom_row) &&
+            right - left != oldRight - oldLeft) fitBottomButtons();
+      });
 
     mButtonsMap.put(MapButtons.zoom, zoomFrame);
     mButtonsMap.put(MapButtons.myPosition, myPosition);
@@ -206,13 +212,20 @@ public class MapButtonsController extends Fragment
         if (view != null && view.getVisibility() != View.GONE) ++count;
       }
       int width = getResources().getConfiguration().screenWidthDp;
-      if (mFrame.getWidth() > 0)
+      View row = mFrame.findViewById(R.id.es_map_bottom_row);
+      View available = row != null ? row : mBottomButtonsFrame;
+      if (available != null && available.getWidth() > 0)
+        width = Math.min(width, Math.round((available.getWidth() - available.getPaddingLeft() -
+            available.getPaddingRight()) / getResources().getDisplayMetrics().density));
+      else if (mFrame.getWidth() > 0)
         width = Math.min(width, Math.round((mFrame.getWidth() - mFrame.getPaddingLeft() -
-            mFrame.getPaddingRight()) / getResources().getDisplayMetrics().density));
-      int margin = getResources().getConfiguration().orientation ==
-          android.content.res.Configuration.ORIENTATION_LANDSCAPE ? 8 : 4;
-      // Leave space for container padding and horizontal margins.
-      int size = Math.max(32, Math.min(48, (width - 24) / Math.max(1, count) - margin));
+            mFrame.getPaddingRight()) / getResources().getDisplayMetrics().density)) - 16;
+      else
+        width -= 16;
+      int margin = row != null ? 4 : 8;
+      // Use the entire available row, not the former fixed 300 dp constraint.
+      // Keep a small rounding reserve when fitting the last button.
+      int size = Math.max(24, Math.min(48, (width - 4) / Math.max(1, count) - margin));
       for (int id : ids)
       {
         View view = mFrame.findViewById(id);
