@@ -1,6 +1,23 @@
 # ExploreSense V0.3 — routing and measurement UI refinements
 
-## Current checkpoint — V0.3 integration, 2026-12-25
+## Current checkpoint — V0.3 device feedback and corrections, 2026-12-26
+
+Device-tested APK: `a921cc6d36b3b7dc42907555f8f3588d26b13258`, CI run 51846849576 attempt 2. User confirms 6 of 16 checks: startup/maps/settings preservation; both compasses functional; inclinometer/level functional; step counter/timers in background; seven-day and selected-day astronomy; route line styling. Other 10 are unconfirmed, not failed. V0.3 remains open.
+
+User preferences: APK download addresses must be copyable plain URLs, not only redirect buttons. Acceptance checklists must be copyable; never automatically submit them to the chat. Build only on explicit request.
+
+Corrections committed to `v0.0-baseline`:
+- `b4e0214`: compass graphical refresh at 40 ms (25 Hz), requested rotation-vector sampling 20 ms (50 Hz; hardware actual rate may differ), keep shortest-arc animation; step counter reset during active session without resetting hardware baseline or stopping service; stopped timer configured by tapping its display; three signed inclination axes relative to horizon, preserve total slope and electronic level.
+- `ba371b1`: profile pinch zoom, horizontal drag and double tap reset, instead of separate zoom and pan controls.
+- `da9b078`, `817dad5`: dedicated route planner quick button, right-bottom sequential crosshair point append, explicit calculate button; first point starts, further points extend route in order, old end becomes intermediate; transport selection and explicit draft calculation avoid native auto-fit. Existing point editor retained.
+- `3ea05ab`: astronomy timeline with manual seek, one-hour stepping, 24-second full-day animation, altitude curves for Sun/Moon/Polaris, five light/twilight/night bands, live instant data and shadow update; preserve selected-date/seven-day calendars and all calculations. Ventusky-inspired controls, not a clone; offline.
+- `5eaf879`, `1d6c4eb`: remove old fixed 100-intermediate/64-leg/127-step limits across native/JNI/SDK/dialog/library and recovery; retain integer representation bounds, 2 MiB file validation bounds (named library and unfinished checkpoint), independent preview geometry display cap; optimize mixed draft matching by hash maps. Process-wide draft survives Activity recreation; drafts over 2048 points are not copied to Binder state and need explicit named save for process-death persistence. Corrected playback date boundary and UI regression expectation. Added Java/native regression cases including 257 legs and active step reset, three-axis tilt, profile gestures.
+
+Source checkpoint: `1d6c4eb52f568511812681fc244f5ed5d57c7356`. Static source inspection: 71 referenced astronomy/tilt/profile strings present in both EN/RU; expected 8 quick buttons, landscape planner button and append button in all three planning layouts; two new JNI declarations and definitions present. New tests are registered but not executed, no APK or native build triggered, no device validation of corrections. Next: consolidated CI only when requested, then retest changed functions and remaining unconfirmed acceptance items. Check extremely large route performance and persistence; do not claim physically unlimited capacity. Do not start V0.4 until V0.3 acceptance.
+
+Older checkpoints below are historical and superseded where inconsistent.
+
+## Previous checkpoint — V0.3 integration, 2026-12-25
 
 ## V0.3 consolidated CI — passed, device acceptance pending
 
