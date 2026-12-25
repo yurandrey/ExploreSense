@@ -86,8 +86,11 @@ public class MixedRouteLibraryTest
     MixedRouteLibrary.save(context, "Original", plan());
     byte[] original = MixedRouteLibrary.snapshot(context);
     String doc = new String(original, StandardCharsets.UTF_8);
+    var duplicate = new org.json.JSONObject(doc);
+    var points = duplicate.getJSONArray("routes").getJSONObject(0).getJSONArray("points");
+    points.put(1, points.getJSONArray(0));
     for (String invalid : new String[]{doc+"{}", doc.replace("RULER","FLYING"),
-        doc.replace("PEDESTRIAN",""), doc.replace("Original",""), doc.replace("[61,24]","[60,24]")})
+        doc.replace("PEDESTRIAN",""), doc.replace("Original",""), duplicate.toString()})
     {
       try
       {

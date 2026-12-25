@@ -92,10 +92,10 @@ public:
   }
 
   // Failure is not arrival. Retry starts the SAME leg with a fresh attempt.
-  bool Fail(Token token, RouterType mode)
+  bool Fail(Token token, RouterType mode, uint64_t routeId = 0)
   {
     if ((m_phase != Phase::Preparing && m_phase != Phase::Ready && m_phase != Phase::Following) ||
-        !Matches(token, mode))
+        !Matches(token, mode) || routeId != m_routeId)
       return false;
     m_routeId = 0;
     m_phase = Phase::Failed;
@@ -119,9 +119,9 @@ public:
     return true;
   }
 
-  bool Advance()
+  bool Advance(Token token)
   {
-    if (m_phase != Phase::AwaitingTransition)
+    if (m_phase != Phase::AwaitingTransition || !(token == CurrentToken()))
       return false;
     ++m_index;
     m_phase = Phase::AwaitingLeg;
