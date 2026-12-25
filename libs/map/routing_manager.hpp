@@ -173,6 +173,7 @@ public:
   routing::MixedJourney const * GetMixedJourney() const { return m_mixedJourney.get(); }
   bool PrepareMixedJourneyStep(routing::MixedJourney::Token expected);
   bool RetryMixedRoadStep(routing::MixedJourney::Token expected, m2::PointD const & position, double accuracyM);
+  bool AbortMixedRetry(routing::MixedJourney::Token token);
   bool StartMixedRoadStep(routing::MixedJourney::Token token, m2::PointD const & position, double accuracyM);
   void PollMixedJourney();
   bool ConfirmMixedDirectStep(routing::MixedJourney::Token token, m2::PointD const & position, double accuracyM);

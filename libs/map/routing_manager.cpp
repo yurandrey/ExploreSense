@@ -901,9 +901,23 @@ bool RoutingManager::RetryMixedRoadStep(MixedJourney::Token expected, m2::PointD
       return true;
     }
   }
+  catch (RootException const & e) { LOG(LWARNING, ("Mixed retry:", e.Msg())); }
   catch (std::exception const & e) { LOG(LWARNING, ("Mixed retry:", e.what())); }
   m_mixedJourney->Fail(step->m_token, step->m_leg.m_mode, 0);
   return false;
+}
+
+bool RoutingManager::AbortMixedRetry(MixedJourney::Token token)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ("AbortMixedRetry"));
+  if (!m_mixedJourney || !m_mixedRetry || !(m_mixedRetry->m_token == token) ||
+      m_mixedJourney->GetPhase() != MixedJourney::Phase::Preparing)
+    return false;
+  auto const step = m_mixedJourney->GetStep();
+  if (!m_mixedJourney->Fail(token, step.m_leg.m_mode, 0)) return false;
+  CancelMixedRetry();
+  ResetMixedLeg();
+  return true;
 }
 
 void RoutingManager::PollMixedRetry()

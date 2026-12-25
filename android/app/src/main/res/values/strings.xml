@@ -1617,4 +1617,5 @@
     <string name="es_mixed_recovery_discard_confirm">Discard this unfinished journey checkpoint? Named saved routes are unchanged.</string>
     <string name="es_mixed_recovery_error">Could not read, save or discard the unfinished journey checkpoint.</string>
     <string name="es_mixed_recovery_invalid_start">Current position cannot be used as the new start (for example it duplicates a remaining waypoint). Load the planned start and edit the points instead.</string>
+    <string name="es_mixed_abort_retry">Cancel calculation</string>
 </resources>

@@ -613,6 +613,14 @@ public class RoutingController
     return accepted;
   }
 
+  public boolean abortMixedRetry(MixedJourneyState expected)
+  {
+    if (!matchesMixed(expected,MixedJourneyState.Phase.PREPARING)) return false;
+    boolean stopped = expected.abortRetry();
+    refreshMixedPlanning();
+    return stopped;
+  }
+
   /** Called by the existing navigation service and Activity on the main thread.
    * True means ordinary road guidance has stopped; keep the mixed itinerary for confirmation. */
   public boolean consumeMixedRoadStop()

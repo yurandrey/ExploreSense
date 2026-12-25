@@ -1664,6 +1664,7 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeMixedJourney
   case 5:
     return ValidJourneyFix(lat,lon,accuracy) &&
         manager.RetryMixedRoadStep(*token, mercator::FromLatLon(lat,lon),accuracy);
+  case 6: return manager.AbortMixedRetry(*token);
   default: return false;
   }
 }

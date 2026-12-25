@@ -160,6 +160,8 @@ public final class MixedJourneyDialog
         break;
       case PREPARING:
         guidance.setText(R.string.es_mixed_running);
+        positive.setText(R.string.es_mixed_abort_retry);
+        positive.setEnabled(true);
         break;
       default:
         dialog.dismiss();
@@ -182,6 +184,7 @@ public final class MixedJourneyDialog
       case TRANSITION:
       case AWAITING_LEG: ok = controller.nextMixedStep(expected); break;
       case FAILED: ok = controller.retryMixedRoad(expected,current); break;
+      case PREPARING: ok = controller.abortMixedRetry(expected); break;
       case FINISHED:
         var actual = controller.getMixedJourney();
         if (actual != null && actual.sameAttempt(expected) && actual.phase == expected.phase)
