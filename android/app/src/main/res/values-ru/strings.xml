@@ -1255,7 +1255,7 @@
     <string name="es_coverage_max_zoom_summary">Подсветка отображается до указанного уровня включительно. Большие значения могут увеличить нагрузку на отрисовку.</string>
     <string name="es_diag_title">Диагностика измерений</string>
     <string name="es_diag_summary">Источники координат, спутники и все датчики Android</string>
-    <string name="es_diag_explanation">Текущая диагностика без записи. Показаны только полученные координаты. Выберите один датчик ниже. E — эфемериды, A — альманах, U — использован в решении.</string>
+    <string name="es_diag_explanation">Откройте источник для просмотра текущих показаний. Отображаются только полученные координаты. Сигналы спутников вынесены на отдельную страницу. Запись не ведётся.</string>
     <string name="es_diag_providers">Источники позиционирования</string>
     <string name="es_diag_satellites">Сигналы спутников</string>
     <string name="es_diag_live_sensor">Выбранный датчик</string>
@@ -1274,4 +1274,10 @@
     <string name="es_diag_status_age">Возраст статуса спутников: %1$s</string>
     <string name="es_weather">Погода</string>
     <string name="es_weather_pending">Региональные прогнозы и погодные слои находятся в разработке. Погодные данные пока не загружены.</string>
+    <string name="es_diag_sensor_unavailable_now">Датчик недоступен</string>
+    <string name="es_diag_provider_enabled">Источник включён: %1$s</string>
+    <string name="es_diag_provider_requested_interval">Запрошенный интервал позиционирования: %1$d мс</string>
+    <string name="es_diag_speed">Скорость</string>
+    <string name="es_diag_bearing">Путевой угол</string>
+    <string name="es_diag_wait_source">Ожидание координат от этого источника. Диагностика не запускает независимый запрос позиционирования.</string>
 </resources>

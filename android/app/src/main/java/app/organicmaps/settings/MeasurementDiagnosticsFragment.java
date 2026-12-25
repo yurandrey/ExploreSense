@@ -23,6 +23,8 @@ import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
 import app.organicmaps.sdk.location.LocationHelper;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 
@@ -32,6 +34,12 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
 {
   private final Handler handler = new Handler(Looper.getMainLooper());
   private LocationHelper location;
+  private String sourceKind = "index";
+  private String providerName;
+  private static final String KIND = "diagnostic_kind";
+  private static final String PROVIDER = "diagnostic_provider";
+  private static final String SENSOR_INDEX = "diagnostic_sensor_index";
+  private static final String SENSOR_IDENTITY = "diagnostic_sensor_identity";
   private SensorManager sensors;
   private Sensor selected;
   private boolean registered;
@@ -45,8 +53,8 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     @Override public void run()
     {
       if (!isResumed() || location == null) return;
-      refreshPosition();
-      refreshSensor();
+      if ("provider".equals(sourceKind) || "gnss".equals(sourceKind)) refreshPosition();
+      if ("sensor".equals(sourceKind)) refreshSensor();
       handler.postDelayed(this, 500);
     }
   };
@@ -62,17 +70,82 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     satellites = getPreference("diagnostics_satellites");
     live = getPreference("diagnostics_sensor_live");
     PreferenceCategory category = getPreference("diagnostics_sensor_list");
+    PreferenceCategory position = getPreference("diagnostics_provider_list");
+    Preference explanation = getPreference("diagnostics_explanation");
+    Bundle args = getArguments();
+    sourceKind = args == null ? "index" : args.getString(KIND, "index");
+    providerName = args == null ? null : args.getString(PROVIDER);
     List<Sensor> available = sensors == null ? new ArrayList<>() : sensors.getSensorList(Sensor.TYPE_ALL);
-    for (Sensor sensor : available)
+    boolean index = "index".equals(sourceKind);
+    category.setVisible(index);
+    position.setVisible(index);
+    explanation.setVisible(index);
+    providers.setVisible("provider".equals(sourceKind));
+    satellites.setVisible("gnss".equals(sourceKind));
+    live.setVisible("sensor".equals(sourceKind));
+    if ("sensor".equals(sourceKind))
     {
+      int sensorIndex = args == null ? -1 : args.getInt(SENSOR_INDEX, -1);
+      if (sensorIndex >= 0 && sensorIndex < available.size())
+      {
+        Sensor sensor = available.get(sensorIndex);
+        if (identity(sensor).equals(args.getString(SENSOR_IDENTITY))) selected = sensor;
+      }
+      if (selected == null)
+        live.setSummary(R.string.es_diag_sensor_unavailable_now);
+      else
+        live.setTitle(selected.getName());
+      return;
+    }
+    if (!index) return;
+
+    LocationManager manager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+    Set<String> names = new LinkedHashSet<>();
+    if (manager != null)
+      try { names.addAll(manager.getAllProviders()); }
+      catch (RuntimeException ignored) {}
+    LocationHelper helper = MwmApplication.from(context).getLocationHelper();
+    if ("GoogleFusedLocationProvider".equals(helper.getProviderName())) names.add("fused");
+    for (app.organicmaps.sdk.location.ProviderDiagnostics.Stats stats : helper.getProviderDiagnostics())
+      names.add(stats.provider);
+    for (String name : names)
+    {
+      Preference entry = new Preference(context);
+      entry.setPersistent(false);
+      entry.setTitle(app.organicmaps.maplayer.LocationSourceLabel.describe(context, name));
+      entry.setSummary(name);
+      entry.setFragment(MeasurementDiagnosticsFragment.class.getName());
+      entry.getExtras().putString(KIND, "provider");
+      entry.getExtras().putString(PROVIDER, name);
+      position.addPreference(entry);
+    }
+    Preference gnss = new Preference(context);
+    gnss.setPersistent(false);
+    gnss.setTitle(R.string.es_diag_satellites);
+    gnss.setFragment(MeasurementDiagnosticsFragment.class.getName());
+    gnss.getExtras().putString(KIND, "gnss");
+    position.addPreference(gnss);
+
+    for (int n = 0; n < available.size(); ++n)
+    {
+      Sensor sensor = available.get(n);
       Preference entry = new Preference(context);
       entry.setPersistent(false);
       entry.setTitle(sensor.getName());
       entry.setSummary(specifications(sensor));
-      entry.setOnPreferenceClickListener(pref -> { selectSensor(sensor); return true; });
+      entry.setFragment(MeasurementDiagnosticsFragment.class.getName());
+      entry.getExtras().putString(KIND, "sensor");
+      entry.getExtras().putInt(SENSOR_INDEX, n);
+      entry.getExtras().putString(SENSOR_IDENTITY, identity(sensor));
       category.addPreference(entry);
     }
     category.setTitle(getString(R.string.es_diag_sensor_count, available.size()));
+  }
+
+  private static String identity(Sensor sensor)
+  {
+    return sensor.getType() + "|" + sensor.getStringType() + "|" + sensor.getName() + "|" +
+        sensor.getVendor() + "|" + sensor.getVersion();
   }
 
   private String specifications(Sensor sensor)
@@ -80,19 +153,6 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     return sensor.getVendor() + " · " + sensor.getStringType() + "\n" +
         getString(R.string.es_diag_sensor_specs, sensor.getMaximumRange(), sensor.getResolution(),
             sensor.getPower(), sensor.getMinDelay() / 1000.0, sensor.getReportingMode());
-  }
-
-  private void selectSensor(Sensor sensor)
-  {
-    stopSensor();
-    selected = sensor;
-    values = null;
-    timestamp = -1;
-    interval = -1;
-    count = 0;
-    accuracy = -1;
-    if (isResumed()) startSensor();
-    refreshSensor();
   }
 
   private void startSensor()
@@ -118,9 +178,11 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
   @Override public void onResume()
   {
     super.onResume();
+    if ("index".equals(sourceKind)) return;
     location = MwmApplication.from(requireContext()).getLocationHelper();
-    location.setDetailedDiagnostics(true);
-    startSensor();
+    if ("provider".equals(sourceKind) || "gnss".equals(sourceKind))
+      location.setDetailedDiagnostics(true);
+    if ("sensor".equals(sourceKind)) startSensor();
     refresh.run();
   }
 
@@ -128,7 +190,8 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
   {
     handler.removeCallbacks(refresh);
     stopSensor();
-    if (location != null) location.setDetailedDiagnostics(false);
+    if (location != null && ("provider".equals(sourceKind) || "gnss".equals(sourceKind)))
+      location.setDetailedDiagnostics(false);
     location = null;
     super.onPause();
   }
@@ -163,7 +226,7 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
   {
     if (selected == null)
     {
-      live.setSummary(R.string.es_diag_select_sensor);
+      live.setSummary(R.string.es_diag_sensor_unavailable_now);
       return;
     }
     StringBuilder result = new StringBuilder(selected.getName()).append("\n").append(specifications(selected));
@@ -186,35 +249,11 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
 
   private void refreshPosition()
   {
-    StringBuilder text = new StringBuilder(location.getProviderName()).append("\n")
-        .append(getString(R.string.es_diag_requested_providers, location.getRegisteredProviders()));
-    LocationManager manager = (LocationManager) requireContext().getSystemService(Context.LOCATION_SERVICE);
-    if (manager != null)
-      for (String provider : manager.getAllProviders())
-      {
-        boolean enabled = false;
-        try { enabled = manager.isProviderEnabled(provider); }
-        catch (RuntimeException ignored) {}
-        text.append("\n").append(provider).append(": ").append(getString(
-            enabled ? R.string.es_diagnostic_yes : R.string.es_diagnostic_no));
-      }
-    for (Location fix : location.getDetailedFixes())
+    if ("provider".equals(sourceKind))
     {
-      text.append("\n\n").append(fix.getProvider()).append(" · ").append(age(fix.getElapsedRealtimeNanos()))
-          .append("\n").append(String.format(Locale.US, "%.7f, %.7f", fix.getLatitude(), fix.getLongitude()))
-          .append("\n").append(getString(R.string.es_diag_hacc)).append(": ")
-          .append(fix.hasAccuracy() ? number(fix.getAccuracy()) + " m" : "—")
-          .append("\n").append(getString(R.string.es_diag_ellipsoid)).append(": ")
-          .append(fix.hasAltitude() ? number(fix.getAltitude()) + " m" : "—");
-      if (Build.VERSION.SDK_INT >= 26)
-        text.append("\n").append(getString(R.string.es_diag_vacc)).append(": ")
-            .append(fix.hasVerticalAccuracy() ? number(fix.getVerticalAccuracyMeters()) + " m" : "—");
-      if (Build.VERSION.SDK_INT >= 34)
-        text.append("\n").append(getString(R.string.es_diag_msl)).append(": ")
-            .append(fix.hasMslAltitude() ? number(fix.getMslAltitudeMeters()) + " m" : "—")
-            .append(" · ").append(fix.hasMslAltitudeAccuracy() ? "±" + number(fix.getMslAltitudeAccuracyMeters()) + " m" : "—");
+      refreshProvider();
+      return;
     }
-    providers.setSummary(text.toString());
     GnssStatusCompat status = location.getDetailedGnssStatus();
     StringBuilder sv = new StringBuilder(getString(R.string.es_diag_ttff,
         location.getTtffMs() < 0 ? "—" : number(location.getTtffMs() / 1000.0) + " s"));
@@ -232,6 +271,62 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
             .append(status.hasAlmanacData(i) ? "A" : "–").append(status.usedInFix(i) ? "U" : "–");
       }
     satellites.setSummary(sv.toString());
+  }
+
+  private void refreshProvider()
+  {
+    StringBuilder text = new StringBuilder(providerName == null ? "—" : providerName)
+        .append("\n").append(location.getProviderName())
+        .append("\n").append(getString(R.string.es_diag_requested_providers, location.getRegisteredProviders()));
+    LocationManager manager = (LocationManager) requireContext().getSystemService(Context.LOCATION_SERVICE);
+    if (manager != null && providerName != null)
+    {
+      try
+      {
+        if (manager.getAllProviders().contains(providerName))
+          text.append("\n").append(getString(R.string.es_diag_provider_enabled,
+              getString(manager.isProviderEnabled(providerName) ? R.string.es_diagnostic_yes : R.string.es_diagnostic_no)));
+      }
+      catch (RuntimeException ignored) {}
+    }
+    text.append("\n").append(getString(R.string.es_diag_provider_requested_interval, location.getRequestedIntervalMs()));
+    for (app.organicmaps.sdk.location.ProviderDiagnostics.Stats stats : location.getProviderDiagnostics())
+      if (stats.provider.equals(providerName))
+      {
+        text.append("\n").append(getString(R.string.es_provider_stats,
+            stats.provider, stats.received, stats.accepted,
+            stats.intervalNs < 0 ? "—" : number(stats.intervalNs / 1e6) + " ms",
+            Float.isNaN(stats.accuracyM) ? "—" : number(stats.accuracyM) + " m",
+            age(stats.lastFixNs)));
+        break;
+      }
+    boolean found = false;
+    for (Location fix : location.getDetailedFixes())
+    {
+      String name = fix.getProvider() == null ? "unknown" : fix.getProvider();
+      if (!name.equals(providerName)) continue;
+      found = true;
+      text.append("\n\n").append(age(fix.getElapsedRealtimeNanos()))
+          .append("\n").append(String.format(Locale.US, "%.7f, %.7f", fix.getLatitude(), fix.getLongitude()))
+          .append("\n").append(getString(R.string.es_diag_hacc)).append(": ")
+          .append(fix.hasAccuracy() ? number(fix.getAccuracy()) + " m" : "—")
+          .append("\n").append(getString(R.string.es_diag_ellipsoid)).append(": ")
+          .append(fix.hasAltitude() ? number(fix.getAltitude()) + " m" : "—")
+          .append("\n").append(getString(R.string.es_diag_speed)).append(": ")
+          .append(fix.hasSpeed() ? number(fix.getSpeed()) + " m/s" : "—")
+          .append("\n").append(getString(R.string.es_diag_bearing)).append(": ")
+          .append(fix.hasBearing() ? number(fix.getBearing()) + "°" : "—");
+      if (Build.VERSION.SDK_INT >= 26)
+        text.append("\n").append(getString(R.string.es_diag_vacc)).append(": ")
+            .append(fix.hasVerticalAccuracy() ? number(fix.getVerticalAccuracyMeters()) + " m" : "—");
+      if (Build.VERSION.SDK_INT >= 34)
+        text.append("\n").append(getString(R.string.es_diag_msl)).append(": ")
+            .append(fix.hasMslAltitude() ? number(fix.getMslAltitudeMeters()) + " m" : "—")
+            .append(" · ").append(fix.hasMslAltitudeAccuracy() ? "±" + number(fix.getMslAltitudeAccuracyMeters()) + " m" : "—");
+      break;
+    }
+    if (!found) text.append("\n\n").append(getString(R.string.es_diag_wait_source));
+    providers.setSummary(text.toString());
   }
 
   private static String constellation(int type)

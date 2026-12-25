@@ -1342,7 +1342,7 @@
     <string name="es_coverage_max_zoom_summary">Coverage is visible through this integer draw zoom, inclusive. Higher levels may increase rendering work.</string>
     <string name="es_diag_title">Measurement diagnostics</string>
     <string name="es_diag_summary">Live providers, GNSS signals and every Android sensor</string>
-    <string name="es_diag_explanation">Read-only live diagnostics. Only received provider fixes are shown. Select one sensor below. E: ephemeris; A: almanac; U: used in fix. No recording.</string>
+    <string name="es_diag_explanation">Open a source to see its live diagnostics. Only received provider fixes are shown. Satellite signals have a separate page. No recording.</string>
     <string name="es_diag_providers">Position sources</string>
     <string name="es_diag_satellites">Satellite signals</string>
     <string name="es_diag_live_sensor">Selected sensor</string>
@@ -1361,4 +1361,10 @@
     <string name="es_diag_status_age">Satellite status age: %1$s</string>
     <string name="es_weather">Weather</string>
     <string name="es_weather_pending">Regional forecasts and weather layers are under development. No weather data has been downloaded.</string>
+    <string name="es_diag_sensor_unavailable_now">Sensor unavailable</string>
+    <string name="es_diag_provider_enabled">Provider enabled: %1$s</string>
+    <string name="es_diag_provider_requested_interval">Requested location interval: %1$d ms</string>
+    <string name="es_diag_speed">Speed</string>
+    <string name="es_diag_bearing">Course over ground</string>
+    <string name="es_diag_wait_source">Waiting for a fix from this provider. The diagnostic page does not start an independent location request.</string>
 </resources>

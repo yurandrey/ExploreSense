@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-  <Preference android:selectable="false" android:summary="@string/es_diag_explanation"/>
+  <Preference android:key="diagnostics_explanation" android:selectable="false" android:summary="@string/es_diag_explanation"/>
   <Preference android:key="diagnostics_providers" android:title="@string/es_diag_providers" android:selectable="false"/>
   <Preference android:key="diagnostics_satellites" android:title="@string/es_diag_satellites" android:selectable="false"/>
   <Preference android:key="diagnostics_sensor_live" android:title="@string/es_diag_live_sensor" android:selectable="false"/>
+  <PreferenceCategory android:key="diagnostics_provider_list" android:title="@string/es_diag_providers"/>
   <PreferenceCategory android:key="diagnostics_sensor_list" android:title="@string/es_phone_sensors"/>
 </androidx.preference.PreferenceScreen>
