@@ -173,7 +173,6 @@ public final class MapDataPanel
   public void setActive(boolean active)
   {
     mView.removeCallbacks(mRefresh);
-    mView.setTextSize(12f * app.organicmaps.sdk.util.Config.getInterfaceScale() / 100f);
     mRunning = active && isEnabled(mContext) && !visibleFields(mContext).isEmpty();
     mView.setVisibility(mRunning ? View.VISIBLE : View.GONE);
     updateSubscription(mRunning ? visibleFields(mContext) : java.util.Collections.emptySet());

@@ -1,4 +1,5 @@
-Explicit V0.2 ARM64 checkpoint requested by user.
-Source: bf05ab6bdba406de66983820f62fd82cb3a7a406
+Explicit V0.2 ARM64 checkpoint retry requested by user.
+Previous failed run: 51789079429
+Source parent: 0d87823f227c555ffef9ca44db7af61d0d7f53cd
 Target: WebBeta arm64
-Includes measurement instruments, diagnostics, experimental automatic altitude, weather entry, coverage zoom and transition fixes, direct instruments button and retired interface scaling. Run configured unit tests and Android lint.
+Remove remaining retired interface scale accessor in MapDataPanel; retain fixed 12sp text and all V0.2 tests and lint.
