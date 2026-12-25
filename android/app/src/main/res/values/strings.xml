@@ -1601,7 +1601,7 @@
     <string name="es_mixed_direct_guidance">Distance to target: %1$.1f m\nTrue bearing: %2$s\nReported accuracy: %3$.1f m\nDirect line only. Check terrain and obstacles. Confirm arrival when distance plus accuracy is at most 30 m.</string>
     <string name="es_mixed_transition_ready">Step completed. Confirm the transition to the next step.</string>
     <string name="es_mixed_prepare_step">Prepare the next step.</string>
-    <string name="es_mixed_retry_help">This leg could not be rebuilt. Retry the original planned leg; you must approach its start before beginning again.</string>
+    <string name="es_mixed_retry_help">This leg could not be rebuilt. Recalculate from your current location to its original destination using the same mode. Remaining legs are unchanged.</string>
     <string name="es_mixed_retry_step">Retry leg</string>
     <string name="es_mixed_journey_finished">All steps completed.</string>
     <string name="es_mixed_finish_journey">Finish journey</string>

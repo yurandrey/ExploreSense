@@ -545,11 +545,20 @@ public class RoutingController
       actual = getMixedJourney();
       if (actual == null) return false;
     }
-    if (actual.phase != MixedJourneyState.Phase.AWAITING_LEG && actual.phase != MixedJourneyState.Phase.FAILED)
+    if (actual.phase != MixedJourneyState.Phase.AWAITING_LEG)
       return false;
     boolean prepared = actual.prepare();
     refreshMixedPlanning();
     return prepared;
+  }
+
+  public boolean retryMixedRoad(MixedJourneyState expected, @Nullable Location fix)
+  {
+    if (!validMixedFix(fix) || !matchesMixed(expected, MixedJourneyState.Phase.FAILED))
+      return false;
+    boolean accepted = expected.retryRoad(fix.getLatitude(),fix.getLongitude(),fix.getAccuracy());
+    refreshMixedPlanning();
+    return accepted;
   }
 
   /** Called by the existing navigation service and Activity on the main thread.

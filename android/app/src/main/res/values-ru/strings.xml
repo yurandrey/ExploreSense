@@ -1514,7 +1514,7 @@
     <string name="es_mixed_direct_guidance">До цели: %1$.1f м\nИстинный азимут: %2$s\nЗаявленная точность: %3$.1f м\nДвижение по прямой. Учитывайте рельеф и препятствия. Прибытие можно подтвердить, когда сумма расстояния и погрешности не более 30 м.</string>
     <string name="es_mixed_transition_ready">Этап завершён. Подтвердите переход к следующему.</string>
     <string name="es_mixed_prepare_step">Подготовьте следующий этап.</string>
-    <string name="es_mixed_retry_help">Не удалось перестроить участок. Можно повторить исходный рассчитанный участок; для начала снова подойдите к его началу.</string>
+    <string name="es_mixed_retry_help">Не удалось перестроить участок. Повторный расчёт — от текущих координат до исходной конечной точки в том же режиме. Остальные участки сохраняются.</string>
     <string name="es_mixed_retry_step">Повторить участок</string>
     <string name="es_mixed_journey_finished">Все этапы пройдены.</string>
     <string name="es_mixed_finish_journey">Завершить маршрут</string>

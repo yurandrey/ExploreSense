@@ -70,4 +70,5 @@ public final class MixedJourneyState
   public boolean confirmDirect(double lat, double lon, double accuracy) { return action(2,lat,lon,accuracy); }
   public boolean advance() { return action(3,0,0,0); }
   public boolean cancel() { return action(4,0,0,0); }
+  public boolean retryRoad(double lat, double lon, double accuracy) { return action(5,lat,lon,accuracy); }
 }

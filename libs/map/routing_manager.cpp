@@ -879,8 +879,9 @@ bool RoutingManager::RetryMixedRoadStep(MixedJourney::Token expected, m2::PointD
     return false;
   auto const previous = m_mixedJourney->GetStep();
   if (previous.m_leg.m_manual) return false;
-  // Preserve the actual target of the failed attempt, including any earlier snapping.
-  MixedRouteRequest request{expected.m_attempt, {position, previous.m_finish}, {previous.m_leg.m_mode}};
+  // Every retry aims at the original planned road endpoint, avoiding progressive snap drift.
+  MixedRouteRequest request{expected.m_attempt, {position, m_mixedJourney->GetOriginalRoadTarget()},
+                            {previous.m_leg.m_mode}};
   if (!request.IsValid()) return false;
   CancelMixedRetry();
   auto const step = m_mixedJourney->Begin();

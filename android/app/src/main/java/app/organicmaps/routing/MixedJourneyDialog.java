@@ -149,9 +149,9 @@ public final class MixedJourneyDialog
         positive.setEnabled(true);
         break;
       case FAILED:
-        guidance.setText(R.string.es_mixed_retry_help);
+        guidance.setText(fix == null ? R.string.es_mixed_location_missing : R.string.es_mixed_retry_help);
         positive.setText(R.string.es_mixed_retry_step);
-        positive.setEnabled(true);
+        positive.setEnabled(fix != null);
         break;
       case FINISHED:
         guidance.setText(R.string.es_mixed_journey_finished);
@@ -180,8 +180,8 @@ public final class MixedJourneyDialog
         break;
       case DIRECT: ok = controller.confirmMixedDirect(expected,current); break;
       case TRANSITION:
-      case AWAITING_LEG:
-      case FAILED: ok = controller.nextMixedStep(expected); break;
+      case AWAITING_LEG: ok = controller.nextMixedStep(expected); break;
+      case FAILED: ok = controller.retryMixedRoad(expected,current); break;
       case FINISHED:
         var actual = controller.getMixedJourney();
         if (actual != null && actual.sameAttempt(expected) && actual.phase == expected.phase)

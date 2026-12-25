@@ -214,3 +214,7 @@ Standalone g++ C++20 -Wall -Wextra -Werror -pedantic compiled the exact Git head
 ## Retry failed active road leg from current position (native)
 
 Added dedicated cancellable mixed retry worker, isolated from preview worker and ordinary active session. Failed road leg requires current real fix from platform, rebuilds only current mode to previous actual target, retains itinerary and checks worker generation, attempt token, exact request coordinates and mode before adopting result. Fresh route ID and replacement geometry/metrics used for ready state; immutable original itinerary unchanged. Cancel/close/shutdown invalidate pending work; shutdown joins worker. Original prepare no longer accepts Failed phase. New native retry model test registered, not executed. JNI/UI retry action pending. No APK build.
+
+## Retry UI and stable destination
+
+Retry action wire code 5 now connected to SDK/controller/dialog. Failed phase no longer uses ordinary Prepare; fresh real location required, Preparing status polled by existing foreground controls, successful result requires explicit Start near the new snapped origin. All retries aim at the immutable original planned road endpoint to prevent cumulative snapping drift; next connector is adjusted on actual arrival. Remaining legs and saved itineraries are not overwritten. Current retry is offline via dedicated native worker; no new Android service. Full build and runtime tests pending. No APK trigger.

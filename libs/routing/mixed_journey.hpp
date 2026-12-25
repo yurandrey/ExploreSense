@@ -34,6 +34,10 @@ public:
   uint64_t GetActiveRouteId() const { return m_sequence.GetActiveRouteId(); }
   uint64_t GetId() const { return m_sequence.GetToken().m_session; }
   Step GetStep() const;
+  m2::PointD GetOriginalRoadTarget() const
+  {
+    return m_result->m_legs.at(m_sequence.GetLeg().m_sourceLeg).m_route->GetPoly().Back();
+  }
   std::optional<Step> Begin();
   bool Ready(Token token, RouterType mode, uint64_t routeId);
   bool ReadyRetry(Token token, MixedLegResult const & leg, uint64_t routeId);

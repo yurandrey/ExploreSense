@@ -1632,6 +1632,9 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeMixedJourney
         manager.ConfirmMixedDirectStep(*token, mercator::FromLatLon(lat,lon),accuracy);
   case 3: return manager.AdvanceMixedJourney(*token);
   case 4: return manager.CancelMixedJourney(token->m_session);
+  case 5:
+    return ValidJourneyFix(lat,lon,accuracy) &&
+        manager.RetryMixedRoadStep(*token, mercator::FromLatLon(lat,lon),accuracy);
   default: return false;
   }
 }
