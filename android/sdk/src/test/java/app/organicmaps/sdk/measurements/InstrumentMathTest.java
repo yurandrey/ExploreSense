@@ -164,4 +164,46 @@ public class InstrumentMathTest
     assertEquals(-1.5, estimator.latest(5_000_000_000L).value, 0.00001);
   }
 
+  @Test public void automaticReferenceIsProvisionalHeldAndExpires()
+  {
+    AutomaticAltitudeReference ref = new AutomaticAltitudeReference();
+    long start = 1_000_000_000L;
+    for (int i = 0; i < 3; ++i)
+    {
+      long t = start + i * 5_000_000_000L;
+      assertTrue(ref.offer(95000, t, 500, 25, t, t));
+    }
+    long last = start + 10_000_000_000L;
+    assertEquals(AutomaticAltitudeReference.Quality.PROVISIONAL, ref.quality(last));
+    assertEquals(500, InstrumentMath.pressureAltitude(95000, ref.referencePa(last)), 0.00001);
+    assertEquals(AutomaticAltitudeReference.Quality.HELD, ref.quality(last + 31_000_000_000L));
+    assertEquals(AutomaticAltitudeReference.Quality.UNAVAILABLE, ref.quality(last + 601_000_000_000L));
+    assertTrue(Double.isNaN(ref.referencePa(last + 601_000_000_000L)));
+    ref.clear();
+    assertEquals(AutomaticAltitudeReference.Quality.UNAVAILABLE, ref.quality(last));
+  }
+
+  @Test public void automaticReferenceLimitsCorrectionRate()
+  {
+    AutomaticAltitudeReference ref = new AutomaticAltitudeReference();
+    long start = 1_000_000_000L;
+    for (int i = 0; i < 5; ++i)
+    {
+      long t = start + i * 5_000_000_000L;
+      assertTrue(ref.offer(95000, t, 500, 5, t, t));
+    }
+    long before = start + 20_000_000_000L;
+    double initial = ref.referencePa(before);
+    assertEquals(AutomaticAltitudeReference.Quality.TRACKING, ref.quality(before));
+    // Replace the window gradually with a consistent different altitude.
+    for (int i = 5; i < 25; ++i)
+    {
+      long t = start + i * 5_000_000_000L;
+      double old = ref.referencePa(t);
+      assertTrue(ref.offer(95000, t, 530, 5, t, t));
+      assertTrue(Math.abs(ref.referencePa(t) - old) <= 25.00001);
+    }
+    assertTrue(ref.referencePa(start + 120_000_000_000L) > initial);
+  }
+
 }

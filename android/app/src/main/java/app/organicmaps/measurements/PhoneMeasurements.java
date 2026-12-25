@@ -7,6 +7,9 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.location.Location;
+import android.location.LocationManager;
+import android.os.Build;
+import androidx.annotation.RequiresApi;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -14,6 +17,8 @@ import app.organicmaps.sdk.location.LocationHelper;
 import app.organicmaps.sdk.location.SensorHelper;
 import app.organicmaps.sdk.measurements.InstrumentMath;
 import app.organicmaps.sdk.measurements.VerticalSpeedEstimator;
+import app.organicmaps.sdk.measurements.AutomaticAltitudeReference;
+import app.organicmaps.sdk.util.concurrency.ThreadPool;
 import app.organicmaps.sdk.measurements.Measurement;
 import app.organicmaps.sdk.measurements.Measurement.Quantity;
 import java.util.EnumMap;
@@ -26,6 +31,7 @@ import java.util.Set;
 public final class PhoneMeasurements implements SensorEventListener
 {
   private static final String SOURCE = "phone";
+  private final Context context;
   private final SensorManager sensors;
   private final SensorHelper compass;
   private final LocationHelper location;
@@ -36,10 +42,16 @@ public final class PhoneMeasurements implements SensorEventListener
   private boolean compassAcquired;
   private final BarometerCalibration calibration;
   private final VerticalSpeedEstimator verticalSpeed = new VerticalSpeedEstimator();
+  private final AutomaticAltitudeReference automaticReference = new AutomaticAltitudeReference();
+  private long lastAutoFixNs = -1;
+  private int autoGeneration;
+  private boolean autoDemand;
+  private boolean autoConversionPending;
 
   public PhoneMeasurements(Context context, SensorHelper compass, LocationHelper location)
   {
-    sensors = (SensorManager) context.getApplicationContext().getSystemService(Context.SENSOR_SERVICE);
+    this.context = context.getApplicationContext();
+    sensors = (SensorManager) this.context.getSystemService(Context.SENSOR_SERVICE);
     calibration = new BarometerCalibration(context);
     this.compass = compass;
     this.location = location;
@@ -90,9 +102,18 @@ public final class PhoneMeasurements implements SensorEventListener
       if (heading) compass.acquireInstrumentCompass();
       else compass.releaseInstrumentCompass();
     }
+    boolean needsAuto = count(Quantity.AUTO_ALTITUDE_M) > 0;
+    if (needsAuto != autoDemand)
+    {
+      autoDemand = needsAuto;
+      ++autoGeneration;
+      lastAutoFixNs = -1;
+      automaticReference.clear();
+    }
     update(Quantity.PRESSURE_PA, Sensor.TYPE_PRESSURE,
         count(Quantity.PRESSURE_PA) > 0 || count(Quantity.PRESSURE_ALTITUDE_M) > 0 ||
-            count(Quantity.CALIBRATED_ALTITUDE_M) > 0 || count(Quantity.VERTICAL_SPEED_MPS) > 0);
+            count(Quantity.CALIBRATED_ALTITUDE_M) > 0 || count(Quantity.VERTICAL_SPEED_MPS) > 0 ||
+            (autoDemand && PlatformMslAltitude.supported()));
     if (count(Quantity.VERTICAL_SPEED_MPS) == 0) verticalSpeed.clear();
     update(Quantity.TEMPERATURE_C, Sensor.TYPE_AMBIENT_TEMPERATURE, count(Quantity.TEMPERATURE_C) > 0);
     update(Quantity.HUMIDITY_PERCENT, Sensor.TYPE_RELATIVE_HUMIDITY, count(Quantity.HUMIDITY_PERCENT) > 0);
@@ -142,6 +163,7 @@ public final class PhoneMeasurements implements SensorEventListener
       latest.put(q, new Measurement(SOURCE, q, value, Double.NaN, event.timestamp, false));
       if (q == Quantity.PRESSURE_PA && count(Quantity.VERTICAL_SPEED_MPS) > 0)
         verticalSpeed.offer(value, event.timestamp);
+      if (q == Quantity.PRESSURE_PA && autoDemand) considerAutomaticFix();
     }
     catch (IllegalArgumentException ignored)
     {
@@ -153,6 +175,50 @@ public final class PhoneMeasurements implements SensorEventListener
   @Override public void onAccuracyChanged(Sensor sensor, int accuracy)
   {
     // Environmental readings do not have a specified numerical accuracy.
+  }
+
+  public boolean supportsAutomaticAltitude() { return PlatformMslAltitude.supported(); }
+
+  public AutomaticAltitudeReference automaticReference() { return automaticReference; }
+
+  private void considerAutomaticFix()
+  {
+    if (!autoDemand || autoConversionPending || Build.VERSION.SDK_INT < 34 || !location.isActive())
+      return;
+    // Do not assume a fused or network fix is independent of the barometer.
+    if (!"AndroidNativeProvider".equals(location.getProviderName())) return;
+    Location fix = location.getSavedLocation();
+    Measurement pressure = latest.get(Quantity.PRESSURE_PA);
+    long now = SystemClock.elapsedRealtimeNanos();
+    if (fix == null || pressure == null || !LocationManager.GPS_PROVIDER.equals(fix.getProvider()) ||
+        fix.isFromMockProvider() || !fix.hasAltitude() || !fix.hasVerticalAccuracy() ||
+        !(fix.getVerticalAccuracyMeters() > 0 && fix.getVerticalAccuracyMeters() <= 30) ||
+        fix.getElapsedRealtimeNanos() <= lastAutoFixNs || fix.getElapsedRealtimeNanos() <= 0 ||
+        fix.getElapsedRealtimeNanos() > now || now - fix.getElapsedRealtimeNanos() > 20_000_000_000L ||
+        pressure.ageNs(now) < 0 || pressure.ageNs(now) > 20_000_000_000L ||
+        Math.abs(pressure.monotonicNs - fix.getElapsedRealtimeNanos()) > 5_000_000_000L)
+      return;
+    queueMslConversion(new Location(fix), pressure);
+  }
+
+  @RequiresApi(34)
+  private void queueMslConversion(Location copy, Measurement pressure)
+  {
+    lastAutoFixNs = copy.getElapsedRealtimeNanos();
+    int generation = autoGeneration;
+    autoConversionPending = true;
+    ThreadPool.getStorage().execute(() -> {
+      Location converted = PlatformMslAltitude.convert(context, copy);
+      handler.post(() -> {
+        autoConversionPending = false;
+        if (!autoDemand || generation != autoGeneration || converted == null ||
+            !location.isActive() || !"AndroidNativeProvider".equals(location.getProviderName()))
+          return;
+        automaticReference.offer(pressure.value, pressure.monotonicNs, converted.getMslAltitudeMeters(),
+            converted.getMslAltitudeAccuracyMeters(), converted.getElapsedRealtimeNanos(),
+            SystemClock.elapsedRealtimeNanos());
+      });
+    });
   }
 
   public enum CompassQuality { UNAVAILABLE, LOW, MEDIUM, HIGH, UNKNOWN }
@@ -176,6 +242,17 @@ public final class PhoneMeasurements implements SensorEventListener
   {
     if (count(q) == 0) return null;
     if (q == Quantity.VERTICAL_SPEED_MPS) return verticalSpeed.latest(SystemClock.elapsedRealtimeNanos());
+    if (q == Quantity.AUTO_ALTITUDE_M)
+    {
+      long now = SystemClock.elapsedRealtimeNanos();
+      considerAutomaticFix();
+      Measurement pressure = latest.get(Quantity.PRESSURE_PA);
+      if (pressure == null || !pressure.isFresh(now)) return null;
+      double reference = automaticReference.referencePa(now);
+      double altitude = InstrumentMath.pressureAltitude(pressure.value, reference);
+      if (!(altitude >= -500 && altitude <= 11000)) return null;
+      return derived(q, altitude, pressure.monotonicNs);
+    }
     if (q == Quantity.PRESSURE_ALTITUDE_M || q == Quantity.CALIBRATED_ALTITUDE_M)
     {
       Measurement pressure = latest.get(Quantity.PRESSURE_PA);

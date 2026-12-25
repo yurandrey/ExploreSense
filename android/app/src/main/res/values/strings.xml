@@ -1372,4 +1372,11 @@
     <string name="es_diag_history_chart">Sensor history: first 4 channels, 60 s</string>
     <string name="es_diag_chart_wait">Waiting for fresh measurements</string>
     <string name="es_diag_chart_cn0">C/N₀ (dB-Hz): strongest %1$d of %2$d</string>
+    <string name="es_auto_altitude">Automatically corrected altitude</string>
+    <string name="es_auto_reference">Automatic pressure reference</string>
+    <string name="es_auto_altitude_held">%1$s (held reference)</string>
+    <string name="es_auto_altitude_provisional">%1$s (provisional)</string>
+    <string name="es_auto_altitude_unsupported">Android 14 or newer is required for the local altitude conversion.</string>
+    <string name="es_auto_altitude_wait">Waiting for suitable GPS heights and paired pressure readings. Fused and network fixes are not used.</string>
+    <string name="es_auto_altitude_status">Reference: %1$.2f hPa; age: %2$d s; samples: %3$d; median input vertical uncertainty: %4$.1f m (not output accuracy).</string>
 </resources>

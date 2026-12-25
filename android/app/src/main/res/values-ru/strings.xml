@@ -1285,4 +1285,11 @@
     <string name="es_diag_history_chart">История датчика: первые 4 канала, 60 с</string>
     <string name="es_diag_chart_wait">Ожидание свежих измерений</string>
     <string name="es_diag_chart_cn0">C/N₀ (дБ-Гц): сильнейшие %1$d из %2$d</string>
+    <string name="es_auto_altitude">Автоматически скорректированная высота</string>
+    <string name="es_auto_reference">Автоматическое опорное давление</string>
+    <string name="es_auto_altitude_held">%1$s (прежняя поправка)</string>
+    <string name="es_auto_altitude_provisional">%1$s (предварительно)</string>
+    <string name="es_auto_altitude_unsupported">Для локального преобразования высоты требуется Android 14 или новее.</string>
+    <string name="es_auto_altitude_wait">Ожидание подходящих высот GPS и соответствующих измерений давления. Сетевой и комбинированный источники не используются.</string>
+    <string name="es_auto_altitude_status">Опорное давление: %1$.2f гПа; возраст: %2$d с; отсчётов: %3$d; медианная вертикальная погрешность входных данных: %4$.1f м (не точность результата).</string>
 </resources>

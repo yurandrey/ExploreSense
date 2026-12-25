@@ -40,7 +40,9 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
       for (Quantity quantity : Quantity.values())
       {
         Measurement sample = measurements.latest(quantity);
-        String value = MeasurementFormatter.value(requireContext(), sample, now);
+        String value = quantity == Quantity.AUTO_ALTITUDE_M ?
+            MeasurementFormatter.value(requireContext(), measurements, quantity, now) :
+            MeasurementFormatter.value(requireContext(), sample, now);
         if (sample != null && sample.ageNs(now) >= 0)
           value += "  ·  " + getString(R.string.es_panel_seconds, sample.ageNs(now) / 1_000_000_000L);
         getPreference("instrument_" + quantity.name()).setSummary(value);
@@ -62,6 +64,16 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
           getString(R.string.es_calibration_status, reference / 100.0,
               time > 0 ? DateFormat.getDateTimeInstance().format(new Date(time)) : "—"));
       getPreference("instrument_calibration_reset").setEnabled(!Double.isNaN(reference));
+      app.organicmaps.sdk.measurements.AutomaticAltitudeReference auto = measurements.automaticReference();
+      String autoStatus;
+      if (!measurements.supportsAutomaticAltitude())
+        autoStatus = getString(R.string.es_auto_altitude_unsupported);
+      else if (auto.quality(now) == app.organicmaps.sdk.measurements.AutomaticAltitudeReference.Quality.UNAVAILABLE)
+        autoStatus = getString(R.string.es_auto_altitude_wait);
+      else
+        autoStatus = getString(R.string.es_auto_altitude_status, auto.referencePa(now) / 100.0,
+            auto.referenceAgeNs(now) / 1_000_000_000L, auto.sampleCount(now), auto.inputAccuracyM(now));
+      getPreference("instrument_auto_reference").setSummary(autoStatus);
       handler.postDelayed(this, 500);
     }
   };

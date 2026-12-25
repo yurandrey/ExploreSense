@@ -51,6 +51,7 @@ public final class MapDataPanel
     PRESSURE("pressure", R.string.es_instrument_pressure, Quantity.PRESSURE_PA),
     PRESSURE_ALTITUDE("pressure_altitude", R.string.es_instrument_pressure_altitude, Quantity.PRESSURE_ALTITUDE_M),
     CALIBRATED_ALTITUDE("calibrated_altitude", R.string.es_instrument_calibrated_altitude, Quantity.CALIBRATED_ALTITUDE_M),
+    AUTO_ALTITUDE("auto_altitude", R.string.es_auto_altitude, Quantity.AUTO_ALTITUDE_M),
     VERTICAL_SPEED("vertical_speed", R.string.es_instrument_vertical_speed, Quantity.VERTICAL_SPEED_MPS),
     TEMPERATURE("temperature", R.string.es_instrument_temperature, Quantity.TEMPERATURE_C),
     HUMIDITY("humidity", R.string.es_instrument_humidity, Quantity.HUMIDITY_PERCENT),
@@ -256,7 +257,7 @@ public final class MapDataPanel
     long now = SystemClock.elapsedRealtimeNanos();
     for (Field field : Field.values())
       if (field.quantity != null && fields.contains(field.key))
-        measurements.add(label(field, MeasurementFormatter.value(mContext, mMeasurements.latest(field.quantity), now)));
+        measurements.add(label(field, MeasurementFormatter.value(mContext, mMeasurements, field.quantity, now)));
     for (int i = 0; i < measurements.size(); i += 2)
       lines.add(i + 1 < measurements.size() ? measurements.get(i) + "   " + measurements.get(i + 1) :
           measurements.get(i));

@@ -9,7 +9,7 @@ public final class Measurement
     PRESSURE_PA("Pa", 30), TEMPERATURE_C("°C", 60), HUMIDITY_PERCENT("%", 60),
     LIGHT_LX("lx", 60), MAGNETIC_HEADING_DEG("deg", 5),
     TRUE_HEADING_DEG("deg", 5), PRESSURE_ALTITUDE_M("m", 30),
-    CALIBRATED_ALTITUDE_M("m", 30), VERTICAL_SPEED_MPS("m/s", 3);
+    CALIBRATED_ALTITUDE_M("m", 30), AUTO_ALTITUDE_M("m", 30), VERTICAL_SPEED_MPS("m/s", 3);
 
     public final String unit;
     public final long freshnessNs;
