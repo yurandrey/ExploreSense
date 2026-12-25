@@ -21,4 +21,10 @@ assert row.get(A + "orientation") == "horizontal"
 expected = ["left_button", "btn_search", "btn_weather", "btn_instruments",
             "btn_bookmarks", "menu_button", "my_position"]
 assert [v.get(A + "id") for v in row.findall("include")] == ["@+id/" + x for x in expected]
+# Android versions before API 26 restrict log tags to 23 characters.
+import re
+for cls in ("DiagnosticChartPreference", "InstrumentDisplayPreference"):
+    source = (ROOT.parent / "java/app/organicmaps/settings" / (cls + ".java")).read_text(encoding="utf-8")
+    for tag in re.findall(r'android\.util\.Log\.[vdiew]\("([^"]+)"', source):
+        assert len(tag) <= 23, f"Overlong log tag: {tag}"
 print("ExploreSense UI source checks passed")

@@ -102,7 +102,7 @@ public final class DiagnosticChartPreference extends Preference
     if (!(chart instanceof android.widget.FrameLayout container))
     {
       bound = null;
-      android.util.Log.e("DiagnosticChartPreference", "Missing diagnostic chart container");
+      android.util.Log.e("ESDiagnosticChart", "Missing diagnostic chart container");
       return;
     }
     container.removeAllViews();

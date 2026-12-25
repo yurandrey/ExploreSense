@@ -60,7 +60,7 @@ public final class InstrumentDisplayPreference extends Preference
     if (!(chart instanceof FrameLayout container))
     {
       bound = null;
-      android.util.Log.e("InstrumentDisplayPreference", "Missing diagnostic chart container");
+      android.util.Log.e("ESInstrumentDisplay", "Missing diagnostic chart container");
       return;
     }
     container.removeAllViews();
