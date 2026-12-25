@@ -109,4 +109,35 @@ UNIT_TEST(MixedJourney_RetryUsesNewGeometryAndKeepsFollowingLeg)
   TEST(next && next->m_leg.m_mode == RouterType::Bicycle, ());
   TEST_EQUAL(next->m_finish, m2::PointD(2,0), ());
 }
+UNIT_TEST(MixedJourney_RecoveryPreservesPendingConnectorAndExcludesCompletedRoad)
+{
+  auto journey = MixedJourney::Create(5, JourneyResult(0.001));
+  TEST(journey, ());
+  auto car = journey->Begin();
+  TEST(car, ());
+  auto initial = journey->GetRemainingRequest();
+  TEST(initial && initial->m_modes.size() == 2, ());
+  TEST(journey->Ready(car->m_token, RouterType::Vehicle, 1), ());
+  TEST(journey->Start(car->m_token, RouterType::Vehicle, 1), ());
+  TEST(journey->ArriveRoad(car->m_token, RouterType::Vehicle, 1, {1,0}), ());
+  auto pending = journey->GetRemainingRequest();
+  TEST(pending && pending->m_modes.size() == 2, ());
+  TEST(pending->m_modes[0] == RouterType::Ruler, ());
+  TEST(pending->m_modes[1] == RouterType::Bicycle, ());
+  TEST_EQUAL(pending->m_points[1], m2::PointD(1.001,0), ());
+  TEST(journey->Advance(car->m_token), ());
+  auto walk = journey->Begin();
+  TEST(walk && walk->m_leg.m_isConnection, ());
+  TEST(journey->ConfirmDirectArrival(walk->m_token, walk->m_finish, 1), ());
+  auto rest = journey->GetRemainingRequest();
+  TEST(rest && rest->m_modes.size() == 1, ());
+  TEST(rest->m_modes.front() == RouterType::Bicycle, ());
+  TEST(journey->Advance(walk->m_token), ());
+  auto bike = journey->Begin();
+  TEST(bike, ());
+  TEST(journey->Ready(bike->m_token, RouterType::Bicycle, 2), ());
+  TEST(journey->Start(bike->m_token, RouterType::Bicycle, 2), ());
+  TEST(journey->ArriveRoad(bike->m_token, RouterType::Bicycle, 2, {2,0}), ());
+  TEST(!journey->GetRemainingRequest(), ());
+}
 }  // namespace

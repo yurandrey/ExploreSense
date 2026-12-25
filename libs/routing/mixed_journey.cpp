@@ -45,6 +45,38 @@ MixedJourney::Step MixedJourney::GetStep() const
           *source.m_distanceM, source.m_timeSec, source.m_route};
 }
 
+std::optional<MixedRouteRequest> MixedJourney::GetRemainingRequest() const
+{
+  auto remaining = m_sequence;
+  if (remaining.GetPhase() == Phase::Finished || remaining.GetPhase() == Phase::Cancelled)
+    return std::nullopt;
+  if (remaining.GetPhase() == Phase::AwaitingTransition &&
+      !remaining.Advance(remaining.GetToken()))
+    return std::nullopt;
+  auto const leg = remaining.GetLeg();
+  MixedRouteRequest request;
+  size_t source = leg.m_sourceLeg;
+  if (leg.m_isConnection)
+  {
+    auto const & connector = m_connections.at(source);
+    if (!connector) return std::nullopt;
+    // Preserve unfinished straight walking as an explicit ruler leg on recovery.
+    // The following road leg is recalculated from the actual connector endpoint.
+    request.m_points = {connector->m_start, connector->m_finish};
+    request.m_modes.push_back(RouterType::Ruler);
+    ++source;
+  }
+  else
+    request.m_points.push_back(m_result->m_requestedPoints.at(source));
+  for (size_t i = source; i < m_result->m_legs.size(); ++i)
+  {
+    request.m_modes.push_back(m_result->m_legs[i].m_mode);
+    request.m_points.push_back(m_result->m_requestedPoints[i+1]);
+  }
+  if (!request.IsValid()) return std::nullopt;
+  return request;
+}
+
 std::optional<MixedJourney::Step> MixedJourney::Begin()
 {
   if (!m_sequence.BeginLeg()) return std::nullopt;

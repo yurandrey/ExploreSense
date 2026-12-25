@@ -218,3 +218,7 @@ Added dedicated cancellable mixed retry worker, isolated from preview worker and
 ## Retry UI and stable destination
 
 Retry action wire code 5 now connected to SDK/controller/dialog. Failed phase no longer uses ordinary Prepare; fresh real location required, Preparing status polled by existing foreground controls, successful result requires explicit Start near the new snapped origin. All retries aim at the immutable original planned road endpoint to prevent cumulative snapping drift; next connector is adjusted on actual arrival. Remaining legs and saved itineraries are not overwritten. Current retry is offline via dedicated native worker; no new Android service. Full build and runtime tests pending. No APK trigger.
+
+## Remaining itinerary recovery representation
+
+Native MixedJourney can export a remaining recalculation request without serializing active route IDs, geometry, GNSS history or current live position. It excludes already completed primary legs and includes a pending generated straight walking connector as an explicit ruler leg to its actual destination, then the remaining original waypoint/mode sequence. At transition it inspects the next step on a copied sequence; finished/cancelled yields no request. New bounded JNI export uses explicit mode codes and WGS84. Native recovery test registered (not run). Persistent storage/UI still pending. Recovery is a replan, not automatic resumption of guidance or exact previous geometry. No APK trigger.

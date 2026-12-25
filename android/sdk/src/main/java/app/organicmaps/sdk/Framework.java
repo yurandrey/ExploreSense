@@ -236,6 +236,7 @@ public class Framework
   public static native boolean nativeBeginMixedJourney(long planningId);
   @Nullable public static native long[] nativeGetMixedJourneyState();
   @Nullable public static native double[] nativeGetMixedJourneyStep(long id, long attempt, int step);
+  @Nullable public static native double[] nativeGetMixedJourneyRecovery(long id, long attempt, int step);
   public static native boolean nativeMixedJourneyAction(long id, long attempt, int step, int action,
                                                         double lat, double lon, double accuracyM);
   @Nullable public static native double[] nativeGetMixedDirectInfo(long id, long attempt, int step,

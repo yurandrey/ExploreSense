@@ -1615,6 +1615,35 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMixed
   return array;
 }
 
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMixedJourneyRecovery(
+    JNIEnv * env, jclass, jlong id, jlong attempt, jint index)
+{
+  if (!CheckedJourneyToken(id,attempt,index)) return nullptr;
+  auto const request = frm()->GetRoutingManager().GetMixedJourney()->GetRemainingRequest();
+  if (!request) return nullptr;
+  std::vector<jdouble> values;
+  auto const start = mercator::ToLatLon(request->m_points.front());
+  values.insert(values.end(), {start.m_lat,start.m_lon});
+  for (size_t i = 0; i < request->m_modes.size(); ++i)
+  {
+    int mode;
+    switch (request->m_modes[i])
+    {
+    case routing::RouterType::Vehicle: mode = 0; break;
+    case routing::RouterType::Pedestrian: mode = 1; break;
+    case routing::RouterType::Bicycle: mode = 2; break;
+    case routing::RouterType::Ruler: mode = 4; break;
+    default: return nullptr;
+    }
+    auto const point = mercator::ToLatLon(request->m_points[i+1]);
+    values.insert(values.end(), {static_cast<double>(mode),point.m_lat,point.m_lon});
+  }
+  auto const size = static_cast<jsize>(values.size());
+  auto array = env->NewDoubleArray(size);
+  if (array) env->SetDoubleArrayRegion(array,0,size,values.data());
+  return array;
+}
+
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeMixedJourneyAction(
     JNIEnv *, jclass, jlong id, jlong attempt, jint index, jint action, jdouble lat, jdouble lon, jdouble accuracy)
 {
