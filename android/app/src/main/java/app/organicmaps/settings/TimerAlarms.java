@@ -120,6 +120,7 @@ final class TimerAlarms
     return manager != null && (Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms());
   }
 
+  @SuppressLint("ScheduleExactAlarm") // guarded by exactAllowed; SecurityException falls back to inexact
   private static boolean schedule(Context context, int index, DeadlineCountdown state, String token)
   {
     AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
@@ -239,13 +240,17 @@ final class TimerAlarms
     if (manager == null) return false;
     if (Build.VERSION.SDK_INT >= 26)
     {
-      NotificationChannel channel = new NotificationChannel(CHANNEL,
-          context.getString(R.string.es_timers_title), NotificationManager.IMPORTANCE_HIGH);
-      channel.setSound(alarmSound(), new AudioAttributes.Builder()
-          .setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-      channel.enableVibration(false);
-      manager.createNotificationChannel(channel);
       NotificationChannel current = manager.getNotificationChannel(CHANNEL);
+      if (current == null)
+      {
+        NotificationChannel channel = new NotificationChannel(CHANNEL,
+            context.getString(R.string.es_timers_title), NotificationManager.IMPORTANCE_HIGH);
+        channel.setSound(alarmSound(), new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        channel.enableVibration(false);
+        manager.createNotificationChannel(channel);
+        current = manager.getNotificationChannel(CHANNEL);
+      }
       if (current == null || current.getImportance() == NotificationManager.IMPORTANCE_NONE) return false;
     }
     return NotificationManagerCompat.from(context).areNotificationsEnabled();
