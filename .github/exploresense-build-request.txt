@@ -1,4 +1,4 @@
-Explicit V0.1 ARM64 checkpoint requested by user.
-Source: 41f65492c817a326f0a5ab95fc147d181edcef53
+Explicit V0.2 ARM64 checkpoint requested by user.
+Source: bf05ab6bdba406de66983820f62fd82cb3a7a406
 Target: WebBeta arm64
-Includes one-second touch unlock, lock/unlock feedback and verified local JSON/ZIP/KMZ backup export. Downloaded coverage remains unchanged; minor zoom flicker accepted.
+Includes measurement instruments, diagnostics, experimental automatic altitude, weather entry, coverage zoom and transition fixes, direct instruments button and retired interface scaling. Run configured unit tests and Android lint.
