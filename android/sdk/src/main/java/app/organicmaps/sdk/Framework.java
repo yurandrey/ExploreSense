@@ -215,6 +215,19 @@ public class Framework
 
   public static native void nativeBuildRoute();
 
+  // Mixed planning is independent from the active navigation route.
+  // Mode wire values: 0 vehicle, 1 pedestrian, 2 bicycle, 3 transit, 4 ruler.
+  public static native long nativeStartMixedPlanning(long revision, double[] latLonPairs, int[] modes);
+  // 0 unavailable/stale, 1 running, 2 ready (may have failed legs), 3 worker failure, 4 cancelled.
+  public static native int nativeGetMixedPlanningStatus(long id);
+  // For each completed leg: result code, distance metres, time seconds, altitude flag.
+  // NaN means unavailable, including ruler time.
+  @Nullable public static native double[] nativeGetMixedPlanningMetrics(long id);
+  @Nullable public static native String[] nativeGetMixedPlanningMissingMaps(long id, int leg);
+  // Raw Mercator x/y pairs, not latitude/longitude. Null if unavailable or above transfer cap.
+  @Nullable public static native double[] nativeGetMixedPlanningGeometry(long id, int leg);
+  public static native void nativeCancelMixedPlanning(long id);
+
   public static native void nativeRemoveRoute();
 
   public static native void nativeFollowRoute();

@@ -71,6 +71,8 @@
 
 #include "3party/open-location-code/openlocationcode.h"
 
+#include <cmath>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -1373,6 +1375,140 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeCloseRouting(JNI
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeBuildRoute(JNIEnv * env, jclass)
 {
   frm()->GetRoutingManager().BuildRoute();
+}
+
+JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_Framework_nativeStartMixedPlanning(
+    JNIEnv * env, jclass, jlong revision, jdoubleArray latLonPairs, jintArray modes)
+{
+  if (revision < 0 || !latLonPairs || !modes)
+    return 0;
+  auto const count = env->GetArrayLength(modes);
+  if (count < 1 || count > static_cast<jsize>(routing::MixedRouteRequest::kMaxLegs) ||
+      env->GetArrayLength(latLonPairs) != 2 * (count + 1))
+    return 0;
+  std::vector<jdouble> pairs(2 * (count + 1));
+  std::vector<jint> wireModes(count);
+  env->GetDoubleArrayRegion(latLonPairs, 0, static_cast<jsize>(pairs.size()), pairs.data());
+  env->GetIntArrayRegion(modes, 0, count, wireModes.data());
+  if (env->ExceptionCheck())
+    return 0;
+
+  routing::MixedRouteRequest request;
+  request.m_revision = static_cast<uint64_t>(revision);
+  for (size_t i = 0; i < pairs.size(); i += 2)
+  {
+    double const lat = pairs[i], lon = pairs[i + 1];
+    // Reject coordinates outside the map's Mercator world instead of silently clamping.
+    if (!std::isfinite(lat) || !std::isfinite(lon) ||
+        std::abs(lat) > mercator::YToLat(mercator::Bounds::kMaxY) || !mercator::ValidLon(lon))
+      return 0;
+    request.m_points.push_back(mercator::FromLatLon(lat, lon));
+  }
+  for (auto const mode : wireModes)
+  {
+    switch (mode)
+    {
+    case 0: request.m_modes.push_back(routing::RouterType::Vehicle); break;
+    case 1: request.m_modes.push_back(routing::RouterType::Pedestrian); break;
+    case 2: request.m_modes.push_back(routing::RouterType::Bicycle); break;
+    case 3: request.m_modes.push_back(routing::RouterType::Transit); break;
+    case 4: request.m_modes.push_back(routing::RouterType::Ruler); break;
+    default: return 0;
+    }
+  }
+  return static_cast<jlong>(frm()->GetRoutingManager().StartMixedPlanning(std::move(request)));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMixedPlanningStatus(JNIEnv *, jclass, jlong id)
+{
+  if (id <= 0)
+    return 0;
+  auto const snapshot = frm()->GetRoutingManager().GetMixedPlanningSnapshot();
+  if (snapshot.m_id != static_cast<uint64_t>(id))
+    return 0;
+  using State = routing::MixedRouteWorker::State;
+  switch (snapshot.m_state)
+  {
+  case State::Idle: return 0;
+  case State::Running: return 1;
+  case State::Ready: return snapshot.m_result && snapshot.m_result->m_cancelled ? 4 : 2;
+  case State::Failed: return 3;
+  }
+  return 3;
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMixedPlanningMetrics(
+    JNIEnv * env, jclass, jlong id)
+{
+  if (id <= 0)
+    return nullptr;
+  auto const snapshot = frm()->GetRoutingManager().GetMixedPlanningSnapshot();
+  if (snapshot.m_id != static_cast<uint64_t>(id) || !snapshot.m_result || snapshot.m_result->m_cancelled)
+    return nullptr;
+  double const unavailable = std::numeric_limits<double>::quiet_NaN();
+  std::vector<jdouble> values;
+  values.reserve(snapshot.m_result->m_legs.size() * 4);
+  for (auto const & leg : snapshot.m_result->m_legs)
+  {
+    values.push_back(static_cast<int>(leg.m_code));
+    values.push_back(leg.m_distanceM.value_or(unavailable));
+    values.push_back(leg.m_timeSec.value_or(unavailable));
+    values.push_back(leg.m_hasAltitudes ? 1 : 0);
+  }
+  auto const count = static_cast<jsize>(values.size());
+  auto array = env->NewDoubleArray(count);
+  if (array && count > 0)
+    env->SetDoubleArrayRegion(array, 0, count, values.data());
+  return array;
+}
+
+JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMixedPlanningMissingMaps(
+    JNIEnv * env, jclass, jlong id, jint legIndex)
+{
+  if (id <= 0 || legIndex < 0)
+    return nullptr;
+  auto const snapshot = frm()->GetRoutingManager().GetMixedPlanningSnapshot();
+  if (snapshot.m_id != static_cast<uint64_t>(id) || !snapshot.m_result || snapshot.m_result->m_cancelled ||
+      static_cast<size_t>(legIndex) >= snapshot.m_result->m_legs.size())
+    return nullptr;
+  auto const & missing = snapshot.m_result->m_legs[legIndex].m_missingRegions;
+  return jni::ToJavaStringArray(env, std::vector<std::string>(missing.begin(), missing.end()));
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMixedPlanningGeometry(
+    JNIEnv * env, jclass, jlong id, jint legIndex)
+{
+  if (id <= 0 || legIndex < 0)
+    return nullptr;
+  auto const snapshot = frm()->GetRoutingManager().GetMixedPlanningSnapshot();
+  if (snapshot.m_id != static_cast<uint64_t>(id) || !snapshot.m_result || snapshot.m_result->m_cancelled ||
+      static_cast<size_t>(legIndex) >= snapshot.m_result->m_legs.size())
+    return nullptr;
+  auto const & leg = snapshot.m_result->m_legs[legIndex];
+  if (!leg.m_route)
+    return nullptr;
+  auto const & points = leg.m_route->GetPoly().GetPoints();
+  // This is a bounded diagnostic transfer. Full geometry remains in native ownership.
+  if (points.size() < 2 || points.size() > 200000)
+    return nullptr;
+  std::vector<jdouble> pairs;
+  pairs.reserve(points.size() * 2);
+  for (auto const & p : points)
+  {
+    pairs.push_back(p.x);
+    pairs.push_back(p.y);
+  }
+  auto const count = static_cast<jsize>(pairs.size());
+  auto array = env->NewDoubleArray(count);
+  if (array)
+    env->SetDoubleArrayRegion(array, 0, count, pairs.data());
+  return array;
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeCancelMixedPlanning(JNIEnv *, jclass, jlong id)
+{
+  if (id > 0)
+    frm()->GetRoutingManager().CancelMixedPlanning(static_cast<uint64_t>(id));
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeRemoveRoute(JNIEnv * env, jclass)

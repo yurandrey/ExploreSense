@@ -1157,6 +1157,7 @@ void RoutingManager::AddRoutePoint(RouteMarkData && markData, bool reorderInterm
 
 void RoutingManager::ContinueRouteToPoint(RouteMarkData && markData)
 {
+  CancelMixedPlanning();
   ASSERT(m_bmManager != nullptr, ());
   ASSERT(markData.m_pointType == RouteMarkType::Finish, ("New route point should have type RouteMarkType::Finish"));
   RoutePointsLayout routePoints(*m_bmManager);
@@ -1261,6 +1262,7 @@ void RoutingManager::RemovePassedPoints()
 
 void RoutingManager::ReorderIntermediatePoints()
 {
+  CancelMixedPlanning();
   vector<RouteMarkPoint *> prevPoints;
   vector<m2::PointD> prevPositions;
   prevPoints.reserve(RoutePointsLayout::kMaxIntermediatePointsCount);
