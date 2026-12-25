@@ -898,6 +898,26 @@ FeatureID Framework::BuildFeatureId(JNIEnv * env, jobject featureId)
  *             \/
  */
 
+// The wire phase/mode/action numbers are explicit, independent of future enum changes.
+static std::optional<routing::MixedJourney::Token> CheckedJourneyToken(jlong id, jlong attempt, jint step)
+{
+  if (id <= 0 || attempt < 0 || step < 0 || step >= 127)
+    return std::nullopt;
+  routing::MixedJourney::Token token{static_cast<uint64_t>(id), static_cast<uint64_t>(attempt),
+                                     static_cast<size_t>(step)};
+  auto const * journey = frm()->GetRoutingManager().GetMixedJourney();
+  if (!journey || !(journey->GetStep().m_token == token))
+    return std::nullopt;
+  return token;
+}
+
+static bool ValidJourneyFix(double lat, double lon, double accuracy)
+{
+  return std::isfinite(lat) && std::isfinite(lon) && std::isfinite(accuracy) &&
+      std::abs(lat) <= mercator::YToLat(mercator::Bounds::kMaxY) && mercator::ValidLon(lon) &&
+      accuracy >= 0.0 && accuracy <= 100.0;
+}
+
 extern "C"
 {
 void CallRoutingListener(shared_ptr<jobject> listener, int errorCode, storage::CountriesSet const & absentMaps)
@@ -1535,26 +1555,6 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeShowMixedPla
     JNIEnv *, jclass, jlong id)
 {
   return id > 0 && frm()->GetRoutingManager().ShowMixedPlanningPreview(static_cast<uint64_t>(id));
-}
-
-// The wire phase/mode/action numbers are explicit, independent of future enum changes.
-static std::optional<routing::MixedJourney::Token> CheckedJourneyToken(jlong id, jlong attempt, jint step)
-{
-  if (id <= 0 || attempt < 0 || step < 0 || step >= 127)
-    return std::nullopt;
-  routing::MixedJourney::Token token{static_cast<uint64_t>(id), static_cast<uint64_t>(attempt),
-                                     static_cast<size_t>(step)};
-  auto const * journey = frm()->GetRoutingManager().GetMixedJourney();
-  if (!journey || !(journey->GetStep().m_token == token))
-    return std::nullopt;
-  return token;
-}
-
-static bool ValidJourneyFix(double lat, double lon, double accuracy)
-{
-  return std::isfinite(lat) && std::isfinite(lon) && std::isfinite(accuracy) &&
-      std::abs(lat) <= mercator::YToLat(mercator::Bounds::kMaxY) && mercator::ValidLon(lon) &&
-      accuracy >= 0.0 && accuracy <= 100.0;
 }
 
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeBeginMixedJourney(JNIEnv *, jclass, jlong id)

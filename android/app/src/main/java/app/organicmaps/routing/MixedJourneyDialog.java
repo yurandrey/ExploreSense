@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
@@ -13,7 +14,7 @@ import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
 import app.organicmaps.sdk.routing.MixedJourneyState;
 import app.organicmaps.sdk.routing.RoutingController;
-import app.organicmaps.sdk.location.LocationUtils;
+import app.organicmaps.sdk.util.LocationUtils;
 import app.organicmaps.util.PaletteAlertDialogBuilder;
 
 /** Foreground step controls. No new location listener/service; use the existing fresh fix. */
@@ -22,7 +23,7 @@ public final class MixedJourneyDialog
   private final Activity activity;
   private final RoutingController controller = RoutingController.get();
   private final Handler handler = new Handler(Looper.getMainLooper());
-  private AlertDialog dialog;
+  private AlertDialog dialog, cancelDialog;
   private TextView summary, guidance;
   private MixedJourneyState state;
 
@@ -47,13 +48,19 @@ public final class MixedJourneyDialog
     guidance = new TextView(activity);
     guidance.setPadding(0,pad,0,0);
     body.addView(guidance);
+    ScrollView scroll = new ScrollView(activity);
+    scroll.addView(body);
     dialog = new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_mixed_journey_title)
-        .setView(body).setPositiveButton(R.string.es_mixed_next_step,null)
+        .setView(scroll).setPositiveButton(R.string.es_mixed_next_step,null)
         .setNegativeButton(R.string.es_mixed_to_map,null)
-        .setNeutralButton(R.string.es_mixed_cancel_journey,(d,w) -> confirmCancel()).create();
-    dialog.setOnDismissListener(d -> handler.removeCallbacks(tick));
+        .setNeutralButton(R.string.es_mixed_cancel_journey,null).create();
+    dialog.setOnDismissListener(d -> {
+      handler.removeCallbacks(tick);
+      if (cancelDialog != null) cancelDialog.dismiss();
+    });
     dialog.show();
     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> action());
+    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> confirmCancel());
     refresh();
     handler.postDelayed(tick,1000);
     return dialog;
@@ -195,12 +202,19 @@ public final class MixedJourneyDialog
   {
     MixedJourneyState expected = controller.getMixedJourney();
     if (expected == null) return;
-    new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_mixed_cancel_journey)
+    if (cancelDialog != null) cancelDialog.dismiss();
+    cancelDialog = new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_mixed_cancel_journey)
         .setMessage(R.string.es_mixed_cancel_journey_confirm)
         .setNegativeButton(android.R.string.cancel,null)
         .setPositiveButton(android.R.string.ok,(d,w) -> {
           MixedJourneyState actual = controller.getMixedJourney();
-          if (actual != null && actual.id == expected.id) controller.cancel();
-        }).show();
+          if (actual != null && actual.id == expected.id)
+          {
+            controller.cancel();
+            dialog.dismiss();
+          }
+        }).create();
+    cancelDialog.setOnDismissListener(d -> { if (cancelDialog == d) cancelDialog = null; });
+    cancelDialog.show();
   }
 }

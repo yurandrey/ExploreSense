@@ -35,7 +35,8 @@ public final class MixedJourneyState
     if ((connection && (!manual || raw[5] != 1)) || (manual && !connection && raw[5] != 4) ||
         (!manual && raw[5] == 4) ||
         ((raw[6] == 2 || raw[6] == 3) && (manual || raw[8] == 0)) ||
-        (raw[6] == 4 && !manual))
+        (raw[6] == 4 && !manual) ||
+        ((raw[6] != 2 && raw[6] != 3) && raw[8] != 0))
       return null;
     return new MixedJourneyState(raw);
   }

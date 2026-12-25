@@ -889,7 +889,10 @@ void RoutingManager::PollMixedJourney()
       arrived = m_mixedJourney->ArriveRoad(step.m_token, step.m_leg.m_mode, route.GetRouteId(), route.GetPoly().Back());
   });
   // Release the completed active road route outside the RouteCall callback.
-  if (arrived) ResetMixedLeg();
+  if (arrived)
+    ResetMixedLeg();
+  else
+    FailMixedRoadRebuild(); // Never remain in Following after an inconsistent completion.
 }
 
 bool RoutingManager::ConfirmMixedDirectStep(MixedJourney::Token token, m2::PointD const & position, double accuracyM)
@@ -1505,7 +1508,7 @@ void RoutingManager::CloseRouting(bool removeRoutePoints)
   m_routingSession.Reset();
   RemoveRoute(true /* deactivateFollowing */);
 
-  if (removeRoutePoints)
+  if (removeRoutePoints || wasMixed)
   {
     m_bmManager->GetEditSession().ClearGroup(UserMark::Type::ROUTING);
     CancelRecommendation(Recommendation::RebuildAfterPointsLoading);
@@ -2322,9 +2325,7 @@ void RoutingManager::OnExtrapolatedLocationUpdate(location::GpsInfo const & info
 
 void RoutingManager::DeleteSavedRoutePoints()
 {
-  if (!HasSavedRoutePoints())
-    return;
-
+  // Queue deletion even if a previously queued save has not created the file yet.
   GetPlatform().RunTask(Platform::Thread::File, []()
   {
     auto const fileName = GetPlatform().SettingsPathForFile(kRoutePointsFile);
