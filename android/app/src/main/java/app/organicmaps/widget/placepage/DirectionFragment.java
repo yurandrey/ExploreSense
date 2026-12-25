@@ -2,6 +2,9 @@ package app.organicmaps.widget.placepage;
 
 import android.location.Location;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,15 +17,19 @@ import app.organicmaps.R;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.bookmarks.data.DistanceAndAzimut;
 import app.organicmaps.sdk.bookmarks.data.MapObject;
-import app.organicmaps.sdk.location.LocationListener;
-import app.organicmaps.sdk.location.SensorListener;
-import app.organicmaps.sdk.util.StringUtils;
 import app.organicmaps.util.UiUtils;
 import app.organicmaps.util.Utils;
 import app.organicmaps.widget.ArrowView;
+import app.organicmaps.measurements.PhoneMeasurements;
+import app.organicmaps.sdk.measurements.Measurement;
+import app.organicmaps.sdk.measurements.Measurement.Quantity;
+import app.organicmaps.sdk.measurements.TargetDirection;
+import app.organicmaps.sdk.location.LocationHelper;
+import java.util.EnumSet;
+import java.util.Locale;
 import com.google.android.material.textview.MaterialTextView;
 
-public class DirectionFragment extends DialogFragment implements LocationListener, SensorListener
+public class DirectionFragment extends DialogFragment
 {
   private static final String EXTRA_MAP_OBJECT = "MapObject";
 
@@ -33,6 +40,11 @@ public class DirectionFragment extends DialogFragment implements LocationListene
   private MaterialTextView mTvAzimuth;
 
   private MapObject mMapObject;
+  private final Handler handler = new Handler(Looper.getMainLooper());
+  private final Runnable refreshDirection = this::refreshDirection;
+  private PhoneMeasurements measurements;
+  private PhoneMeasurements.Subscription subscription;
+  private LocationHelper location;
 
   @Override
   public void onCreate(@Nullable Bundle savedInstanceState)
@@ -71,6 +83,9 @@ public class DirectionFragment extends DialogFragment implements LocationListene
     mTvSubtitle = root.findViewById(R.id.tv__subtitle);
     mTvDistance = root.findViewById(R.id.tv__straight_distance);
     mTvAzimuth = root.findViewById(R.id.tv__azimuth);
+    mAvDirection.setVisibility(View.INVISIBLE);
+    mTvDistance.setText("—");
+    mTvAzimuth.setText(R.string.es_target_wait_position);
 
     UiUtils.waitLayout(mTvTitle, () -> {
       final int height = mTvTitle.getHeight();
@@ -98,18 +113,24 @@ public class DirectionFragment extends DialogFragment implements LocationListene
   public void onResume()
   {
     super.onResume();
-    MwmApplication.from(requireContext()).getLocationHelper().addListener(this);
-    MwmApplication.from(requireContext()).getSensorHelper().addListener(this);
+    MwmApplication app = MwmApplication.from(requireContext());
+    location = app.getLocationHelper();
+    measurements = app.getPhoneMeasurements();
+    subscription = measurements.subscribe(EnumSet.of(Quantity.TRUE_HEADING_DEG, Quantity.MAGNETIC_HEADING_DEG));
     ((MwmActivity) requireActivity()).hideOrShowUIWithoutClosingPlacePage(true);
     refreshViews();
+    refreshDirection();
   }
 
   @Override
   public void onPause()
   {
+    handler.removeCallbacks(refreshDirection);
+    if (subscription != null) subscription.close();
+    subscription = null;
+    measurements = null;
+    location = null;
     super.onPause();
-    MwmApplication.from(requireContext()).getLocationHelper().removeListener(this);
-    MwmApplication.from(requireContext()).getSensorHelper().removeListener(this);
   }
 
   @Override
@@ -119,33 +140,50 @@ public class DirectionFragment extends DialogFragment implements LocationListene
     ((MwmActivity) requireActivity()).hideOrShowUIWithoutClosingPlacePage(false);
   }
 
-  @Override
-  public void onLocationUpdated(@NonNull Location location)
+  private void refreshDirection()
   {
-    if (mMapObject != null)
+    handler.removeCallbacks(refreshDirection);
+    if (!isResumed() || measurements == null || mMapObject == null || mAvDirection == null) return;
+    long now = SystemClock.elapsedRealtimeNanos();
+    Location fix = location.isActive() ? location.getSavedLocation() : null;
+    long age = fix == null ? Long.MAX_VALUE : now - fix.getElapsedRealtimeNanos();
+    mAvDirection.setVisibility(View.INVISIBLE);
+    mTvDistance.setText("—");
+    mTvAzimuth.setText(R.string.es_target_wait_position);
+    if (fix != null && fix.getElapsedRealtimeNanos() > 0 && age >= 0 && age <= 30_000_000_000L)
     {
-      final DistanceAndAzimut distanceAndAzimuth = Framework.nativeGetDistanceAndAzimuthFromLatLon(
-          mMapObject.getLat(), mMapObject.getLon(), location.getLatitude(), location.getLongitude(), 0.0);
-      mTvDistance.setText(distanceAndAzimuth.getDistance().toString(requireContext()));
+      try
+      {
+        TargetDirection target = TargetDirection.between(fix.getLatitude(), fix.getLongitude(),
+            mMapObject.getLat(), mMapObject.getLon());
+        DistanceAndAzimut distance = Framework.nativeGetDistanceAndAzimuthFromLatLon(
+            mMapObject.getLat(), mMapObject.getLon(), fix.getLatitude(), fix.getLongitude(), 0.0);
+        mTvDistance.setText(distance.getDistance().toString(requireContext()));
+        if (!target.isDirectionUsable(fix.hasAccuracy() ? fix.getAccuracy() : Double.NaN))
+          mTvAzimuth.setText(R.string.es_target_direction_uncertain);
+        else
+        {
+          String bearing = String.format(Locale.getDefault(), "%03d°", Math.round(target.bearingDeg) % 360);
+          String details = getString(R.string.es_target_true_bearing, bearing);
+          Measurement heading = measurements.latest(Quantity.TRUE_HEADING_DEG);
+          if (heading == null || !heading.isFresh(now))
+            details += "\n" + getString(R.string.es_target_wait_compass);
+          else
+          {
+            double relative = target.relativeHeading(heading.value);
+            mAvDirection.setAzimuth(Math.toRadians(relative));
+            mAvDirection.setVisibility(View.VISIBLE);
+            details += "\n" + getString(R.string.es_target_phone_heading,
+                String.format(Locale.getDefault(), "%03d°", Math.round(heading.value) % 360));
+          }
+          mTvAzimuth.setText(details);
+        }
+      }
+      catch (IllegalArgumentException ignored)
+      {
+        mTvAzimuth.setText(R.string.es_target_wait_position);
+      }
     }
-  }
-
-  @Override
-  public void onCompassUpdated(double north)
-  {
-    final Location last = MwmApplication.from(requireContext()).getLocationHelper().getSavedLocation();
-    if (last == null || mMapObject == null)
-      return;
-
-    final DistanceAndAzimut da = Framework.nativeGetDistanceAndAzimuthFromLatLon(
-        mMapObject.getLat(), mMapObject.getLon(), last.getLatitude(), last.getLongitude(), north);
-
-    if (da.getAzimuth() >= 0)
-    {
-      mAvDirection.setAzimuth(da.getAzimuth());
-      final DistanceAndAzimut daAbs = Framework.nativeGetDistanceAndAzimuthFromLatLon(
-          mMapObject.getLat(), mMapObject.getLon(), last.getLatitude(), last.getLongitude(), 0.0);
-      mTvAzimuth.setText(StringUtils.formatUsingUsLocale("%.0f°", Math.toDegrees(daAbs.getAzimuth())));
-    }
+    handler.postDelayed(refreshDirection, 200);
   }
 }

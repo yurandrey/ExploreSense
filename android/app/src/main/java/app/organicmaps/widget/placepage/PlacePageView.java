@@ -312,6 +312,7 @@ public class PlacePageView extends Fragment
     mTvOsmDescription.setOnLongClickListener(this);
 
     mPreview.findViewById(R.id.es_place_qr_button).setOnClickListener(v -> showSelectedPointQr());
+    mPreview.findViewById(R.id.es_place_compass).setOnClickListener(v -> showBigDirection());
     MaterialButton shareButton = mPreview.findViewById(R.id.share_button);
     shareButton.setOnClickListener(this::shareClickListener);
 
@@ -432,6 +433,7 @@ public class PlacePageView extends Fragment
     refreshPreview();
     refreshDetails();
     UiUtils.showIf(!mMapObject.isTrack(), mPreview.findViewById(R.id.es_place_qr_button));
+    UiUtils.showIf(!mMapObject.isTrack() && !mMapObject.isMyPosition(), mPreview.findViewById(R.id.es_place_compass));
     final Location loc = MwmApplication.from(requireContext()).getLocationHelper().getSavedLocation();
     if (mMapObject.isMyPosition())
       refreshMyPosition(loc);
@@ -1100,11 +1102,14 @@ public class PlacePageView extends Fragment
 
   private void showBigDirection()
   {
+    if (mMapObject == null || mMapObject.isTrack() || mMapObject.isMyPosition()) return;
     final FragmentManager fragmentManager = requireActivity().getSupportFragmentManager();
+    if (fragmentManager.isStateSaved() || fragmentManager.findFragmentByTag("ExploreSenseTargetCompass") != null)
+      return;
     final DirectionFragment fragment = (DirectionFragment) fragmentManager.getFragmentFactory().instantiate(
         requireContext().getClassLoader(), DirectionFragment.class.getName());
     fragment.setMapObject(mMapObject);
-    fragment.show(fragmentManager, null);
+    fragment.show(fragmentManager, "ExploreSenseTargetCompass");
   }
 
   @Override

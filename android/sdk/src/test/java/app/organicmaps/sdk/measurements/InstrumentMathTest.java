@@ -41,6 +41,33 @@ public class InstrumentMathTest
     assertFalse(InstrumentMath.validReferencePressure(Double.NaN));
   }
 
+  @Test public void targetDirectionAndAntimeridian()
+  {
+    TargetDirection east = TargetDirection.between(0, 0, 0, 1);
+    assertEquals(90, east.bearingDeg, 0.00001);
+    assertEquals(111195, east.distanceM, 1.0);
+    assertEquals(20, east.relativeHeading(70), 0.00001);
+    assertEquals(350, east.relativeHeading(100), 0.00001);
+    assertEquals(0, TargetDirection.between(0, 0, 1, 0).bearingDeg, 0.00001);
+    assertEquals(90, TargetDirection.between(0, 179, 0, -179).bearingDeg, 0.00001);
+    assertTrue(east.isDirectionUsable(10));
+    assertFalse(east.isDirectionUsable(200000));
+    assertFalse(east.isDirectionUsable(Double.NaN));
+  }
+
+  @Test public void undefinedTargetDirection()
+  {
+    assertTrue(Double.isNaN(TargetDirection.between(60, 25, 60, 25).bearingDeg));
+    assertTrue(Double.isNaN(TargetDirection.between(0, 0, 0, 180).bearingDeg));
+    assertFalse(TargetDirection.between(0, 0, 0, 0).isDirectionUsable(0));
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void invalidTargetCoordinates()
+  {
+    TargetDirection.between(91, 0, 0, 0);
+  }
+
   @Test public void freshnessUsesMonotonicTime()
   {
     Measurement reading = new Measurement("phone", Measurement.Quantity.PRESSURE_PA,

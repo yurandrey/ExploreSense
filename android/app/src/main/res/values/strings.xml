@@ -1331,4 +1331,10 @@
     <string name="es_calibration_need_pressure">Wait for a fresh barometer reading.</string>
     <string name="es_calibration_inconsistent">Altitude and measured pressure imply an implausible reference pressure.</string>
     <string name="es_calibration_save_error">Could not save calibration.</string>
+    <string name="es_target_compass">Target compass</string>
+    <string name="es_target_wait_position">Waiting for a recent location fix</string>
+    <string name="es_target_direction_uncertain">Direction undefined or within location uncertainty</string>
+    <string name="es_target_true_bearing">True bearing to target: %1$s</string>
+    <string name="es_target_wait_compass">Waiting for reliable true heading</string>
+    <string name="es_target_phone_heading">Phone heading: %1$s</string>
 </resources>

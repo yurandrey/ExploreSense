@@ -252,6 +252,19 @@
           android:focusable="true"
           tools:text="2000 km" />
       </LinearLayout>
+      <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/es_place_compass"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:paddingHorizontal="8dp"
+        android:gravity="center"
+        android:text="@string/es_target_compass"
+        android:textAppearance="@style/MwmTextAppearance.PlacePage.Accent"
+        android:background="?selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone" />
     </LinearLayout>
   </LinearLayout>
   <LinearLayout

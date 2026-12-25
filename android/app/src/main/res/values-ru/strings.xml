@@ -1244,4 +1244,10 @@
     <string name="es_calibration_need_pressure">Дождитесь свежего показания барометра.</string>
     <string name="es_calibration_inconsistent">Высота и измеренное давление дают недопустимое опорное давление.</string>
     <string name="es_calibration_save_error">Не удалось сохранить калибровку.</string>
+    <string name="es_target_compass">Компас на точку</string>
+    <string name="es_target_wait_position">Ожидание свежих координат</string>
+    <string name="es_target_direction_uncertain">Направление неопределимо или цель в пределах погрешности координат</string>
+    <string name="es_target_true_bearing">Истинный азимут на цель: %1$s</string>
+    <string name="es_target_wait_compass">Ожидание достоверного истинного азимута</string>
+    <string name="es_target_phone_heading">Азимут телефона: %1$s</string>
 </resources>
