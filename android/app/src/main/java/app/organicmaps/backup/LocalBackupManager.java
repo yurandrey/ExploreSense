@@ -75,8 +75,9 @@ public class LocalBackupManager implements BookmarkManager.BookmarksSharingListe
       }
       case BookmarkSharingResult.EMPTY_CATEGORY ->
       {
-        // A notes/settings-only backup is valid even when there are no bookmarks.
-        if (!saveBackup(null)) errorCode = ErrorCode.FILE_ERROR;
+        // A genuinely empty category set is handled before requesting native export.
+        // Do not report a full backup if an expected nonempty native export unexpectedly fails.
+        errorCode = ErrorCode.EMPTY_CATEGORY;
       }
       case BookmarkSharingResult.ARCHIVE_ERROR ->
       {

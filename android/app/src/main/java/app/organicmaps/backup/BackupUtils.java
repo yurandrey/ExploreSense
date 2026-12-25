@@ -119,45 +119,48 @@ public class BackupUtils
     catch (IOException | RuntimeException ignored) { return false; }
   }
 
-  private static boolean ownsFolder(Context context, DocumentFile folder)
+  private static final class OwnedBackup
+  {
+    final DocumentFile archive, marker;
+    OwnedBackup(DocumentFile archive,DocumentFile marker) { this.archive = archive; this.marker = marker; }
+  }
+
+  private static OwnedBackup ownedBackup(Context context, DocumentFile folder)
   {
     String name = folder.getName();
     if (!folder.isDirectory() || name == null ||
         !name.matches("exploresense_backup_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[0-9a-f]{8}"))
-      return false;
+      return null;
     DocumentFile[] children = folder.listFiles();
-    if (children.length != 2) return false;
+    if (children.length != 2) return null;
     DocumentFile marker = null;
     DocumentFile archive = null;
     for (DocumentFile child : children)
     {
-      if (!child.isFile()) return false;
+      if (!child.isFile()) return null;
       String childName = child.getName();
       if (OWNER_FILE.equals(childName)) marker = child;
       else if ("bookmarks.kmz".equals(childName) || "backup.zip".equals(childName)) archive = child;
-      else return false;
+      else return null;
     }
-    if (marker == null || archive == null || archive.length() <= 0) return false;
+    if (marker == null || archive == null || archive.length() <= 0) return null;
     try (InputStream in = context.getContentResolver().openInputStream(marker.getUri()))
     {
-      if (in == null) return false;
+      if (in == null) return null;
       byte[] expectedOwner = "backup.zip".equals(archive.getName()) ? OWNER_CONTENT_V2 : OWNER_CONTENT;
       for (byte expected : expectedOwner)
-        if (in.read() != (expected & 0xFF)) return false;
-      return in.read() == -1;
+        if (in.read() != (expected & 0xFF)) return null;
+      return in.read() == -1 ? new OwnedBackup(archive,marker) : null;
     }
-    catch (IOException | RuntimeException ignored) { return false; }
+    catch (IOException | RuntimeException ignored) { return null; }
   }
 
   /** No recursive deletion: only the two exact owned files can be removed. */
   public static boolean deleteOwnedBackup(Context context, DocumentFile folder)
   {
-    if (!ownsFolder(context, folder)) return false;
-    DocumentFile archive = folder.findFile("backup.zip");
-    if (archive == null) archive = folder.findFile("bookmarks.kmz");
-    DocumentFile marker = folder.findFile(OWNER_FILE);
-    if (archive == null || marker == null || !archive.delete()) return false;
-    if (!marker.delete()) return false;
+    OwnedBackup owned = ownedBackup(context,folder);
+    if (owned == null || !owned.archive.delete()) return false;
+    if (!owned.marker.delete()) return false;
     // Do not call recursive deletion even if a provider has added other files.
     // Leave the empty folder rather than risk a concurrent external write.
     return true;
@@ -168,7 +171,7 @@ public class BackupUtils
     List<DocumentFile> backupFolders = new ArrayList<>();
     for (DocumentFile file : parentDir.listFiles())
     {
-      if (ownsFolder(context, file))
+      if (ownedBackup(context, file) != null)
         backupFolders.add(file);
     }
     return backupFolders.toArray(new DocumentFile[0]);
