@@ -1622,4 +1622,8 @@
     <string name="es_tilt_axis_y">Y — top</string>
     <string name="es_tilt_axis_z">Z — out of screen</string>
     <string name="es_tilt_three_values">X: %1$+.1f°\nY: %2$+.1f°\nZ: %3$+.1f°\nSurface slope: %4$.1f°</string>
+    <string name="es_route_quick">Plan route</string>
+    <string name="es_route_append">Add next route point at crosshair</string>
+    <string name="es_route_calculate">Calculate route</string>
+    <string name="es_route_append_failed">Point not added. Check for duplicate coordinates, route point limit or active calculation.</string>
 </resources>

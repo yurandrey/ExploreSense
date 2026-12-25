@@ -659,7 +659,11 @@ public class MwmActivity extends BaseMwmFragmentActivity
   }
 
   /** Select the exact visible crosshair pixel, not the routing-adjusted viewport center. */
-  public void showRouteCenterActions()
+  public void showRouteCenterActions() { selectRouteCenter(false); }
+
+  public void appendRouteCenter() { selectRouteCenter(true); }
+
+  private void selectRouteCenter(boolean append)
   {
     if (!canEditRoutePoints())
     {
@@ -681,6 +685,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (center == null || center.length < 2 || !(center[0] >= -90 && center[0] <= 90) ||
         !(center[1] >= -180 && center[1] <= 180)) return;
     RoutingController controller = RoutingController.get();
+    if (append)
+    {
+      if (!controller.appendDraftPoint(center[0],center[1]))
+        Toast.makeText(this,R.string.es_route_append_failed,Toast.LENGTH_SHORT).show();
+      else closePlacePage();
+      return;
+    }
     MapObject point = MapObject.createMapObject(FeatureId.EMPTY, MapObject.POI, "", "", center[0], center[1]);
     ArrayList<CharSequence> choices = new ArrayList<>();
     choices.add(getText(R.string.es_route_center_start));
@@ -1453,6 +1464,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
         new app.organicmaps.weather.WeatherDialog().show(getSupportFragmentManager(), "ExploreSenseWeather");
     }
     case instruments -> startActivity(new Intent(this, app.organicmaps.settings.InstrumentsActivity.class));
+    case routePlanner ->
+    {
+      RoutingController controller = RoutingController.get();
+      if (!controller.isPlanning() && !controller.isNavigating())
+        controller.prepare(null,null);
+    }
+    case routeAppend -> appendRouteCenter();
     case menu ->
     {
       closeFloatingPanels();

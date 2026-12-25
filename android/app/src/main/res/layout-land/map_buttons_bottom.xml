@@ -43,13 +43,21 @@
     app:layout_constraintBottom_toBottomOf="parent"
     app:layout_constraintStart_toEndOf="@+id/btn_weather" />
   <include
+    android:id="@+id/btn_route_planner"
+    layout="@layout/map_buttons_route_planner"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="8dp"
+    app:layout_constraintBottom_toBottomOf="parent"
+    app:layout_constraintStart_toEndOf="@+id/btn_instruments" />
+  <include
     android:id="@+id/btn_bookmarks"
     layout="@layout/map_buttons_bookmarks_square"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:layout_marginStart="8dp"
     app:layout_constraintBottom_toBottomOf="parent"
-    app:layout_constraintStart_toEndOf="@+id/btn_instruments" />
+    app:layout_constraintStart_toEndOf="@+id/btn_route_planner" />
   <include
     android:id="@+id/menu_button"
     layout="@layout/map_buttons_menu"

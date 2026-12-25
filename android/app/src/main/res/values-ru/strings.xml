@@ -1535,4 +1535,8 @@
     <string name="es_tilt_axis_y">Y — вверх</string>
     <string name="es_tilt_axis_z">Z — из экрана</string>
     <string name="es_tilt_three_values">X: %1$+.1f°\nY: %2$+.1f°\nZ: %3$+.1f°\nНаклон поверхности: %4$.1f°</string>
+    <string name="es_route_quick">Построение маршрута</string>
+    <string name="es_route_append">Добавить следующую точку маршрута в перекрестии</string>
+    <string name="es_route_calculate">Рассчитать маршрут</string>
+    <string name="es_route_append_failed">Точка не добавлена. Проверьте совпадение координат, ограничение числа точек или активный расчёт.</string>
 </resources>

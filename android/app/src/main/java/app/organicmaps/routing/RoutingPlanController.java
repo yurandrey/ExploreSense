@@ -96,6 +96,10 @@ public class RoutingPlanController extends ToolbarController
 
     mRouterTypes = getToolbar().findViewById(R.id.route_type);
     mPointActions = mFrame.findViewById(R.id.es_route_point_actions);
+    mPointActions.findViewById(R.id.es_route_calculate).setOnClickListener(v -> {
+      if (!RoutingController.get().calculateDraft())
+        android.widget.Toast.makeText(activity,R.string.es_route_edit_unavailable,android.widget.Toast.LENGTH_SHORT).show();
+    });
     mPointActions.findViewById(R.id.es_route_center_point).setOnClickListener(v -> {
       if (activity instanceof MwmActivity map) map.showRouteCenterActions();
     });
@@ -209,8 +213,10 @@ public class RoutingPlanController extends ToolbarController
     boolean mixed = RoutingController.get().isMixedJourney();
     mRouterTypes.setVisibility(mixed ? View.GONE : View.VISIBLE);
     for (int id : new int[]{R.id.es_route_center_point, R.id.es_route_edit_waypoints,
-                           R.id.es_route_analysis, R.id.es_route_saved_mixed})
+                           R.id.es_route_analysis, R.id.es_route_saved_mixed, R.id.es_route_calculate})
       mPointActions.findViewById(id).setVisibility(mixed ? View.GONE : View.VISIBLE);
+    mPointActions.findViewById(R.id.es_route_calculate).setEnabled(!mixed && !RoutingController.get().isBuilding() &&
+        RoutingController.get().getStartPoint() != null && RoutingController.get().getEndPoint() != null);
     android.widget.TextView button = mPointActions.findViewById(R.id.es_route_mixed);
     if (mixed || mMixedControlsShown)
       button.setText(mixed ? R.string.es_mixed_journey_title : R.string.es_mixed_title);

@@ -204,7 +204,7 @@ public class MapButtonsController extends Fragment
     if (mFrame.findViewById(R.id.btn_instruments) != null && !isInNavigationMode())
     {
       int[] ids = {R.id.left_button, R.id.btn_search, R.id.btn_weather, R.id.btn_instruments,
-                   R.id.btn_bookmarks, R.id.menu_button, R.id.my_position};
+                   R.id.btn_route_planner, R.id.btn_bookmarks, R.id.menu_button, R.id.my_position};
       int count = 0;
       for (int id : ids)
       {
@@ -285,6 +285,19 @@ public class MapButtonsController extends Fragment
       mButtonsMap.put(MapButtons.instruments, instrumentsButton);
     }
 
+    View routePlanner = mFrame.findViewById(R.id.btn_route_planner);
+    if (routePlanner != null)
+    {
+      routePlanner.setOnClickListener(v -> mMapButtonClickListener.onMapButtonClick(MapButtons.routePlanner));
+      mButtonsMap.put(MapButtons.routePlanner, routePlanner);
+    }
+    View routeAppend = mFrame.findViewById(R.id.btn_route_append);
+    if (routeAppend != null)
+    {
+      routeAppend.setOnClickListener(v -> mMapButtonClickListener.onMapButtonClick(MapButtons.routeAppend));
+      mButtonsMap.put(MapButtons.routeAppend, routeAppend);
+    }
+
     // menu button
     View menuButton = mFrame.findViewById(R.id.menu_button);
     if (menuButton != null)
@@ -355,7 +368,12 @@ public class MapButtonsController extends Fragment
     case bookmarks:
     case weather:
     case instruments:
+    case routePlanner:
     case menu: UiUtils.showIf(show, buttonView); break;
+    case routeAppend:
+      UiUtils.showIf(show && RoutingController.get().isPlanning() &&
+          !RoutingController.get().isMixedJourney() && !RoutingController.get().isPreviewingTurn(), buttonView);
+      break;
     case trackRecordingStatus:
       UiUtils.showIf(show, buttonView);
       animateIconBlinking(show, (FloatingActionButton) buttonView);
@@ -620,6 +638,7 @@ public class MapButtonsController extends Fragment
   {
     if (mRoutePreviewButtonsFrame == null)
       return;
+    showButton(state == null || !state.isVisible(), MapButtons.routeAppend);
 
     if (state == null || !state.isVisible())
     {
@@ -682,6 +701,8 @@ public class MapButtonsController extends Fragment
     bookmarks,
     weather,
     instruments,
+    routePlanner,
+    routeAppend,
     menu,
     help,
     trackRecordingStatus,

@@ -288,3 +288,7 @@ RouteElevationDialog replaces zoom buttons and pan slider with anchored two-fing
 ## V0.3 routing UX core revision
 
 Native AppendDraftPoint adds first Start then Finish; each subsequent Finish promotes former Finish to last intermediate, no automatic reordering. Validates duplicate, state and existing point cap; closes prior calculation while retaining points. Java sequential draft waits for explicit Calculate. Mode changes use native BuildRoute(fitViewport=false) to prevent automatic full-route framing. UI buttons pending in next commit; current route-point cap remains pending coordinated review. No build trigger.
+
+## V0.3 routing UX controls
+
+Added dedicated route planning button to regular quick menu (portrait/landscape), right-side sequential crosshair append FAB in all three planning layouts, explicit Calculate route action. Old point-choice/editor controls retained. Mode switch on sequential draft waits for calculate; already calculated ordinary route suppresses automatic full-route framing. Current route-point limit remains pending coordinated review across native/Java/JNI/archive/recovery and map marker indices. No build or device test yet. No APK trigger.

@@ -184,6 +184,12 @@
       android:text="@string/es_route_analysis" />
     </LinearLayout>
     <com.google.android.material.button.MaterialButton
+      android:id="@+id/es_route_calculate"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textAllCaps="false"
+      android:text="@string/es_route_calculate" />
+    <com.google.android.material.button.MaterialButton
       android:id="@+id/es_route_mixed"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
