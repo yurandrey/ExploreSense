@@ -11,7 +11,7 @@ Last updated: 2026-12-25.
 - Current stage V0.3. Compass animation/common target compass source commit `ddd890eb25c936b94574f7fe2e124b0fcf22d925`; localized diagnostics `6a3bab9edac5d926d6de0b308d2c120f281e32cd`; subsequent compatibility/documentation changes on the same branch. Read actual branch head before writing.
 - User confirmed remaining roadmap and requests immediate recording of new decisions and checkpoints to resume development in future chats. Update this document and relevant stage plan/acceptance documents when changing scope or implementing a logical block. Explicitly distinguish source, build and device validation.
 - Do not trigger an Android checkpoint build without explicit user request. Group changes into logical commits, run focused static/unit checks where possible, then ARM64 WebBeta + configured tests and Android Lint when requested. Preserve maps, saved data and settings on upgrade.
-- Next implementation: standalone inclinometer and electronic level; then step counter, stopwatch/timers, astronomical tools; then routing/ruler and geodesy. See EXPLORESENSE_V0.3_PLAN.md.
+- Next implementation: revise target compass presentation (one integrated prominent target arrow, subdued north indication on the shared compass rose); then standalone inclinometer and electronic level, step counter, stopwatch/timers, astronomical tools, routing/ruler and geodesy. Preserve true-north semantics, animation, bearing/distance and missing/uncertain-data safeguards. The target-compass revision is a new pending user requirement, not implemented yet. See EXPLORESENSE_V0.3_PLAN.md.
 
 ## Binding product decisions
 
@@ -37,3 +37,8 @@ Offline-first Android outdoor navigator; no telemetry, analytics, accounts, remo
 - V0.3 compass: check north crossings in both directions, retarget while animating, true/magnetic mode change, stale and missing measurements, target direction uncertainty, pause/resume, portrait/landscape fit and theme contrast.
 - Diagnostics: check each localized description, unknown vendor fallback, unchanged data/graphs, no added subscriptions.
 - Relevant stage plans and acceptance documents in docs/. Earlier acceptance docs contain superseded intermediate decisions; latest decisions in this file and stage docs take precedence.
+
+## Resume and integration reliability
+
+- 2026-12-25: GitHub connector read and repository permissions verified (pull/push/admin). Direct terminal clone failed on DNS resolution; this does not establish a connector outage. Use the connected GitHub integration for repository reads and writes; verify branch HEAD and each resulting commit. Never infer write failure from an unrelated network path.
+- At the start of a new development chat, read this file, the active stage plan, and actual `v0.0-baseline` HEAD. Treat the repository as authoritative for code and acceptance; conversational memory is supplementary. Record new requirements even if implementation is blocked, clearly marking them pending. Do not claim changes/builds/tests without observed results.
