@@ -4,6 +4,11 @@ Last updated: 2026-12-25.
 
 ## Current checkpoint — V0.3 integration, 2026-12-25
 
+## V0.3 consolidated CI run — started
+
+GitHub Actions Android Check run [51843570629](https://github.com/yurandrey/ExploreSense/actions/runs/51843570629), exact tested commit `1e5dab95a9219d175d072964731e0e915fd9f26b`, source parent `0d0fa4ef891f244bd6d93916cce2aff5f52ed423`. Observed in_progress: Android Lint job 160279729499, Native routing regression (Linux) job 160279729727, Build Android apps (WebBeta, arm64) job 160279729912. No terminal results or APK verified yet. Next action: inspect run/jobs/logs, fix actual failures and retry only as needed for this authorized checkpoint; do not begin V0.4 or mark V0.3 accepted until build and device validation. The documentation-only recording commit does not trigger a new build.
+
+
 - Source checkpoint through `5ae423fc013d2c7041dd2c2af959e486d956d3bf`; read actual branch HEAD before writing.
 - Four supported Android routing modes: vehicle, pedestrian, bicycle, ruler. Transit routing disabled (legacy stored modes preserved, explicit replacement required); stops/map layer retained. Gaps strictly >10 m add straight walking connection, estimated 5 km/h, included in total and sequence, no passability guarantee. Native styles retained, car width ×0.75, other modes ×1.5.
 - Full mixed journey source path exists: calculate, preview, save/restore named routes, start, road navigation, direct numeric distance/true azimuth, explicit transition, same-mode reroute, retry from fresh current position to immutable original endpoint and independent cancellation of retry. No new Android service for mixed routing. Recovery checkpoint records remaining waypoints/modes only; saved route planner offers replan from current position or planned start, or discard. Pending connector becomes ruler on recovery. No automatic navigation, no geometry/live location history persisted, no exact active-state recovery. A local write can fail; previous valid checkpoint may remain.
