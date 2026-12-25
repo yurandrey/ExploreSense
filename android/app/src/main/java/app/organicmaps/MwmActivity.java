@@ -625,6 +625,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private final app.organicmaps.sdk.routing.MixedRouteDraft mMixedDraft =
       new app.organicmaps.sdk.routing.MixedRouteDraft();
   private long mMixedPreviewId;
+  private long mMixedLibraryRequest;
   private final Handler mMixedPreviewHandler = new Handler(Looper.getMainLooper());
   private final Runnable mMixedPreviewWatch = new Runnable() {
     @Override public void run()
@@ -708,6 +709,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   public void showMixedRoutePlanner()
   {
+    mMixedLibraryRequest++;
     if (closeMixedMapPreview()) return;
     if (!canEditRoutePoints())
     {
@@ -722,6 +724,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   public void showSavedMixedRoutes()
   {
+    final long request = ++mMixedLibraryRequest;
     closeMixedMapPreview();
     if (!canEditRoutePoints()) return;
     if (mMixedPlanningDialog != null) mMixedPlanningDialog.dismiss();
@@ -732,8 +735,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
       catch (Exception ignored) {}
       final var result = entries;
       runOnUiThread(() -> {
-        if (isFinishing() || isDestroyed() || !getLifecycle().getCurrentState().isAtLeast(
-            androidx.lifecycle.Lifecycle.State.RESUMED) || !canEditRoutePoints()) return;
+        if (request != mMixedLibraryRequest || isFinishing() || isDestroyed() ||
+            !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ||
+            !canEditRoutePoints()) return;
         if (result == null || result.isEmpty())
         {
           Toast.makeText(this, result == null ? R.string.es_mixed_library_error :
@@ -1638,6 +1642,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   protected void onPause()
   {
+    mMixedLibraryRequest++;
     closeMixedMapPreview();
     if (mMixedPlanningDialog != null)
     {

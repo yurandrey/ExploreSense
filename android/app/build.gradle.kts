@@ -448,6 +448,7 @@ dependencies {
     androidTestImplementation(composeBom)
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)
+    testImplementation(libs.robolectric)
 }
 
 play {

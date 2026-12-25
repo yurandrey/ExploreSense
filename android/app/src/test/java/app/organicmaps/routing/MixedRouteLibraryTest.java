@@ -1,0 +1,115 @@
+package app.organicmaps.routing;
+
+import android.app.Application;
+import android.content.Context;
+import android.content.ContextWrapper;
+import app.organicmaps.sdk.routing.MixedRouteDraft;
+import app.organicmaps.sdk.routing.MixedRoutePlan;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONException;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(manifest = Config.NONE, application = Application.class, sdk = 28)
+public class MixedRouteLibraryTest
+{
+  @Rule public TemporaryFolder folder = new TemporaryFolder();
+
+  private Context localContext() throws IOException
+  {
+    File directory = folder.newFolder();
+    return new ContextWrapper(RuntimeEnvironment.getApplication()) {
+      @Override public File getFilesDir() { return directory; }
+    };
+  }
+
+  private MixedRoutePlan plan()
+  {
+    MixedRouteDraft draft = new MixedRouteDraft();
+    draft.reconcile(new double[]{60,24,61,24,62,24}, MixedRoutePlan.Mode.PEDESTRIAN);
+    return draft.assign(1, MixedRoutePlan.Mode.RULER);
+  }
+
+  @Test public void saveReadDeleteAndRoundTrip() throws Exception
+  {
+    Context context = localContext();
+    assertNull(MixedRouteLibrary.snapshot(context));
+    MixedRouteLibrary.save(context, "Маршрут", plan());
+    var entries = MixedRouteLibrary.list(context);
+    assertEquals(1, entries.size());
+    var entry = entries.get(0);
+    assertEquals("Маршрут", entry.name);
+    assertEquals(2, entry.legCount());
+    assertEquals(plan().modes(), entry.draft().plan().modes());
+    assertEquals(61.0, entry.draft().plan().points().get(1).lat, 0);
+    var restored = MixedRouteLibrary.decode(MixedRouteLibrary.snapshot(context)).get(0);
+    assertEquals(entry.id, restored.id);
+    assertEquals(entry.draft().plan().modes(), restored.draft().plan().modes());
+    assertTrue(MixedRouteLibrary.delete(context, entry.id));
+    assertFalse(MixedRouteLibrary.delete(context, entry.id));
+    assertNull(MixedRouteLibrary.snapshot(context));
+  }
+
+  @Test public void mergeDoesNotOverwriteOrDuplicate() throws Exception
+  {
+    Context destination = localContext(), source = localContext();
+    MixedRouteLibrary.save(destination, "Existing", plan());
+    MixedRouteLibrary.save(source, "Imported", plan());
+    byte[] bytes = MixedRouteLibrary.snapshot(source);
+    MixedRouteLibrary.merge(destination, bytes);
+    MixedRouteLibrary.merge(destination, bytes);
+    assertEquals(2, MixedRouteLibrary.list(destination).size());
+    String importedId = MixedRouteLibrary.list(source).get(0).id;
+    String conflict = new String(bytes, StandardCharsets.UTF_8).replace("Imported", "Changed");
+    MixedRouteLibrary.merge(destination, conflict.getBytes(StandardCharsets.UTF_8));
+    MixedRouteLibrary.merge(destination, conflict.getBytes(StandardCharsets.UTF_8));
+    var all = MixedRouteLibrary.list(destination);
+    assertEquals(3, all.size());
+    assertEquals("Imported", all.get(1).name);
+    assertEquals(importedId, all.get(1).id);
+    assertEquals("Changed", all.get(2).name);
+    assertNotEquals(importedId, all.get(2).id);
+  }
+
+  @Test public void invalidImportsNeverChangeLibrary() throws Exception
+  {
+    Context context = localContext();
+    MixedRouteLibrary.save(context, "Original", plan());
+    byte[] original = MixedRouteLibrary.snapshot(context);
+    String doc = new String(original, StandardCharsets.UTF_8);
+    for (String invalid : new String[]{doc+"{}", doc.replace("RULER","FLYING"),
+        doc.replace("PEDESTRIAN",""), doc.replace("Original",""), doc.replace("[61,24]","[60,24]")})
+    {
+      try
+      {
+        MixedRouteLibrary.merge(context, invalid.getBytes(StandardCharsets.UTF_8));
+        fail("Invalid archive accepted");
+      }
+      catch (JSONException | IOException expected) {}
+      assertArrayEquals(original, MixedRouteLibrary.snapshot(context));
+    }
+  }
+
+  @Test public void rejectsUnassignedAndOverlongName() throws Exception
+  {
+    Context context = localContext();
+    MixedRouteDraft draft = new MixedRouteDraft();
+    draft.reconcile(new double[]{60,24,61,24}, MixedRoutePlan.Mode.RULER);
+    var changed = draft.reconcile(new double[]{60,24,60.5,24,61,24}, MixedRoutePlan.Mode.RULER);
+    assertFalse(changed.ready());
+    try { MixedRouteLibrary.save(context, "Incomplete", changed); fail(); }
+    catch (IllegalArgumentException expected) {}
+    try { MixedRouteLibrary.save(context, "a".repeat(81), plan()); fail(); }
+    catch (IllegalArgumentException expected) {}
+    assertNull(MixedRouteLibrary.snapshot(context));
+  }
+}

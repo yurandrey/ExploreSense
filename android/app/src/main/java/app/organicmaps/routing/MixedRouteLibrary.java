@@ -160,7 +160,7 @@ public final class MixedRouteLibrary
     return bytes;
   }
 
-  public static synchronized List<Entry> list(Context context) throws IOException, JSONException
+  private static byte[] readRaw(Context context) throws IOException
   {
     try (InputStream input = file(context).openRead())
     {
@@ -172,14 +172,20 @@ public final class MixedRouteLibrary
         if (n > MAX_BYTES-out.size()) throw new IOException("Itinerary library too large");
         out.write(buffer,0,n);
       }
-      return decode(out.toByteArray());
+      return out.toByteArray();
     }
     catch (FileNotFoundException ex)
     {
       if (file(context).getBaseFile().exists() ||
           new File(file(context).getBaseFile().getPath() + ".bak").exists()) throw ex;
-      return new ArrayList<>();
+      return null;
     }
+  }
+
+  public static synchronized List<Entry> list(Context context) throws IOException, JSONException
+  {
+    byte[] bytes = readRaw(context);
+    return bytes == null ? new ArrayList<>() : decode(bytes);
   }
 
   private static void write(Context context, List<Entry> entries) throws IOException, JSONException
@@ -189,6 +195,9 @@ public final class MixedRouteLibrary
     FileOutputStream out = target.startWrite();
     try { out.write(bytes); target.finishWrite(out); }
     catch (IOException | RuntimeException ex) { target.failWrite(out); throw ex; }
+    // AtomicFile.finishWrite may log some filesystem errors rather than throwing.
+    if (!java.util.Arrays.equals(bytes, readRaw(context)))
+      throw new IOException("Itinerary write could not be verified");
   }
 
   public static synchronized void save(Context context, String name, MixedRoutePlan plan)
@@ -234,6 +243,7 @@ public final class MixedRouteLibrary
   public static synchronized void merge(Context context, byte[] bytes) throws IOException, JSONException
   {
     List<Entry> incoming = decode(bytes), entries = list(context);
+    int originalSize = entries.size();
     for (Entry item : incoming)
     {
       boolean duplicate = false, collision = false;
@@ -245,6 +255,7 @@ public final class MixedRouteLibrary
       if (!duplicate)
         entries.add(collision ? new Entry(UUID.randomUUID().toString(), item.name, item.coordinates, item.modes) : item);
     }
-    write(context, entries);
+    if (entries.size() != originalSize)
+      write(context, entries);
   }
 }
