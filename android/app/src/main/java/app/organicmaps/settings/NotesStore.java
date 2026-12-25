@@ -297,6 +297,24 @@ public final class NotesStore
     }
   }
 
+  LinkedHashMap<String,String> attachmentPreviews() throws IOException
+  {
+    synchronized (LOCK)
+    {
+      ArrayList<Note> notes = new ArrayList<>(load().notes.values());
+      notes.sort(Comparator.comparingLong((Note n)->n.modified).reversed().thenComparing(n->n.id));
+      LinkedHashMap<String,String> result = new LinkedHashMap<>();
+      for (Note note : notes)
+      {
+        if (note.text.trim().isEmpty()) continue;
+        String preview = note.text.trim();
+        if (preview.length() > 120) preview = preview.substring(0,120);
+        result.put(note.id,note.folder.isEmpty() ? preview : note.folder + " / " + preview);
+      }
+      return result;
+    }
+  }
+
   List<String> folders() throws IOException
   {
     synchronized (LOCK) { ArrayList<String> out = new ArrayList<>(load().folders); out.sort(String.CASE_INSENSITIVE_ORDER); return out; }

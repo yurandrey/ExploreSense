@@ -18,6 +18,14 @@
     android:textAppearance="?android:attr/textAppearance"
     tools:text="Long, long text Long, long text Long, long text Long, long text Long, long text Long, long text "/>
 
+  <com.google.android.material.button.MaterialButton
+    android:id="@+id/es_attach_note"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/margin_base"
+    android:layout_marginEnd="@dimen/margin_base"
+    android:text="@string/es_note_attach" />
+
   <include
     layout="@layout/item_divider"/>
 </LinearLayout>

@@ -876,13 +876,68 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private void showSavedMixedActions(app.organicmaps.routing.MixedRouteLibrary.Entry entry)
   {
     if (!canEditRoutePoints()) return;
+    android.widget.LinearLayout body = new android.widget.LinearLayout(this);
+    body.setOrientation(android.widget.LinearLayout.VERTICAL);
+    int pad = Math.round(16*getResources().getDisplayMetrics().density);
+    body.setPadding(pad,pad,pad,pad);
+    android.widget.TextView details = new android.widget.TextView(this);
+    details.setText(R.string.es_mixed_load_confirm);
+    body.addView(details);
+    if (!entry.note.isEmpty())
+    {
+      android.widget.TextView note = new android.widget.TextView(this);
+      note.setText(entry.note);
+      note.setTextIsSelectable(true);
+      body.addView(note);
+    }
+    android.widget.Button attach = new android.widget.Button(this);
+    attach.setText(entry.note.isEmpty() ? R.string.es_note_attach : R.string.es_note_replace);
+    body.addView(attach);
+    attach.setOnClickListener(v -> app.organicmaps.settings.NotePicker.show(this,text -> {
+      if (canEditRoutePoints()) updateSavedRouteNote(entry,text);
+    }));
+    if (!entry.note.isEmpty())
+    {
+      android.widget.Button remove = new android.widget.Button(this);
+      remove.setText(R.string.es_note_detach);
+      body.addView(remove);
+      remove.setOnClickListener(v -> new PaletteAlertDialogBuilder(this)
+          .setMessage(R.string.es_note_detach_confirm).setNegativeButton(android.R.string.cancel,null)
+          .setPositiveButton(android.R.string.ok,(d,w) -> updateSavedRouteNote(entry,"")).show());
+    }
+    android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+    scroll.addView(body);
     mMixedPlanningDialog = new PaletteAlertDialogBuilder(this).setTitle(entry.name)
-        .setMessage(R.string.es_mixed_load_confirm)
+        .setView(scroll)
         .setPositiveButton(R.string.es_mixed_load,(d,w) -> {
           if (canEditRoutePoints()) loadMixedDraftIntoPlanner(entry.draft());
         })
         .setNeutralButton(R.string.es_mixed_delete,(d,w) -> confirmDeleteMixed(entry))
         .setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private void updateSavedRouteNote(app.organicmaps.routing.MixedRouteLibrary.Entry entry,String note)
+  {
+    if (!canEditRoutePoints()) return;
+    final long request = ++mMixedLibraryRequest;
+    Context context = getApplicationContext();
+    app.organicmaps.sdk.util.concurrency.ThreadPool.getStorage().execute(() -> {
+      app.organicmaps.routing.MixedRouteLibrary.Entry updated = null;
+      try { updated = app.organicmaps.routing.MixedRouteLibrary.setNote(context,entry,note); }
+      catch (Exception ignored) {}
+      final var result = updated;
+      runOnUiThread(() -> {
+        if (request != mMixedLibraryRequest || isFinishing() || isDestroyed() || !canEditRoutePoints() ||
+            !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return;
+        if (result == null)
+        {
+          Toast.makeText(this,R.string.es_mixed_library_error,Toast.LENGTH_LONG).show();
+          return;
+        }
+        if (mMixedPlanningDialog != null) mMixedPlanningDialog.dismiss();
+        showSavedMixedActions(result);
+      });
+    });
   }
 
   private void loadMixedDraftIntoPlanner(MixedRouteDraft draft)

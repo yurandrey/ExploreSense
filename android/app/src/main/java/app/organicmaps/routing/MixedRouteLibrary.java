@@ -33,14 +33,15 @@ public final class MixedRouteLibrary
 
   public static final class Entry
   {
-    public final String id, name;
+    public final String id, name, note;
     private final double[] coordinates;
     private final String[] modes;
 
-    private Entry(String id, String name, double[] coordinates, String[] modes)
+    private Entry(String id, String name, double[] coordinates, String[] modes, String note)
     {
       this.id = id;
       this.name = name;
+      this.note = note;
       this.coordinates = coordinates.clone();
       this.modes = modes.clone();
     }
@@ -57,7 +58,7 @@ public final class MixedRouteLibrary
     public int legCount() { return modes.length; }
     private boolean sameContent(Entry other)
     {
-      return name.equals(other.name) && java.util.Arrays.equals(coordinates, other.coordinates) &&
+      return name.equals(other.name) && note.equals(other.note) && java.util.Arrays.equals(coordinates, other.coordinates) &&
           java.util.Arrays.equals(modes, other.modes);
     }
   }
@@ -88,8 +89,10 @@ public final class MixedRouteLibrary
     if (!(root instanceof JSONObject) || tokener.nextClean() != 0)
       throw new JSONException("Invalid itinerary document");
     JSONObject doc = (JSONObject) root;
+    Object version = doc.get("version");
+    boolean withNotes = Integer.valueOf(2).equals(version);
     if (doc.length() != 3 || !FORMAT.equals(doc.get("format")) ||
-        !Integer.valueOf(1).equals(doc.get("version")))
+        !(Integer.valueOf(1).equals(version) || withNotes))
       throw new JSONException("Unknown itinerary format");
     JSONArray items = doc.getJSONArray("routes");
     if (items.length() > MAX_ROUTES) throw new JSONException("Too many itineraries");
@@ -100,7 +103,7 @@ public final class MixedRouteLibrary
       for (int i = 0; i < items.length(); i++)
       {
         JSONObject item = items.getJSONObject(i);
-        if (item.length() != 4 || !(item.get("id") instanceof String) || !(item.get("name") instanceof String))
+        if (item.length() != (withNotes ? 5 : 4) || !(item.get("id") instanceof String) || !(item.get("name") instanceof String))
           throw new JSONException("Invalid itinerary");
         String id = item.getString("id"), name = validName(item.getString("name"));
         if (!UUID.fromString(id).toString().equals(id) || !ids.add(id))
@@ -126,7 +129,15 @@ public final class MixedRouteLibrary
           if (!(legs.get(j) instanceof String)) throw new JSONException("Invalid mode");
           modes[j] = MixedRoutePlan.Mode.valueOf(legs.getString(j)).name();
         }
-        Entry entry = new Entry(id, name, xy, modes);
+        String note = "";
+        if (withNotes)
+        {
+          if (!(item.get("note") instanceof String value) || value.length() > app.organicmaps.settings.NotesStore.MAX_CHARS ||
+              !StandardCharsets.UTF_8.newEncoder().canEncode(value))
+            throw new JSONException("Invalid route note");
+          note = value;
+        }
+        Entry entry = new Entry(id, name, xy, modes, note);
         entry.draft(); // validates duplicate coordinates and all mode/point invariants
         result.add(entry);
       }
@@ -139,13 +150,16 @@ public final class MixedRouteLibrary
   {
     JSONObject doc = new JSONObject();
     doc.put("format", FORMAT);
-    doc.put("version", 1);
+    boolean withNotes = false;
+    for (Entry entry : entries) if (!entry.note.isEmpty()) { withNotes = true; break; }
+    doc.put("version", withNotes ? 2 : 1);
     JSONArray routes = new JSONArray();
     for (Entry entry : entries)
     {
       JSONObject item = new JSONObject();
       item.put("id", entry.id);
       item.put("name", entry.name);
+      if (withNotes) item.put("note",entry.note);
       JSONArray points = new JSONArray(), modes = new JSONArray();
       for (int i = 0; i < entry.coordinates.length; i += 2)
         points.put(new JSONArray().put(entry.coordinates[i]).put(entry.coordinates[i+1]));
@@ -215,8 +229,27 @@ public final class MixedRouteLibrary
     }
     for (int i = 0; i < modes.length; i++) modes[i] = plan.modes().get(i).name();
     List<Entry> entries = list(context);
-    entries.add(new Entry(UUID.randomUUID().toString(), name, xy, modes));
+    entries.add(new Entry(UUID.randomUUID().toString(), name, xy, modes, ""));
     write(context, entries);
+  }
+
+  /** Replace the attached snapshot only if the expected entry is still current. */
+  public static synchronized Entry setNote(Context context,Entry expected,String note) throws IOException,JSONException
+  {
+    if (note == null || note.length() > app.organicmaps.settings.NotesStore.MAX_CHARS ||
+        !StandardCharsets.UTF_8.newEncoder().canEncode(note)) throw new IllegalArgumentException("Invalid route note");
+    List<Entry> entries = list(context);
+    for (int i = 0; i < entries.size(); i++)
+    {
+      Entry old = entries.get(i);
+      if (!old.id.equals(expected.id)) continue;
+      if (!old.sameContent(expected)) throw new IOException("Route changed");
+      Entry updated = new Entry(old.id,old.name,old.coordinates,old.modes,note);
+      entries.set(i,updated);
+      write(context,entries);
+      return updated;
+    }
+    throw new IOException("Route not found");
   }
 
   public static synchronized boolean delete(Context context, String id) throws IOException, JSONException
@@ -253,7 +286,7 @@ public final class MixedRouteLibrary
         collision |= existing.id.equals(item.id);
       }
       if (!duplicate)
-        entries.add(collision ? new Entry(UUID.randomUUID().toString(), item.name, item.coordinates, item.modes) : item);
+        entries.add(collision ? new Entry(UUID.randomUUID().toString(), item.name, item.coordinates, item.modes,item.note) : item);
     }
     if (entries.size() != originalSize)
       write(context, entries);

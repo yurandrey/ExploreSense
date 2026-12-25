@@ -342,3 +342,7 @@ Inherited arrow uses mercator ang::Azimuth with raw magnetic SensorHelper north;
 ## Reuse original CoMaps elevation profile
 
 The preview tap now opens the inherited elevation_profile_bottom_sheet layout and ElevationProfileViewRenderer/ChartController, with the same line styling, markers, axis formats and gestures as saved tracks. Extracted shared setProfile; route samples are directly adapted, no fake native track and no invalid track JNI calls. Removed custom Canvas graph from RouteElevationDialog. Original track rendering unchanged. Numeric route data validation retained. Device validation pending. Future feature work must first audit and reuse equivalent inherited functions and report any intentional duplication. No build trigger.
+
+## Attach note snapshots to favorites and routes
+
+Explicit picker of local nonempty notes (folder path and preview). Bookmark and saved native track card attaches a copy to the existing native description, preserving existing text and escaping note HTML when necessary; native KMZ export retains it. Named mixed route detail shows attached text, supports replace/detach without deleting source. MixedRouteLibrary v2 optional note snapshot per entry, legacy v1 read/write retained when no notes; conflict copies include attached text. Chosen design: portable snapshot, not live link or automatic synchronization, avoids imported object ID remapping and dangling links. No new service/network. No APK trigger; integration/device verification pending.

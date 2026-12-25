@@ -62,6 +62,7 @@ public class PlacePageBookmarkFragment extends Fragment implements View.OnClickL
     mFrame = view;
     mTvBookmarkNote = mFrame.findViewById(R.id.tv__bookmark_notes);
     mTvBookmarkNote.setOnLongClickListener(this);
+    view.findViewById(R.id.es_attach_note).setOnClickListener(v -> chooseNote());
   }
 
   private void initWebView()
@@ -87,6 +88,36 @@ public class PlacePageBookmarkFragment extends Fragment implements View.OnClickL
   {
     super.onStop();
     mViewModel.getMapObject().removeObserver(this);
+  }
+
+  private void chooseNote()
+  {
+    final Bookmark bookmark = currentBookmark;
+    final Track track = currentTrack;
+    if (bookmark == null && track == null) return;
+    app.organicmaps.settings.NotePicker.show(requireContext(),text -> {
+      if (!isAdded() || getView() == null || currentBookmark != bookmark || currentTrack != track) return;
+      String old = bookmark != null ? bookmark.getBookmarkDescription() : track.getTrackDescription();
+      String combined = app.organicmaps.settings.NotePicker.appendDescription(old,text);
+      if (combined.length() > app.organicmaps.settings.NotesStore.MAX_CHARS)
+      {
+        android.widget.Toast.makeText(requireContext(),R.string.es_note_attachment_too_long,
+            android.widget.Toast.LENGTH_LONG).show();
+        return;
+      }
+      if (bookmark != null)
+      {
+        BookmarkManager.INSTANCE.notifyParametersUpdating(bookmark,bookmark.getName(),bookmark.getIcon(),combined);
+        Bookmark updated = BookmarkManager.INSTANCE.updateBookmarkPlacePage(bookmark.getBookmarkId());
+        if (updated != null) mViewModel.setMapObject(updated);
+      }
+      else
+      {
+        BookmarkManager.INSTANCE.notifyParametersUpdating(track,track.getName(),track.getColor(),combined);
+        BookmarkManager.INSTANCE.updateTrackPlacePage();
+      }
+      updateBookmarkDetails();
+    });
   }
 
   private void updateBookmarkDetails()
@@ -166,6 +197,8 @@ public class PlacePageBookmarkFragment extends Fragment implements View.OnClickL
     // MapObject could be something else than a bookmark if the user already has the place page
     // opened and clicks on a non-bookmarked POI.
     // This callback would be called before the fragment had time to be destroyed
+    currentBookmark = null;
+    currentTrack = null;
     if (mapObject != null && mapObject.isBookmark())
     {
       currentBookmark = (Bookmark) mapObject;
@@ -176,6 +209,7 @@ public class PlacePageBookmarkFragment extends Fragment implements View.OnClickL
       currentTrack = (Track) mapObject;
       updateBookmarkDetails();
     }
+    UiUtils.showIf(currentBookmark != null || currentTrack != null,mFrame.findViewById(R.id.es_attach_note));
   }
 
   @Override
