@@ -134,6 +134,7 @@ public class PlacePageView extends Fragment
   private MaterialTextView mTvSubtitle;
   private MaterialTextView mTvOpenState;
   private ArrowView mAvDirection;
+  private app.organicmaps.measurements.PhoneMeasurements.Subscription targetHeadingSubscription;
   private MaterialTextView mTvDistance;
   private MaterialTextView mTvAddress;
   // Details.
@@ -415,6 +416,7 @@ public class PlacePageView extends Fragment
     BookmarkManager.INSTANCE.removeSharingListener(this);
     MwmApplication.from(requireContext()).getLocationHelper().removeListener(this);
     MwmApplication.from(requireContext()).getSensorHelper().removeListener(this);
+    releaseTargetHeading();
     UiThread.cancelDelayedTasks(updateOpenState);
     detachCountry();
   }
@@ -1242,7 +1244,16 @@ public class PlacePageView extends Fragment
   public void onChanged(@Nullable MapObject mapObject)
   {
     if (mapObject == null)
+    {
+      releaseTargetHeading();
+      UiUtils.hide(mAvDirection);
       return;
+    }
+    if (mapObject.isTrack() || mapObject.isMyPosition())
+      releaseTargetHeading();
+    else if (targetHeadingSubscription == null)
+      targetHeadingSubscription = MwmApplication.from(requireContext()).getPhoneMeasurements()
+          .subscribe(java.util.EnumSet.of(app.organicmaps.sdk.measurements.Measurement.Quantity.TRUE_HEADING_DEG));
     // Starting the download will fire this callback but the object will be the same
     // Detaching the country in that case will crash the app
     if (!mapObject.sameAs(mMapObject))
@@ -1269,6 +1280,12 @@ public class PlacePageView extends Fragment
       refreshDistanceToObject(location);
   }
 
+  private void releaseTargetHeading()
+  {
+    if (targetHeadingSubscription != null) targetHeadingSubscription.close();
+    targetHeadingSubscription = null;
+  }
+
   @Override
   public void onCompassUpdated(double north)
   {
@@ -1276,7 +1293,7 @@ public class PlacePageView extends Fragment
       return;
 
     final Location location = MwmApplication.from(requireContext()).getLocationHelper().getSavedLocation();
-    if (location == null)
+    if (location == null || !MwmApplication.from(requireContext()).getLocationHelper().isActive())
     {
       UiUtils.hide(mAvDirection);
       return;

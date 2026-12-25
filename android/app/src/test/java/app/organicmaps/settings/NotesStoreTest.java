@@ -86,6 +86,19 @@ public class NotesStoreTest
     assertEquals(id,store.list().get(0));
   }
 
+  @Test public void maximumLengthAndAttachmentPreview() throws Exception
+  {
+    NotesStore store = new NotesStore(folder.newFolder());
+    String id = NotesStore.newId();
+    String path = store.createFolder("","Поход");
+    String text = "Я".repeat(NotesStore.MAX_CHARS);
+    store.write(id,path,text);
+    assertEquals(262144,store.read(id).length());
+    assertTrue(store.attachmentPreviews().get(id).startsWith("Поход / "));
+    assertTrue(store.attachmentPreviews().get(id).length() < 200);
+    NotesStore.validateArchive(store.snapshot());
+  }
+
   @Test public void rejectsInvalidIdAndOverlongEditWithoutOverwrite() throws Exception
   {
     NotesStore store = new NotesStore(folder.newFolder());

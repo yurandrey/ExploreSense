@@ -59,6 +59,33 @@ public class MixedRouteLibraryTest
     assertNull(MixedRouteLibrary.snapshot(context));
   }
 
+  @Test public void attachedNotesSurviveBackupAndConflictingEdit() throws Exception
+  {
+    Context origin = localContext(), target = localContext();
+    MixedRouteLibrary.save(origin,"Поход",plan());
+    var old = MixedRouteLibrary.list(origin).get(0);
+    assertEquals("",old.note);
+    var attached = MixedRouteLibrary.setNote(origin,old,"Заметка\nТекст");
+    byte[] archive = MixedRouteLibrary.snapshot(origin);
+    assertEquals(2,new org.json.JSONObject(new String(archive,StandardCharsets.UTF_8)).getInt("version"));
+    assertEquals("Заметка\nТекст",MixedRouteLibrary.decode(archive).get(0).note);
+    MixedRouteLibrary.merge(target,archive);
+    MixedRouteLibrary.merge(target,archive);
+    assertEquals(1,MixedRouteLibrary.list(target).size());
+    var local = MixedRouteLibrary.list(target).get(0);
+    MixedRouteLibrary.setNote(target,local,"Local edit");
+    MixedRouteLibrary.merge(target,archive);
+    MixedRouteLibrary.merge(target,archive);
+    assertEquals(2,MixedRouteLibrary.list(target).size());
+    assertEquals("Local edit",MixedRouteLibrary.list(target).get(0).note);
+    assertEquals(attached.note,MixedRouteLibrary.list(target).get(1).note);
+    try { MixedRouteLibrary.setNote(origin,old,"stale"); fail(); }
+    catch (IOException expected) {}
+    var cleared = MixedRouteLibrary.setNote(origin,attached,"");
+    assertEquals("",cleared.note);
+    assertEquals(1,new org.json.JSONObject(new String(MixedRouteLibrary.snapshot(origin),StandardCharsets.UTF_8)).getInt("version"));
+  }
+
   @Test public void mergeDoesNotOverwriteOrDuplicate() throws Exception
   {
     Context destination = localContext(), source = localContext();

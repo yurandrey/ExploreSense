@@ -70,6 +70,9 @@ public class PlacePageBookmarkFragment extends Fragment implements View.OnClickL
     mWvBookmarkNote = new WebView(requireContext());
     final WebSettings settings = mWvBookmarkNote.getSettings();
     settings.setJavaScriptEnabled(false);
+    settings.setBlockNetworkLoads(true);
+    settings.setAllowFileAccess(false);
+    settings.setAllowContentAccess(false);
     settings.setDefaultTextEncodingName("UTF-8");
     final LinearLayout linearLayout = mFrame.findViewById(R.id.place_page_bookmark_layout);
     // Add the webview in last position
@@ -169,7 +172,7 @@ public class PlacePageBookmarkFragment extends Fragment implements View.OnClickL
     }
     else if (currentTrack != null)
     {
-      EditBookmarkFragment.editBookmark(currentTrack.getCategoryId(), currentTrack.getTrackId(), activity,
+      EditBookmarkFragment.editTrack(currentTrack.getCategoryId(), currentTrack.getTrackId(), activity,
                                         getChildFragmentManager(), PlacePageBookmarkFragment.this);
     }
   }
@@ -209,12 +212,19 @@ public class PlacePageBookmarkFragment extends Fragment implements View.OnClickL
       currentTrack = (Track) mapObject;
       updateBookmarkDetails();
     }
+    if (currentBookmark == null && currentTrack == null) updateBookmarkDetails();
     UiUtils.showIf(currentBookmark != null || currentTrack != null,mFrame.findViewById(R.id.es_attach_note));
   }
 
   @Override
   public void onBookmarkSaved(long bookmarkId, boolean movedFromCategory)
   {
+    if (currentTrack != null && currentTrack.getTrackId() == bookmarkId)
+    {
+      BookmarkManager.INSTANCE.updateTrackPlacePage();
+      updateBookmarkDetails();
+      return;
+    }
     Bookmark updatedBookmark = BookmarkManager.INSTANCE.updateBookmarkPlacePage(bookmarkId);
     if (updatedBookmark == null)
       return;
