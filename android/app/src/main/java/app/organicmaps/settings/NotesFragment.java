@@ -288,7 +288,9 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     if (editor != null && editingId != null)
     {
       out.putString("note_id",editingId);
-      out.putString("note_text",editor.getText().toString());
+      // Persist large drafts to the catalog instead of the Activity's Binder state.
+      if (!save() && editor.length() <= 32768)
+        out.putString("note_text",editor.getText().toString());
     }
   }
 

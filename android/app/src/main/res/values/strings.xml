@@ -1661,4 +1661,5 @@
     <string name="es_data_restore_notes_queued">Notes and folders imported; saved routes, if included, merged. Bookmark and track import submitted; settings will apply on the next full launch.</string>
     <string name="es_data_restore_notes_kmz_failed">Settings staged and notes imported, but bookmark and track import could not start. Saved routes, if included, were merged.</string>
     <string name="es_data_restore_merge_failed">Restore incomplete. Settings were staged and some data may have been merged, but routes or notes could not be fully imported. Bookmark and track import was not started.</string>
+    <string name="es_target_map_bearing">Map bearing: %1$s</string>
 </resources>

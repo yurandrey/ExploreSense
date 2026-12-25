@@ -28,7 +28,7 @@ import org.json.JSONTokener;
 /** One atomic catalog for local notes and nested folders. Folder paths are logical, never filesystem paths. */
 public final class NotesStore
 {
-  public static final int MAX_CHARS = 32_768;
+  public static final int MAX_CHARS = 262_144;
   public static final int MAX_ARCHIVE_BYTES = 16 * 1024 * 1024;
   private static final int MAX_ENTRIES = 10000;
   private static final Object LOCK = new Object();

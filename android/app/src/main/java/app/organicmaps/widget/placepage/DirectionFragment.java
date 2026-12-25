@@ -172,7 +172,12 @@ public class DirectionFragment extends DialogFragment
             details += "\n" + getString(R.string.es_target_wait_compass);
           else
           {
-            targetBearing = target.bearingDeg;
+            double nativeBearing = distance.getAzimuth();
+            if (Double.isFinite(nativeBearing) && nativeBearing >= 0)
+              targetBearing = Math.toDegrees(nativeBearing);
+            details += "\n" + getString(R.string.es_target_map_bearing,
+                Double.isFinite(targetBearing) ? String.format(Locale.getDefault(), "%03d°",
+                    Math.round(targetBearing) % 360) : "—");
             details += "\n" + getString(R.string.es_target_phone_heading,
                 String.format(Locale.getDefault(), "%03d°", Math.round(heading.value) % 360));
           }
