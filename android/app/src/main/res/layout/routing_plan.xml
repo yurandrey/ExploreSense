@@ -151,7 +151,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
-    android:background="?appBackground"
+    android:background="?attr/cardBackground"
     android:paddingStart="8dp"
     android:paddingEnd="8dp">
     <com.google.android.material.button.MaterialButton
@@ -171,8 +171,9 @@
       android:text="@string/es_route_waypoints" />
     <com.google.android.material.button.MaterialButton
       android:id="@+id/es_route_analysis"
-      android:layout_width="wrap_content"
+      android:layout_width="0dp"
       android:layout_height="wrap_content"
+      android:layout_weight="1"
       android:layout_marginStart="8dp"
       android:textAllCaps="false"
       android:text="@string/es_route_analysis" />

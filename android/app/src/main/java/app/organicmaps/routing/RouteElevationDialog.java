@@ -134,7 +134,7 @@ public final class RouteElevationDialog
       float left = dp(getContext(), 48), right = getWidth()-dp(getContext(), 12);
       float top = dp(getContext(), 16), bottom = getHeight()-dp(getContext(), 24);
       if (right <= left || bottom <= top || end <= start) return;
-      int first = data.lowerBound(start), last = data.lowerBound(end);
+      int first = data.lowerBound(start);
       double z0 = data.altitudeAt(start), z1 = data.altitudeAt(end);
       double min = Math.min(z0,z1), max = Math.max(z0,z1);
       for (int i = first; i < data.size() && data.distance(i) <= end; i++)
@@ -166,10 +166,10 @@ public final class RouteElevationDialog
       int columns = Math.max(1,(int)(right-left));
       for (int col = 0; col < columns; col++)
       {
-        double boundary = start+(end-start)*(col+1)/columns;
+        double boundary = col == columns-1 ? end : Math.min(end, start+(end-start)*(col+1)/columns);
         if (cursor >= data.size() || data.distance(cursor) > boundary) continue;
         double low = data.altitude(cursor), high = low, finalZ = low;
-        while (cursor < data.size() && data.distance(cursor) <= boundary && cursor <= last)
+        while (cursor < data.size() && data.distance(cursor) <= boundary)
         {
           finalZ = data.altitude(cursor++);
           low = Math.min(low, finalZ);
