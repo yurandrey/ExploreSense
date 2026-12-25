@@ -52,7 +52,7 @@ public final class TargetCompassView extends View
     long now = SystemClock.elapsedRealtime();
     if (!valid) animation.clear();
     CompassRose.draw(getContext(), canvas, paint, path, ink, getWidth()/2f, getHeight()/2f, radius,
-        animation.value(now), valid ? heading.value : Double.NaN, valid ? target : Double.NaN);
+        animation.value(now), valid ? heading.value : Double.NaN, valid ? target : Double.NaN, true);
     if (animation.running(now)) postInvalidateOnAnimation();
   }
 

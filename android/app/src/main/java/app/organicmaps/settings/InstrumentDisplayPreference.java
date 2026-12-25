@@ -163,7 +163,7 @@ public final class InstrumentDisplayPreference extends Preference
         animation.retarget(heading.value, frameTime);
       }
       CompassRose.draw(getContext(), canvas, paint, pointer, ink, x, y, radius,
-          animation.value(frameTime), heading == null ? Double.NaN : heading.value, Double.NaN);
+          animation.value(frameTime), heading == null ? Double.NaN : heading.value, Double.NaN, false);
       if (animation.running(frameTime)) postInvalidateOnAnimation();
 
       label(canvas, getContext().getString(R.string.es_instrument_vertical_speed), x, dp(225), 14);

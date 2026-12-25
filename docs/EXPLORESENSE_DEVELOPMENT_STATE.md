@@ -11,7 +11,8 @@ Last updated: 2026-12-25.
 - Current stage V0.3. Compass animation/common target compass source commit `ddd890eb25c936b94574f7fe2e124b0fcf22d925`; localized diagnostics `6a3bab9edac5d926d6de0b308d2c120f281e32cd`; subsequent compatibility/documentation changes on the same branch. Read actual branch head before writing.
 - User confirmed remaining roadmap and requests immediate recording of new decisions and checkpoints to resume development in future chats. Update this document and relevant stage plan/acceptance documents when changing scope or implementing a logical block. Explicitly distinguish source, build and device validation.
 - Do not trigger an Android checkpoint build without explicit user request. Group changes into logical commits, run focused static/unit checks where possible, then ARM64 WebBeta + configured tests and Android Lint when requested. Preserve maps, saved data and settings on upgrade.
-- Next implementation: revise target compass presentation (one integrated prominent target arrow, subdued north indication on the shared compass rose); then standalone inclinometer and electronic level, step counter, stopwatch/timers, astronomical tools, routing/ruler and geodesy. Preserve true-north semantics, animation, bearing/distance and missing/uncertain-data safeguards. The target-compass revision is a new pending user requirement, not implemented yet. See EXPLORESENSE_V0.3_PLAN.md.
+- Target compass presentation revised in source: one prominent center-mounted target arrow on the common rotating scale, subdued north label and small fixed forward index. Exact heading/bearing and distance stay in adjacent text. Ordinary compass unchanged; missing/uncertain target hides the arrow. Build/device verification pending.
+- Next implementation: standalone inclinometer and electronic level, then step counter, stopwatch/timers, astronomical tools, routing/ruler and geodesy. See EXPLORESENSE_V0.3_PLAN.md.
 
 ## Binding product decisions
 
