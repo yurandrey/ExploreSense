@@ -190,6 +190,6 @@ public class DirectionFragment extends DialogFragment
       mTvDistance.setText(distanceText);
     if (!android.text.TextUtils.equals(mTvAzimuth.getText(), details))
       mTvAzimuth.setText(details);
-    handler.postDelayed(refreshDirection, 200);
+    handler.postDelayed(refreshDirection, 40);
   }
 }

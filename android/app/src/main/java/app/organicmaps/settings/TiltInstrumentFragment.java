@@ -45,7 +45,8 @@ public final class TiltInstrumentFragment extends Fragment
       gauge.reading = reading;
       gauge.invalidate();
       String text = reading == null ? getString(R.string.es_diag_chart_wait) :
-          getString(R.string.es_tilt_values, reading.rightDeg, reading.topDeg, reading.slopeDeg);
+          level ? getString(R.string.es_tilt_values, reading.rightDeg, reading.topDeg, reading.slopeDeg) :
+          getString(R.string.es_tilt_three_values, reading.rightDeg, reading.topDeg, reading.normalDeg, reading.slopeDeg);
       if (!android.text.TextUtils.equals(values.getText(), text)) values.setText(text);
       int source = !sensor.available() ? R.string.es_sensor_unavailable :
           sensor.usesAccelerometer() ? R.string.es_tilt_accelerometer : R.string.es_tilt_gravity;
@@ -75,7 +76,7 @@ public final class TiltInstrumentFragment extends Fragment
     content.addView(help);
     gauge = new Gauge(context);
     content.addView(gauge, new LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 240)));
+        ViewGroup.LayoutParams.MATCH_PARENT, dp(context, level ? 240 : 360)));
     values = new TextView(context);
     values.setTextSize(18);
     values.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -173,10 +174,12 @@ public final class TiltInstrumentFragment extends Fragment
       }
       else
       {
-        drawAxis(canvas, x, y * 0.5f, R.string.es_tilt_right,
+        drawAxis(canvas, x, y / 3f, R.string.es_tilt_axis_x,
             reading == null ? Double.NaN : reading.rightDeg);
-        drawAxis(canvas, x, y * 1.5f, R.string.es_tilt_top,
+        drawAxis(canvas, x, y, R.string.es_tilt_axis_y,
             reading == null ? Double.NaN : reading.topDeg);
+        drawAxis(canvas, x, y * 5f / 3f, R.string.es_tilt_axis_z,
+            reading == null ? Double.NaN : reading.normalDeg);
       }
     }
 
@@ -198,6 +201,8 @@ public final class TiltInstrumentFragment extends Fragment
       paint.setTextAlign(Paint.Align.CENTER);
       paint.setTextSize(d(12));
       canvas.drawText(getContext().getString(label), x, y - r - d(7), paint);
+      if (!Double.isNaN(angle))
+        canvas.drawText(String.format(java.util.Locale.getDefault(), "%+.1f°", angle), x, y+r+d(13), paint);
     }
   }
 }

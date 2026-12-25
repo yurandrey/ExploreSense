@@ -67,7 +67,7 @@ public final class StepCounterFragment extends Fragment
     });
     reset.setOnClickListener(v -> {
       localStatus = 0;
-      StepCountingService.resetPaused();
+      StepCountingService.resetCount(requireContext());
       render();
     });
     render();
@@ -110,7 +110,7 @@ public final class StepCounterFragment extends Fragment
         localStatus != 0 ? localStatus : StepCountingService.status());
     start.setText(running ? R.string.es_instrument_pause : R.string.es_instrument_start);
     start.setEnabled(!permissionPending && !busy);
-    reset.setEnabled(!permissionPending && !busy && !running);
+    reset.setEnabled(!permissionPending && !busy);
   }
 
   @Override public void onResume()

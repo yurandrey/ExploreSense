@@ -32,14 +32,21 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
   private final Handler handler = new Handler(Looper.getMainLooper());
   private PhoneMeasurements.Subscription subscription;
   private PhoneMeasurements measurements;
+  private final Runnable refreshCompass = new Runnable() {
+    @Override public void run()
+    {
+      if (!isResumed() || subscription == null || measurements == null) return;
+      InstrumentDisplayPreference display = getPreference("instrument_display");
+      display.update(measurements.latest(Quantity.MAGNETIC_HEADING_DEG),
+          measurements.latest(Quantity.TRUE_HEADING_DEG), measurements.latest(Quantity.VERTICAL_SPEED_MPS));
+      handler.postDelayed(this, 40);
+    }
+  };
   private final Runnable refresh = new Runnable() {
     @Override public void run()
     {
       if (!isResumed() || subscription == null) return;
       long now = SystemClock.elapsedRealtimeNanos();
-      InstrumentDisplayPreference display = getPreference("instrument_display");
-      display.update(measurements.latest(Quantity.MAGNETIC_HEADING_DEG),
-          measurements.latest(Quantity.TRUE_HEADING_DEG), measurements.latest(Quantity.VERTICAL_SPEED_MPS));
       for (Quantity quantity : Quantity.values())
       {
         Measurement sample = measurements.latest(quantity);
@@ -218,11 +225,13 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
     measurements = MwmApplication.from(requireContext()).getPhoneMeasurements();
     subscription = measurements.subscribe(EnumSet.allOf(Quantity.class));
     refresh.run();
+    refreshCompass.run();
   }
 
   @Override public void onPause()
   {
     handler.removeCallbacks(refresh);
+    handler.removeCallbacks(refreshCompass);
     InstrumentDisplayPreference display = getPreference("instrument_display");
     display.clear();
     if (subscription != null) subscription.close();

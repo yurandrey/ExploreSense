@@ -179,7 +179,7 @@ public class SensorHelper implements SensorEventListener
     mNorthTimestampNs = -1;
     try
     {
-      if (!mSensorManager.registerListener(this, mRotationVectorSensor, SensorManager.SENSOR_DELAY_UI))
+      if (!mSensorManager.registerListener(this, mRotationVectorSensor, 20_000))
         mRotationVectorSensor = null;
     }
     catch (RuntimeException ignored)

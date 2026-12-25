@@ -65,7 +65,6 @@ public final class TimeInstrumentFragment extends Fragment
     final int index;
     final TextView value, status;
     final Button toggle, reset;
-    Button configure;
 
     ClockCard(InstrumentPage page, int index)
     {
@@ -106,8 +105,9 @@ public final class TimeInstrumentFragment extends Fragment
       });
       if (countdown)
       {
-        configure = page.button(body, R.string.es_timer_configure);
-        configure.setOnClickListener(v -> configure(index));
+        value.setOnClickListener(v -> configure(index));
+        value.setFocusable(true);
+        value.setClickable(true);
       }
     }
 
@@ -140,7 +140,12 @@ public final class TimeInstrumentFragment extends Fragment
       int action = finished ? R.string.es_timer_restart :
           running ? R.string.es_instrument_pause : R.string.es_instrument_start;
       if (!android.text.TextUtils.equals(toggle.getText(), getString(action))) toggle.setText(action);
-      if (configure != null) configure.setEnabled(!running);
+      if (countdown)
+      {
+        value.setClickable(!running);
+        value.setFocusable(!running);
+        value.setContentDescription(formatted + (running ? "" : ", " + getString(R.string.es_timer_configure)));
+      }
     }
   }
 

@@ -33,6 +33,7 @@ public final class StepCountingService extends Service
   private static final String CHANNEL = "exploresense_steps";
   private static final String START = "app.organicmaps.steps.START";
   private static final String PAUSE = "app.organicmaps.steps.PAUSE";
+  private static final String RESET = "app.organicmaps.steps.RESET";
   private static final int ID = 81620;
   private static final StepSession SESSION = new StepSession(0);
   private static int status = R.string.es_steps_idle;
@@ -106,11 +107,18 @@ public final class StepCountingService extends Service
     }
   }
 
-  static void resetPaused()
+  static void resetCount(Context context)
   {
-    if (running() || starting) return;
-    SESSION.reset();
-    status = R.string.es_steps_idle;
+    if (starting) return;
+    SESSION.resetCount();
+    if (!running())
+      status = R.string.es_steps_idle;
+    else
+    {
+      // The service is already running; update its notification without restarting counting.
+      try { context.startService(new Intent(context, StepCountingService.class).setAction(RESET)); }
+      catch (RuntimeException ignored) { /* next sensor update refreshes notification */ }
+    }
   }
 
   @Nullable @Override public IBinder onBind(Intent intent) { return null; }
@@ -118,6 +126,12 @@ public final class StepCountingService extends Service
   @Override public int onStartCommand(Intent intent, int flags, int startId)
   {
     String action = intent == null ? null : intent.getAction();
+    if (RESET.equals(action))
+    {
+      if (foreground && SESSION.active()) publishNotification();
+      else stopSelf();
+      return START_NOT_STICKY;
+    }
     if (PAUSE.equals(action))
     {
       stopCounting();

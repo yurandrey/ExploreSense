@@ -1395,7 +1395,7 @@
     <string name="es_compass_west">W</string>
     <string name="es_inclinometer">Inclinometer</string>
     <string name="es_level">Spirit level</string>
-    <string name="es_inclinometer_help">Place the phone on the surface. Measure the inclination along the right and top screen axes and the total surface slope.</string>
+    <string name="es_inclinometer_help">Place the phone on the surface. X points right, Y points toward the top edge, Z points out of the screen. Each angle is relative to the horizontal plane. A flat face-up phone reads X=0°, Y=0°, Z=90°.</string>
     <string name="es_level_help">Place the phone flat on the surface. The bubble moves toward the higher edge. The outer circle represents a 10° tilt; beyond it the bubble stays at the edge.</string>
     <string name="es_tilt_values">Right edge: %1$+.1f°\nTop edge: %2$+.1f°\nSurface slope: %3$.1f°</string>
     <string name="es_tilt_right">Right edge</string>
@@ -1404,7 +1404,7 @@
     <string name="es_tilt_gravity">Source: Android gravity sensor</string>
     <string name="es_tilt_motion_warning">Measure while stationary. Motion, vibration and sensor bias can distort readings; this is not a calibrated precision instrument.</string>
     <string name="es_steps_title">Step counter</string>
-    <string name="es_steps_help">Start a counting session explicitly. Counting continues while using the map or with the screen off. Pause from this page or the persistent notification; reset while paused. Steps before the first hardware-counter sample are not counted. No history is stored; the session ends on process termination or reboot.</string>
+    <string name="es_steps_help">Start a counting session explicitly. Counting continues while using the map or with the screen off. Pause from this page or the persistent notification; reset without pausing. Steps before the first hardware-counter sample are not counted. No history is stored; the session ends on process termination or reboot.</string>
     <string name="es_steps_count">%1$d steps</string>
     <string name="es_steps_idle">Press Start to begin</string>
     <string name="es_steps_paused">Counting paused</string>
@@ -1419,7 +1419,7 @@
     <string name="es_stopwatch_title">Stopwatch</string>
     <string name="es_timers_title">Timers</string>
     <string name="es_stopwatch_help">Elapsed time uses the monotonic system clock, including time away from this page. Session survives navigation and rotation, but not process restart.</string>
-    <string name="es_timers_help">Three independent countdowns. A local alarm notification sounds at completion, including while the screen is off. Android may delay delivery without exact-alarm access, and notification sound is controlled by system settings. No timers restart after reboot. Only configured duration and countdown state are stored locally.</string>
+    <string name="es_timers_help">Three independent countdowns. Tap the time display to set a stopped timer. A local alarm notification sounds at completion, including while the screen is off. Android may delay delivery without exact-alarm access, and notification sound is controlled by system settings. No timers restart after reboot. Only configured duration and countdown state are stored locally.</string>
     <string name="es_timer_number">Timer %1$d</string>
     <string name="es_timer_finished">Time is up</string>
     <string name="es_timer_running">Running</string>
@@ -1618,4 +1618,8 @@
     <string name="es_mixed_recovery_error">Could not read, save or discard the unfinished journey checkpoint.</string>
     <string name="es_mixed_recovery_invalid_start">Current position cannot be used as the new start (for example it duplicates a remaining waypoint). Load the planned start and edit the points instead.</string>
     <string name="es_mixed_abort_retry">Cancel calculation</string>
+    <string name="es_tilt_axis_x">X — right</string>
+    <string name="es_tilt_axis_y">Y — top</string>
+    <string name="es_tilt_axis_z">Z — out of screen</string>
+    <string name="es_tilt_three_values">X: %1$+.1f°\nY: %2$+.1f°\nZ: %3$+.1f°\nSurface slope: %4$.1f°</string>
 </resources>

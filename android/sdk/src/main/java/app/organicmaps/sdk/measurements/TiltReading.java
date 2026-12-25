@@ -5,7 +5,7 @@ package app.organicmaps.sdk.measurements;
  * Positive axes mean the right/top edge is higher. Not a magnetic heading. */
 public final class TiltReading
 {
-  public final double rightDeg, topDeg, slopeDeg;
+  public final double rightDeg, topDeg, normalDeg, slopeDeg;
   public final double rightComponent, topComponent;
 
   private TiltReading(double x, double y, double z)
@@ -14,6 +14,7 @@ public final class TiltReading
     topComponent = y;
     rightDeg = Math.toDegrees(Math.atan2(x, Math.hypot(y, z)));
     topDeg = Math.toDegrees(Math.atan2(y, Math.hypot(x, z)));
+    normalDeg = Math.toDegrees(Math.atan2(z, Math.hypot(x, y)));
     slopeDeg = Math.toDegrees(Math.atan2(Math.hypot(x, y), Math.abs(z)));
   }
 

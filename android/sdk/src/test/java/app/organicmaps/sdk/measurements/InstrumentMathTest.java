@@ -86,6 +86,29 @@ public class InstrumentMathTest
     assertFalse(steps.active());
   }
 
+  @Test public void stepResetWhileRunningKeepsCounterBaseline()
+  {
+    StepSession steps = new StepSession(0);
+    steps.start();
+    assertTrue(steps.acceptCounter(1000));
+    assertTrue(steps.acceptCounter(1012));
+    steps.resetCount();
+    assertTrue(steps.active());
+    assertEquals(0, steps.count());
+    assertTrue(steps.acceptCounter(1013));
+    assertEquals(1, steps.count());
+    steps.resetCount();
+    assertTrue(steps.acceptStep());
+    assertEquals(1, steps.count());
+  }
+
+  @Test public void tiltNormalAxisDistinguishesFaceUpAndDown()
+  {
+    assertEquals(90, TiltReading.fromGravity(0,0,9.81,0).normalDeg, 0.00001);
+    assertEquals(-90, TiltReading.fromGravity(0,0,-9.81,0).normalDeg, 0.00001);
+    assertEquals(0, TiltReading.fromGravity(9.81,0,0,0).normalDeg, 0.00001);
+  }
+
   @Test public void stepDetectorAndRestoredCount()
   {
     StepSession steps = new StepSession(20);
