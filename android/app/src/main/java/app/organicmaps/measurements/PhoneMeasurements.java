@@ -133,9 +133,18 @@ public final class PhoneMeasurements implements SensorEventListener
     }
     else if (active == null)
     {
-      Sensor sensor = sensors.getDefaultSensor(type);
-      if (sensor != null && sensors.registerListener(this, sensor, 200_000, handler))
-        registered.put(q, sensor);
+      try
+      {
+        Sensor sensor = sensors.getDefaultSensor(type);
+        if (sensor != null && sensors.registerListener(this, sensor, 200_000, handler))
+          registered.put(q, sensor);
+      }
+      catch (RuntimeException ignored)
+      {
+        // Missing permission or unavailable hardware is missing data, not a fatal error.
+        registered.remove(q);
+        latest.remove(q);
+      }
     }
   }
 

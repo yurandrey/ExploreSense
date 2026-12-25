@@ -177,8 +177,15 @@ public class SensorHelper implements SensorEventListener
 
     Logger.d(TAG);
     mNorthTimestampNs = -1;
-    if (!mSensorManager.registerListener(this, mRotationVectorSensor, SensorManager.SENSOR_DELAY_UI))
+    try
+    {
+      if (!mSensorManager.registerListener(this, mRotationVectorSensor, SensorManager.SENSOR_DELAY_UI))
+        mRotationVectorSensor = null;
+    }
+    catch (RuntimeException ignored)
+    {
       mRotationVectorSensor = null;
+    }
   }
 
   public void stop()

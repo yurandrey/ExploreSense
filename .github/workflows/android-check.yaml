@@ -180,11 +180,11 @@ jobs:
         shell: bash
         run: rm -f "$RUNNER_TEMP/exploresense-release.p12"
 
-      - name: Upload V0.1 unit test results
+      - name: Upload V0.2 unit test results
         if: always() && matrix.flavor == 'WebBeta'
         uses: actions/upload-artifact@v6
         with:
-          name: v0.1-unit-tests
+          name: v0.2-unit-tests
           path: |
             android/app/build/test-results/testWebBetaUnitTest/
             android/sdk/build/test-results/testBetaUnitTest/
