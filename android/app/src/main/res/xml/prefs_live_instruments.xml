@@ -13,8 +13,8 @@
     android:title="@string/es_stopwatch_title" />
   <Preference android:key="instrument_timers" android:persistent="false"
     android:title="@string/es_timers_title" />
-  <Preference android:key="instrument_astronomy" android:persistent="false"
-    android:title="@string/es_astro_title" />
+  <Preference android:key="instrument_speedometer" android:persistent="false"
+    android:title="@string/es_speedometer_title" />
   <Preference android:key="instrument_geodesy" android:persistent="false"
     android:title="@string/es_geo_title" />
   <app.organicmaps.settings.InstrumentDisplayPreference android:layout="@layout/preference_diagnostic_chart"

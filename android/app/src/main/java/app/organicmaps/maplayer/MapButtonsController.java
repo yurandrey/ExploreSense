@@ -204,7 +204,7 @@ public class MapButtonsController extends Fragment
     if (mFrame.findViewById(R.id.btn_instruments) != null && !isInNavigationMode())
     {
       int[] ids = {R.id.left_button, R.id.btn_search, R.id.btn_weather, R.id.btn_instruments,
-                   R.id.btn_notes, R.id.btn_route_planner, R.id.btn_bookmarks, R.id.menu_button, R.id.my_position};
+                   R.id.btn_route_planner, R.id.btn_bookmarks, R.id.menu_button, R.id.my_position};
       int count = 0;
       for (int id : ids)
       {
@@ -283,13 +283,6 @@ public class MapButtonsController extends Fragment
     {
       instrumentsButton.setOnClickListener(v -> mMapButtonClickListener.onMapButtonClick(MapButtons.instruments));
       mButtonsMap.put(MapButtons.instruments, instrumentsButton);
-    }
-
-    View notes = mFrame.findViewById(R.id.btn_notes);
-    if (notes != null)
-    {
-      notes.setOnClickListener(v -> mMapButtonClickListener.onMapButtonClick(MapButtons.notes));
-      mButtonsMap.put(MapButtons.notes, notes);
     }
 
     View routePlanner = mFrame.findViewById(R.id.btn_route_planner);
@@ -375,7 +368,6 @@ public class MapButtonsController extends Fragment
     case bookmarks:
     case weather:
     case instruments:
-    case notes:
     case routePlanner:
     case menu: UiUtils.showIf(show, buttonView); break;
     case routeAppend:
@@ -709,7 +701,6 @@ public class MapButtonsController extends Fragment
     bookmarks,
     weather,
     instruments,
-    notes,
     routePlanner,
     routeAppend,
     menu,

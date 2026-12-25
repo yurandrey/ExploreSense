@@ -1644,4 +1644,5 @@
     <string name="es_notes_error">Could not read or save notes. Unsaved text may not be retained.</string>
     <string name="es_notes_copied">Text copied</string>
     <string name="es_notes_help">Notes are kept locally on this device. Changes are saved when you leave the editor. Notes are not included in the current backup archive.</string>
+    <string name="es_speedometer_return_map">Return to map to enable location</string>
 </resources>

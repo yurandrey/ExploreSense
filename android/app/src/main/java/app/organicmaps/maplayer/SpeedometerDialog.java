@@ -77,7 +77,8 @@ public final class SpeedometerDialog extends DialogFragment
 
     com.google.android.material.button.MaterialButton enable =
         new com.google.android.material.button.MaterialButton(requireContext());
-    enable.setText(R.string.es_speedometer_enable_location);
+    enable.setText(getActivity() instanceof MwmActivity ? R.string.es_speedometer_enable_location :
+        R.string.es_speedometer_return_map);
     enable.setOnClickListener(v -> {
       // Reuse the map's permission and location-mode handling.
       if (getActivity() instanceof MwmActivity activity && Map.isEngineCreated())
@@ -87,6 +88,12 @@ public final class SpeedometerDialog extends DialogFragment
           LocationState.nativeSwitchToNextMode();
         else
           activity.onMyPositionModeChanged(LocationState.getMode());
+      }
+      else if (getActivity() != null)
+      {
+        // Location permissions and provider activation remain owned by the map activity.
+        dismiss();
+        requireActivity().finish();
       }
     });
     mEnableLocation = enable;

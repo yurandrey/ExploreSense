@@ -99,8 +99,13 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
         openInstrument(StepCounterFragment.class, R.string.es_steps_title, null));
     getPreference("instrument_stopwatch").setOnPreferenceClickListener(pref -> openTime(false));
     getPreference("instrument_timers").setOnPreferenceClickListener(pref -> openTime(true));
-    getPreference("instrument_astronomy").setOnPreferenceClickListener(pref ->
-        openInstrument(AstronomyFragment.class, R.string.es_astro_title, null));
+    getPreference("instrument_speedometer").setOnPreferenceClickListener(pref -> {
+      var manager = getParentFragmentManager();
+      if (isResumed() && !manager.isStateSaved() &&
+          manager.findFragmentByTag(app.organicmaps.maplayer.SpeedometerDialog.TAG) == null)
+        new app.organicmaps.maplayer.SpeedometerDialog().show(manager,app.organicmaps.maplayer.SpeedometerDialog.TAG);
+      return true;
+    });
     getPreference("instrument_geodesy").setOnPreferenceClickListener(pref ->
         openInstrument(GeodesyFragment.class, R.string.es_geo_title, null));
     getPreference("instrument_calibration_height").setOnPreferenceClickListener(pref -> {

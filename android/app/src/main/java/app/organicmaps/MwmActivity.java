@@ -5,7 +5,6 @@ import static android.Manifest.permission.ACCESS_FINE_LOCATION;
 import static android.Manifest.permission.POST_NOTIFICATIONS;
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 import static app.organicmaps.leftbutton.LeftButtonsHolder.BUTTON_RECORD_TRACK_CODE;
-import static app.organicmaps.leftbutton.LeftButtonsHolder.BUTTON_SETTINGS_CODE;
 import static app.organicmaps.sdk.location.LocationState.FOLLOW;
 import static app.organicmaps.sdk.location.LocationState.FOLLOW_AND_ROTATE;
 import static app.organicmaps.sdk.location.LocationState.LOCATION_TAG;
@@ -75,7 +74,6 @@ import app.organicmaps.maplayer.MapButtonsController;
 import app.organicmaps.maplayer.MapButtonsViewModel;
 import app.organicmaps.maplayer.MapDataPanel;
 import app.organicmaps.maplayer.TouchUnlockGesture;
-import app.organicmaps.maplayer.SpeedometerDialog;
 import app.organicmaps.maplayer.PointQrDialog;
 import app.organicmaps.maplayer.QrScannerActivity;
 import app.organicmaps.maplayer.QrPointPayload;
@@ -1349,32 +1347,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private void prepareNavigationButtons()
   {
     buttonsHolder = LeftButtonsHolder.getInstance(this);
-    buttonsHolder.registerButton(new LeftButton() {
-      @Override
-      public String getCode()
-      {
-        return BUTTON_SETTINGS_CODE;
-      }
-
-      @Override
-      public String getPrefsName()
-      {
-        return getString(R.string.settings);
-      }
-
-      @Override
-      public void drawIcon(FloatingActionButton imageView)
-      {
-        imageView.setImageResource(R.drawable.ic_settings);
-      }
-
-      @Override
-      public void onClick(FloatingActionButton left)
-      {
-        onOpenSettings();
-      }
-    });
-
     buttonsHolder.registerButton(new LeftToggleButton() {
       private boolean isRecording = TrackRecorder.nativeIsTrackRecordingEnabled();
 
@@ -1465,7 +1437,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
         new app.organicmaps.weather.WeatherDialog().show(getSupportFragmentManager(), "ExploreSenseWeather");
     }
     case instruments -> startActivity(new Intent(this, app.organicmaps.settings.InstrumentsActivity.class));
-    case notes -> startActivity(new Intent(this, app.organicmaps.settings.NotesActivity.class));
     case routePlanner ->
     {
       RoutingController controller = RoutingController.get();
@@ -3210,14 +3181,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
     }
   }
 
-  private void showSpeedometer()
-  {
-    if (getSupportFragmentManager().isStateSaved() ||
-        getSupportFragmentManager().findFragmentByTag(SpeedometerDialog.TAG) != null)
-      return;
-    new SpeedometerDialog().show(getSupportFragmentManager(), SpeedometerDialog.TAG);
-  }
-
   public void configureMapDataPanel()
   {
     if (mMapTouchesLocked || isFinishing())
@@ -3386,15 +3349,14 @@ public class MwmActivity extends BaseMwmFragmentActivity
       items.add(new MenuBottomSheetItem(R.string.download_maps, R.drawable.ic_download, getDownloadMapsCounter(),
                                         this::onDownloadMapsOptionSelected));
 
-      if (!BUTTON_SETTINGS_CODE.equals(activeLeftButton))
-        items.add(new MenuBottomSheetItem(R.string.settings, R.drawable.ic_settings, this::onSettingsOptionSelected));
+      items.add(new MenuBottomSheetItem(R.string.settings, R.drawable.ic_settings, this::onSettingsOptionSelected));
+      items.add(new MenuBottomSheetItem(R.string.es_notes_title, R.drawable.ic_es_notes,
+          () -> startActivity(new Intent(this, app.organicmaps.settings.NotesActivity.class))));
 
       if (!BUTTON_RECORD_TRACK_CODE.equals(activeLeftButton))
         items.add(new MenuBottomSheetItem(R.string.start_track_recording, R.drawable.ic_track_recording_off, -1,
                                           this::onTrackRecordingOptionSelected));
 
-      items.add(new MenuBottomSheetItem(R.string.es_speedometer_title, R.drawable.ic_speed,
-                                        this::showSpeedometer));
       items.add(new MenuBottomSheetItem(R.string.es_glove_lock, R.drawable.ic_mobile_lock_portrait,
                                         () -> getWindow().getDecorView().post(this::lockMapTouches)));
 

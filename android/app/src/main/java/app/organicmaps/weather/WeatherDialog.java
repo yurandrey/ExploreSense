@@ -15,7 +15,14 @@ public final class WeatherDialog extends DialogFragment
   {
     return new PaletteAlertDialogBuilder(requireContext())
         .setTitle(R.string.es_weather)
-        .setMessage(R.string.es_weather_pending)
-        .setPositiveButton(android.R.string.ok, null).create();
+        .setItems(new CharSequence[]{getString(R.string.es_weather),getString(R.string.es_astro_title)},
+            (dialog,which) -> {
+              if (which == 1)
+                startActivity(new android.content.Intent(requireContext(),app.organicmaps.settings.AstronomyActivity.class));
+              else
+                new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_weather)
+                    .setMessage(R.string.es_weather_pending).setPositiveButton(android.R.string.ok,null).show();
+            })
+        .setNegativeButton(android.R.string.cancel,null).create();
   }
 }

@@ -43,7 +43,8 @@ public class LeftButtonsHolder
   {
     String activeButtonCode = prefs.getString(leftButtonPreferenceKey, DEFAULT_BUTTON_CODE);
     // Migrate the former About shortcut; it is now available from Settings.
-    if (BUTTON_HELP_CODE.equals(activeButtonCode) || BUTTON_ADD_PLACE_CODE.equals(activeButtonCode))
+    if (BUTTON_HELP_CODE.equals(activeButtonCode) || BUTTON_ADD_PLACE_CODE.equals(activeButtonCode) ||
+        BUTTON_SETTINGS_CODE.equals(activeButtonCode))
       return DISABLE_BUTTON_CODE;
     if (!TextUtils.isEmpty(activeButtonCode))
       return activeButtonCode;
