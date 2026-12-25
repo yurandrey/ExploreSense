@@ -83,4 +83,30 @@ UNIT_TEST(MixedJourney_RejectsIncompleteResult)
   TEST(!MixedJourney::Create(3,result), ());
   TEST(!MixedJourney::Create(3,{}), ());
 }
+UNIT_TEST(MixedJourney_RetryUsesNewGeometryAndKeepsFollowingLeg)
+{
+  auto result = JourneyResult(0);
+  auto journey = MixedJourney::Create(4,result);
+  TEST(journey, ());
+  auto first = journey->Begin();
+  TEST(first, ());
+  TEST(journey->Ready(first->m_token, RouterType::Vehicle, 1), ());
+  TEST(journey->Start(first->m_token, RouterType::Vehicle, 1), ());
+  TEST(journey->Fail(first->m_token, RouterType::Vehicle, 1), ());
+  auto retry = journey->Begin();
+  TEST(retry, ());
+  MixedLegResult replacement = result->m_legs.front();
+  replacement.m_route = std::make_shared<Route>("test", std::vector<m2::PointD>{{0.5,0},{1,0}}, 1);
+  replacement.m_distanceM = replacement.m_route->GetTotalDistanceMeters();
+  TEST(!journey->ReadyRetry(first->m_token,replacement,2), ());
+  TEST(journey->ReadyRetry(retry->m_token,replacement,2), ());
+  TEST_EQUAL(journey->GetStep().m_start, m2::PointD(0.5,0), ());
+  TEST_EQUAL(result->m_legs.front().m_route->GetPoly().Front(), m2::PointD(0,0), ());
+  TEST(journey->Start(retry->m_token, RouterType::Vehicle, 2), ());
+  TEST(journey->ArriveRoad(retry->m_token,RouterType::Vehicle,2,{1,0}), ());
+  TEST(journey->Advance(retry->m_token), ());
+  auto next = journey->Begin();
+  TEST(next && next->m_leg.m_mode == RouterType::Bicycle, ());
+  TEST_EQUAL(next->m_finish, m2::PointD(2,0), ());
+}
 }  // namespace

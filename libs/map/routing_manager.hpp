@@ -172,6 +172,7 @@ public:
   bool BeginMixedJourney(uint64_t planningId);
   routing::MixedJourney const * GetMixedJourney() const { return m_mixedJourney.get(); }
   bool PrepareMixedJourneyStep(routing::MixedJourney::Token expected);
+  bool RetryMixedRoadStep(routing::MixedJourney::Token expected, m2::PointD const & position, double accuracyM);
   bool StartMixedRoadStep(routing::MixedJourney::Token token, m2::PointD const & position, double accuracyM);
   void PollMixedJourney();
   bool ConfirmMixedDirectStep(routing::MixedJourney::Token token, m2::PointD const & position, double accuracyM);
@@ -380,6 +381,9 @@ public:
 private:
   void ClearMixedPlanningPreview();
   void ResetMixedLeg();
+  void CancelMixedRetry();
+  void PollMixedRetry();
+  bool InstallMixedStep(routing::MixedJourney::Step const & step, routing::MixedLegResult const * replacement);
   void RenderMixedDirectStep();
   void FollowRouteImpl();
   void FailMixedRoadRebuild();
@@ -480,6 +484,14 @@ private:
   DECLARE_THREAD_CHECKER(m_threadChecker);
   std::unique_ptr<routing::MixedRouteWorker> m_mixedWorker;
   std::unique_ptr<routing::MixedJourney> m_mixedJourney;
+  std::unique_ptr<routing::MixedRouteWorker> m_mixedRetryWorker;
+  struct MixedRetry
+  {
+    uint64_t m_job;
+    routing::MixedJourney::Token m_token;
+    routing::MixedRouteRequest m_request;
+  };
+  std::optional<MixedRetry> m_mixedRetry;
   uint64_t m_mixedPreviewId = 0;
   std::vector<dp::DrapeID> m_mixedPreviewSubroutes;
   std::vector<std::pair<kml::MarkGroupId, bool>> m_mixedHiddenGroups;

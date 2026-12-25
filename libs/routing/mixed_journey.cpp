@@ -40,7 +40,7 @@ MixedJourney::Step MixedJourney::GetStep() const
     auto const & connection = m_connections.at(leg.m_sourceLeg).value();
     return {token, leg, connection.m_start, connection.m_finish, connection.m_distanceM, connection.m_timeSec, {}};
   }
-  auto const & source = m_result->m_legs.at(leg.m_sourceLeg);
+  auto const & source = m_retryLeg ? *m_retryLeg : m_result->m_legs.at(leg.m_sourceLeg);
   return {token, leg, source.m_route->GetPoly().Front(), source.m_route->GetPoly().Back(),
           *source.m_distanceM, source.m_timeSec, source.m_route};
 }
@@ -48,12 +48,29 @@ MixedJourney::Step MixedJourney::GetStep() const
 std::optional<MixedJourney::Step> MixedJourney::Begin()
 {
   if (!m_sequence.BeginLeg()) return std::nullopt;
+  m_retryLeg.reset();
   return GetStep();
 }
 
 bool MixedJourney::Ready(Token token, RouterType mode, uint64_t id)
 {
   return m_sequence.Ready(token, mode, id);
+}
+
+bool MixedJourney::ReadyRetry(Token token, MixedLegResult const & leg, uint64_t id)
+{
+  if (GetPhase() != Phase::Preparing || !(token == m_sequence.GetToken()) ||
+      m_sequence.GetLeg().m_manual || leg.m_mode != m_sequence.GetLeg().m_mode ||
+      (leg.m_code != RouterResultCode::NoError && leg.m_code != RouterResultCode::HasWarnings) ||
+      !leg.m_route || !leg.m_route->IsValid() || !leg.m_distanceM ||
+      !std::isfinite(*leg.m_distanceM) || *leg.m_distanceM <= 0 ||
+      (leg.m_timeSec && (!std::isfinite(*leg.m_timeSec) || *leg.m_timeSec < 0)) ||
+      !ValidPoint(leg.m_route->GetPoly().Front()) || !ValidPoint(leg.m_route->GetPoly().Back()))
+    return false;
+  auto replacement = leg;
+  if (!m_sequence.Ready(token, leg.m_mode, id)) return false;
+  m_retryLeg = std::move(replacement);
+  return true;
 }
 
 bool MixedJourney::Start(Token token, RouterType mode, uint64_t id)

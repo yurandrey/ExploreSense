@@ -36,6 +36,7 @@ public:
   Step GetStep() const;
   std::optional<Step> Begin();
   bool Ready(Token token, RouterType mode, uint64_t routeId);
+  bool ReadyRetry(Token token, MixedLegResult const & leg, uint64_t routeId);
   bool Start(Token token, RouterType mode, uint64_t routeId);
   bool ReplaceRoute(Token token, RouterType mode, uint64_t oldId, uint64_t newId);
   bool Fail(Token token, RouterType mode, uint64_t routeId);
@@ -43,7 +44,12 @@ public:
   std::optional<DirectInfo> GetDirectInfo(Token token, m2::PointD const & position, double accuracyM) const;
   // A direct step never completes from a location update alone; explicit confirmation is required.
   bool ConfirmDirectArrival(Token token, m2::PointD const & position, double accuracyM);
-  bool Advance(Token token) { return m_sequence.Advance(token); }
+  bool Advance(Token token)
+  {
+    if (!m_sequence.Advance(token)) return false;
+    m_retryLeg.reset();
+    return true;
+  }
   bool Cancel() { return m_sequence.Cancel(); }
 
 private:
@@ -51,5 +57,6 @@ private:
   std::shared_ptr<MixedRouteResult const> m_result;
   MixedFollowSequence m_sequence;
   std::vector<std::optional<MixedWalkingConnection>> m_connections;
+  std::optional<MixedLegResult> m_retryLeg;
 };
 }  // namespace routing

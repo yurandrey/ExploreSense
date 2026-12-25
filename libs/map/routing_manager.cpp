@@ -792,12 +792,19 @@ void RoutingManager::RenderMixedDirectStep()
 bool RoutingManager::PrepareMixedJourneyStep(MixedJourney::Token expected)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ("PrepareMixedJourneyStep"));
-  if (!m_mixedJourney || !(m_mixedJourney->GetStep().m_token == expected))
+  if (!m_mixedJourney || m_mixedJourney->GetPhase() != MixedJourney::Phase::AwaitingLeg ||
+      !(m_mixedJourney->GetStep().m_token == expected))
     return false;
   auto step = m_mixedJourney->Begin();
   if (!step)
     return false;
   ResetMixedLeg();
+  return InstallMixedStep(*step, nullptr);
+}
+
+bool RoutingManager::InstallMixedStep(MixedJourney::Step const & stepValue, MixedLegResult const * replacement)
+{
+  auto const * step = &stepValue;
   if (!step->m_leg.m_manual)
   {
     uint64_t id = 0;
@@ -806,7 +813,9 @@ bool RoutingManager::PrepareMixedJourneyStep(MixedJourney::Token expected)
       auto const mode = step->m_leg.m_mode;
       bool const altitudes = mode != RouterType::Vehicle;
       auto components = CreateRouterComponents(mode, altitudes);
-      id = m_routingSession.InstallCalculatedLeg(mode, *step->m_route,
+      auto const & source = replacement ? replacement->m_route : step->m_route;
+      if (source)
+        id = m_routingSession.InstallCalculatedLeg(mode, *source,
                                                 std::move(components.m_router), std::move(components.m_finder));
       if (id != 0)
       {
@@ -821,9 +830,12 @@ bool RoutingManager::PrepareMixedJourneyStep(MixedJourney::Token expected)
       m_mixedJourney->Fail(step->m_token, step->m_leg.m_mode, 0);
       return false;
     }
-    if (!m_mixedJourney->Ready(step->m_token, step->m_leg.m_mode, id))
+    bool const ready = replacement ? m_mixedJourney->ReadyRetry(step->m_token, *replacement, id) :
+                                     m_mixedJourney->Ready(step->m_token, step->m_leg.m_mode, id);
+    if (!ready)
     {
-      CancelMixedJourney(expected.m_session);
+      m_mixedJourney->Fail(step->m_token, step->m_leg.m_mode, 0);
+      ResetMixedLeg();
       return false;
     }
   }
@@ -835,8 +847,9 @@ bool RoutingManager::PrepareMixedJourneyStep(MixedJourney::Token expected)
   {
     RoutePointsLayout marks(*m_bmManager);
     RouteMarkData start, finish;
-    start.m_position = step->m_start;
-    finish.m_position = step->m_finish;
+    auto const installed = m_mixedJourney->GetStep();
+    start.m_position = installed.m_start;
+    finish.m_position = installed.m_finish;
     start.m_pointType = RouteMarkType::Start;
     finish.m_pointType = RouteMarkType::Finish;
     marks.AddRoutePoint(std::move(start));
@@ -847,6 +860,76 @@ bool RoutingManager::PrepareMixedJourneyStep(MixedJourney::Token expected)
   else
     m_routingSession.RouteCall([this](Route const & route) { InsertRoute(route); });
   return true;
+}
+
+void RoutingManager::CancelMixedRetry()
+{
+  if (m_mixedRetryWorker)
+    m_mixedRetryWorker->Cancel();
+  m_mixedRetry.reset();
+}
+
+bool RoutingManager::RetryMixedRoadStep(MixedJourney::Token expected, m2::PointD const & position, double accuracyM)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ("RetryMixedRoadStep"));
+  if (!m_mixedJourney || m_mixedJourney->GetPhase() != MixedJourney::Phase::Failed ||
+      !(m_mixedJourney->GetStep().m_token == expected) || !std::isfinite(position.x) ||
+      !std::isfinite(position.y) || !mercator::ValidX(position.x) || !mercator::ValidY(position.y) ||
+      !std::isfinite(accuracyM) || accuracyM < 0 || accuracyM > 100)
+    return false;
+  auto const previous = m_mixedJourney->GetStep();
+  if (previous.m_leg.m_manual) return false;
+  // Preserve the actual target of the failed attempt, including any earlier snapping.
+  MixedRouteRequest request{expected.m_attempt, {position, previous.m_finish}, {previous.m_leg.m_mode}};
+  if (!request.IsValid()) return false;
+  CancelMixedRetry();
+  auto const step = m_mixedJourney->Begin();
+  if (!step) return false;
+  ResetMixedLeg();
+  try
+  {
+    if (!m_mixedRetryWorker)
+      m_mixedRetryWorker = std::make_unique<MixedRouteWorker>([this](RouterType type)
+      {
+        return CreateRouterComponents(type, type != RouterType::Vehicle);
+      });
+    auto const job = m_mixedRetryWorker->Submit(request);
+    if (job != 0)
+    {
+      m_mixedRetry = MixedRetry{job, step->m_token, std::move(request)};
+      return true;
+    }
+  }
+  catch (std::exception const & e) { LOG(LWARNING, ("Mixed retry:", e.what())); }
+  m_mixedJourney->Fail(step->m_token, step->m_leg.m_mode, 0);
+  return false;
+}
+
+void RoutingManager::PollMixedRetry()
+{
+  if (!m_mixedRetry) return;
+  auto const pending = *m_mixedRetry;
+  if (!m_mixedJourney || m_mixedJourney->GetPhase() != MixedJourney::Phase::Preparing ||
+      !(m_mixedJourney->GetStep().m_token == pending.m_token))
+  {
+    CancelMixedRetry();
+    return;
+  }
+  auto const snapshot = m_mixedRetryWorker->GetSnapshot();
+  if (snapshot.m_id == pending.m_job && snapshot.m_state == MixedRouteWorker::State::Running)
+    return;
+  auto const result = snapshot.m_result;
+  auto const step = m_mixedJourney->GetStep();
+  CancelMixedRetry();
+  if (snapshot.m_id != pending.m_job || snapshot.m_state != MixedRouteWorker::State::Ready ||
+      !result || result->m_revision != pending.m_request.m_revision ||
+      result->m_requestedPoints != pending.m_request.m_points || !result->IsComplete(1) ||
+      result->m_legs.front().m_mode != step.m_leg.m_mode)
+  {
+    m_mixedJourney->Fail(step.m_token, step.m_leg.m_mode, 0);
+    return;
+  }
+  InstallMixedStep(step, &result->m_legs.front());
 }
 
 bool RoutingManager::StartMixedRoadStep(MixedJourney::Token token, m2::PointD const & position, double accuracyM)
@@ -878,6 +961,7 @@ bool RoutingManager::StartMixedRoadStep(MixedJourney::Token token, m2::PointD co
 void RoutingManager::PollMixedJourney()
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ("PollMixedJourney"));
+  PollMixedRetry();
   if (!m_mixedJourney || m_mixedJourney->GetPhase() != MixedJourney::Phase::Following ||
       !m_routingSession.IsFinished())
     return;
@@ -931,6 +1015,8 @@ void RoutingManager::FailMixedRoadRebuild()
 
 void RoutingManager::ShutdownMixedPlanning()
 {
+  CancelMixedRetry();
+  m_mixedRetryWorker.reset();
   m_mixedJourney.reset();
   ClearMixedPlanningPreview();
   // Join before releasing the callbacks, data source, storage and routing session.
@@ -1498,6 +1584,7 @@ void RoutingManager::FollowRouteImpl()
 void RoutingManager::CloseRouting(bool removeRoutePoints)
 {
   bool const wasMixed = static_cast<bool>(m_mixedJourney);
+  CancelMixedRetry();
   m_mixedJourney.reset();
   CancelMixedPlanning();
   // Hide preview.
