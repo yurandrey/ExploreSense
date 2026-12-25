@@ -4,6 +4,11 @@ Last updated: 2026-12-25.
 
 ## Current checkpoint — V0.3 integration, 2026-12-25
 
+## V0.3 second CI result and selective retry
+
+Run [51846849576](https://github.com/yurandrey/ExploreSense/actions/runs/51846849576), exact tested source `a921cc6d36b3b7dc42907555f8f3588d26b13258`: Android Lint SUCCESS; native Linux routing regression SUCCESS (27/27 tests actually executed, all passed, artifact 17872792246). Android WebBeta ARM64 job failed at `:app:testWebBetaUnitTest`, MixedRouteLibraryTest classMethod (MavenArtifactFetcher AssertionError caused by ExecutionException/HttpURLConnection IOException while fetching Robolectric dependency; 17 tests completed, one failed). Not a demonstrated source compile or assertion failure; no APK artifact for this attempt. Unit-test artifact 17872811807. Requested rerun of failed jobs only via GitHub API, success acknowledged, run observed queued. Preserve successful native/Lint results, retry same source without modifying or suppressing tests. If Maven failure recurs, inspect exact dependency URL/status and improve CI dependency availability. Do not mark accepted until APK and actual device validation. Docs-only commit does not trigger a new build.
+
+
 ## V0.3 first consolidated CI result and corrective build
 
 Run [51843570629](https://github.com/yurandrey/ExploreSense/actions/runs/51843570629), exact tested commit `1e5dab95a9219d175d072964731e0e915fd9f26b`, completed overall failure. Android WebBeta ARM64 assemble and configured app/SDK Java tests passed (`BUILD SUCCESSFUL in 12m 56s`), UI resource regression passed. APK artifact `17871897543` (android-WebBeta, 94,064,206 bytes, not expired); unit-test XML artifact `17870459794`. Android Lint failed on one MissingPermission at MwmActivity.java:2562 (533 app warnings, SDK 21 warnings and one baseline-filtered error). Native routing test build failed on TEST_ALMOST_EQUAL_ABS(double, int, double) in mixed_journey_test.cpp:52; actual native tests skipped. Corrected permission checks and SecurityException handling at mixed completion in both Activity and service, leaving ordinary behavior untouched; corrected expected azimuth literal to double 90.0. No lint suppression or baseline change. Build request marker changed for one consolidated retry; new run/results must be checked separately. No phone validation or V0.3 acceptance yet.
