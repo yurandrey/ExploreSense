@@ -20,6 +20,13 @@ AbsentRegionsFinder::AbsentRegionsFinder(CountryFileGetterFn countryFileGetter, 
   CHECK(m_localFileCheckerFn, ());
 }
 
+AbsentRegionsFinder::~AbsentRegionsFinder()
+{
+  // RegionsRouter borrows the delegate and data source. Never detach it on an error path.
+  if (m_routerThread)
+    m_routerThread->Cancel();
+}
+
 RouterResultCode AbsentRegionsFinder::GenerateAbsentRegions(Checkpoints const & checkpoints,
                                                             RouterDelegate const & delegate)
 {
@@ -62,7 +69,11 @@ RouterResultCode AbsentRegionsFinder::GenerateAbsentRegions(Checkpoints const & 
 
     // iOS can't reuse threads. So we need to recreate the thread.
     m_routerThread = std::make_unique<threads::Thread>();
-    m_routerThread->Create(std::move(router));
+    if (!m_routerThread->Create(std::move(router)))
+    {
+      m_routerThread.reset();
+      return RouterResultCode::InternalError;
+    }
   }
 
   return (!m_absentRegions.empty() ? RouterResultCode::NeedMoreMaps : RouterResultCode::NoError);

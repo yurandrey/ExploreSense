@@ -118,3 +118,7 @@ Added C++ MixedRouteWorker with one owned thread (existing JVM-aware threads::Si
 ## Mixed planning JNI bridge
 
 Added narrow JNI functions for explicit mode wire codes (not enum ordinals), validated coordinate/mode arrays and Mercator latitude limit, native job generation, token-specific status/cancel, per-leg code/distance/time/altitude availability, missing regions and bounded raw geometry transfer (Mercator x/y, <=200k samples per leg). All reads require a matching generation and do not install or follow a route. Ruler time remains unavailable (NaN). Added invalidation on route extension and internal reorder. No map overlay or planner controls at this checkpoint; Android UI must consume the result as planning-only, with separate error display. JNI compilation not verified. No build triggered.
+
+## Mixed worker lifetime hardening
+
+Generation tokens now use a process-wide monotonic atomic counter limited to positive JNI jlong values; recreating the worker cannot make an old UI token valid again. Added native owner-recreation test. AbsentRegionsFinder now joins/cancels its RegionsRouter at destruction instead of allowing an implicit detach with borrowed delegate/data source, and handles thread creation failure before a later GetAllRegions call. This also touches the existing single-mode finder lifecycle and requires its regression tests. Native tests registered but not run. No build triggered.

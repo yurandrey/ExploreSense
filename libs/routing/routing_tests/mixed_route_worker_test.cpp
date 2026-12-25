@@ -88,4 +88,25 @@ UNIT_TEST(MixedWorker_RejectsInvalidRequestAndCanCancel)
   TEST(snapshot.m_result, ());
   TEST_EQUAL(snapshot.m_result->m_revision, 3, ());
 }
+UNIT_TEST(MixedWorker_GenerationsSurviveOwnerRecreation)
+{
+  auto factory = [](RouterType)
+  {
+    MixedRouterComponents components;
+    components.m_router = std::make_unique<RulerRouter>();
+    return components;
+  };
+  MixedRouteRequest request{1, {{0, 0}, {1, 0}}, {RouterType::Ruler}};
+  uint64_t first;
+  {
+    MixedRouteWorker worker(factory);
+    first = worker.Submit(request);
+    TEST_NOT_EQUAL(first, 0, ());
+  }
+  MixedRouteWorker worker(factory);
+  auto const next = worker.Submit(request);
+  TEST_GREATER(next, first, ());
+  worker.Cancel(first);
+  TEST_EQUAL(worker.GetSnapshot().m_id, next, ());
+}
 }  // namespace

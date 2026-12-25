@@ -27,6 +27,7 @@ class AbsentRegionsFinder
 public:
   AbsentRegionsFinder(CountryFileGetterFn countryFileGetter, LocalFileCheckerFn localFileChecker,
                       std::shared_ptr<NumMwmIds> numMwmIds, DataSource & dataSource);
+  ~AbsentRegionsFinder();
 
   /**
    * @brief Prepares the set of absent regions (MWMs) for later retrieval.

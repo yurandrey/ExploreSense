@@ -51,7 +51,6 @@ private:
   mutable std::mutex m_mutex;
   std::condition_variable m_cv;
   bool m_exit = false;
-  uint64_t m_nextId = 0;
   std::optional<Job> m_pending;
   std::shared_ptr<RouterDelegate> m_activeDelegate;
   Snapshot m_snapshot;

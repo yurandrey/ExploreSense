@@ -3,12 +3,28 @@
 #include "base/exception.hpp"
 #include "base/logging.hpp"
 
+#include <atomic>
 #include <exception>
 #include <limits>
 #include <utility>
 
 namespace routing
 {
+namespace
+{
+// Generation tokens must not repeat even when the owner destroys and recreates its worker.
+std::atomic<uint64_t> g_mixedGeneration{0};
+
+uint64_t NextMixedGeneration()
+{
+  uint64_t current = g_mixedGeneration.load(std::memory_order_relaxed);
+  while (current < static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
+    if (g_mixedGeneration.compare_exchange_weak(current, current + 1, std::memory_order_relaxed))
+      return current + 1;
+  return 0;
+}
+}  // namespace
+
 MixedRouteWorker::MixedRouteWorker(MixedRouterFactory factory)
   : m_factory(std::move(factory))
   , m_thread([this] { Run(); })
@@ -38,10 +54,12 @@ uint64_t MixedRouteWorker::Submit(MixedRouteRequest request, uint32_t timeoutSec
   if (!m_factory || !request.IsValid())
     return 0;
   std::lock_guard lock(m_mutex);
-  if (m_exit || m_nextId == std::numeric_limits<uint64_t>::max())
+  if (m_exit)
+    return 0;
+  uint64_t const id = NextMixedGeneration();
+  if (id == 0)
     return 0;
   CancelLocked();
-  uint64_t const id = ++m_nextId;
   m_pending.emplace(Job{id, std::move(request), timeoutSec});
   m_snapshot = {id, State::Running, nullptr};
   m_cv.notify_one();
