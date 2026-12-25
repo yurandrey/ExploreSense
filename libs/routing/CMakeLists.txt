@@ -100,6 +100,8 @@ set(SRC
   maxspeeds_serialization.cpp
   maxspeeds_serialization.hpp
   mixed_follow_sequence.hpp
+  mixed_journey.cpp
+  mixed_journey.hpp
   mixed_route.cpp
   mixed_route.hpp
   mixed_route_worker.cpp

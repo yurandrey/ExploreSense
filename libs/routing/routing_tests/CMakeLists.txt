@@ -23,6 +23,7 @@ set(SRC
   index_graph_tools.hpp
   maxspeeds_tests.cpp
   mixed_route_test.cpp
+  mixed_journey_test.cpp
   mixed_route_worker_test.cpp
   mwm_hierarchy_test.cpp
   nearest_edge_finder_tests.cpp

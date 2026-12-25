@@ -54,6 +54,36 @@ public:
   size_t GetLegIndex() const { return m_index; }
   size_t GetLegCount() const { return m_legs.size(); }
   uint64_t GetActiveRouteId() const { return m_routeId; }
+  Token GetToken() const { return CurrentToken(); }
+  Leg GetLeg() const { return m_legs[m_index]; }
+
+  // Re-evaluate only the boundary immediately after the active road leg.
+  // Never change a completed step or its token; a future connector has no issued token.
+  bool UpdateNextConnection(Token token, std::optional<Leg> connection)
+  {
+    if (m_phase != Phase::Following || !(token == CurrentToken()) ||
+        m_legs[m_index].m_isConnection || m_legs[m_index].m_manual)
+      return false;
+    size_t const next = m_index + 1;
+    bool const exists = next < m_legs.size() && m_legs[next].m_isConnection;
+    if (connection)
+    {
+      if (!connection->m_manual || !connection->m_isConnection ||
+          connection->m_sourceLeg != m_legs[m_index].m_sourceLeg ||
+          next + (exists ? 1 : 0) >= m_legs.size())
+        return false;
+      if (exists)
+        m_legs[next] = *connection;
+      else
+      {
+        if (m_legs.size() >= 127) return false;
+        m_legs.insert(m_legs.begin() + next, *connection);
+      }
+    }
+    else if (exists)
+      m_legs.erase(m_legs.begin() + next);
+    return true;
+  }
 
   std::optional<Request> BeginLeg()
   {

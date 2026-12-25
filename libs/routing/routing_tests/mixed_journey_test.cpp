@@ -1,0 +1,86 @@
+#include "testing/testing.hpp"
+#include "routing/mixed_journey.hpp"
+#include "geometry/mercator.hpp"
+#include <limits>
+
+namespace
+{
+using namespace routing;
+
+std::shared_ptr<MixedRouteResult> JourneyResult(double gapDegrees)
+{
+  auto result = std::make_shared<MixedRouteResult>();
+  result->m_validRequest = true;
+  result->m_requestedPoints = {{0,0},{1,0},{2,0}};
+  for (size_t i = 0; i < 2; ++i)
+  {
+    MixedLegResult leg;
+    leg.m_mode = i == 0 ? RouterType::Vehicle : RouterType::Bicycle;
+    leg.m_code = RouterResultCode::NoError;
+    std::vector<m2::PointD> points = i == 0 ? std::vector<m2::PointD>{{0,0},{1,0}} :
+        std::vector<m2::PointD>{{1+gapDegrees,0},{2,0}};
+    leg.m_route = std::make_shared<Route>("test", points, i+1);
+    leg.m_distanceM = leg.m_route->GetTotalDistanceMeters();
+    leg.m_timeSec = 60;
+    result->m_legs.push_back(std::move(leg));
+  }
+  return result;
+}
+
+UNIT_TEST(MixedJourney_RerouteCreatesConnectorAndDirectArrivalIsExplicit)
+{
+  auto result = JourneyResult(0);
+  auto journey = MixedJourney::Create(1,result);
+  TEST(journey, ());
+  TEST_EQUAL(journey->GetStepCount(), 2, ());
+  auto car = journey->Begin();
+  TEST(car && car->m_route, ());
+  TEST(journey->Ready(car->m_token, RouterType::Vehicle, 10), ());
+  TEST(journey->Start(car->m_token, RouterType::Vehicle, 10), ());
+  TEST(journey->ReplaceRoute(car->m_token, RouterType::Vehicle, 10, 11), ());
+  TEST(!journey->ArriveRoad(car->m_token, RouterType::Vehicle, 10, {0.999,0}), ());
+  TEST_EQUAL(journey->GetStepCount(), 2, ());
+  TEST(journey->ArriveRoad(car->m_token, RouterType::Vehicle, 11, {0.999,0}), ());
+  TEST_EQUAL(journey->GetStepCount(), 3, ());
+  TEST(journey->Advance(car->m_token), ());
+  auto walk = journey->Begin();
+  TEST(walk && walk->m_leg.m_isConnection && !walk->m_route, ());
+  TEST_EQUAL(walk->m_start, m2::PointD(0.999,0), ());
+  TEST_EQUAL(walk->m_finish, m2::PointD(1,0), ());
+  auto info = journey->GetDirectInfo(walk->m_token, walk->m_start, 5);
+  TEST(info && info->m_trueBearingDeg && !info->m_nearTarget, ());
+  TEST_ALMOST_EQUAL_ABS(*info->m_trueBearingDeg, 90, 0.001, ());
+  TEST(!journey->ConfirmDirectArrival(walk->m_token, walk->m_start, 5), ());
+  TEST(!journey->ConfirmDirectArrival(walk->m_token, walk->m_finish, 31), ());
+  TEST(!journey->ConfirmDirectArrival(car->m_token, walk->m_finish, 1), ());
+  TEST(journey->ConfirmDirectArrival(walk->m_token, walk->m_finish, 1), ());
+  TEST(journey->Advance(walk->m_token), ());
+  auto bike = journey->Begin();
+  TEST(bike && bike->m_leg.m_sourceLeg == 1 && bike->m_route, ());
+  TEST_EQUAL(result->m_legs.size(), 2, ());
+}
+
+UNIT_TEST(MixedJourney_RerouteRemovesUnneededConnector)
+{
+  auto result = JourneyResult(0.001);
+  auto journey = MixedJourney::Create(2,result);
+  TEST(journey, ());
+  TEST_EQUAL(journey->GetStepCount(), 3, ());
+  auto car = journey->Begin();
+  TEST(car, ());
+  TEST(journey->Ready(car->m_token, RouterType::Vehicle, 1), ());
+  TEST(journey->Start(car->m_token, RouterType::Vehicle, 1), ());
+  TEST(journey->ArriveRoad(car->m_token, RouterType::Vehicle, 1, {1.001,0}), ());
+  TEST_EQUAL(journey->GetStepCount(), 2, ());
+  TEST(journey->Advance(car->m_token), ());
+  TEST(journey->Begin()->m_leg.m_mode == RouterType::Bicycle, ());
+}
+
+UNIT_TEST(MixedJourney_RejectsIncompleteResult)
+{
+  auto result = JourneyResult(0);
+  result->m_legs.back().m_route.reset();
+  TEST(!MixedJourney::Create(3,result), ());
+  TEST(!MixedJourney::Create(3,{}), ());
+}
+}  // namespace
