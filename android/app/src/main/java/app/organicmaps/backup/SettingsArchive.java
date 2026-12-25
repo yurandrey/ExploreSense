@@ -42,7 +42,7 @@ public final class SettingsArchive
   {
     JSONObject json = new JSONObject();
     json.put("format", "ExploreSense-settings");
-    json.put("version", 1);
+    json.put("version", 2);
     json.put("theme", Config.UiTheme.getUiThemeSettings());
     json.put("interfaceScale", Config.getInterfaceScale());
     json.put("volumeZoomStep", Config.getVolumeZoomStep());
@@ -53,6 +53,7 @@ public final class SettingsArchive
     json.put("volumeZoom", Config.isVolumeZoomEnabled());
     json.put("crosshair", Config.isMapCrosshairEnabled());
     json.put("coverage", Config.isDownloadedAreasEnabled());
+    json.put("coverageMaxZoom", Config.getDownloadedAreasMaxZoom());
     json.put("keepScreenOn", Config.isKeepScreenOnEnabled());
     json.put("mapPanel", MapDataPanel.isEnabled(context));
     json.put("autoDownload", Config.isAutodownloadEnabled());
@@ -81,9 +82,16 @@ public final class SettingsArchive
 
   private static JSONObject validate(JSONObject json) throws JSONException
   {
-    if (json.length() != 15 || !"ExploreSense-settings".equals(json.get("format")) ||
-        integer(json, "version") != 1)
+    int version = integer(json, "version");
+    if (!"ExploreSense-settings".equals(json.get("format")) ||
+        !((version == 1 && json.length() == 15) || (version == 2 && json.length() == 16)))
       throw new JSONException("Unknown archive format");
+    if (version == 2)
+    {
+      int maxZoom = integer(json, "coverageMaxZoom");
+      if (maxZoom < Config.COVERAGE_MIN_ZOOM || maxZoom > Config.COVERAGE_MAX_ZOOM)
+        throw new JSONException("Invalid coverage zoom");
+    }
     Object theme = json.get("theme");
     if (!(theme instanceof String) || !Arrays.asList("default", "night", "red_night",
         "high_contrast", "high_contrast_dark").contains(theme))
@@ -217,6 +225,8 @@ public final class SettingsArchive
       Config.setVolumeZoomEnabled(json.getBoolean("volumeZoom"));
       Config.setMapCrosshairEnabled(json.getBoolean("crosshair"));
       Config.setDownloadedAreasEnabled(json.getBoolean("coverage"));
+      if (integer(json, "version") == 2)
+        app.organicmaps.sdk.Framework.nativeSetDownloadedAreasMaxZoom(integer(json, "coverageMaxZoom"));
       Config.setKeepScreenOnEnabled(json.getBoolean("keepScreenOn"));
       Config.setAutodownloadEnabled(json.getBoolean("autoDownload"));
       SharedPreferences.Editor panel = PreferenceManager.getDefaultSharedPreferences(context).edit()
