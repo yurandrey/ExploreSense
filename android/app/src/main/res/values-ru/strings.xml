@@ -1292,4 +1292,14 @@
     <string name="es_auto_altitude_unsupported">Для локального преобразования высоты требуется Android 14 или новее.</string>
     <string name="es_auto_altitude_wait">Ожидание подходящих высот GPS и соответствующих измерений давления. Сетевой и комбинированный источники не используются.</string>
     <string name="es_auto_altitude_status">Опорное давление: %1$.2f гПа; возраст: %2$d с; отсчётов: %3$d; медианная вертикальная погрешность входных данных: %4$.1f м (не точность результата).</string>
+    <string name="es_diag_test_start">Запустить независимый тест</string>
+    <string name="es_diag_test_stop">Остановить тест</string>
+    <string name="es_diag_test_result">Результаты независимого теста</string>
+    <string name="es_diag_test_failed">Не удалось начать: проверьте разрешение и доступность источника.</string>
+    <string name="es_diag_test_idle">Тест выключен. Запрос раз в секунду, без передачи точек в навигацию.</string>
+    <string name="es_diag_test_unavailable">Независимый системный источник недоступен.</string>
+    <string name="es_diag_test_stats">Запрошено: 1000 мс; точек: %1$d; фактический интервал: %2$s мс; первая новая точка: %3$s с</string>
+    <string name="es_diag_nmea">NMEA и сообщаемые DOP</string>
+    <string name="es_diag_raw_title">Сырые измерения GNSS</string>
+    <string name="es_diag_raw_unavailable">Требуется Android 7 или новее и поддержка приёмником.</string>
 </resources>

@@ -1379,4 +1379,14 @@
     <string name="es_auto_altitude_unsupported">Android 14 or newer is required for the local altitude conversion.</string>
     <string name="es_auto_altitude_wait">Waiting for suitable GPS heights and paired pressure readings. Fused and network fixes are not used.</string>
     <string name="es_auto_altitude_status">Reference: %1$.2f hPa; age: %2$d s; samples: %3$d; median input vertical uncertainty: %4$.1f m (not output accuracy).</string>
+    <string name="es_diag_test_start">Start independent test</string>
+    <string name="es_diag_test_stop">Stop test</string>
+    <string name="es_diag_test_result">Independent test results</string>
+    <string name="es_diag_test_failed">Cannot start: check location permission and provider availability.</string>
+    <string name="es_diag_test_idle">Test off. Explicit request at 1 s; no navigation injection.</string>
+    <string name="es_diag_test_unavailable">Independent Android provider unavailable.</string>
+    <string name="es_diag_test_stats">Requested: 1000 ms; fixes: %1$d; actual interval: %2$s ms; first new fix: %3$s s</string>
+    <string name="es_diag_nmea">NMEA and reported DOP</string>
+    <string name="es_diag_raw_title">Raw GNSS measurements</string>
+    <string name="es_diag_raw_unavailable">Requires Android 7 or newer and supported receiver.</string>
 </resources>

@@ -5,6 +5,10 @@
   <app.organicmaps.settings.DiagnosticChartPreference android:key="diagnostics_chart" android:persistent="false" />
   <Preference android:key="diagnostics_satellites" android:title="@string/es_diag_satellites" android:selectable="false"/>
   <Preference android:key="diagnostics_sensor_live" android:title="@string/es_diag_live_sensor" android:selectable="false"/>
+  <Preference android:key="diagnostics_test_button" android:persistent="false" android:title="@string/es_diag_test_start"/>
+  <Preference android:key="diagnostics_test_result" android:selectable="false" android:title="@string/es_diag_test_result"/>
+  <Preference android:key="diagnostics_nmea" android:selectable="false" android:title="@string/es_diag_nmea"/>
+  <Preference android:key="diagnostics_raw" android:selectable="false" android:title="@string/es_diag_raw_title"/>
   <PreferenceCategory android:key="diagnostics_provider_list" android:title="@string/es_diag_providers"/>
   <PreferenceCategory android:key="diagnostics_sensor_list" android:title="@string/es_phone_sensors"/>
 </androidx.preference.PreferenceScreen>

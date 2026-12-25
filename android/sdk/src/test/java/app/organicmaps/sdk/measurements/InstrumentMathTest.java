@@ -206,4 +206,24 @@ public class InstrumentMathTest
     assertTrue(ref.referencePa(start + 120_000_000_000L) > initial);
   }
 
+  private static String nmea(String payload)
+  {
+    int checksum = 0;
+    for (int i = 0; i < payload.length(); ++i) checksum ^= payload.charAt(i);
+    return "$" + payload + "*" + String.format(java.util.Locale.US, "%02X", checksum);
+  }
+
+  @Test public void gsaDopChecksChecksumAndFix()
+  {
+    String payload = "GNGSA,A,3,01,02,03,04,05,06,07,08,09,10,11,12,1.8,1.0,1.5,1";
+    app.organicmaps.sdk.location.NmeaDop dop = app.organicmaps.sdk.location.NmeaDop.parse(nmea(payload));
+    assertNotNull(dop);
+    assertEquals(1.8, dop.pdop, 0.00001);
+    assertEquals(1.0, dop.hdop, 0.00001);
+    assertEquals(1.5, dop.vdop, 0.00001);
+    assertNull(app.organicmaps.sdk.location.NmeaDop.parse(nmea(payload.replace(",A,3,", ",A,1,"))));
+    assertNull(app.organicmaps.sdk.location.NmeaDop.parse(nmea(payload).replace("1.8", "1.9")));
+    assertNull(app.organicmaps.sdk.location.NmeaDop.parse("$GNGSA"));
+  }
+
 }

@@ -50,12 +50,20 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
   private Preference providers;
   private Preference satellites;
   private DiagnosticChartPreference chart;
+  private ProviderDiagnosticSession providerTest;
+  private RawGnssDiagnosticSession rawGnss;
+  private Preference providerTestButton;
+  private Preference providerTestResult;
+  private Preference nmeaResult;
+  private Preference rawResult;
   private final Runnable refresh = new Runnable() {
     @Override public void run()
     {
       if (!isResumed() || location == null) return;
       if ("provider".equals(sourceKind) || "gnss".equals(sourceKind)) refreshPosition();
       if ("sensor".equals(sourceKind)) refreshSensor();
+      if ("provider".equals(sourceKind)) refreshProviderTest();
+      if ("raw".equals(sourceKind)) refreshRaw();
       handler.postDelayed(this, 500);
     }
   };
@@ -71,6 +79,10 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     satellites = getPreference("diagnostics_satellites");
     live = getPreference("diagnostics_sensor_live");
     chart = getPreference("diagnostics_chart");
+    providerTestButton = getPreference("diagnostics_test_button");
+    providerTestResult = getPreference("diagnostics_test_result");
+    nmeaResult = getPreference("diagnostics_nmea");
+    rawResult = getPreference("diagnostics_raw");
     PreferenceCategory category = getPreference("diagnostics_sensor_list");
     PreferenceCategory position = getPreference("diagnostics_provider_list");
     Preference explanation = getPreference("diagnostics_explanation");
@@ -87,6 +99,22 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     live.setVisible("sensor".equals(sourceKind));
     chart.setVisible("gnss".equals(sourceKind) || "sensor".equals(sourceKind));
     chart.setSkyMode("gnss".equals(sourceKind));
+    providerTestButton.setVisible("provider".equals(sourceKind));
+    providerTestResult.setVisible("provider".equals(sourceKind));
+    nmeaResult.setVisible("raw".equals(sourceKind));
+    rawResult.setVisible("raw".equals(sourceKind));
+    if ("provider".equals(sourceKind))
+    {
+      providerTest = new ProviderDiagnosticSession(context, providerName);
+      providerTestButton.setEnabled(providerTest.available());
+      providerTestButton.setOnPreferenceClickListener(pref -> {
+        if (providerTest.running()) providerTest.stop();
+        else if (!providerTest.start())
+          android.widget.Toast.makeText(requireContext(), R.string.es_diag_test_failed, android.widget.Toast.LENGTH_SHORT).show();
+        refreshProviderTest();
+        return true;
+      });
+    }
     if ("sensor".equals(sourceKind))
     {
       int sensorIndex = args == null ? -1 : args.getInt(SENSOR_INDEX, -1);
@@ -129,6 +157,12 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     gnss.setFragment(MeasurementDiagnosticsFragment.class.getName());
     gnss.getExtras().putString(KIND, "gnss");
     position.addPreference(gnss);
+    Preference raw = new Preference(context);
+    raw.setPersistent(false);
+    raw.setTitle(R.string.es_diag_raw_title);
+    raw.setFragment(MeasurementDiagnosticsFragment.class.getName());
+    raw.getExtras().putString(KIND, "raw");
+    position.addPreference(raw);
 
     for (int n = 0; n < available.size(); ++n)
     {
@@ -187,6 +221,11 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     if ("provider".equals(sourceKind) || "gnss".equals(sourceKind))
       location.setDetailedDiagnostics(true);
     if ("sensor".equals(sourceKind)) startSensor();
+    if ("raw".equals(sourceKind) && Build.VERSION.SDK_INT >= 24)
+    {
+      rawGnss = new RawGnssDiagnosticSession(requireContext());
+      rawGnss.start();
+    }
     refresh.run();
   }
 
@@ -194,6 +233,9 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
   {
     handler.removeCallbacks(refresh);
     stopSensor();
+    if (providerTest != null) providerTest.stop();
+    if (Build.VERSION.SDK_INT >= 24 && rawGnss != null) rawGnss.stop();
+    rawGnss = null;
     chart.clear();
     if (location != null && ("provider".equals(sourceKind) || "gnss".equals(sourceKind)))
       location.setDetailedDiagnostics(false);
@@ -341,6 +383,49 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     }
     if (!found) text.append("\n\n").append(getString(R.string.es_diag_wait_source));
     providers.setSummary(text.toString());
+  }
+
+  private void refreshProviderTest()
+  {
+    if (providerTest == null) return;
+    providerTestButton.setTitle(providerTest.running() ? R.string.es_diag_test_stop : R.string.es_diag_test_start);
+    if (!providerTest.running())
+    {
+      providerTestResult.setSummary(providerTest.available() ? R.string.es_diag_test_idle : R.string.es_diag_test_unavailable);
+      return;
+    }
+    StringBuilder text = new StringBuilder(getString(R.string.es_diag_test_stats,
+        providerTest.count(), providerTest.intervalNs() > 0 ? number(providerTest.intervalNs() / 1e6) : "—",
+        providerTest.firstFixNs() >= 0 ? number(providerTest.firstFixNs() / 1e9) : "—"));
+    Location fix = providerTest.latest();
+    if (fix != null)
+    {
+      text.append("\n").append(String.format(Locale.US, "%.7f, %.7f", fix.getLatitude(), fix.getLongitude()))
+          .append(" · ").append(age(fix.getElapsedRealtimeNanos()))
+          .append("\n").append(getString(R.string.es_diag_hacc)).append(": ")
+          .append(fix.hasAccuracy() ? number(fix.getAccuracy()) + " m" : "—")
+          .append("\n").append(getString(R.string.es_diag_ellipsoid)).append(": ")
+          .append(fix.hasAltitude() ? number(fix.getAltitude()) + " m" : "—");
+      if (Build.VERSION.SDK_INT >= 26)
+        text.append("\n").append(getString(R.string.es_diag_vacc)).append(": ")
+            .append(fix.hasVerticalAccuracy() ? number(fix.getVerticalAccuracyMeters()) + " m" : "—");
+      if (Build.VERSION.SDK_INT >= 34)
+        text.append("\n").append(getString(R.string.es_diag_msl)).append(": ")
+            .append(fix.hasMslAltitude() ? number(fix.getMslAltitudeMeters()) + " m" : "—");
+    }
+    providerTestResult.setSummary(text.toString());
+  }
+
+  private void refreshRaw()
+  {
+    if (Build.VERSION.SDK_INT < 24 || rawGnss == null)
+    {
+      nmeaResult.setSummary(R.string.es_diag_raw_unavailable);
+      rawResult.setSummary(R.string.es_diag_raw_unavailable);
+      return;
+    }
+    nmeaResult.setSummary(rawGnss.nmeaSummary());
+    rawResult.setSummary(rawGnss.rawSummary());
   }
 
   private static String constellation(int type)
