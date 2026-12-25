@@ -30,6 +30,7 @@ final class TimerAlarms
   private static final String CHANNEL = "exploresense_timer_alarms";
   private static final String PREFS = "exploresense_timer_state";
   private static final int ID = 81640;
+  private static Integer bootCount;
 
   private TimerAlarms() {}
 
@@ -46,8 +47,10 @@ final class TimerAlarms
   private static String key(int index, String field) { return index + "_" + field; }
   private static int boot(Context context)
   {
-    return Build.VERSION.SDK_INT >= 24 ?
-        Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1) : -1;
+    if (bootCount == null)
+      bootCount = Build.VERSION.SDK_INT >= 24 ?
+          Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1) : -1;
+    return bootCount;
   }
 
   static DeadlineCountdown read(Context context, int index)
@@ -251,7 +254,12 @@ final class TimerAlarms
   /** No countdown is restarted automatically after reboot. Keep only configured durations. */
   static void clearAfterBoot(Context context)
   {
+    int currentBoot = boot(context);
     for (int i = 0; i < COUNT; i++)
+    {
+      // A late BOOT_COMPLETED must not cancel an alarm already started in this boot.
+      if (currentBoot >= 0 && prefs(context).getInt(key(i, "boot"), -1) == currentBoot) continue;
       reset(context, i, read(context, i).durationMs);
+    }
   }
 }

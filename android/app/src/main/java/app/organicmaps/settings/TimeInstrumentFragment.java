@@ -46,6 +46,7 @@ public final class TimeInstrumentFragment extends Fragment
   private boolean countdown;
   private TextView alarmStatus;
   private Button exactAccess;
+  private long nextStatusRefresh;
   private final ActivityResultLauncher<String> notificationPermission =
       registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
         if (isAdded()) message(granted ? R.string.es_timer_press_start : R.string.es_timer_notifications_required);
@@ -199,8 +200,9 @@ public final class TimeInstrumentFragment extends Fragment
   {
     long now = SystemClock.elapsedRealtime();
     for (ClockCard card : cards) card.update(now);
-    if (alarmStatus != null && exactAccess != null)
+    if (alarmStatus != null && exactAccess != null && now >= nextStatusRefresh)
     {
+      nextStatusRefresh = now + 1000;
       boolean exact = TimerAlarms.exactAllowed(requireContext());
       boolean visible = TimerAlarms.notificationsAllowed(requireContext());
       int label = !visible ? R.string.es_timer_notifications_required :
@@ -275,6 +277,7 @@ public final class TimeInstrumentFragment extends Fragment
   @Override public void onResume()
   {
     super.onResume();
+    nextStatusRefresh = 0;
     if (countdown) TimerAlarms.resumeAlarms(requireContext());
     render();
     handler.postDelayed(refresh, 100);

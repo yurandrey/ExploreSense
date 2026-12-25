@@ -1359,7 +1359,7 @@
     <string name="es_astro_moon">Луна</string>
     <string name="es_astro_polaris">Полярная звезда</string>
     <string name="es_astro_solar_compass">Солнечный компас и тень</string>
-    <string name="es_astro_calendar">Рассчитать астрономический календарь на 7 дней</string>
+    <string name="es_astro_calendar">Ближайшие 7 дней (сегодня и ещё 6 суток)</string>
     <string name="es_astro_bad_date">Недопустимая дата или время (поддерживаются 1900–2100 годы).</string>
     <string name="es_astro_no_position">Нет подходящих координат за последние 30 секунд. Введите их вручную.</string>
     <string name="es_astro_calculate_prompt">Введите координаты и нажмите «Рассчитать».</string>
@@ -1401,4 +1401,6 @@
     <string name="es_timer_inexact">Точные будильники не разрешены. Фоновые сигналы могут задерживаться.</string>
     <string name="es_timer_schedule_failed">Не удалось запланировать таймер. Проверьте настройки Android.</string>
     <string name="es_timer_save_failed">Не удалось сохранить состояние таймера.</string>
+    <string name="es_astro_calendar_title">Астрономический календарь</string>
+    <string name="es_astro_calendar_date">Календарь на выбранную дату</string>
 </resources>

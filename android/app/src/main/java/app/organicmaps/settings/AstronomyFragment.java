@@ -54,7 +54,7 @@ public final class AstronomyFragment extends Fragment
   private EditText latitude, longitude, height;
   private Button date, time;
   private CheckBox utc;
-  private TextView zoneLabel, sunText, moonText, starText, shadowText, calendarText;
+  private TextView zoneLabel, sunText, moonText, starText, shadowText, selectedCalendarText, weekCalendarText;
   private SolarRose solarRose;
   private final TextWatcher inputs = new TextWatcher() {
     @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -98,7 +98,7 @@ public final class AstronomyFragment extends Fragment
     });
     height = number(page.body, R.string.es_astro_rod, false);
     height.setText(state == null ? "1" : state.getString("height", "1"));
-    page.button(page.body, R.string.es_astro_calculate).setOnClickListener(v -> calculate(false));
+    page.button(page.body, R.string.es_astro_calculate).setOnClickListener(v -> calculate());
     page.text(page.body, 20, false).setText(R.string.es_astro_sun);
     sunText = page.text(page.body, 16, false);
     page.text(page.body, 20, false).setText(R.string.es_astro_moon);
@@ -110,8 +110,11 @@ public final class AstronomyFragment extends Fragment
     solarRose = new SolarRose(context);
     page.body.addView(solarRose, new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, page.dp(240)));
-    page.button(page.body, R.string.es_astro_calendar).setOnClickListener(v -> calculate(true));
-    calendarText = page.text(page.body, 15, false);
+    page.text(page.body, 20, false).setText(R.string.es_astro_calendar_title);
+    page.button(page.body, R.string.es_astro_calendar_date).setOnClickListener(v -> calculateCalendar(false));
+    selectedCalendarText = page.text(page.body, 15, false);
+    page.button(page.body, R.string.es_astro_calendar).setOnClickListener(v -> calculateCalendar(true));
+    weekCalendarText = page.text(page.body, 15, false);
     latitude.addTextChangedListener(inputs);
     longitude.addTextChangedListener(inputs);
     height.addTextChangedListener(inputs);
@@ -220,12 +223,18 @@ public final class AstronomyFragment extends Fragment
 
   private void clearResults()
   {
+    clearMomentResults();
+    if (selectedCalendarText != null) selectedCalendarText.setText("");
+    if (weekCalendarText != null) weekCalendarText.setText("");
+  }
+
+  private void clearMomentResults()
+  {
     if (sunText == null) return;
     sunText.setText(R.string.es_astro_calculate_prompt);
     moonText.setText("—");
     starText.setText("—");
     shadowText.setText("—");
-    calendarText.setText("");
     solarRose.bearing = Double.NaN;
     solarRose.setVisibility(View.GONE);
     solarRose.invalidate();
@@ -287,9 +296,9 @@ public final class AstronomyFragment extends Fragment
     return getString(R.string.es_astro_phase, getString(PHASES[p.sector]), p.illuminated * 100);
   }
 
-  private void calculate(boolean includeCalendar)
+  private void calculate()
   {
-    clearResults();
+    clearMomentResults();
     double lat = read(latitude), lon = read(longitude), rod = read(height);
     if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180))
     {
@@ -331,28 +340,58 @@ public final class AstronomyFragment extends Fragment
         solarRose.setVisibility(View.VISIBLE);
         solarRose.invalidate();
       }
-      if (includeCalendar)
-      {
-        StringBuilder text = new StringBuilder();
-        for (int i = 0; i < 7; i++)
-        {
-          long until = nextDay(start), dayDuration = until - start;
-          DayEvents s = Astronomy.events(Body.SUN, lat, lon, start, until, Astronomy.SUN_HORIZON);
-          DayEvents m = Astronomy.events(Body.MOON, lat, lon, start, until, Astronomy.MOON_HORIZON);
-          if (i != 0) text.append("\n\n");
-          text.append(format(start, "yyyy-MM-dd")).append("\n")
-              .append(crossings(R.string.es_astro_sun_horizon, s, dayDuration)).append("\n")
-              .append(daylight(s)).append("\n")
-              .append(crossings(R.string.es_astro_moon_horizon, m, dayDuration)).append("\n")
-              .append(phase(start + dayDuration / 2));
-          start = until;
-        }
-        calendarText.setText(text);
-      }
     }
     catch (IllegalArgumentException ex)
     {
-      clearResults();
+      clearMomentResults();
+      message(R.string.es_astro_bad_date);
+    }
+  }
+
+  /** Week starts today in the selected zone, independent of the selected ephemeris date. */
+  private void calculateCalendar(boolean week)
+  {
+    TextView output = week ? weekCalendarText : selectedCalendarText;
+    output.setText("");
+    double lat = read(latitude), lon = read(longitude);
+    if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180))
+    {
+      message(R.string.es_astro_bad_coordinates);
+      return;
+    }
+    long instant = week ? System.currentTimeMillis() : selected;
+    int year = calendar(instant).get(Calendar.YEAR);
+    if (year < 1900 || year > 2100)
+    {
+      message(R.string.es_astro_bad_date);
+      return;
+    }
+    try
+    {
+      long start = dayStart(instant);
+      StringBuilder text = new StringBuilder(zone().getID()).append("\n\n");
+      int days = week ? 7 : 1;
+      for (int i = 0; i < days; i++)
+      {
+        long end = nextDay(start), duration = end - start;
+        if (i != 0) text.append("\n\n");
+        DayEvents sun = Astronomy.events(Body.SUN, lat, lon, start, end, Astronomy.SUN_HORIZON);
+        DayEvents moon = Astronomy.events(Body.MOON, lat, lon, start, end, Astronomy.MOON_HORIZON);
+        text.append(format(start, "yyyy-MM-dd")).append("\n")
+            .append(crossings(R.string.es_astro_sun_horizon, sun, duration)).append("\n")
+            .append(daylight(sun)).append("\n")
+            .append(crossings(R.string.es_astro_civil, Astronomy.events(Body.SUN, lat, lon, start, end, -6), duration)).append("\n")
+            .append(crossings(R.string.es_astro_nautical, Astronomy.events(Body.SUN, lat, lon, start, end, -12), duration)).append("\n")
+            .append(crossings(R.string.es_astro_astronomical, Astronomy.events(Body.SUN, lat, lon, start, end, -18), duration)).append("\n")
+            .append(crossings(R.string.es_astro_moon_horizon, moon, duration)).append("\n")
+            .append(phase(start + duration / 2));
+        start = end;
+      }
+      output.setText(text);
+    }
+    catch (IllegalArgumentException ex)
+    {
+      output.setText("");
       message(R.string.es_astro_bad_date);
     }
   }
@@ -375,7 +414,7 @@ public final class AstronomyFragment extends Fragment
     latitude = longitude = height = null;
     date = time = null;
     utc = null;
-    zoneLabel = sunText = moonText = starText = shadowText = calendarText = null;
+    zoneLabel = sunText = moonText = starText = shadowText = selectedCalendarText = weekCalendarText = null;
     solarRose = null;
     super.onDestroyView();
   }

@@ -98,7 +98,12 @@ public final class StepCountingService extends Service
     // The service owns the listener. UI disables actions during the start/stop transition.
     if (!running()) return;
     starting = true;
-    context.stopService(new Intent(context, StepCountingService.class));
+    if (!context.stopService(new Intent(context, StepCountingService.class)))
+    {
+      SESSION.pause();
+      starting = false;
+      status = R.string.es_steps_paused;
+    }
   }
 
   static void resetPaused()
@@ -237,7 +242,8 @@ public final class StepCountingService extends Service
       stopCounting();
       return;
     }
-    NotificationManagerCompat.from(this).notify(ID, notification());
+    try { NotificationManagerCompat.from(this).notify(ID, notification()); }
+    catch (SecurityException ex) { stopCounting(); }
   }
 
   private void cleanup()

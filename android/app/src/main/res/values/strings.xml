@@ -1446,7 +1446,7 @@
     <string name="es_astro_moon">Moon</string>
     <string name="es_astro_polaris">Polaris</string>
     <string name="es_astro_solar_compass">Solar compass and shadow</string>
-    <string name="es_astro_calendar">Calculate seven-day astronomical calendar</string>
+    <string name="es_astro_calendar">Next 7 days (from today)</string>
     <string name="es_astro_bad_date">Invalid date/time or outside supported range (1900–2100).</string>
     <string name="es_astro_no_position">No suitable app position within 30 seconds. Enter coordinates manually.</string>
     <string name="es_astro_calculate_prompt">Enter coordinates and press Calculate.</string>
@@ -1488,4 +1488,6 @@
     <string name="es_timer_inexact">Precise alarms are not allowed. Background alerts may be delayed.</string>
     <string name="es_timer_schedule_failed">Could not schedule timer. Check Android settings.</string>
     <string name="es_timer_save_failed">Could not save timer state.</string>
+    <string name="es_astro_calendar_title">Astronomical calendar</string>
+    <string name="es_astro_calendar_date">Calendar for selected date</string>
 </resources>

@@ -31,11 +31,12 @@ public final class StepCounterFragment extends Fragment
   private Button start, reset;
   private int localStatus;
   private boolean permissionPending;
+  private boolean requestingNotifications;
   private final ActivityResultLauncher<String> permission =
       registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
         permissionPending = false;
         localStatus = granted ? R.string.es_steps_press_start :
-            R.string.es_steps_permission_denied;
+            requestingNotifications ? R.string.es_steps_notifications_required : R.string.es_steps_permission_denied;
         render();
       });
   private final Runnable refresh = new Runnable() {
@@ -80,6 +81,7 @@ public final class StepCounterFragment extends Fragment
     if (!StepCountingService.activityAllowed(context))
     {
       permissionPending = true;
+      requestingNotifications = false;
       permission.launch(Manifest.permission.ACTIVITY_RECOGNITION);
       return;
     }
@@ -87,6 +89,7 @@ public final class StepCounterFragment extends Fragment
         Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
     {
       permissionPending = true;
+      requestingNotifications = true;
       permission.launch(Manifest.permission.POST_NOTIFICATIONS);
       return;
     }
