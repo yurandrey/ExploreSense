@@ -1608,4 +1608,13 @@
     <string name="es_mixed_cancel_journey">Cancel journey</string>
     <string name="es_mixed_cancel_journey_confirm">Cancel the entire current journey? Saved itineraries are unchanged.</string>
     <string name="es_mixed_action_failed">Action unavailable. Check current step, location and map data.</string>
+    <string name="es_mixed_recovery_item">Unfinished journey · %1$d remaining legs</string>
+    <string name="es_mixed_recovery_title">Unfinished journey</string>
+    <string name="es_mixed_recovery_help">Load the remaining itinerary into the planner and calculate it again. Completed legs are excluded. A pending straight walking connection is restored as a ruler leg. No navigation starts automatically. The checkpoint remains until a new mixed journey starts, the journey is cancelled, or you discard it.</string>
+    <string name="es_mixed_recovery_current">Replan from current position</string>
+    <string name="es_mixed_recovery_planned">Load planned starting point</string>
+    <string name="es_mixed_recovery_discard">Discard checkpoint</string>
+    <string name="es_mixed_recovery_discard_confirm">Discard this unfinished journey checkpoint? Named saved routes are unchanged.</string>
+    <string name="es_mixed_recovery_error">Could not read, save or discard the unfinished journey checkpoint.</string>
+    <string name="es_mixed_recovery_invalid_start">Current position cannot be used as the new start (for example it duplicates a remaining waypoint). Load the planned start and edit the points instead.</string>
 </resources>

@@ -1521,4 +1521,13 @@
     <string name="es_mixed_cancel_journey">Отменить маршрут</string>
     <string name="es_mixed_cancel_journey_confirm">Отменить весь текущий маршрут? Сохранённые маршруты останутся.</string>
     <string name="es_mixed_action_failed">Действие недоступно. Проверьте текущий этап, координаты и карты.</string>
+    <string name="es_mixed_recovery_item">Незавершённый маршрут · осталось участков: %1$d</string>
+    <string name="es_mixed_recovery_title">Незавершённый маршрут</string>
+    <string name="es_mixed_recovery_help">Загрузите оставшиеся точки и режимы в планировщик и рассчитайте маршрут заново. Пройденные участки исключены. Незавершённый прямой пешеходный переход восстановится как участок линейки. Навигация автоматически не запускается. Контрольная точка сохраняется до запуска нового комбинированного маршрута, отмены маршрута или её удаления.</string>
+    <string name="es_mixed_recovery_current">Пересчитать от текущей позиции</string>
+    <string name="es_mixed_recovery_planned">Загрузить плановую начальную точку</string>
+    <string name="es_mixed_recovery_discard">Удалить контрольную точку</string>
+    <string name="es_mixed_recovery_discard_confirm">Удалить контрольную точку незавершённого маршрута? Именованные сохранённые маршруты не изменятся.</string>
+    <string name="es_mixed_recovery_error">Не удалось прочитать, сохранить или удалить контрольную точку незавершённого маршрута.</string>
+    <string name="es_mixed_recovery_invalid_start">Текущую позицию нельзя использовать как новую начальную точку (например, она совпадает с оставшейся точкой маршрута). Загрузите плановое начало и отредактируйте точки.</string>
 </resources>

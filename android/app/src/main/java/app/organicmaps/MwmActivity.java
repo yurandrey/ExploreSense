@@ -114,6 +114,8 @@ import app.organicmaps.sdk.maplayer.isolines.IsolinesState;
 import app.organicmaps.sdk.routing.RouteMarkData;
 import app.organicmaps.sdk.routing.RouteMarkType;
 import app.organicmaps.sdk.routing.RoutingController;
+import app.organicmaps.sdk.routing.MixedJourneyRecovery;
+import app.organicmaps.sdk.routing.MixedRouteDraft;
 import app.organicmaps.sdk.routing.RoutingInfo;
 import app.organicmaps.sdk.routing.RoutingOptions;
 import app.organicmaps.sdk.search.SearchEngine;
@@ -763,27 +765,103 @@ public class MwmActivity extends BaseMwmFragmentActivity
     Context context = getApplicationContext();
     app.organicmaps.sdk.util.concurrency.ThreadPool.getStorage().execute(() -> {
       java.util.List<app.organicmaps.routing.MixedRouteLibrary.Entry> entries = null;
+      MixedJourneyRecovery.Snapshot recovery = null;
+      boolean recoveryError = false;
       try { entries = app.organicmaps.routing.MixedRouteLibrary.list(context); }
       catch (Exception ignored) {}
+      try { recovery = MixedJourneyRecovery.read(context); }
+      catch (Exception ignored) { recoveryError = true; }
       final var result = entries;
+      final var checkpoint = recovery;
+      final boolean failedRecovery = recoveryError;
       runOnUiThread(() -> {
         if (request != mMixedLibraryRequest || isFinishing() || isDestroyed() ||
             !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ||
             !canEditRoutePoints()) return;
-        if (result == null || result.isEmpty())
+        if (failedRecovery)
+          Toast.makeText(this,R.string.es_mixed_recovery_error,Toast.LENGTH_LONG).show();
+        if (result == null)
+          Toast.makeText(this,R.string.es_mixed_library_error,Toast.LENGTH_LONG).show();
+        if (checkpoint == null && (result == null || result.isEmpty()))
         {
-          Toast.makeText(this, result == null ? R.string.es_mixed_library_error :
-              R.string.es_mixed_library_empty, Toast.LENGTH_LONG).show();
+          if (!failedRecovery && result != null)
+            Toast.makeText(this,R.string.es_mixed_library_empty,Toast.LENGTH_LONG).show();
           return;
         }
-        CharSequence[] labels = new CharSequence[result.size()];
-        for (int i = 0; i < result.size(); i++)
-          labels[i] = getString(R.string.es_mixed_saved_item, result.get(i).name, result.get(i).legCount());
+        int offset = checkpoint == null ? 0 : 1;
+        CharSequence[] labels = new CharSequence[(result == null ? 0 : result.size())+offset];
+        if (checkpoint != null)
+          labels[0] = getString(R.string.es_mixed_recovery_item,checkpoint.legCount());
+        if (result != null)
+          for (int i = 0; i < result.size(); i++)
+            labels[i+offset] = getString(R.string.es_mixed_saved_item,result.get(i).name,result.get(i).legCount());
         mMixedPlanningDialog = new PaletteAlertDialogBuilder(this).setTitle(R.string.es_mixed_saved_routes)
-            .setItems(labels, (d, which) -> showSavedMixedActions(result.get(which)))
-            .setNegativeButton(android.R.string.cancel, null).show();
+            .setItems(labels,(d,which) -> {
+              if (checkpoint != null && which == 0) showMixedRecoveryActions(checkpoint);
+              else if (result != null) showSavedMixedActions(result.get(which-offset));
+            }).setNegativeButton(android.R.string.cancel,null).show();
       });
     });
+  }
+
+  private void showMixedRecoveryActions(MixedJourneyRecovery.Snapshot checkpoint)
+  {
+    if (!canEditRoutePoints()) return;
+    CharSequence[] choices = {getText(R.string.es_mixed_recovery_current),
+        getText(R.string.es_mixed_recovery_planned),getText(R.string.es_mixed_recovery_discard)};
+    mMixedPlanningDialog = new PaletteAlertDialogBuilder(this).setTitle(R.string.es_mixed_recovery_title)
+        .setMessage(R.string.es_mixed_recovery_help)
+        .setPositiveButton(R.string.es_mixed_load,(d,w) -> {
+          if (!canEditRoutePoints()) return;
+          mMixedPlanningDialog = new PaletteAlertDialogBuilder(this).setTitle(R.string.es_mixed_recovery_title)
+              .setItems(choices,(choice,which) -> {
+                if (!canEditRoutePoints()) return;
+                if (which == 2) { confirmDiscardMixedRecovery(checkpoint); return; }
+                try
+                {
+                  MixedRouteDraft draft;
+                  if (which == 0)
+                  {
+                    Location fix = MwmApplication.from(this).getLocationHelper().getSavedLocation();
+                    if (!LocationUtils.checkFineLocationPermission(this) || !RoutingController.validMixedFix(fix))
+                    {
+                      Toast.makeText(this,R.string.es_mixed_location_missing,Toast.LENGTH_LONG).show();
+                      return;
+                    }
+                    draft = checkpoint.draftWithStart(fix.getLatitude(),fix.getLongitude());
+                  }
+                  else draft = checkpoint.draft();
+                  loadMixedDraftIntoPlanner(draft);
+                }
+                catch (IllegalArgumentException ex)
+                {
+                  Toast.makeText(this,R.string.es_mixed_recovery_invalid_start,Toast.LENGTH_LONG).show();
+                }
+              }).setNegativeButton(android.R.string.cancel,null).show();
+        }).setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private void confirmDiscardMixedRecovery(MixedJourneyRecovery.Snapshot checkpoint)
+  {
+    mMixedPlanningDialog = new PaletteAlertDialogBuilder(this).setTitle(R.string.es_mixed_recovery_discard)
+        .setMessage(R.string.es_mixed_recovery_discard_confirm)
+        .setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(R.string.es_mixed_delete,(d,w) -> {
+          if (!canEditRoutePoints()) return;
+          Context context = getApplicationContext();
+          app.organicmaps.sdk.util.concurrency.ThreadPool.getStorage().execute(() -> {
+            boolean ok = false;
+            try { ok = MixedJourneyRecovery.clearIfUnchanged(context,checkpoint); }
+            catch (Exception ignored) {}
+            final boolean success = ok;
+            runOnUiThread(() -> {
+              if (isFinishing() || isDestroyed() || !canEditRoutePoints() ||
+                  !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return;
+              if (!success) Toast.makeText(this,R.string.es_mixed_recovery_error,Toast.LENGTH_LONG).show();
+              showSavedMixedRoutes();
+            });
+          });
+        }).show();
   }
 
   private void showSavedMixedActions(app.organicmaps.routing.MixedRouteLibrary.Entry entry)
@@ -791,40 +869,48 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (!canEditRoutePoints()) return;
     mMixedPlanningDialog = new PaletteAlertDialogBuilder(this).setTitle(entry.name)
         .setMessage(R.string.es_mixed_load_confirm)
-        .setPositiveButton(R.string.es_mixed_load, (d, w) -> {
-          if (!canEditRoutePoints()) return;
-          var draft = entry.draft();
-          if (!RoutingController.get().loadMixedDraft(draft.plan())) return;
-          var plan = draft.plan();
-          RouteMarkData[] actual = Framework.nativeGetRoutePoints();
-          if (actual.length != plan.points().size())
-          {
-            Toast.makeText(this, R.string.es_mixed_library_error, Toast.LENGTH_LONG).show();
-            return;
-          }
-          long[] ids = new long[plan.points().size()];
-          double[] xy = new double[ids.length*2];
-          String[] modes = new String[plan.legCount()];
-          for (int i = 0; i < ids.length; i++)
-          {
-            var point = plan.points().get(i);
-            double deltaLon = Math.abs(actual[i].mLon - point.lon);
-            if (!(Math.abs(actual[i].mLat - point.lat) <= 1e-8 &&
-                Math.min(deltaLon, Math.abs(deltaLon-360)) <= 1e-8))
-            {
-              Toast.makeText(this, R.string.es_mixed_library_error, Toast.LENGTH_LONG).show();
-              return;
-            }
-            ids[i] = point.id;
-            xy[i*2] = actual[i].mLat;
-            xy[i*2+1] = actual[i].mLon;
-          }
-          for (int i = 0; i < modes.length; i++) modes[i] = plan.modes().get(i).name();
-          mMixedDraft.restore(plan.revision, draft.nextId(), ids, xy, modes);
-          showMixedRoutePlanner();
+        .setPositiveButton(R.string.es_mixed_load,(d,w) -> {
+          if (canEditRoutePoints()) loadMixedDraftIntoPlanner(entry.draft());
         })
-        .setNeutralButton(R.string.es_mixed_delete, (d, w) -> confirmDeleteMixed(entry))
-        .setNegativeButton(android.R.string.cancel, null).show();
+        .setNeutralButton(R.string.es_mixed_delete,(d,w) -> confirmDeleteMixed(entry))
+        .setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private void loadMixedDraftIntoPlanner(MixedRouteDraft draft)
+  {
+    if (!canEditRoutePoints() || !RoutingController.get().loadMixedDraft(draft.plan())) return;
+    var plan = draft.plan();
+    RouteMarkData[] actual = Framework.nativeGetRoutePoints();
+    if (actual.length != plan.points().size())
+    {
+      Toast.makeText(this,R.string.es_mixed_library_error,Toast.LENGTH_LONG).show();
+      return;
+    }
+    long[] ids = new long[plan.points().size()];
+    double[] xy = new double[ids.length*2];
+    String[] modes = new String[plan.legCount()];
+    for (int i = 0; i < ids.length; i++)
+    {
+      var point = plan.points().get(i);
+      double deltaLon = Math.abs(actual[i].mLon-point.lon);
+      if (!(Math.abs(actual[i].mLat-point.lat) <= 1e-8 &&
+          Math.min(deltaLon,Math.abs(deltaLon-360)) <= 1e-8))
+      {
+        Toast.makeText(this,R.string.es_mixed_library_error,Toast.LENGTH_LONG).show();
+        return;
+      }
+      ids[i] = point.id;
+      xy[i*2] = actual[i].mLat;
+      xy[i*2+1] = actual[i].mLon;
+    }
+    for (int i = 0; i < modes.length; i++) modes[i] = plan.modes().get(i).name();
+    try { mMixedDraft.restore(plan.revision,draft.nextId(),ids,xy,modes); }
+    catch (IllegalArgumentException ex)
+    {
+      Toast.makeText(this,R.string.es_mixed_library_error,Toast.LENGTH_LONG).show();
+      return;
+    }
+    showMixedRoutePlanner();
   }
 
   private void confirmDeleteMixed(app.organicmaps.routing.MixedRouteLibrary.Entry entry)

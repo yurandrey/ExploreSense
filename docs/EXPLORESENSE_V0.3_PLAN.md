@@ -218,3 +218,7 @@ Native MixedJourney can export a remaining recalculation request without seriali
 ## Local unfinished journey checkpoint storage
 
 SDK MixedJourneyRecovery stores one bounded versioned binary remaining-itinerary snapshot with CRC32 and AtomicFile write/readback. Explicit validation of modes, coordinates, size and duplicate waypoint rules; no live position history/route IDs or timestamps. Controller snapshots only at initial and step/transition changes on existing serial storage executor, not every location fix. Finished/cancelled clears the checkpoint; named library remains separate. Current pending connector is represented as ruler for replan. No automatic navigation on startup. A failed disk write is logged; previous valid file may remain. UI for explicit restore/discard still pending. No APK trigger.
+
+## Recovery controls and codec tests
+
+Saved mixed routes now lists a separate unfinished journey checkpoint when present, independently of named library errors. Explicit actions: replan from a recent valid location, restore planned start, or discard the exact unchanged snapshot. Restore loads draft only, keeps checkpoint until new journey starts, and uses existing planner coordinate round-trip checks. No automatic navigation or collection of location history. A coincident current start is rejected without silently removing waypoints. Four SDK codec tests registered (round-trip, corruption/truncation, invalid modes/coordinates, max 64 legs); not run. Full Android/native integration still pending. No APK trigger.
