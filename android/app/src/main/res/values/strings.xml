@@ -1525,4 +1525,13 @@
     <string name="es_route_analysis_ratio">Geometry/direct distance ratio: %1$.3f</string>
     <string name="es_route_analysis_time">Estimated travel time: %1$d:%2$02d:%3$02d</string>
     <string name="es_route_analysis_not_built">Route not built; direct measurements only.</string>
+    <string name="es_profile_title">Elevation profile</string>
+    <string name="es_profile_summary">Minimum: %1$.0f m · maximum: %2$.0f m\nAscent: %3$.0f m · descent: %4$.0f m</string>
+    <string name="es_profile_range">%1$.3f–%2$.3f km · ×%3$.0f</string>
+    <string name="es_profile_reset">Full route</string>
+    <string name="es_profile_zoom_in">Zoom in</string>
+    <string name="es_profile_zoom_out">Zoom out</string>
+    <string name="es_profile_pan">Move visible distance interval</string>
+    <string name="es_profile_help">Zoom and move along the route. Vertical scale adjusts to the visible altitude range. Based on existing routing altitude samples, not a separate terrain model.</string>
+    <string name="es_profile_unavailable">No usable altitude profile for this route, or the profile exceeds the supported sample limit.</string>
 </resources>

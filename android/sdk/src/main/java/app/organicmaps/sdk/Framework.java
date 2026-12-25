@@ -113,6 +113,9 @@ public class Framework
   /** Exact geographic point under a pixel of the device map surface. */
   public static native double[] nativeGetLatLonAtScreenPixel(double x, double y);
 
+  /** Interleaved cumulative distance/altitude in metres, null when unavailable. */
+  @Nullable public static native double[] nativeGetRouteElevationSamples();
+
   /** Rebuild native overview tiles when the coverage setting changes. */
   public static native void nativeSetDownloadedAreasEnabled(boolean enabled);
   public static native void nativeSetDownloadedAreasMaxZoom(int zoom);

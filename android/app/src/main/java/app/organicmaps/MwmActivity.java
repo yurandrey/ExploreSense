@@ -761,8 +761,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
       }
     }
     else output.append("\n").append(getString(R.string.es_route_analysis_not_built));
-    new PaletteAlertDialogBuilder(this).setTitle(R.string.es_route_analysis)
-        .setMessage(output.toString()).setPositiveButton(android.R.string.ok, null).show();
+    var dialog = new PaletteAlertDialogBuilder(this).setTitle(R.string.es_route_analysis)
+        .setMessage(output.toString()).setPositiveButton(android.R.string.ok, null);
+    if (controller.isBuilt() && !controller.isRulerRouterType() &&
+        !controller.isVehicleRouterType() && !controller.isTransitType())
+      dialog.setNeutralButton(R.string.es_profile_title, (d, w) ->
+          app.organicmaps.routing.RouteElevationDialog.show(this));
+    dialog.show();
   }
 
   public void showRouteWaypointEditor()

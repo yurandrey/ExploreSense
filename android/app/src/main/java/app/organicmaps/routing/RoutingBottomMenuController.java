@@ -134,6 +134,8 @@ final class RoutingBottomMenuController implements View.OnClickListener
     mError = error;
     mStart = start;
     mAltitudeChart = altitudeChart;
+    mAltitudeChart.setContentDescription(mContext.getString(R.string.es_profile_title));
+    mAltitudeChart.setOnClickListener(v -> RouteElevationDialog.show(mContext));
     mTime = time;
     mAltitudeDifference = altitudeDifference;
     mTimeVehicle = timeVehicle;

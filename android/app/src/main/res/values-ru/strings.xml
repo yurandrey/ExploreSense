@@ -1438,4 +1438,13 @@
     <string name="es_route_analysis_ratio">Отношение длины маршрута к прямой: %1$.3f</string>
     <string name="es_route_analysis_time">Расчётное время движения: %1$d:%2$02d:%3$02d</string>
     <string name="es_route_analysis_not_built">Маршрут не построен; только прямые измерения.</string>
+    <string name="es_profile_title">Профиль высот</string>
+    <string name="es_profile_summary">Минимум: %1$.0f м · максимум: %2$.0f м\nНабор: %3$.0f м · спуск: %4$.0f м</string>
+    <string name="es_profile_range">%1$.3f–%2$.3f км · ×%3$.0f</string>
+    <string name="es_profile_reset">Весь маршрут</string>
+    <string name="es_profile_zoom_in">Увеличить масштаб</string>
+    <string name="es_profile_zoom_out">Уменьшить масштаб</string>
+    <string name="es_profile_pan">Переместить видимый интервал расстояний</string>
+    <string name="es_profile_help">Изменяйте масштаб и перемещайтесь вдоль маршрута. Вертикальная шкала подстраивается под видимый диапазон высот. Используются высоты существующего маршрута, не отдельная модель рельефа.</string>
+    <string name="es_profile_unavailable">Для этого маршрута нет доступного профиля высот или превышен лимит точек.</string>
 </resources>

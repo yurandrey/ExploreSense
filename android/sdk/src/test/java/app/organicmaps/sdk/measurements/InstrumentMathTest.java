@@ -285,6 +285,35 @@ public class InstrumentMathTest
     Geodesy.inverse(91, 0, 0, 0);
   }
 
+  @Test public void routeElevationStatsInterpolationAndZoom()
+  {
+    RouteElevation p = new RouteElevation(new double[]{0, 100, 100, 150, 200, 80, 400, 120});
+    assertEquals(400, p.distanceM, 0);
+    assertEquals(80, p.minM, 0);
+    assertEquals(150, p.maxM, 0);
+    assertEquals(90, p.ascentM, 0);
+    assertEquals(70, p.descentM, 0);
+    assertEquals(125, p.altitudeAt(50), 0);
+    assertEquals(100, p.altitudeAt(300), 0);
+    assertEquals(120, p.altitudeAt(400), 0);
+    assertEquals(2, p.lowerBound(101));
+    assertArrayEquals(new double[]{0,400}, p.window(1, 0.5), 0);
+    assertArrayEquals(new double[]{300,400}, p.window(4, 1), 0);
+    assertArrayEquals(new double[]{150,250}, p.window(4, 0.5), 0);
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void routeElevationRejectsMissingAltitude()
+  {
+    new RouteElevation(new double[]{0, 0, 100, -32768});
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void routeElevationRejectsDecreasingDistance()
+  {
+    new RouteElevation(new double[]{0, 1, 100, 2, 50, 3});
+  }
+
   @Test public void standardPressureAltitude()
   {
     assertEquals(0, InstrumentMath.pressureAltitude(101325, 101325), 0.001);

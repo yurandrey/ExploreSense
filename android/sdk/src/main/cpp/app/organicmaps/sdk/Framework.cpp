@@ -1468,6 +1468,33 @@ JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetRoute
   return CreateJunctionInfoArray(env, result);
 }
 
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetRouteElevationSamples(
+    JNIEnv * env, jclass)
+{
+  auto & manager = frm()->GetRoutingManager();
+  if (!manager.HasRouteAltitude())
+    return nullptr;
+  RoutingManager::DistanceAltitude data;
+  if (!manager.GetRouteAltitudesAndDistancesM(data) ||
+      data.m_distances.size() != data.m_altitudes.size() ||
+      data.m_distances.size() < 2 || data.m_distances.size() > 200000)
+    return nullptr;
+  std::vector<jdouble> pairs;
+  pairs.reserve(data.m_distances.size() * 2);
+  for (size_t i = 0; i < data.m_distances.size(); ++i)
+  {
+    if (data.m_altitudes[i] == geometry::kInvalidAltitude)
+      return nullptr;
+    pairs.push_back(data.m_distances[i]);
+    pairs.push_back(data.m_altitudes[i]);
+  }
+  auto const count = static_cast<jsize>(pairs.size());
+  auto result = env->NewDoubleArray(count);
+  if (result != nullptr)
+    env->SetDoubleArrayRegion(result, 0, count, pairs.data());
+  return result;
+}
+
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGenerateRouteAltitudeChartBits(
     JNIEnv * env, jclass, jint width, jint height, jobject routeAltitudeLimits)
 {
