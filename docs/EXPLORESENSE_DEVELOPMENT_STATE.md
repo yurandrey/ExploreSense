@@ -11,7 +11,7 @@ Last updated: 2026-12-25.
 - Current stage V0.3. Compass animation/common target compass source commit `ddd890eb25c936b94574f7fe2e124b0fcf22d925`; localized diagnostics `6a3bab9edac5d926d6de0b308d2c120f281e32cd`; subsequent compatibility/documentation changes on the same branch. Read actual branch head before writing.
 - User confirmed remaining roadmap and requests immediate recording of new decisions and checkpoints to resume development in future chats. Update this document and relevant stage plan/acceptance documents when changing scope or implementing a logical block. Explicitly distinguish source, build and device validation.
 - Do not trigger an Android checkpoint build without explicit user request. Group changes into logical commits, run focused static/unit checks where possible, then ARM64 WebBeta + configured tests and Android Lint when requested. Preserve maps, saved data and settings on upgrade.
-- Target compass presentation revised in source: one prominent center-mounted target arrow on the common rotating scale, subdued north label and small fixed forward index. Exact heading/bearing and distance stay in adjacent text. Ordinary compass unchanged; missing/uncertain target hides the arrow. Build/device verification pending.
+- Target compass presentation revised in source: one prominent center-mounted target arrow on the common rotating scale, subdued rotating north label/tick and no fixed forward index. Exact heading/bearing and distance stay in adjacent text. Ordinary compass unchanged; missing/uncertain target hides the arrow. Build/device verification pending.
 - Standalone inclinometer and electronic level implemented in source (shared foreground gravity vector with filtered accelerometer fallback, display rotation, signed edge inclinations and total slope, visual level bubble). Tests added; Android compile and device validation pending.
 - Next implementation: step counter, stopwatch/timers, astronomical tools, routing/ruler and geodesy. See EXPLORESENSE_V0.3_PLAN.md.
 
@@ -48,3 +48,7 @@ Offline-first Android outdoor navigator; no telemetry, analytics, accounts, remo
 ## V0.3 tilt source checkpoint
 
 - TiltReading local JDK 21 harness passed 17/17 assertions; SHA of the compiled copied source matched the committed blob d5660b04ffd16f081ca97f9853c9756737e852c9. Checked all 10 new EN/RU resource keys (exactly once each) and both preference keys/callbacks. Added a per-subscription monotonic timestamp fence to reject late or out-of-order sensor events. Android lifecycle, rendering, accuracy, Lint and full Gradle tests remain unverified. No build triggered.
+
+## Latest target-compass decision
+
+User clarified: rotate the complete scale with true heading; north is indicated only by the rotating scale, and the sole arrow points at the target. Removed the fixed forward tick in target mode. Ordinary compass unchanged. Implemented in source, pending Android/device validation. User requests implementing as many coherent pending tasks as practical per turn, committing directly rather than stopping at patch proposals. Keep checkpoint builds explicit only.

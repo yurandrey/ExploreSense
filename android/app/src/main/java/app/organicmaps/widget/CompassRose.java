@@ -47,15 +47,8 @@ public final class CompassRose
           paint.setAlpha(255);
         }
       }
-      if (targetMode)
-      {
-        // Small fixed forward index. North itself is the subdued rotating N on the scale.
-        paint.setAlpha(145);
-        paint.setStrokeWidth(2 * dp);
-        canvas.drawLine(x, y - radius - 4 * dp, x, y - radius + 2 * dp, paint);
-        paint.setAlpha(255);
-      }
-      else
+      // In target mode the rotating rose indicates north; the target needle is the only pointer.
+      if (!targetMode)
       {
         path.reset();
         path.moveTo(x, y - radius - 2 * dp);
