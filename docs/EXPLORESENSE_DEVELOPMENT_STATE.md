@@ -100,3 +100,7 @@ Local JDK 21 compiled Geodesy and RouteElevation copies whose Git blob hashes ma
 ## Mixed routing foundation
 
 Added immutable MixedRoutePlan Java request with stable waypoint IDs, five modes, revision and explicit invalidation of newly created/changed directed legs. Added configured tests (not yet run). Native mixed execution/UI not connected. Detailed implementation contract in docs/EXPLORESENSE_MIXED_ROUTING_PLAN.md. Next: isolate native router factory and build planning-only per-leg results without mutating existing active route, then mixed preview/UI, then navigation. No build triggered.
+
+### Mixed request model validation
+
+Standalone JDK 21 harness passed 36/36 assertions on exact source blob 0943d794eb06526772302cb56793dd0719863c12: uniform and mixed mode selection, immutable state, revision, insertion/deletion/reversal, changed coordinates, unchanged directed legs, invalid IDs/inputs and dateline normalization. Full native/Android build, JNI, UI and device checks not run. Next concrete task: isolated native router factory and per-leg execution (planning-only), before exposing mixed route controls. See EXPLORESENSE_MIXED_ROUTING_PLAN.md. No build trigger.

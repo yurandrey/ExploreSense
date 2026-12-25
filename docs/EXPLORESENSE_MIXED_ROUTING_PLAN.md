@@ -15,3 +15,7 @@ MixedRoutePlan stores an immutable ordered request, stable waypoint IDs, five ex
 6. Verify all five original modes; mixed ruler/walking, bicycle/vehicle, transit/ruler, snapping, missing maps, cancellation, stale revision, insertion/deletion/reordering, antimeridian, missing altitude/ETA, recreation and migration. No intermediate APK build without user request.
 
 Native mixed execution has not yet been implemented. This checkpoint intentionally preserves single-mode routing.
+
+### Mixed request model validation
+
+Standalone JDK 21 harness passed 36/36 assertions on exact source blob 0943d794eb06526772302cb56793dd0719863c12: uniform and mixed mode selection, immutable state, revision, insertion/deletion/reversal, changed coordinates, unchanged directed legs, invalid IDs/inputs and dateline normalization. Full native/Android build, JNI, UI and device checks not run. Next concrete task: isolated native router factory and per-leg execution (planning-only), before exposing mixed route controls. See EXPLORESENSE_MIXED_ROUTING_PLAN.md. No build trigger.
