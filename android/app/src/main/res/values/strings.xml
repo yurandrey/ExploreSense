@@ -1404,7 +1404,7 @@
     <string name="es_tilt_gravity">Source: Android gravity sensor</string>
     <string name="es_tilt_motion_warning">Measure while stationary. Motion, vibration and sensor bias can distort readings; this is not a calibrated precision instrument.</string>
     <string name="es_steps_title">Step counter</string>
-    <string name="es_steps_help">Start a foreground counting session. Counting pauses when you leave this page or the app is paused. The hardware counter starts from its first received baseline; steps before that snapshot are not included. No history is recorded.</string>
+    <string name="es_steps_help">Start a counting session explicitly. Counting continues while using the map or with the screen off. Pause from this page or the persistent notification; reset while paused. Steps before the first hardware-counter sample are not counted. No history is stored; the session ends on process termination or reboot.</string>
     <string name="es_steps_count">%1$d steps</string>
     <string name="es_steps_idle">Press Start to begin</string>
     <string name="es_steps_paused">Counting paused</string>
@@ -1476,4 +1476,8 @@
     <string name="es_astro_wane_gibbous">Waning gibbous</string>
     <string name="es_astro_last_quarter">Last quarter</string>
     <string name="es_astro_wane_crescent">Waning crescent</string>
+    <string name="es_steps_press_start">Permission granted. Press Start to continue.</string>
+    <string name="es_steps_notifications_required">Enable notifications for Step counter in Android settings before starting.</string>
+    <string name="es_steps_transition">Starting or stopping the step session…</string>
+    <string name="es_steps_start_failed">Could not start the background step session. Check permissions and system restrictions.</string>
 </resources>

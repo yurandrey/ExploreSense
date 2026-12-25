@@ -1317,7 +1317,7 @@
     <string name="es_tilt_gravity">Источник: датчик гравитации Android</string>
     <string name="es_tilt_motion_warning">Измеряйте в неподвижном состоянии. Движение, вибрация и смещение нуля датчика могут исказить показания; это не поверенный точный прибор.</string>
     <string name="es_steps_title">Шагомер</string>
-    <string name="es_steps_help">Запустите подсчёт шагов. При выходе с экрана или сворачивании приложения подсчёт приостанавливается. Аппаратный счётчик начинает отсчёт с первого полученного значения; шаги до него не учитываются. История не записывается.</string>
+    <string name="es_steps_help">Запустите подсчёт явно. Шагомер продолжает работать на карте и при выключенном экране. Пауза доступна здесь и в постоянном уведомлении; сброс — на паузе. Шаги до первого значения аппаратного счётчика не учитываются. История не хранится; сеанс завершается при завершении процесса или перезагрузке.</string>
     <string name="es_steps_count">Шагов: %1$d</string>
     <string name="es_steps_idle">Нажмите «Старт» для начала</string>
     <string name="es_steps_paused">Подсчёт приостановлен</string>
@@ -1389,4 +1389,8 @@
     <string name="es_astro_wane_gibbous">Убывающая Луна</string>
     <string name="es_astro_last_quarter">Последняя четверть</string>
     <string name="es_astro_wane_crescent">Убывающий серп</string>
+    <string name="es_steps_press_start">Разрешение получено. Нажмите «Старт».</string>
+    <string name="es_steps_notifications_required">Перед запуском разрешите уведомления шагомера в настройках Android.</string>
+    <string name="es_steps_transition">Запуск или остановка подсчёта…</string>
+    <string name="es_steps_start_failed">Не удалось запустить фоновый шагомер. Проверьте разрешения и системные ограничения.</string>
 </resources>
