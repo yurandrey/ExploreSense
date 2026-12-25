@@ -179,6 +179,12 @@ final class RoutingBottomMenuController implements View.OnClickListener
     saveButton.setEnabled(true);
   }
 
+  void showMixedJourneyOnly()
+  {
+    UiUtils.hide(mError, mActionFrame, mAltitudeChartFrame, mTransitFrame);
+    showStartButton(false);
+  }
+
   void hideAltitudeChartAndRoutingDetails()
   {
     UiUtils.hide(mAltitudeChartFrame, mTransitFrame);

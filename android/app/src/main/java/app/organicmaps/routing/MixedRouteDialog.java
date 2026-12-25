@@ -41,10 +41,12 @@ public final class MixedRouteDialog
   private static final Mode[] MODES = {Mode.VEHICLE, Mode.PEDESTRIAN, Mode.BICYCLE, Mode.RULER};
 
   public interface PreviewListener { void onPreview(long id); }
+  public interface JourneyListener { boolean onBegin(long id); }
 
   private final Activity activity;
   private final MixedRouteDraft draft;
   private final PreviewListener previewListener;
+  private final JourneyListener journeyListener;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final List<TextView> legResults = new ArrayList<>();
   private final List<Button> modeButtons = new ArrayList<>();
@@ -52,23 +54,24 @@ public final class MixedRouteDialog
   private AlertDialog dialog;
   private AlertDialog modeDialog;
   private TextView status, totals, previewNote;
-  private Button build, cancel, showMap, save;
+  private Button build, cancel, showMap, save, beginJourney;
   private boolean saving;
   private Diagram diagram;
   private long job;
-  private boolean displayed, mapAvailable, keepPreview;
+  private boolean displayed, mapAvailable, keepPreview, completeResult;
 
   private MixedRouteDialog(Activity activity, MixedRouteDraft draft, MixedRoutePlan plan,
-                           PreviewListener previewListener)
+                           PreviewListener previewListener, JourneyListener journeyListener)
   {
     this.activity = activity;
     this.draft = draft;
     this.plan = plan;
     this.previewListener = previewListener;
+    this.journeyListener = journeyListener;
   }
 
   public static AlertDialog show(Activity activity, RouteMarkData[] points, Router initialMode,
-                                 MixedRouteDraft draft, PreviewListener previewListener)
+                                 MixedRouteDraft draft, PreviewListener previewListener, JourneyListener journeyListener)
   {
     if (points == null || points.length < 2 || points.length - 1 > MAX_LEGS ||
         points[0].mPointType != RouteMarkType.Start ||
@@ -120,7 +123,7 @@ public final class MixedRouteDialog
     };
     try
     {
-      return new MixedRouteDialog(activity, draft, draft.reconcile(coordinates, initial), previewListener).open();
+      return new MixedRouteDialog(activity, draft, draft.reconcile(coordinates, initial), previewListener, journeyListener).open();
     }
     catch (IllegalArgumentException ex)
     {
@@ -163,6 +166,8 @@ public final class MixedRouteDialog
     previewNote = text(body, "");
     showMap = button(body, activity.getString(R.string.es_mixed_show_map));
     showMap.setOnClickListener(v -> showOnMap());
+    beginJourney = button(body, activity.getString(R.string.es_mixed_begin_journey));
+    beginJourney.setOnClickListener(v -> beginJourney());
     save = button(body, activity.getString(R.string.es_mixed_save));
     save.setOnClickListener(v -> saveNamed());
     diagram = new Diagram(activity);
@@ -290,6 +295,7 @@ public final class MixedRouteDialog
     job = 0;
     displayed = false;
     mapAvailable = false;
+    completeResult = false;
     for (TextView result : legResults) result.setText("—");
     if (status != null) status.setText(message);
     if (totals != null) totals.setText("");
@@ -308,6 +314,7 @@ public final class MixedRouteDialog
     build.setEnabled(!running && readyForCalculation());
     cancel.setEnabled(job != 0);
     if (showMap != null) showMap.setEnabled(!running && job != 0 && mapAvailable);
+    if (beginJourney != null) beginJourney.setEnabled(!running && job != 0 && completeResult);
     if (save != null) save.setEnabled(!saving && readyForCalculation());
     if (!running && !readyForCalculation())
       status.setText(plan.modes().contains(Mode.TRANSIT) ? R.string.es_mixed_replace_transit :
@@ -355,6 +362,17 @@ public final class MixedRouteDialog
         });
       });
     });
+  }
+
+  private void beginJourney()
+  {
+    if (job == 0 || !completeResult || !journeyListener.onBegin(job))
+    {
+      Toast.makeText(activity, R.string.es_mixed_unavailable, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    keepPreview = true;
+    dialog.dismiss();
   }
 
   private void showOnMap()
@@ -460,6 +478,7 @@ public final class MixedRouteDialog
     }
     mapAvailable = success > 0;
     boolean complete = success == plan.legCount();
+    completeResult = complete;
     status.setText(complete ? R.string.es_mixed_complete : R.string.es_mixed_partial);
     totals.setText(activity.getString(complete ? R.string.es_mixed_total : R.string.es_mixed_subtotal,
         success, plan.legCount(), distance/1000, complete && allTime ? time(seconds) : "—"));

@@ -652,7 +652,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     RoutingController controller = RoutingController.get();
     return !mMapTouchesLocked && !isFinishing() && controller.isPlanning() &&
-        !controller.isBuilding() && !controller.isPreviewingTurn() &&
+        !controller.isMixedJourney() && !controller.isBuilding() && !controller.isPreviewingTurn() &&
         ChoosePositionMode.get() == ChoosePositionMode.None && !mQrCenterSelection;
   }
 
@@ -709,6 +709,11 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   public void showMixedRoutePlanner()
   {
+    if (RoutingController.get().isMixedJourney())
+    {
+      showMixedJourneyControls();
+      return;
+    }
     mMixedLibraryRequest++;
     if (closeMixedMapPreview()) return;
     if (!canEditRoutePoints())
@@ -719,7 +724,34 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (mMixedPlanningDialog != null) mMixedPlanningDialog.dismiss();
     mMixedPlanningDialog = app.organicmaps.routing.MixedRouteDialog.show(this,
         Framework.nativeGetRoutePoints(), RoutingController.get().getLastRouterType(),
-        mMixedDraft, this::onMixedMapPreviewShown);
+        mMixedDraft, this::onMixedMapPreviewShown, this::onBeginMixedJourney);
+  }
+
+  private boolean onBeginMixedJourney(long id)
+  {
+    if (!RoutingController.get().beginMixedJourney(id)) return false;
+    mMixedPreviewHandler.post(this::showMixedJourneyControls);
+    return true;
+  }
+
+  private void showMixedJourneyControls()
+  {
+    if (isFinishing() || isDestroyed() || !getLifecycle().getCurrentState().isAtLeast(
+        androidx.lifecycle.Lifecycle.State.RESUMED) || !RoutingController.get().isMixedJourney() ||
+        !RoutingController.get().isPlanning()) return;
+    if (!showRoutingDisclaimer()) return;
+    if (mMixedPlanningDialog != null) mMixedPlanningDialog.dismiss();
+    mMixedPlanningDialog = app.organicmaps.routing.MixedJourneyDialog.show(this);
+  }
+
+  @Override
+  public void onMixedJourneyChanged()
+  {
+    updateMixedPreviewButton();
+    mMixedPreviewHandler.post(() -> {
+      if (mMixedPlanningDialog == null || !mMixedPlanningDialog.isShowing())
+        showMixedJourneyControls();
+    });
   }
 
   public void showSavedMixedRoutes()
@@ -820,7 +852,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     android.widget.TextView button = findViewById(R.id.es_route_mixed);
     if (button != null)
-      button.setText(mMixedPreviewId != 0 ? R.string.es_mixed_close_map : R.string.es_mixed_title);
+      button.setText(RoutingController.get().isMixedJourney() ? R.string.es_mixed_journey_title :
+          mMixedPreviewId != 0 ? R.string.es_mixed_close_map : R.string.es_mixed_title);
   }
 
   private void onMixedMapPreviewShown(long id)
@@ -1933,6 +1966,12 @@ public class MwmActivity extends BaseMwmFragmentActivity
       return;
     }
 
+    if (controller.isMixedJourney() && controller.isPlanning())
+    {
+      mMainMenu.setState(MainMenu.State.ROUTE_PREPARE, isFullscreen());
+      return;
+    }
+
     if (controller.isBuilt())
     {
       showMainMenu(true);
@@ -1956,6 +1995,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   private boolean showAddStartOrFinishFrame(@NonNull RoutingController controller, boolean showFrame)
   {
+    if (controller.isMixedJourney()) return false;
     // S - start, F - finish, L - my position
     // -S-F-L -> Start
     // -S-F+L -> Finish
@@ -2431,6 +2471,11 @@ public class MwmActivity extends BaseMwmFragmentActivity
     dismissLocationErrorDialog();
 
     final RoutingController routing = RoutingController.get();
+    if (routing.isMixedJourney() && routing.consumeMixedRoadStop())
+    {
+      MwmApplication.from(this).getLocationHelper().restartWithNewMode();
+      return;
+    }
     if (!routing.isNavigating())
       return;
 
@@ -2691,6 +2736,11 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onRoutingStart()
   {
+    if (RoutingController.get().isMixedJourney())
+    {
+      showMixedJourneyControls();
+      return;
+    }
     if (closeMixedMapPreview())
     {
       Toast.makeText(this, R.string.es_mixed_map_planning_only, Toast.LENGTH_LONG).show();
@@ -2714,6 +2764,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onManageRouteOpen()
   {
+    if (RoutingController.get().isMixedJourney()) return;
     closeMixedMapPreview();
     // Create and show 'Manage Route' Bottom Sheet panel.
     mManageRouteBottomSheet = new ManageRouteBottomSheet();
@@ -2722,6 +2773,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   @Override
   public void onDirectionsPreviewOpen() {
+    if (RoutingController.get().isMixedJourney()) return;
     closeMixedMapPreview();
     mDirectionsPreviewBottomSheet = new DirectionsPreviewBottomSheet();
     mDirectionsPreviewBottomSheet.show(getSupportFragmentManager(), "DirectionsPreviewBottomSheet");

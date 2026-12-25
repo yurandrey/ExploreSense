@@ -1555,7 +1555,7 @@
     <string name="es_mixed_leg_ok">Length: %1$.3f km · time: %2$s</string>
     <string name="es_mixed_missing_maps">Missing maps (code %1$d)</string>
     <string name="es_mixed_leg_error">Leg failed (code %1$d). No substitute path.</string>
-    <string name="es_mixed_complete">All legs calculated. Planning only.</string>
+    <string name="es_mixed_complete">All legs calculated. Navigation can be started.</string>
     <string name="es_mixed_partial">Some legs failed. No complete route.</string>
     <string name="es_mixed_total">Legs: %1$d/%2$d\nTotal length: %3$.3f km\nTotal estimated time: %4$s</string>
     <string name="es_mixed_subtotal">Successful legs: %1$d/%2$d\nPartial length: %3$.3f km\nTotal time: %4$s</string>
@@ -1587,4 +1587,25 @@
     <string name="es_mixed_transit_disabled">Public transport (disabled — select another mode)</string>
     <string name="es_mixed_replace_transit">Public transport is disabled. Choose a replacement for each affected leg.</string>
     <string name="es_transit_route_disabled">Public transport routing is currently disabled.</string>
+    <string name="es_mixed_begin_journey">Navigate mixed route</string>
+    <string name="es_mixed_journey_title">Mixed journey</string>
+    <string name="es_mixed_step_number">Step %1$d of %2$d · %3$s</string>
+    <string name="es_mixed_step_length">Planned distance: %1$.3f km</string>
+    <string name="es_mixed_direct_walk">Straight walking connection</string>
+    <string name="es_mixed_start_step">Start this leg</string>
+    <string name="es_mixed_next_step">Next step</string>
+    <string name="es_mixed_to_map">To map</string>
+    <string name="es_mixed_confirm_arrival">Confirm arrival</string>
+    <string name="es_mixed_approach_start">Distance to start: %1$.0f m\nReported accuracy: %2$.0f m\nApproach the start; distance plus accuracy must be at most 50 m.</string>
+    <string name="es_mixed_bearing_deg">%1$.1f°</string>
+    <string name="es_mixed_direct_guidance">Distance to target: %1$.1f m\nTrue bearing: %2$s\nReported accuracy: %3$.1f m\nDirect line only. Check terrain and obstacles. Confirm arrival when distance plus accuracy is at most 30 m.</string>
+    <string name="es_mixed_transition_ready">Step completed. Confirm the transition to the next step.</string>
+    <string name="es_mixed_prepare_step">Prepare the next step.</string>
+    <string name="es_mixed_retry_help">This leg could not be rebuilt. Retry the original planned leg; you must approach its start before beginning again.</string>
+    <string name="es_mixed_retry_step">Retry leg</string>
+    <string name="es_mixed_journey_finished">All steps completed.</string>
+    <string name="es_mixed_finish_journey">Finish journey</string>
+    <string name="es_mixed_cancel_journey">Cancel journey</string>
+    <string name="es_mixed_cancel_journey_confirm">Cancel the entire current journey? Saved itineraries are unchanged.</string>
+    <string name="es_mixed_action_failed">Action unavailable. Check current step, location and map data.</string>
 </resources>

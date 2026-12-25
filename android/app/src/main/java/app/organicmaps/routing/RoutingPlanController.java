@@ -42,6 +42,7 @@ public class RoutingPlanController extends ToolbarController
   private final RoutingPlanInplaceController.RoutingPlanListener mRoutingPlanListener;
   private final RadioGroup mRouterTypes;
   private final View mPointActions;
+  private boolean mMixedControlsShown;
   @NonNull
   private final WheelProgressView mProgressVehicle;
   @NonNull
@@ -203,8 +204,27 @@ public class RoutingPlanController extends ToolbarController
     return (mFrameHeight > 0);
   }
 
+  private void updateMixedControls()
+  {
+    boolean mixed = RoutingController.get().isMixedJourney();
+    mRouterTypes.setVisibility(mixed ? View.GONE : View.VISIBLE);
+    for (int id : new int[]{R.id.es_route_center_point, R.id.es_route_edit_waypoints,
+                           R.id.es_route_analysis, R.id.es_route_saved_mixed})
+      mPointActions.findViewById(id).setVisibility(mixed ? View.GONE : View.VISIBLE);
+    android.widget.TextView button = mPointActions.findViewById(R.id.es_route_mixed);
+    if (mixed || mMixedControlsShown)
+      button.setText(mixed ? R.string.es_mixed_journey_title : R.string.es_mixed_title);
+    mMixedControlsShown = mixed;
+  }
+
   private void updateProgressLabels()
   {
+    updateMixedControls();
+    if (RoutingController.get().isMixedJourney())
+    {
+      mRoutingBottomMenuController.showMixedJourneyOnly();
+      return;
+    }
     if (mIsPreviewingTurn)
     {
       mRoutingBottomMenuController.hideAltitudeChartAndRoutingDetails();
@@ -245,6 +265,11 @@ public class RoutingPlanController extends ToolbarController
   public void updateBuildProgress(int progress, @NonNull Router router)
   {
     UiUtils.invisible(mProgressVehicle, mProgressPedestrian, mProgressTransit, mProgressBicycle, mProgressRuler);
+    if (RoutingController.get().isMixedJourney())
+    {
+      updateProgressLabels();
+      return;
+    }
     WheelProgressView progressView = switch (router)
     {
       case Vehicle ->
@@ -297,6 +322,7 @@ public class RoutingPlanController extends ToolbarController
     boolean wasPreviewing = mIsPreviewingTurn;
     mIsPreviewingTurn = isPreviewing;
     UiUtils.showIf(!isPreviewing, mPointActions);
+    updateMixedControls();
 
     if (isPreviewing)
       mRoutingBottomMenuController.hideAltitudeChartAndRoutingDetails();

@@ -1468,7 +1468,7 @@
     <string name="es_mixed_leg_ok">Длина: %1$.3f км · время: %2$s</string>
     <string name="es_mixed_missing_maps">Не хватает карт (код %1$d)</string>
     <string name="es_mixed_leg_error">Участок не построен (код %1$d). Замены прямой линией нет.</string>
-    <string name="es_mixed_complete">Все участки рассчитаны. Только планирование.</string>
+    <string name="es_mixed_complete">Все участки рассчитаны. Можно начать навигацию.</string>
     <string name="es_mixed_partial">Часть участков не построена. Полного маршрута нет.</string>
     <string name="es_mixed_total">Участки: %1$d/%2$d\nОбщая длина: %3$.3f км\nРасчётное время: %4$s</string>
     <string name="es_mixed_subtotal">Успешные участки: %1$d/%2$d\nЧастичная длина: %3$.3f км\nОбщее время: %4$s</string>
@@ -1500,4 +1500,25 @@
     <string name="es_mixed_transit_disabled">Общественный транспорт (отключён — выберите другой режим)</string>
     <string name="es_mixed_replace_transit">Общественный транспорт отключён. Выберите замену для каждого такого участка.</string>
     <string name="es_transit_route_disabled">Маршрутизация на общественном транспорте пока отключена.</string>
+    <string name="es_mixed_begin_journey">Начать комбинированную навигацию</string>
+    <string name="es_mixed_journey_title">Управление маршрутом</string>
+    <string name="es_mixed_step_number">Этап %1$d из %2$d · %3$s</string>
+    <string name="es_mixed_step_length">Плановая длина: %1$.3f км</string>
+    <string name="es_mixed_direct_walk">Пешком по прямой</string>
+    <string name="es_mixed_start_step">Начать участок</string>
+    <string name="es_mixed_next_step">Следующий этап</string>
+    <string name="es_mixed_to_map">На карту</string>
+    <string name="es_mixed_confirm_arrival">Подтвердить прибытие</string>
+    <string name="es_mixed_approach_start">До начала: %1$.0f м\nЗаявленная точность: %2$.0f м\nПодойдите к началу: сумма расстояния и погрешности должна быть не более 50 м.</string>
+    <string name="es_mixed_bearing_deg">%1$.1f°</string>
+    <string name="es_mixed_direct_guidance">До цели: %1$.1f м\nИстинный азимут: %2$s\nЗаявленная точность: %3$.1f м\nДвижение по прямой. Учитывайте рельеф и препятствия. Прибытие можно подтвердить, когда сумма расстояния и погрешности не более 30 м.</string>
+    <string name="es_mixed_transition_ready">Этап завершён. Подтвердите переход к следующему.</string>
+    <string name="es_mixed_prepare_step">Подготовьте следующий этап.</string>
+    <string name="es_mixed_retry_help">Не удалось перестроить участок. Можно повторить исходный рассчитанный участок; для начала снова подойдите к его началу.</string>
+    <string name="es_mixed_retry_step">Повторить участок</string>
+    <string name="es_mixed_journey_finished">Все этапы пройдены.</string>
+    <string name="es_mixed_finish_journey">Завершить маршрут</string>
+    <string name="es_mixed_cancel_journey">Отменить маршрут</string>
+    <string name="es_mixed_cancel_journey_confirm">Отменить весь текущий маршрут? Сохранённые маршруты останутся.</string>
+    <string name="es_mixed_action_failed">Действие недоступно. Проверьте текущий этап, координаты и карты.</string>
 </resources>
