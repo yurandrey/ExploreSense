@@ -10,13 +10,13 @@ V0.1 accepted by user on 25 December 2026. Start from tested ARM64 WebBeta commi
 - Remove data panel controls from quick access; retain Interface settings and the existing tap-to-configure behavior of the visible panel. Respect touch lock.
 - In the QR quick-access group retain scan only. Remove quick-access creation actions; preserve creation from selected point/bookmark cards. Do not remove unrelated core map actions.
 
-## Mandatory external-device API gate
+## External-device API gate — deferred until before V0.8
 
 User decision, 25 December 2026: before implementing the full external sensor subsystem, design and review a simple, functional, device-independent API. No measurement consumer may depend on a particular receiver, vendor, model, transport or wire protocol. Define and approve the contract and conformance tests first. The existing NMEA/SPP diagnostic prototype can remain, but no full device-manager/transport expansion or navigation integration until the API contract is agreed. See EXPLORESENSE_SENSOR_API.md.
 
 ## Main V0.2 workstream
 
-Continue the agreed sensor and measurement subsystem: internal sensor inventory, magnetic/true heading, pressure/barometric altitude, GNSS/network source and quality, explicit data freshness and missing values; expose useful readings through the configurable panel and appropriate instrument screens. Introduce a shared source-aware measurement model, calibration where appropriate, and lifecycle-safe subscriptions. Avoid creating a parallel location stack or recording data without explicit consent. Continue external sensor groundwork and integration incrementally; Bluetooth SPP diagnostics already implemented but not hardware-validated. USB/BLE/LAN and external position integration still pending; do not mark as implemented.
+Continue the agreed sensor and measurement subsystem: internal sensor inventory, magnetic/true heading, pressure/barometric altitude, GNSS/network source and quality, explicit data freshness and missing values; expose useful readings through the configurable panel and appropriate instrument screens. Introduce a shared source-aware measurement model, calibration where appropriate, and lifecycle-safe subscriptions. Avoid creating a parallel location stack or recording data without explicit consent. External sensor API design and full integration are deferred until immediately before V0.8 by user decision; existing Bluetooth SPP diagnostics are retained but not hardware-validated. USB/BLE/LAN and external position integration still pending; do not mark as implemented.
 
 ## Acceptance and release discipline
 
@@ -61,3 +61,7 @@ User approved full Ventusky-inspired weather scope and requests automatic altitu
 ## Per-source diagnostic pages and weather shortcut
 
 Measurement diagnostics is now an index, with a separate page for each listed positioning provider, a satellite-signal page, and one page per physical/virtual Android sensor instance. Opening a sensor subscribes only to that sensor; leaving stops it. Provider pages show received samples from that provider, not an independently activated provider; report waiting state, actual interval/counts, accuracy, age, coordinates, speed and course, altitude reference where available. Root does not collect detailed fixes. Sensor index and identity are checked on fragment restoration. External diagnostics will be integrated after API agreement. Weather shortcut in normal map bottom row in portrait and landscape opens an explicit development placeholder. See weather plan for revised relaxed reference estimator. No build.
+
+## Vertical speed
+
+Added barometric vertical speed in the live instruments and optional panel fields. Fit an altitude slope by least squares over up to 8 seconds of pressure events, minimum 3 samples spanning 2 seconds; reset on gaps over 3 seconds, show missing when stale. Use standard-pressure altitude so manual calibration changes cannot create artificial climb. No recording; bounded in-memory samples only while the field is subscribed. Weather drift and sensor noise remain limitations. Added pure-Java tests for irregular sampling, stationary, descent and stale/gap behavior. User clarified that external API design is deferred until the transition to V0.8; internal measurement work is not the final external API. No new build.

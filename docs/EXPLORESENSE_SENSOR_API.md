@@ -1,6 +1,6 @@
 # ExploreSense sensor API — initial design proposal
 
-Status: draft for review, not a released API or implemented subsystem. The design is mandatory before full external-device development.
+Status: deferred draft, not a released API or implemented subsystem. Per user decision, resume design immediately before V0.8, not during V0.2. The approved device-independent contract remains mandatory before full external-device development.
 
 ## Goals
 

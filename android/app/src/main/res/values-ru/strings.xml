@@ -1280,4 +1280,5 @@
     <string name="es_diag_speed">Скорость</string>
     <string name="es_diag_bearing">Путевой угол</string>
     <string name="es_diag_wait_source">Ожидание координат от этого источника. Диагностика не запускает независимый запрос позиционирования.</string>
+    <string name="es_instrument_vertical_speed">Барометрическая вертикальная скорость</string>
 </resources>

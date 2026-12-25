@@ -21,6 +21,9 @@
   <Preference android:key="instrument_CALIBRATED_ALTITUDE_M" android:persistent="false"
     android:selectable="false" android:title="@string/es_instrument_calibrated_altitude"
     android:summary="—" app:singleLineTitle="false" />
+  <Preference android:key="instrument_VERTICAL_SPEED_MPS" android:persistent="false"
+    android:selectable="false" android:title="@string/es_instrument_vertical_speed"
+    android:summary="—" app:singleLineTitle="false" />
   <Preference android:key="instrument_TEMPERATURE_C" android:persistent="false"
     android:selectable="false" android:title="@string/es_instrument_temperature"
     android:summary="—" app:singleLineTitle="false" />

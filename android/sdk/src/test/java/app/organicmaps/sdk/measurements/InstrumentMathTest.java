@@ -129,4 +129,39 @@ public class InstrumentMathTest
         20_000_000_000L, 41_000_000_000L));
   }
 
+  @Test public void verticalSpeedUsesActualTimeAndRejectsStaleSamples()
+  {
+    VerticalSpeedEstimator estimator = new VerticalSpeedEstimator();
+    long start = 1_000_000_000L;
+    double[] times = {0, 0.4, 1.1, 2.2, 4};
+    for (double t : times)
+    {
+      double height = 100 + 2 * t;
+      double pressure = InstrumentMath.STANDARD_PRESSURE_PA /
+          (InstrumentMath.referencePressure(100000, height) / 100000);
+      estimator.offer(pressure, start + (long) (t * 1e9));
+    }
+    Measurement speed = estimator.latest(start + 4_000_000_000L);
+    assertNotNull(speed);
+    assertEquals(2, speed.value, 0.00001);
+    assertNull(estimator.latest(start + 8_000_000_000L));
+    estimator.offer(100000, start + 9_000_000_000L);
+    assertNull(estimator.latest(start + 9_000_000_000L));
+  }
+
+  @Test public void verticalSpeedStationaryAndDescent()
+  {
+    VerticalSpeedEstimator estimator = new VerticalSpeedEstimator();
+    for (int i = 0; i <= 4; i++) estimator.offer(100000, (i + 1) * 1_000_000_000L);
+    assertEquals(0, estimator.latest(5_000_000_000L).value, 0.00001);
+    estimator.clear();
+    for (int i = 0; i <= 4; i++)
+    {
+      double pressure = InstrumentMath.STANDARD_PRESSURE_PA /
+          (InstrumentMath.referencePressure(100000, 100 - i * 1.5) / 100000);
+      estimator.offer(pressure, (i + 1) * 1_000_000_000L);
+    }
+    assertEquals(-1.5, estimator.latest(5_000_000_000L).value, 0.00001);
+  }
+
 }

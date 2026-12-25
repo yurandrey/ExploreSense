@@ -13,6 +13,7 @@ import android.os.SystemClock;
 import app.organicmaps.sdk.location.LocationHelper;
 import app.organicmaps.sdk.location.SensorHelper;
 import app.organicmaps.sdk.measurements.InstrumentMath;
+import app.organicmaps.sdk.measurements.VerticalSpeedEstimator;
 import app.organicmaps.sdk.measurements.Measurement;
 import app.organicmaps.sdk.measurements.Measurement.Quantity;
 import java.util.EnumMap;
@@ -34,6 +35,7 @@ public final class PhoneMeasurements implements SensorEventListener
   private final Map<Quantity, Measurement> latest = new EnumMap<>(Quantity.class);
   private boolean compassAcquired;
   private final BarometerCalibration calibration;
+  private final VerticalSpeedEstimator verticalSpeed = new VerticalSpeedEstimator();
 
   public PhoneMeasurements(Context context, SensorHelper compass, LocationHelper location)
   {
@@ -90,7 +92,8 @@ public final class PhoneMeasurements implements SensorEventListener
     }
     update(Quantity.PRESSURE_PA, Sensor.TYPE_PRESSURE,
         count(Quantity.PRESSURE_PA) > 0 || count(Quantity.PRESSURE_ALTITUDE_M) > 0 ||
-            count(Quantity.CALIBRATED_ALTITUDE_M) > 0);
+            count(Quantity.CALIBRATED_ALTITUDE_M) > 0 || count(Quantity.VERTICAL_SPEED_MPS) > 0);
+    if (count(Quantity.VERTICAL_SPEED_MPS) == 0) verticalSpeed.clear();
     update(Quantity.TEMPERATURE_C, Sensor.TYPE_AMBIENT_TEMPERATURE, count(Quantity.TEMPERATURE_C) > 0);
     update(Quantity.HUMIDITY_PERCENT, Sensor.TYPE_RELATIVE_HUMIDITY, count(Quantity.HUMIDITY_PERCENT) > 0);
     update(Quantity.LIGHT_LX, Sensor.TYPE_LIGHT, count(Quantity.LIGHT_LX) > 0);
@@ -134,8 +137,17 @@ public final class PhoneMeasurements implements SensorEventListener
     // Environmental scalar sensor events have no required HAL status field.
     // Do not mistake an unset accuracy status for a failed measurement.
     // Physical range and finite-value checks remain mandatory; uncertainty is unknown.
-    try { latest.put(q, new Measurement(SOURCE, q, value, Double.NaN, event.timestamp, false)); }
-    catch (IllegalArgumentException ignored) { latest.remove(q); }
+    try
+    {
+      latest.put(q, new Measurement(SOURCE, q, value, Double.NaN, event.timestamp, false));
+      if (q == Quantity.PRESSURE_PA && count(Quantity.VERTICAL_SPEED_MPS) > 0)
+        verticalSpeed.offer(value, event.timestamp);
+    }
+    catch (IllegalArgumentException ignored)
+    {
+      latest.remove(q);
+      if (q == Quantity.PRESSURE_PA) verticalSpeed.clear();
+    }
   }
 
   @Override public void onAccuracyChanged(Sensor sensor, int accuracy)
@@ -163,6 +175,7 @@ public final class PhoneMeasurements implements SensorEventListener
   public Measurement latest(Quantity q)
   {
     if (count(q) == 0) return null;
+    if (q == Quantity.VERTICAL_SPEED_MPS) return verticalSpeed.latest(SystemClock.elapsedRealtimeNanos());
     if (q == Quantity.PRESSURE_ALTITUDE_M || q == Quantity.CALIBRATED_ALTITUDE_M)
     {
       Measurement pressure = latest.get(Quantity.PRESSURE_PA);
