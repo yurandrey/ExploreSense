@@ -31,6 +31,15 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
           value += "  ·  " + getString(R.string.es_panel_seconds, sample.ageNs(now) / 1_000_000_000L);
         getPreference("instrument_" + quantity.name()).setSummary(value);
       }
+      int quality = switch (measurements.compassQuality(now))
+      {
+        case LOW -> R.string.es_compass_quality_low;
+        case MEDIUM -> R.string.es_compass_quality_medium;
+        case HIGH -> R.string.es_compass_quality_high;
+        case UNKNOWN -> R.string.es_compass_quality_unknown;
+        case UNAVAILABLE -> R.string.es_sensor_unavailable;
+      };
+      getPreference("instrument_compass_quality").setSummary(quality);
       handler.postDelayed(this, 500);
     }
   };

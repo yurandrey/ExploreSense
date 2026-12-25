@@ -66,6 +66,8 @@ public class SensorHelper implements SensorEventListener
       mNorthTimestampNs = -1;
       return;
     }
+    if (mRotationVectorSensor == null || event.sensor != mRotationVectorSensor || event.values.length < 3)
+      return;
 
     SensorManager.getRotationMatrixFromVector(mRotationMatrix, event.values);
     SensorManager.getOrientation(mRotationMatrix, mRotationValues);

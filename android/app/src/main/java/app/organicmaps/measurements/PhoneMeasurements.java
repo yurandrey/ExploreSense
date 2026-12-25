@@ -126,20 +126,32 @@ public final class PhoneMeasurements implements SensorEventListener
     if (registered.get(q) != event.sensor) return;
     Measurement old = latest.get(q);
     if (old != null && old.monotonicNs > event.timestamp) return;
-    if (event.accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE)
-    {
-      latest.remove(q);
-      return;
-    }
+    // Environmental scalar sensor events have no required HAL status field.
+    // Do not mistake an unset accuracy status for a failed measurement.
+    // Physical range and finite-value checks remain mandatory; uncertainty is unknown.
     try { latest.put(q, new Measurement(SOURCE, q, value, Double.NaN, event.timestamp, false)); }
     catch (IllegalArgumentException ignored) { latest.remove(q); }
   }
 
   @Override public void onAccuracyChanged(Sensor sensor, int accuracy)
   {
-    if (accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE)
-      for (Map.Entry<Quantity, Sensor> entry : registered.entrySet())
-        if (entry.getValue() == sensor) latest.remove(entry.getKey());
+    // Environmental readings do not have a specified numerical accuracy.
+  }
+
+  public enum CompassQuality { UNAVAILABLE, LOW, MEDIUM, HIGH, UNKNOWN }
+
+  public CompassQuality compassQuality(long nowNs)
+  {
+    long timestamp = compass.getNorthTimestampNs();
+    if (!compassAcquired || timestamp <= 0 || timestamp > nowNs || nowNs - timestamp > 5_000_000_000L)
+      return CompassQuality.UNAVAILABLE;
+    return switch (compass.getCompassAccuracy())
+    {
+      case SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> CompassQuality.HIGH;
+      case SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> CompassQuality.MEDIUM;
+      case SensorManager.SENSOR_STATUS_ACCURACY_LOW -> CompassQuality.LOW;
+      default -> CompassQuality.UNKNOWN;
+    };
   }
 
   /** Null means missing or invalid; caller may explicitly label stale readings. */
@@ -157,7 +169,7 @@ public final class PhoneMeasurements implements SensorEventListener
     {
       long timestamp = compass.getNorthTimestampNs();
       double magnetic = InstrumentMath.normalizeHeading(Math.toDegrees(compass.getSavedNorth()));
-      if (timestamp <= 0 || Double.isNaN(magnetic)) return null;
+      if (timestamp <= 0 || Double.isNaN(magnetic) || compassQuality(SystemClock.elapsedRealtimeNanos()) == CompassQuality.UNAVAILABLE) return null;
       if (q == Quantity.MAGNETIC_HEADING_DEG)
         return derived(q, magnetic, timestamp);
       Location fix = location.isActive() ? location.getSavedLocation() : null;

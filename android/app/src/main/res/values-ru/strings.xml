@@ -1222,4 +1222,9 @@
     <string name="es_instrument_temperature">Температура воздуха</string>
     <string name="es_instrument_humidity">Влажность</string>
     <string name="es_instrument_light">Освещённость</string>
+    <string name="es_compass_quality">Оценка точности компаса</string>
+    <string name="es_compass_quality_low">Низкая; рекомендуется калибровка</string>
+    <string name="es_compass_quality_medium">Средняя</string>
+    <string name="es_compass_quality_high">Высокая</string>
+    <string name="es_compass_quality_unknown">Неизвестна</string>
 </resources>

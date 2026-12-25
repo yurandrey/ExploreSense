@@ -9,6 +9,9 @@
   <Preference android:key="instrument_TRUE_HEADING_DEG" android:persistent="false"
     android:selectable="false" android:title="@string/es_instrument_true"
     android:summary="—" app:singleLineTitle="false" />
+  <Preference android:key="instrument_compass_quality" android:persistent="false"
+    android:selectable="false" android:title="@string/es_compass_quality"
+    android:summary="—" app:singleLineTitle="false" />
   <Preference android:key="instrument_PRESSURE_PA" android:persistent="false"
     android:selectable="false" android:title="@string/es_instrument_pressure"
     android:summary="—" app:singleLineTitle="false" />
