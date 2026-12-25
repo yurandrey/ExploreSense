@@ -23,7 +23,7 @@ public final class CompassRose
     canvas.drawCircle(x, y, radius, paint);
     paint.setAlpha(255);
     paint.setStyle(Paint.Style.FILL);
-    if (Double.isFinite(displayed))
+    if (finite(displayed))
     {
       for (int angle = 0; angle < 360; angle += 5)
       {
@@ -51,7 +51,7 @@ public final class CompassRose
       path.lineTo(x + 5 * dp, y - radius + 8 * dp);
       path.close();
       canvas.drawPath(path, paint);
-      if (Double.isFinite(target))
+      if (finite(target))
       {
         // Arrow in the same rotating coordinate frame as the scale, outside the central number.
         canvas.save();
@@ -69,9 +69,14 @@ public final class CompassRose
         canvas.restore();
       }
     }
-    String number = Double.isFinite(measured) ?
+    String number = finite(measured) ?
         String.format(Locale.getDefault(), "%03d°", Math.round(measured) % 360) : "—";
     label(canvas, paint, number, x, y + 8 * dp, 27 * dp);
+  }
+
+  private static boolean finite(double value)
+  {
+    return !Double.isNaN(value) && !Double.isInfinite(value);
   }
 
   private static void label(Canvas canvas, Paint paint, String label, float x, float y, float size)

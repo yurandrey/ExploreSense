@@ -12,8 +12,8 @@ public final class HeadingAnimation
   public void retarget(double heading, long now)
   {
     double normalized = InstrumentMath.normalizeHeading(heading);
-    if (!Double.isFinite(normalized)) { clear(); return; }
-    if (!Double.isFinite(target))
+    if (Double.isNaN(normalized)) { clear(); return; }
+    if (Double.isNaN(target))
     {
       start = target = normalized;
       started = now;
@@ -32,7 +32,7 @@ public final class HeadingAnimation
 
   public double value(long now)
   {
-    if (!Double.isFinite(target)) return Double.NaN;
+    if (Double.isNaN(target)) return Double.NaN;
     double f = Math.max(0.0, Math.min(1.0, (now - started) / (double) DURATION_MS));
     // Ease in/out without overshoot, including across north.
     f = f * f * (3.0 - 2.0 * f);
@@ -41,6 +41,6 @@ public final class HeadingAnimation
 
   public boolean running(long now)
   {
-    return Double.isFinite(target) && start != target && now - started < DURATION_MS;
+    return !Double.isNaN(target) && start != target && now - started < DURATION_MS;
   }
 }
