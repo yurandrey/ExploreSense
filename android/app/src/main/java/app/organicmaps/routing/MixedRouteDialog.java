@@ -3,6 +3,7 @@ package app.organicmaps.routing;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.location.Location;
@@ -21,6 +22,7 @@ import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.Router;
+import app.organicmaps.sdk.routing.MixedRouteDraft;
 import app.organicmaps.sdk.routing.MixedRoutePlan;
 import app.organicmaps.sdk.routing.MixedRoutePlan.Mode;
 import app.organicmaps.sdk.routing.ResultCodes;
@@ -38,7 +40,11 @@ public final class MixedRouteDialog
   private static final int MAX_PREVIEW_POINTS = 40_000;
   private static final Mode[] MODES = Mode.values();
 
+  public interface PreviewListener { void onPreview(long id); }
+
   private final Activity activity;
+  private final MixedRouteDraft draft;
+  private final PreviewListener previewListener;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final List<TextView> legResults = new ArrayList<>();
   private final List<Button> modeButtons = new ArrayList<>();
@@ -46,18 +52,22 @@ public final class MixedRouteDialog
   private AlertDialog dialog;
   private AlertDialog modeDialog;
   private TextView status, totals, previewNote;
-  private Button build, cancel;
+  private Button build, cancel, showMap;
   private Diagram diagram;
   private long job;
-  private boolean displayed;
+  private boolean displayed, mapAvailable, keepPreview;
 
-  private MixedRouteDialog(Activity activity, MixedRoutePlan plan)
+  private MixedRouteDialog(Activity activity, MixedRouteDraft draft, MixedRoutePlan plan,
+                           PreviewListener previewListener)
   {
     this.activity = activity;
+    this.draft = draft;
     this.plan = plan;
+    this.previewListener = previewListener;
   }
 
-  public static AlertDialog show(Activity activity, RouteMarkData[] points, Router initialMode)
+  public static AlertDialog show(Activity activity, RouteMarkData[] points, Router initialMode,
+                                 MixedRouteDraft draft, PreviewListener previewListener)
   {
     if (points == null || points.length < 2 || points.length - 1 > MAX_LEGS ||
         points[0].mPointType != RouteMarkType.Start ||
@@ -66,7 +76,7 @@ public final class MixedRouteDialog
       Toast.makeText(activity, R.string.es_mixed_point_limit, Toast.LENGTH_SHORT).show();
       return null;
     }
-    List<MixedRoutePlan.Waypoint> waypoints = new ArrayList<>();
+    double[] coordinates = new double[points.length * 2];
     for (int i = 0; i < points.length; i++)
     {
       RouteMarkData point = points[i];
@@ -96,7 +106,8 @@ public final class MixedRouteDialog
         Toast.makeText(activity, R.string.es_geo_invalid, Toast.LENGTH_SHORT).show();
         return null;
       }
-      waypoints.add(new MixedRoutePlan.Waypoint(i + 1, lat, lon));
+      coordinates[2*i] = lat;
+      coordinates[2*i+1] = lon;
     }
     Mode initial = switch (initialMode)
     {
@@ -106,7 +117,15 @@ public final class MixedRouteDialog
       case Transit -> Mode.TRANSIT;
       case Ruler -> Mode.RULER;
     };
-    return new MixedRouteDialog(activity, MixedRoutePlan.uniform(waypoints, initial)).open();
+    try
+    {
+      return new MixedRouteDialog(activity, draft, draft.reconcile(coordinates, initial), previewListener).open();
+    }
+    catch (IllegalArgumentException ex)
+    {
+      Toast.makeText(activity, R.string.es_mixed_unavailable, Toast.LENGTH_SHORT).show();
+      return null;
+    }
   }
 
   private AlertDialog open()
@@ -138,9 +157,11 @@ public final class MixedRouteDialog
     cancel = weightedButton(actions, activity.getString(R.string.es_mixed_cancel));
     build.setOnClickListener(v -> start());
     cancel.setOnClickListener(v -> clearJob(R.string.es_mixed_cancelled));
-    status = text(body, activity.getString(R.string.es_mixed_idle));
+    status = text(body, activity.getString(plan.ready() ? R.string.es_mixed_idle : R.string.es_mixed_assign_all));
     totals = text(body, "");
     previewNote = text(body, "");
+    showMap = button(body, activity.getString(R.string.es_mixed_show_map));
+    showMap.setOnClickListener(v -> showOnMap());
     diagram = new Diagram(activity);
     diagram.setVisibility(View.GONE);
     body.addView(diagram, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 240)));
@@ -153,7 +174,7 @@ public final class MixedRouteDialog
         modeDialog = null;
       }
       handler.removeCallbacks(poll);
-      if (job != 0) Framework.nativeCancelMixedPlanning(job);
+      if (job != 0 && !keepPreview) Framework.nativeCancelMixedPlanning(job);
       job = 0;
     });
     updateButtons(false);
@@ -167,12 +188,13 @@ public final class MixedRouteDialog
     for (int i = 0; i < MODES.length; i++) labels[i] = activity.getText(label(MODES[i]));
     if (modeDialog != null) modeDialog.dismiss();
     modeDialog = new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_mixed_mode)
-        .setSingleChoiceItems(labels, plan.modes().get(leg).ordinal(), (d, which) -> {
+        .setSingleChoiceItems(labels, plan.modes().get(leg) == null ? -1 : plan.modes().get(leg).ordinal(), (d, which) -> {
           if (plan.modes().get(leg) != MODES[which])
           {
             clearJob(R.string.es_mixed_idle);
-            plan = plan.withMode(leg, MODES[which]);
+            plan = draft.assign(leg, MODES[which]);
             modeButtons.get(leg).setText(label(MODES[which]));
+            updateButtons(false);
           }
           d.dismiss();
         }).setNegativeButton(android.R.string.cancel, null).create();
@@ -196,6 +218,7 @@ public final class MixedRouteDialog
 
   private static int label(Mode mode)
   {
+    if (mode == null) return R.string.es_mixed_unassigned;
     return switch (mode)
     {
       case VEHICLE -> R.string.es_mixed_vehicle;
@@ -257,6 +280,7 @@ public final class MixedRouteDialog
     if (job != 0) Framework.nativeCancelMixedPlanning(job);
     job = 0;
     displayed = false;
+    mapAvailable = false;
     for (TextView result : legResults) result.setText("—");
     if (status != null) status.setText(message);
     if (totals != null) totals.setText("");
@@ -272,8 +296,22 @@ public final class MixedRouteDialog
   private void updateButtons(boolean running)
   {
     if (build == null) return;
-    build.setEnabled(!running);
+    build.setEnabled(!running && plan.ready());
     cancel.setEnabled(job != 0);
+    if (showMap != null) showMap.setEnabled(!running && job != 0 && mapAvailable);
+    if (!running && !plan.ready()) status.setText(R.string.es_mixed_assign_all);
+  }
+
+  private void showOnMap()
+  {
+    if (job == 0 || !mapAvailable || !Framework.nativeShowMixedPlanningPreview(job))
+    {
+      Toast.makeText(activity, R.string.es_mixed_map_unavailable, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    keepPreview = true;
+    previewListener.onPreview(job);
+    dialog.dismiss();
   }
 
   private String time(double seconds)
@@ -333,6 +371,7 @@ public final class MixedRouteDialog
         legResults.get(i).setText(error);
       }
     }
+    mapAvailable = success > 0;
     boolean complete = success == plan.legCount();
     status.setText(complete ? R.string.es_mixed_complete : R.string.es_mixed_partial);
     totals.setText(activity.getString(complete ? R.string.es_mixed_total : R.string.es_mixed_subtotal,
@@ -446,12 +485,18 @@ public final class MixedRouteDialog
           (getHeight()-2*pad)/Math.max(h,1e-10));
       float cx = getWidth()/2f, cy = getHeight()/2f;
       double mx = (minX+maxX)/2, my = (minY+maxY)/2;
-      paint.setStrokeWidth(dp(getContext(), 3));
       paint.setStrokeJoin(Paint.Join.ROUND);
       paint.setStrokeCap(Paint.Cap.ROUND);
       for (Line line : lines)
       {
         paint.setColor(color(line.mode));
+        float width = getResources().getDisplayMetrics().density *
+            (line.mode == Mode.VEHICLE ? 2.25f : 4.5f);
+        paint.setStrokeWidth(width);
+        // The small schematic uses its own legend; retain the native dash ratios.
+        float dash = line.mode == Mode.PEDESTRIAN ? 4 : line.mode == Mode.BICYCLE ? 8 :
+            line.mode == Mode.RULER ? 16 : 0;
+        paint.setPathEffect(dash > 0 ? new DashPathEffect(new float[]{width*dash/2, width}, 0) : null);
         paint.setStyle(Paint.Style.STROKE);
         path.reset();
         for (int i = 0; i < line.xy.length; i += 2)
@@ -460,6 +505,7 @@ public final class MixedRouteDialog
           if (i == 0) path.moveTo(x,y); else path.lineTo(x,y);
         }
         canvas.drawPath(path,paint);
+        paint.setPathEffect(null);
         paint.setStyle(Paint.Style.FILL);
         float x = cx+(float)((line.xy[0]-mx)*scale), y = cy-(float)((line.xy[1]-my)*scale);
         canvas.drawCircle(x,y,dp(getContext(),4),paint);

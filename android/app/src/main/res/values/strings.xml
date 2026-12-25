@@ -1535,7 +1535,7 @@
     <string name="es_profile_help">Zoom and move along the route. Vertical scale adjusts to the visible altitude range. Based on existing routing altitude samples, not a separate terrain model.</string>
     <string name="es_profile_unavailable">No usable altitude profile for this route, or the profile exceeds the supported sample limit.</string>
     <string name="es_mixed_title">Mixed route</string>
-    <string name="es_mixed_help">Choose a mode for each leg of the current waypoint list. This is separate planning only: the ordinary route and navigation are unchanged. Coordinates are snapshotted when this dialog opens. Closing it cancels the calculation and discards this preview.</string>
+    <string name="es_mixed_help">Choose a mode for each leg of the current waypoint list. This is separate planning only: the ordinary route and navigation are unchanged. Coordinates are snapshotted when this dialog opens. Modes remain in the current draft. Close to cancel, or show the result on the map.</string>
     <string name="es_mixed_point_limit">Set a start and finish, with at most 64 legs.</string>
     <string name="es_mixed_location_missing">A recent nonmock position with reported accuracy of 100 m or better is required. Or set a fixed start point.</string>
     <string name="es_mixed_unavailable">Mixed planning unavailable. Check points, modes and whether another route is being built.</string>
@@ -1561,4 +1561,10 @@
     <string name="es_mixed_subtotal">Successful legs: %1$d/%2$d\nPartial length: %3$.3f km\nTotal time: %4$s</string>
     <string name="es_mixed_diagram">Geometry diagram (no basemap). Only successful legs are drawn. Blue: car; green: walking; orange: bicycle; purple: transit; gray: ruler.</string>
     <string name="es_mixed_diagram_unavailable">Diagram unavailable: missing geometry or more than 40,000 preview points. Native distances remain available.</string>
+    <string name="es_mixed_unassigned">Select mode</string>
+    <string name="es_mixed_assign_all">Choose modes for all new or changed legs.</string>
+    <string name="es_mixed_show_map">Show on map</string>
+    <string name="es_mixed_close_map">Close mixed route preview</string>
+    <string name="es_mixed_map_unavailable">Map preview unavailable. The calculation results remain available.</string>
+    <string name="es_mixed_map_planning_only">Mixed route preview only. Close it before starting ordinary navigation.</string>
 </resources>

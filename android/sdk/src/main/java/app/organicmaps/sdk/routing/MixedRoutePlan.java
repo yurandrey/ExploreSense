@@ -54,6 +54,11 @@ public final class MixedRoutePlan
     return new MixedRoutePlan(0, points, Collections.nCopies(points.size()-1, mode));
   }
 
+  static MixedRoutePlan restore(long revision, List<Waypoint> points, List<Mode> modes)
+  {
+    return new MixedRoutePlan(revision, points, modes);
+  }
+
   public List<Waypoint> points() { return points; }
   public List<Mode> modes() { return modes; }
   public int legCount() { return modes.size(); }

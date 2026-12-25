@@ -351,6 +351,50 @@ public class InstrumentMathTest
         app.organicmaps.sdk.routing.MixedRoutePlan.Mode.RULER);
   }
 
+  @Test public void mixedDraftKeepsUnchangedLegsAndRestoresState()
+  {
+    var draft = new app.organicmaps.sdk.routing.MixedRouteDraft();
+    var walk = app.organicmaps.sdk.routing.MixedRoutePlan.Mode.PEDESTRIAN;
+    var car = app.organicmaps.sdk.routing.MixedRoutePlan.Mode.VEHICLE;
+    var first = draft.reconcile(new double[]{60,24,61,24,62,24}, walk);
+    draft.assign(0, car);
+    var inserted = draft.reconcile(new double[]{60,24,61,24,61.5,24,62,24}, walk);
+    assertEquals(car, inserted.modes().get(0));
+    assertNull(inserted.modes().get(1));
+    assertNull(inserted.modes().get(2));
+    assertFalse(inserted.ready());
+    assertEquals(first.points().get(2).id, inserted.points().get(3).id);
+    long removedId = inserted.points().get(2).id;
+    var removed = draft.reconcile(new double[]{60,24,61,24,62,24}, walk);
+    assertEquals(car, removed.modes().get(0));
+    assertNull(removed.modes().get(1));
+    var again = draft.reconcile(new double[]{60,24,61,24,61.5,24,62,24}, walk);
+    assertTrue(again.points().get(2).id > removedId);
+    var restored = new app.organicmaps.sdk.routing.MixedRouteDraft();
+    restored.restore(7, 10, new long[]{1,2,3}, new double[]{60,24,61,24,62,24},
+        new String[]{"VEHICLE",null});
+    assertEquals(7, restored.plan().revision);
+    assertEquals(car, restored.plan().modes().get(0));
+    assertNull(restored.plan().modes().get(1));
+    assertEquals(10, restored.nextId());
+  }
+
+  @Test public void mixedDraftRejectsDuplicateCoordinatesTransactionally()
+  {
+    var draft = new app.organicmaps.sdk.routing.MixedRouteDraft();
+    var mode = app.organicmaps.sdk.routing.MixedRoutePlan.Mode.RULER;
+    var original = draft.reconcile(new double[]{60,24,61,24}, mode);
+    long next = draft.nextId();
+    try
+    {
+      draft.reconcile(new double[]{60,180,60,-180}, mode);
+      fail("Duplicate dateline coordinates accepted");
+    }
+    catch (IllegalArgumentException expected) {}
+    assertSame(original, draft.plan());
+    assertEquals(next, draft.nextId());
+  }
+
   @Test public void standardPressureAltitude()
   {
     assertEquals(0, InstrumentMath.pressureAltitude(101325, 101325), 0.001);
