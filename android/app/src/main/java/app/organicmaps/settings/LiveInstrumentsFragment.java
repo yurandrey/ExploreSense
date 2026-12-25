@@ -88,6 +88,10 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
     super.onViewCreated(view, savedInstanceState);
     getPreference("instrument_inclinometer").setOnPreferenceClickListener(pref -> openTilt(false));
     getPreference("instrument_level").setOnPreferenceClickListener(pref -> openTilt(true));
+    getPreference("instrument_steps").setOnPreferenceClickListener(pref ->
+        openInstrument(StepCounterFragment.class, R.string.es_steps_title, null));
+    getPreference("instrument_stopwatch").setOnPreferenceClickListener(pref -> openTime(false));
+    getPreference("instrument_timers").setOnPreferenceClickListener(pref -> openTime(true));
     getPreference("instrument_calibration_height").setOnPreferenceClickListener(pref -> {
       showCalibration(true);
       return true;
@@ -111,12 +115,24 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
 
   private boolean openTilt(boolean level)
   {
-    if (!isResumed() || !(requireActivity() instanceof app.organicmaps.base.BaseToolbarActivity activity))
-      return false;
     Bundle args = new Bundle();
     args.putBoolean(TiltInstrumentFragment.ARG_LEVEL, level);
-    activity.stackFragment(TiltInstrumentFragment.class,
-        getString(level ? R.string.es_level : R.string.es_inclinometer), args);
+    return openInstrument(TiltInstrumentFragment.class, level ? R.string.es_level : R.string.es_inclinometer, args);
+  }
+
+  private boolean openTime(boolean timers)
+  {
+    Bundle args = new Bundle();
+    args.putBoolean(TimeInstrumentFragment.ARG_TIMERS, timers);
+    return openInstrument(TimeInstrumentFragment.class,
+        timers ? R.string.es_timers_title : R.string.es_stopwatch_title, args);
+  }
+
+  private boolean openInstrument(Class<? extends androidx.fragment.app.Fragment> type, int title, Bundle args)
+  {
+    if (!isResumed() || !(requireActivity() instanceof app.organicmaps.base.BaseToolbarActivity activity))
+      return false;
+    activity.stackFragment(type, getString(title), args);
     return true;
   }
 

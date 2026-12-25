@@ -60,6 +60,86 @@ public class InstrumentMathTest
     assertNull(TiltReading.fromGravity(0, 0, 9.81, 4));
   }
 
+  @Test public void stepSessionUsesDeltasAndRebases()
+  {
+    StepSession steps = new StepSession(0);
+    assertFalse(steps.acceptCounter(1000));
+    steps.start();
+    assertTrue(steps.acceptCounter(1000));
+    assertEquals(0, steps.count());
+    assertTrue(steps.acceptCounter(1012));
+    assertEquals(12, steps.count());
+    assertFalse(steps.acceptCounter(Double.NaN));
+    assertFalse(steps.acceptCounter(1012.5));
+    assertTrue(steps.acceptCounter(2));
+    assertTrue(steps.acceptCounter(4));
+    assertEquals(14, steps.count());
+    steps.pause();
+    assertFalse(steps.acceptCounter(9));
+    steps.start();
+    assertTrue(steps.acceptCounter(30));
+    assertEquals(14, steps.count());
+    assertTrue(steps.acceptCounter(33));
+    assertEquals(17, steps.count());
+    steps.reset();
+    assertEquals(0, steps.count());
+    assertFalse(steps.active());
+  }
+
+  @Test public void stepDetectorAndRestoredCount()
+  {
+    StepSession steps = new StepSession(20);
+    assertFalse(steps.acceptStep());
+    steps.start();
+    assertTrue(steps.acceptStep());
+    steps.start();
+    assertTrue(steps.acceptStep());
+    assertEquals(22, steps.count());
+    steps.pause();
+    assertFalse(steps.acceptStep());
+  }
+
+  @Test public void stopwatchPauseAndMonotonicElapsed()
+  {
+    MonotonicTimer watch = new MonotonicTimer(false, 0);
+    assertTrue(watch.start(1000));
+    assertEquals(0, watch.value(999));
+    assertEquals(3000, watch.value(4000));
+    assertFalse(watch.start(4000));
+    watch.pause(4500);
+    assertEquals(3500, watch.value(5000));
+    assertTrue(watch.start(10000));
+    assertEquals(3750, watch.value(10250));
+    watch.reset();
+    assertEquals(0, watch.value(20000));
+    assertFalse(watch.running(20000));
+  }
+
+  @Test public void countdownStopsAtZeroAndResets()
+  {
+    MonotonicTimer timer = new MonotonicTimer(true, 5000);
+    assertTrue(timer.start(1000));
+    assertEquals(3000, timer.value(3000));
+    timer.pause(3000);
+    assertEquals(3000, timer.value(10000));
+    assertTrue(timer.start(20000));
+    assertEquals(1, timer.value(22999));
+    assertEquals(0, timer.value(23000));
+    assertTrue(timer.finished(100000));
+    assertFalse(timer.running(100000));
+    assertFalse(timer.start(100000));
+    timer.reset();
+    assertEquals(5000, timer.value(100001));
+    timer.setDuration(MonotonicTimer.MAX_DURATION_MS);
+    assertEquals(MonotonicTimer.MAX_DURATION_MS, timer.value(100001));
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void zeroCountdownRejected()
+  {
+    new MonotonicTimer(true, 0);
+  }
+
   @Test public void standardPressureAltitude()
   {
     assertEquals(0, InstrumentMath.pressureAltitude(101325, 101325), 0.001);

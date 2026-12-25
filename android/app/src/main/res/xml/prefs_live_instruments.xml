@@ -7,6 +7,12 @@
     android:title="@string/es_inclinometer" />
   <Preference android:key="instrument_level" android:persistent="false"
     android:title="@string/es_level" />
+  <Preference android:key="instrument_steps" android:persistent="false"
+    android:title="@string/es_steps_title" />
+  <Preference android:key="instrument_stopwatch" android:persistent="false"
+    android:title="@string/es_stopwatch_title" />
+  <Preference android:key="instrument_timers" android:persistent="false"
+    android:title="@string/es_timers_title" />
   <app.organicmaps.settings.InstrumentDisplayPreference android:layout="@layout/preference_diagnostic_chart"
     android:key="instrument_display"
     android:persistent="false" android:selectable="false"/>
