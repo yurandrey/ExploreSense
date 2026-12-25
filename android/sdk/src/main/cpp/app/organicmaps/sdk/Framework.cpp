@@ -1397,6 +1397,20 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeBuildRoute(JNIEn
   frm()->GetRoutingManager().BuildRoute();
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeBuildRoutePreserveViewport(JNIEnv *, jclass)
+{
+  frm()->GetRoutingManager().BuildRoute(routing::RouterDelegate::kNoTimeout, false);
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeAppendDraftPoint(
+    JNIEnv *, jclass, jdouble lat, jdouble lon)
+{
+  if (!std::isfinite(lat) || !std::isfinite(lon) ||
+      std::abs(lat) > mercator::YToLat(mercator::Bounds::kMaxY) || !mercator::ValidLon(lon))
+    return false;
+  return frm()->GetRoutingManager().AppendDraftPoint(mercator::FromLatLon(lat,lon));
+}
+
 JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_Framework_nativeStartMixedPlanning(
     JNIEnv * env, jclass, jlong revision, jdoubleArray latLonPairs, jintArray modes)
 {

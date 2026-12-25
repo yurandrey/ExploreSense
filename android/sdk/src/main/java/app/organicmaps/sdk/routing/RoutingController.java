@@ -81,6 +81,7 @@ public class RoutingController
   private BuildState mBuildState = BuildState.NONE;
   private State mState = State.NONE;
   private long mMixedJourneyId;
+  private boolean mSequentialDraft;
   @Nullable private Context mMixedRecoveryContext;
   private int mRecoveryStep = -1;
   private boolean mRecoveryCompleted;
@@ -372,9 +373,12 @@ public class RoutingController
     mHasContainerSavedState = true;
   }
 
-  private void build()
+  private void build() { build(true); }
+
+  private void build(boolean fitViewport)
   {
     if (isMixedJourney()) return;
+    mSequentialDraft = false;
     Framework.nativeRemoveRoute();
     mCachedRoutingInfo = null;
     mCachedRoutePlan = null;
@@ -388,7 +392,8 @@ public class RoutingController
 
     updatePlan();
 
-    Framework.nativeBuildRoute();
+    if (fitViewport) Framework.nativeBuildRoute();
+    else Framework.nativeBuildRoutePreserveViewport();
   }
 
   public void restoreRoute()
@@ -825,6 +830,7 @@ public class RoutingController
     Logger.d(TAG, "cancelInternal");
 
     mWaitingPoiPickType = null;
+    mSequentialDraft = false;
 
     setBuildState(BuildState.NONE);
     setState(State.NONE);
@@ -1231,8 +1237,35 @@ public class RoutingController
 
     cancelRemovingIntermediatePointsTransaction();
 
-    if (getStartPoint() != null && getEndPoint() != null)
-      build();
+    if (!mSequentialDraft && getStartPoint() != null && getEndPoint() != null)
+      build(false);
+  }
+
+  /** Append in selection order, without starting a calculation or moving the map. */
+  public boolean appendDraftPoint(double lat, double lon)
+  {
+    if (!isPlanning() || isMixedJourney() || isBuilding() || isPreviewingTurn()) return false;
+    applyRemovingIntermediatePointsTransaction();
+    if (!Framework.nativeAppendDraftPoint(lat,lon)) return false;
+    mSequentialDraft = true;
+    mWaitingPoiPickType = null;
+    mContainsCachedResult = false;
+    mCachedRoutingInfo = null;
+    mCachedRoutePlan = null;
+    mRouteGeometry = RouteGeometry.empty(mRouteGeometry.mRevision + 1);
+    notifyRouteChanged();
+    mLastBuildProgress = 0;
+    setBuildState(BuildState.NONE);
+    updatePlan();
+    return true;
+  }
+
+  public boolean calculateDraft()
+  {
+    if (!isPlanning() || isMixedJourney() || isBuilding() || isPreviewingTurn() ||
+        getStartPoint() == null || getEndPoint() == null) return false;
+    build(false);
+    return true;
   }
 
   public Router getLastRouterType()

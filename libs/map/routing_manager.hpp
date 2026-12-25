@@ -160,7 +160,7 @@ public:
   bool IsOnRoute() const { return m_routingSession.IsOnRoute(); }
   bool IsRoutingFollowing() const { return m_routingSession.IsFollowing(); }
   bool IsRouteValid() const { return m_routingSession.IsRouteValid(); }
-  void BuildRoute(uint32_t timeoutSec = routing::RouterDelegate::kNoTimeout);
+  void BuildRoute(uint32_t timeoutSec = routing::RouterDelegate::kNoTimeout, bool fitViewport = true);
   // Planning-only API, called on the manager owner thread. Does not install a navigation route.
   uint64_t StartMixedPlanning(routing::MixedRouteRequest request);
   routing::MixedRouteWorker::Snapshot GetMixedPlanningSnapshot() const;
@@ -286,6 +286,7 @@ public:
                       size_t targetIntermediateIndex);
   void HideRoutePoint(RouteMarkType type, size_t intermediateIndex = 0);
   bool CouldAddIntermediatePoint() const;
+  bool AppendDraftPoint(m2::PointD const & position);
   bool IsMyPosition(RouteMarkType type, size_t intermediateIndex = 0);
 
   void RemoveRoute(bool deactivateFollowing);
@@ -447,6 +448,7 @@ private:
   Callbacks m_callbacks;
   df::DrapeEngineSafePtr m_drapeEngine;
   routing::RouterType m_currentRouterType = routing::RouterType::Count;
+  bool m_fitBuiltRouteViewport = true;
   bool m_loadAltitudes = false;
   routing::RoutingSession m_routingSession;
   Delegate & m_delegate;

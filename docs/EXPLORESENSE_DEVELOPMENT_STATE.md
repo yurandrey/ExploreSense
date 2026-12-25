@@ -277,3 +277,7 @@ This commit: compass UI refresh 25 Hz instead of 2/5 Hz, rotation sensor request
 ## V0.3 profile gesture revision
 
 RouteElevationDialog replaces zoom buttons and pan slider with anchored two-finger pinch, horizontal drag and double tap reset; retains bounded 1–64x horizontal scale, automatic vertical range and altitude envelope. Added pure model gestureWindow and four assertions in registered InstrumentMathTest; not yet executed. Touch interception limited to graph, other dialog content scrolls. No APK trigger. Next routing UX/viewport/waypoint cap and astronomy visual redesign.
+
+## V0.3 routing UX core revision
+
+Native AppendDraftPoint adds first Start then Finish; each subsequent Finish promotes former Finish to last intermediate, no automatic reordering. Validates duplicate, state and existing point cap; closes prior calculation while retaining points. Java sequential draft waits for explicit Calculate. Mode changes use native BuildRoute(fitViewport=false) to prevent automatic full-route framing. UI buttons pending in next commit; current route-point cap remains pending coordinated review. No build trigger.

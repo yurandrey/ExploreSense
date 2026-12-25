@@ -214,6 +214,8 @@ public class Framework
   public static native void nativeCloseRouting();
 
   public static native void nativeBuildRoute();
+  public static native void nativeBuildRoutePreserveViewport();
+  public static native boolean nativeAppendDraftPoint(double lat, double lon);
 
   // Mixed planning is independent from the active navigation route.
   // Mode wire values: 0 vehicle, 1 pedestrian, 2 bicycle, 3 transit, 4 ruler.

@@ -1061,7 +1061,8 @@ void RoutingManager::OnBuildRouteReady(Route const & route, RouterResultCode cod
   // Validate route (in case of bicycle routing it can be invalid).
   ASSERT(route.IsValid(), ());
   // Do not show the full route if one or more stops were added, for easier multi-stop trip planning.
-  if (route.IsValid() && route.GetSubrouteCount() < 2 && m_currentRouterType != routing::RouterType::Ruler)
+  if (m_fitBuiltRouteViewport && route.IsValid() && route.GetSubrouteCount() < 2 &&
+      m_currentRouterType != routing::RouterType::Ruler)
   {
     m2::RectD routeRect = route.GetPoly().GetLimitRect();
     routeRect.Scale(kRouteScaleMultiplier);
@@ -1663,6 +1664,32 @@ bool RoutingManager::CouldAddIntermediatePoint() const
          RoutePointsLayout::kMaxIntermediatePointsCount + 2;
 }
 
+bool RoutingManager::AppendDraftPoint(m2::PointD const & position)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ("AppendDraftPoint"));
+  if (!m_bmManager || m_mixedJourney || IsRouteBuilding() || IsRoutingFollowing() ||
+      IsPreviewingTurn() || !std::isfinite(position.x) || !std::isfinite(position.y) ||
+      !mercator::ValidX(position.x) || !mercator::ValidY(position.y))
+    return false;
+  auto const points = GetRoutePoints();
+  if (points.size() >= RoutePointsLayout::kMaxIntermediatePointsCount + 2)
+    return false;
+  for (auto const & p : points)
+    if (p.m_position.EqualDxDy(position, mercator::kPointEqualityEps))
+      return false;
+  if (points.size() >= 2 &&
+      (points.front().m_pointType != RouteMarkType::Start || points.back().m_pointType != RouteMarkType::Finish))
+    return false;
+  // No automatic reordering: adding a Finish promotes the old Finish to the last intermediate.
+  CloseRouting(false);
+  RouteMarkData mark;
+  mark.m_position = position;
+  mark.m_pointType = points.empty() ? RouteMarkType::Start : RouteMarkType::Finish;
+  mark.m_isVisible = true;
+  RoutePointsLayout(*m_bmManager).AddRoutePoint(std::move(mark));
+  return true;
+}
+
 void RoutingManager::AddRoutePoint(RouteMarkData && markData, bool reorderIntermediatePoints)
 {
   if (m_mixedJourney) return;
@@ -1846,7 +1873,7 @@ void RoutingManager::GenerateNotifications(vector<string> & turnNotifications, b
   m_routingSession.GenerateNotifications(turnNotifications, announceStreets);
 }
 
-void RoutingManager::BuildRoute(uint32_t timeoutSec)
+void RoutingManager::BuildRoute(uint32_t timeoutSec, bool fitViewport)
 {
   if (m_mixedJourney) return;
   CancelMixedPlanning();
@@ -1914,6 +1941,7 @@ void RoutingManager::BuildRoute(uint32_t timeoutSec)
   for (auto const & point : routePoints)
     points.push_back(point.m_position);
 
+  m_fitBuiltRouteViewport = fitViewport;
   m_routingSession.BuildRoute(Checkpoints(std::move(points)), timeoutSec);
 }
 
