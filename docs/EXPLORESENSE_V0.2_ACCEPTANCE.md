@@ -1,0 +1,45 @@
+# ExploreSense V0.2 — pre-build acceptance checklist
+
+Baseline accepted V0.1: f0ce3da593be667c24f900c931ab89fd92cb9ffe.
+Status: source review only. No V0.2 Android build or device acceptance yet.
+Avoid repeating unrelated V0.1 checks unless a changed component affects them.
+
+## Startup and navigation UI
+- Install over V0.1, preserve maps, bookmarks, tracks, settings and map viewport.
+- Check normal map in portrait and landscape, 100% and 150% UI scale and optional shortcut. Weather button, search, bookmarks, menu, position button, route planning and visual navigation.
+- Weather entry reports development state; no fabricated forecast or network request.
+- Quick access contains scan QR, not QR generation, GNSS diagnostics or panel controls. Point-card QR and panel tap-to-configure remain usable.
+- Debug master defaults off; optional diagnostics and debug zoom field hidden when off; selected zoom field returns when reenabled. Local network diagnostics remains visible.
+
+## Coverage
+- Inclusive max draw zoom defaults to 9, adjustable 1–17; compare with debug zoom.
+- Change threshold with map open; check no coverage above it; persists through restart and portable settings archive v2.
+- Import older v1 settings archive, preserving existing threshold.
+- Slow and rapid pinch/volume zoom through adjacent scales, reverse direction mid-load, pan and rotate while loading. Check neither double-darkening nor blank frame on ordinary zoom transition.
+- Empty region, initial load, layer toggling, theme switch and background/foreground recreation.
+- Download/delete a region; no retained obsolete coverage. Labels, map geometry and other layers remain correct.
+- Fix does not promise atomic same-zoom refresh or complete previously offscreen tiles.
+
+## Instruments and panel
+- Positioning > Live instruments: magnetic and true headings, pressure, ISA altitude, manual altitude, automatic altitude, vertical speed, temperature, humidity and light.
+- Rotate phone by 90/180 degrees in portrait/landscape; compare magnetic compass with a reference, correct true/magnetic label, no false heading if unavailable.
+- Graphical compass and variometer, missing and stationary values, ascent and descent, scale expansion.
+- Manual QNH and known-altitude calibration, invalid inputs, date/reference persistence, reset.
+- Calibration must not jump vertical speed; absence of sensor shows dash.
+- Select new map panel fields, change selections, hide/show panel, lock touches, background/resume. No orphan subscriptions or frozen graphs.
+- Target compass from point/bookmark: waiting state without fix, correct true bearing and distance when available, arrow withheld within horizontal uncertainty.
+- Automatic correction remains experimental: direct GPS with reported vertical uncertainty and Android 14+ local MSL conversion. Test provisional/held/expiry behavior when GNSS reception becomes available. Do not equate reported uncertainty with achieved ±20 m.
+
+## Diagnostics
+- Enable debug, list available Android sensor instances and position sources, open individual pages and return.
+- Sensor: metadata, raw channels, real sample count/interval/age, rolling graph, missing/trigger/permission cases.
+- Position: observed source fix and status; explicit independent Android provider test starts/stops, releases on exit, does not directly inject diagnostic callbacks into navigation.
+- Satellite: sky plot, C/N0, constellation/SVID, frequency if present, E/A/U, TTFF.
+- Raw GNSS: NMEA, checksum-validated GSA DOP, raw signal fields; stop callbacks on exit. Unsupported values remain absent.
+- Diagnostics remain in RAM only; no file history or network requests by diagnostic layer. Explicit network-provider test may use Android system positioning.
+- Physical satellite and external device tests deferred until reception/equipment available. No Google-specific independent Fused test.
+
+## Build gate
+Run existing Android Lint, ARM64 WebBeta compilation and configured JVM tests on next explicitly requested checkpoint. InstrumentMathTest covers measurement validation, heading, target bearing, pressure calibration, vertical speed, automatic reference and NMEA parsing. Source-level resource/handler checks are not a substitute for compilation or execution. Do not create CI build-request marker until authorized.
+
+Weather downloader/layers remain later data-stage work; external-sensor API design deferred until before V0.8. No new network clients or external adapters in V0.2.

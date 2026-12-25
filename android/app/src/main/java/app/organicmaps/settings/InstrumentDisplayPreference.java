@@ -41,10 +41,14 @@ public final class InstrumentDisplayPreference extends Preference
     if (bound != null) bound.refresh();
   }
 
+  public void clear()
+  {
+    update(null, null, null);
+  }
+
   public void releaseView()
   {
-    magnetic = geographic = verticalSpeed = null;
-    if (bound != null) bound.refresh();
+    clear();
     bound = null;
   }
 

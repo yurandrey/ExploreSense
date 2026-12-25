@@ -191,10 +191,17 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
   {
     handler.removeCallbacks(refresh);
     InstrumentDisplayPreference display = getPreference("instrument_display");
-    display.releaseView();
+    display.clear();
     if (subscription != null) subscription.close();
     subscription = null;
     measurements = null;
     super.onPause();
+  }
+
+  @Override public void onDestroyView()
+  {
+    InstrumentDisplayPreference display = getPreference("instrument_display");
+    display.releaseView();
+    super.onDestroyView();
   }
 }

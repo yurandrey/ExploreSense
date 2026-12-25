@@ -87,3 +87,7 @@ The alpha-blended coverage layer previously rendered all retained groups while o
 ## Graphical instrument display
 
 Added a read-only graphical compass with rotating 5-degree ticks and a symmetric variometer scale (minimum ±5 m/s, expands for larger rates) to Live instruments. The compass prioritizes fresh true heading and explicitly labels magnetic fallback. Missing/stale measurements show a dash; no fake north or zero rate. Retains the numerical pressure, altitude, calibration and environmental readings. Uses existing foreground measurement subscriptions, no new requests/history/network, with accessible descriptions and theme text color. Clears display references on pause; actual appearance and compass direction require phone validation. No build.
+
+## Pre-build review
+
+Corrected graphical instrument lifecycle: clear samples on pause, retain the bound view until view destruction so resume can redraw without RecyclerView rebinding. Clear retained diagnostic preference text on pause, including raw NMEA and test coordinates. Stale automatic altitude and vertical speed are withheld rather than formatted as current values. Added EXPLORESENSE_V0.2_ACCEPTANCE.md for changed-feature checks. Reviewed native zoom setter initialization guard, portable backup v1/v2 validation, source fragment arguments, direct GPS observer scope, Android altitude conversion API and GNSS compatibility API. Full build and phone checks remain pending.

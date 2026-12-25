@@ -237,6 +237,12 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     if (Build.VERSION.SDK_INT >= 24 && rawGnss != null) rawGnss.stop();
     rawGnss = null;
     chart.clear();
+    providers.setSummary((CharSequence) null);
+    satellites.setSummary((CharSequence) null);
+    live.setSummary((CharSequence) null);
+    providerTestResult.setSummary((CharSequence) null);
+    nmeaResult.setSummary((CharSequence) null);
+    rawResult.setSummary((CharSequence) null);
     if (location != null && ("provider".equals(sourceKind) || "gnss".equals(sourceKind)))
       location.setDetailedDiagnostics(false);
     location = null;

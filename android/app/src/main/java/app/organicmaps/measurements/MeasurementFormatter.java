@@ -28,7 +28,9 @@ public final class MeasurementFormatter
   {
     if (sample == null || sample.ageNs(nowNs) < 0) return "—";
     if (!sample.isFresh(nowNs) && (sample.quantity == Measurement.Quantity.MAGNETIC_HEADING_DEG ||
-                                   sample.quantity == Measurement.Quantity.TRUE_HEADING_DEG))
+                                   sample.quantity == Measurement.Quantity.TRUE_HEADING_DEG ||
+                                   sample.quantity == Measurement.Quantity.VERTICAL_SPEED_MPS ||
+                                   sample.quantity == Measurement.Quantity.AUTO_ALTITUDE_M))
       return "—";
     Locale locale = Locale.getDefault();
     String result = switch (sample.quantity)
