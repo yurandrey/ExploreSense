@@ -1302,4 +1302,8 @@
     <string name="es_diag_nmea">NMEA и сообщаемые DOP</string>
     <string name="es_diag_raw_title">Сырые измерения GNSS</string>
     <string name="es_diag_raw_unavailable">Требуется Android 7 или новее и поддержка приёмником.</string>
+    <string name="es_compass_north">С</string>
+    <string name="es_compass_east">В</string>
+    <string name="es_compass_south">Ю</string>
+    <string name="es_compass_west">З</string>
 </resources>

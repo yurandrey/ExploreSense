@@ -37,6 +37,9 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
     {
       if (!isResumed() || subscription == null) return;
       long now = SystemClock.elapsedRealtimeNanos();
+      InstrumentDisplayPreference display = getPreference("instrument_display");
+      display.update(measurements.latest(Quantity.MAGNETIC_HEADING_DEG),
+          measurements.latest(Quantity.TRUE_HEADING_DEG), measurements.latest(Quantity.VERTICAL_SPEED_MPS));
       for (Quantity quantity : Quantity.values())
       {
         Measurement sample = measurements.latest(quantity);
@@ -187,6 +190,8 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
   @Override public void onPause()
   {
     handler.removeCallbacks(refresh);
+    InstrumentDisplayPreference display = getPreference("instrument_display");
+    display.releaseView();
     if (subscription != null) subscription.close();
     subscription = null;
     measurements = null;

@@ -1389,4 +1389,8 @@
     <string name="es_diag_nmea">NMEA and reported DOP</string>
     <string name="es_diag_raw_title">Raw GNSS measurements</string>
     <string name="es_diag_raw_unavailable">Requires Android 7 or newer and supported receiver.</string>
+    <string name="es_compass_north">N</string>
+    <string name="es_compass_east">E</string>
+    <string name="es_compass_south">S</string>
+    <string name="es_compass_west">W</string>
 </resources>
