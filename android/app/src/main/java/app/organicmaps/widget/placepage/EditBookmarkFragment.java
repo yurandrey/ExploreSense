@@ -253,7 +253,9 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
     if (movedFromCategory)
       BookmarkManager.INSTANCE.notifyCategoryChanging(mBookmark, mBookmarkCategory.getId());
     BookmarkManager.INSTANCE.notifyParametersUpdating(mBookmark, mEtName.getText().toString(), mIcon,
-                                                      mEtDescription.getText().toString());
+                                                      app.organicmaps.settings.NoteLinks.withLink(
+                                                          mEtDescription.getText().toString(),
+                                                          app.organicmaps.settings.NoteLinks.id(BookmarkManager.INSTANCE.getBookmarkDescription(mBookmark.getBookmarkId()))));
 
     if (mListener != null)
       mListener.onBookmarkSaved(mBookmark.getBookmarkId(), movedFromCategory);
@@ -271,7 +273,9 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
     if (movedFromCategory)
       BookmarkManager.INSTANCE.notifyCategoryChanging(mTrack, mBookmarkCategory.getId());
     BookmarkManager.INSTANCE.notifyParametersUpdating(mTrack, mEtName.getText().toString(), mColor,
-                                                      mEtDescription.getText().toString());
+                                                      app.organicmaps.settings.NoteLinks.withLink(
+                                                          mEtDescription.getText().toString(),
+                                                          app.organicmaps.settings.NoteLinks.id(BookmarkManager.INSTANCE.getTrackDescription(mTrack.getTrackId()))));
     if (mListener != null)
       mListener.onBookmarkSaved(mTrack.getTrackId(), movedFromCategory);
     dismiss();
@@ -391,7 +395,8 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
 
     if (TextUtils.isEmpty(mEtDescription.getText()))
     {
-      mEtDescription.setText(BookmarkManager.INSTANCE.getBookmarkDescription(mBookmark.getBookmarkId()));
+      mEtDescription.setText(app.organicmaps.settings.NoteLinks.description(
+          BookmarkManager.INSTANCE.getBookmarkDescription(mBookmark.getBookmarkId())));
     }
     refreshCategory();
     refreshColorMarker();
@@ -407,7 +412,8 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
 
     if (TextUtils.isEmpty(mEtDescription.getText()))
     {
-      mEtDescription.setText(BookmarkManager.INSTANCE.getTrackDescription(mTrack.getTrackId()));
+      mEtDescription.setText(app.organicmaps.settings.NoteLinks.description(
+          BookmarkManager.INSTANCE.getTrackDescription(mTrack.getTrackId())));
     }
     refreshCategory();
     refreshTrackColor();

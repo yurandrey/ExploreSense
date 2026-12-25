@@ -93,47 +93,75 @@ public class PlacePageBookmarkFragment extends Fragment implements View.OnClickL
     mViewModel.getMapObject().removeObserver(this);
   }
 
+  private String description()
+  {
+    return currentBookmark != null ? currentBookmark.getBookmarkDescription() :
+        currentTrack != null ? currentTrack.getTrackDescription() : "";
+  }
+
+  private void updateLink(@Nullable String id)
+  {
+    String value = app.organicmaps.settings.NoteLinks.withLink(description(),id);
+    if (currentBookmark != null)
+    {
+      Bookmark bookmark = currentBookmark;
+      BookmarkManager.INSTANCE.notifyParametersUpdating(bookmark,bookmark.getName(),bookmark.getIcon(),value);
+      Bookmark updated = BookmarkManager.INSTANCE.updateBookmarkPlacePage(bookmark.getBookmarkId());
+      if (updated != null) mViewModel.setMapObject(updated);
+    }
+    else if (currentTrack != null)
+    {
+      Track track = currentTrack;
+      BookmarkManager.INSTANCE.notifyParametersUpdating(track,track.getName(),track.getColor(),value);
+      BookmarkManager.INSTANCE.updateTrackPlacePage();
+    }
+    updateBookmarkDetails();
+  }
+
   private void chooseNote()
   {
     final Bookmark bookmark = currentBookmark;
     final Track track = currentTrack;
     if (bookmark == null && track == null) return;
-    app.organicmaps.settings.NotePicker.show(requireContext(),text -> {
+    app.organicmaps.settings.NotePicker.show(requireContext(),id -> {
       if (!isAdded() || getView() == null || currentBookmark != bookmark || currentTrack != track) return;
-      String old = bookmark != null ? bookmark.getBookmarkDescription() : track.getTrackDescription();
-      String combined = app.organicmaps.settings.NotePicker.appendDescription(old,text);
-      if (combined.length() > app.organicmaps.settings.NotesStore.MAX_CHARS)
-      {
-        android.widget.Toast.makeText(requireContext(),R.string.es_note_attachment_too_long,
-            android.widget.Toast.LENGTH_LONG).show();
-        return;
-      }
-      if (bookmark != null)
-      {
-        BookmarkManager.INSTANCE.notifyParametersUpdating(bookmark,bookmark.getName(),bookmark.getIcon(),combined);
-        Bookmark updated = BookmarkManager.INSTANCE.updateBookmarkPlacePage(bookmark.getBookmarkId());
-        if (updated != null) mViewModel.setMapObject(updated);
-      }
-      else
-      {
-        BookmarkManager.INSTANCE.notifyParametersUpdating(track,track.getName(),track.getColor(),combined);
-        BookmarkManager.INSTANCE.updateTrackPlacePage();
-      }
-      updateBookmarkDetails();
+      updateLink(id);
     });
+  }
+
+  private void updateLinkedNote()
+  {
+    String id = app.organicmaps.settings.NoteLinks.id(description());
+    View attach = mFrame.findViewById(R.id.es_attach_note);
+    ((android.widget.TextView)attach).setText(id == null ? R.string.es_note_attach : R.string.es_note_replace);
+    MaterialTextView text = mFrame.findViewById(R.id.es_linked_note_text);
+    View edit = mFrame.findViewById(R.id.es_edit_linked_note);
+    View detach = mFrame.findViewById(R.id.es_detach_note);
+    UiUtils.showIf(id != null,text);
+    UiUtils.showIf(id != null,edit);
+    UiUtils.showIf(id != null,detach);
+    if (id == null) return;
+    String value = null;
+    try { value = app.organicmaps.settings.NotesStore.open(requireContext()).read(id); }
+    catch (java.io.IOException ignored) {}
+    text.setText(value == null ? getString(R.string.es_note_missing) : value);
+    UiUtils.showIf(value != null,edit);
+    edit.setOnClickListener(v -> startActivity(app.organicmaps.settings.NotePicker.editIntent(requireContext(),id)));
+    detach.setOnClickListener(v -> {
+      if (id.equals(app.organicmaps.settings.NoteLinks.id(description()))) updateLink(null);
+    });
+  }
+
+  @Override public void onResume()
+  {
+    super.onResume();
+    if (mFrame != null) updateBookmarkDetails();
   }
 
   private void updateBookmarkDetails()
   {
-    String notes = null;
-    if (currentBookmark != null)
-    {
-      notes = currentBookmark.getBookmarkDescription();
-    }
-    if (currentTrack != null)
-    {
-      notes = currentTrack.getTrackDescription();
-    }
+    String notes = app.organicmaps.settings.NoteLinks.description(description());
+    updateLinkedNote();
     if (TextUtils.isEmpty(notes))
     {
       UiUtils.hide(mTvBookmarkNote);

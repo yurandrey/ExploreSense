@@ -626,6 +626,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
       RoutingController.get().getMixedDraft();
   private long mMixedPreviewId;
   private long mMixedLibraryRequest;
+  private String routeForNoteEditor;
+  private final ActivityResultLauncher<Intent> noteEditorLauncher =
+      registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+        String id = routeForNoteEditor;
+        routeForNoteEditor = null;
+        if (id != null) reopenRouteAfterNoteEditor(id);
+      });
   private final Handler mMixedPreviewHandler = new Handler(Looper.getMainLooper());
   private final Runnable mMixedPreviewWatch = new Runnable() {
     @Override public void run()
@@ -883,18 +890,35 @@ public class MwmActivity extends BaseMwmFragmentActivity
     android.widget.TextView details = new android.widget.TextView(this);
     details.setText(R.string.es_mixed_load_confirm);
     body.addView(details);
+    String linkedId = app.organicmaps.settings.NoteLinks.id(entry.note);
     if (!entry.note.isEmpty())
     {
       android.widget.TextView note = new android.widget.TextView(this);
-      note.setText(entry.note);
+      String value = null;
+      if (linkedId != null)
+      {
+        try { value = app.organicmaps.settings.NotesStore.open(this).read(linkedId); }
+        catch (java.io.IOException ignored) {}
+      }
+      note.setText(linkedId == null ? entry.note : value == null ? getString(R.string.es_note_missing) : value);
       note.setTextIsSelectable(true);
       body.addView(note);
+      if (linkedId != null && value != null)
+      {
+        android.widget.Button edit = new android.widget.Button(this);
+        edit.setText(R.string.es_note_edit);
+        body.addView(edit);
+        edit.setOnClickListener(v -> {
+          routeForNoteEditor = entry.id;
+          noteEditorLauncher.launch(app.organicmaps.settings.NotePicker.editIntent(this,linkedId));
+        });
+      }
     }
     android.widget.Button attach = new android.widget.Button(this);
     attach.setText(entry.note.isEmpty() ? R.string.es_note_attach : R.string.es_note_replace);
     body.addView(attach);
     attach.setOnClickListener(v -> app.organicmaps.settings.NotePicker.show(this,text -> {
-      if (canEditRoutePoints()) updateSavedRouteNote(entry,text);
+      if (canEditRoutePoints()) updateSavedRouteNote(entry,app.organicmaps.settings.NoteLinks.withLink("",text));
     }));
     if (!entry.note.isEmpty())
     {
@@ -914,6 +938,27 @@ public class MwmActivity extends BaseMwmFragmentActivity
         })
         .setNeutralButton(R.string.es_mixed_delete,(d,w) -> confirmDeleteMixed(entry))
         .setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private void reopenRouteAfterNoteEditor(String id)
+  {
+    final long request = ++mMixedLibraryRequest;
+    Context context = getApplicationContext();
+    app.organicmaps.sdk.util.concurrency.ThreadPool.getStorage().execute(() -> {
+      app.organicmaps.routing.MixedRouteLibrary.Entry found = null;
+      try
+      {
+        for (var entry : app.organicmaps.routing.MixedRouteLibrary.list(context))
+          if (entry.id.equals(id)) { found = entry; break; }
+      }
+      catch (Exception ignored) {}
+      final var result = found;
+      runOnUiThread(() -> {
+        if (request != mMixedLibraryRequest || isFinishing() || isDestroyed() || !canEditRoutePoints()) return;
+        if (result != null && getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
+          showSavedMixedActions(result);
+      });
+    });
   }
 
   private void updateSavedRouteNote(app.organicmaps.routing.MixedRouteLibrary.Entry entry,String note)

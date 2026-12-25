@@ -26,6 +26,27 @@
     android:layout_marginEnd="@dimen/margin_base"
     android:text="@string/es_note_attach" />
 
+  <com.google.android.material.textview.MaterialTextView
+    android:id="@+id/es_linked_note_text"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/margin_base"
+    android:layout_marginEnd="@dimen/margin_base"
+    android:textIsSelectable="true"
+    android:visibility="gone" />
+  <com.google.android.material.button.MaterialButton
+    android:id="@+id/es_edit_linked_note"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:text="@string/es_note_edit"
+    android:visibility="gone" />
+  <com.google.android.material.button.MaterialButton
+    android:id="@+id/es_detach_note"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:text="@string/es_note_detach"
+    android:visibility="gone" />
+
   <include
     layout="@layout/item_divider"/>
 </LinearLayout>
