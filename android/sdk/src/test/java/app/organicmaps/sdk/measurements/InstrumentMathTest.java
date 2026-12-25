@@ -314,6 +314,43 @@ public class InstrumentMathTest
     new RouteElevation(new double[]{0, 1, 100, 2, 50, 3});
   }
 
+  @Test public void mixedPlanPreservesOnlyUnchangedDirectedLegs()
+  {
+    var a = new app.organicmaps.sdk.routing.MixedRoutePlan.Waypoint(1, 60, 24);
+    var b = new app.organicmaps.sdk.routing.MixedRoutePlan.Waypoint(2, 60.1, 24);
+    var c = new app.organicmaps.sdk.routing.MixedRoutePlan.Waypoint(3, 60.2, 24);
+    var d = new app.organicmaps.sdk.routing.MixedRoutePlan.Waypoint(4, 60.15, 24);
+    var plan = app.organicmaps.sdk.routing.MixedRoutePlan.uniform(java.util.Arrays.asList(a,b,c),
+        app.organicmaps.sdk.routing.MixedRoutePlan.Mode.PEDESTRIAN);
+    assertTrue(plan.ready());
+    assertFalse(plan.mixed());
+    plan = plan.withMode(1, app.organicmaps.sdk.routing.MixedRoutePlan.Mode.RULER);
+    assertTrue(plan.mixed());
+    assertEquals(1, plan.revision);
+    var edited = plan.withWaypoints(java.util.Arrays.asList(a,b,d,c));
+    assertEquals(2, edited.revision);
+    assertEquals(app.organicmaps.sdk.routing.MixedRoutePlan.Mode.PEDESTRIAN, edited.modes().get(0));
+    assertNull(edited.modes().get(1));
+    assertNull(edited.modes().get(2));
+    assertFalse(edited.ready());
+    var reversed = plan.withWaypoints(java.util.Arrays.asList(c,b,a));
+    assertNull(reversed.modes().get(0));
+    assertNull(reversed.modes().get(1));
+    var changed = plan.withWaypoints(java.util.Arrays.asList(a,
+        new app.organicmaps.sdk.routing.MixedRoutePlan.Waypoint(2, 60.11, 24),c));
+    assertNull(changed.modes().get(0));
+    assertNull(changed.modes().get(1));
+    assertSame(plan, plan.withWaypoints(java.util.Arrays.asList(a,b,c)));
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void mixedPlanRejectsDuplicateWaypointIds()
+  {
+    var a = new app.organicmaps.sdk.routing.MixedRoutePlan.Waypoint(1, 60, 24);
+    app.organicmaps.sdk.routing.MixedRoutePlan.uniform(java.util.Arrays.asList(a,a),
+        app.organicmaps.sdk.routing.MixedRoutePlan.Mode.RULER);
+  }
+
   @Test public void standardPressureAltitude()
   {
     assertEquals(0, InstrumentMath.pressureAltitude(101325, 101325), 0.001);
