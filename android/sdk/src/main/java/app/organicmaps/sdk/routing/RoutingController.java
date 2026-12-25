@@ -1,6 +1,7 @@
 package app.organicmaps.sdk.routing;
 
 import android.text.TextUtils;
+import android.content.Context;
 import android.location.Location;
 import android.os.SystemClock;
 import androidx.annotation.IntRange;
@@ -80,6 +81,9 @@ public class RoutingController
   private BuildState mBuildState = BuildState.NONE;
   private State mState = State.NONE;
   private long mMixedJourneyId;
+  @Nullable private Context mMixedRecoveryContext;
+  private int mRecoveryStep = -1;
+  private boolean mRecoveryCompleted;
   private boolean mIsPreviewingTurn;
   private int mPreviewedTurnSegmentIndex = -1;
   @Nullable
@@ -449,11 +453,55 @@ public class RoutingController
 
   public boolean isMixedJourney() { return mMixedJourneyId != 0; }
 
+  public void setMixedRecoveryContext(@NonNull Context context)
+  {
+    mMixedRecoveryContext = context.getApplicationContext();
+  }
+
+  private void clearMixedRecovery()
+  {
+    Context context = mMixedRecoveryContext;
+    if (context == null) return;
+    app.organicmaps.sdk.util.concurrency.ThreadPool.getStorage().execute(() -> {
+      try { MixedJourneyRecovery.clear(context); }
+      catch (java.io.IOException ex) { Logger.w(TAG,"Unable to clear mixed recovery"); }
+    });
+  }
+
+  private void checkpointMixedJourney(MixedJourneyState state)
+  {
+    Context context = mMixedRecoveryContext;
+    if (context == null) return;
+    boolean completed = state.phase == MixedJourneyState.Phase.TRANSITION ||
+        state.phase == MixedJourneyState.Phase.FINISHED || state.phase == MixedJourneyState.Phase.CANCELLED;
+    if (mRecoveryStep == state.index && mRecoveryCompleted == completed) return;
+    if (state.phase == MixedJourneyState.Phase.FINISHED || state.phase == MixedJourneyState.Phase.CANCELLED)
+    {
+      mRecoveryStep = state.index;
+      mRecoveryCompleted = completed;
+      clearMixedRecovery();
+      return;
+    }
+    double[] values = Framework.nativeGetMixedJourneyRecovery(state.id,state.attempt,state.index);
+    if (values == null) return; // Keep previous checkpoint if export is unavailable.
+    final MixedJourneyRecovery.Snapshot snapshot;
+    try { snapshot = MixedJourneyRecovery.fromValues(values); }
+    catch (IllegalArgumentException ex) { Logger.w(TAG,"Invalid mixed recovery snapshot"); return; }
+    mRecoveryStep = state.index;
+    mRecoveryCompleted = completed;
+    app.organicmaps.sdk.util.concurrency.ThreadPool.getStorage().execute(() -> {
+      try { MixedJourneyRecovery.write(context,snapshot); }
+      catch (java.io.IOException ex) { Logger.w(TAG,"Unable to save mixed recovery"); }
+    });
+  }
+
   @Nullable public MixedJourneyState getMixedJourney()
   {
     if (!isMixedJourney()) return null;
     MixedJourneyState state = MixedJourneyState.read();
-    return state != null && state.id == mMixedJourneyId ? state : null;
+    if (state == null || state.id != mMixedJourneyId) return null;
+    checkpointMixedJourney(state);
+    return state;
   }
 
   /** Explicitly start an itinerary from a complete, still-current planning result. */
@@ -464,6 +512,8 @@ public class RoutingController
     applyRemovingIntermediatePointsTransaction();
     if (!Framework.nativeBeginMixedJourney(planningId)) return false;
     mMixedJourneyId = planningId;
+    mRecoveryStep = -1;
+    mRecoveryCompleted = false;
     mWaitingPoiPickType = null;
     mContainsCachedResult = false;
     MixedJourneyState state = getMixedJourney();
@@ -530,6 +580,7 @@ public class RoutingController
       return false;
     if (!expected.confirmDirect(fix.getLatitude(),fix.getLongitude(),fix.getAccuracy()))
       return false;
+    getMixedJourney(); // Persist the completed direct step before returning to the map.
     refreshMixedPlanning();
     return true;
   }
@@ -548,6 +599,7 @@ public class RoutingController
     if (actual.phase != MixedJourneyState.Phase.AWAITING_LEG)
       return false;
     boolean prepared = actual.prepare();
+    getMixedJourney();
     refreshMixedPlanning();
     return prepared;
   }
@@ -774,7 +826,9 @@ public class RoutingController
     Framework.nativeCloseRouting();
     if (isMixedJourney())
     {
+      clearMixedRecovery();
       mMixedJourneyId = 0;
+      mRecoveryStep = -1;
       mLastRouterType = Router.getLastUsed();
       mContainsCachedResult = false;
     }

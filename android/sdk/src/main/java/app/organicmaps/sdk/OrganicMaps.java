@@ -191,6 +191,7 @@ public final class OrganicMaps implements DefaultLifecycleObserver
     SearchEngine.INSTANCE.initialize();
     BookmarkManager.loadBookmarks();
     // ExploreSense does not initialize any speech synthesis service.
+    RoutingController.get().setMixedRecoveryContext(mContext);
     RoutingController.get().initialize(mLocationHelper);
 
     TrafficManager.INSTANCE.initialize();

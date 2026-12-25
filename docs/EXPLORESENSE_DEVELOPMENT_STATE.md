@@ -222,3 +222,7 @@ Retry action wire code 5 now connected to SDK/controller/dialog. Failed phase no
 ## Remaining itinerary recovery representation
 
 Native MixedJourney can export a remaining recalculation request without serializing active route IDs, geometry, GNSS history or current live position. It excludes already completed primary legs and includes a pending generated straight walking connector as an explicit ruler leg to its actual destination, then the remaining original waypoint/mode sequence. At transition it inspects the next step on a copied sequence; finished/cancelled yields no request. New bounded JNI export uses explicit mode codes and WGS84. Native recovery test registered (not run). Persistent storage/UI still pending. Recovery is a replan, not automatic resumption of guidance or exact previous geometry. No APK trigger.
+
+## Local unfinished journey checkpoint storage
+
+SDK MixedJourneyRecovery stores one bounded versioned binary remaining-itinerary snapshot with CRC32 and AtomicFile write/readback. Explicit validation of modes, coordinates, size and duplicate waypoint rules; no live position history/route IDs or timestamps. Controller snapshots only at initial and step/transition changes on existing serial storage executor, not every location fix. Finished/cancelled clears the checkpoint; named library remains separate. Current pending connector is represented as ruler for replan. No automatic navigation on startup. A failed disk write is logged; previous valid file may remain. UI for explicit restore/discard still pending. No APK trigger.
