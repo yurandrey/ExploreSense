@@ -1,5 +1,15 @@
 # ExploreSense V0.3 — routing and measurement UI refinements
 
+## Current checkpoint — V0.3 integration, 2026-12-25
+
+- Source checkpoint through `5ae423fc013d2c7041dd2c2af959e486d956d3bf`; read actual branch HEAD before writing.
+- Four supported Android routing modes: vehicle, pedestrian, bicycle, ruler. Transit routing disabled (legacy stored modes preserved, explicit replacement required); stops/map layer retained. Gaps strictly >10 m add straight walking connection, estimated 5 km/h, included in total and sequence, no passability guarantee. Native styles retained, car width ×0.75, other modes ×1.5.
+- Full mixed journey source path exists: calculate, preview, save/restore named routes, start, road navigation, direct numeric distance/true azimuth, explicit transition, same-mode reroute, retry from fresh current position to immutable original endpoint and independent cancellation of retry. No new Android service for mixed routing. Recovery checkpoint records remaining waypoints/modes only; saved route planner offers replan from current position or planned start, or discard. Pending connector becomes ruler on recovery. No automatic navigation, no geometry/live location history persisted, no exact active-state recovery. A local write can fail; previous valid checkpoint may remain.
+- Latest isolated codec run: 20,687/20,687 assertions, exact source Git blobs verified; Android file API not invoked. Static 85/85 EN/RU references (exactly once each), 14/14 JNI declarations/symbols/callsites, 5/5 native retry manager declarations/definitions, registered 5 native journey tests, 4 SDK codec tests and 2 Robolectric file tests. Native/Gradle/Lint/phone integration not executed. Direct git clone unavailable due container DNS; connector read/write verified.
+- **Next action: requested consolidated V0.3 ARM64 WebBeta CI build, configured native/Java tests and Lint; resolve actual compiler/test failures, then device regression. Do not trigger until explicit request.** Before acceptance verify ordinary and mixed modes, actual map routing and >10 m transitions, reroute and current-position retry/abort, service completion/background behavior, direct stale fix handling, recovery after process kill, named data/backup compatibility, compass/instruments/astronomy and startup. No V0.4 implementation before V0.3 acceptance. Desktop AppImage remains a later portability goal.
+
+Older chronological sections below are historical and superseded wherever inconsistent with this checkpoint.
+
 V0.2 functional baseline: device-tested de15343; subsequent Lint log-tag fix 200b60b. See V0.2 acceptance for limitations. No build on stage closure.
 
 ## Carryover accepted by user
@@ -226,3 +236,18 @@ Saved mixed routes now lists a separate unfinished journey checkpoint when prese
 ## Retry cancellation and recovery verification
 
 Added token-checked abort action 6 for pending retry calculation: cancel only retry worker, leave the same leg in Failed for another attempt, keep itinerary and checkpoint. No background service. Two Robolectric SDK file tests added for actual AtomicFile read/write, stale-discard protection and corrupt/oversize file rejection; not executed. Isolated javac test compiled exact recovery codec (Git blob 02fc3236b5f64371ad94ebb31ca314209703fb07), exact MixedRouteDraft 7fcc9b7d98f0740a3d828052fa94538c9f689b0b and MixedRoutePlan 541cecec304e548461075677d35d5279de4be6a0 using minimal Android signature-only stubs. 20,687/20,687 assertions passed: all 1–64 legs, mode/endpoints and current-start replacement, duplicate rejection, all one-bit mutations and all truncation lengths of max 1,568-byte file, invalid fields. Android file API deliberately not invoked. Container DNS blocks direct git clone; commits and static checks use authenticated GitHub connector. Native/Gradle/Lint/phone integration not run. No APK trigger.
+
+## Consolidated V0.3 device acceptance matrix (pending)
+
+| Area | Verify on actual device |
+| --- | --- |
+| Upgrade/data | Clean start and upgrade preserving downloaded maps, bookmarks/tracks, settings, named routes and old archive formats. |
+| Instruments | Compass/target north crossing, true heading/uncertainty, both orientations; tilt and level; step explicit background session and countdown delivery; seven-day and selected-date astronomy. |
+| Planner | Crosshair, waypoint insertion/reorder/delete, modes, metrics/profile zoom; ordinary vehicle/pedestrian/bicycle/ruler. Transit selector/deep links rejected, legacy route replacement explicit. |
+| Mixed calculation | All four modes; missing maps/partial results block Start; stale generation and map pause; >10 m connector geometry/time and exactly 10 m threshold; style/antimeridian. |
+| Following | Start near first origin; road directions, route completion to transition, no skipped step, direct numeric distance/true bearing and confirmation; route cancellation, rotation and existing service. |
+| Reroute/retry | Same-mode reroute and next connector recomputation; failure, fresh-position retry, abort while preparing, stale token, retry succeeds without returning to original start. |
+| Recovery | Process kill mid-road, direct step, transition and failed retry; saved routes lists checkpoint; current-position/plan-start replan, no auto start; finish/cancel/discard clears only checkpoint; corrupted file safely rejected. |
+| Privacy | No new routing service, no live location history in checkpoint, no unrelated app HTTP, local crash report; actual network audit deferred if environment unavailable. |
+
+Source and isolated model checks do not constitute acceptance. Record actual workflow/artifact and tested commit once the user requests the build.
