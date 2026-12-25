@@ -566,6 +566,7 @@ public:
   double GetDirectionForTurn(uint32_t segmentIndex) const;
 
 private:
+  friend class RoutingSession;
   friend std::string DebugPrint(Route const & r);
 
   double GetPolySegAngle(size_t ind) const;

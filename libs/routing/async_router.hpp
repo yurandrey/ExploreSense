@@ -57,6 +57,8 @@ public:
   void SetGuidesTracks(GuidesTracks && guides);
   /// Interrupt routing and clear buffers
   void ClearState();
+  // Reserve an ID for a validated precomputed route installed by RoutingSession.
+  uint64_t ReserveRouteId();
 
   bool FindClosestProjectionToRoad(m2::PointD const & point, m2::PointD const & direction, double radius,
                                    EdgeProj & proj);

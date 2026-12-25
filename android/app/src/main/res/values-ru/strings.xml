@@ -1499,4 +1499,5 @@
     <string name="es_mixed_transition_gap">Пешком по прямой: %1$.1f м · примерно %2$s (учтено, проходимость не проверена)</string>
     <string name="es_mixed_transit_disabled">Общественный транспорт (отключён — выберите другой режим)</string>
     <string name="es_mixed_replace_transit">Общественный транспорт отключён. Выберите замену для каждого такого участка.</string>
+    <string name="es_transit_route_disabled">Маршрутизация на общественном транспорте пока отключена.</string>
 </resources>

@@ -5,13 +5,16 @@ import static app.organicmaps.api.Const.EXTRA_PICK_POINT;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.net.Uri;
+import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.core.content.IntentCompat;
 import app.organicmaps.MwmActivity;
 import app.organicmaps.MwmApplication;
+import app.organicmaps.R;
 import app.organicmaps.editor.OsmLoginActivity;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.Map;
+import app.organicmaps.sdk.Router;
 import app.organicmaps.sdk.api.ParsedRoutingData;
 import app.organicmaps.sdk.api.ParsedSearchRequest;
 import app.organicmaps.sdk.api.RequestType;
@@ -86,14 +89,19 @@ public class Factory
         return true;
 
       case RequestType.ROUTE:
-        SearchEngine.INSTANCE.cancelInteractiveSearch();
         final ParsedRoutingData data = Framework.nativeGetParsedRoutingData();
-        RoutingController.get().setRouterType(data.mRouterType);
+        if (data.mRouterType == Router.Transit)
+        {
+          Toast.makeText(target, R.string.es_transit_route_disabled, Toast.LENGTH_LONG).show();
+          return true;
+        }
+        SearchEngine.INSTANCE.cancelInteractiveSearch();
         final RoutePoint from = data.mPoints[0];
         final RoutePoint to = data.mPoints[1];
         RoutingController.get().prepare(
             MapObject.createMapObject(FeatureId.EMPTY, MapObject.API_POINT, from.mName, "", from.mLat, from.mLon),
-            MapObject.createMapObject(FeatureId.EMPTY, MapObject.API_POINT, to.mName, "", to.mLat, to.mLon));
+            MapObject.createMapObject(FeatureId.EMPTY, MapObject.API_POINT, to.mName, "", to.mLat, to.mLon),
+            data.mRouterType);
         return true;
       case RequestType.SEARCH:
       {

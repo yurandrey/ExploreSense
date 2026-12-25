@@ -1586,4 +1586,5 @@
     <string name="es_mixed_transition_gap">Straight walking connection: %1$.1f m · approx. %2$s (included; no path verification)</string>
     <string name="es_mixed_transit_disabled">Public transport (disabled — select another mode)</string>
     <string name="es_mixed_replace_transit">Public transport is disabled. Choose a replacement for each affected leg.</string>
+    <string name="es_transit_route_disabled">Public transport routing is currently disabled.</string>
 </resources>

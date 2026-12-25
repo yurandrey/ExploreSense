@@ -104,6 +104,38 @@ public:
   }
 };
 
+UNIT_TEST(InstallCalculatedMixedRoadLegUsesFreshRouteAndMode)
+{
+  Route source("dummy", kTestRoute.begin(), kTestRoute.end(), 99);
+  FillSubroutesInfo(source);
+  size_t builds = 0;
+  RoutingSession session;
+  session.Init({});
+  Checkpoints checkpoints(kTestRoute.front(), kTestRoute.back());
+  TEST_EQUAL(session.InstallCalculatedLeg(RouterType::Ruler, source, checkpoints,
+      std::make_unique<DummyRouter>(source, RouterResultCode::NoError, builds), nullptr), 0, ());
+  TEST(!session.IsActive(), ());
+  auto id = session.InstallCalculatedLeg(RouterType::Pedestrian, source, checkpoints,
+      std::make_unique<DummyRouter>(source, RouterResultCode::NoError, builds), nullptr);
+  TEST_NOT_EQUAL(id, 0, ());
+  TEST_EQUAL(builds, 0, ());
+  TEST_EQUAL(source.GetRouteId(), 99, ());
+  TEST_EQUAL(session.GetRouteForTests()->GetRouteId(), id, ());
+  TEST(!session.IsFollowing(), ());
+  TEST(!session.GetRouteForTests()->GetCurrentRoutingSettings().m_matchRoute, ());
+  TEST(!session.GetRouteForTests()->GetCurrentRoutingSettings().m_soundDirection, ());
+  TEST_EQUAL(session.GetEndPoint(), kTestRoute.back(), ());
+  TEST(session.EnableFollowMode(), ());
+  TEST_EQUAL(session.InstallCalculatedLeg(RouterType::Bicycle, source, checkpoints,
+      std::make_unique<DummyRouter>(source, RouterResultCode::NoError, builds), nullptr), 0, ());
+  session.Reset();
+  auto next = session.InstallCalculatedLeg(RouterType::Bicycle, source, checkpoints,
+      std::make_unique<DummyRouter>(source, RouterResultCode::NoError, builds), nullptr);
+  TEST_GREATER(next, id, ());
+  TEST(session.GetRouteForTests()->GetCurrentRoutingSettings().m_matchRoute, ());
+  TEST_EQUAL(builds, 0, ());
+}
+
 // Router which every next call of CalculateRoute() method return different return codes.
 class ReturnCodesRouter : public IRouter
 {

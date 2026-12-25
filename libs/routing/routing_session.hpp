@@ -59,6 +59,12 @@ public:
 
   void SetRouter(std::unique_ptr<IRouter> && router, std::unique_ptr<AbsentRegionsFinder> && finder);
 
+  // Installs an untouched calculated road leg into this session with a fresh active route ID.
+  // Caller must manage itinerary identity, route marks, rendering, actual position and follow action.
+  // This method neither starts following nor emits the ordinary build-ready callback.
+  uint64_t InstallCalculatedLeg(RouterType mode, Route const & source, Checkpoints const & checkpoints,
+                               std::unique_ptr<IRouter> router, std::unique_ptr<AbsentRegionsFinder> finder);
+
   /// @param[in] checkpoints in mercator
   /// @param[in] timeoutSec timeout in seconds, if zero then there is no timeout
   void BuildRoute(Checkpoints const & checkpoints, uint32_t timeoutSec);

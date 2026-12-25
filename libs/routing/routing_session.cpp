@@ -2,6 +2,7 @@
 
 #include "routing/base/followed_polyline.hpp"
 #include "routing/following_info.hpp"
+#include "routing/mixed_route.hpp"
 #include "routing/route.hpp"
 #include "routing/router_delegate.hpp"
 #include "routing/turns.hpp"
@@ -21,6 +22,7 @@
 #include "base/logging.hpp"
 #include "base/math.hpp"
 
+#include <cmath>
 #include <utility>
 
 namespace
@@ -72,6 +74,48 @@ void RoutingSession::Init(PointCheckCallback const & pointCheckCallback)
   CHECK_THREAD_CHECKER(m_threadChecker, ());
   CHECK(!m_router, ());
   m_router = std::make_unique<AsyncRouter>(pointCheckCallback);
+}
+
+uint64_t RoutingSession::InstallCalculatedLeg(RouterType mode, Route const & source, Checkpoints const & checkpoints,
+                                             std::unique_ptr<IRouter> router,
+                                             std::unique_ptr<AbsentRegionsFinder> finder)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (!m_router || !router || IsBuilding() || (IsFollowing() && !IsFinished()) ||
+      (mode != RouterType::Vehicle && mode != RouterType::Pedestrian && mode != RouterType::Bicycle) ||
+      !source.IsValid() || source.GetSubrouteCount() != 1 || source.GetCurrentSubrouteIdx() != 0 ||
+      checkpoints.GetPoints().size() != 2 || checkpoints.GetPassedIdx() != 0 ||
+      source.GetRouterId() != router->GetName())
+    return 0;
+  double const length = source.GetTotalDistanceMeters();
+  double const progress = source.GetCurrentDistanceFromBeginMeters();
+  if (!std::isfinite(length) || length <= 0.0 || !std::isfinite(progress) || std::abs(progress) > 0.001)
+    return 0;
+
+  // Reject a route unrelated to the requested endpoints, allowing existing snap tolerance.
+  // The actual requested checkpoints are retained for any later full reroute.
+  auto const settings = GetMixedLegSettings(mode);
+  double const startGap = mercator::DistanceOnEarth(checkpoints.GetStart(), source.GetPoly().Front());
+  double const endGap = mercator::DistanceOnEarth(checkpoints.GetFinish(), source.GetPoly().Back());
+  if (!std::isfinite(startGap) || !std::isfinite(endGap) ||
+      startGap > settings.m_matchingThresholdM || endGap > settings.m_matchingThresholdM)
+    return 0;
+
+  // Clone before mutating session: preview geometry and all segment metadata stay immutable.
+  auto route = std::make_shared<Route>(source);
+  auto const id = m_router->ReserveRouteId();
+  if (id == 0)
+    return 0;
+  route->m_routeId = id;
+  SetRouter(std::move(router), std::move(finder));
+  SetRoutingSettings(settings);
+  m_checkpoints = checkpoints;
+  ClearPositionAccumulator();
+  m_projectedToRoadGraph = false;
+  m_userCurrentPositionValid = false;
+  AssignRoute(route, RouterResultCode::NoError);
+  // AssignRoute anchors the start at actual geometry. Finish remains the requested checkpoint.
+  return id;
 }
 
 void RoutingSession::BuildRoute(Checkpoints const & checkpoints, uint32_t timeoutSec)

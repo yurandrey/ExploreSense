@@ -1,5 +1,7 @@
 #include "routing/async_router.hpp"
 
+#include <limits>
+
 #include "routing/absent_regions_finder.hpp"
 #include "routing/route.hpp"
 
@@ -197,6 +199,14 @@ void AsyncRouter::SetGuidesTracks(GuidesTracks && guides)
 {
   unique_lock ul(m_guard);
   m_guides = std::move(guides);
+}
+
+uint64_t AsyncRouter::ReserveRouteId()
+{
+  unique_lock ul(m_guard);
+  if (m_routeCounter == std::numeric_limits<uint64_t>::max())
+    return 0;
+  return ++m_routeCounter;
 }
 
 void AsyncRouter::ClearState()
