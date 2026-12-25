@@ -65,6 +65,10 @@ std::array<float, 20> constexpr kRouteHalfWidthInPixelOthers = {
     // 11   12    13    14    15   16    17    18    19     20
     1.5f, 1.7f, 2.3f, 2.7f, 3.5, 4.5f, 5.0f, 7.0f, 11.0f, 13.0f};
 
+// Keep the existing zoom curves and route styles; adjust only their relative width.
+float constexpr kCarRouteWidthScale = 0.75f;
+float constexpr kOtherRouteWidthScale = 1.5f;
+
 enum class RouteType : uint8_t
 {
   Car,
@@ -162,6 +166,7 @@ struct Subroute
   double m_baseDistance = 0.0;
   double m_baseDepthIndex = 0.0;
   float m_maxPixelWidth = -1.0f;
+  bool m_isMixedPreview = false;
 
   SubrouteStyleType m_styleType = SubrouteStyleType::Single;
   std::vector<SubrouteStyle> m_style;

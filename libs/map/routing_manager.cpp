@@ -521,7 +521,10 @@ uint64_t RoutingManager::StartMixedPlanning(MixedRouteRequest request)
         return CreateRouterComponents(type, loadAltitudes);
       });
     }
-    return m_mixedWorker->Submit(std::move(request));
+    auto const id = m_mixedWorker->Submit(std::move(request));
+    if (id != 0)
+      ClearMixedPlanningPreview();
+    return id;
   }
   catch (std::exception const & e)
   {
@@ -536,14 +539,149 @@ MixedRouteWorker::Snapshot RoutingManager::GetMixedPlanningSnapshot() const
   return m_mixedWorker ? m_mixedWorker->GetSnapshot() : MixedRouteWorker::Snapshot{};
 }
 
+void RoutingManager::ClearMixedPlanningPreview()
+{
+  if (m_mixedPreviewId == 0)
+    return;
+  for (auto const id : m_mixedPreviewSubroutes)
+    m_drapeEngine.SafeCall(&df::DrapeEngine::RemoveSubroute, id, false /* deactivateFollowing */);
+  m_mixedPreviewSubroutes.clear();
+  if (m_bmManager && !m_mixedHiddenGroups.empty())
+  {
+    auto edit = m_bmManager->GetEditSession();
+    for (auto const & [group, visible] : m_mixedHiddenGroups)
+      edit.SetIsVisible(group, visible);
+  }
+  m_mixedHiddenGroups.clear();
+  m_mixedPreviewId = 0;
+}
+
+bool RoutingManager::ShowMixedPlanningPreview(uint64_t id)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ("ShowMixedPlanningPreview"));
+  auto const snapshot = GetMixedPlanningSnapshot();
+  if (id == 0 || snapshot.m_id != id || !snapshot.m_result || snapshot.m_result->m_cancelled ||
+      IsRoutingFollowing() || IsRouteBuilding() || IsRouteRebuildingOnly() || !m_drapeEngine)
+    return false;
+
+  // Prepare all successful legs before publishing any render data.
+  std::vector<df::SubrouteConstPtr> prepared;
+  try
+  {
+    auto const getMwmId = [this](routing::NumMwmId numMwmId)
+    { return m_callbacks.m_dataSourceGetter().GetMwmIdByCountryFile(m_numMwmIDs->GetFile(numMwmId)); };
+    for (auto const & leg : snapshot.m_result->m_legs)
+    {
+      if (!leg.m_route)
+        continue;
+      auto const & route = *leg.m_route;
+      std::unique_ptr<TransitRouteDisplay> transitDisplay;
+      if (leg.m_mode == RouterType::Transit)
+      {
+        if (!m_transitReadManager || m_transitSymbolSizes.empty())
+          return false;
+        transitDisplay = std::make_unique<TransitRouteDisplay>(
+            *m_transitReadManager, getMwmId, m_callbacks.m_stringsBundleGetter, m_bmManager, m_transitSymbolSizes);
+      }
+      double distance = 0.0;
+      auto const begin = prepared.size();
+      for (size_t i = 0; i < route.GetSubrouteCount(); ++i)
+      {
+        // RulerRouter has a duplicate synthetic subroute per checkpoint pair.
+        if (leg.m_mode == RouterType::Ruler && i % 2 != 0)
+          continue;
+        std::vector<RouteSegment> segments;
+        route.GetSubrouteInfo(i, segments);
+        if (segments.empty())
+          continue;
+        auto const start = route.GetSubrouteAttrs(i).GetStart().GetPoint();
+        auto subroute = CreateDrapeSubroute(segments, start, distance, 0.0, leg.m_mode);
+        if (!subroute)
+          return false;
+        distance = segments.back().GetDistFromBeginningMerc();
+        subroute->m_isMixedPreview = true;
+        switch (leg.m_mode)
+        {
+        case RouterType::Vehicle:
+          subroute->m_routeType = df::RouteType::Car;
+          subroute->AddStyle(df::SubrouteStyle(df::kRouteColor, df::kRouteOutlineColor));
+          FillTrafficForRendering(segments, subroute->m_traffic);
+          break;
+        case RouterType::Pedestrian:
+          subroute->m_routeType = df::RouteType::Pedestrian;
+          subroute->AddStyle(df::SubrouteStyle(df::kRoutePedestrian, df::RoutePattern(4.0, 2.0)));
+          break;
+        case RouterType::Bicycle:
+          subroute->m_routeType = df::RouteType::Bicycle;
+          subroute->AddStyle(df::SubrouteStyle(df::kRouteBicycle, df::RoutePattern(8.0, 2.0)));
+          break;
+        case RouterType::Transit:
+          subroute->m_routeType = df::RouteType::Transit;
+          if (!transitDisplay->ProcessSubroute(segments, *subroute.get()))
+            return false;
+          break;
+        case RouterType::Ruler:
+          subroute->m_routeType = df::RouteType::Ruler;
+          subroute->AddStyle(df::SubrouteStyle(df::kRouteRuler, df::RoutePattern(16.0, 2.0)));
+          break;
+        default: return false;
+        }
+        prepared.emplace_back(subroute.release());
+      }
+      if (prepared.size() == begin)
+        return false;
+    }
+  }
+  catch (RootException const & e)
+  {
+    LOG(LWARNING, ("Cannot prepare mixed route preview:", e.Msg()));
+    return false;
+  }
+  catch (std::exception const & e)
+  {
+    LOG(LWARNING, ("Cannot prepare mixed route preview:", e.what()));
+    return false;
+  }
+  if (prepared.empty())
+    return false;
+  ClearMixedPlanningPreview();
+  m_mixedPreviewId = id;
+  for (auto const & subroute : prepared)
+  {
+    auto const renderId = m_drapeEngine.SafeCallWithResult(&df::DrapeEngine::AddSubroute, subroute);
+    if (renderId == 0)
+    {
+      ClearMixedPlanningPreview();
+      return false;
+    }
+    m_mixedPreviewSubroutes.push_back(renderId);
+  }
+  // Old navigation marks must not be interpreted as belonging to the mixed result.
+  // Route waypoint marks themselves remain visible.
+  if (m_bmManager)
+  {
+    auto edit = m_bmManager->GetEditSession();
+    for (auto const group : {UserMark::Type::TRANSIT, UserMark::Type::ROAD_WARNING,
+                             UserMark::Type::TRAFFIC_LIGHT, UserMark::Type::SPEED_CAM})
+    {
+      m_mixedHiddenGroups.emplace_back(group, m_bmManager->IsVisible(group));
+      edit.SetIsVisible(group, false);
+    }
+  }
+  return true;
+}
+
 void RoutingManager::CancelMixedPlanning(uint64_t id)
 {
+  if (id == 0 || id == m_mixedPreviewId)
+    ClearMixedPlanningPreview();
   if (m_mixedWorker)
     m_mixedWorker->Cancel(id);
 }
 
 void RoutingManager::ShutdownMixedPlanning()
 {
+  ClearMixedPlanningPreview();
   // Join before releasing the callbacks, data source, storage and routing session.
   m_mixedWorker.reset();
 }
@@ -560,6 +698,7 @@ void RoutingManager::SetTransitManager(TransitReadManager * transitManager)
 
 void RoutingManager::OnBuildRouteReady(Route const & route, RouterResultCode code)
 {
+  CancelMixedPlanning();
   // @TODO(bykoianko) Remove |code| from callback signature.
   CHECK_EQUAL(code, RouterResultCode::NoError, ());
   HidePreviewSegments();
@@ -583,6 +722,7 @@ void RoutingManager::OnBuildRouteReady(Route const & route, RouterResultCode cod
 
 void RoutingManager::OnRebuildRouteReady(Route const & route, RouterResultCode code)
 {
+  CancelMixedPlanning();
   HidePreviewSegments();
 
   if (code != RouterResultCode::NoError)
@@ -1483,6 +1623,8 @@ location::RouteMatchingInfo RoutingManager::GetRouteMatchingInfo(location::GpsIn
 
 void RoutingManager::SetDrapeEngine(ref_ptr<df::DrapeEngine> engine, bool is3dAllowed)
 {
+  if (m_mixedPreviewId != 0)
+    CancelMixedPlanning(m_mixedPreviewId);
   m_drapeEngine.Set(engine);
   if (engine == nullptr)
     return;
@@ -1866,6 +2008,7 @@ void RoutingManager::DeleteSavedRoutePoints()
 
 void RoutingManager::UpdatePreviewMode()
 {
+  CancelMixedPlanning();
   SetSubroutesVisibility(false /* visible */);
   HidePreviewSegments();
   ShowPreviewSegments(GetRoutePoints());
@@ -1906,6 +2049,7 @@ void RoutingManager::CancelRecommendation(Recommendation recommendation)
 
 void RoutingManager::SetPreviewedTurn(uint32_t segmentIndex)
 {
+  CancelMixedPlanning();
   CHECK_THREAD_CHECKER(m_threadChecker, ("SetPreviewedTurn"));
   if (m_currentPreviewedTurnIndex.has_value() && *m_currentPreviewedTurnIndex == segmentIndex)
     return;

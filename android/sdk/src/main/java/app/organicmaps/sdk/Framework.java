@@ -226,6 +226,7 @@ public class Framework
   @Nullable public static native String[] nativeGetMixedPlanningMissingMaps(long id, int leg);
   // Raw Mercator x/y pairs, not latitude/longitude. Null if unavailable or above transfer cap.
   @Nullable public static native double[] nativeGetMixedPlanningGeometry(long id, int leg);
+  public static native boolean nativeShowMixedPlanningPreview(long id);
   public static native void nativeCancelMixedPlanning(long id);
 
   public static native void nativeRemoveRoute();

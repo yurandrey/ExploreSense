@@ -1505,6 +1505,12 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMixed
   return array;
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeShowMixedPlanningPreview(
+    JNIEnv *, jclass, jlong id)
+{
+  return id > 0 && frm()->GetRoutingManager().ShowMixedPlanningPreview(static_cast<uint64_t>(id));
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeCancelMixedPlanning(JNIEnv *, jclass, jlong id)
 {
   if (id > 0)

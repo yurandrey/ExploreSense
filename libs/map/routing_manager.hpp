@@ -163,6 +163,7 @@ public:
   // Planning-only API, called on the manager owner thread. Does not install a navigation route.
   uint64_t StartMixedPlanning(routing::MixedRouteRequest request);
   routing::MixedRouteWorker::Snapshot GetMixedPlanningSnapshot() const;
+  bool ShowMixedPlanningPreview(uint64_t id);
   void CancelMixedPlanning(uint64_t id = 0);
   void ShutdownMixedPlanning();
   void SetUserCurrentPosition(m2::PointD const & position);
@@ -365,6 +366,7 @@ public:
   std::vector<double> GetIntermediateStopsProgress() const { return m_routingSession.GetIntermediateStopsProgress(); }
 
 private:
+  void ClearMixedPlanningPreview();
   routing::MixedRouterComponents CreateRouterComponents(routing::RouterType type, bool loadAltitudes) const;
   void SetRouterImpl(routing::RouterType type);
 
@@ -461,4 +463,7 @@ private:
 
   DECLARE_THREAD_CHECKER(m_threadChecker);
   std::unique_ptr<routing::MixedRouteWorker> m_mixedWorker;
+  uint64_t m_mixedPreviewId = 0;
+  std::vector<dp::DrapeID> m_mixedPreviewSubroutes;
+  std::vector<std::pair<kml::MarkGroupId, bool>> m_mixedHiddenGroups;
 };

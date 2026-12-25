@@ -75,6 +75,8 @@ void InterpolateByZoom(SubrouteConstPtr const & subroute, ScreenBase const & scr
     halfWidthInPixel = &kRouteHalfWidthInPixelTransit;
 
   halfWidth = InterpolateByZoomLevels(index, lerpCoef, *halfWidthInPixel);
+  halfWidth *= subroute->m_routeType == RouteType::Car || subroute->m_routeType == RouteType::Taxi
+                   ? kCarRouteWidthScale : kOtherRouteWidthScale;
   halfWidth *= static_cast<float>(df::VisualParams::Instance().GetVisualScale());
 }
 
@@ -250,7 +252,7 @@ void RouteRenderer::PrepareRouteArrows(ScreenBase const & screen, PrepareRouteAr
     InterpolateByZoom(subrouteInfo.m_subroute, screen, halfWidth, zoom);
     subrouteInfo.m_baseHalfWidth = halfWidth;
 
-    if (zoom < kArrowAppearingZoomLevel)
+    if (subrouteInfo.m_subroute->m_isMixedPreview || zoom < kArrowAppearingZoomLevel)
     {
       subrouteInfo.m_arrowsData.reset();
       subrouteInfo.m_arrowBorders.clear();
@@ -442,7 +444,7 @@ void RouteRenderer::RenderSubroute(ref_ptr<dp::GraphicsContext> context, ref_ptr
 
   auto const screenHalfWidth = static_cast<float>(currentHalfWidth * screen.GetScale());
   auto dist = static_cast<float>(kInvalidDistance);
-  if (m_followingEnabled)
+  if (m_followingEnabled && !subrouteInfo.m_subroute->m_isMixedPreview)
   {
     auto const distanceOffset = subrouteInfo.m_subroute->m_baseDistance + subrouteData->m_distanceOffset;
     dist = static_cast<float>(m_distanceFromBegin - distanceOffset);
@@ -463,8 +465,8 @@ void RouteRenderer::RenderSubroute(ref_ptr<dp::GraphicsContext> context, ref_ptr
 
   // Adjust line color depending on route type and subroute distance. After the first stop point
   // route color is adjusted according to RouteMaskCar, RouteMaskBicycle or RouteMaskPedestrian properties.
-  params.m_maskColor =
-      glsl::ToVec4(GetRouteMaskColor(subrouteData->m_subroute->m_routeType, subrouteData->m_subroute->m_baseDistance));
+  params.m_maskColor = glsl::ToVec4(subrouteData->m_subroute->m_isMixedPreview ? dp::Color::Transparent() :
+      GetRouteMaskColor(subrouteData->m_subroute->m_routeType, subrouteData->m_subroute->m_baseDistance));
   if (style.m_pattern.m_isDashed)
   {
     params.m_pattern = glsl::vec2(static_cast<float>(screenHalfWidth * style.m_pattern.m_dashLength),
@@ -543,7 +545,7 @@ void RouteRenderer::RenderSubrouteMarkers(ref_ptr<dp::GraphicsContext> context, 
   }
 
   auto dist = static_cast<float>(kInvalidDistance);
-  if (m_followingEnabled)
+  if (m_followingEnabled && !subrouteInfo.m_subroute->m_isMixedPreview)
     dist = static_cast<float>(m_distanceFromBegin - subrouteInfo.m_subroute->m_baseDistance);
 
   dp::RenderState const & state = subrouteInfo.m_markersData->m_renderProperty.m_state;
@@ -597,8 +599,12 @@ void RouteRenderer::RenderPreviewData(ref_ptr<dp::GraphicsContext> context, ref_
 void RouteRenderer::RenderRoute(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
                                 ScreenBase const & screen, bool trafficShown, FrameValues const & frameValues)
 {
+  bool const mixed = std::any_of(m_subroutes.begin(), m_subroutes.end(), [](SubrouteInfo const & info)
+  { return info.m_subroute->m_isMixedPreview; });
   for (auto const & subroute : m_subroutes)
   {
+    if (subroute.m_subroute->m_isMixedPreview != mixed)
+      continue;
     // Render subroutes.
     for (size_t i = 0; i < subroute.m_subrouteData.size(); ++i)
       RenderSubroute(context, mng, subroute, i, screen, trafficShown, frameValues);
@@ -610,8 +616,9 @@ void RouteRenderer::RenderRoute(ref_ptr<dp::GraphicsContext> context, ref_ptr<gp
     RenderSubrouteArrows(context, mng, subroute, screen, frameValues);
   }
 
-  // Render preview.
-  RenderPreviewData(context, mng, screen, frameValues);
+  // Ordinary straight-line build preview is not part of a mixed result.
+  if (!mixed)
+    RenderPreviewData(context, mng, screen, frameValues);
 }
 
 void RouteRenderer::AddSubrouteData(ref_ptr<dp::GraphicsContext> context, drape_ptr<SubrouteData> && subrouteData,
@@ -782,7 +789,7 @@ void RouteRenderer::SetSubrouteVisibility(dp::DrapeID id, bool isVisible)
 bool RouteRenderer::HasTransitData() const
 {
   for (auto const & subroute : m_subroutes)
-    if (subroute.m_subroute->m_routeType == RouteType::Transit)
+    if (!subroute.m_subroute->m_isMixedPreview && subroute.m_subroute->m_routeType == RouteType::Transit)
       return true;
 
   return false;
@@ -791,7 +798,7 @@ bool RouteRenderer::HasTransitData() const
 bool RouteRenderer::IsRulerRoute() const
 {
   for (auto const & subroute : m_subroutes)
-    if (subroute.m_subroute->m_routeType == RouteType::Ruler)
+    if (!subroute.m_subroute->m_isMixedPreview && subroute.m_subroute->m_routeType == RouteType::Ruler)
       return true;
 
   return false;
