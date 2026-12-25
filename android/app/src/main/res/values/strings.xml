@@ -1248,10 +1248,10 @@
     <string name="es_settings_archive_failed">Could not read, validate or write the settings file.</string>
     <string name="es_data_archive">User data archive</string>
     <string name="es_data_export">Export data</string>
-    <string name="es_data_export_summary">Supported settings, saved bookmarks and tracks in a local ZIP. Maps and empty collections are not included.</string>
+    <string name="es_data_export_summary">Supported settings, saved bookmarks, tracks and mixed routes in a local ZIP. Maps and empty collections are not included.</string>
     <string name="es_data_import">Import data</string>
     <string name="es_data_archive_busy">Another bookmark operation is in progress. Try again after it completes.</string>
-    <string name="es_data_restore_confirm">Import this backup? Supported settings will be staged for next full launch. Bookmarks and tracks are added to existing collections; repeat imports may create duplicates.</string>
+    <string name="es_data_restore_confirm">Import this backup? Supported settings will be staged for next full launch. Bookmarks and tracks are added to existing collections; repeat imports may create duplicates. Saved mixed routes are merged without overwriting existing ones.</string>
     <string name="es_data_restore_queued">Archive verified. Bookmark import submitted; settings will apply on the next full launch. Check imported collections afterward.</string>
     <string name="es_data_restore_partial">Settings staged, but bookmark import could not start.</string>
     <string name="es_data_export_ok">User data archive saved.</string>
@@ -1579,4 +1579,8 @@
     <string name="es_mixed_load_confirm">Load these points and modes into the planner? This replaces the current planning draft, not saved routes.</string>
     <string name="es_mixed_delete">Delete</string>
     <string name="es_mixed_delete_confirm">Delete this saved route? Other routes are unchanged.</string>
+    <string name="es_data_restore_routes_ok">Saved mixed routes imported without replacing existing routes. Settings will apply on the next full launch.</string>
+    <string name="es_data_restore_routes_queued">Saved mixed routes imported. Bookmark and track import submitted; settings will apply on the next full launch.</string>
+    <string name="es_data_restore_routes_failed">Settings staged, but saved mixed routes could not be merged. Bookmark and track import was not started.</string>
+    <string name="es_data_restore_routes_kmz_failed">Settings staged and saved mixed routes imported, but bookmark and track import could not start.</string>
 </resources>

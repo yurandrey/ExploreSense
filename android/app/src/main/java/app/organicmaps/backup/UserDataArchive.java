@@ -2,6 +2,7 @@ package app.organicmaps.backup;
 
 import android.content.Context;
 import android.net.Uri;
+import app.organicmaps.routing.MixedRouteLibrary;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -21,7 +22,7 @@ import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 import org.json.JSONException;
 
-/** Portable v1 backup: a version marker, settings JSON, and optional KMZ.
+/** Portable v1/v2 backup: settings JSON, optional KMZ and named mixed itineraries.
  * All I/O is on the storage worker. No arbitrary extraction paths. */
 public final class UserDataArchive
 {
@@ -31,6 +32,7 @@ public final class UserDataArchive
   private static final long MAX_KML_ENTRY = 128 * MIB;
   private static final int MAX_KML_ENTRIES = 2048;
   private static final byte[] FORMAT = "ExploreSense-user-data-v1\n".getBytes(StandardCharsets.US_ASCII);
+  private static final byte[] FORMAT_V2 = "ExploreSense-user-data-v2\n".getBytes(StandardCharsets.US_ASCII);
   private UserDataArchive() {}
 
   private static long transfer(InputStream input, OutputStream output, long limit, CRC32 crc)
@@ -125,6 +127,7 @@ public final class UserDataArchive
       throws IOException, JSONException
   {
     SettingsArchive.validateBytes(settings);
+    byte[] routes = MixedRouteLibrary.snapshot(context);
     File normalized = null;
     File staged = File.createTempFile("es-export-", ".zip", context.getCacheDir());
     boolean success = false;
@@ -142,8 +145,9 @@ public final class UserDataArchive
       }
       try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(staged)))
       {
-        writeEntry(zip, "format.txt", FORMAT);
+        writeEntry(zip, "format.txt", routes == null ? FORMAT : FORMAT_V2);
         writeEntry(zip, "settings.json", settings);
+        if (routes != null) writeEntry(zip, "mixed_routes.json", routes);
         if (normalized != null)
         {
           zip.putNextEntry(new ZipEntry("bookmarks.kmz"));
@@ -166,10 +170,26 @@ public final class UserDataArchive
     }
   }
 
-  /** Verify both archive layers before staging settings. Returns a private
-   * normalized KMZ for the caller to give to the existing native importer,
-   * or null for a settings-only archive. Existing saved data is not deleted. */
-  public static File prepareRestore(Context context, Uri source) throws IOException, JSONException
+  public static final class RestoreResult
+  {
+    public final File kmz;
+    public final boolean routesIncluded;
+    private RestoreResult(File kmz, boolean routesIncluded)
+    {
+      this.kmz = kmz;
+      this.routesIncluded = routesIncluded;
+    }
+  }
+
+  /** Settings have been staged but the itinerary merge failed. No KMZ import was submitted. */
+  public static final class PartialRestoreException extends IOException
+  {
+    public PartialRestoreException(Exception cause) { super("Itinerary restore incomplete", cause); }
+  }
+
+  /** Verify all payloads before applying anything. Existing data is not deleted.
+   * The settings stage, itinerary atomic write and native KMZ import are separate transactions. */
+  public static RestoreResult prepareRestore(Context context, Uri source) throws IOException, JSONException
   {
     if (!SettingsArchive.isLocalDocument(source)) throw new IOException("Not local storage");
     File staged = File.createTempFile("es-restore-", ".zip", context.getCacheDir());
@@ -184,6 +204,7 @@ public final class UserDataArchive
         transfer(in, out, MAX_ARCHIVE, null);
       }
       byte[] settings;
+      byte[] routes = null;
       try (ZipFile zip = new ZipFile(staged))
       {
         Set<String> names = new HashSet<>();
@@ -193,12 +214,22 @@ public final class UserDataArchive
           ZipEntry entry = entries.nextElement();
           String name = entry.getName();
           if (entry.isDirectory() || !names.add(name) ||
-              !("format.txt".equals(name) || "settings.json".equals(name) || "bookmarks.kmz".equals(name)))
+              !("format.txt".equals(name) || "settings.json".equals(name) || "bookmarks.kmz".equals(name) ||
+                "mixed_routes.json".equals(name)))
             throw new IOException("Unknown or duplicate archive entry");
         }
-        if (!names.contains("format.txt") || !names.contains("settings.json") ||
-            !Arrays.equals(FORMAT, readEntry(zip, zip.getEntry("format.txt"), 128)))
+        if (!names.contains("format.txt") || !names.contains("settings.json"))
+          throw new IOException("Missing archive metadata");
+        byte[] version = readEntry(zip, zip.getEntry("format.txt"), 128);
+        boolean hasRoutes = names.contains("mixed_routes.json");
+        if (!(Arrays.equals(FORMAT, version) && !hasRoutes) &&
+            !(Arrays.equals(FORMAT_V2, version) && hasRoutes))
           throw new IOException("Unsupported archive version");
+        if (hasRoutes)
+        {
+          routes = readEntry(zip, zip.getEntry("mixed_routes.json"), MixedRouteLibrary.MAX_BYTES);
+          MixedRouteLibrary.decode(routes);
+        }
         settings = readEntry(zip, zip.getEntry("settings.json"), 64 * 1024);
         SettingsArchive.validateBytes(settings);
         if (names.contains("bookmarks.kmz"))
@@ -213,8 +244,13 @@ public final class UserDataArchive
         }
       }
       SettingsArchive.stageBytes(context, settings);
+      if (routes != null)
+      {
+        try { MixedRouteLibrary.merge(context, routes); }
+        catch (IOException | JSONException | RuntimeException ex) { throw new PartialRestoreException(ex); }
+      }
       success = true;
-      return result;
+      return new RestoreResult(result, routes != null);
     }
     finally
     {

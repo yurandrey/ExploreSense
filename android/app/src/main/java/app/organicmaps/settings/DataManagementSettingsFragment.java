@@ -235,7 +235,8 @@ public class DataManagementSettingsFragment extends BaseXmlSettingsFragment
               ThreadPool.getStorage().execute(() -> {
                 try
                 {
-                  File kmz = UserDataArchive.prepareRestore(context, uri);
+                  UserDataArchive.RestoreResult restored = UserDataArchive.prepareRestore(context, uri);
+                  File kmz = restored.kmz;
                   app.organicmaps.sdk.util.concurrency.UiThread.run(() -> {
                     if (kmz != null)
                     {
@@ -243,13 +244,19 @@ public class DataManagementSettingsFragment extends BaseXmlSettingsFragment
                       catch (RuntimeException ignored)
                       {
                         kmz.delete();
-                        finishArchiveTask(R.string.es_data_restore_partial);
+                        finishArchiveTask(restored.routesIncluded ? R.string.es_data_restore_routes_kmz_failed :
+                            R.string.es_data_restore_partial);
                         return;
                       }
                     }
-                    finishArchiveTask(kmz == null ? R.string.es_settings_restore_pending :
-                        R.string.es_data_restore_queued);
+                    finishArchiveTask(restored.routesIncluded ?
+                        (kmz == null ? R.string.es_data_restore_routes_ok : R.string.es_data_restore_routes_queued) :
+                        (kmz == null ? R.string.es_settings_restore_pending : R.string.es_data_restore_queued));
                   });
+                }
+                catch (UserDataArchive.PartialRestoreException ignored)
+                {
+                  finishArchiveTask(R.string.es_data_restore_routes_failed);
                 }
                 catch (Exception ignored) { finishArchiveTask(R.string.es_settings_archive_failed); }
               });

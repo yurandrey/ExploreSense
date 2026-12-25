@@ -732,7 +732,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
       catch (Exception ignored) {}
       final var result = entries;
       runOnUiThread(() -> {
-        if (isFinishing() || isDestroyed() || !canEditRoutePoints()) return;
+        if (isFinishing() || isDestroyed() || !getLifecycle().getCurrentState().isAtLeast(
+            androidx.lifecycle.Lifecycle.State.RESUMED) || !canEditRoutePoints()) return;
         if (result == null || result.isEmpty())
         {
           Toast.makeText(this, result == null ? R.string.es_mixed_library_error :
@@ -759,15 +760,28 @@ public class MwmActivity extends BaseMwmFragmentActivity
           var draft = entry.draft();
           if (!RoutingController.get().loadMixedDraft(draft.plan())) return;
           var plan = draft.plan();
+          RouteMarkData[] actual = Framework.nativeGetRoutePoints();
+          if (actual.length != plan.points().size())
+          {
+            Toast.makeText(this, R.string.es_mixed_library_error, Toast.LENGTH_LONG).show();
+            return;
+          }
           long[] ids = new long[plan.points().size()];
           double[] xy = new double[ids.length*2];
           String[] modes = new String[plan.legCount()];
           for (int i = 0; i < ids.length; i++)
           {
             var point = plan.points().get(i);
+            double deltaLon = Math.abs(actual[i].mLon - point.lon);
+            if (!(Math.abs(actual[i].mLat - point.lat) <= 1e-8 &&
+                Math.min(deltaLon, Math.abs(deltaLon-360)) <= 1e-8))
+            {
+              Toast.makeText(this, R.string.es_mixed_library_error, Toast.LENGTH_LONG).show();
+              return;
+            }
             ids[i] = point.id;
-            xy[i*2] = point.lat;
-            xy[i*2+1] = point.lon;
+            xy[i*2] = actual[i].mLat;
+            xy[i*2+1] = actual[i].mLon;
           }
           for (int i = 0; i < modes.length; i++) modes[i] = plan.modes().get(i).name();
           mMixedDraft.restore(plan.revision, draft.nextId(), ids, xy, modes);
