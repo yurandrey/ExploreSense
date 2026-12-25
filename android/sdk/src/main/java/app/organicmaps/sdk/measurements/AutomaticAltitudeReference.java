@@ -29,7 +29,13 @@ public final class AutomaticAltitudeReference
     if (!filter.offer(pressurePa, pressureNs, altitudeM, verticalAccuracyM, fixNs, nowNs))
       return false;
     AltitudeReferenceFilter.Estimate candidate = filter.estimate(nowNs);
-    if (candidate == null) return true;
+    if (candidate == null)
+    {
+      // Do not bank correction time during an inconsistent estimation window.
+      // Otherwise the next valid estimate causes a catch-up step.
+      lastUpdateNs = nowNs;
+      return true;
+    }
     if (Double.isNaN(referencePa)) referencePa = candidate.referencePa;
     else
     {

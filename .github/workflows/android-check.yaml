@@ -62,18 +62,28 @@ jobs:
         shell: bash
         run: ./configure.sh
 
-      - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+      - name: Restore Gradle dependencies
+        id: gradle-cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.gradle/caches/modules-2
-          key: ${{ runner.os }}-exploresense-gradle-dependencies-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: ${{ runner.os }}-exploresense-gradle-v2-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}-lint-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            ${{ runner.os }}-exploresense-gradle-v2-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}-
+            ${{ runner.os }}-exploresense-gradle-v2-
             ${{ runner.os }}-exploresense-gradle-dependencies-
 
       - name: Lint
         shell: bash
         working-directory: android
         run: bash ../tools/unix/gradle_retry_429.sh -Pandroidauto=true lint
+
+      - name: Save Gradle dependencies even on failed checks
+        if: ${{ !cancelled() && steps.gradle-cache.outputs.cache-primary-key != '' && steps.gradle-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
   android-check:
     name: Build Android apps
@@ -131,12 +141,15 @@ jobs:
             sleep "$delay"
           done
 
-      - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+      - name: Restore Gradle dependencies
+        id: gradle-cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.gradle/caches/modules-2
-          key: ${{ runner.os }}-exploresense-gradle-dependencies-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: ${{ runner.os }}-exploresense-gradle-v2-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}-build-${{ matrix.flavor }}-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            ${{ runner.os }}-exploresense-gradle-v2-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}-
+            ${{ runner.os }}-exploresense-gradle-v2-
             ${{ runner.os }}-exploresense-gradle-dependencies-
 
       - name: Configure ccache
@@ -190,6 +203,13 @@ jobs:
           else
             bash ../tools/unix/gradle_retry_429.sh -P${{ matrix.arch }} assemble${{ matrix.flavor }}
           fi
+
+      - name: Save Gradle dependencies even on failed checks
+        if: ${{ !cancelled() && steps.gradle-cache.outputs.cache-primary-key != '' && steps.gradle-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
       - name: Remove temporary release key
         if: always() && matrix.flavor == 'WebRelease'
