@@ -20,6 +20,10 @@ import app.organicmaps.sdk.location.LocationHelper;
 import app.organicmaps.sdk.settings.UnitLocale;
 import app.organicmaps.sdk.widget.placepage.CoordinatesFormat;
 import app.organicmaps.util.ThemeUtils;
+import app.organicmaps.measurements.PhoneMeasurements;
+import app.organicmaps.measurements.MeasurementFormatter;
+import app.organicmaps.sdk.measurements.Measurement.Quantity;
+import java.util.EnumSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -40,14 +44,24 @@ public final class MapDataPanel
     SPEED("speed", R.string.es_panel_speed),
     COURSE("course", R.string.es_panel_course),
     AGE("age", R.string.es_panel_age),
-    SOURCE("source", R.string.es_panel_source);
+    SOURCE("source", R.string.es_panel_source),
+    MAGNETIC_HEADING("magnetic_heading", R.string.es_instrument_magnetic, Quantity.MAGNETIC_HEADING_DEG),
+    TRUE_HEADING("true_heading", R.string.es_instrument_true, Quantity.TRUE_HEADING_DEG),
+    PRESSURE("pressure", R.string.es_instrument_pressure, Quantity.PRESSURE_PA),
+    PRESSURE_ALTITUDE("pressure_altitude", R.string.es_instrument_pressure_altitude, Quantity.PRESSURE_ALTITUDE_M),
+    TEMPERATURE("temperature", R.string.es_instrument_temperature, Quantity.TEMPERATURE_C),
+    HUMIDITY("humidity", R.string.es_instrument_humidity, Quantity.HUMIDITY_PERCENT),
+    LIGHT("light", R.string.es_instrument_light, Quantity.LIGHT_LX);
 
     public final String key;
     public final int label;
-    Field(String key, int label)
+    public final Quantity quantity;
+    Field(String key, int label) { this(key, label, null); }
+    Field(String key, int label, Quantity quantity)
     {
       this.key = key;
       this.label = label;
+      this.quantity = quantity;
     }
   }
 
@@ -56,6 +70,9 @@ public final class MapDataPanel
   private final LocationHelper mLocation;
   private final Runnable mRefresh = this::refresh;
   private boolean mRunning;
+  private final PhoneMeasurements mMeasurements;
+  private PhoneMeasurements.Subscription mSubscription;
+  private Set<Quantity> mSubscribed = EnumSet.noneOf(Quantity.class);
 
   public static Set<String> defaultFields()
   {
@@ -88,6 +105,7 @@ public final class MapDataPanel
   {
     mContext = parent.getContext();
     mLocation = MwmApplication.from(mContext).getLocationHelper();
+    mMeasurements = MwmApplication.from(mContext).getPhoneMeasurements();
     mView = new TextView(mContext);
     mView.setTextSize(12);
     mView.setTypeface(Typeface.MONOSPACE);
@@ -128,8 +146,23 @@ public final class MapDataPanel
     mView.setTextSize(12f * app.organicmaps.sdk.util.Config.getInterfaceScale() / 100f);
     mRunning = active && isEnabled(mContext) && !fields(mContext).isEmpty();
     mView.setVisibility(mRunning ? View.VISIBLE : View.GONE);
+    updateSubscription(mRunning ? fields(mContext) : java.util.Collections.emptySet());
     if (mRunning)
       refresh();
+  }
+
+  private void updateSubscription(Set<String> selected)
+  {
+    Set<Quantity> requested = EnumSet.noneOf(Quantity.class);
+    for (Field field : Field.values())
+      if (field.quantity != null && selected.contains(field.key)) requested.add(field.quantity);
+    if (mSubscribed.equals(requested)) return;
+    // Acquire the new demand before releasing the old one; unchanged sensors
+    // are not stopped or reset when the user changes panel fields.
+    PhoneMeasurements.Subscription replacement = requested.isEmpty() ? null : mMeasurements.subscribe(requested);
+    if (mSubscription != null) mSubscription.close();
+    mSubscription = replacement;
+    mSubscribed = requested;
   }
 
   private void refresh()
@@ -149,6 +182,7 @@ public final class MapDataPanel
       return;
     }
 
+    updateSubscription(fields);
     Location fix = mLocation.isActive() ? mLocation.getSavedLocation() : null;
     long age = fix == null ? -1 : Math.max(0,
         (SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos()) / 1000000000L);
@@ -187,6 +221,10 @@ public final class MapDataPanel
       lines.add(label(Field.SOURCE, fix == null ? null : LocationSourceLabel.describe(mContext, fix.getProvider())));
     if (fields.contains(Field.AGE.key))
       measurements.add(label(Field.AGE, age >= 0 ? mContext.getString(R.string.es_panel_seconds, age) : null));
+    long now = SystemClock.elapsedRealtimeNanos();
+    for (Field field : Field.values())
+      if (field.quantity != null && fields.contains(field.key))
+        measurements.add(label(field, MeasurementFormatter.value(mContext, mMeasurements.latest(field.quantity), now)));
     for (int i = 0; i < measurements.size(); i += 2)
       lines.add(i + 1 < measurements.size() ? measurements.get(i) + "   " + measurements.get(i + 1) :
           measurements.get(i));

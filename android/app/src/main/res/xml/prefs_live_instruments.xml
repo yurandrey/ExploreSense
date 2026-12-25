@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto">
+  <Preference android:persistent="false" android:selectable="false"
+    android:summary="@string/es_instruments_explanation" app:singleLineTitle="false" />
+  <Preference android:key="instrument_MAGNETIC_HEADING_DEG" android:persistent="false"
+    android:selectable="false" android:title="@string/es_instrument_magnetic"
+    android:summary="—" app:singleLineTitle="false" />
+  <Preference android:key="instrument_TRUE_HEADING_DEG" android:persistent="false"
+    android:selectable="false" android:title="@string/es_instrument_true"
+    android:summary="—" app:singleLineTitle="false" />
+  <Preference android:key="instrument_PRESSURE_PA" android:persistent="false"
+    android:selectable="false" android:title="@string/es_instrument_pressure"
+    android:summary="—" app:singleLineTitle="false" />
+  <Preference android:key="instrument_PRESSURE_ALTITUDE_M" android:persistent="false"
+    android:selectable="false" android:title="@string/es_instrument_pressure_altitude"
+    android:summary="—" app:singleLineTitle="false" />
+  <Preference android:key="instrument_TEMPERATURE_C" android:persistent="false"
+    android:selectable="false" android:title="@string/es_instrument_temperature"
+    android:summary="—" app:singleLineTitle="false" />
+  <Preference android:key="instrument_HUMIDITY_PERCENT" android:persistent="false"
+    android:selectable="false" android:title="@string/es_instrument_humidity"
+    android:summary="—" app:singleLineTitle="false" />
+  <Preference android:key="instrument_LIGHT_LX" android:persistent="false"
+    android:selectable="false" android:title="@string/es_instrument_light"
+    android:summary="—" app:singleLineTitle="false" />
+</androidx.preference.PreferenceScreen>

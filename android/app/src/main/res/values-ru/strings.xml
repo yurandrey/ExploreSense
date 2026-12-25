@@ -1212,4 +1212,14 @@
     <string name="es_sensor_specs">Диапазон: %1$.4g %3$s; разрешение: %2$.4g %3$s</string>
     <string name="es_sensor_min_interval">Минимальный заявленный интервал: %1$.3g мс</string>
     <string name="es_instrument_last_value">%1$s (последнее измерение)</string>
+    <string name="es_live_instruments">Измерительные приборы</string>
+    <string name="es_live_instruments_summary">Компас, давление и доступные датчики окружающей среды</string>
+    <string name="es_instruments_explanation">Датчики работают, пока показания отображаются. Прочерк означает отсутствие достоверного измерения. Для истинного азимута нужны свежие координаты. Барометрическая высота рассчитывается по стандартному давлению 1013,25 гПа, это не фактическая высота над уровнем моря. Возраст — время с последнего события датчика.</string>
+    <string name="es_instrument_magnetic">Магнитный азимут</string>
+    <string name="es_instrument_true">Истинный азимут</string>
+    <string name="es_instrument_pressure">Давление</string>
+    <string name="es_instrument_pressure_altitude">Барометрическая высота (МСА)</string>
+    <string name="es_instrument_temperature">Температура воздуха</string>
+    <string name="es_instrument_humidity">Влажность</string>
+    <string name="es_instrument_light">Освещённость</string>
 </resources>

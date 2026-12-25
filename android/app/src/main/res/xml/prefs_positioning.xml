@@ -20,6 +20,10 @@
   <Preference android:persistent="false" android:selectable="false"
     android:summary="@string/es_location_interval_explanation" />
 
+  <PreferenceScreen android:key="exploresense_live_instruments"
+    android:title="@string/es_live_instruments" android:summary="@string/es_live_instruments_summary"
+    app:fragment="app.organicmaps.settings.LiveInstrumentsFragment" />
+
   <Preference android:key="exploresense_phone_sensors"
     android:persistent="false" android:title="@string/es_phone_sensors"
     android:summary="@string/es_phone_sensors_summary" app:singleLineTitle="false" />

@@ -1299,4 +1299,14 @@
     <string name="es_sensor_specs">Range: %1$.4g %3$s; resolution: %2$.4g %3$s</string>
     <string name="es_sensor_min_interval">Minimum reported interval: %1$.3g ms</string>
     <string name="es_instrument_last_value">%1$s (last reading)</string>
+    <string name="es_live_instruments">Live instruments</string>
+    <string name="es_live_instruments_summary">Compass, pressure and available environmental sensors</string>
+    <string name="es_instruments_explanation">Phone measurements are live only while a consumer is visible. A dash means no valid reading. True heading needs a recent location. Pressure altitude uses standard pressure (1013.25 hPa), not actual elevation above sea level. Age is the time since the last sensor event.</string>
+    <string name="es_instrument_magnetic">Magnetic heading</string>
+    <string name="es_instrument_true">True heading</string>
+    <string name="es_instrument_pressure">Pressure</string>
+    <string name="es_instrument_pressure_altitude">Pressure altitude (ISA)</string>
+    <string name="es_instrument_temperature">Ambient temperature</string>
+    <string name="es_instrument_humidity">Humidity</string>
+    <string name="es_instrument_light">Illuminance</string>
 </resources>
