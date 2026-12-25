@@ -1393,4 +1393,14 @@
     <string name="es_compass_east">E</string>
     <string name="es_compass_south">S</string>
     <string name="es_compass_west">W</string>
+    <string name="es_inclinometer">Inclinometer</string>
+    <string name="es_level">Spirit level</string>
+    <string name="es_inclinometer_help">Place the phone on the surface. Measure the inclination along the right and top screen axes and the total surface slope.</string>
+    <string name="es_level_help">Place the phone flat on the surface. The bubble moves toward the higher edge. The outer circle represents a 10° tilt; beyond it the bubble stays at the edge.</string>
+    <string name="es_tilt_values">Right edge: %1$+.1f°\nTop edge: %2$+.1f°\nSurface slope: %3$.1f°</string>
+    <string name="es_tilt_right">Right edge</string>
+    <string name="es_tilt_top">Top edge</string>
+    <string name="es_tilt_accelerometer">Source: filtered accelerometer</string>
+    <string name="es_tilt_gravity">Source: Android gravity sensor</string>
+    <string name="es_tilt_motion_warning">Measure while stationary. Motion, vibration and sensor bias can distort readings; this is not a calibrated precision instrument.</string>
 </resources>

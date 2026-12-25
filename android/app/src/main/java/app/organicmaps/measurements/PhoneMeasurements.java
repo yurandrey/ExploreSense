@@ -41,6 +41,7 @@ public final class PhoneMeasurements implements SensorEventListener
   private final Map<Quantity, Measurement> latest = new EnumMap<>(Quantity.class);
   private boolean compassAcquired;
   private final BarometerCalibration calibration;
+  private final PhoneTilt tilt;
   private final VerticalSpeedEstimator verticalSpeed = new VerticalSpeedEstimator();
   private final AutomaticAltitudeReference automaticReference = new AutomaticAltitudeReference();
   private long lastAutoFixNs = -1;
@@ -53,6 +54,7 @@ public final class PhoneMeasurements implements SensorEventListener
     this.context = context.getApplicationContext();
     sensors = (SensorManager) this.context.getSystemService(Context.SENSOR_SERVICE);
     calibration = new BarometerCalibration(context);
+    tilt = new PhoneTilt(this.context);
     this.compass = compass;
     this.location = location;
   }
@@ -86,6 +88,8 @@ public final class PhoneMeasurements implements SensorEventListener
   public Subscription subscribe(Set<Quantity> requested) { return new Subscription(requested); }
 
   public BarometerCalibration barometerCalibration() { return calibration; }
+
+  public PhoneTilt tilt() { return tilt; }
 
   private int count(Quantity q)
   {

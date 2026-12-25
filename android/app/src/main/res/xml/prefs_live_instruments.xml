@@ -3,6 +3,10 @@
   xmlns:app="http://schemas.android.com/apk/res-auto">
   <Preference android:persistent="false" android:selectable="false"
     android:summary="@string/es_instruments_explanation" app:singleLineTitle="false" />
+  <Preference android:key="instrument_inclinometer" android:persistent="false"
+    android:title="@string/es_inclinometer" />
+  <Preference android:key="instrument_level" android:persistent="false"
+    android:title="@string/es_level" />
   <app.organicmaps.settings.InstrumentDisplayPreference android:layout="@layout/preference_diagnostic_chart"
     android:key="instrument_display"
     android:persistent="false" android:selectable="false"/>

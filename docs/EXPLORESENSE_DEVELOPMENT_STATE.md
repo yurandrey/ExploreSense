@@ -12,7 +12,8 @@ Last updated: 2026-12-25.
 - User confirmed remaining roadmap and requests immediate recording of new decisions and checkpoints to resume development in future chats. Update this document and relevant stage plan/acceptance documents when changing scope or implementing a logical block. Explicitly distinguish source, build and device validation.
 - Do not trigger an Android checkpoint build without explicit user request. Group changes into logical commits, run focused static/unit checks where possible, then ARM64 WebBeta + configured tests and Android Lint when requested. Preserve maps, saved data and settings on upgrade.
 - Target compass presentation revised in source: one prominent center-mounted target arrow on the common rotating scale, subdued north label and small fixed forward index. Exact heading/bearing and distance stay in adjacent text. Ordinary compass unchanged; missing/uncertain target hides the arrow. Build/device verification pending.
-- Next implementation: standalone inclinometer and electronic level, then step counter, stopwatch/timers, astronomical tools, routing/ruler and geodesy. See EXPLORESENSE_V0.3_PLAN.md.
+- Standalone inclinometer and electronic level implemented in source (shared foreground gravity vector with filtered accelerometer fallback, display rotation, signed edge inclinations and total slope, visual level bubble). Tests added; Android compile and device validation pending.
+- Next implementation: step counter, stopwatch/timers, astronomical tools, routing/ruler and geodesy. See EXPLORESENSE_V0.3_PLAN.md.
 
 ## Binding product decisions
 

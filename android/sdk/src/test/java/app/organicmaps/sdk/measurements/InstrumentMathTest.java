@@ -32,6 +32,34 @@ public class InstrumentMathTest
     assertEquals(0, a.value(825), 0.00001);
   }
 
+  @Test public void tiltFlatSlopeAndVertical()
+  {
+    TiltReading flat = TiltReading.fromGravity(0, 0, 9.81, 0);
+    assertNotNull(flat);
+    assertEquals(0, flat.slopeDeg, 0.00001);
+    assertEquals(0, TiltReading.fromGravity(0, 0, -9.81, 0).slopeDeg, 0.00001);
+    TiltReading slope = TiltReading.fromGravity(4.905, 0, 9.81 * Math.sqrt(0.75), 0);
+    assertEquals(30, slope.rightDeg, 0.00001);
+    assertEquals(0, slope.topDeg, 0.00001);
+    assertEquals(30, slope.slopeDeg, 0.00001);
+    assertEquals(90, TiltReading.fromGravity(0, 9.81, 0, 0).slopeDeg, 0.00001);
+    assertEquals(-90, TiltReading.fromGravity(-9.81, 0, 0, 0).rightDeg, 0.00001);
+  }
+
+  @Test public void tiltDisplayRotationAndInvalidData()
+  {
+    double z = 9.81 * Math.sqrt(0.75);
+    TiltReading landscape = TiltReading.fromGravity(4.905, 0, z, 1);
+    assertEquals(0, landscape.rightDeg, 0.00001);
+    assertEquals(-30, landscape.topDeg, 0.00001);
+    assertEquals(-30, TiltReading.fromGravity(4.905, 0, z, 2).rightDeg, 0.00001);
+    assertEquals(30, TiltReading.fromGravity(4.905, 0, z, 3).topDeg, 0.00001);
+    assertNull(TiltReading.fromGravity(0, 0, 0, 0));
+    assertNull(TiltReading.fromGravity(Double.NaN, 0, 9.81, 0));
+    assertNull(TiltReading.fromGravity(0, 0, 20, 0));
+    assertNull(TiltReading.fromGravity(0, 0, 9.81, 4));
+  }
+
   @Test public void standardPressureAltitude()
   {
     assertEquals(0, InstrumentMath.pressureAltitude(101325, 101325), 0.001);

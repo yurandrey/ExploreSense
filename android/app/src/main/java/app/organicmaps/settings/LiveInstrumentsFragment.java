@@ -86,6 +86,8 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
   @Override public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState)
   {
     super.onViewCreated(view, savedInstanceState);
+    getPreference("instrument_inclinometer").setOnPreferenceClickListener(pref -> openTilt(false));
+    getPreference("instrument_level").setOnPreferenceClickListener(pref -> openTilt(true));
     getPreference("instrument_calibration_height").setOnPreferenceClickListener(pref -> {
       showCalibration(true);
       return true;
@@ -105,6 +107,17 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
             }).show();
       return true;
     });
+  }
+
+  private boolean openTilt(boolean level)
+  {
+    if (!isResumed() || !(requireActivity() instanceof app.organicmaps.base.BaseToolbarActivity activity))
+      return false;
+    Bundle args = new Bundle();
+    args.putBoolean(TiltInstrumentFragment.ARG_LEVEL, level);
+    activity.stackFragment(TiltInstrumentFragment.class,
+        getString(level ? R.string.es_level : R.string.es_inclinometer), args);
+    return true;
   }
 
   private void showCalibrationError()
