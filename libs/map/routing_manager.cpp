@@ -498,7 +498,46 @@ RoutingManager::RoutingManager(Callbacks && callbacks, Delegate & delegate)
   });
 }
 
-RoutingManager::~RoutingManager() = default;
+RoutingManager::~RoutingManager()
+{
+  ShutdownMixedPlanning();
+}
+
+uint64_t RoutingManager::StartMixedPlanning(MixedRouteRequest request)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ("StartMixedPlanning"));
+  if (!request.IsValid() || !m_numMwmIDs || !m_numMwmTree || IsRoutingFollowing() ||
+      IsRouteBuilding() || IsRouteRebuildingOnly())
+    return 0;
+  if (!m_mixedWorker)
+  {
+    m_mixedWorker = std::make_unique<MixedRouteWorker>([this](RouterType type)
+    {
+      auto const vehicleType = GetVehicleType(type);
+      bool const loadAltitudes = vehicleType != VehicleType::Car && vehicleType != VehicleType::Decoder;
+      return CreateRouterComponents(type, loadAltitudes);
+    });
+  }
+  return m_mixedWorker->Submit(std::move(request));
+}
+
+MixedRouteWorker::Snapshot RoutingManager::GetMixedPlanningSnapshot() const
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ("GetMixedPlanningSnapshot"));
+  return m_mixedWorker ? m_mixedWorker->GetSnapshot() : MixedRouteWorker::Snapshot{};
+}
+
+void RoutingManager::CancelMixedPlanning(uint64_t id)
+{
+  if (m_mixedWorker)
+    m_mixedWorker->Cancel(id);
+}
+
+void RoutingManager::ShutdownMixedPlanning()
+{
+  // Join before releasing the callbacks, data source, storage and routing session.
+  m_mixedWorker.reset();
+}
 
 void RoutingManager::SetBookmarkManager(BookmarkManager * bmManager)
 {
@@ -606,6 +645,7 @@ RouterType routing::GetLastUsedRouter()
 
 void RoutingManager::Init(std::shared_ptr<routing::NumMwmIds> ptr)
 {
+  ShutdownMixedPlanning();
   m_numMwmIDs = std::move(ptr);
   m_numMwmTree = MakeNumMwmTree(*m_numMwmIDs, m_callbacks.m_countryInfoGetter());
 
@@ -1012,6 +1052,7 @@ void RoutingManager::GetRouteFollowingInfo(routing::FollowingInfo & info) const
 
 void RoutingManager::FollowRoute()
 {
+  CancelMixedPlanning();
   if (!m_routingSession.EnableFollowMode())
     return;
 
@@ -1030,6 +1071,7 @@ void RoutingManager::FollowRoute()
 
 void RoutingManager::CloseRouting(bool removeRoutePoints)
 {
+  CancelMixedPlanning();
   // Hide preview.
   HidePreviewSegments();
 
@@ -1091,6 +1133,7 @@ bool RoutingManager::CouldAddIntermediatePoint() const
 
 void RoutingManager::AddRoutePoint(RouteMarkData && markData, bool reorderIntermediatePoints)
 {
+  CancelMixedPlanning();
   ASSERT(m_bmManager != nullptr, ());
   RoutePointsLayout routePoints(*m_bmManager);
 
@@ -1137,6 +1180,7 @@ void RoutingManager::ContinueRouteToPoint(RouteMarkData && markData)
 
 void RoutingManager::RemoveRoutePoint(RouteMarkType type, size_t intermediateIndex)
 {
+  CancelMixedPlanning();
   ASSERT(m_bmManager != nullptr, ());
   RoutePointsLayout routePoints(*m_bmManager);
   routePoints.RemoveRoutePoint(type, intermediateIndex);
@@ -1144,6 +1188,7 @@ void RoutingManager::RemoveRoutePoint(RouteMarkType type, size_t intermediateInd
 
 void RoutingManager::RemoveRoutePoints()
 {
+  CancelMixedPlanning();
   ASSERT(m_bmManager != nullptr, ());
   RoutePointsLayout routePoints(*m_bmManager);
   routePoints.RemoveRoutePoints();
@@ -1151,6 +1196,7 @@ void RoutingManager::RemoveRoutePoints()
 
 void RoutingManager::RemoveIntermediateRoutePoints()
 {
+  CancelMixedPlanning();
   ASSERT(m_bmManager != nullptr, ());
   RoutePointsLayout routePoints(*m_bmManager);
   routePoints.RemoveIntermediateRoutePoints();
@@ -1159,6 +1205,7 @@ void RoutingManager::RemoveIntermediateRoutePoints()
 void RoutingManager::MoveRoutePoint(RouteMarkType currentType, size_t currentIntermediateIndex,
                                     RouteMarkType targetType, size_t targetIntermediateIndex)
 {
+  CancelMixedPlanning();
   ASSERT(m_bmManager != nullptr, ());
   RoutePointsLayout routePoints(*m_bmManager);
   routePoints.MoveRoutePoint(currentType, currentIntermediateIndex, targetType, targetIntermediateIndex);
@@ -1166,6 +1213,7 @@ void RoutingManager::MoveRoutePoint(RouteMarkType currentType, size_t currentInt
 
 void RoutingManager::MoveRoutePoint(size_t currentIndex, size_t targetIndex)
 {
+  CancelMixedPlanning();
   ASSERT(m_bmManager != nullptr, ());
 
   RoutePointsLayout routePoints(*m_bmManager);
@@ -1259,6 +1307,7 @@ void RoutingManager::GenerateNotifications(vector<string> & turnNotifications, b
 
 void RoutingManager::BuildRoute(uint32_t timeoutSec)
 {
+  CancelMixedPlanning();
   CHECK_THREAD_CHECKER(m_threadChecker, ("BuildRoute"));
   ClearPreviewedTurn();
 
@@ -1573,6 +1622,7 @@ std::string DebugPrint(RoutingManager::DistanceAltitude const & da)
 
 void RoutingManager::SetRouter(RouterType type)
 {
+  CancelMixedPlanning();
   CHECK_THREAD_CHECKER(m_threadChecker, ("SetRouter"));
 
   if (m_currentRouterType == type)
@@ -1620,6 +1670,7 @@ void RoutingManager::ApplyRoutePointsTransaction(uint32_t transactionId)
 
 void RoutingManager::CancelRoutePointsTransaction(uint32_t transactionId)
 {
+  CancelMixedPlanning();
   auto const it = m_routePointsTransactions.find(transactionId);
   if (it == m_routePointsTransactions.end())
     return;

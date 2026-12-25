@@ -448,6 +448,7 @@ Framework::Framework(FrameworkParams const & params, bool loadMaps)
 
 Framework::~Framework()
 {
+  m_routingManager.ShutdownMixedPlanning();
   GetPowerManager().UnsubscribeAll();
 
   m_threadRunner.reset();

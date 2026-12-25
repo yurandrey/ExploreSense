@@ -5,6 +5,7 @@
 #include "map/transit/transit_display.hpp"
 
 #include "routing/mixed_route.hpp"
+#include "routing/mixed_route_worker.hpp"
 #include "routing/route.hpp"
 #include "routing/router.hpp"
 #include "routing/router_delegate.hpp"
@@ -159,9 +160,15 @@ public:
   bool IsRoutingFollowing() const { return m_routingSession.IsFollowing(); }
   bool IsRouteValid() const { return m_routingSession.IsRouteValid(); }
   void BuildRoute(uint32_t timeoutSec = routing::RouterDelegate::kNoTimeout);
+  // Planning-only API, called on the manager owner thread. Does not install a navigation route.
+  uint64_t StartMixedPlanning(routing::MixedRouteRequest request);
+  routing::MixedRouteWorker::Snapshot GetMixedPlanningSnapshot() const;
+  void CancelMixedPlanning(uint64_t id = 0);
+  void ShutdownMixedPlanning();
   void SetUserCurrentPosition(m2::PointD const & position);
   void ResetRoutingSession()
   {
+    CancelMixedPlanning();
     m_routingSession.Reset();
     ClearPreviewedTurn();
   }
@@ -453,4 +460,5 @@ private:
   TransitReadManager * m_transitReadManager = nullptr;
 
   DECLARE_THREAD_CHECKER(m_threadChecker);
+  std::unique_ptr<routing::MixedRouteWorker> m_mixedWorker;
 };
