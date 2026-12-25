@@ -1,0 +1,405 @@
+package app.organicmaps.settings;
+
+import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.location.Location;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.annotation.Keep;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import app.organicmaps.MwmApplication;
+import app.organicmaps.R;
+import app.organicmaps.sdk.measurements.Astronomy;
+import app.organicmaps.sdk.measurements.Astronomy.Body;
+import app.organicmaps.sdk.measurements.Astronomy.DayEvents;
+import app.organicmaps.sdk.measurements.Astronomy.Horizontal;
+import app.organicmaps.widget.CompassRose;
+import java.text.DateFormat;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.GregorianCalendar;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+
+/** User-requested local ephemeris. No new location request, network or background job. */
+@Keep
+public final class AstronomyFragment extends Fragment
+{
+  private static final int[] PHASES = {
+      R.string.es_astro_new, R.string.es_astro_wax_crescent, R.string.es_astro_first_quarter,
+      R.string.es_astro_wax_gibbous, R.string.es_astro_full, R.string.es_astro_wane_gibbous,
+      R.string.es_astro_last_quarter, R.string.es_astro_wane_crescent
+  };
+  private long selected;
+  private EditText latitude, longitude, height;
+  private Button date, time;
+  private CheckBox utc;
+  private TextView zoneLabel, sunText, moonText, starText, shadowText, calendarText;
+  private SolarRose solarRose;
+  private final TextWatcher inputs = new TextWatcher() {
+    @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+    @Override public void onTextChanged(CharSequence s, int start, int before, int count) { clearResults(); }
+    @Override public void afterTextChanged(Editable s) {}
+  };
+
+  @Nullable @Override public View onCreateView(@NonNull LayoutInflater inflater,
+      @Nullable ViewGroup parent, @Nullable Bundle state)
+  {
+    Context context = requireContext();
+    selected = state == null ? System.currentTimeMillis() : state.getLong("instant", System.currentTimeMillis());
+    InstrumentPage page = new InstrumentPage(context);
+    page.text(page.body, 15, false).setText(R.string.es_astro_help);
+    latitude = number(page.body, R.string.es_astro_latitude, true);
+    longitude = number(page.body, R.string.es_astro_longitude, true);
+    if (state != null)
+    {
+      latitude.setText(state.getString("latitude", ""));
+      longitude.setText(state.getString("longitude", ""));
+    }
+    page.button(page.body, R.string.es_astro_use_position).setOnClickListener(v -> usePosition());
+    LinearLayout dateTime = page.row(page.body);
+    date = page.button(dateTime, R.string.es_astro_date);
+    time = page.button(dateTime, R.string.es_astro_time);
+    date.setOnClickListener(v -> pickDate());
+    time.setOnClickListener(v -> pickTime());
+    page.button(page.body, R.string.es_astro_now).setOnClickListener(v -> {
+      selected = System.currentTimeMillis();
+      refreshMoment();
+      clearResults();
+    });
+    utc = new CheckBox(context);
+    utc.setText(R.string.es_astro_utc);
+    utc.setChecked(state != null && state.getBoolean("utc"));
+    page.body.addView(utc);
+    zoneLabel = page.text(page.body, 14, false);
+    utc.setOnCheckedChangeListener((button, checked) -> {
+      refreshMoment();
+      clearResults();
+    });
+    height = number(page.body, R.string.es_astro_rod, false);
+    height.setText(state == null ? "1" : state.getString("height", "1"));
+    page.button(page.body, R.string.es_astro_calculate).setOnClickListener(v -> calculate(false));
+    page.text(page.body, 20, false).setText(R.string.es_astro_sun);
+    sunText = page.text(page.body, 16, false);
+    page.text(page.body, 20, false).setText(R.string.es_astro_moon);
+    moonText = page.text(page.body, 16, false);
+    page.text(page.body, 20, false).setText(R.string.es_astro_polaris);
+    starText = page.text(page.body, 16, false);
+    page.text(page.body, 20, false).setText(R.string.es_astro_solar_compass);
+    shadowText = page.text(page.body, 16, false);
+    solarRose = new SolarRose(context);
+    page.body.addView(solarRose, new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, page.dp(240)));
+    page.button(page.body, R.string.es_astro_calendar).setOnClickListener(v -> calculate(true));
+    calendarText = page.text(page.body, 15, false);
+    latitude.addTextChangedListener(inputs);
+    longitude.addTextChangedListener(inputs);
+    height.addTextChangedListener(inputs);
+    refreshMoment();
+    clearResults();
+    return page.root;
+  }
+
+  private EditText number(LinearLayout parent, int hint, boolean signed)
+  {
+    EditText value = new EditText(parent.getContext());
+    value.setHint(hint);
+    value.setSingleLine(true);
+    value.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL |
+        (signed ? InputType.TYPE_NUMBER_FLAG_SIGNED : 0));
+    parent.addView(value, new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    return value;
+  }
+
+  private static double read(EditText input)
+  {
+    try { return Double.parseDouble(input.getText().toString().trim().replace(',', '.')); }
+    catch (NumberFormatException ignored) { return Double.NaN; }
+  }
+
+  private TimeZone zone() { return utc.isChecked() ? TimeZone.getTimeZone("UTC") : TimeZone.getDefault(); }
+
+  private Calendar calendar(long instant)
+  {
+    Calendar cal = new GregorianCalendar(zone(), Locale.ROOT);
+    cal.setTimeInMillis(instant);
+    return cal;
+  }
+
+  private String format(long instant, String pattern)
+  {
+    SimpleDateFormat fmt = new SimpleDateFormat(pattern, Locale.getDefault());
+    fmt.setTimeZone(zone());
+    return fmt.format(new Date(instant));
+  }
+
+  private void refreshMoment()
+  {
+    if (date == null || time == null || utc == null) return;
+    DateFormat df = DateFormat.getDateInstance(DateFormat.MEDIUM);
+    df.setTimeZone(zone());
+    date.setText(df.format(new Date(selected)));
+    time.setText(format(selected, "HH:mm:ss"));
+    zoneLabel.setText(getString(R.string.es_astro_zone, zone().getID(), format(selected, "Z")));
+  }
+
+  private void pickDate()
+  {
+    Calendar c = calendar(selected);
+    new DatePickerDialog(requireContext(), (view, year, month, day) -> {
+      setMoment(year, month, day, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
+    }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show();
+  }
+
+  private void pickTime()
+  {
+    Calendar c = calendar(selected);
+    new TimePickerDialog(requireContext(), (view, hour, minute) ->
+        setMoment(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH), hour, minute),
+        c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show();
+  }
+
+  private void setMoment(int year, int month, int day, int hour, int minute)
+  {
+    if (date == null) return;
+    if (year < 1900 || year > 2100)
+    {
+      message(R.string.es_astro_bad_date);
+      return;
+    }
+    Calendar next = new GregorianCalendar(zone(), Locale.ROOT);
+    next.clear();
+    next.setLenient(false);
+    next.set(year, month, day, hour, minute, 0);
+    try { selected = next.getTimeInMillis(); }
+    catch (IllegalArgumentException ex) { message(R.string.es_astro_bad_date); return; }
+    refreshMoment();
+    clearResults();
+  }
+
+  private void usePosition()
+  {
+    Location fix = MwmApplication.from(requireContext()).getLocationHelper().getSavedLocation();
+    long now = SystemClock.elapsedRealtimeNanos();
+    if (fix == null || fix.isFromMockProvider() || fix.getElapsedRealtimeNanos() <= 0 ||
+        now < fix.getElapsedRealtimeNanos() || now - fix.getElapsedRealtimeNanos() > 30_000_000_000L ||
+        !fix.hasAccuracy() || !(fix.getAccuracy() >= 0 && fix.getAccuracy() <= 10000))
+    {
+      message(R.string.es_astro_no_position);
+      return;
+    }
+    latitude.setText(String.format(Locale.ROOT, "%.6f", fix.getLatitude()));
+    longitude.setText(String.format(Locale.ROOT, "%.6f", fix.getLongitude()));
+  }
+
+  private void message(int id)
+  {
+    if (isAdded()) Toast.makeText(requireContext(), id, Toast.LENGTH_SHORT).show();
+  }
+
+  private void clearResults()
+  {
+    if (sunText == null) return;
+    sunText.setText(R.string.es_astro_calculate_prompt);
+    moonText.setText("—");
+    starText.setText("—");
+    shadowText.setText("—");
+    calendarText.setText("");
+    solarRose.bearing = Double.NaN;
+    solarRose.setVisibility(View.GONE);
+    solarRose.invalidate();
+  }
+
+  private long dayStart(long instant)
+  {
+    Calendar day = calendar(instant);
+    day.set(Calendar.HOUR_OF_DAY, 0);
+    day.set(Calendar.MINUTE, 0);
+    day.set(Calendar.SECOND, 0);
+    day.set(Calendar.MILLISECOND, 0);
+    return day.getTimeInMillis();
+  }
+
+  private long nextDay(long start)
+  {
+    Calendar next = calendar(start);
+    next.add(Calendar.DAY_OF_MONTH, 1);
+    return dayStart(next.getTimeInMillis());
+  }
+
+  private String times(List<Long> events)
+  {
+    if (events.isEmpty()) return "—";
+    StringBuilder result = new StringBuilder();
+    for (long event : events)
+    {
+      if (result.length() != 0) result.append(", ");
+      result.append(format(event, "HH:mm Z"));
+    }
+    return result.toString();
+  }
+
+  private String crossings(int label, DayEvents events, long duration)
+  {
+    String result = getString(R.string.es_astro_crossings, getString(label),
+        times(events.rises), times(events.sets));
+    if (events.aboveMs == duration) result += " · " + getString(R.string.es_astro_above_all_day);
+    else if (events.aboveMs == 0) result += " · " + getString(R.string.es_astro_below_all_day);
+    return result;
+  }
+
+  private String daylight(DayEvents events)
+  {
+    long minutes = Math.round(events.aboveMs / 60000.0);
+    return getString(R.string.es_astro_daylight, minutes / 60, minutes % 60);
+  }
+
+  private String direction(Horizontal pos)
+  {
+    String az = Double.isNaN(pos.azimuthDeg) ? "—" : getString(R.string.es_astro_angle, pos.azimuthDeg);
+    return getString(R.string.es_astro_direction, az, pos.altitudeDeg);
+  }
+
+  private String phase(long instant)
+  {
+    Astronomy.LunarPhase p = Astronomy.phase(instant);
+    return getString(R.string.es_astro_phase, getString(PHASES[p.sector]), p.illuminated * 100);
+  }
+
+  private void calculate(boolean includeCalendar)
+  {
+    clearResults();
+    double lat = read(latitude), lon = read(longitude), rod = read(height);
+    if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180))
+    {
+      message(R.string.es_astro_bad_coordinates);
+      return;
+    }
+    int year = calendar(selected).get(Calendar.YEAR);
+    if (year < 1900 || year > 2100)
+    {
+      message(R.string.es_astro_bad_date);
+      return;
+    }
+    try
+    {
+      long start = dayStart(selected), end = nextDay(start), duration = end - start;
+      Horizontal sun = Astronomy.position(Body.SUN, lat, lon, selected);
+      Horizontal moon = Astronomy.position(Body.MOON, lat, lon, selected);
+      Horizontal star = Astronomy.position(Body.POLARIS, lat, lon, selected);
+      DayEvents solar = Astronomy.events(Body.SUN, lat, lon, start, end, Astronomy.SUN_HORIZON);
+      DayEvents lunar = Astronomy.events(Body.MOON, lat, lon, start, end, Astronomy.MOON_HORIZON);
+      sunText.setText(direction(sun) + "\n" + crossings(R.string.es_astro_sun_horizon, solar, duration)
+          + "\n" + daylight(solar)
+          + "\n" + crossings(R.string.es_astro_civil, Astronomy.events(Body.SUN, lat, lon, start, end, -6), duration)
+          + "\n" + crossings(R.string.es_astro_nautical, Astronomy.events(Body.SUN, lat, lon, start, end, -12), duration)
+          + "\n" + crossings(R.string.es_astro_astronomical, Astronomy.events(Body.SUN, lat, lon, start, end, -18), duration));
+      moonText.setText(direction(moon) + "\n" + phase(selected) + "\n"
+          + crossings(R.string.es_astro_moon_horizon, lunar, duration));
+      starText.setText(direction(star) + (star.altitudeDeg <= 0 ?
+          "\n" + getString(R.string.es_astro_below_horizon) : ""));
+      Astronomy.Shadow shadow = Astronomy.shadow(sun, rod);
+      if (!(rod >= 0.001 && rod <= 1000)) shadowText.setText(R.string.es_astro_bad_rod);
+      else if (shadow == null) shadowText.setText(R.string.es_astro_no_shadow);
+      else
+      {
+        shadowText.setText(getString(R.string.es_astro_shadow_result,
+            shadow.lengthM, shadow.azimuthDeg, shadow.northRelativeDeg)
+            + "\n" + getString(R.string.es_astro_compass_help));
+        solarRose.bearing = shadow.azimuthDeg;
+        solarRose.setVisibility(View.VISIBLE);
+        solarRose.invalidate();
+      }
+      if (includeCalendar)
+      {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < 7; i++)
+        {
+          long until = nextDay(start), dayDuration = until - start;
+          DayEvents s = Astronomy.events(Body.SUN, lat, lon, start, until, Astronomy.SUN_HORIZON);
+          DayEvents m = Astronomy.events(Body.MOON, lat, lon, start, until, Astronomy.MOON_HORIZON);
+          if (i != 0) text.append("\n\n");
+          text.append(format(start, "yyyy-MM-dd")).append("\n")
+              .append(crossings(R.string.es_astro_sun_horizon, s, dayDuration)).append("\n")
+              .append(daylight(s)).append("\n")
+              .append(crossings(R.string.es_astro_moon_horizon, m, dayDuration)).append("\n")
+              .append(phase(start + dayDuration / 2));
+          start = until;
+        }
+        calendarText.setText(text);
+      }
+    }
+    catch (IllegalArgumentException ex)
+    {
+      clearResults();
+      message(R.string.es_astro_bad_date);
+    }
+  }
+
+  @Override public void onSaveInstanceState(@NonNull Bundle out)
+  {
+    out.putLong("instant", selected);
+    if (latitude != null)
+    {
+      out.putString("latitude", latitude.getText().toString());
+      out.putString("longitude", longitude.getText().toString());
+      out.putString("height", height.getText().toString());
+      out.putBoolean("utc", utc.isChecked());
+    }
+    super.onSaveInstanceState(out);
+  }
+
+  @Override public void onDestroyView()
+  {
+    latitude = longitude = height = null;
+    date = time = null;
+    utc = null;
+    zoneLabel = sunText = moonText = starText = shadowText = calendarText = null;
+    solarRose = null;
+    super.onDestroyView();
+  }
+
+  private static final class SolarRose extends View
+  {
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path path = new Path();
+    private final int ink;
+    double bearing = Double.NaN;
+    SolarRose(Context context)
+    {
+      super(context);
+      ink = new TextView(context).getCurrentTextColor();
+      setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+    @Override protected void onDraw(Canvas canvas)
+    {
+      super.onDraw(canvas);
+      float dp = getResources().getDisplayMetrics().density;
+      float radius = Math.min(getWidth(), getHeight()) / 2f - 10 * dp;
+      if (radius < 40 * dp || Double.isNaN(bearing)) return;
+      CompassRose.draw(getContext(), canvas, paint, path, ink, getWidth()/2f, getHeight()/2f,
+          radius, bearing, bearing, 0, true);
+    }
+  }
+}

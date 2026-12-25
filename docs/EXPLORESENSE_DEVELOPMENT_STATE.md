@@ -14,7 +14,8 @@ Last updated: 2026-12-25.
 - Target compass presentation revised in source: one prominent center-mounted target arrow on the common rotating scale, subdued rotating north label/tick and no fixed forward index. Exact heading/bearing and distance stay in adjacent text. Ordinary compass unchanged; missing/uncertain target hides the arrow. Build/device verification pending.
 - Standalone inclinometer and electronic level implemented in source (shared foreground gravity vector with filtered accelerometer fallback, display rotation, signed edge inclinations and total slope, visual level bubble). Tests added; Android compile and device validation pending.
 - Step counter, stopwatch and three countdown timers implemented in source. Foreground-only explicit step sessions (hardware counter/detector, activity permission only on Start); process-local monotonic clocks, visible timer tone only, no scheduled background alarm or notification. Android validation pending.
-- Next implementation: local astronomical tools, routing/ruler and geodesy. See EXPLORESENSE_V0.3_PLAN.md.
+- Local astronomy implemented in source: selected coordinates/date/time, Sun/Moon/Polaris geometric directions, solar/lunar crossings and twilight, daylight, approximate lunar phase, shadow and manually aligned solar compass, seven-day astronomical calendar. Standard unobstructed sea-level horizon; approximate ephemeris 1900–2100. No new location subscription/network. Android validation pending.
+- Next implementation: routing/ruler and geodesy. Review actual existing route machinery before modifications. See EXPLORESENSE_V0.3_PLAN.md.
 
 ## Binding product decisions
 

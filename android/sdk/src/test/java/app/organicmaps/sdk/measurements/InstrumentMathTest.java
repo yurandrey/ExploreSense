@@ -140,6 +140,57 @@ public class InstrumentMathTest
     new MonotonicTimer(true, 0);
   }
 
+  private static double angleError(double actual, double expected)
+  {
+    return Math.abs(((actual - expected + 540) % 360) - 180);
+  }
+
+  @Test public void astronomyReferencePositions()
+  {
+    // Independent Swiss Ephemeris/Moshier topocentric geometric reference, 2026-12-25 12 UTC.
+    long instant = 1798200000000L;
+    Astronomy.Horizontal sun = Astronomy.position(Astronomy.Body.SUN, 60.17, 24.94, instant);
+    Astronomy.Horizontal moon = Astronomy.position(Astronomy.Body.MOON, 60.17, 24.94, instant);
+    assertTrue(angleError(sun.azimuthDeg, 202.81821) < 0.25);
+    assertEquals(3.99422, sun.altitudeDeg, 0.25);
+    assertTrue(angleError(moon.azimuthDeg, 2.21804) < 0.5);
+    assertEquals(-7.22370, moon.altitudeDeg, 0.25);
+    assertEquals(0.96807, Astronomy.phase(instant).illuminated, 0.01);
+    Astronomy.Horizontal polaris = Astronomy.position(Astronomy.Body.POLARIS, 60.17, 24.94, instant);
+    assertTrue(angleError(polaris.azimuthDeg, 0) < 2);
+    assertEquals(60.17, polaris.altitudeDeg, 1.0);
+  }
+
+  @Test public void astronomyPolarDayAndNight()
+  {
+    long summer = 1782000000000L;
+    long winter = 1798156800000L;
+    long day = 86400000L;
+    Astronomy.DayEvents s = Astronomy.events(Astronomy.Body.SUN, 80, 0, summer, summer+day, Astronomy.SUN_HORIZON);
+    assertEquals(day, s.aboveMs);
+    assertTrue(s.rises.isEmpty());
+    assertTrue(s.sets.isEmpty());
+    Astronomy.DayEvents w = Astronomy.events(Astronomy.Body.SUN, 80, 0, winter, winter+day, Astronomy.SUN_HORIZON);
+    assertEquals(0, w.aboveMs);
+    assertTrue(w.rises.isEmpty());
+    assertTrue(w.sets.isEmpty());
+  }
+
+  @Test public void astronomyEventsAndShadow()
+  {
+    long day = 86400000L, start = 1711324800000L;
+    Astronomy.DayEvents events = Astronomy.events(Astronomy.Body.SUN, 0, 0, start, start+day, Astronomy.SUN_HORIZON);
+    assertEquals(1, events.rises.size());
+    assertEquals(1, events.sets.size());
+    assertEquals(12 * 3600000L, events.aboveMs, 600000);
+    Astronomy.Horizontal sun = Astronomy.position(Astronomy.Body.SUN, 60.17, 24.94, 1782032400000L);
+    Astronomy.Shadow shadow = Astronomy.shadow(sun, 1);
+    assertNotNull(shadow);
+    assertTrue(angleError(shadow.azimuthDeg, sun.azimuthDeg + 180) < 0.00001);
+    assertEquals(1, shadow.lengthM * Math.tan(Math.toRadians(sun.altitudeDeg)), 0.00001);
+    assertNull(Astronomy.shadow(sun, 0));
+  }
+
   @Test public void standardPressureAltitude()
   {
     assertEquals(0, InstrumentMath.pressureAltitude(101325, 101325), 0.001);
