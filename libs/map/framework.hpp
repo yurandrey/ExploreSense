@@ -382,6 +382,7 @@ public:
 
   void InvalidateRect(m2::RectD const & rect);
   void SetDownloadedAreasEnabled(bool enabled);
+  void SetDownloadedAreasMaxZoom(int zoom);
 
   /// @return 0 if there is no country under point or country is not loaded.
   int64_t GetMwmVersion(m2::PointD const & pt) const;

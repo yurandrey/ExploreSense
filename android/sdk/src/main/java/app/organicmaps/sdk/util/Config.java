@@ -43,6 +43,7 @@ public final class Config
   private static final String KEY_PREF_VOLUME_ZOOM_STEP = "ExploreSenseVolumeZoomStep";
   private static final String KEY_PREF_MAP_CROSSHAIR = "ExploreSenseMapCrosshair";
   private static final String KEY_PREF_DOWNLOADED_AREAS = "ExploreSenseDownloadedAreas";
+  private static final String KEY_PREF_DOWNLOADED_AREAS_MAX_ZOOM = "ExploreSenseDownloadedAreasMaxZoom";
 
   private static final String KEY_MISC_DISCLAIMER_ACCEPTED = "IsDisclaimerApproved";
   private static final String KEY_MISC_TTS_MESSAGE_DELIVERED = "TtsMessageDelivered";
@@ -396,6 +397,16 @@ public final class Config
   static boolean getMobileDataRoaming()
   {
     return getBool(KEY_MISC_USE_MOBILE_DATA_ROAMING, false);
+  }
+
+  public static final int COVERAGE_MIN_ZOOM = 1;
+  public static final int COVERAGE_MAX_ZOOM = 17;
+  public static final int COVERAGE_DEFAULT_ZOOM = 9;
+
+  public static int getDownloadedAreasMaxZoom()
+  {
+    return Math.max(COVERAGE_MIN_ZOOM, Math.min(COVERAGE_MAX_ZOOM,
+        getInt(KEY_PREF_DOWNLOADED_AREAS_MAX_ZOOM, COVERAGE_DEFAULT_ZOOM)));
   }
 
   public static boolean isDownloadedAreasEnabled()

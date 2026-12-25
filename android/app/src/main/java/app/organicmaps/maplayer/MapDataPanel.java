@@ -24,6 +24,7 @@ import app.organicmaps.measurements.PhoneMeasurements;
 import app.organicmaps.measurements.MeasurementFormatter;
 import app.organicmaps.sdk.measurements.Measurement.Quantity;
 import java.util.EnumSet;
+import app.organicmaps.sdk.util.DebugFunctions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -52,7 +53,8 @@ public final class MapDataPanel
     CALIBRATED_ALTITUDE("calibrated_altitude", R.string.es_instrument_calibrated_altitude, Quantity.CALIBRATED_ALTITUDE_M),
     TEMPERATURE("temperature", R.string.es_instrument_temperature, Quantity.TEMPERATURE_C),
     HUMIDITY("humidity", R.string.es_instrument_humidity, Quantity.HUMIDITY_PERCENT),
-    LIGHT("light", R.string.es_instrument_light, Quantity.LIGHT_LX);
+    LIGHT("light", R.string.es_instrument_light, Quantity.LIGHT_LX),
+    MAP_ZOOM("map_zoom", R.string.es_panel_map_zoom);
 
     public final String key;
     public final int label;
@@ -74,6 +76,31 @@ public final class MapDataPanel
   private final PhoneMeasurements mMeasurements;
   private PhoneMeasurements.Subscription mSubscription;
   private Set<Quantity> mSubscribed = EnumSet.noneOf(Quantity.class);
+
+  public static Field[] availableFields(Context context)
+  {
+    if (DebugFunctions.isEnabled(context)) return Field.values();
+    ArrayList<Field> fields = new ArrayList<>();
+    for (Field field : Field.values())
+      if (field != Field.MAP_ZOOM) fields.add(field);
+    return fields.toArray(new Field[0]);
+  }
+
+  public static Set<String> visibleFields(Context context)
+  {
+    Set<String> fields = fields(context);
+    if (!DebugFunctions.isEnabled(context)) fields.remove(Field.MAP_ZOOM.key);
+    return fields;
+  }
+
+  // Retain a selected debug field when editing ordinary fields in normal mode.
+  public static void setVisibleFields(Context context, Set<String> selected)
+  {
+    Set<String> merged = new HashSet<>(selected);
+    if (!DebugFunctions.isEnabled(context) && fields(context).contains(Field.MAP_ZOOM.key))
+      merged.add(Field.MAP_ZOOM.key);
+    setFields(context, merged);
+  }
 
   public static Set<String> defaultFields()
   {
@@ -145,9 +172,9 @@ public final class MapDataPanel
   {
     mView.removeCallbacks(mRefresh);
     mView.setTextSize(12f * app.organicmaps.sdk.util.Config.getInterfaceScale() / 100f);
-    mRunning = active && isEnabled(mContext) && !fields(mContext).isEmpty();
+    mRunning = active && isEnabled(mContext) && !visibleFields(mContext).isEmpty();
     mView.setVisibility(mRunning ? View.VISIBLE : View.GONE);
-    updateSubscription(mRunning ? fields(mContext) : java.util.Collections.emptySet());
+    updateSubscription(mRunning ? visibleFields(mContext) : java.util.Collections.emptySet());
     if (mRunning)
       refresh();
   }
@@ -176,7 +203,7 @@ public final class MapDataPanel
       return;
     }
 
-    Set<String> fields = fields(mContext);
+    Set<String> fields = visibleFields(mContext);
     if (fields.isEmpty())
     {
       setActive(false);
@@ -222,6 +249,9 @@ public final class MapDataPanel
       lines.add(label(Field.SOURCE, fix == null ? null : LocationSourceLabel.describe(mContext, fix.getProvider())));
     if (fields.contains(Field.AGE.key))
       measurements.add(label(Field.AGE, age >= 0 ? mContext.getString(R.string.es_panel_seconds, age) : null));
+    if (fields.contains(Field.MAP_ZOOM.key))
+      measurements.add(label(Field.MAP_ZOOM, Map.isEngineCreated() ?
+          Integer.toString(Framework.nativeGetDrawScale()) : null));
     long now = SystemClock.elapsedRealtimeNanos();
     for (Field field : Field.values())
       if (field.quantity != null && fields.contains(field.key))

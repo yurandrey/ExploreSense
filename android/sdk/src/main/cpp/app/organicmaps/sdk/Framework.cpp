@@ -1274,6 +1274,12 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeSetDownloadedAre
   frm()->SetDownloadedAreasEnabled(enabled);
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeSetDownloadedAreasMaxZoom(
+    JNIEnv *, jclass, jint zoom)
+{
+  frm()->SetDownloadedAreasMaxZoom(zoom);
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeRestoreDownloadQueue(JNIEnv * env, jclass)
 {
   frm()->GetStorage().RestoreDownloadQueue();

@@ -33,4 +33,9 @@ struct DownloadedCoverageDiagnostics
 };
 
 inline DownloadedCoverageDiagnostics g_downloadedCoverageDiagnostics;
+// Shared render/read policy, independent of diagnostic counters and resets.
+inline constexpr int kDefaultDownloadedCoverageMaxZoom = 9;
+inline constexpr int kMinDownloadedCoverageMaxZoom = 1;
+inline constexpr int kMaxDownloadedCoverageMaxZoom = 17;
+inline std::atomic<int> g_downloadedCoverageMaxZoom{kDefaultDownloadedCoverageMaxZoom};
 }  // namespace df

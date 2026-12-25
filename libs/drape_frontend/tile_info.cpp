@@ -1,4 +1,5 @@
 #include "drape_frontend/tile_info.hpp"
+#include "drape_frontend/downloaded_coverage_diagnostics.hpp"
 
 #include "drape_frontend/engine_context.hpp"
 #include "drape_frontend/map_data_provider.hpp"
@@ -62,7 +63,10 @@ void TileInfo::ReadFeatures(MapDataProvider const & model)
 
   m_context->GetMetalineManager()->Update(m_mwms);
 
-  if (!m_featureInfo.empty() || (model.m_readCoverage && GetZoomLevel() <= 9))
+  // Use the actual draw tile zoom, not the data zoom clipped to MWM limits.
+  int const coverageZoom = m_context->GetTileKey().m_zoomLevel;
+  bool const readCoverage = model.m_readCoverage && coverageZoom <= g_downloadedCoverageMaxZoom.load();
+  if (!m_featureInfo.empty() || readCoverage)
   {
     std::sort(m_featureInfo.begin(), m_featureInfo.end());
 
@@ -70,8 +74,8 @@ void TileInfo::ReadFeatures(MapDataProvider const & model)
                       m_context->GetMapLangIndex());
     if (!m_featureInfo.empty())
       model.ReadFeatures(std::bind<void>(std::ref(drawer), _1), m_featureInfo);
-    if (model.m_readCoverage && GetZoomLevel() <= 9 && !IsCancelled())
-      drawer.DrawDownloadedCoverage(model.m_readCoverage(GetGlobalRect(), GetZoomLevel()));
+    if (readCoverage && !IsCancelled())
+      drawer.DrawDownloadedCoverage(model.m_readCoverage(GetGlobalRect(), coverageZoom));
 #ifdef DRAW_TILE_NET
     drawer.DrawTileNet();
 #endif

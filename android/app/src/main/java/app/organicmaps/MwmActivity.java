@@ -2632,7 +2632,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     if (mMapTouchesLocked || isFinishing())
       return;
-    MapDataPanel.Field[] fields = MapDataPanel.Field.values();
+    MapDataPanel.Field[] fields = MapDataPanel.availableFields(this);
     CharSequence[] labels = new CharSequence[fields.length];
     boolean[] selected = new boolean[fields.length];
     java.util.Set<String> values = MapDataPanel.fields(this);
@@ -2649,7 +2649,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
           for (int i = 0; i < fields.length; i++)
             if (selected[i])
               chosen.add(fields[i].key);
-          MapDataPanel.setFields(this, chosen);
+          MapDataPanel.setVisibleFields(this, chosen);
           MapDataPanel.setEnabled(this, !chosen.isEmpty());
           Fragment fragment = getSupportFragmentManager().findFragmentById(R.id.map_buttons);
           if (fragment instanceof MapButtonsController controller)

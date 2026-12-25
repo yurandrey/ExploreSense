@@ -1337,4 +1337,7 @@
     <string name="es_target_true_bearing">True bearing to target: %1$s</string>
     <string name="es_target_wait_compass">Waiting for reliable true heading</string>
     <string name="es_target_phone_heading">Phone heading: %1$s</string>
+    <string name="es_panel_map_zoom">Map zoom level</string>
+    <string name="es_coverage_max_zoom">Downloaded coverage maximum zoom</string>
+    <string name="es_coverage_max_zoom_summary">Coverage is visible through this integer draw zoom, inclusive. Higher levels may increase rendering work.</string>
 </resources>

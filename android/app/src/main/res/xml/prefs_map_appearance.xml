@@ -10,6 +10,12 @@
     app:singleLineTitle="false" />
 
 
+  <SeekBarPreference android:key="exploresense_coverage_max_zoom"
+    android:persistent="false" android:title="@string/es_coverage_max_zoom"
+    android:summary="@string/es_coverage_max_zoom_summary"
+    app:min="1" android:max="17" app:showSeekBarValue="true"
+    app:updatesContinuously="false" app:singleLineTitle="false" />
+
   <Preference
     android:key="exploresense_coverage_diagnostics"
     android:persistent="false"

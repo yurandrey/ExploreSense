@@ -132,7 +132,8 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
     });
 
     final MultiSelectListPreference fields = getPreference(MapDataPanel.FIELDS_KEY);
-    MapDataPanel.Field[] options = MapDataPanel.Field.values();
+    fields.setPersistent(false);
+    MapDataPanel.Field[] options = MapDataPanel.availableFields(requireContext());
     CharSequence[] names = new CharSequence[options.length];
     CharSequence[] values = new CharSequence[options.length];
     for (int i = 0; i < options.length; i++)
@@ -142,9 +143,9 @@ public class InterfaceSettingsFragment extends BaseXmlSettingsFragment implement
     }
     fields.setEntries(names);
     fields.setEntryValues(values);
-    fields.setValues(MapDataPanel.fields(requireContext()));
+    fields.setValues(MapDataPanel.visibleFields(requireContext()));
     fields.setOnPreferenceChangeListener((preference, value) -> {
-      MapDataPanel.setFields(requireContext(), (java.util.Set<String>) value);
+      MapDataPanel.setVisibleFields(requireContext(), (java.util.Set<String>) value);
       return true;
     });
   }

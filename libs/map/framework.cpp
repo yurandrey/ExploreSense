@@ -1647,18 +1647,33 @@ void Framework::SetDownloadedAreasEnabled(bool enabled)
   }
 }
 
+void Framework::SetDownloadedAreasMaxZoom(int zoom)
+{
+  zoom = std::clamp(zoom, df::kMinDownloadedCoverageMaxZoom, df::kMaxDownloadedCoverageMaxZoom);
+  settings::Set("ExploreSenseDownloadedAreasMaxZoom", zoom);
+  if (df::g_downloadedCoverageMaxZoom.exchange(zoom) != zoom)
+  {
+    df::g_downloadedCoverageDiagnostics.ResetTileCounters();
+    InvalidateRect(mercator::Bounds::FullRect());
+  }
+}
+
 void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFactory, DrapeCreationParams && params)
 {
   bool coverageEnabled = true;
   settings::Get("ExploreSenseDownloadedAreas", coverageEnabled);
   m_downloadedAreasEnabled.store(coverageEnabled);
+  int coverageMaxZoom = df::kDefaultDownloadedCoverageMaxZoom;
+  settings::Get("ExploreSenseDownloadedAreasMaxZoom", coverageMaxZoom);
+  df::g_downloadedCoverageMaxZoom.store(std::clamp(coverageMaxZoom, df::kMinDownloadedCoverageMaxZoom,
+                                                   df::kMaxDownloadedCoverageMaxZoom));
   // Renderer creation may overlap asynchronous map registration.
   // Read only the published snapshot, refreshed on the storage owner thread.
   df::g_downloadedCoverageDiagnostics.ResetTileCounters();
   auto readCoverage = [this](m2::RectD const & rect, int scale)
   {
     std::vector<m2::PointD> result;
-    if (scale > 9 || !m_downloadedAreasEnabled.load())
+    if (scale > df::g_downloadedCoverageMaxZoom.load() || !m_downloadedAreasEnabled.load())
       return result;
     auto & stats = df::g_downloadedCoverageDiagnostics;
     stats.m_tileRequests.fetch_add(1, std::memory_order_relaxed);

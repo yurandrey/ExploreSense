@@ -1575,7 +1575,7 @@ void FrontendRenderer::Render2dLayer(ScreenBase const & modelView)
   // user marks and routes. Never display retained overview tiles at detail zoom.
   auto & stats = g_downloadedCoverageDiagnostics;
   stats.m_zoom.store(GetCurrentZoom(), std::memory_order_relaxed);
-  if (GetCurrentZoom() <= 9)
+  if (GetCurrentZoom() <= g_downloadedCoverageMaxZoom.load())
   {
     auto & coverage = m_layers[static_cast<size_t>(DepthLayer::DownloadedCoverageLayer)];
     coverage.Sort(make_ref(m_overlayTree));

@@ -1250,4 +1250,7 @@
     <string name="es_target_true_bearing">Истинный азимут на цель: %1$s</string>
     <string name="es_target_wait_compass">Ожидание достоверного истинного азимута</string>
     <string name="es_target_phone_heading">Азимут телефона: %1$s</string>
+    <string name="es_panel_map_zoom">Уровень масштаба карты</string>
+    <string name="es_coverage_max_zoom">Максимальный масштаб подсветки</string>
+    <string name="es_coverage_max_zoom_summary">Подсветка отображается до указанного уровня включительно. Большие значения могут увеличить нагрузку на отрисовку.</string>
 </resources>

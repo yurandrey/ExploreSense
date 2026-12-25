@@ -91,9 +91,17 @@ public class MapAppearanceSettingsFragment extends BaseXmlSettingsFragment imple
   {
     TwoStatePreference pref = getPreference("exploresense_downloaded_areas");
     pref.setChecked(Config.isDownloadedAreasEnabled());
+    SeekBarPreference zoom = getPreference("exploresense_coverage_max_zoom");
+    zoom.setValue(Config.getDownloadedAreasMaxZoom());
+    zoom.setEnabled(pref.isChecked());
+    zoom.setOnPreferenceChangeListener((preference, value) -> {
+      Framework.nativeSetDownloadedAreasMaxZoom((Integer) value);
+      return true;
+    });
     pref.setOnPreferenceChangeListener((preference, value) -> {
       Config.setDownloadedAreasEnabled((Boolean) value);
-      app.organicmaps.sdk.Framework.nativeSetDownloadedAreasEnabled((Boolean) value);
+      Framework.nativeSetDownloadedAreasEnabled((Boolean) value);
+      zoom.setEnabled((Boolean) value);
       return true;
     });
   }
