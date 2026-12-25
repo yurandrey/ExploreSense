@@ -118,6 +118,7 @@ android {
 
 dependencies {
     implementation(libs.androidx.core)
+    implementation(libs.geographiclib.java)
     implementation(libs.androidx.media)
     implementation(libs.android.material)
     implementation(libs.androidx.core.ktx)

@@ -1299,8 +1299,7 @@ public class PlacePageView extends Fragment
       return;
     }
 
-    // Both target indicators use the same true-north corrected orientation and map azimuth.
-    // The full compass also reports the independent great-circle initial bearing numerically.
+    // Both target indicators use the same WGS84 initial geodesic bearing and true heading.
     long now = android.os.SystemClock.elapsedRealtimeNanos();
     long age = now - location.getElapsedRealtimeNanos();
     var heading = MwmApplication.from(requireContext()).getPhoneMeasurements()
@@ -1311,6 +1310,7 @@ public class PlacePageView extends Fragment
       UiUtils.hide(mAvDirection);
       return;
     }
+    final double azimuth;
     try
     {
       var direction = app.organicmaps.sdk.measurements.TargetDirection.between(location.getLatitude(),
@@ -1320,10 +1320,9 @@ public class PlacePageView extends Fragment
         UiUtils.hide(mAvDirection);
         return;
       }
+      azimuth = Math.toRadians(direction.relativeHeading(heading.value));
     }
     catch (IllegalArgumentException ex) { UiUtils.hide(mAvDirection); return; }
-    final double azimuth = Framework.nativeGetDistanceAndAzimuthFromLatLon(mMapObject.getLat(),
-        mMapObject.getLon(),location.getLatitude(),location.getLongitude(),Math.toRadians(heading.value)).getAzimuth();
     UiUtils.showIf(azimuth >= 0, mAvDirection);
     if (azimuth >= 0)
     {

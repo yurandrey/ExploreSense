@@ -1,10 +1,9 @@
 package app.organicmaps.sdk.measurements;
 
-/** Spherical great-circle initial bearing and straight-line surface distance.
+/** WGS84 ellipsoidal shortest-geodesic initial bearing and distance (Karney).
  * No map projection or route dependence. Undefined azimuth is NaN. */
 public final class TargetDirection
 {
-  private static final double EARTH_RADIUS_M = 6371008.8;
   public final double distanceM;
   public final double bearingDeg;
 
@@ -21,17 +20,13 @@ public final class TargetDirection
           longitude >= -180 && longitude <= 180 && targetLongitude >= -180 && targetLongitude <= 180))
       throw new IllegalArgumentException("Invalid coordinates");
 
-    double p1 = Math.toRadians(latitude), p2 = Math.toRadians(targetLatitude);
-    double d = Math.toRadians(targetLongitude - longitude);
-    double y = Math.sin(d) * Math.cos(p2);
-    double x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(d);
-    double dot = Math.sin(p1) * Math.sin(p2) + Math.cos(p1) * Math.cos(p2) * Math.cos(d);
-    double cross = Math.hypot(x, y);
-    double distance = EARTH_RADIUS_M * Math.atan2(cross, dot);
-    // Coincident and antipodal points have no unique initial bearing.
-    double bearing = cross < 1e-12 || Math.abs(latitude) == 90 ? Double.NaN :
-        InstrumentMath.normalizeHeading(Math.toDegrees(Math.atan2(y, x)));
-    return new TargetDirection(distance, bearing);
+    var inverse = net.sf.geographiclib.Geodesic.WGS84.Inverse(latitude,longitude,targetLatitude,targetLongitude);
+    // Exact antipodes, coincident points and the origin pole do not specify a unique usable heading.
+    double deltaLon = Math.abs(Math.IEEEremainder(targetLongitude-longitude,360));
+    boolean ambiguous = inverse.s12 == 0 || Math.abs(latitude) == 90 ||
+        (latitude == -targetLatitude && deltaLon == 180);
+    return new TargetDirection(inverse.s12,ambiguous ? Double.NaN :
+        InstrumentMath.normalizeHeading(inverse.azi1));
   }
 
   public double relativeHeading(double trueHeadingDeg)

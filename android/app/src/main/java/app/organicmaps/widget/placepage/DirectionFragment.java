@@ -14,8 +14,6 @@ import androidx.fragment.app.DialogFragment;
 import app.organicmaps.MwmActivity;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
-import app.organicmaps.sdk.Framework;
-import app.organicmaps.sdk.bookmarks.data.DistanceAndAzimut;
 import app.organicmaps.sdk.bookmarks.data.MapObject;
 import app.organicmaps.util.UiUtils;
 import app.organicmaps.util.Utils;
@@ -159,9 +157,7 @@ public class DirectionFragment extends DialogFragment
       {
         TargetDirection target = TargetDirection.between(fix.getLatitude(), fix.getLongitude(),
             mMapObject.getLat(), mMapObject.getLon());
-        DistanceAndAzimut distance = Framework.nativeGetDistanceAndAzimuthFromLatLon(
-            mMapObject.getLat(), mMapObject.getLon(), fix.getLatitude(), fix.getLongitude(), 0.0);
-        distanceText = distance.getDistance().toString(requireContext());
+        distanceText = app.organicmaps.sdk.util.StringUtils.nativeFormatDistance(target.distanceM).toString(requireContext());
         if (!target.isDirectionUsable(fix.hasAccuracy() ? fix.getAccuracy() : Double.NaN))
           details = getString(R.string.es_target_direction_uncertain);
         else
@@ -172,12 +168,7 @@ public class DirectionFragment extends DialogFragment
             details += "\n" + getString(R.string.es_target_wait_compass);
           else
           {
-            double nativeBearing = distance.getAzimuth();
-            if (Double.isFinite(nativeBearing) && nativeBearing >= 0)
-              targetBearing = Math.toDegrees(nativeBearing);
-            details += "\n" + getString(R.string.es_target_map_bearing,
-                Double.isFinite(targetBearing) ? String.format(Locale.getDefault(), "%03d°",
-                    Math.round(targetBearing) % 360) : "—");
+            targetBearing = target.bearingDeg;
             details += "\n" + getString(R.string.es_target_phone_heading,
                 String.format(Locale.getDefault(), "%03d°", Math.round(heading.value) % 360));
           }

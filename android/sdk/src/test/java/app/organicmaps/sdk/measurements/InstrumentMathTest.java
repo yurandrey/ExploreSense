@@ -460,7 +460,7 @@ public class InstrumentMathTest
   {
     TargetDirection east = TargetDirection.between(0, 0, 0, 1);
     assertEquals(90, east.bearingDeg, 0.00001);
-    assertEquals(111195, east.distanceM, 1.0);
+    assertEquals(111319.490793, east.distanceM, 0.001);
     assertEquals(20, east.relativeHeading(70), 0.00001);
     assertEquals(350, east.relativeHeading(100), 0.00001);
     assertEquals(0, TargetDirection.between(0, 0, 1, 0).bearingDeg, 0.00001);
@@ -468,6 +468,14 @@ public class InstrumentMathTest
     assertTrue(east.isDirectionUsable(10));
     assertFalse(east.isDirectionUsable(200000));
     assertFalse(east.isDirectionUsable(Double.NaN));
+  }
+
+  @Test public void ellipsoidalNearAntipodalTarget()
+  {
+    var direction = TargetDirection.between(-41.32,174.81,40.96,-5.50);
+    assertEquals(19959679.267, direction.distanceM,0.01);
+    assertEquals(161.067669986, direction.bearingDeg,0.000001);
+    assertTrue(direction.isDirectionUsable(10));
   }
 
   @Test public void undefinedTargetDirection()
