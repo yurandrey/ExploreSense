@@ -938,6 +938,12 @@ public class MwmActivity extends BaseMwmFragmentActivity
     case toggleMapLayer -> toggleMapLayerBottomSheet();
     case bookmarks -> showBookmarks();
     case search -> showSearch("");
+    case weather ->
+    {
+      if (!getSupportFragmentManager().isStateSaved() &&
+          getSupportFragmentManager().findFragmentByTag("ExploreSenseWeather") == null)
+        new app.organicmaps.weather.WeatherDialog().show(getSupportFragmentManager(), "ExploreSenseWeather");
+    }
     case menu ->
     {
       closeFloatingPanels();

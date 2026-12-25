@@ -30,9 +30,19 @@
       android:layout_height="wrap_content"
         android:layout_marginHorizontal="@dimen/margin_quarter"
       app:layout_constraintBottom_toBottomOf="parent"
-      app:layout_constraintEnd_toStartOf="@+id/btn_bookmarks"
+      app:layout_constraintEnd_toStartOf="@+id/btn_weather"
       app:layout_constraintHorizontal_bias="0.5"
       app:layout_constraintStart_toEndOf="@+id/left_button" />
+    <include
+      android:id="@+id/btn_weather"
+      layout="@layout/map_buttons_weather"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/margin_quarter"
+      app:layout_constraintBottom_toBottomOf="parent"
+      app:layout_constraintEnd_toStartOf="@+id/btn_bookmarks"
+      app:layout_constraintHorizontal_bias="0.5"
+      app:layout_constraintStart_toEndOf="@+id/btn_search" />
     <include
       android:id="@+id/btn_bookmarks"
       layout="@layout/map_buttons_bookmarks_square"
@@ -42,7 +52,7 @@
       app:layout_constraintBottom_toBottomOf="parent"
       app:layout_constraintEnd_toStartOf="@+id/menu_button"
       app:layout_constraintHorizontal_bias="0.5"
-      app:layout_constraintStart_toEndOf="@+id/btn_search" />
+      app:layout_constraintStart_toEndOf="@+id/btn_weather" />
     <include
       android:id="@+id/menu_button"
       layout="@layout/map_buttons_menu"

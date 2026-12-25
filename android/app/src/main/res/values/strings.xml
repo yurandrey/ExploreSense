@@ -1359,4 +1359,6 @@
     <string name="es_diag_msl">MSL altitude</string>
     <string name="es_diag_ttff">TTFF: %1$s</string>
     <string name="es_diag_status_age">Satellite status age: %1$s</string>
+    <string name="es_weather">Weather</string>
+    <string name="es_weather_pending">Regional forecasts and weather layers are under development. No weather data has been downloaded.</string>
 </resources>

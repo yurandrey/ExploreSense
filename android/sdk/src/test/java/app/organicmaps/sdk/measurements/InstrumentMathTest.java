@@ -88,7 +88,7 @@ public class InstrumentMathTest
     AltitudeReferenceFilter filter = new AltitudeReferenceFilter();
     long start = 1_000_000_000L;
     assertFalse(filter.offer(95000, start, 500, Double.NaN, start, start));
-    assertFalse(filter.offer(95000, start, 500, 25, start, start));
+    assertFalse(filter.offer(95000, start, 500, 31, start, start));
     assertTrue(filter.offer(95000, start, 500, 5, start, start));
     assertFalse(filter.offer(95000, start, 500, 5, start, start));
     assertNull(filter.estimate(start));
@@ -100,18 +100,33 @@ public class InstrumentMathTest
     AltitudeReferenceFilter.Estimate result = filter.estimate(start + 40_000_000_000L);
     assertNotNull(result);
     assertEquals(InstrumentMath.referencePressure(95000, 500), result.referencePa, 0.00001);
-    assertNull(filter.estimate(start + 60_000_000_000L));
+    assertFalse(result.provisional);
+    assertNull(filter.estimate(start + 71_000_000_000L));
     filter.clear();
     assertNull(filter.estimate(start + 40_000_000_000L));
+  }
+
+  @Test public void altitudeReferenceAcceptsLowerQualityAsProvisional()
+  {
+    AltitudeReferenceFilter filter = new AltitudeReferenceFilter();
+    for (int i = 0; i < 3; i++)
+    {
+      long time = 1_000_000_000L + i * 5_000_000_000L;
+      assertTrue(filter.offer(95000, time, 500, 25, time, time));
+    }
+    AltitudeReferenceFilter.Estimate result = filter.estimate(11_000_000_000L);
+    assertNotNull(result);
+    assertTrue(result.provisional);
+    assertEquals(25, result.medianInputAccuracyM, 0.00001);
   }
 
   @Test public void altitudeReferenceRejectsUnsynchronizedInputs()
   {
     AltitudeReferenceFilter filter = new AltitudeReferenceFilter();
     assertFalse(filter.offer(95000, 1_000_000_000L, 500, 5,
-        5_000_000_000L, 5_000_000_000L));
+        7_000_000_000L, 7_000_000_000L));
     assertFalse(filter.offer(95000, 20_000_000_000L, 500, 5,
-        20_000_000_000L, 31_000_000_000L));
+        20_000_000_000L, 41_000_000_000L));
   }
 
 }

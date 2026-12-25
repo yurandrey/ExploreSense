@@ -1272,4 +1272,6 @@
     <string name="es_diag_msl">Высота над уровнем моря</string>
     <string name="es_diag_ttff">TTFF: %1$s</string>
     <string name="es_diag_status_age">Возраст статуса спутников: %1$s</string>
+    <string name="es_weather">Погода</string>
+    <string name="es_weather_pending">Региональные прогнозы и погодные слои находятся в разработке. Погодные данные пока не загружены.</string>
 </resources>
