@@ -1,6 +1,7 @@
 #pragma once
 
 #include "routing/absent_regions_finder.hpp"
+#include "routing/mixed_follow_sequence.hpp"
 #include "routing/router.hpp"
 #include "routing/route.hpp"
 
@@ -50,6 +51,7 @@ struct MixedRouteResult
   std::vector<MixedLegResult> m_legs;
   std::vector<m2::PointD> m_requestedPoints;
   bool IsComplete(size_t expectedLegs) const;
+  std::optional<MixedFollowSequence> MakeFollowSequence(uint64_t session) const;
   // Actual geometry endpoint gap at every boundary; unavailable if either leg failed.
   // Never added to route length or presented as a calculated connecting path.
   std::vector<std::optional<double>> GetTransitionGapsM() const;

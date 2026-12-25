@@ -71,6 +71,26 @@ bool MixedRouteResult::IsComplete(size_t expectedLegs) const
   return true;
 }
 
+std::optional<MixedFollowSequence> MixedRouteResult::MakeFollowSequence(uint64_t session) const
+{
+  if (m_requestedPoints.size() < 2 || !IsComplete(m_requestedPoints.size()-1))
+    return std::nullopt;
+  std::vector<MixedFollowSequence::Leg> legs;
+  for (auto const & leg : m_legs)
+  {
+    switch (leg.m_mode)
+    {
+    case RouterType::Vehicle:
+    case RouterType::Pedestrian:
+    case RouterType::Bicycle: legs.push_back({leg.m_mode, false}); break;
+    case RouterType::Transit:
+    case RouterType::Ruler: legs.push_back({leg.m_mode, true}); break;
+    default: return std::nullopt;
+    }
+  }
+  return MixedFollowSequence::Create(session, std::move(legs));
+}
+
 std::vector<std::optional<double>> MixedRouteResult::GetTransitionGapsM() const
 {
   std::vector<std::optional<double>> gaps;

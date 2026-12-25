@@ -29,6 +29,13 @@ UNIT_TEST(MixedRoute_RulerLegsStayIndependent)
   TEST(result.IsComplete(2), ());
   TEST_EQUAL(result.m_legs.size(), 2, ());
   TEST_EQUAL(result.m_requestedPoints.size(), 3, ());
+  auto sequence = result.MakeFollowSequence(10);
+  TEST(sequence, ());
+  auto first = sequence->BeginLeg();
+  TEST(first && first->m_leg.m_manual, ());
+  TEST(!sequence->Advance(), ());
+  TEST(sequence->ConfirmManualArrival(first->m_token), ());
+  TEST(sequence->Advance(), ());
   auto const gaps = result.GetTransitionGapsM();
   TEST_EQUAL(gaps.size(), 1, ());
   TEST(gaps[0], ());
@@ -52,6 +59,7 @@ UNIT_TEST(MixedRoute_FailedRoadLegDoesNotBecomeRuler)
   auto const result = CalculateMixedRoute(request, RulerFactory, delegate);
   TEST(result.m_validRequest, ());
   TEST(!result.IsComplete(2), ());
+  TEST(!result.MakeFollowSequence(10), ());
   TEST_EQUAL(result.m_legs.size(), 2, ());
   TEST(!result.m_legs[0].m_route, ());
   TEST(!result.m_legs[0].m_distanceM, ());
@@ -113,5 +121,39 @@ UNIT_TEST(MixedRoute_TransitionGapUsesActualGeometry)
   TEST_ALMOST_EQUAL_ABS(*gaps[0], mercator::DistanceOnEarth({1,0},{1.01,0}), 0.001, ());
   result.m_cancelled = true;
   TEST(result.GetTransitionGapsM().empty(), ());
+}
+UNIT_TEST(MixedFollowSequence_ConfirmedTransitionsAndStaleEvents)
+{
+  using Phase = MixedFollowSequence::Phase;
+  auto sequence = MixedFollowSequence::Create(12,
+      {{RouterType::Vehicle, false}, {RouterType::Ruler, true}, {RouterType::Pedestrian, false}});
+  TEST(sequence, ());
+  auto car = sequence->BeginLeg();
+  TEST(car, ());
+  TEST(!sequence->Ready(car->m_token, RouterType::Bicycle, 1), ());
+  TEST(sequence->Ready(car->m_token, RouterType::Vehicle, 1), ());
+  TEST(sequence->Start(car->m_token, RouterType::Vehicle, 1), ());
+  TEST(sequence->ReplaceRoute(car->m_token, RouterType::Vehicle, 1, 2), ());
+  TEST(!sequence->Arrive(car->m_token, RouterType::Vehicle, 1), ());
+  TEST(sequence->Arrive(car->m_token, RouterType::Vehicle, 2), ());
+  TEST(sequence->GetPhase() == Phase::AwaitingTransition, ());
+  TEST(!sequence->BeginLeg(), ());
+  TEST(sequence->Advance(), ());
+  auto ruler = sequence->BeginLeg();
+  TEST(ruler && ruler->m_leg.m_manual, ());
+  TEST(!sequence->ConfirmManualArrival(car->m_token), ());
+  TEST(sequence->ConfirmManualArrival(ruler->m_token), ());
+  TEST(sequence->Advance(), ());
+  auto walk = sequence->BeginLeg();
+  TEST(walk, ());
+  TEST(sequence->Fail(walk->m_token, RouterType::Pedestrian), ());
+  auto retry = sequence->BeginLeg();
+  TEST(retry && retry->m_token.m_leg == walk->m_token.m_leg, ());
+  TEST(!sequence->Ready(walk->m_token, RouterType::Pedestrian, 3), ());
+  TEST(sequence->Ready(retry->m_token, RouterType::Pedestrian, 4), ());
+  TEST(sequence->Start(retry->m_token, RouterType::Pedestrian, 4), ());
+  TEST(sequence->Arrive(retry->m_token, RouterType::Pedestrian, 4), ());
+  TEST(sequence->GetPhase() == Phase::Finished, ());
+  TEST(!sequence->Advance(), ());
 }
 }  // namespace
