@@ -63,6 +63,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <exception>
 #include <limits>
 #include <map>
 #include <numbers>
@@ -509,16 +510,24 @@ uint64_t RoutingManager::StartMixedPlanning(MixedRouteRequest request)
   if (!request.IsValid() || !m_numMwmIDs || !m_numMwmTree || IsRoutingFollowing() ||
       IsRouteBuilding() || IsRouteRebuildingOnly())
     return 0;
-  if (!m_mixedWorker)
+  try
   {
-    m_mixedWorker = std::make_unique<MixedRouteWorker>([this](RouterType type)
+    if (!m_mixedWorker)
     {
-      auto const vehicleType = GetVehicleType(type);
-      bool const loadAltitudes = vehicleType != VehicleType::Car && vehicleType != VehicleType::Decoder;
-      return CreateRouterComponents(type, loadAltitudes);
-    });
+      m_mixedWorker = std::make_unique<MixedRouteWorker>([this](RouterType type)
+      {
+        auto const vehicleType = GetVehicleType(type);
+        bool const loadAltitudes = vehicleType != VehicleType::Car && vehicleType != VehicleType::Decoder;
+        return CreateRouterComponents(type, loadAltitudes);
+      });
+    }
+    return m_mixedWorker->Submit(std::move(request));
   }
-  return m_mixedWorker->Submit(std::move(request));
+  catch (std::exception const & e)
+  {
+    LOG(LWARNING, ("Cannot start mixed planning:", e.what()));
+    return 0;
+  }
 }
 
 MixedRouteWorker::Snapshot RoutingManager::GetMixedPlanningSnapshot() const

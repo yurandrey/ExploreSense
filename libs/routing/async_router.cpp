@@ -339,6 +339,9 @@ void AsyncRouter::CalculateRoute()
   catch (RootException const & e)
   {
     code = RouterResultCode::InternalError;
+    // The region worker borrows the delegate. Join it before this calculation releases that delegate.
+    if (absentRegionsFinder)
+      absentRegionsFinder->GetAllRegions();
     LOG(LERROR, ("Exception happened while calculating route:", e.Msg()));
     // Note. After call of this method |route| should be used only on ui thread.
     // And |route| should stop using on routing background thread, in this method.
@@ -357,6 +360,8 @@ void AsyncRouter::CalculateRoute()
   }
 
   AbsentRegionsFinder::RegionsSetT absent;
+  if (absentRegionsFinder && code == RouterResultCode::Cancelled)
+    absentRegionsFinder->GetAllRegions();
   if (absentRegionsFinder && code != RouterResultCode::Cancelled)
   {
     absent = absentRegionsFinder->GetAbsentRegions();

@@ -71,6 +71,12 @@ public final class MixedRoutePlan
     return false;
   }
 
+  private long nextRevision()
+  {
+    if (revision == Long.MAX_VALUE) throw new ArithmeticException("Revision overflow");
+    return revision + 1;
+  }
+
   public MixedRoutePlan withMode(int leg, Mode mode)
   {
     if (leg < 0 || leg >= legCount() || mode == null)
@@ -78,7 +84,7 @@ public final class MixedRoutePlan
     if (modes.get(leg) == mode) return this;
     List<Mode> copy = new ArrayList<>(modes);
     copy.set(leg, mode);
-    return new MixedRoutePlan(Math.addExact(revision, 1), points, copy);
+    return new MixedRoutePlan(nextRevision(), points, copy);
   }
 
   /** Preserve modes only for unchanged directed endpoint IDs and coordinates.
@@ -104,6 +110,6 @@ public final class MixedRoutePlan
         }
       result.add(selected);
     }
-    return new MixedRoutePlan(Math.addExact(revision, 1), next, result);
+    return new MixedRoutePlan(nextRevision(), next, result);
   }
 }

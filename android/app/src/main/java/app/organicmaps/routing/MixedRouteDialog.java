@@ -44,6 +44,7 @@ public final class MixedRouteDialog
   private final List<Button> modeButtons = new ArrayList<>();
   private MixedRoutePlan plan;
   private AlertDialog dialog;
+  private AlertDialog modeDialog;
   private TextView status, totals, previewNote;
   private Button build, cancel;
   private Diagram diagram;
@@ -146,6 +147,11 @@ public final class MixedRouteDialog
     dialog = new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_mixed_title)
         .setView(scroll).setPositiveButton(android.R.string.ok, null).create();
     dialog.setOnDismissListener(d -> {
+      if (modeDialog != null)
+      {
+        modeDialog.dismiss();
+        modeDialog = null;
+      }
       handler.removeCallbacks(poll);
       if (job != 0) Framework.nativeCancelMixedPlanning(job);
       job = 0;
@@ -159,7 +165,8 @@ public final class MixedRouteDialog
   {
     CharSequence[] labels = new CharSequence[MODES.length];
     for (int i = 0; i < MODES.length; i++) labels[i] = activity.getText(label(MODES[i]));
-    new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_mixed_mode)
+    if (modeDialog != null) modeDialog.dismiss();
+    modeDialog = new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_mixed_mode)
         .setSingleChoiceItems(labels, plan.modes().get(leg).ordinal(), (d, which) -> {
           if (plan.modes().get(leg) != MODES[which])
           {
@@ -168,7 +175,11 @@ public final class MixedRouteDialog
             modeButtons.get(leg).setText(label(MODES[which]));
           }
           d.dismiss();
-        }).setNegativeButton(android.R.string.cancel, null).show();
+        }).setNegativeButton(android.R.string.cancel, null).create();
+    modeDialog.setOnDismissListener(d -> {
+      if (modeDialog == d) modeDialog = null;
+    });
+    modeDialog.show();
   }
 
   private static int wire(Mode mode)
