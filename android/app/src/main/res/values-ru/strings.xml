@@ -1332,7 +1332,7 @@
     <string name="es_stopwatch_title">Секундомер</string>
     <string name="es_timers_title">Таймеры</string>
     <string name="es_stopwatch_help">Время измеряется по монотонным системным часам, в том числе вне этого экрана. Отсчёт сохраняется при переходах и повороте экрана, но не при перезапуске процесса.</string>
-    <string name="es_timers_help">Три независимых таймера. На открытом экране по окончании звучит короткий сигнал. Фонового сигнала или уведомления нет: вернитесь на этот экран для просмотра завершённых таймеров. Состояние хранится до перезапуска процесса.</string>
+    <string name="es_timers_help">Три независимых таймера. По завершении звучит локальное уведомление, в том числе при выключенном экране. Без разрешения на точные будильники Android может задерживать сигнал; звук зависит от системных настроек. После перезагрузки таймеры не запускаются автоматически. Локально хранятся только длительность и состояние отсчёта.</string>
     <string name="es_timer_number">Таймер %1$d</string>
     <string name="es_timer_finished">Время истекло</string>
     <string name="es_timer_running">Идёт отсчёт</string>
@@ -1393,4 +1393,12 @@
     <string name="es_steps_notifications_required">Перед запуском разрешите уведомления шагомера в настройках Android.</string>
     <string name="es_steps_transition">Запуск или остановка подсчёта…</string>
     <string name="es_steps_start_failed">Не удалось запустить фоновый шагомер. Проверьте разрешения и системные ограничения.</string>
+    <string name="es_timer_press_start">Разрешение получено. Нажмите «Старт».</string>
+    <string name="es_timer_notifications_required">Разрешите уведомления таймеров в настройках Android.</string>
+    <string name="es_timer_exact_access">Разрешить точные будильники</string>
+    <string name="es_timer_exact_unavailable">Настройки точных будильников недоступны.</string>
+    <string name="es_timer_exact_enabled">Точные будильники разрешены.</string>
+    <string name="es_timer_inexact">Точные будильники не разрешены. Фоновые сигналы могут задерживаться.</string>
+    <string name="es_timer_schedule_failed">Не удалось запланировать таймер. Проверьте настройки Android.</string>
+    <string name="es_timer_save_failed">Не удалось сохранить состояние таймера.</string>
 </resources>

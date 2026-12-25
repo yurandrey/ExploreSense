@@ -1,8 +1,16 @@
 package app.organicmaps.settings;
 
 import android.content.Context;
-import android.media.AudioManager;
-import android.media.ToneGenerator;
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.ContextCompat;
+import app.organicmaps.sdk.measurements.DeadlineCountdown;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -26,45 +34,43 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Process-local tools. No scheduled alarm or service, even when a timer is running. */
+/** Monotonic stopwatch and independently scheduled local countdown alarms. */
 @Keep
 public final class TimeInstrumentFragment extends Fragment
 {
   static final String ARG_TIMERS = "timers";
   private static final MonotonicTimer STOPWATCH = new MonotonicTimer(false, 0);
-  private static final MonotonicTimer[] TIMERS = {
-      new MonotonicTimer(true, 5 * 60_000L),
-      new MonotonicTimer(true, 10 * 60_000L),
-      new MonotonicTimer(true, 15 * 60_000L)
-  };
+
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final List<ClockCard> cards = new ArrayList<>();
-  private ToneGenerator tone;
   private boolean countdown;
-  private final Runnable releaseTone = this::stopTone;
+  private TextView alarmStatus;
+  private Button exactAccess;
+  private final ActivityResultLauncher<String> notificationPermission =
+      registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+        if (isAdded()) message(granted ? R.string.es_timer_press_start : R.string.es_timer_notifications_required);
+      });
   private final Runnable refresh = new Runnable() {
     @Override public void run()
     {
       if (!isResumed()) return;
-      render(true);
+      render();
       handler.postDelayed(this, 100);
     }
   };
 
   private final class ClockCard
   {
-    final MonotonicTimer model;
+    final int index;
     final TextView value, status;
     final Button toggle, reset;
     Button configure;
-    boolean wasRunning;
 
-    ClockCard(InstrumentPage page, MonotonicTimer model, int index)
+    ClockCard(InstrumentPage page, int index)
     {
-      this.model = model;
+      this.index = index;
       LinearLayout body = page.body;
-      if (countdown)
-        page.text(body, 19, false).setText(getString(R.string.es_timer_number, index));
+      if (countdown) page.text(body, 19, false).setText(getString(R.string.es_timer_number, index + 1));
       value = page.text(body, 32, true);
       status = page.text(body, 15, true);
       LinearLayout row = page.row(body);
@@ -72,29 +78,56 @@ public final class TimeInstrumentFragment extends Fragment
       reset = page.button(row, R.string.es_instrument_reset);
       toggle.setOnClickListener(v -> {
         long now = SystemClock.elapsedRealtime();
-        if (model.running(now)) model.pause(now);
-        else
+        if (countdown)
         {
-          if (model.finished(now)) model.reset();
-          model.start(now);
+          Context context = requireContext();
+          TimerAlarms.deliverIfDue(context, index);
+          if (TimerAlarms.read(context, index).running(now))
+          {
+            if (!TimerAlarms.pause(context, index)) message(R.string.es_timer_save_failed);
+          }
+          else if (canStartAlarm() && !TimerAlarms.start(context, index))
+            message(R.string.es_timer_schedule_failed);
         }
-        render(false);
+        else if (STOPWATCH.running(now)) STOPWATCH.pause(now);
+        else STOPWATCH.start(now);
+        render();
       });
       reset.setOnClickListener(v -> {
-        model.reset();
-        render(false);
+        if (countdown)
+        {
+          Context context = requireContext();
+          if (!TimerAlarms.reset(context, index, TimerAlarms.read(context, index).durationMs))
+            message(R.string.es_timer_save_failed);
+        }
+        else STOPWATCH.reset();
+        render();
       });
       if (countdown)
       {
         configure = page.button(body, R.string.es_timer_configure);
-        configure.setOnClickListener(v -> configure(model));
+        configure.setOnClickListener(v -> configure(index));
       }
     }
 
-    boolean update(long now, boolean signal)
+    void update(long now)
     {
-      boolean running = model.running(now), finished = model.finished(now);
-      long ms = model.value(now);
+      long ms;
+      boolean running;
+      if (countdown)
+      {
+        Context context = requireContext();
+        TimerAlarms.deliverIfDue(context, index);
+        DeadlineCountdown state = TimerAlarms.read(context, index);
+        ms = state.value(now);
+        running = state.running(now);
+      }
+      else
+      {
+        ms = STOPWATCH.value(now);
+        running = STOPWATCH.running(now);
+      }
+      boolean finished = countdown && ms == 0;
       long seconds = countdown ? (ms + 999) / 1000 : ms / 1000;
       String formatted = String.format(Locale.ROOT, "%02d:%02d:%02d",
           seconds / 3600, seconds / 60 % 60, seconds % 60);
@@ -107,9 +140,6 @@ public final class TimeInstrumentFragment extends Fragment
           running ? R.string.es_instrument_pause : R.string.es_instrument_start;
       if (!android.text.TextUtils.equals(toggle.getText(), getString(action))) toggle.setText(action);
       if (configure != null) configure.setEnabled(!running);
-      boolean completed = signal && wasRunning && finished;
-      wasRunning = running;
-      return completed;
     }
   }
 
@@ -122,29 +152,74 @@ public final class TimeInstrumentFragment extends Fragment
         R.string.es_timers_help : R.string.es_stopwatch_help);
     if (countdown)
     {
-      for (int i = 0; i < TIMERS.length; i++) cards.add(new ClockCard(page, TIMERS[i], i + 1));
+      alarmStatus = page.text(page.body, 15, false);
+      exactAccess = page.button(page.body, R.string.es_timer_exact_access);
+      exactAccess.setOnClickListener(v -> requestExactAccess());
+      for (int i = 0; i < TimerAlarms.COUNT; i++) cards.add(new ClockCard(page, i));
     }
-    else cards.add(new ClockCard(page, STOPWATCH, 0));
-    render(false);
+    else cards.add(new ClockCard(page, 0));
+    render();
     return page.root;
   }
 
-  private void render(boolean signal)
+  private void message(int id)
   {
-    long now = SystemClock.elapsedRealtime();
-    boolean finished = false;
-    for (ClockCard card : cards) finished |= card.update(now, signal);
-    if (finished && isResumed()) playTone();
+    if (isAdded()) android.widget.Toast.makeText(requireContext(), id, android.widget.Toast.LENGTH_SHORT).show();
   }
 
-  private void configure(MonotonicTimer timer)
+  private boolean canStartAlarm()
   {
-    if (!isResumed() || timer.running(SystemClock.elapsedRealtime())) return;
     Context context = requireContext();
+    if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context,
+        Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+    {
+      notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+      return false;
+    }
+    if (!TimerAlarms.notificationsAllowed(context))
+    {
+      message(R.string.es_timer_notifications_required);
+      return false;
+    }
+    return true;
+  }
+
+  private void requestExactAccess()
+  {
+    if (Build.VERSION.SDK_INT < 31) return;
+    try
+    {
+      startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+          Uri.parse("package:" + requireContext().getPackageName())));
+    }
+    catch (RuntimeException ex) { message(R.string.es_timer_exact_unavailable); }
+  }
+
+  private void render()
+  {
+    long now = SystemClock.elapsedRealtime();
+    for (ClockCard card : cards) card.update(now);
+    if (alarmStatus != null && exactAccess != null)
+    {
+      boolean exact = TimerAlarms.exactAllowed(requireContext());
+      boolean visible = TimerAlarms.notificationsAllowed(requireContext());
+      int label = !visible ? R.string.es_timer_notifications_required :
+          exact ? R.string.es_timer_exact_enabled : R.string.es_timer_inexact;
+      if (!android.text.TextUtils.equals(alarmStatus.getText(), getString(label))) alarmStatus.setText(label);
+      exactAccess.setVisibility(Build.VERSION.SDK_INT >= 31 && !exact ? View.VISIBLE : View.GONE);
+    }
+  }
+
+  private void configure(int index)
+  {
+    if (!isResumed()) return;
+    Context context = requireContext();
+    DeadlineCountdown timer = TimerAlarms.read(context, index);
+    if (timer.running(SystemClock.elapsedRealtime())) return;
     LinearLayout content = new LinearLayout(context);
     content.setOrientation(LinearLayout.HORIZONTAL);
     content.setGravity(Gravity.CENTER);
-    long seconds = timer.duration() / 1000;
+    long seconds = timer.durationMs / 1000;
     NumberPicker hours = picker(content, 99, (int) (seconds / 3600), R.string.es_timer_hours);
     NumberPicker minutes = picker(content, 59, (int) (seconds / 60 % 60), R.string.es_timer_minutes);
     NumberPicker secs = picker(content, 59, (int) (seconds % 60), R.string.es_timer_seconds);
@@ -162,11 +237,15 @@ public final class TimeInstrumentFragment extends Fragment
       long ms = (hours.getValue() * 3600L + minutes.getValue() * 60L + secs.getValue()) * 1000;
       if (ms == 0)
       {
-        android.widget.Toast.makeText(context, R.string.es_timer_invalid, android.widget.Toast.LENGTH_SHORT).show();
+        message(R.string.es_timer_invalid);
         return;
       }
-      timer.setDuration(ms);
-      render(false);
+      if (!TimerAlarms.reset(context, index, ms))
+      {
+        message(R.string.es_timer_save_failed);
+        return;
+      }
+      render();
       dialog.dismiss();
     });
   }
@@ -193,46 +272,25 @@ public final class TimeInstrumentFragment extends Fragment
     return picker;
   }
 
-  private void playTone()
-  {
-    stopTone();
-    try
-    {
-      tone = new ToneGenerator(AudioManager.STREAM_ALARM, 40);
-      tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 300);
-      handler.postDelayed(releaseTone, 400);
-    }
-    catch (RuntimeException ignored) { stopTone(); }
-  }
-
-  private void stopTone()
-  {
-    handler.removeCallbacks(releaseTone);
-    if (tone != null)
-    {
-      tone.release();
-      tone = null;
-    }
-  }
-
   @Override public void onResume()
   {
     super.onResume();
-    // An expiration while away is displayed but does not play an unexpected late alarm.
-    render(false);
+    if (countdown) TimerAlarms.resumeAlarms(requireContext());
+    render();
     handler.postDelayed(refresh, 100);
   }
 
   @Override public void onPause()
   {
     handler.removeCallbacks(refresh);
-    stopTone();
     super.onPause();
   }
 
   @Override public void onDestroyView()
   {
     cards.clear();
+    alarmStatus = null;
+    exactAccess = null;
     super.onDestroyView();
   }
 }

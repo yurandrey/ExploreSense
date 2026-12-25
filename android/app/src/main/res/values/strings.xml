@@ -1419,7 +1419,7 @@
     <string name="es_stopwatch_title">Stopwatch</string>
     <string name="es_timers_title">Timers</string>
     <string name="es_stopwatch_help">Elapsed time uses the monotonic system clock, including time away from this page. Session survives navigation and rotation, but not process restart.</string>
-    <string name="es_timers_help">Three independent countdowns. A visible timer plays a short local tone on completion. No background alarm or notification; return to this page to see timers that finished while away. State is kept only until app process restart.</string>
+    <string name="es_timers_help">Three independent countdowns. A local alarm notification sounds at completion, including while the screen is off. Android may delay delivery without exact-alarm access, and notification sound is controlled by system settings. No timers restart after reboot. Only configured duration and countdown state are stored locally.</string>
     <string name="es_timer_number">Timer %1$d</string>
     <string name="es_timer_finished">Time is up</string>
     <string name="es_timer_running">Running</string>
@@ -1480,4 +1480,12 @@
     <string name="es_steps_notifications_required">Enable notifications for Step counter in Android settings before starting.</string>
     <string name="es_steps_transition">Starting or stopping the step session…</string>
     <string name="es_steps_start_failed">Could not start the background step session. Check permissions and system restrictions.</string>
+    <string name="es_timer_press_start">Permission granted. Press Start.</string>
+    <string name="es_timer_notifications_required">Allow timer notifications in Android settings to receive alerts.</string>
+    <string name="es_timer_exact_access">Allow precise alarms</string>
+    <string name="es_timer_exact_unavailable">Exact-alarm settings unavailable.</string>
+    <string name="es_timer_exact_enabled">Precise alarm access available.</string>
+    <string name="es_timer_inexact">Precise alarms are not allowed. Background alerts may be delayed.</string>
+    <string name="es_timer_schedule_failed">Could not schedule timer. Check Android settings.</string>
+    <string name="es_timer_save_failed">Could not save timer state.</string>
 </resources>

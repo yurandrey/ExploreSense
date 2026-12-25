@@ -222,6 +222,31 @@ public class InstrumentMathTest
     Astronomy.events(Astronomy.Body.SUN, 0, 0, 1711324800000L, 1711497600000L, -6);
   }
 
+  @Test public void deadlineCountdownPersistsMonotonicState()
+  {
+    DeadlineCountdown state = DeadlineCountdown.reset(5000).start(1000);
+    assertEquals(6000, state.deadlineMs);
+    assertEquals(3500, state.value(2500));
+    DeadlineCountdown restored = new DeadlineCountdown(state.durationMs, state.remainingMs, state.deadlineMs);
+    assertTrue(restored.running(5999));
+    assertEquals(1, restored.value(5999));
+    assertTrue(restored.due(6000));
+    assertFalse(restored.running(6000));
+    assertEquals(0, restored.value(100000));
+    DeadlineCountdown paused = state.pause(2500);
+    assertEquals(3500, paused.value(100000));
+    assertFalse(paused.due(100000));
+    assertEquals(103500, paused.start(100000).deadlineMs);
+    assertEquals(105000, restored.start(100000).deadlineMs);
+    assertEquals(0, restored.pause(6000).deadlineMs);
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void deadlineCountdownRejectsInvalidState()
+  {
+    new DeadlineCountdown(1000, 1001, 0);
+  }
+
   @Test public void standardPressureAltitude()
   {
     assertEquals(0, InstrumentMath.pressureAltitude(101325, 101325), 0.001);
