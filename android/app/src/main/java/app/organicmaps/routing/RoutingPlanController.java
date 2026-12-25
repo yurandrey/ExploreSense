@@ -15,6 +15,7 @@ import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import app.organicmaps.MwmActivity;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
 import app.organicmaps.sdk.Framework;
@@ -40,6 +41,7 @@ public class RoutingPlanController extends ToolbarController
   @NonNull
   private final RoutingPlanInplaceController.RoutingPlanListener mRoutingPlanListener;
   private final RadioGroup mRouterTypes;
+  private final View mPointActions;
   @NonNull
   private final WheelProgressView mProgressVehicle;
   @NonNull
@@ -92,6 +94,13 @@ public class RoutingPlanController extends ToolbarController
     mRoutingPlanListener = routingPlanListener;
 
     mRouterTypes = getToolbar().findViewById(R.id.route_type);
+    mPointActions = mFrame.findViewById(R.id.es_route_point_actions);
+    mPointActions.findViewById(R.id.es_route_center_point).setOnClickListener(v -> {
+      if (activity instanceof MwmActivity map) map.showRouteCenterActions();
+    });
+    mPointActions.findViewById(R.id.es_route_edit_waypoints).setOnClickListener(v -> {
+      if (activity instanceof MwmActivity map) map.showRouteWaypointEditor();
+    });
 
     setupRouterButtons();
 
@@ -284,6 +293,7 @@ public class RoutingPlanController extends ToolbarController
   {
     boolean wasPreviewing = mIsPreviewingTurn;
     mIsPreviewingTurn = isPreviewing;
+    UiUtils.showIf(!isPreviewing, mPointActions);
 
     if (isPreviewing)
       mRoutingBottomMenuController.hideAltitudeChartAndRoutingDetails();

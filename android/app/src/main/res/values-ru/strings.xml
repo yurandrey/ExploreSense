@@ -1403,4 +1403,17 @@
     <string name="es_timer_save_failed">Не удалось сохранить состояние таймера.</string>
     <string name="es_astro_calendar_title">Астрономический календарь</string>
     <string name="es_astro_calendar_date">Календарь на выбранную дату</string>
+    <string name="es_route_center_point">Точка в прицеле</string>
+    <string name="es_route_waypoints">Точки маршрута</string>
+    <string name="es_route_edit_unavailable">Дождитесь расчёта маршрута или выйдите из просмотра манёвра.</string>
+    <string name="es_route_center_coordinates">%1$.6f°, %2$.6f°</string>
+    <string name="es_route_center_start">Назначить началом</string>
+    <string name="es_route_center_finish">Назначить концом</string>
+    <string name="es_route_center_stop">Добавить промежуточную точку</string>
+    <string name="es_route_duplicate_point">Эта точка уже есть в маршруте.</string>
+    <string name="es_route_waypoint_number">%1$d. %2$s</string>
+    <string name="es_route_no_waypoints">Нет промежуточных точек для редактирования.</string>
+    <string name="es_route_waypoint_earlier">Переместить на одну точку раньше</string>
+    <string name="es_route_waypoint_later">Переместить на одну точку позже</string>
+    <string name="es_route_waypoint_remove">Удалить точку</string>
 </resources>

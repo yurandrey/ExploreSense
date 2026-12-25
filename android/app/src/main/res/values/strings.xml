@@ -1490,4 +1490,17 @@
     <string name="es_timer_save_failed">Could not save timer state.</string>
     <string name="es_astro_calendar_title">Astronomical calendar</string>
     <string name="es_astro_calendar_date">Calendar for selected date</string>
+    <string name="es_route_center_point">Crosshair point</string>
+    <string name="es_route_waypoints">Waypoints</string>
+    <string name="es_route_edit_unavailable">Finish route calculation or exit preview before editing.</string>
+    <string name="es_route_center_coordinates">%1$.6f°, %2$.6f°</string>
+    <string name="es_route_center_start">Set as start</string>
+    <string name="es_route_center_finish">Set as finish</string>
+    <string name="es_route_center_stop">Add intermediate point</string>
+    <string name="es_route_duplicate_point">This point is already in the route.</string>
+    <string name="es_route_waypoint_number">%1$d. %2$s</string>
+    <string name="es_route_no_waypoints">No intermediate points to edit.</string>
+    <string name="es_route_waypoint_earlier">Move one point earlier</string>
+    <string name="es_route_waypoint_later">Move one point later</string>
+    <string name="es_route_waypoint_remove">Remove waypoint</string>
 </resources>

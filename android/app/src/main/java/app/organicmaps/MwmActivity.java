@@ -98,6 +98,7 @@ import app.organicmaps.sdk.MapRenderingListener;
 import app.organicmaps.sdk.PlacePageActivationListener;
 import app.organicmaps.sdk.Router;
 import app.organicmaps.sdk.bookmarks.data.BookmarkManager;
+import app.organicmaps.sdk.bookmarks.data.FeatureId;
 import app.organicmaps.sdk.bookmarks.data.MapObject;
 import app.organicmaps.sdk.display.DisplayChangedListener;
 import app.organicmaps.sdk.display.DisplayManager;
@@ -110,6 +111,7 @@ import app.organicmaps.sdk.location.LocationState;
 import app.organicmaps.sdk.location.SensorListener;
 import app.organicmaps.sdk.location.TrackRecorder;
 import app.organicmaps.sdk.maplayer.isolines.IsolinesState;
+import app.organicmaps.sdk.routing.RouteMarkData;
 import app.organicmaps.sdk.routing.RouteMarkType;
 import app.organicmaps.sdk.routing.RoutingController;
 import app.organicmaps.sdk.routing.RoutingInfo;
@@ -626,9 +628,124 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (crosshair == null)
       return;
     boolean selecting = ChoosePositionMode.get() != ChoosePositionMode.None || mQrCenterSelection;
-    boolean ruler = RoutingController.get().isPlanning() &&
-                    RoutingController.get().getLastRouterType() == Router.Ruler;
-    crosshair.setVisibility(Config.isMapCrosshairEnabled() || selecting || ruler ? View.VISIBLE : View.GONE);
+    boolean planning = RoutingController.get().isPlanning() && !RoutingController.get().isPreviewingTurn();
+    crosshair.setVisibility(Config.isMapCrosshairEnabled() || selecting || planning ? View.VISIBLE : View.GONE);
+  }
+
+  private boolean canEditRoutePoints()
+  {
+    RoutingController controller = RoutingController.get();
+    return !mMapTouchesLocked && !isFinishing() && controller.isPlanning() &&
+        !controller.isBuilding() && !controller.isPreviewingTurn() &&
+        ChoosePositionMode.get() == ChoosePositionMode.None && !mQrCenterSelection;
+  }
+
+  /** Select the exact visible crosshair pixel, not the routing-adjusted viewport center. */
+  public void showRouteCenterActions()
+  {
+    if (!canEditRoutePoints())
+    {
+      Toast.makeText(this, R.string.es_route_edit_unavailable, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    View crosshair = findViewById(R.id.es_map_crosshair);
+    if (mMapController == null || !mMapController.isRenderingActive() ||
+        crosshair == null || !crosshair.isShown() || crosshair.getWidth() == 0) return;
+    View map = mMapController.getView();
+    if (map.getWidth() == 0 || map.getHeight() == 0) return;
+    int[] mapLocation = new int[2], markLocation = new int[2];
+    map.getLocationInWindow(mapLocation);
+    crosshair.getLocationInWindow(markLocation);
+    double x = markLocation[0] - mapLocation[0] + crosshair.getWidth() / 2.0;
+    double y = markLocation[1] - mapLocation[1] + crosshair.getHeight() / 2.0;
+    if (!(x >= 0 && x < map.getWidth() && y >= 0 && y < map.getHeight())) return;
+    double[] center = Framework.nativeGetLatLonAtScreenPixel(x, y);
+    if (center == null || center.length < 2 || !(center[0] >= -90 && center[0] <= 90) ||
+        !(center[1] >= -180 && center[1] <= 180)) return;
+    RoutingController controller = RoutingController.get();
+    MapObject point = MapObject.createMapObject(FeatureId.EMPTY, MapObject.POI, "", "", center[0], center[1]);
+    ArrayList<CharSequence> choices = new ArrayList<>();
+    choices.add(getText(R.string.es_route_center_start));
+    choices.add(getText(R.string.es_route_center_finish));
+    if (controller.getStartPoint() != null && controller.getEndPoint() != null && controller.isStopPointAllowed())
+      choices.add(getText(R.string.es_route_center_stop));
+    new PaletteAlertDialogBuilder(this)
+        .setTitle(getString(R.string.es_route_center_coordinates, center[0], center[1]))
+        .setItems(choices.toArray(new CharSequence[0]), (dialog, which) -> {
+          if (!canEditRoutePoints()) return;
+          for (RouteMarkData existing : Framework.nativeGetRoutePoints())
+          {
+            if (Math.abs(existing.mLat - point.getLat()) <= 1e-8 &&
+                Math.abs(existing.mLon - point.getLon()) <= 1e-8)
+            {
+              Toast.makeText(this, R.string.es_route_duplicate_point, Toast.LENGTH_SHORT).show();
+              return;
+            }
+          }
+          if (which == 0) controller.setStartPoint(point);
+          else if (which == 1) controller.setEndPoint(point);
+          else if (which == 2 && controller.getStartPoint() != null &&
+              controller.getEndPoint() != null && controller.isStopPointAllowed()) controller.addStop(point);
+          closePlacePage();
+        })
+        .setNegativeButton(android.R.string.cancel, null).show();
+  }
+
+  public void showRouteWaypointEditor()
+  {
+    if (!canEditRoutePoints())
+    {
+      Toast.makeText(this, R.string.es_route_edit_unavailable, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    RouteMarkData[] points = Framework.nativeGetRoutePoints();
+    ArrayList<CharSequence> labels = new ArrayList<>();
+    ArrayList<Integer> indices = new ArrayList<>();
+    for (int i = 1; i + 1 < points.length; i++)
+    {
+      RouteMarkData p = points[i];
+      if (p.mPointType != RouteMarkType.Intermediate || p.mIsPassed) continue;
+      String title = p.mTitle == null || p.mTitle.isEmpty() ?
+          getString(R.string.es_route_center_coordinates, p.mLat, p.mLon) : p.mTitle;
+      labels.add(getString(R.string.es_route_waypoint_number, i, title));
+      indices.add(i);
+    }
+    if (labels.isEmpty())
+    {
+      Toast.makeText(this, R.string.es_route_no_waypoints, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    new PaletteAlertDialogBuilder(this).setTitle(R.string.es_route_waypoints)
+        .setItems(labels.toArray(new CharSequence[0]), (dialog, which) ->
+            showRouteWaypointActions(points, indices.get(which), labels.get(which)))
+        .setNegativeButton(android.R.string.cancel, null).show();
+  }
+
+  private void showRouteWaypointActions(RouteMarkData[] points, int index, CharSequence label)
+  {
+    if (!canEditRoutePoints()) return;
+    ArrayList<CharSequence> labels = new ArrayList<>();
+    ArrayList<Integer> actions = new ArrayList<>();
+    if (index > 1 && points[index - 1].mPointType == RouteMarkType.Intermediate && !points[index - 1].mIsPassed)
+    {
+      labels.add(getText(R.string.es_route_waypoint_earlier));
+      actions.add(-1);
+    }
+    if (index + 2 < points.length && points[index + 1].mPointType == RouteMarkType.Intermediate &&
+        !points[index + 1].mIsPassed)
+    {
+      labels.add(getText(R.string.es_route_waypoint_later));
+      actions.add(1);
+    }
+    labels.add(getText(R.string.es_route_waypoint_remove));
+    actions.add(0);
+    new PaletteAlertDialogBuilder(this).setTitle(label)
+        .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> {
+          if (!canEditRoutePoints() ||
+              !RoutingController.get().editIntermediatePoint(points, index, actions.get(which)))
+            Toast.makeText(this, R.string.es_route_edit_unavailable, Toast.LENGTH_SHORT).show();
+        })
+        .setNegativeButton(android.R.string.cancel, null).show();
   }
 
   private void refreshLightStatusBar()
@@ -1663,6 +1780,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void showRoutePlan(boolean show, @Nullable Runnable completionListener)
   {
+    refreshCrosshair();
     if (show)
     {
       if (mIsTabletLayout)
@@ -1732,6 +1850,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onTurnPreviewChanged(boolean isPreviewing, int segmentIndex)
   {
+    refreshCrosshair();
     mRoutePreviewController.onTurnPreviewChanged(isPreviewing, segmentIndex);
 
     if (mIsTabletLayout)

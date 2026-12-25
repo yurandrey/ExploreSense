@@ -463,6 +463,50 @@ public class RoutingController
     resetToPlanningStateIfNavigating();
   }
 
+  /**
+   * Reorder or remove an intermediate point using the native ordered point list.
+   * Snapshot validation avoids applying a dialog action to a changed route.
+   * delta -1/+1 moves one intermediate position; 0 removes the point.
+   */
+  public boolean editIntermediatePoint(@NonNull RouteMarkData[] expected, int index, int delta)
+  {
+    if (!isPlanning() || isBuilding() || isPreviewingTurn() || delta < -1 || delta > 1) return false;
+    RouteMarkData[] points = Framework.nativeGetRoutePoints();
+    if (points.length != expected.length || points.length < 3 || index <= 0 ||
+        index >= points.length - 1 || points[0].mPointType != RouteMarkType.Start ||
+        points[points.length - 1].mPointType != RouteMarkType.Finish) return false;
+    for (int i = 0; i < points.length; i++)
+    {
+      RouteMarkData a = points[i], b = expected[i];
+      if (a.mPointType != b.mPointType || a.mIntermediateIndex != b.mIntermediateIndex ||
+          a.mIsMyPosition != b.mIsMyPosition || a.mIsPassed != b.mIsPassed ||
+          Double.doubleToLongBits(a.mLat) != Double.doubleToLongBits(b.mLat) ||
+          Double.doubleToLongBits(a.mLon) != Double.doubleToLongBits(b.mLon)) return false;
+    }
+    RouteMarkData selected = points[index];
+    if (selected.mPointType != RouteMarkType.Intermediate || selected.mIsPassed) return false;
+    if (delta != 0)
+    {
+      int target = index + delta;
+      if (target <= 0 || target >= points.length - 1 ||
+          points[target].mPointType != RouteMarkType.Intermediate || points[target].mIsPassed) return false;
+      applyRemovingIntermediatePointsTransaction();
+      Framework.nativeMoveRoutePoint(index, target);
+    }
+    else
+    {
+      applyRemovingIntermediatePointsTransaction();
+      Framework.nativeRemoveRoutePoint(RouteMarkType.Intermediate, selected.mIntermediateIndex);
+    }
+    checkAndBuildRoute();
+    if (mContainer != null)
+    {
+      if (delta == 0) mContainer.onRemovedStop();
+      mContainer.updateMenu();
+    }
+    return true;
+  }
+
   public void launchPlanning()
   {
     build();

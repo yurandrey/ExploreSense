@@ -146,6 +146,30 @@
 
     </com.google.android.material.appbar.MaterialToolbar>
   </FrameLayout>
+  <LinearLayout
+    android:id="@+id/es_route_point_actions"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:background="?appBackground"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp">
+    <com.google.android.material.button.MaterialButton
+      android:id="@+id/es_route_center_point"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:textAllCaps="false"
+      android:text="@string/es_route_center_point" />
+    <com.google.android.material.button.MaterialButton
+      android:id="@+id/es_route_edit_waypoints"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:layout_marginStart="8dp"
+      android:textAllCaps="false"
+      android:text="@string/es_route_waypoints" />
+  </LinearLayout>
   <FrameLayout
     android:id="@+id/routing_options_banner"
     android:layout_width="match_parent"
