@@ -1,4 +1,4 @@
-Explicit V0.2 ARM64 checkpoint requested by user after device testing.
-Source parent: 8832f0bc67c3764c588c614fb3cf83515ff1fa8c
+Explicit V0.3 consolidated ARM64 checkpoint requested by user.
+Source parent: 0d0fa4ef891f244bd6d93916cce2aff5f52ed423
 Target: WebBeta arm64
-Fix portrait bottom row width and chart preference binding crashes. Run UI resource regression checks, Android lint and all configured unit tests. Coverage rendering unchanged.
+Run UI source regression, Android lint, configured existing and new routing unit tests, and separate Linux native routing regression. No desktop app or release signing.

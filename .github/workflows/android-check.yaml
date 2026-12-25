@@ -193,6 +193,7 @@ jobs:
               --tests 'app.organicmaps.maplayer.QrPointPayloadTest' \
               --tests 'app.organicmaps.backup.UserDataArchiveTest' \
               --tests 'app.organicmaps.maplayer.TouchUnlockGestureTest' \
+              --tests 'app.organicmaps.routing.MixedRouteLibraryTest' \
               :sdk:testBetaUnitTest --tests 'app.organicmaps.sdk.widget.placepage.ExploreCoordinatesTest' \
               --tests 'app.organicmaps.sdk.util.ExploreNetworkPolicyTest' \
               --tests 'app.organicmaps.sdk.util.NetworkActivityMonitorTest' \
@@ -202,7 +203,8 @@ jobs:
               --tests 'app.organicmaps.sdk.external.Nmea0183Test' \
               --tests 'app.organicmaps.sdk.external.NmeaEpochAssemblerTest' \
               --tests 'app.organicmaps.sdk.external.ExternalGnssSessionTest' \
-              --tests 'app.organicmaps.sdk.measurements.InstrumentMathTest'
+              --tests 'app.organicmaps.sdk.measurements.InstrumentMathTest' \
+              --tests 'app.organicmaps.sdk.routing.*'
           else
             bash ../tools/unix/gradle_retry_429.sh -P${{ matrix.arch }} assemble${{ matrix.flavor }}
           fi
@@ -219,11 +221,11 @@ jobs:
         shell: bash
         run: rm -f "$RUNNER_TEMP/exploresense-release.p12"
 
-      - name: Upload V0.2 unit test results
+      - name: Upload ExploreSense unit test results
         if: always() && matrix.flavor == 'WebBeta'
         uses: actions/upload-artifact@v6
         with:
-          name: v0.2-unit-tests
+          name: exploresense-unit-tests
           path: |
             android/app/build/test-results/testWebBetaUnitTest/
             android/sdk/build/test-results/testBetaUnitTest/
@@ -235,3 +237,56 @@ jobs:
           name: android-${{ matrix.flavor }}
           path: android/app/build/outputs/apk/**/ExploreSense-*.apk
           if-no-files-found: error
+
+  routing-native-check:
+    name: Native routing regression (Linux)
+    if: inputs.build_scope != 'arm64-release'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - name: Parallel submodules checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            if git submodule update --depth 1 --init --recursive --jobs=8; then exit 0; fi
+            if [[ "$attempt" -eq 4 ]]; then exit 1; fi
+            sleep "$((15 * (2 ** (attempt - 1))))"
+          done
+      - name: Install native test dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-declarative-dev qt6-positioning-dev libqt6svg6-dev optipng libfreetype-dev libharfbuzz-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev python3-venv zlib1g-dev
+      - name: Configure ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: exploresense-routing-native
+      - name: Build native routing tests
+        env:
+          CMAKE_CONFIG: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+        run: |
+          tools/unix/build_omim.sh -d -n 2 -p "$RUNNER_TEMP/es-native" routing_tests
+      - name: Run mixed routing and session regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="$(find "$RUNNER_TEMP/es-native" -type f -name routing_tests -perm -u+x -print -quit)"
+          test -n "$binary"
+          filter='(mixed_route_test|mixed_route_worker_test|mixed_journey_test|routing_session_test|async_router_test)\.cpp::'
+          "$binary" --list_tests | tee native-routing-tests-list.txt
+          for source in mixed_route_test mixed_route_worker_test mixed_journey_test routing_session_test async_router_test; do
+            grep -q "${source}\.cpp::" native-routing-tests-list.txt
+          done
+          "$binary" --filter="$filter" --data_path="$GITHUB_WORKSPACE/data" --user_resource_path="$GITHUB_WORKSPACE/data" 2>&1 | tee native-routing-tests.log
+      - name: Upload native test logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: exploresense-native-routing-tests
+          path: |
+            native-routing-tests-list.txt
+            native-routing-tests.log
+          if-no-files-found: warn

@@ -251,3 +251,7 @@ Added token-checked abort action 6 for pending retry calculation: cancel only re
 | Privacy | No new routing service, no live location history in checkpoint, no unrelated app HTTP, local crash report; actual network audit deferred if environment unavailable. |
 
 Source and isolated model checks do not constitute acceptance. Record actual workflow/artifact and tested commit once the user requests the build.
+
+## V0.3 checkpoint build request
+
+User continuation authorizes the next planned consolidated build. Source parent `0d0fa4ef891f244bd6d93916cce2aff5f52ed423`. Android Check now includes app MixedRouteLibraryTest and all SDK routing tests (previous V0.2 filters omitted them), retains existing tests and Lint. Separate Linux headless routing_tests target with mixed route, worker, journey, routing session and AsyncRouter test filters, checks test registration before execution. Native job does not build the desktop application. This is a new CI configuration; its successful setup and tests are not assumed. Check workflow status, actual logs and artifact before reporting build/test success. V0.3 remains unaccepted.
