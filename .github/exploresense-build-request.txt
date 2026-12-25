@@ -1,5 +1,4 @@
-V0.2 checkpoint retry after run 51796919725.
-Source parent: b17410c994adf1b92b5a6efabf2c2bdf92be7df8
-ARM64 compilation and all configured unit tests passed; APK artifact 17853624869.
-Correct only the false positive MissingPermission on ProviderDiagnosticSession.stop with a narrowly scoped annotation; existing runtime permission guard is unchanged.
-Run lint and standard WebBeta arm64 checkpoint with all tests enabled.
+Explicit V0.2 ARM64 checkpoint requested by user after device testing.
+Source parent: 8832f0bc67c3764c588c614fb3cf83515ff1fa8c
+Target: WebBeta arm64
+Fix portrait bottom row width and chart preference binding crashes. Run UI resource regression checks, Android lint and all configured unit tests. Coverage rendering unchanged.
