@@ -43,6 +43,9 @@ public class SensorHelper implements SensorEventListener
     // TYPE_GEOMAGNETIC_ROTATION_VECTOR
     // TYPE_ROTATION_VECTOR
 
+    if (mRotationVectorSensor == null || event.sensor != mRotationVectorSensor || event.values.length < 3)
+      return;
+
     if (mLastAccuracy != event.accuracy)
     {
       mLastAccuracy = event.accuracy;
@@ -66,8 +69,6 @@ public class SensorHelper implements SensorEventListener
       mNorthTimestampNs = -1;
       return;
     }
-    if (mRotationVectorSensor == null || event.sensor != mRotationVectorSensor || event.values.length < 3)
-      return;
 
     SensorManager.getRotationMatrixFromVector(mRotationMatrix, event.values);
     SensorManager.getOrientation(mRotationMatrix, mRotationValues);

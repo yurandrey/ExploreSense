@@ -147,9 +147,9 @@ public class DirectionFragment extends DialogFragment
     long now = SystemClock.elapsedRealtimeNanos();
     Location fix = location.isActive() ? location.getSavedLocation() : null;
     long age = fix == null ? Long.MAX_VALUE : now - fix.getElapsedRealtimeNanos();
-    mAvDirection.setVisibility(View.INVISIBLE);
-    mTvDistance.setText("—");
-    mTvAzimuth.setText(R.string.es_target_wait_position);
+    boolean showArrow = false;
+    String distanceText = "—";
+    String details = getString(R.string.es_target_wait_position);
     if (fix != null && fix.getElapsedRealtimeNanos() > 0 && age >= 0 && age <= 30_000_000_000L)
     {
       try
@@ -158,13 +158,13 @@ public class DirectionFragment extends DialogFragment
             mMapObject.getLat(), mMapObject.getLon());
         DistanceAndAzimut distance = Framework.nativeGetDistanceAndAzimuthFromLatLon(
             mMapObject.getLat(), mMapObject.getLon(), fix.getLatitude(), fix.getLongitude(), 0.0);
-        mTvDistance.setText(distance.getDistance().toString(requireContext()));
+        distanceText = distance.getDistance().toString(requireContext());
         if (!target.isDirectionUsable(fix.hasAccuracy() ? fix.getAccuracy() : Double.NaN))
-          mTvAzimuth.setText(R.string.es_target_direction_uncertain);
+          details = getString(R.string.es_target_direction_uncertain);
         else
         {
           String bearing = String.format(Locale.getDefault(), "%03d°", Math.round(target.bearingDeg) % 360);
-          String details = getString(R.string.es_target_true_bearing, bearing);
+          details = getString(R.string.es_target_true_bearing, bearing);
           Measurement heading = measurements.latest(Quantity.TRUE_HEADING_DEG);
           if (heading == null || !heading.isFresh(now))
             details += "\n" + getString(R.string.es_target_wait_compass);
@@ -172,18 +172,24 @@ public class DirectionFragment extends DialogFragment
           {
             double relative = target.relativeHeading(heading.value);
             mAvDirection.setAzimuth(Math.toRadians(relative));
-            mAvDirection.setVisibility(View.VISIBLE);
+            showArrow = true;
             details += "\n" + getString(R.string.es_target_phone_heading,
                 String.format(Locale.getDefault(), "%03d°", Math.round(heading.value) % 360));
           }
-          mTvAzimuth.setText(details);
         }
       }
       catch (IllegalArgumentException ignored)
       {
-        mTvAzimuth.setText(R.string.es_target_wait_position);
+        showArrow = false;
+        distanceText = "—";
+        details = getString(R.string.es_target_wait_position);
       }
     }
+    mAvDirection.setVisibility(showArrow ? View.VISIBLE : View.INVISIBLE);
+    if (!android.text.TextUtils.equals(mTvDistance.getText(), distanceText))
+      mTvDistance.setText(distanceText);
+    if (!android.text.TextUtils.equals(mTvAzimuth.getText(), details))
+      mTvAzimuth.setText(details);
     handler.postDelayed(refreshDirection, 200);
   }
 }
