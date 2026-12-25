@@ -27,3 +27,5 @@ Added a persistent, localized explanation at the top of each diagnostic detail p
 ## Compatibility and static review
 
 Minimum Android API remains 21. Avoided direct Double.isFinite API calls in new compass classes. Checked both target-compass layouts, no remaining legacy ArrowView/setAzimuth reference in DirectionFragment, all 45 new diagnostic resource references present in both EN/RU without duplicate keys. No Android compile/Lint or phone verification yet. The dedicated EXPLORESENSE_DEVELOPMENT_STATE.md is the resume point; update it and the stage plan with each new decision and checkpoint.
+
+Standalone local JVM harness compiled the new HeadingAnimation with the repository normalization function and passed 12 assertions (north crossings, retarget, repeated target, clear, nonfinite input, 180-degree tie). This is a focused algorithm check, not execution of the configured Gradle/JUnit suite or Android validation.
