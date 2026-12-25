@@ -20,7 +20,6 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import app.organicmaps.R;
 import app.organicmaps.util.PaletteAlertDialogBuilder;
-import java.io.File;
 import java.io.IOException;
 
 /** Explicitly opened local notes. Saves on Done or when leaving the editor. */
@@ -32,13 +31,15 @@ public final class NotesFragment extends Fragment
   private EditText editor;
   private String editingId, savedText;
   private boolean existing;
+  private String folder = "";
 
   @Nullable @Override public View onCreateView(@NonNull LayoutInflater inflater,
       @Nullable ViewGroup parent, @Nullable Bundle state)
   {
     Context context = requireContext();
     page = new InstrumentPage(context);
-    store = new NotesStore(new File(context.getNoBackupFilesDir(),"exploresense-notes"));
+    store = NotesStore.open(context);
+    folder = state == null ? "" : state.getString("notes_folder","");
     renderList();
     if (state != null && state.getString("note_id") != null)
     {
@@ -65,29 +66,39 @@ public final class NotesFragment extends Fragment
     existing = false;
     page.body.removeAllViews();
     page.text(page.body,14,false).setText(R.string.es_notes_help);
-    page.button(page.body,R.string.es_notes_new).setOnClickListener(v -> showEditor(NotesStore.newId(),null,""));
     try
     {
-      var ids = store.list();
-      if (ids.isEmpty()) page.text(page.body,16,true).setText(R.string.es_notes_empty);
-      for (String id : ids)
+      var folders = store.folders();
+      if (!folder.isEmpty() && !folders.contains(folder)) folder = "";
+      page.text(page.body,18,false).setText(folder.isEmpty() ? getString(R.string.es_notes_root) :
+          getString(R.string.es_notes_folder_path,folder));
+      if (!folder.isEmpty())
       {
-        Button button = new Button(requireContext());
-        button.setAllCaps(false);
-        button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        button.setMaxLines(2);
-        button.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        try
-        {
-          String value = store.read(id);
-          if (value == null) continue;
-          String preview = value.trim();
-          if (preview.length() > 160) preview = preview.substring(0,160);
-          button.setText(preview.isEmpty() ? getString(R.string.es_notes_untitled) : preview);
-        }
-        catch (IOException ex) { button.setText(R.string.es_notes_error); }
-        page.body.addView(button,new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        page.button(page.body,R.string.es_notes_parent).setOnClickListener(v -> {
+          folder = NotesStore.parent(folder);
+          renderList();
+        });
+        LinearLayout folderActions = page.row(page.body);
+        page.button(folderActions,R.string.es_notes_rename_folder).setOnClickListener(v -> editFolder(true));
+        page.button(folderActions,R.string.es_notes_delete_folder).setOnClickListener(v -> confirmDeleteFolder());
+      }
+      LinearLayout actions = page.row(page.body);
+      page.button(actions,R.string.es_notes_new).setOnClickListener(v -> showEditor(NotesStore.newId(),null,""));
+      page.button(actions,R.string.es_notes_new_folder).setOnClickListener(v -> editFolder(false));
+      boolean any = false;
+      for (String path : folders)
+      {
+        if (!NotesStore.parent(path).equals(folder)) continue;
+        any = true;
+        Button button = listButton(getString(R.string.es_notes_folder_item,NotesStore.name(path)));
+        button.setOnClickListener(v -> { folder = path; renderList(); });
+      }
+      var notes = store.previews(folder);
+      if (!any && notes.isEmpty()) page.text(page.body,16,true).setText(R.string.es_notes_empty);
+      for (var entry : notes.entrySet())
+      {
+        String id = entry.getKey(), preview = entry.getValue();
+        Button button = listButton(preview.isEmpty() ? getString(R.string.es_notes_untitled) : preview);
         button.setOnClickListener(v -> {
           try
           {
@@ -99,6 +110,89 @@ public final class NotesFragment extends Fragment
         });
         button.setOnLongClickListener(v -> { confirmDelete(id); return true; });
       }
+    }
+    catch (IOException ex) { error(); }
+  }
+
+  private Button listButton(String label)
+  {
+    Button button = new Button(requireContext());
+    button.setAllCaps(false);
+    button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+    button.setMaxLines(2);
+    button.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    button.setText(label);
+    page.body.addView(button,new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+    return button;
+  }
+
+  private void editFolder(boolean rename)
+  {
+    EditText input = new EditText(requireContext());
+    input.setSingleLine(true);
+    input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(120)});
+    input.setHint(R.string.es_notes_folder_name);
+    if (rename) input.setText(NotesStore.name(folder));
+    var dialog = new PaletteAlertDialogBuilder(requireContext())
+        .setTitle(rename ? R.string.es_notes_rename_folder : R.string.es_notes_new_folder)
+        .setView(input).setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(android.R.string.ok,null).create();
+    dialog.show();
+    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+      try
+      {
+        folder = rename ? store.renameFolder(folder,input.getText().toString()) :
+            store.createFolder(folder,input.getText().toString());
+        dialog.dismiss();
+        renderList();
+      }
+      catch (IllegalArgumentException | IOException ex) { input.setError(getString(R.string.es_notes_folder_error)); }
+    });
+  }
+
+  private void confirmDeleteFolder()
+  {
+    String expected = folder;
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_delete_folder)
+        .setMessage(R.string.es_notes_delete_folder_confirm)
+        .setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(R.string.es_notes_delete,(d,w) -> {
+          try
+          {
+            if (!store.deleteEmptyFolder(expected))
+            {
+              Toast.makeText(requireContext(),R.string.es_notes_folder_not_empty,Toast.LENGTH_LONG).show();
+              return;
+            }
+            folder = NotesStore.parent(expected);
+            renderList();
+          }
+          catch (IOException ex) { error(); }
+        }).show();
+  }
+
+  private void chooseMove()
+  {
+    if (!save() || !existing) return;
+    try
+    {
+      var choices = store.folders();
+      choices.add(0,"");
+      CharSequence[] labels = new CharSequence[choices.size()];
+      for (int i = 0; i < labels.length; i++)
+        labels[i] = choices.get(i).isEmpty() ? getString(R.string.es_notes_root) : choices.get(i);
+      String id = editingId;
+      new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_move)
+          .setItems(labels,(d,which) -> {
+            try
+            {
+              store.move(id,choices.get(which));
+              folder = choices.get(which);
+              renderList();
+            }
+            catch (IOException ex) { error(); }
+          }).setNegativeButton(android.R.string.cancel,null).show();
     }
     catch (IOException ex) { error(); }
   }
@@ -131,6 +225,7 @@ public final class NotesFragment extends Fragment
         Toast.makeText(requireContext(),R.string.es_notes_copied,Toast.LENGTH_SHORT).show();
       }
     });
+    page.button(page.body,R.string.es_notes_move).setOnClickListener(v -> chooseMove());
     page.button(page.body,R.string.es_notes_delete).setOnClickListener(v -> confirmDelete(id));
   }
 
@@ -141,7 +236,7 @@ public final class NotesFragment extends Fragment
     if (value.equals(savedText) || (!existing && value.trim().isEmpty())) return true;
     try
     {
-      store.write(editingId,value);
+      store.write(editingId,folder,value);
       savedText = value;
       existing = true;
       return true;
@@ -173,6 +268,7 @@ public final class NotesFragment extends Fragment
   @Override public void onSaveInstanceState(@NonNull Bundle out)
   {
     super.onSaveInstanceState(out);
+    out.putString("notes_folder",folder);
     if (editor != null && editingId != null)
     {
       out.putString("note_id",editingId);

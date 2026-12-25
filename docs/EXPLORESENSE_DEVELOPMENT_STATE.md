@@ -314,3 +314,7 @@ Added dedicated Notes button beside Instruments in both regular bottom-menu layo
 ## Quick access reorganization — user decision
 
 Quick access explicitly means the three-line bottom menu. Notes and Settings are in it; removed separate Notes button and configurable Settings left shortcut (old saved choice resolves to disabled). Speedometer moved to instrument list, retains existing display; if location is inactive in InstrumentsActivity, return to map to enable it. Astronomy moved to Weather button via Weather/Astronomy chooser, existing astronomy screen and all functions preserved; weather placeholder remains offline. Position FAB uses same square rounded style as other bottom buttons. Eight regular menu buttons with optional track shortcut. Source changes only; no build trigger.
+
+## Nested notes UI and catalog
+
+Notes now use one atomic UTF-8 catalog, nested logical folders (up to 32 levels), create/open/parent/rename, move note, empty-folder-only deletion, root and original note text preserved. Legacy UUID text files migrate after verified catalog write. Catalog backup merge validates complete tree before writing, unions folders by path and preserves conflicting local note IDs by deterministic imported copies; repeated import idempotent. Limits: 32768 UTF-16 code units per note, 16 MiB serialized catalog, 10000 entries each for notes and folders. Added three Robolectric tests for hierarchy, migration, merge and malformed archive preservation. UI and tests not executed. Backup integration next; no APK trigger.

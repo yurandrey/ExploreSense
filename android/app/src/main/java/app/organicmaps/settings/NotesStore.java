@@ -270,6 +270,23 @@ public final class NotesStore
     }
   }
 
+  LinkedHashMap<String,String> previews(String folder) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      ArrayList<Note> notes = new ArrayList<>();
+      for (Note note : load().notes.values()) if (folder.equals(note.folder)) notes.add(note);
+      notes.sort(Comparator.comparingLong((Note n)->n.modified).reversed().thenComparing(n->n.id));
+      LinkedHashMap<String,String> result = new LinkedHashMap<>();
+      for (Note note : notes)
+      {
+        String preview = note.text.trim();
+        result.put(note.id,preview.length() > 160 ? preview.substring(0,160) : preview);
+      }
+      return result;
+    }
+  }
+
   List<String> folders() throws IOException
   {
     synchronized (LOCK) { ArrayList<String> out = new ArrayList<>(load().folders); out.sort(String.CASE_INSENSITIVE_ORDER); return out; }

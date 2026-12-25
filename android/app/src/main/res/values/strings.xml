@@ -1645,4 +1645,16 @@
     <string name="es_notes_copied">Text copied</string>
     <string name="es_notes_help">Notes are kept locally on this device. Changes are saved when you leave the editor. Notes are not included in the current backup archive.</string>
     <string name="es_speedometer_return_map">Return to map to enable location</string>
+    <string name="es_notes_root">All notes / root</string>
+    <string name="es_notes_folder_path">Folder: %1$s</string>
+    <string name="es_notes_parent">Parent folder</string>
+    <string name="es_notes_new_folder">New folder</string>
+    <string name="es_notes_rename_folder">Rename folder</string>
+    <string name="es_notes_delete_folder">Delete folder</string>
+    <string name="es_notes_folder_name">Folder name</string>
+    <string name="es_notes_folder_item">Folder: %1$s</string>
+    <string name="es_notes_folder_error">Invalid name, existing folder or storage error.</string>
+    <string name="es_notes_delete_folder_confirm">Delete this empty folder?</string>
+    <string name="es_notes_folder_not_empty">Move or delete its contents before deleting the folder.</string>
+    <string name="es_notes_move">Move note to folder</string>
 </resources>

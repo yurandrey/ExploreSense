@@ -33,6 +33,59 @@ public class NotesStoreTest
     assertEquals(1,restored.list().size());
   }
 
+  @Test public void nestedFoldersRenameMoveAndSafeDelete() throws Exception
+  {
+    NotesStore store = new NotesStore(folder.newFolder());
+    String a = store.createFolder("","Поход"), b = store.createFolder(a,"Маршрут");
+    String id = NotesStore.newId();
+    store.write(id,b,"Текст");
+    assertFalse(store.deleteEmptyFolder(a));
+    a = store.renameFolder(a,"Экспедиция");
+    b = a+"/Маршрут";
+    assertTrue(store.folders().contains(b));
+    assertEquals(id,store.list(b).get(0));
+    store.move(id,"");
+    assertTrue(store.deleteEmptyFolder(b));
+    assertTrue(store.deleteEmptyFolder(a));
+    assertEquals("Текст",store.read(id));
+    assertEquals(id,store.list().get(0));
+  }
+
+  @Test public void backupMergePreservesBothEditsAndEmptyFolders() throws Exception
+  {
+    NotesStore origin = new NotesStore(folder.newFolder());
+    NotesStore target = new NotesStore(folder.newFolder());
+    String path = origin.createFolder("","Поход");
+    origin.createFolder(path,"Пустая");
+    String id = NotesStore.newId();
+    origin.write(id,path,"imported");
+    target.write(id,"local");
+    byte[] archive = origin.snapshot();
+    NotesStore.validateArchive(archive);
+    target.merge(archive);
+    target.merge(archive);
+    assertEquals("local",target.read(id));
+    assertEquals(1,target.list(path).size());
+    assertEquals("imported",target.read(target.list(path).get(0)));
+    assertTrue(target.folders().contains(path+"/Пустая"));
+    byte[] before = target.snapshot();
+    try { target.merge(java.util.Arrays.copyOf(archive,archive.length-2)); fail(); }
+    catch (IOException expected) {}
+    assertArrayEquals(before,target.snapshot());
+  }
+
+  @Test public void migratesExistingTextFileIntoRoot() throws Exception
+  {
+    File directory = folder.newFolder();
+    String id = NotesStore.newId();
+    try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(directory,id+".txt")))
+    { out.write("Старая заметка".getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+    NotesStore store = new NotesStore(directory);
+    assertEquals("Старая заметка",store.read(id));
+    assertTrue(new File(directory,"catalog.json").isFile());
+    assertEquals(id,store.list().get(0));
+  }
+
   @Test public void rejectsInvalidIdAndOverlongEditWithoutOverwrite() throws Exception
   {
     NotesStore store = new NotesStore(folder.newFolder());

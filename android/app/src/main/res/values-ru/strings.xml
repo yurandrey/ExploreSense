@@ -1558,4 +1558,16 @@
     <string name="es_notes_copied">Текст скопирован</string>
     <string name="es_notes_help">Заметки хранятся только на устройстве. Изменения сохраняются при выходе из редактора. Заметки пока не входят в общий архив резервного копирования.</string>
     <string name="es_speedometer_return_map">Вернуться на карту для включения геолокации</string>
+    <string name="es_notes_root">Заметки / корневая папка</string>
+    <string name="es_notes_folder_path">Папка: %1$s</string>
+    <string name="es_notes_parent">На уровень выше</string>
+    <string name="es_notes_new_folder">Новая папка</string>
+    <string name="es_notes_rename_folder">Переименовать папку</string>
+    <string name="es_notes_delete_folder">Удалить папку</string>
+    <string name="es_notes_folder_name">Название папки</string>
+    <string name="es_notes_folder_item">Папка: %1$s</string>
+    <string name="es_notes_folder_error">Недопустимое название, папка уже существует или ошибка записи.</string>
+    <string name="es_notes_delete_folder_confirm">Удалить эту пустую папку?</string>
+    <string name="es_notes_folder_not_empty">Перед удалением папки переместите или удалите её содержимое.</string>
+    <string name="es_notes_move">Переместить заметку в папку</string>
 </resources>
