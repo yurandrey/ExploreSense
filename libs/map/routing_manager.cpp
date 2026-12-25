@@ -446,8 +446,13 @@ RoutingManager::RoutingManager(Callbacks && callbacks, Delegate & delegate)
 
   m_routingSession.SetCheckpointCallback([this](size_t passedCheckpointIdx)
   {
-    GetPlatform().RunTask(Platform::Thread::Gui, [this, passedCheckpointIdx]()
+    // Mixed journey completion is consumed after RoutingSession has finished updating.
+    if (m_mixedJourney) return;
+    uint64_t routeId = 0;
+    m_routingSession.RouteCall([&routeId](Route const & route) { routeId = route.GetRouteId(); });
+    GetPlatform().RunTask(Platform::Thread::Gui, [this, passedCheckpointIdx, routeId]()
     {
+      if (m_mixedJourney || !m_routingSession.IsRouteId(routeId)) return;
       size_t const pointsCount = GetRoutePointsCount();
 
       // TODO(@bykoianko). Since routing system may invoke callbacks from different threads and here
@@ -507,7 +512,7 @@ RoutingManager::~RoutingManager()
 uint64_t RoutingManager::StartMixedPlanning(MixedRouteRequest request)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ("StartMixedPlanning"));
-  if (!request.IsValid() || !m_numMwmIDs || !m_numMwmTree || IsRoutingFollowing() ||
+  if (m_mixedJourney || !request.IsValid() || !m_numMwmIDs || !m_numMwmTree || IsRoutingFollowing() ||
       IsRouteBuilding() || IsRouteRebuildingOnly())
     return 0;
   try
@@ -715,8 +720,209 @@ void RoutingManager::CancelMixedPlanning(uint64_t id)
     m_mixedWorker->Cancel(id);
 }
 
+bool RoutingManager::BeginMixedJourney(uint64_t planningId)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ("BeginMixedJourney"));
+  if (m_mixedJourney || planningId == 0 || !m_bmManager || IsRoutingFollowing() || IsRouteBuilding())
+    return false;
+  auto const snapshot = GetMixedPlanningSnapshot();
+  if (snapshot.m_id != planningId || snapshot.m_state != MixedRouteWorker::State::Ready)
+    return false;
+  auto journey = MixedJourney::Create(planningId, snapshot.m_result);
+  if (!journey)
+    return false;
+  auto owned = std::make_unique<MixedJourney>(std::move(*journey));
+  // Clear ordinary plan only after retaining the complete immutable mixed result.
+  CloseRouting(true);
+  DeleteSavedRoutePoints();
+  m_mixedJourney = std::move(owned);
+  return true;
+}
+
+void RoutingManager::ResetMixedLeg()
+{
+  m_routingSession.Reset();
+  HidePreviewSegments();
+  RemoveRoute(true);
+  RoutePointsLayout(*m_bmManager).RemoveRoutePoints();
+}
+
+void RoutingManager::RenderMixedDirectStep()
+{
+  if (!m_mixedJourney || m_mixedJourney->GetPhase() != MixedJourney::Phase::Manual || !m_drapeEngine)
+    return;
+  auto const step = m_mixedJourney->GetStep();
+  RemoveRoute(false);
+  auto add = [this, &step](m2::PointD const & a, m2::PointD const & b)
+  {
+    if (a == b) return;
+    auto line = std::make_shared<df::Subroute>();
+    bool const ruler = step.m_leg.m_mode == RouterType::Ruler;
+    line->m_routeType = ruler ? df::RouteType::Ruler : df::RouteType::Pedestrian;
+    line->m_polyline = m2::PolylineD(std::vector<m2::PointD>{a,b});
+    line->m_headFakeDistance = -1.0;
+    line->m_tailFakeDistance = line->m_polyline.GetLength() + 1.0;
+    line->AddStyle(df::SubrouteStyle(ruler ? df::kRouteRuler : df::kRoutePedestrian,
+                                    df::RoutePattern(ruler ? 16.0 : 4.0, 2.0)));
+    df::SubrouteConstPtr immutable = line;
+    auto const id = m_drapeEngine.SafeCallWithResult(&df::DrapeEngine::AddSubroute, immutable);
+    if (id != 0)
+    {
+      lock_guard<mutex> lock(m_drapeSubroutesMutex);
+      m_drapeSubroutes.push_back(id);
+    }
+  };
+  auto const a = step.m_start, b = step.m_finish;
+  double const dx = b.x-a.x;
+  if (std::abs(dx) > 180.0)
+  {
+    double const edge = dx > 0 ? -180.0 : 180.0;
+    double const unwrapped = b.x + (dx > 0 ? -360.0 : 360.0);
+    if (unwrapped == a.x) add(a, {a.x,b.y});
+    else
+    {
+      double const y = a.y + (b.y-a.y)*(edge-a.x)/(unwrapped-a.x);
+      add(a,{edge,y});
+      add({-edge,y},b);
+    }
+  }
+  else add(a,b);
+}
+
+bool RoutingManager::PrepareMixedJourneyStep(MixedJourney::Token expected)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ("PrepareMixedJourneyStep"));
+  if (!m_mixedJourney || !(m_mixedJourney->GetStep().m_token == expected))
+    return false;
+  auto step = m_mixedJourney->Begin();
+  if (!step)
+    return false;
+  ResetMixedLeg();
+  if (!step->m_leg.m_manual)
+  {
+    uint64_t id = 0;
+    try
+    {
+      auto const mode = step->m_leg.m_mode;
+      bool const altitudes = mode != RouterType::Vehicle;
+      auto components = CreateRouterComponents(mode, altitudes);
+      id = m_routingSession.InstallCalculatedLeg(mode, *step->m_route,
+                                                std::move(components.m_router), std::move(components.m_finder));
+      if (id != 0)
+      {
+        m_currentRouterType = mode;
+        m_loadAltitudes = altitudes;
+      }
+    }
+    catch (RootException const & e) { LOG(LWARNING, ("Mixed leg installation:", e.Msg())); }
+    catch (std::exception const & e) { LOG(LWARNING, ("Mixed leg installation:", e.what())); }
+    if (id == 0)
+    {
+      m_mixedJourney->Fail(step->m_token, step->m_leg.m_mode, 0);
+      return false;
+    }
+    if (!m_mixedJourney->Ready(step->m_token, step->m_leg.m_mode, id))
+    {
+      CancelMixedJourney(expected.m_session);
+      return false;
+    }
+  }
+  else
+  {
+    // No RoutingSession road matching or turn instructions for direct travel.
+    m_currentRouterType = step->m_leg.m_mode;
+  }
+  {
+    RoutePointsLayout marks(*m_bmManager);
+    RouteMarkData start, finish;
+    start.m_position = step->m_start;
+    finish.m_position = step->m_finish;
+    start.m_pointType = RouteMarkType::Start;
+    finish.m_pointType = RouteMarkType::Finish;
+    marks.AddRoutePoint(std::move(start));
+    marks.AddRoutePoint(std::move(finish));
+  }
+  if (step->m_leg.m_manual)
+    RenderMixedDirectStep();
+  else
+    m_routingSession.RouteCall([this](Route const & route) { InsertRoute(route); });
+  return true;
+}
+
+bool RoutingManager::StartMixedRoadStep(MixedJourney::Token token, m2::PointD const & position, double accuracyM)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ("StartMixedRoadStep"));
+  if (!m_mixedJourney || m_mixedJourney->GetPhase() != MixedJourney::Phase::Ready ||
+      !std::isfinite(position.x) || !std::isfinite(position.y) ||
+      !mercator::ValidX(position.x) || !mercator::ValidY(position.y) ||
+      !std::isfinite(accuracyM) || accuracyM < 0)
+    return false;
+  auto const step = m_mixedJourney->GetStep();
+  auto const id = m_mixedJourney->GetActiveRouteId();
+  // Provisional start radius; require a fresh real fix from the platform, do not snap the user.
+  if (!(step.m_token == token) || !m_routingSession.IsRouteId(id) ||
+      mercator::DistanceOnEarth(position, step.m_start) + accuracyM > 50.0)
+    return false;
+  m_routingSession.SetUserCurrentPosition(position);
+  FollowRouteImpl();
+  if (!IsRoutingFollowing())
+    return false;
+  if (!m_mixedJourney->Start(token, step.m_leg.m_mode, id))
+  {
+    CancelMixedJourney(token.m_session);
+    return false;
+  }
+  return true;
+}
+
+void RoutingManager::PollMixedJourney()
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ("PollMixedJourney"));
+  if (!m_mixedJourney || m_mixedJourney->GetPhase() != MixedJourney::Phase::Following ||
+      !m_routingSession.IsFinished())
+    return;
+  auto const step = m_mixedJourney->GetStep();
+  m_routingSession.RouteCall([this,&step](Route const & route)
+  {
+    if (route.IsValid())
+      m_mixedJourney->ArriveRoad(step.m_token, step.m_leg.m_mode, route.GetRouteId(), route.GetPoly().Back());
+  });
+}
+
+bool RoutingManager::ConfirmMixedDirectStep(MixedJourney::Token token, m2::PointD const & position, double accuracyM)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ("ConfirmMixedDirectStep"));
+  return m_mixedJourney && m_mixedJourney->ConfirmDirectArrival(token, position, accuracyM);
+}
+
+bool RoutingManager::AdvanceMixedJourney(MixedJourney::Token token)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ("AdvanceMixedJourney"));
+  return m_mixedJourney && m_mixedJourney->Advance(token);
+}
+
+bool RoutingManager::CancelMixedJourney(uint64_t id)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ("CancelMixedJourney"));
+  if (!m_mixedJourney || id != m_mixedJourney->GetId())
+    return false;
+  CloseRouting(true);
+  DeleteSavedRoutePoints();
+  return true;
+}
+
+void RoutingManager::FailMixedRoadRebuild()
+{
+  if (!m_mixedJourney || m_mixedJourney->GetPhase() != MixedJourney::Phase::Following)
+    return;
+  auto const step = m_mixedJourney->GetStep();
+  if (m_mixedJourney->Fail(step.m_token, step.m_leg.m_mode, m_mixedJourney->GetActiveRouteId()))
+    ResetMixedLeg();
+}
+
 void RoutingManager::ShutdownMixedPlanning()
 {
+  m_mixedJourney.reset();
   ClearMixedPlanningPreview();
   // Join before releasing the callbacks, data source, storage and routing session.
   m_mixedWorker.reset();
@@ -758,6 +964,18 @@ void RoutingManager::OnBuildRouteReady(Route const & route, RouterResultCode cod
 
 void RoutingManager::OnRebuildRouteReady(Route const & route, RouterResultCode code)
 {
+  if (m_mixedJourney)
+  {
+    if (m_mixedJourney->GetPhase() != MixedJourney::Phase::Following) return;
+    auto const step = m_mixedJourney->GetStep();
+    if (code != RouterResultCode::NoError || !route.IsValid() ||
+        !m_mixedJourney->ReplaceRoute(step.m_token, m_currentRouterType,
+                                     m_mixedJourney->GetActiveRouteId(), route.GetRouteId()))
+    {
+      FailMixedRoadRebuild();
+      return;
+    }
+  }
   CancelMixedPlanning();
   HidePreviewSegments();
 
@@ -836,6 +1054,7 @@ RouterType routing::GetLastUsedRouter()
 
 void RoutingManager::Init(std::shared_ptr<routing::NumMwmIds> ptr)
 {
+  if (m_mixedJourney) CloseRouting(true);
   ShutdownMixedPlanning();
   m_numMwmIDs = std::move(ptr);
   m_numMwmTree = MakeNumMwmTree(*m_numMwmIDs, m_callbacks.m_countryInfoGetter());
@@ -1244,6 +1463,12 @@ void RoutingManager::GetRouteFollowingInfo(routing::FollowingInfo & info) const
 
 void RoutingManager::FollowRoute()
 {
+  if (m_mixedJourney) return;
+  FollowRouteImpl();
+}
+
+void RoutingManager::FollowRouteImpl()
+{
   CancelMixedPlanning();
   if (!m_routingSession.EnableFollowMode())
     return;
@@ -1263,6 +1488,8 @@ void RoutingManager::FollowRoute()
 
 void RoutingManager::CloseRouting(bool removeRoutePoints)
 {
+  bool const wasMixed = static_cast<bool>(m_mixedJourney);
+  m_mixedJourney.reset();
   CancelMixedPlanning();
   // Hide preview.
   HidePreviewSegments();
@@ -1277,6 +1504,8 @@ void RoutingManager::CloseRouting(bool removeRoutePoints)
     m_bmManager->GetEditSession().ClearGroup(UserMark::Type::ROUTING);
     CancelRecommendation(Recommendation::RebuildAfterPointsLoading);
   }
+  if (wasMixed)
+    SetRouterImpl(GetLastUsedRouter());
 }
 
 void RoutingManager::SetLastUsedRouter(RouterType type)
@@ -1325,6 +1554,7 @@ bool RoutingManager::CouldAddIntermediatePoint() const
 
 void RoutingManager::AddRoutePoint(RouteMarkData && markData, bool reorderIntermediatePoints)
 {
+  if (m_mixedJourney) return;
   CancelMixedPlanning();
   ASSERT(m_bmManager != nullptr, ());
   RoutePointsLayout routePoints(*m_bmManager);
@@ -1349,6 +1579,7 @@ void RoutingManager::AddRoutePoint(RouteMarkData && markData, bool reorderInterm
 
 void RoutingManager::ContinueRouteToPoint(RouteMarkData && markData)
 {
+  if (m_mixedJourney) return;
   CancelMixedPlanning();
   ASSERT(m_bmManager != nullptr, ());
   ASSERT(markData.m_pointType == RouteMarkType::Finish, ("New route point should have type RouteMarkType::Finish"));
@@ -1373,6 +1604,7 @@ void RoutingManager::ContinueRouteToPoint(RouteMarkData && markData)
 
 void RoutingManager::RemoveRoutePoint(RouteMarkType type, size_t intermediateIndex)
 {
+  if (m_mixedJourney) return;
   CancelMixedPlanning();
   ASSERT(m_bmManager != nullptr, ());
   RoutePointsLayout routePoints(*m_bmManager);
@@ -1381,6 +1613,7 @@ void RoutingManager::RemoveRoutePoint(RouteMarkType type, size_t intermediateInd
 
 void RoutingManager::RemoveRoutePoints()
 {
+  if (m_mixedJourney) return;
   CancelMixedPlanning();
   ASSERT(m_bmManager != nullptr, ());
   RoutePointsLayout routePoints(*m_bmManager);
@@ -1389,6 +1622,7 @@ void RoutingManager::RemoveRoutePoints()
 
 void RoutingManager::RemoveIntermediateRoutePoints()
 {
+  if (m_mixedJourney) return;
   CancelMixedPlanning();
   ASSERT(m_bmManager != nullptr, ());
   RoutePointsLayout routePoints(*m_bmManager);
@@ -1398,6 +1632,7 @@ void RoutingManager::RemoveIntermediateRoutePoints()
 void RoutingManager::MoveRoutePoint(RouteMarkType currentType, size_t currentIntermediateIndex,
                                     RouteMarkType targetType, size_t targetIntermediateIndex)
 {
+  if (m_mixedJourney) return;
   CancelMixedPlanning();
   ASSERT(m_bmManager != nullptr, ());
   RoutePointsLayout routePoints(*m_bmManager);
@@ -1406,6 +1641,7 @@ void RoutingManager::MoveRoutePoint(RouteMarkType currentType, size_t currentInt
 
 void RoutingManager::MoveRoutePoint(size_t currentIndex, size_t targetIndex)
 {
+  if (m_mixedJourney) return;
   CancelMixedPlanning();
   ASSERT(m_bmManager != nullptr, ());
 
@@ -1501,6 +1737,7 @@ void RoutingManager::GenerateNotifications(vector<string> & turnNotifications, b
 
 void RoutingManager::BuildRoute(uint32_t timeoutSec)
 {
+  if (m_mixedJourney) return;
   CancelMixedPlanning();
   CHECK_THREAD_CHECKER(m_threadChecker, ("BuildRoute"));
   ClearPreviewedTurn();
@@ -1599,6 +1836,7 @@ static std::string GetNameFromPoint(RouteMarkData const & rmd)
 
 kml::TrackId RoutingManager::SaveRoute()
 {
+  if (m_mixedJourney) return kml::kInvalidTrackId;
   std::vector<geometry::PointWithAltitude> junctions;
   if (!RoutingSession().GetRouteJunctionPoints(junctions))
     return kml::kInvalidTrackId;
@@ -1626,12 +1864,31 @@ bool RoutingManager::DisableFollowMode()
 
 void RoutingManager::CheckLocationForRouting(location::GpsInfo const & info)
 {
-  if (!IsRoutingActive())
+  if (!IsRoutingActive() ||
+      (m_mixedJourney && m_mixedJourney->GetPhase() != MixedJourney::Phase::Following))
     return;
 
   SessionState const state = m_routingSession.OnLocationPositionChanged(info);
   if (state == SessionState::RouteNeedsRebuild)
   {
+    if (m_mixedJourney)
+    {
+      auto const token = m_mixedJourney->GetStep().m_token;
+      auto const stillCurrent = [this,token]()
+      {
+        return m_mixedJourney && m_mixedJourney->GetPhase() == MixedJourney::Phase::Following &&
+               m_mixedJourney->GetStep().m_token == token;
+      };
+      m_routingSession.RebuildRoute(mercator::FromLatLon(info.m_latitude, info.m_longitude),
+          [this,stillCurrent](Route const & route, RouterResultCode code)
+          { if (stillCurrent()) OnRebuildRouteReady(route,code); },
+          [this,stillCurrent](uint64_t id, storage::CountriesSet const &)
+          { if (stillCurrent() && !m_routingSession.IsRouteId(id)) FailMixedRoadRebuild(); },
+          [this,stillCurrent](RouterResultCode)
+          { if (stillCurrent()) FailMixedRoadRebuild(); },
+          RouterDelegate::kNoTimeout, SessionState::RouteRebuilding, false);
+      return;
+    }
     m_routingSession.RebuildRoute(
         mercator::FromLatLon(info.m_latitude, info.m_longitude), [this](Route const & route, RouterResultCode code)
     { OnRebuildRouteReady(route, code); }, nullptr /* needMoreMapsCallback */, nullptr /* removeRouteCallback */,
@@ -1701,7 +1958,9 @@ void RoutingManager::SetDrapeEngine(ref_ptr<df::DrapeEngine> engine, bool is3dAl
       m_transitSymbolSizes = std::move(sizes);
 
       // In case of the engine reinitialization recover route.
-      if (IsRoutingActive())
+      if (m_mixedJourney && m_mixedJourney->GetPhase() == MixedJourney::Phase::Manual)
+        RenderMixedDirectStep();
+      else if (IsRoutingActive())
       {
         m_routingSession.RouteCall([this](Route const & route) { InsertRoute(route); });
 
@@ -1822,6 +2081,7 @@ void RoutingManager::SetRouter(RouterType type)
   if (type == RouterType::Transit)
     return;
 #endif
+  if (m_mixedJourney) return;
   CancelMixedPlanning();
   CHECK_THREAD_CHECKER(m_threadChecker, ("SetRouter"));
 
@@ -1870,6 +2130,7 @@ void RoutingManager::ApplyRoutePointsTransaction(uint32_t transactionId)
 
 void RoutingManager::CancelRoutePointsTransaction(uint32_t transactionId)
 {
+  if (m_mixedJourney) return;
   CancelMixedPlanning();
   auto const it = m_routePointsTransactions.find(transactionId);
   if (it == m_routePointsTransactions.end())
@@ -1974,6 +2235,7 @@ void RoutingManager::LoadRoutePoints(LoadRouteHandler const & handler)
 
 void RoutingManager::SaveRoutePoints()
 {
+  if (m_mixedJourney) return; // A single-leg ordinary recovery file would lose the remaining itinerary.
   auto points = GetRoutePointsToSave();
   if (points.empty())
   {

@@ -5,6 +5,7 @@
 #include "map/transit/transit_display.hpp"
 
 #include "routing/mixed_route.hpp"
+#include "routing/mixed_journey.hpp"
 #include "routing/mixed_route_worker.hpp"
 #include "routing/route.hpp"
 #include "routing/router.hpp"
@@ -166,9 +167,20 @@ public:
   bool ShowMixedPlanningPreview(uint64_t id);
   void CancelMixedPlanning(uint64_t id = 0);
   void ShutdownMixedPlanning();
+
+  // Owner-thread active journey API; separate from planning worker and ordinary routing actions.
+  bool BeginMixedJourney(uint64_t planningId);
+  routing::MixedJourney const * GetMixedJourney() const { return m_mixedJourney.get(); }
+  bool PrepareMixedJourneyStep(routing::MixedJourney::Token expected);
+  bool StartMixedRoadStep(routing::MixedJourney::Token token, m2::PointD const & position, double accuracyM);
+  void PollMixedJourney();
+  bool ConfirmMixedDirectStep(routing::MixedJourney::Token token, m2::PointD const & position, double accuracyM);
+  bool AdvanceMixedJourney(routing::MixedJourney::Token token);
+  bool CancelMixedJourney(uint64_t id);
   void SetUserCurrentPosition(m2::PointD const & position);
   void ResetRoutingSession()
   {
+    if (m_mixedJourney) { CloseRouting(true); return; }
     CancelMixedPlanning();
     m_routingSession.Reset();
     ClearPreviewedTurn();
@@ -367,6 +379,10 @@ public:
 
 private:
   void ClearMixedPlanningPreview();
+  void ResetMixedLeg();
+  void RenderMixedDirectStep();
+  void FollowRouteImpl();
+  void FailMixedRoadRebuild();
   routing::MixedRouterComponents CreateRouterComponents(routing::RouterType type, bool loadAltitudes) const;
   void SetRouterImpl(routing::RouterType type);
 
@@ -463,6 +479,7 @@ private:
 
   DECLARE_THREAD_CHECKER(m_threadChecker);
   std::unique_ptr<routing::MixedRouteWorker> m_mixedWorker;
+  std::unique_ptr<routing::MixedJourney> m_mixedJourney;
   uint64_t m_mixedPreviewId = 0;
   std::vector<dp::DrapeID> m_mixedPreviewSubroutes;
   std::vector<std::pair<kml::MarkGroupId, bool>> m_mixedHiddenGroups;
