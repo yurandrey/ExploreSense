@@ -53,6 +53,9 @@ final class ProviderDiagnosticSession implements LocationListener
     catch (RuntimeException ignored) { stop(); return false; }
   }
 
+  // Lint does not recognize the SDK-dependent permission guard below.
+  // Retain the actual guard for API 21–22 and cleanup after revocation on API 23+.
+  @SuppressLint("MissingPermission")
   void stop()
   {
     running = false;

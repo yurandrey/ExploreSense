@@ -1,4 +1,5 @@
-Explicit V0.2 ARM64 build repair after run 51793832414.
-Source parent: 860afab412ed20ef2cb61b98dbce54e828acd1aa
-Target: WebBeta arm64
-Fix correction slew after rejected median estimate; keep regression test. Use scoped Maven Central mirror and save dependencies even after test failure. Lint and all tests remain enabled.
+V0.2 checkpoint retry after run 51796919725.
+Source parent: b17410c994adf1b92b5a6efabf2c2bdf92be7df8
+ARM64 compilation and all configured unit tests passed; APK artifact 17853624869.
+Correct only the false positive MissingPermission on ProviderDiagnosticSession.stop with a narrowly scoped annotation; existing runtime permission guard is unchanged.
+Run lint and standard WebBeta arm64 checkpoint with all tests enabled.
