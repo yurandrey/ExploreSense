@@ -48,10 +48,10 @@ public final class SafWorkspace
     this.tree = tree;
     root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
     checkGrant();
-    if (create) initializeEmpty();
+    UUID initialized = create ? initializeEmpty() : expected;
     List<Entry> entries = children();
     id = marker(entries).id();
-    if (expected != null && !expected.equals(id)) throw new IOException("Wrong workspace folder");
+    if (initialized != null && !initialized.equals(id)) throw new IOException("Wrong workspace folder");
     revisionDirectory = revisionDirectory(entries);
     verify();
   }
@@ -151,7 +151,7 @@ public final class SafWorkspace
     return found;
   }
 
-  private void initializeEmpty() throws IOException
+  private UUID initializeEmpty() throws IOException
   {
     if (!children().isEmpty()) throw new IOException("Create workspace in an empty folder");
     WorkspaceManifest manifest = new WorkspaceManifest(UUID.randomUUID());
@@ -172,6 +172,7 @@ public final class SafWorkspace
     }
     catch (RuntimeException ex) { throw new IOException("Workspace creation failed", ex); }
     // Never delete files on failure; interrupted creation requires explicit recovery.
+    return manifest.id();
   }
 
   /** Revalidate binding before each shared scan/publication. Never follow a
@@ -195,5 +196,21 @@ public final class SafWorkspace
   {
     verify();
     return WorkspaceDeviceIdentity.open(context, id, initialName);
+  }
+
+  public void registerDevice(String initialName) throws IOException
+  {
+    WorkspaceDeviceIdentity device = device(initialName);
+    WorkspaceReplica replica = replica();
+    WorkspaceRevision registration = WorkspaceDeviceRecord.registration(replica.refresh(), device.id(), device.name());
+    if (registration != null) replica.publish(registration);
+  }
+
+  /** Rename privately first; publication failure retains the name for explicit retry. */
+  public void renameDevice(String name) throws IOException
+  {
+    verify();
+    WorkspaceDeviceIdentity.rename(context, id, name);
+    registerDevice(name);
   }
 }

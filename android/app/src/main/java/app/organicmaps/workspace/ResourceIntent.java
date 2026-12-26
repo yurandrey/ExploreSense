@@ -133,12 +133,7 @@ public final class ResourceIntent
         Set<UUID> ids = new TreeSet<>();
         for (int i = 0; i < count; i++)
           if (!ids.add(new UUID(in.readLong(), in.readLong()))) throw new IOException("Duplicate device");
-        scope = ResourceScope.only(ids);
-        if (global)
-        {
-          scope = ResourceScope.all();
-          for (UUID id : ids) scope = scope.removeHere(id);
-        }
+        scope = global ? ResourceScope.globalExcept(ids) : ResourceScope.only(ids);
       }
       ResourceIntent result = new ResourceIntent(key, action, scope);
       if (!Arrays.equals(bytes, result.encode())) throw new IOException("Noncanonical resource operation");

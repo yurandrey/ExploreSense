@@ -9,7 +9,6 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.UUID;
 
@@ -25,21 +24,11 @@ public final class WorkspaceDeviceIdentity
   private WorkspaceDeviceIdentity(UUID id, String name)
   {
     this.id = id;
-    this.name = checkedName(name);
+    this.name = WorkspaceDeviceRecord.checkedName(name);
   }
 
   public UUID id() { return id; }
   public String name() { return name; }
-
-  private static String checkedName(String name)
-  {
-    if (name == null || name.isEmpty() || name.length() > 120 || !name.equals(name.trim()) ||
-        !StandardCharsets.UTF_8.newEncoder().canEncode(name))
-      throw new IllegalArgumentException("Invalid device name");
-    for (int i = 0; i < name.length(); i++)
-      if (Character.isISOControl(name.charAt(i))) throw new IllegalArgumentException("Invalid device name");
-    return name;
-  }
 
   private static AtomicFile file(Context context, UUID workspace) throws IOException
   {

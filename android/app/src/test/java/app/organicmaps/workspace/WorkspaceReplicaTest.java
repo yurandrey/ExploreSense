@@ -138,4 +138,39 @@ public class WorkspaceReplicaTest
     assertEquals(root.encode().length, root.encodedSize());
     assertEquals(edit.encode().length, edit.encodedSize());
   }
+
+  @Test public void deviceRegistryRetainsIdentityAcrossRenameAndDuplicateNames() throws Exception
+  {
+    Memory known = new Memory(), shared = new Memory();
+    WorkspaceReplica replica = new WorkspaceReplica(known, shared);
+    WorkspaceRevision a = WorkspaceDeviceRecord.registration(replica.refresh(), A, "Phone");
+    replica.publish(a);
+    assertNull(WorkspaceDeviceRecord.registration(replica.refresh(), A, "Phone"));
+    replica.publish(WorkspaceDeviceRecord.registration(replica.refresh(), B, "Phone"));
+    assertEquals(2, WorkspaceDeviceRecord.entries(replica.refresh()).size());
+    WorkspaceRevision rename = WorkspaceDeviceRecord.registration(replica.refresh(), A, "Tablet");
+    assertEquals(A, rename.objectId());
+    assertEquals(Set.of(a.id()), rename.parents());
+    replica.publish(rename);
+    assertEquals("Tablet", WorkspaceDeviceRecord.entries(replica.refresh()).get(0).names.get(0));
+    assertEquals("Phone", WorkspaceDeviceRecord.entries(replica.refresh()).get(1).names.get(0));
+  }
+
+  @Test public void conflictingOrForeignDeviceRegistrationIsNotSilentlyAccepted() throws Exception
+  {
+    Memory known = new Memory(), shared = new Memory();
+    WorkspaceReplica replica = new WorkspaceReplica(known, shared);
+    WorkspaceRevision a = WorkspaceDeviceRecord.registration(replica.refresh(), A, "Phone");
+    replica.publish(a);
+    WorkspaceRevision fork = new WorkspaceRevision(A, A, WorkspaceDeviceRecord.KIND, Set.of(), false,
+        "Other".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    shared.publish(fork);
+    assertEquals(WorkspaceHistory.State.CONFLICT, WorkspaceDeviceRecord.entries(replica.refresh()).get(0).state);
+    try { WorkspaceDeviceRecord.registration(replica.refresh(), A, "New"); fail(); }
+    catch (IOException expected) {}
+    WorkspaceRevision foreign = new WorkspaceRevision(A, B, WorkspaceDeviceRecord.KIND, Set.of(), false,
+        "Fake".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    try { WorkspaceDeviceRecord.name(foreign); fail(); }
+    catch (IOException expected) {}
+  }
 }

@@ -63,6 +63,14 @@ public final class WorkspaceReplica
     public Set<String> missingAncestors() { return missingAncestors; }
     public boolean sharedComplete() { return missingFromShared.isEmpty() && missingAncestors.isEmpty(); }
 
+    public Set<UUID> objectIds(String kind)
+    {
+      Set<UUID> ids = new TreeSet<>();
+      for (WorkspaceRevision revision : revisions)
+        if (kind.equals(revision.kind())) ids.add(revision.objectId());
+      return Collections.unmodifiableSet(ids);
+    }
+
     /** Inspect cached branches even while the folder is incomplete. Callers must
      * additionally require sharedComplete() before applying shared changes. */
     public WorkspaceHistory history(UUID objectId, String kind)

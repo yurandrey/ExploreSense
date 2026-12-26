@@ -23,6 +23,7 @@ public final class ResourceScope
   }
 
   public static ResourceScope all() { return new ResourceScope(true, Collections.emptySet()); }
+  public static ResourceScope globalExcept(Collection<UUID> devices) { return new ResourceScope(true, devices); }
   public static ResourceScope only(Collection<UUID> devices) { return new ResourceScope(false, devices); }
   public static ResourceScope removed() { return only(Collections.emptySet()); }
   public boolean isGlobal() { return global; }
