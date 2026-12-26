@@ -153,6 +153,32 @@ public final class NotesStore
           !live.deleted() && WorkspaceNote.KIND.equals(live.kind()) && noteId.equals(live.objectId()) &&
           contentHash.equals(WorkspaceRevision.sha256(live.payload()));
     }
+
+    @Override public boolean equals(Object other)
+    {
+      return other instanceof DeletionEvidence evidence && noteId.equals(evidence.noteId) &&
+          workspaceId.equals(evidence.workspaceId) && bindingEpoch.equals(evidence.bindingEpoch) &&
+          contentHash.equals(evidence.contentHash);
+    }
+
+    @Override public int hashCode()
+    {
+      return java.util.Objects.hash(noteId, workspaceId, bindingEpoch, contentHash);
+    }
+  }
+
+  /** The live notes and the evidence of absent notes must come from the same
+   * catalog read. Future deletion planning must not combine separate scans. */
+  public static final class WorkspaceSnapshot
+  {
+    public final List<WorkspaceNote> notes;
+    public final List<DeletionEvidence> deletions;
+
+    private WorkspaceSnapshot(List<WorkspaceNote> notes, List<DeletionEvidence> deletions)
+    {
+      this.notes = List.copyOf(notes);
+      this.deletions = List.copyOf(deletions);
+    }
   }
 
   private AtomicFile catalogFile() { return new AtomicFile(new File(directory,"catalog.json")); }
@@ -585,9 +611,21 @@ public final class NotesStore
     synchronized (LOCK) { return List.copyOf(load().deletions.values()); }
   }
 
-  public static List<DeletionEvidence> workspaceDeletions(Context context) throws IOException
+  WorkspaceSnapshot workspaceSnapshot() throws IOException
   {
-    return open(context).deletionEvidence();
+    synchronized (LOCK)
+    {
+      Catalog catalog = load();
+      List<WorkspaceNote> notes = new ArrayList<>();
+      for (Note note : catalog.notes.values())
+        notes.add(new WorkspaceNote(UUID.fromString(note.id), note.folder, note.title, note.text));
+      return new WorkspaceSnapshot(notes, new ArrayList<>(catalog.deletions.values()));
+    }
+  }
+
+  public static WorkspaceSnapshot workspaceSnapshot(Context context) throws IOException
+  {
+    return open(context).workspaceSnapshot();
   }
 
   String createFolder(String parent,String name) throws IOException
@@ -668,14 +706,7 @@ public final class NotesStore
    * Keep the existing canonical catalog and its stable note IDs intact. */
   public static List<app.organicmaps.workspace.WorkspaceNote> workspaceNotes(Context context) throws IOException
   {
-    synchronized (LOCK)
-    {
-      List<app.organicmaps.workspace.WorkspaceNote> result = new ArrayList<>();
-      for (Note note : open(context).load().notes.values())
-        result.add(new app.organicmaps.workspace.WorkspaceNote(UUID.fromString(note.id),
-            note.folder, note.title, note.text));
-      return java.util.Collections.unmodifiableList(result);
-    }
+    return workspaceSnapshot(context).notes;
   }
 
   /** Compare and apply the reviewed live imports in one atomic catalog write.
