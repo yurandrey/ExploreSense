@@ -25,8 +25,12 @@ public final class WorkspaceMarkdownProvenance
 
   private static byte[] payload(UUID note, String head, boolean verified)
   {
-    return ("ESMP1:" + note + ":" + head + ":" + (verified ? "verified" : "reserved"))
-        .getBytes(StandardCharsets.US_ASCII);
+    return payload(note, head, verified ? "verified" : "reserved");
+  }
+
+  private static byte[] payload(UUID note, String head, String status)
+  {
+    return ("ESMP1:" + note + ":" + head + ":" + status).getBytes(StandardCharsets.US_ASCII);
   }
 
   public static final class State
@@ -58,6 +62,8 @@ public final class WorkspaceMarkdownProvenance
     {
       List<WorkspaceRevision> records = snapshot.revisionsFor(objectId(note), KIND);
       Map<String, WorkspaceRevision> roots = new java.util.TreeMap<>();
+      Map<String, WorkspaceRevision> journal = new java.util.HashMap<>();
+      Set<String> settlements = new java.util.HashSet<>();
       Map<String, String> references = new java.util.HashMap<>();
       Map<String, WorkspaceRevision> sources = new java.util.HashMap<>();
       if (!records.isEmpty())
@@ -71,44 +77,51 @@ public final class WorkspaceMarkdownProvenance
         String[] parts = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1);
         if (parts.length != 4 || !"ESMP1".equals(parts[0]) || !note.toString().equals(parts[1]) ||
             !WorkspaceRevision.validHash(parts[2]) ||
-            !("reserved".equals(parts[3]) || "verified".equals(parts[3])))
+            !("reserved".equals(parts[3]) || "verified".equals(parts[3]) || "settled".equals(parts[3])))
           throw new IOException("Invalid Markdown provenance");
         boolean verified = "verified".equals(parts[3]);
-        if (!Arrays.equals(record.payload(), payload(note, parts[2], verified)) ||
-            (verified ? record.parents().size() != 1 : !record.parents().isEmpty()))
+        boolean settled = "settled".equals(parts[3]);
+        if (!Arrays.equals(record.payload(), payload(note, parts[2], parts[3])) ||
+            (settled ? record.parents().size() < 2 :
+                verified ? record.parents().size() != 1 : !record.parents().isEmpty()))
           throw new IOException("Invalid Markdown provenance relationship");
         WorkspaceRevision source = sources.get(parts[2]);
         if (source == null || source.deleted()) throw new IOException("Markdown provenance source missing");
         if (validated.add(source.id())) WorkspaceNote.decode(source);
         references.put(record.id(), parts[2]);
-        if (!verified) roots.put(record.id(), record);
+        journal.put(record.id(), record);
+        if (settled) settlements.add(record.id());
+        else if (!verified) roots.put(record.id(), record);
       }
       // Every confirmation references a reservation or an earlier confirmation.
       // First confirmation must name the reserved version; later observations
       // can advance only along the note's own causal history.
-      Map<String, WorkspaceRevision> observations = new java.util.TreeMap<>();
+      Map<String, List<WorkspaceRevision>> observations = new java.util.TreeMap<>();
       List<WorkspaceRevision> noteHistory = snapshot.revisionsFor(note, WorkspaceNote.KIND);
       for (WorkspaceRevision record : records)
         if (!record.parents().isEmpty())
         {
-          String parent = record.parents().iterator().next();
-          String previous = references.get(parent), current = references.get(record.id());
-          if (previous == null || (!previous.equals(current) &&
-              (roots.containsKey(parent) ||
-               (!sources.get(current).parents().contains(previous) &&
-                !WorkspaceMapOwnership.descendsFrom(noteHistory, current, previous)))))
-            throw new IOException("Invalid Markdown confirmation");
-          observations.merge(current, record,
-              (a, b) -> a.id().compareTo(b.id()) <= 0 ? a : b);
+          String current = references.get(record.id());
+          for (String parent : record.parents())
+          {
+            String previous = references.get(parent);
+            if (previous == null || (!previous.equals(current) &&
+                ((!settlements.contains(record.id()) && roots.containsKey(parent)) ||
+                 (!sources.get(current).parents().contains(previous) &&
+                  !WorkspaceMapOwnership.descendsFrom(noteHistory, current, previous)))))
+              throw new IOException("Invalid Markdown confirmation");
+          }
+          observations.computeIfAbsent(current, unused -> new java.util.ArrayList<>()).add(record);
         }
-      if (roots.size() > 1) return new State(null, null, null, false, true);
       if (roots.isEmpty())
       {
         if (!records.isEmpty()) throw new IOException("Missing Markdown reservation");
         return new State(null, null, null, false, false);
       }
       WorkspaceRevision root = roots.values().iterator().next();
-      if (observations.isEmpty()) return new State(root, null, references.get(root.id()), false, false);
+      if (observations.isEmpty())
+        return roots.size() == 1 ? new State(root, null, references.get(root.id()), false, false) :
+            new State(null, null, null, false, true);
 
       // Find maximal observed note versions, not the newest timestamp or
       // metadata record. Late duplicate or older confirmations cannot
@@ -129,9 +142,82 @@ public final class WorkspaceMarkdownProvenance
       observations.keySet().removeAll(ancestors);
       if (observations.size() != 1) return new State(root, null, null, false, true);
       var latest = observations.entrySet().iterator().next();
-      return new State(root, latest.getValue(), latest.getKey(), true, false);
+      latest.getValue().sort(java.util.Comparator.comparing(WorkspaceRevision::id));
+      for (WorkspaceRevision proof : latest.getValue())
+        if (roots.size() == 1 || coversRoots(proof, journal, roots.keySet()))
+          return new State(root, proof, latest.getKey(), true, false);
+      return new State(null, null, null, false, true);
     }
     catch (IllegalArgumentException ex) { throw new IOException("Invalid Markdown provenance identity", ex); }
+  }
+
+  /** A proof may unify multiple initial roots only through an explicit
+   * multi-parent settlement in its own metadata ancestry. */
+  private static boolean coversRoots(WorkspaceRevision proof, Map<String, WorkspaceRevision> journal,
+      Set<String> roots)
+  {
+    Set<String> seen = new java.util.HashSet<>();
+    java.util.ArrayDeque<String> pending = new java.util.ArrayDeque<>(proof.parents());
+    while (!pending.isEmpty())
+    {
+      String id = pending.removeFirst();
+      if (seen.add(id)) pending.addAll(journal.get(id).parents());
+    }
+    return seen.containsAll(roots);
+  }
+
+  /** Reconcile only an exact existing file at the sole live note head,
+   * descended from every reviewed metadata branch. No file mutation or
+   * local checkpoint advancement. Unknown/missing/duplicate files fail. */
+  public static WorkspaceRevision settle(WorkspaceReplica.Snapshot snapshot,
+      WorkspaceMarkdownInventory files, Map<UUID, String> projected, UUID author,
+      UUID note, String head, Set<String> reviewedHeads) throws IOException
+  {
+    if (author == null || note == null || !WorkspaceRevision.validHash(head) ||
+        reviewedHeads == null || !inspect(snapshot, note).conflict)
+      throw new IOException("No reviewed Markdown provenance conflict");
+    WorkspaceMarkdownUpdateJournal.requireIdle(snapshot, note);
+    var history = snapshot.history(objectId(note), KIND);
+    if (!history.headIds().equals(reviewedHeads) || reviewedHeads.size() < 2 ||
+        reviewedHeads.size() > WorkspaceRevision.MAX_PARENTS)
+      throw new IOException("Markdown provenance review changed");
+    var noteHistory = snapshot.history(note, WorkspaceNote.KIND);
+    if (noteHistory.state() != WorkspaceHistory.State.LIVE || !noteHistory.headIds().equals(Set.of(head)))
+      throw new IOException("Markdown settlement needs a sole live note head");
+    var source = WorkspaceNote.decode(noteHistory.heads().get(0));
+    var revisions = snapshot.revisionsFor(note, WorkspaceNote.KIND);
+    for (var record : history.heads())
+    {
+      String previous = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1)[2];
+      if (!head.equals(previous) && !WorkspaceMapOwnership.descendsFrom(revisions, head, previous))
+        throw new IOException("Markdown settlement does not incorporate every branch");
+    }
+    String base = projected.get(note);
+    if (projected.containsKey(note))
+    {
+      boolean valid = false;
+      for (var revision : revisions)
+        if (!revision.deleted() && revision.id().equals(base) &&
+            (head.equals(base) || WorkspaceMapOwnership.descendsFrom(revisions, head, base)))
+          valid = true;
+      if (!valid) throw new IOException("Markdown settlement checkpoint diverged");
+    }
+    WorkspaceMarkdownInventory.FileEntry found = null;
+    for (var file : files.files)
+      if (file.note != null && note.equals(file.note.id))
+      {
+        if (found != null) throw new IOException("Duplicate Markdown settlement file");
+        found = file;
+      }
+    if (found == null || !Arrays.equals(found.note.encode(), source.encode()))
+      throw new IOException("Markdown settlement file does not match");
+    for (var file : files.files)
+      if (file != found && file.path().equalsIgnoreCase(found.path()))
+        throw new IOException("Ambiguous Markdown settlement path");
+    var result = new WorkspaceRevision(objectId(note), author, KIND, reviewedHeads,
+        false, payload(note, head, "settled"));
+    snapshot.requireCapacity(List.of(result));
+    return result;
   }
 
   public static WorkspaceRevision reserve(WorkspaceReplica.Snapshot snapshot,
