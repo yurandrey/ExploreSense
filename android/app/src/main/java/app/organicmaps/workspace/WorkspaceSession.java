@@ -16,10 +16,21 @@ public final class WorkspaceSession
   public final ResourceInventory inventory;
   public final List<WorkspaceDeviceRecord.Entry> devices;
   public final Set<String> missingKnown;
+  private final WorkspaceNoteSync.Entry incomingRemoval;
+  private final String removalBaseline;
 
   private WorkspaceSession(ActiveWorkspace binding, WorkspaceDeviceIdentity device,
                            WorkspaceReplica.Snapshot snapshot, UUID ownershipEpoch) throws IOException
   {
+    this(binding, device, snapshot, ownershipEpoch, null, null);
+  }
+
+  private WorkspaceSession(ActiveWorkspace binding, WorkspaceDeviceIdentity device,
+      WorkspaceReplica.Snapshot snapshot, UUID ownershipEpoch,
+      WorkspaceNoteSync.Entry incomingRemoval, String removalBaseline) throws IOException
+  {
+    this.incomingRemoval = incomingRemoval;
+    this.removalBaseline = removalBaseline;
     this.binding = binding;
     this.ownershipEpoch = ownershipEpoch;
     this.device = device;
@@ -117,7 +128,7 @@ public final class WorkspaceSession
    * verify current heads, compare-and-apply local catalog, then acknowledge.
    * A crash between catalog and checkpoint is recovered by equality on the next
    * review or reported as a conflict. Only explicit proven local deletion
-   * can publish a tombstone; incoming live-note removal is not yet enabled. */
+   * can publish a tombstone. Incoming removal is handed to the foreground UI thread. */
   public WorkspaceSession synchronizeNotes(Context context, String reviewId) throws IOException
   {
     return synchronizeNotes(context, reviewId, () -> true);
@@ -160,8 +171,7 @@ public final class WorkspaceSession
     {
       ActiveWorkspace.requireCurrent(context, binding);
       requireActive(active);
-      WorkspaceNoteSyncStatus.success(binding, plan.conflicts());
-      return new WorkspaceSession(binding, device, fresh, ownershipEpoch);
+      return noteSyncResult(fresh, plan, baseline);
     }
     for (WorkspaceRevision revision : plan.publications)
     {
@@ -201,8 +211,45 @@ public final class WorkspaceSession
       app.organicmaps.settings.NotesStore.applyWorkspaceImports(context, local, plan.imports);
       checkpoint.write(baseline, plan.acknowledged);
     });
-    WorkspaceNoteSyncStatus.success(binding, plan.conflicts());
-    return new WorkspaceSession(binding, device, verified, ownershipEpoch);
+    return noteSyncResult(verified, plan, baseline);
+  }
+
+  private WorkspaceSession noteSyncResult(WorkspaceReplica.Snapshot snapshot,
+      WorkspaceNoteSync.Plan plan, java.util.Map<UUID, String> baseline) throws IOException
+  {
+    WorkspaceNoteSync.Entry removal = plan.firstRemoval();
+    if (removal == null)
+    {
+      WorkspaceNoteSyncStatus.success(binding, plan.conflicts());
+      return new WorkspaceSession(binding, device, snapshot, ownershipEpoch);
+    }
+    WorkspaceNoteSyncStatus.deferred(binding);
+    return new WorkspaceSession(binding, device, snapshot, ownershipEpoch, removal, baseline.get(removal.id));
+  }
+
+  public boolean hasIncomingNoteRemoval() { return incomingRemoval != null; }
+
+  /** Only a freshly verified storage-thread scan may supply this candidate.
+   * The UI thread checks binding and the original local checkpoint again,
+   * and the catalog compares exact saved contents before and after unlink.
+   * Shared-folder synchronization is not a distributed transaction. */
+  public void applyIncomingNoteRemoval(Context context) throws IOException
+  {
+    if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper())
+      throw new IOException("Note removal requires main thread");
+    if (incomingRemoval == null || removalBaseline == null ||
+        incomingRemoval.action != WorkspaceNoteSync.Action.REMOVE ||
+        incomingRemoval.local == null || incomingRemoval.remote.size() != 1 ||
+        !incomingRemoval.remote.get(0).deleted())
+      throw new IOException("No verified incoming removal");
+    ActiveWorkspace.withCurrent(context, binding, () -> {
+      var checkpoint = new WorkspaceNoteCheckpoint(context, binding.id, device.id());
+      if (!removalBaseline.equals(checkpoint.read().get(incomingRemoval.id)))
+        throw new IOException("Note removal baseline changed");
+      app.organicmaps.settings.NotesStore.applyWorkspaceRemoval(context, incomingRemoval.local);
+    });
+    // The following fresh storage scan acknowledges only actual local absence.
+    // No acknowledgement is written before the catalog commit.
   }
 
   /** Resolve one reviewed conflict. Publish preservation branches/copies before
