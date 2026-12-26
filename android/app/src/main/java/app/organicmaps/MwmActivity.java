@@ -333,12 +333,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     else if (RoutingController.get().hasSavedRoute())
       RoutingController.get().restoreRoute();
 
-    if (TrackRecorder.nativeIsTrackRecordingEnabled() && !startTrackRecording())
-    {
-      // The user has revoked location permissions in the system settings, causing the app to
-      // restart while recording was active. Save the recorded data and stop the recording.
-      saveAndStopTrackRecording();
-    }
+    if (TrackRecorder.nativeIsTrackRecordingEnabled() && !TrackRecorder.isActiveOrStarting())
+      showRecoveredTrackDialog();
 
     processIntent();
   }
@@ -1899,6 +1895,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     super.onResumeFragments();
     RoutingController.get().restore();
+    if (Map.isEngineCreated() && TrackRecorder.nativeIsTrackRecordingEnabled() &&
+        !TrackRecorder.isActiveOrStarting())
+      showRecoveredTrackDialog();
   }
 
   @Override
@@ -3453,7 +3452,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private void onTrackRecordingOptionSelected()
   {
     if (TrackRecorder.nativeIsTrackRecordingEnabled())
-      showTrackSaveDialog();
+    {
+      if (TrackRecorder.isActiveOrStarting()) showTrackSaveDialog();
+      else showRecoveredTrackDialog();
+    }
     else
       showTrackRecordingSettings();
   }
@@ -3521,8 +3523,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
         for (int i=0;i<ids.length;i++) if (ids[i]==modes.getCheckedRadioButtonId()) selected=i;
         var chosen=new app.organicmaps.sdk.location.TrackSamplingPolicy(
             app.organicmaps.sdk.location.TrackSamplingPolicy.Mode.values()[selected],
-            Integer.parseInt(seconds.getText().toString()),
-            Integer.parseInt(meters.getText().toString()),
+            seconds.isEnabled() ? Integer.parseInt(seconds.getText().toString()) : policy.seconds,
+            meters.isEnabled() ? Integer.parseInt(meters.getText().toString()) : policy.meters,
             Integer.parseInt(accuracy.getText().toString()),0);
         app.organicmaps.sdk.util.Config.setTrackSampling(chosen.encode());
         dialog.dismiss();
@@ -3541,8 +3543,29 @@ public class MwmActivity extends BaseMwmFragmentActivity
     stopTrackRecording();
   }
 
+  private void showRecoveredTrackDialog()
+  {
+    if (isFinishing() || isDestroyed() || TrackRecorder.isActiveOrStarting() ||
+        !TrackRecorder.nativeIsTrackRecordingEnabled()) return;
+    if (mAlertDialog != null && mAlertDialog.isShowing()) return;
+    mMapButtonsViewModel.setTrackRecorderState(false);
+    boolean empty=TrackRecorder.nativeIsTrackRecordingEmpty();
+    var builder=new PaletteAlertDialogBuilder(this).setTitle(R.string.es_track_recovered_title)
+        .setMessage(empty ? R.string.es_track_recovered_empty : R.string.es_track_recovered_help)
+        .setNegativeButton(android.R.string.cancel,null)
+        .setNeutralButton(R.string.stop_without_saving,(d,w)->discardAndStopTrackRecording());
+    if (!empty) builder.setPositiveButton(R.string.save,(d,w)->saveAndStopTrackRecording());
+    mAlertDialog=builder.create();
+    mAlertDialog.show();
+  }
+
   private void showTrackSaveDialog()
   {
+    if (TrackRecorder.nativeIsTrackRecordingEnabled() && !TrackRecorder.isActiveOrStarting())
+    {
+      showRecoveredTrackDialog();
+      return;
+    }
     if (TrackRecorder.nativeIsTrackRecordingEmpty())
     {
       Toast.makeText(this, R.string.track_recording_toast_nothing_to_save, Toast.LENGTH_SHORT).show();

@@ -64,6 +64,30 @@ public class UserDataArchiveNotesTest
     }
   }
 
+  @Test public void trackSamplingSettingsArchiveV3AndLegacyV2() throws Exception
+  {
+    SettingsArchive.validateBytes(settings());
+    JSONObject json=new JSONObject(new String(settings(),StandardCharsets.UTF_8));
+    json.put("version",3);
+    json.put("trackSampling","EITHER,15,20,25");
+    byte[] valid=json.toString().getBytes(StandardCharsets.UTF_8);
+    Context origin=localContext(), target=localContext();
+    File zip=UserDataArchive.prepareExport(origin,valid,null);
+    try (ZipFile archive=new ZipFile(zip))
+    {
+      JSONObject restored=new JSONObject(new String(read(archive,"settings.json"),StandardCharsets.UTF_8));
+      assertEquals("EITHER,15,20,25",restored.getString("trackSampling"));
+    }
+    UserDataArchive.restoreStaged(target,zip);
+    assertTrue(SettingsArchive.isPending(target));
+    json.put("trackSampling","TIME,0,10,30");
+    try { SettingsArchive.validateBytes(json.toString().getBytes(StandardCharsets.UTF_8)); fail(); }
+    catch (org.json.JSONException expected) {}
+    json.remove("trackSampling");
+    try { SettingsArchive.validateBytes(json.toString().getBytes(StandardCharsets.UTF_8)); fail(); }
+    catch (org.json.JSONException expected) {}
+  }
+
   @Test public void notesOnlyExportAndRestorePreservesFolderTree() throws Exception
   {
     Context origin = localContext(), target = localContext();

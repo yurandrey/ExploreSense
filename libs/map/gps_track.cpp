@@ -184,12 +184,14 @@ void GpsTrack::InitStorageIfNeed()
   }
 }
 
-void GpsTrack::InitCollection()
+void GpsTrack::InitCollection(bool restore)
 {
   lock_guard<mutex> lock(m_collectionGuard);
   ASSERT(m_collection == nullptr, ());
 
   m_collection = make_unique<GpsTrackCollection>();
+  if (!restore)
+    return;
 
   InitStorageIfNeed();
   if (!m_storage)
@@ -248,7 +250,7 @@ void GpsTrack::ProcessPoints()
 
   // Recording and recovery must work even when no map renderer is attached.
   if (!m_collection)
-    InitCollection();
+    InitCollection(!needClear);
   if (needClear)
     m_filter->Reset();
 

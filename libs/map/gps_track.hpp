@@ -94,7 +94,7 @@ private:
   void ScheduleTask();
   void ProcessPoints();  // called on the worker thread
   void InitStorageIfNeed();
-  void InitCollection();
+  void InitCollection(bool restore);
   void UpdateStorage(bool needClear, std::vector<location::GpsInfo> const & points);
   void UpdateCollection(bool needClear, std::vector<location::GpsInfo> const & points,
                         std::pair<size_t, size_t> & addedIds, std::pair<size_t, size_t> & evictedIds);

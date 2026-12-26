@@ -10,6 +10,7 @@ import app.organicmaps.sdk.util.Config;
 public class TrackRecorder
 {
   private static TrackSamplingPolicy session;
+  private static boolean starting;
 
   public static native void nativeStartTrackRecording();
   public static native void nativeStopTrackRecording();
@@ -28,14 +29,19 @@ public class TrackRecorder
     catch (IllegalArgumentException ex) { return TrackSamplingPolicy.parse(TrackSamplingPolicy.DEFAULT_SETTINGS,0,0); }
   }
 
+  public static synchronized void markStarting() { starting=true; }
+
+  public static synchronized boolean isActiveOrStarting() { return starting || session != null; }
+
   public static synchronized void beginSampling()
   {
+    starting=false;
     if (session != null || !nativeIsTrackRecordingEnabled()) return;
     session=TrackSamplingPolicy.parse(settings().encode(),SystemClock.elapsedRealtimeNanos(),
         nativeLastRecordedUtcMs());
   }
 
-  public static synchronized void endSampling() { session=null; }
+  public static synchronized void endSampling() { session=null; starting=false; }
 
   public static synchronized void offerLocation(Location fix)
   {

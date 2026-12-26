@@ -242,7 +242,7 @@ jobs:
           if-no-files-found: error
 
   routing-native-check:
-    name: Native routing regression (Linux)
+    name: Native routing and track regression (Linux)
     if: inputs.build_scope != 'arm64-release'
     runs-on: ubuntu-latest
     steps:
@@ -267,11 +267,11 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: exploresense-routing-native
-      - name: Build native routing tests
+      - name: Build native routing and track tests
         env:
           CMAKE_CONFIG: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
         run: |
-          tools/unix/build_omim.sh -d -n 2 -p "$RUNNER_TEMP/es-native" routing_tests
+          tools/unix/build_omim.sh -d -n 2 -p "$RUNNER_TEMP/es-native" routing_tests map_tests
       - name: Run mixed routing and session regressions
         shell: bash
         run: |
@@ -284,6 +284,18 @@ jobs:
             grep -q "${source}\.cpp::" native-routing-tests-list.txt
           done
           "$binary" --filter="$filter" --data_path="$GITHUB_WORKSPACE/data" --user_resource_path="$GITHUB_WORKSPACE/data" 2>&1 | tee native-routing-tests.log
+      - name: Run track storage and statistics regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="$(find "$RUNNER_TEMP/es-native" -type f -name map_tests -perm -u+x -print -quit)"
+          test -n "$binary"
+          filter='(gps_track_test|gps_track_collection_test|gps_track_storage_test|track_statistics_tests|elevation_info_tests)\.cpp::'
+          "$binary" --list_tests | tee native-track-tests-list.txt
+          for source in gps_track_test gps_track_collection_test gps_track_storage_test track_statistics_tests elevation_info_tests; do
+            grep -q "${source}\.cpp::" native-track-tests-list.txt
+          done
+          "$binary" --filter="$filter" --data_path="$GITHUB_WORKSPACE/data" --user_resource_path="$GITHUB_WORKSPACE/data" 2>&1 | tee native-track-tests.log
       - name: Upload native test logs
         if: always()
         uses: actions/upload-artifact@v6
@@ -292,4 +304,6 @@ jobs:
           path: |
             native-routing-tests-list.txt
             native-routing-tests.log
+            native-track-tests-list.txt
+            native-track-tests.log
           if-no-files-found: warn
