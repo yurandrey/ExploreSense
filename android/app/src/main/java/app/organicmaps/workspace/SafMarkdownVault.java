@@ -26,7 +26,7 @@ public final class SafMarkdownVault
       Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE
   };
   private static final int MAX_ENTRIES = 30000;
-  private static final long MAX_BYTES = 16L * 1024 * 1024;
+  private static final long MAX_BYTES = WorkspaceMarkdownInventory.MAX_BYTES;
   private final ContentResolver resolver;
   private final SafWorkspace workspace;
   private final Uri directory;
@@ -223,10 +223,6 @@ public final class SafMarkdownVault
     List<WorkspaceMarkdownInventory.FileEntry> desired = new ArrayList<>(expected.files);
     desired.add(new WorkspaceMarkdownInventory.FileEntry(note.folder, name, bytes));
     WorkspaceMarkdownInventory wanted = new WorkspaceMarkdownInventory(desired);
-    long total = bytes.length;
-    for (WorkspaceMarkdownInventory.FileEntry file : expected.files)
-      if (file.note != null) total += file.note.text.getBytes(StandardCharsets.UTF_8).length;
-    if (total > MAX_BYTES) throw new IOException("Markdown scan size limit");
     Uri parent = folder(note.folder, true);
     if (!expected.sameFiles(scan()) || !parent.equals(folder(note.folder, false)))
       throw new IOException("Markdown inventory changed");
@@ -239,6 +235,8 @@ public final class SafMarkdownVault
     Child current = named(directChildren(parent), name);
     if (current == null || !created.equals(uri(current)) || Document.MIME_TYPE_DIR.equals(current.mime))
       throw new IOException("New Markdown document changed");
+    if (read(created, WorkspaceMarkdownFile.MAX_BYTES).length != 0)
+      throw new IOException("New Markdown document changed before write");
     try (OutputStream out = resolver.openOutputStream(created, "wt"))
     {
       if (out == null) throw new IOException("Cannot write Markdown document");
