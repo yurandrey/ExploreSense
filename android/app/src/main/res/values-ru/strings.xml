@@ -1748,4 +1748,18 @@
     <string name="es_ws_download_unavailable">Общий запрос не удалось проверить или полностью сохранить. Часть метаданных могла сохраниться. Загрузить без изменения общего перечня или отменить и проверить общее хранилище.</string>
     <string name="es_ws_download_untracked">Загрузить без изменения перечня</string>
     <string name="es_ws_download_pending">Запрос на загрузку сохранён. Проверьте ожидающие загрузки и конфликты в общем хранилище.</string>
+    <string name="es_ws_remove_scope">Удалить ресурс</string>
+    <string name="es_ws_remove_here">Удалить только с текущего устройства</string>
+    <string name="es_ws_remove_all">Удалить со всех устройств</string>
+    <string name="es_ws_retain_only">Оставить только на устройствах:</string>
+    <string name="es_ws_remove_here_confirm">Исключить текущее устройство из области загрузки? Удаление файла подтверждается отдельно.</string>
+    <string name="es_ws_remove_all_confirm">Удалить запрос для всех устройств? Пока на каждом устройстве необходимо отдельно подтвердить удаление файла.</string>
+    <string name="es_ws_retain_confirm">Оставить ресурс только на выбранных устройствах? Новые устройства не загрузят его автоматически. Удаление файлов подтверждается отдельно.</string>
+    <string name="es_ws_apply_removal_here">Выполнить удаление на этом устройстве</string>
+    <string name="es_ws_apply_removal_confirm">Удалить эту локальную карту по проверенной команде удаления?</string>
+    <string name="es_ws_removal_pending">Удаление ожидает локального подтверждения</string>
+    <string name="es_ws_removal_claimed">Удаление уже было запрошено. Проверьте состояние карты; для повтора нужна новая команда.</string>
+    <string name="es_ws_removal_submitted">Команда удаления передана картографическому движку. Проверьте состояние карты.</string>
+    <string name="es_ws_removal_not_needed">Локальная карта отсутствует.</string>
+    <string name="es_ws_removal_wait">Удаление отложено: карта используется, загружается, обновляется или не может быть безопасно удалена.</string>
 </resources>

@@ -24,6 +24,9 @@ import app.organicmaps.workspace.ResourceIntent;
 import app.organicmaps.workspace.ResourceInventory;
 import app.organicmaps.workspace.ResourceReconciler;
 import app.organicmaps.workspace.ResourceScope;
+import app.organicmaps.workspace.ResourceRemoval;
+import app.organicmaps.workspace.RemovalLedger;
+import java.util.function.Consumer;
 import app.organicmaps.workspace.WorkspaceDeviceRecord;
 import app.organicmaps.workspace.WorkspaceSession;
 import java.util.ArrayList;
@@ -158,6 +161,11 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
 
   private void run(Task task, boolean apply)
   {
+    run(task, apply, null);
+  }
+
+  private void run(Task task, boolean apply, Consumer<WorkspaceSession> after)
+  {
     if (busy || !isAdded()) return;
     busy = true;
     render();
@@ -181,7 +189,11 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
         if (!isAdded() || getView() == null) return;
         render();
         if (!success || !selectionValid) message(R.string.es_ws_failed);
-        else if (apply && isResumed() && session != null) applyDownloads(session);
+        else if (isResumed() && session != null)
+        {
+          if (after != null) after.accept(session);
+          else if (apply) applyDownloads(session);
+        }
       });
     });
   }
@@ -256,7 +268,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
       row.setPersistent(false);
       boolean supported = MapResourceAdapter.supports(entry.key);
       row.setTitle(supported ? MapManager.nativeGetName(entry.key.resource) : entry.key.resource);
-      row.setSummary(scopeText(session, entry) + "\n" + localText(entry));
+      row.setSummary(scopeText(session, entry) + "\n" + localText(entry) + removalText(session, entry));
       row.setEnabled(ready);
       row.setOnPreferenceClickListener(pref -> { actions(entry); return true; });
       resources.addPreference(row);
@@ -340,14 +352,122 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     }
     if (!MapResourceAdapter.supports(entry.key)) { message(R.string.es_ws_unsupported); return; }
     List<CharSequence> labels = new ArrayList<>();
-    List<Boolean> all = new ArrayList<>();
+    List<Runnable> choices = new ArrayList<>();
     ResourceScope scope = entry.evaluation.scope();
-    if (!scope.equals(ResourceScope.all())) { labels.add(getString(R.string.es_ws_sync_all)); all.add(true); }
-    if (!scope.wants(current.device.id())) { labels.add(getString(R.string.es_ws_sync_here)); all.add(false); }
-    if (labels.isEmpty()) { refresh(true); return; }
-    new PaletteAlertDialogBuilder(requireContext()).setTitle(entry.key.resource)
-        .setItems(labels.toArray(new CharSequence[0]), (d,w) ->
-            run(context -> current.synchronize(context, entry, all.get(w)), true)).show();
+    if (!scope.equals(ResourceScope.all()))
+    {
+      labels.add(getString(R.string.es_ws_sync_all));
+      choices.add(() -> run(context -> current.synchronize(context, entry, true), true));
+    }
+    if (!scope.wants(current.device.id()))
+    {
+      labels.add(getString(R.string.es_ws_sync_here));
+      choices.add(() -> run(context -> current.synchronize(context, entry, false), true));
+    }
+    labels.add(getString(R.string.es_ws_remove_scope));
+    choices.add(() -> removalChoices(current, entry));
+    try
+    {
+      String directive = entry.removalDirective(current.device.id());
+      if (directive != null && !new RemovalLedger(requireContext().getNoBackupFilesDir(),
+          current.binding.id, current.device.id()).claimed(entry.key.id(), directive))
+      {
+        labels.add(getString(R.string.es_ws_apply_removal_here));
+        choices.add(() -> confirmLocalRemoval(current, entry, directive));
+      }
+    }
+    catch (java.io.IOException ex) { message(R.string.es_ws_failed); return; }
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(MapManager.nativeGetName(entry.key.resource))
+        .setItems(labels.toArray(new CharSequence[0]), (d,w) -> choices.get(w).run()).show();
+  }
+
+  private String removalText(WorkspaceSession current, ResourceInventory.Entry entry)
+  {
+    try
+    {
+      String directive = entry.removalDirective(current.device.id());
+      if (directive == null || MapResourceAdapter.state(entry.key) == ResourceReconciler.LocalState.MISSING)
+        return "";
+      boolean claimed = new RemovalLedger(requireContext().getNoBackupFilesDir(),
+          current.binding.id, current.device.id()).claimed(entry.key.id(), directive);
+      return "\n" + getString(claimed ? R.string.es_ws_removal_claimed : R.string.es_ws_removal_pending);
+    }
+    catch (java.io.IOException ex) { return "\n" + getString(R.string.es_ws_failed); }
+  }
+
+  private void removalChoices(WorkspaceSession current, ResourceInventory.Entry entry)
+  {
+    CharSequence[] labels = {getString(R.string.es_ws_remove_here), getString(R.string.es_ws_remove_all),
+        getString(R.string.es_ws_retain_only)};
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_remove_scope)
+        .setItems(labels, (d,w) -> {
+          if (w == 2) chooseRecipients(current, entry);
+          else confirmScope(current, entry, w == 0 ? ResourceRemoval.Mode.HERE : ResourceRemoval.Mode.ALL,
+              java.util.Collections.emptySet());
+        }).setNegativeButton(android.R.string.cancel, null).show();
+  }
+
+  private void chooseRecipients(WorkspaceSession current, ResourceInventory.Entry entry)
+  {
+    List<WorkspaceDeviceRecord.Entry> devices = current.devices;
+    CharSequence[] names = new CharSequence[devices.size()];
+    boolean[] checked = new boolean[devices.size()];
+    for (int i = 0; i < devices.size(); i++)
+    {
+      WorkspaceDeviceRecord.Entry device = devices.get(i);
+      if (device.state != app.organicmaps.workspace.WorkspaceHistory.State.LIVE)
+      {
+        message(R.string.es_ws_conflict);
+        return;
+      }
+      names[i] = String.join(" / ", device.names) + " (" + device.id.toString() + ")";
+      checked[i] = entry.evaluation.scope().wants(device.id);
+    }
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_retain_only)
+        .setMultiChoiceItems(names, checked, (d,w,v) -> checked[w] = v)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(android.R.string.ok, (d,w) -> {
+          Set<UUID> selected = new HashSet<>();
+          for (int i = 0; i < checked.length; i++) if (checked[i]) selected.add(devices.get(i).id);
+          confirmScope(current, entry, ResourceRemoval.Mode.SELECTED, selected);
+        }).show();
+  }
+
+  private void confirmScope(WorkspaceSession current, ResourceInventory.Entry entry,
+                            ResourceRemoval.Mode mode, Set<UUID> selected)
+  {
+    int text = mode == ResourceRemoval.Mode.HERE ? R.string.es_ws_remove_here_confirm :
+        mode == ResourceRemoval.Mode.ALL || selected.isEmpty() ? R.string.es_ws_remove_all_confirm :
+            R.string.es_ws_retain_confirm;
+    new PaletteAlertDialogBuilder(requireContext()).setMessage(text)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(android.R.string.ok, (d,w) ->
+            run(context -> current.remove(context, entry, mode, selected), false)).show();
+  }
+
+  private void confirmLocalRemoval(WorkspaceSession current, ResourceInventory.Entry entry, String directive)
+  {
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(MapManager.nativeGetName(entry.key.resource))
+        .setMessage(R.string.es_ws_apply_removal_confirm)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(android.R.string.ok, (d,w) -> run(
+            context -> current.reviewRemoval(context, entry, directive), false, fresh -> {
+              try
+              {
+                MapResourceAdapter.RemovalResult result =
+                    MapResourceAdapter.applyReviewedRemoval(requireContext(), fresh, entry.key, directive);
+                render();
+                int text = switch (result)
+                {
+                  case SUBMITTED -> R.string.es_ws_removal_submitted;
+                  case NOT_NEEDED -> R.string.es_ws_removal_not_needed;
+                  case CLAIMED -> R.string.es_ws_removal_claimed;
+                  case WAIT -> R.string.es_ws_removal_wait;
+                };
+                message(text);
+              }
+              catch (Exception ex) { render(); message(R.string.es_ws_failed); }
+            })).show();
   }
 
   /** Explicit foreground action only; no hidden automatic downloads yet. */

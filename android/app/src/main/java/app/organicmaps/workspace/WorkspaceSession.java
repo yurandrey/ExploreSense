@@ -4,6 +4,8 @@ import android.content.Context;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
+import java.util.HashSet;
+import java.util.UUID;
 
 /** Storage-thread operations for the selected workspace. No native map calls. */
 public final class WorkspaceSession
@@ -113,6 +115,67 @@ public final class WorkspaceSession
     if (!WorkspaceDownloadBatch.approved(result.inventory, device.id(), keys, all))
       throw new IOException("Map scope changed during publication");
     return result;
+  }
+
+  /** Publish the reviewed removal intent only; no native side effects here. */
+  public WorkspaceSession remove(Context context, ResourceInventory.Entry entry, ResourceRemoval.Mode mode,
+                                 Set<UUID> selected) throws IOException
+  {
+    if (!inventory.complete() || !inventory.entries().contains(entry) ||
+        entry.evaluation.state() != ResourceIntent.State.READY)
+      throw new IOException("Resource not ready");
+    WorkspaceReplica replica = binding.open(context).replica();
+    WorkspaceReplica.Snapshot fresh = replica.refresh();
+    if (!fresh.sharedComplete()) throw new IOException("Workspace inventory incomplete");
+    List<WorkspaceRevision> revisions = fresh.revisionsFor(entry.key.id(), ResourceIntent.KIND);
+    ResourceIntent.Evaluation current = ResourceIntent.evaluate(entry.key, revisions);
+    if (current.state() != ResourceIntent.State.READY || !current.heads().equals(entry.evaluation.heads()))
+      throw new IOException("Resource changed; refresh");
+    Set<UUID> knownDevices = new HashSet<>();
+    for (WorkspaceDeviceRecord.Entry record : WorkspaceDeviceRecord.entries(fresh))
+    {
+      if (record.state != WorkspaceHistory.State.LIVE)
+        throw new IOException("Device registry conflict");
+      knownDevices.add(record.id);
+    }
+    if (!knownDevices.contains(device.id())) throw new IOException("Current device not registered");
+    if (mode == ResourceRemoval.Mode.SELECTED)
+    {
+      Set<UUID> reviewed = new HashSet<>();
+      for (WorkspaceDeviceRecord.Entry record : devices) reviewed.add(record.id);
+      if (!reviewed.equals(knownDevices)) throw new IOException("Device list changed; refresh");
+    }
+    ResourceIntent operation = ResourceRemoval.operation(entry.key, mode, selected, knownDevices);
+    ActiveWorkspace.requireCurrent(context, binding);
+    replica.publish(operation.append(device.id(), revisions));
+    return load(context, binding, device.name());
+  }
+
+  /** Refresh and verify an exact removal command explicitly reviewed on this device. */
+  public WorkspaceSession reviewRemoval(Context context, ResourceInventory.Entry entry, String directive)
+      throws IOException
+  {
+    if (!inventory.complete() || !inventory.entries().contains(entry) ||
+        directive == null || !directive.equals(entry.removalDirective(device.id())))
+      throw new IOException("Removal not reviewed");
+    WorkspaceSession fresh = load(context, binding, device.name());
+    ResourceInventory.Entry match = fresh.removalEntry(entry.key, directive);
+    if (match == null || !match.evaluation.heads().equals(entry.evaluation.heads()))
+      throw new IOException("Removal changed; refresh");
+    return fresh;
+  }
+
+  public ResourceInventory.Entry removalEntry(ResourceIntent.Key key, String directive) throws IOException
+  {
+    if (!inventory.complete() || directive == null) return null;
+    boolean registered = false;
+    for (WorkspaceDeviceRecord.Entry record : devices)
+      if (record.id.equals(device.id()) && record.state == WorkspaceHistory.State.LIVE)
+        registered = true;
+    if (!registered) return null;
+    for (ResourceInventory.Entry entry : inventory.entries())
+      if (key.equals(entry.key) && directive.equals(entry.removalDirective(device.id()))) return entry;
+    return null;
   }
 
   public WorkspaceSession mergeAdditions(Context context, ResourceInventory.Entry entry) throws IOException

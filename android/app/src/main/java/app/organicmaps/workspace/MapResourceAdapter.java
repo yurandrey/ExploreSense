@@ -1,6 +1,9 @@
 package app.organicmaps.workspace;
 
+import android.content.Context;
 import androidx.annotation.UiThread;
+import app.organicmaps.downloader.OnmapDownloader;
+import java.io.IOException;
 import app.organicmaps.downloader.MapManagerHelper;
 import app.organicmaps.sdk.downloader.CountryItem;
 import app.organicmaps.sdk.downloader.MapManager;
@@ -75,9 +78,39 @@ public final class MapResourceAdapter
         network, space, retryAllowed, false, safeRemoval);
   }
 
-  /** Recheck immediately, then delegate one action to the original downloader.
-   * Physical deletion is intentionally not enabled until workspace UI consent
-   * and native/Android integration tests are in place. */
+  public enum RemovalResult { NOT_NEEDED, WAIT, CLAIMED, SUBMITTED }
+
+  /** Only called after explicit local confirmation and a fresh reviewed session.
+   * Do not use this as a background reconciliation hook. Native deletion is
+   * restricted to directly registered non-bundled leaves. */
+  public static RemovalResult applyReviewedRemoval(Context context, WorkspaceSession session,
+                                                   ResourceIntent.Key key, String directive)
+      throws IOException
+  {
+    ActiveWorkspace.requireCurrent(context, session.binding);
+    ResourceInventory.Entry entry = session.removalEntry(key, directive);
+    if (entry == null || !supports(key)) return RemovalResult.WAIT;
+    ResourceReconciler.LocalState local = state(key);
+    RemovalLedger ledger = new RemovalLedger(context.getNoBackupFilesDir(), session.binding.id, session.device.id());
+    if (ledger.claimed(key.id(), directive)) return RemovalResult.CLAIMED;
+    if (local == ResourceReconciler.LocalState.MISSING) return RemovalResult.NOT_NEEDED;
+    // Do not cancel an in-progress update and accidentally remove an older
+    // usable map. The user can retry after the ordinary downloader settles.
+    if (local != ResourceReconciler.LocalState.INSTALLED && local != ResourceReconciler.LocalState.OUTDATED)
+      return RemovalResult.WAIT;
+    if (!canRemove(key.resource, local)) return RemovalResult.WAIT;
+    if (!ledger.claim(key.id(), directive)) return RemovalResult.CLAIMED;
+    // Same main-thread turn, no deferred runnable or automatic replay.
+    MapManager.nativeCancel(key.resource);
+    if (!MapManager.nativeCanDeleteWorkspaceMap(key.resource) ||
+        !canRemove(key.resource, state(key)))
+      return RemovalResult.CLAIMED;
+    MapManager.nativeDelete(key.resource);
+    OnmapDownloader.setAutodownloadLocked(true);
+    return RemovalResult.SUBMITTED;
+  }
+
+  /** Recheck immediately, then delegate one action to the original downloader. */
   public static ResourceReconciler.Action reconcileDownload(ResourceInventory inventory,
       ResourceInventory.Entry entry, UUID device, boolean retryAllowed)
   {

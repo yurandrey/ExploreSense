@@ -1835,4 +1835,18 @@
     <string name="es_ws_download_unavailable">The shared request could not be verified or fully saved. Some metadata may already have been saved. Download without changing the shared list, or cancel and check Shared storage.</string>
     <string name="es_ws_download_untracked">Download without changing list</string>
     <string name="es_ws_download_pending">Map request saved. Check Shared storage for pending downloads or conflicts.</string>
+    <string name="es_ws_remove_scope">Remove resource</string>
+    <string name="es_ws_remove_here">Remove only from this device</string>
+    <string name="es_ws_remove_all">Remove from all devices</string>
+    <string name="es_ws_retain_only">Keep only on devices:</string>
+    <string name="es_ws_remove_here_confirm">Exclude this device from the download scope? Local file removal is confirmed separately.</string>
+    <string name="es_ws_remove_all_confirm">Remove the request for all devices? Each device must currently confirm local file removal separately.</string>
+    <string name="es_ws_retain_confirm">Keep the resource only on the selected devices? New devices will not download it automatically. Local file removal is confirmed separately.</string>
+    <string name="es_ws_apply_removal_here">Apply removal on this device</string>
+    <string name="es_ws_apply_removal_confirm">Delete this locally installed map using the reviewed removal request?</string>
+    <string name="es_ws_removal_pending">Removal awaiting local confirmation</string>
+    <string name="es_ws_removal_claimed">Removal already attempted. Check the map status; a new request is needed to retry.</string>
+    <string name="es_ws_removal_submitted">Removal submitted to the map engine. Check the map status.</string>
+    <string name="es_ws_removal_not_needed">No local map to remove.</string>
+    <string name="es_ws_removal_wait">Removal deferred: map in use, downloading, updating or not safely removable.</string>
 </resources>
