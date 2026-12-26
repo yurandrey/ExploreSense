@@ -101,8 +101,8 @@ public final class SafMarkdownVault
       if (Document.MIME_TYPE_DIR.equals(child.mime))
       {
         // Editor metadata is not a user note subtree.
-        if (".obsidian".equals(child.name) || ".git".equals(child.name) || ".trash".equals(child.name)) continue;
-        WorkspaceMarkdownFile.requireComponent(child.name);
+        if (WorkspaceMarkdownFile.editorDirectory(child.name)) continue;
+        WorkspaceMarkdownFile.requireFolder(folder.isEmpty() ? child.name : folder + "/" + child.name);
         walk(uri, folder.isEmpty() ? child.name : folder + "/" + child.name, depth + 1, scan);
       }
       else if (WorkspaceMarkdownFile.markdown(child.name))
