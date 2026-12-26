@@ -17,9 +17,11 @@ import java.util.UUID;
  * the ordinary device note checkpoint. This class never publishes or deletes. */
 public final class WorkspaceMarkdownInventory
 {
+  static final long MAX_BYTES = 16L * 1024 * 1024;
   public static final class FileEntry
   {
     public final String folder, name, hash;
+    public final int size;
     public final WorkspaceNote note;
 
     public FileEntry(String folder, String name, byte[] bytes) throws IOException
@@ -31,6 +33,7 @@ public final class WorkspaceMarkdownInventory
       this.folder = folder;
       this.name = name;
       hash = WorkspaceRevision.sha256(bytes);
+      size = bytes.length;
       note = WorkspaceMarkdownFile.identity(name) == null ? null :
           WorkspaceMarkdownFile.decode(folder, name, bytes);
     }
@@ -70,8 +73,11 @@ public final class WorkspaceMarkdownInventory
     Map<String, FileEntry> paths = new TreeMap<>();
     Map<UUID, List<FileEntry>> ids = new TreeMap<>();
     List<FileEntry> ordinary = new ArrayList<>();
+    long total = 0;
     for (FileEntry file : input)
     {
+      total += file.size;
+      if (total > MAX_BYTES) throw new IOException("Markdown inventory size limit");
       if (paths.put(file.path(), file) != null) throw new IOException("Duplicate Markdown path");
       if (file.note == null) ordinary.add(file);
       else ids.computeIfAbsent(file.note.id, unused -> new ArrayList<>()).add(file);
