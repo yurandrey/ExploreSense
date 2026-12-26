@@ -164,3 +164,7 @@ Source e344a8e removes age-based report expiry, keeps observation time and last 
 ## Durable local provenance evidence and route downloader integration (2026-12-26)
 
 Source 55fbea5: explicit route map scope and cancellation, no first-run location map offer, persistent connection epoch, native local file provenance records and physical identity recheck. 26/26 actual standalone Linux C++ checks (also sanitizer run), 17/17 existing Java tests and 77 assertions, exact blob hashes matched. Native automatic removal still requires current-process live registration; persisted evidence alone does not restore authority. Android/native integration and v2 binding Robolectric test not run. No APK trigger.
+
+## Initial note publication (2026-12-26)
+
+Source ad5f6ad: stable UUID, logical folder/title and exact UTF-8 Markdown revision payload, read-only snapshot of current NotesStore, reviewed initial publication of new UUIDs only through shared revision store; identical skipped, divergent/deleted preserved. 21/21 isolated Java regression methods, 95 assertions; changed blob hashes verified, Android integration not run. No reverse sync, real .md files, attachments or other user data migration yet. Automatic deletion restoration remains disabled pending safety validation. No APK trigger.
