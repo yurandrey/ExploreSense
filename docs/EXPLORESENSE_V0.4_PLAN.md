@@ -156,3 +156,7 @@ User requests permanent removal of map downloads by location. Source bc2679c rem
 ## Advisory availability and revision indexing (2026-12-26)
 
 Source c0294f2: coarse per-device availability reports with timestamp, checksum and unknown/stale handling; settings dialog, foreground publication, immutable object/kind indexes, deterministic additive merge on foreground scan. Exact pure Java regression 14/14, 59 assertions, 17 matching blobs; index-specific new CI test not run locally, Android integration untested. No automatic physical deletion, no build trigger.
+
+## Non-expiring availability and bounded automatic removal (2026-12-26)
+
+Source e344a8e removes age-based report expiry, keeps observation time and last verified state. Process-local owned map download and causally later explicit removal wired into foreground scanner with exact native file registration check, one-shot ledger and active binding epoch. Other maps still require local confirmation; not durable across restart. Actual Java regression 17/17, 77 assertions, five changed source blobs verified; native/Android behavior not compiled/tested. No build trigger.
