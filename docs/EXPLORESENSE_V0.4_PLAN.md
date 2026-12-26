@@ -116,3 +116,7 @@ User approved shared workspace, Markdown notes in both storage modes, metadata-o
 ## V0.4.3 core checkpoint (2026-12-26)
 
 Source 10d449f: pure-Java resource scope, immutable revision envelope/history, private revision storage and six regression tests. Local exact-source javac and lightweight harness: 6/6 methods, 32 assertions plus expected exceptions. Not connected to live app, no SAF, no migration, no Android build. See workspace plan for limits/next steps. Existing V0.4.1/2 CI and device acceptance pending; build held.
+
+## V0.4.3 SAF and replica checkpoint (2026-12-26)
+
+Source c7322a9 adds local SAF revision backend, private per-workspace device identity, cached known revision reconciliation and bounded validated union. 6/6 isolated replica tests, 20 assertions plus expected errors, exact source hashes checked. Android SAF/identity and full integration untested. Workspace root binding, registration, resource operation codec, data migration and Markdown remain. Build held.
