@@ -209,6 +209,7 @@ public final class WorkspaceSession
     if (checked != null) replica.publish(checked);
     var verified = replica.refresh();
     requireRegistered(verified);
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
     WorkspaceMarkdownProvenance.requireConfirmed(verified, target, reviewedHead);
     var verifiedFiles = vault.scan();
     if (!files.sameFiles(verifiedFiles)) throw new IOException("Markdown inventory changed");
@@ -267,7 +268,7 @@ public final class WorkspaceSession
     var verifiedFiles = vault.scan();
     WorkspaceMarkdownEdit.verify(verifiedHistory, verifiedFiles, baseline, checked);
     var checkedHistory = recordMarkdownObservation(context, replica, vault, checkpoint,
-        baseline, verifiedHistory, verifiedFiles, target, checked.publication.id());
+        baseline, verifiedHistory, verifiedFiles, target, checked.publication.id(), null);
     WorkspaceMarkdownEdit.verify(checkedHistory, verifiedFiles, baseline, checked);
     ActiveWorkspace.withCurrent(context, binding, () -> {
       // Validate the local source against the prepublication state again.
@@ -286,9 +287,10 @@ public final class WorkspaceSession
   private WorkspaceReplica.Snapshot recordMarkdownObservation(Context context,
       WorkspaceReplica replica, SafMarkdownVault vault, WorkspaceMarkdownCheckpoint checkpoint,
       java.util.Map<UUID, String> baseline, WorkspaceReplica.Snapshot history,
-      WorkspaceMarkdownInventory files, UUID target, String head) throws IOException
+      WorkspaceMarkdownInventory files, UUID target, String head, WorkspaceRevision intent) throws IOException
   {
     requireRegistered(history);
+    requireMarkdownObservationJournal(history, target, baseline.get(target), head, intent);
     ActiveWorkspace.requireCurrent(context, binding);
     var planned = WorkspaceMarkdownProvenance.advance(history, files, baseline,
         device.id(), target, head);
@@ -296,6 +298,7 @@ public final class WorkspaceSession
       throw new IOException("Markdown observation changed");
     var before = replica.refresh();
     requireRegistered(before);
+    requireMarkdownObservationJournal(before, target, baseline.get(target), head, intent);
     var checked = WorkspaceMarkdownProvenance.advance(before, files, baseline,
         device.id(), target, head);
     if (planned != null && checked != null && !planned.id().equals(checked.id()))
@@ -304,10 +307,18 @@ public final class WorkspaceSession
     if (checked != null) replica.publish(checked);
     var verified = replica.refresh();
     requireRegistered(verified);
+    requireMarkdownObservationJournal(verified, target, baseline.get(target), head, intent);
     WorkspaceMarkdownProvenance.requireConfirmed(verified, target, head);
     if (!files.sameFiles(vault.scan())) throw new IOException("Observed Markdown file changed");
     files.acknowledgeExact(verified, baseline, java.util.Map.of(target, head));
     return verified;
+  }
+
+  private static void requireMarkdownObservationJournal(WorkspaceReplica.Snapshot snapshot,
+      UUID target, String base, String head, WorkspaceRevision intent) throws IOException
+  {
+    if (intent == null) WorkspaceMarkdownUpdateJournal.requireIdle(snapshot, target);
+    else WorkspaceMarkdownUpdateJournal.requirePending(snapshot, target, intent, base, head);
   }
 
   /** Recover an already projected edit after an interrupted checkpoint
@@ -339,7 +350,7 @@ public final class WorkspaceSession
     requireProjectionSource(context, source, reviewedHead);
     WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
     var observed = recordMarkdownObservation(context, replica, vault, checkpoint,
-        baseline, verified, files, target, reviewedHead);
+        baseline, verified, files, target, reviewedHead, null);
     ActiveWorkspace.withCurrent(context, binding, () -> {
       requireProjectionSource(context, source, reviewedHead);
       checkpoint.acknowledge(baseline, java.util.Map.of(target, reviewedHead), files, observed);
@@ -468,7 +479,7 @@ public final class WorkspaceSession
     requireProjectionSource(context, plan.desired, plan.head);
     var verifiedFiles = vault.verifyReplacement(plan, intent);
     var observed = recordMarkdownObservation(context, replica, vault, checkpoint,
-        baseline, snapshot, verifiedFiles, target, plan.head);
+        baseline, snapshot, verifiedFiles, target, plan.head, intent);
     WorkspaceMarkdownUpdateJournal.requirePending(observed, target, intent, plan.base, plan.head);
     var receipt = WorkspaceMarkdownUpdateJournal.complete(observed, verifiedFiles, baseline,
         target, intent, device.id());
