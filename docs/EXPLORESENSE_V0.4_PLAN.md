@@ -65,3 +65,8 @@ Any note can be selected for deletion; confirmation lists current linked objects
 ## Initial recorder audit
 
 See [inherited track subsystem audit](EXPLORESENSE_TRACK_RECORDING_AUDIT.md). Existing local recorder and foreground service will be extended, not duplicated. Actual new recording policy still pending.
+
+## Additional user requirements (2026-12-26)
+
+- Reset pedometer to zero and pause immediately; stop existing foreground service, ignore late events, explicit start required. Source implemented with regression test.
+- Explicit track rest stop: record position when available, start/end and separate accumulated rest duration; no movement geometry across stop, ordinary pause is distinct. Persist and restore, include in saved track analysis. Implementation in progress.

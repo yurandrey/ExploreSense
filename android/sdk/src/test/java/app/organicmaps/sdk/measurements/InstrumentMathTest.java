@@ -96,20 +96,26 @@ public class InstrumentMathTest
     assertArrayEquals(new double[]{0,1000}, e.gestureWindow(2,250,0.1,0.5,0.5), 0.00001);
   }
 
-  @Test public void stepResetWhileRunningKeepsCounterBaseline()
+  @Test public void resetStepsPausesAndRejectsLateEvents()
   {
-    StepSession steps = new StepSession(0);
+    StepSession steps=new StepSession(0);
     steps.start();
     assertTrue(steps.acceptCounter(1000));
     assertTrue(steps.acceptCounter(1012));
-    steps.resetCount();
-    assertTrue(steps.active());
-    assertEquals(0, steps.count());
-    assertTrue(steps.acceptCounter(1013));
-    assertEquals(1, steps.count());
-    steps.resetCount();
-    assertTrue(steps.acceptStep());
-    assertEquals(1, steps.count());
+    steps.reset();
+    assertFalse(steps.active());
+    assertFalse(steps.hasBaseline());
+    assertEquals(0,steps.count());
+    assertFalse(steps.acceptCounter(1013));
+    assertFalse(steps.acceptStep());
+    steps.start();
+    assertTrue(steps.acceptCounter(2000));
+    assertEquals(0,steps.count());
+    assertTrue(steps.acceptCounter(2003));
+    assertEquals(3,steps.count());
+    steps.reset();
+    assertFalse(steps.active());
+    assertEquals(0,steps.count());
   }
 
   @Test public void tiltNormalAxisDistinguishesFaceUpAndDown()

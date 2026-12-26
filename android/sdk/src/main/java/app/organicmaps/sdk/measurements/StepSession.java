@@ -38,9 +38,6 @@ public final class StepSession
     count = 0;
   }
 
-  /** Zero the displayed count without changing listener/session state or the last hardware baseline. */
-  public void resetCount() { count = 0; }
-
   public boolean acceptCounter(double cumulative)
   {
     if (!active || !(cumulative >= 0 && cumulative <= 9_007_199_254_740_991L) ||
