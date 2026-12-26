@@ -170,7 +170,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
       if (!expected.equals(bindingToken(previous))) throw new java.io.IOException("Workspace selection changed");
       ActiveWorkspace selected = ActiveWorkspace.connect(context, data.getData(), data.getFlags(), create, previous);
       return WorkspaceSession.load(context, selected, context.getString(R.string.es_ws_default_device));
-    }, false);
+    }, false, ready -> app.organicmaps.workspace.WorkspaceForegroundSync.requestSoon());
   }
 
   private interface Task { WorkspaceSession execute(Context context) throws Exception; }
@@ -238,9 +238,8 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     java.util.concurrent.atomic.AtomicReference<WorkspaceNoteSync.Plan> result =
         new java.util.concurrent.atomic.AtomicReference<>();
     run(context -> {
-      WorkspaceSession fresh = current.synchronizeNotesAutomatically(context, () -> true);
-      result.set(fresh.previewNoteSync(context));
-      return fresh;
+      result.set(current.previewNoteSync(context));
+      return current;
     }, false, ready -> {
       WorkspaceNoteSync.Plan plan = result.get();
       if (plan == null) return;
@@ -289,7 +288,8 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     WorkspaceNoteSyncStatus.Result noteStatus = WorkspaceNoteSyncStatus.get(binding);
     getPreference("es_ws_sync_notes").setSummary(noteStatus == null ?
         getString(R.string.es_ws_note_auto_wait) : noteStatus.failed ?
-        getString(R.string.es_ws_note_auto_error) :
+        getString(R.string.es_ws_note_auto_error) : noteStatus.deferred ?
+        getString(R.string.es_ws_note_auto_deferred) :
         getString(R.string.es_ws_note_auto_conflicts, noteStatus.conflicts));
   }
 

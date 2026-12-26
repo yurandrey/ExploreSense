@@ -50,6 +50,18 @@ public final class WorkspaceForegroundSync
     MAIN.removeCallbacks(TICK);
   }
 
+  /** Request a prompt scan after connecting a workspace or closing a note
+   * view. Coalesced on the existing foreground scheduler, no new worker. */
+  public static void requestSoon()
+  {
+    MAIN.post(() -> {
+      if (!visible(owner.get())) return;
+      lastNoteScan = -INTERVAL;
+      MAIN.removeCallbacks(TICK);
+      MAIN.postDelayed(TICK, 1500);
+    });
+  }
+
   private static void tick()
   {
     Activity activity = owner.get();
@@ -64,9 +76,10 @@ public final class WorkspaceForegroundSync
     Context context = activity.getApplicationContext();
     ThreadPool.getStorage().execute(() -> {
       WorkspaceSession session = null;
+      ActiveWorkspace binding = null;
       try
       {
-        ActiveWorkspace binding = ActiveWorkspace.read(context);
+        binding = ActiveWorkspace.read(context);
         if (binding != null)
         {
           if (generation != token) throw new java.io.IOException("Foreground changed");
@@ -100,7 +113,11 @@ public final class WorkspaceForegroundSync
           }
         }
       }
-      catch (Exception ignored) { session = null; }
+      catch (Exception ignored)
+      {
+        if (binding != null && generation == token) WorkspaceNoteSyncStatus.failed(binding);
+        session = null;
+      }
       final WorkspaceSession ready = session;
       MAIN.post(() -> {
         running = false;

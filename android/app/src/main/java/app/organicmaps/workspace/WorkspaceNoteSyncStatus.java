@@ -8,13 +8,14 @@ public final class WorkspaceNoteSyncStatus
   {
     private final ActiveWorkspace binding;
     public final long conflicts;
-    public final boolean failed;
+    public final boolean failed, deferred;
 
-    private Result(ActiveWorkspace binding, long conflicts, boolean failed)
+    private Result(ActiveWorkspace binding, long conflicts, boolean failed, boolean deferred)
     {
       this.binding = binding;
       this.conflicts = conflicts;
       this.failed = failed;
+      this.deferred = deferred;
     }
   }
 
@@ -36,14 +37,21 @@ public final class WorkspaceNoteSyncStatus
 
   static void success(ActiveWorkspace binding, long conflicts)
   {
-    last = new Result(binding, conflicts, false);
+    last = new Result(binding, conflicts, false, false);
     notifyListeners();
   }
 
   static void failed(ActiveWorkspace binding)
   {
     Result previous = get(binding);
-    last = new Result(binding, previous == null ? 0 : previous.conflicts, true);
+    last = new Result(binding, previous == null ? 0 : previous.conflicts, true, false);
+    notifyListeners();
+  }
+
+  static void deferred(ActiveWorkspace binding)
+  {
+    Result previous = get(binding);
+    last = new Result(binding, previous == null ? 0 : previous.conflicts, false, true);
     notifyListeners();
   }
 

@@ -125,7 +125,11 @@ public final class WorkspaceSession
       java.util.function.BooleanSupplier active) throws IOException
   {
     requireActive(active);
-    if (app.organicmaps.settings.NotesStore.workspaceViewOpen()) return this;
+    if (app.organicmaps.settings.NotesStore.workspaceViewOpen())
+    {
+      WorkspaceNoteSyncStatus.deferred(binding);
+      return this;
+    }
     WorkspaceReplica replica = binding.open(context).replica();
     WorkspaceReplica.Snapshot fresh = replica.refresh();
     requireRegistered(fresh);

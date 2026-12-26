@@ -367,6 +367,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     {
       workspaceViewRegistered = false;
       NotesStore.closeWorkspaceView();
+      app.organicmaps.workspace.WorkspaceForegroundSync.requestSoon();
     }
     super.onDestroyView();
   }
