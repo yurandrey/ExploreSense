@@ -154,12 +154,14 @@ public final class WorkspaceSession
     var files = vault.scan();
     var fresh = replica.refresh();
     requireRegistered(fresh);
+    WorkspaceMarkdownUpdateJournal.requireIdle(fresh, target);
     WorkspaceNote note = files.creationCandidate(fresh, baseline, target, reviewedHead);
     requireProjectionSource(context, note, reviewedHead);
     if (!checkpoint.read().equals(baseline) || !files.sameFiles(vault.scan()))
       throw new IOException("Markdown review changed");
     var before = replica.refresh();
     requireRegistered(before);
+    WorkspaceMarkdownUpdateJournal.requireIdle(before, target);
     var reservation = WorkspaceMarkdownProvenance.reserve(before, files, baseline,
         device.id(), target, reviewedHead);
     requireProjectionSource(context, note, reviewedHead);
@@ -168,6 +170,7 @@ public final class WorkspaceSession
     replica.publish(reservation);
     var reserved = replica.refresh();
     requireRegistered(reserved);
+    WorkspaceMarkdownUpdateJournal.requireIdle(reserved, target);
     var checked = files.creationCandidate(reserved, baseline, target, reviewedHead, reservation);
     requireProjectionSource(context, checked, reviewedHead);
     if (!checkpoint.read().equals(baseline)) throw new IOException("Markdown checkpoint changed");
@@ -188,6 +191,7 @@ public final class WorkspaceSession
     var files = vault.scan();
     var fresh = replica.refresh();
     requireRegistered(fresh);
+    WorkspaceMarkdownUpdateJournal.requireIdle(fresh, target);
     var confirmation = WorkspaceMarkdownProvenance.confirm(fresh, files, baseline,
         device.id(), target, reviewedHead);
     WorkspaceNote note = WorkspaceNote.decode(fresh.history(target, WorkspaceNote.KIND).heads().get(0));
@@ -196,6 +200,7 @@ public final class WorkspaceSession
       throw new IOException("Markdown recovery changed");
     var before = replica.refresh();
     requireRegistered(before);
+    WorkspaceMarkdownUpdateJournal.requireIdle(before, target);
     var checked = WorkspaceMarkdownProvenance.confirm(before, files, baseline,
         device.id(), target, reviewedHead);
     if (confirmation != null && checked != null && !confirmation.id().equals(checked.id()))
@@ -221,6 +226,7 @@ public final class WorkspaceSession
     ActiveWorkspace.requireCurrent(context, binding);
     if (app.organicmaps.settings.NotesStore.workspaceViewOpen())
       throw new IOException("Note view is open");
+    WorkspaceMarkdownUpdateJournal.requireIdle(snapshot, target);
     // A tracked external edit requires confirmed shared projection history.
     WorkspaceMarkdownProvenance.requireConfirmed(snapshot, target, reviewedHead);
     var notes = new WorkspaceNoteCheckpoint(context, binding.id, device.id());
@@ -319,6 +325,7 @@ public final class WorkspaceSession
     var files = vault.scan();
     var fresh = replica.refresh();
     requireRegistered(fresh);
+    WorkspaceMarkdownUpdateJournal.requireIdle(fresh, target);
     WorkspaceNote note = null;
     for (var item : files.review(fresh, baseline))
       if (item.id.equals(target) && item.action == WorkspaceMarkdownInventory.Action.CONVERGED &&
@@ -330,6 +337,7 @@ public final class WorkspaceSession
     var verified = replica.refresh();
     requireRegistered(verified);
     requireProjectionSource(context, source, reviewedHead);
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
     var observed = recordMarkdownObservation(context, replica, vault, checkpoint,
         baseline, verified, files, target, reviewedHead);
     ActiveWorkspace.withCurrent(context, binding, () -> {
@@ -352,6 +360,7 @@ public final class WorkspaceSession
     if (app.organicmaps.settings.NotesStore.workspaceViewOpen())
       throw new IOException("Note view is open");
     var local = app.organicmaps.settings.NotesStore.workspaceSnapshot(context);
+    WorkspaceMarkdownUpdateJournal.requireIdle(snapshot, target);
     var plan = WorkspaceMarkdownConflict.prepare(snapshot, files, projected, notes,
         local.notes, device.id(), target);
     ActiveWorkspace.requireCurrent(context, binding);
@@ -376,6 +385,7 @@ public final class WorkspaceSession
       ActiveWorkspace.requireCurrent(context, binding);
       var snapshot = replica.refresh();
       requireRegistered(snapshot);
+      WorkspaceMarkdownUpdateJournal.requireIdle(snapshot, target);
       WorkspaceMarkdownConflict.verifyProgress(snapshot, plan, i);
       var files = vault.scan();
       if (app.organicmaps.settings.NotesStore.workspaceViewOpen())
@@ -389,6 +399,96 @@ public final class WorkspaceSession
         replica.publish(plan.publications.get(i));
       }
     }
+  }
+
+  /** Read-only preview of an unchanged file whose shared body has advanced. */
+  public WorkspaceMarkdownUpdate.Plan previewMarkdownBodyUpdate(Context context, UUID target,
+      String reviewedHead) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var files = workspace.openMarkdownVault().scan();
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    WorkspaceMarkdownUpdateJournal.requireIdle(snapshot, target);
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var plan = WorkspaceMarkdownUpdate.prepare(snapshot, files, baseline, target, reviewedHead);
+    requireProjectionSource(context, plan.desired, reviewedHead);
+    return plan;
+  }
+
+  /** Reviewed body-only replacement. Publish the shared intent before any
+   * mutable file operation. Incomplete operations remain blocked, never
+   * silently repeated. Retain the old document and immutable history. */
+  public void replaceMarkdownBody(Context context, UUID target, String reviewedHead,
+      String reviewed) throws IOException
+  {
+    var plan = previewMarkdownBodyUpdate(context, target, reviewedHead);
+    if (!plan.reviewId.equals(reviewed)) throw new IOException("Markdown update review changed");
+    SafWorkspace workspace = binding.open(context);
+    WorkspaceReplica replica = workspace.replica();
+    SafMarkdownVault vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var files = vault.scan();
+    if (!plan.before.sameFiles(files) || !plan.base.equals(baseline.get(target)))
+      throw new IOException("Markdown update source changed");
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var intent = WorkspaceMarkdownUpdateJournal.begin(snapshot, plan, device.id());
+    requireProjectionSource(context, plan.desired, plan.head);
+    replica.publish(intent);
+    vault.replaceBody(plan, intent, () -> {
+      ActiveWorkspace.requireCurrent(context, binding);
+      var fresh = replica.refresh();
+      requireRegistered(fresh);
+      WorkspaceMarkdownUpdateJournal.requirePending(fresh, target, intent, plan.base, plan.head);
+      WorkspaceMarkdownUpdate.verifyHistory(fresh, plan);
+      if (!checkpoint.read().equals(baseline)) throw new IOException("Markdown update checkpoint changed");
+      requireProjectionSource(context, plan.desired, plan.head);
+    });
+    finishMarkdownBodyUpdate(context, target, intent.id());
+  }
+
+  /** Complete a promoted replacement after an interruption. Only observes
+   * an exact new file and exact retained original; never retries a rename,
+   * restores a missing document or writes a partial staging file. */
+  public void finishMarkdownBodyUpdate(Context context, UUID target, String reviewedIntent)
+      throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    WorkspaceReplica replica = workspace.replica();
+    SafMarkdownVault vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var files = vault.scan();
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var plan = WorkspaceMarkdownUpdate.recoveryPlan(snapshot, files, baseline, target, reviewedIntent);
+    var intent = WorkspaceMarkdownUpdateJournal.inspect(snapshot, target).record;
+    requireProjectionSource(context, plan.desired, plan.head);
+    var verifiedFiles = vault.verifyReplacement(plan, intent);
+    var observed = recordMarkdownObservation(context, replica, vault, checkpoint,
+        baseline, snapshot, verifiedFiles, target, plan.head);
+    WorkspaceMarkdownUpdateJournal.requirePending(observed, target, intent, plan.base, plan.head);
+    var receipt = WorkspaceMarkdownUpdateJournal.complete(observed, verifiedFiles, baseline,
+        target, intent, device.id());
+    if (!verifiedFiles.sameFiles(vault.verifyReplacement(plan, intent)) ||
+        !checkpoint.read().equals(baseline))
+      throw new IOException("Markdown replacement changed before completion");
+    requireProjectionSource(context, plan.desired, plan.head);
+    replica.publish(receipt);
+    var verified = replica.refresh();
+    requireRegistered(verified);
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
+    var state = WorkspaceMarkdownUpdateJournal.inspect(verified, target);
+    if (state.record == null || !state.record.id().equals(receipt.id()))
+      throw new IOException("Markdown replacement receipt changed");
+    WorkspaceMarkdownProvenance.requireConfirmed(verified, target, plan.head);
+    var finalFiles = vault.verifyReplacement(plan, intent);
+    ActiveWorkspace.withCurrent(context, binding, () -> {
+      requireProjectionSource(context, plan.desired, plan.head);
+      checkpoint.acknowledge(baseline, java.util.Map.of(target, plan.head), finalFiles, verified);
+    });
   }
 
   public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
