@@ -112,7 +112,9 @@ public final class MapResourceAdapter
   public static RemovalResult applyOwnedRemoval(Context context, WorkspaceSession session,
                                                 ResourceInventory.Entry entry) throws IOException
   {
-    if (!session.inventory.complete() || !session.inventory.entries().contains(entry) || !supports(entry.key))
+    if (!session.inventory.complete() || entry.evaluation.state() != ResourceIntent.State.READY ||
+        entry.evaluation.scope().wants(session.device.id()) ||
+        !session.inventory.entries().contains(entry) || !supports(entry.key))
       return RemovalResult.WAIT;
     String owner = MapManager.nativeGetWorkspaceMapOwner(entry.key.resource);
     if (owner == null) return RemovalResult.WAIT;

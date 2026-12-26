@@ -30,6 +30,7 @@ public final class WorkspaceSession
 
   public static WorkspaceSession load(Context context, ActiveWorkspace binding, String initialName) throws IOException
   {
+    UUID epoch = ActiveWorkspace.ownershipEpoch(context, binding);
     SafWorkspace workspace = binding.open(context);
     WorkspaceReplica replica = workspace.replica();
     WorkspaceDeviceIdentity device = workspace.device(initialName);
@@ -43,7 +44,9 @@ public final class WorkspaceSession
         snapshot = replica.refresh();
       }
     }
-    return new WorkspaceSession(binding, device, snapshot, ActiveWorkspace.ownershipEpoch(context, binding));
+    if (!epoch.equals(ActiveWorkspace.ownershipEpoch(context, binding)))
+      throw new IOException("Workspace reconnected during scan");
+    return new WorkspaceSession(binding, device, snapshot, epoch);
   }
 
   public WorkspaceSession rename(Context context, String name) throws IOException
