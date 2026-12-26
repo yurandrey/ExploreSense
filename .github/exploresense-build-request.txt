@@ -1,3 +1,3 @@
-V0.4 native-only retry (2026-12-26).
-Parent: 10197579c12f8316fbddcb8a3cff4395aedc947a
-APK and Lint succeeded in run 51954173866; artifact 17915605384. Retry native tests after test-only include correction. No APK rebuild. Explicit native-only scope via checkpoint commit prefix.
+V0.4 ARM64 installability retry (2026-12-26).
+Parent: a888863cb8a6928fd2ed881f9987e89e3abbd5b3
+Previous APK 26122647 lower than accepted V0.3 code 261225119. Fix fixed-width Android version code and run configured checks. No change to package ID or signing config.

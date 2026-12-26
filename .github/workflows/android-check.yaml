@@ -34,7 +34,7 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v6
         with:
-          fetch-depth: 1
+          fetch-depth: 1000
 
       - name: Parallel submodules checkout
         shell: bash
@@ -53,6 +53,9 @@ jobs:
             echo "::warning::Submodule checkout attempt $attempt failed; retrying in ${delay}s"
             sleep "$delay"
           done
+
+      - name: Check Android version ordering
+        run: bash tools/unix/test_android_version.sh
 
       - name: Check ExploreSense UI resource regressions
         run: python3 tools/unix/check_exploresense_ui.py
@@ -127,7 +130,7 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v6
         with:
-          fetch-depth: 200 # enough to get all commits for the current day
+          fetch-depth: 1000 # matches the version.sh history window
 
       - name: Parallel submodules checkout
         shell: bash

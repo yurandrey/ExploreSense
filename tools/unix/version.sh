@@ -17,7 +17,7 @@ function init {
     # instead of author's commit date, to avoid conflicts when old PRs are merged, but the
     # number of a day's commits stays the same.
     # Force git with TZ variable and local dates to print the UTC date.
-    local COUNT_AND_DATE=( $(TZ=UTC0 git log --max-count=128 --pretty=format:%cd --date=iso-local \
+    local COUNT_AND_DATE=( $(TZ=UTC0 git log --max-count=1000 --pretty=format:%cd --date=iso-local \
                                        | cut -d' ' -f 1 | sed 's/-/./g' | sort | uniq -c | tail -1) )
     GIT_HASH=$(git describe --match="" --always --abbrev=8 --dirty)
   fi
@@ -47,16 +47,15 @@ function  android_name {
 }
 
 function android_code {
-  # RR_yy_MM_dd_CC
-  # RR - reserved to identify special markets, max value is 21.
-  # yy - year
-  # MM - month
-  # dd - day
-  # CC - the number of commits from the current day
-  # 21_00_00_00_00 is the the greatest value Google Play allows for versionCode.
-  # See https://developer.android.com/studio/publish/versioning for details.
+  # Fixed-width YYMMDDCCC. A two-digit minimum width caused a downgrade
+  # when a day with 100+ commits was followed by a day with fewer commits.
+  # Preserve compatibility with previously distributed nine-digit codes.
   local cutYear=${DATE:2}
-  echo "${cutYear//./}$(printf %02d "$COUNT")"
+  if (( COUNT < 0 || COUNT > 999 )); then
+    echo "Android versionCode requires 0..999 commits per UTC date" >&2
+    return 1
+  fi
+  echo "${cutYear//./}$(printf %03d "$COUNT")"
 }
 
 function qt_int_version {

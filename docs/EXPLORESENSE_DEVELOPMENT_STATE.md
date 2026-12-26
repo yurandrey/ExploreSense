@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.4 installability fix — Android versionCode (2026-12-26)
+
+User reported that the V0.4 APK refused installation over V0.3. Verified actual CI logs: accepted V0.3 run 51865821150 printed 261225119; V0.4 run 51954173866 printed 26122647. Variable-width commit counter causes numerical downgrade. Corrected android_code to fixed YYMMDDCCC (compatible with already distributed 9-digit code), extended history window/Android and lint checkout to 1000, reject counts above 999 rather than producing a variable-width code. Added synthetic Git regression test to Lint. No package ID or signing configuration change. New ARM64 checkpoint triggered; actual installation confirmation and indoor acceptance still pending. Do not uninstall V0.3 or clear user data. Future downloads use plain copyable URLs per user request.
+
 ## V0.4 ARM64 APK available; native-only retry (2026-12-26)
 
 Run 51954173866 at 897540d: ARM64 WebBeta build and configured Java tests passed, Android Lint passed. APK archive artifact 17915605384 (94,634,613 bytes), Java test artifact 17914074866. Native compilation failed on missing direct KML constants include in gps_track_test.cpp, corrected in 1019757; no application source change in that fix. To avoid a redundant APK build, added explicit native-only CI scope (manual option or dedicated checkpoint commit prefix); normal checkpoints retain all configured jobs. Native-only retry requested in this commit. Native tests still pending, indoor A/B device acceptance can start on the available APK, outdoor C deferred to final application acceptance.
