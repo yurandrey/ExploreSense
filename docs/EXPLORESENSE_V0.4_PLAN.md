@@ -120,3 +120,7 @@ Source 10d449f: pure-Java resource scope, immutable revision envelope/history, p
 ## V0.4.3 SAF and replica checkpoint (2026-12-26)
 
 Source c7322a9 adds local SAF revision backend, private per-workspace device identity, cached known revision reconciliation and bounded validated union. 6/6 isolated replica tests, 20 assertions plus expected errors, exact source hashes checked. Android SAF/identity and full integration untested. Workspace root binding, registration, resource operation codec, data migration and Markdown remain. Build held.
+
+## V0.4.3 binding and operation checkpoint (2026-12-26)
+
+Source 5bb5452: explicit SAF workspace root creation/open and UUID/cache isolation, device registry/name history, canonical resource intent and conflict-safe direct additive merge. Actual exact-source Java compile, ResourceIntentTest 5/5 (20 assertions plus 7 rejection paths), standalone manifest/scope 16/16 checks. Android SAF and extended registration tests pending; no live data adapters or physical resource actions. Existing build hold unchanged.
