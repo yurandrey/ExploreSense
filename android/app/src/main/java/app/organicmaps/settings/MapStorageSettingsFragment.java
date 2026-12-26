@@ -6,10 +6,7 @@ import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.preference.Preference;
-import androidx.preference.TwoStatePreference;
 import app.organicmaps.R;
-import app.organicmaps.downloader.OnmapDownloader;
-import app.organicmaps.sdk.util.Config;
 
 @Keep
 public final class MapStorageSettingsFragment extends BaseXmlSettingsFragment
@@ -21,7 +18,6 @@ public final class MapStorageSettingsFragment extends BaseXmlSettingsFragment
   {
     super.onViewCreated(view, savedInstanceState);
     initStoragePrefCallbacks();
-    initAutoDownloadPrefsCallbacks();
     initCacheCleanup();
   }
 
@@ -68,16 +64,4 @@ public final class MapStorageSettingsFragment extends BaseXmlSettingsFragment
     });
   }
 
-  private void initAutoDownloadPrefsCallbacks()
-  {
-    final TwoStatePreference pref = getPreference(getString(R.string.pref_autodownload));
-    pref.setChecked(Config.isAutodownloadEnabled());
-    pref.setOnPreferenceChangeListener((preference, newValue) -> {
-      final boolean value = (boolean) newValue;
-      Config.setAutodownloadEnabled(value);
-      if (value)
-        OnmapDownloader.setAutodownloadLocked(false);
-      return true;
-    });
-  }
 }

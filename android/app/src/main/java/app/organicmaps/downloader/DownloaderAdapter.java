@@ -157,7 +157,6 @@ class DownloaderAdapter extends RecyclerView.Adapter<DownloaderAdapter.ViewHolde
   {
     MapManager.nativeCancel(item.id);
     MapManager.nativeDelete(item.id);
-    OnmapDownloader.setAutodownloadLocked(true);
   }
 
   private void deleteNode(CountryItem item, DownloaderAdapter adapter)

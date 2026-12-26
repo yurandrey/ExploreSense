@@ -2,7 +2,6 @@ package app.organicmaps.workspace;
 
 import android.content.Context;
 import androidx.annotation.UiThread;
-import app.organicmaps.downloader.OnmapDownloader;
 import java.io.IOException;
 import app.organicmaps.downloader.MapManagerHelper;
 import app.organicmaps.sdk.downloader.CountryItem;
@@ -104,7 +103,6 @@ public final class MapResourceAdapter
     // DeleteCountry itself clears its downloader entries; no group cancellation.
     if (!MapManager.nativeDeleteWorkspaceMap(key.resource))
       return RemovalResult.CLAIMED;
-    OnmapDownloader.setAutodownloadLocked(true);
     return RemovalResult.SUBMITTED;
   }
 

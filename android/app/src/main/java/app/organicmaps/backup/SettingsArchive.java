@@ -59,7 +59,8 @@ public final class SettingsArchive
     json.put("coverageMaxZoom", Config.getDownloadedAreasMaxZoom());
     json.put("keepScreenOn", Config.isKeepScreenOnEnabled());
     json.put("mapPanel", MapDataPanel.isEnabled(context));
-    json.put("autoDownload", Config.isAutodownloadEnabled());
+    // Retained for v1-v4 archive compatibility; location autodownload was removed.
+    json.put("autoDownload", false);
     JSONArray fields = new JSONArray();
     Set<String> selected = MapDataPanel.fields(context);
     for (MapDataPanel.Field field : MapDataPanel.Field.values())
@@ -245,7 +246,7 @@ public final class SettingsArchive
       if (integer(json,"version")>=4)
         Config.setTrackMeasurementMask(integer(json,"trackMeasurements"));
       Config.setKeepScreenOnEnabled(json.getBoolean("keepScreenOn"));
-      Config.setAutodownloadEnabled(json.getBoolean("autoDownload"));
+      // Ignore legacy autoDownload, including true in old backups.
       SharedPreferences.Editor panel = PreferenceManager.getDefaultSharedPreferences(context).edit()
           .putBoolean(MapDataPanel.ENABLED_KEY, json.getBoolean("mapPanel"))
           .putStringSet(MapDataPanel.FIELDS_KEY, fields);

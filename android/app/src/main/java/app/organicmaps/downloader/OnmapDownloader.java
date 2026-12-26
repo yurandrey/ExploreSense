@@ -1,19 +1,15 @@
 package app.organicmaps.downloader;
 
-import android.location.Location;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
 import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import app.organicmaps.MwmActivity;
-import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
 import app.organicmaps.sdk.downloader.CountryItem;
 import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.routing.RoutingController;
-import app.organicmaps.sdk.util.Config;
-import app.organicmaps.sdk.util.ConnectionState;
 import app.organicmaps.sdk.util.StringUtils;
 import app.organicmaps.util.UiUtils;
 import app.organicmaps.util.WindowInsetUtils.PaddingInsetsListener;
@@ -24,8 +20,6 @@ import java.util.List;
 
 public class OnmapDownloader implements MwmActivity.LeftAnimationTrackListener
 {
-  private static boolean sAutodownloadLocked;
-
   private static final int HIDE_THRESHOLD = 2;
   // Default bundles (e.g., world/coasts). Used to approximate “user-downloaded” count.
   private static final int DEFAULT_MAP_BASELINE = 2;
@@ -65,7 +59,7 @@ public class OnmapDownloader implements MwmActivity.LeftAnimationTrackListener
         if (mCurrentCountry.id.equals(item.countryId))
         {
           mCurrentCountry.update();
-          updateProgressState(false);
+          updateState(false);
           updateOfflineExplanationVisibility();
           return;
         }
@@ -78,7 +72,7 @@ public class OnmapDownloader implements MwmActivity.LeftAnimationTrackListener
       if (mCurrentCountry != null && mCurrentCountry.id.equals(countryId))
       {
         mCurrentCountry.update();
-        updateProgressState(false);
+        updateState(false);
       }
     }
   };
@@ -93,9 +87,9 @@ public class OnmapDownloader implements MwmActivity.LeftAnimationTrackListener
         }
       };
 
-  public void updateState(boolean shouldAutoDownload)
+  public void updateState(boolean ignored)
   {
-    updateStateInternal(shouldAutoDownload);
+    updateStateInternal();
   }
 
   private static boolean isMapDownloading(@Nullable CountryItem country)
@@ -118,12 +112,7 @@ public class OnmapDownloader implements MwmActivity.LeftAnimationTrackListener
                                         mOfflineExplanation);
   }
 
-  private void updateProgressState(boolean shouldAutoDownload)
-  {
-    updateStateInternal(shouldAutoDownload);
-  }
-
-  private void updateStateInternal(boolean shouldAutoDownload)
+  private void updateStateInternal()
   {
     updateOfflineExplanationVisibility();
 
@@ -174,23 +163,6 @@ public class OnmapDownloader implements MwmActivity.LeftAnimationTrackListener
           {
             sizeText = StringUtils.getFileSizeString(mActivity.getApplicationContext(), mCurrentCountry.totalSize);
 
-            if (shouldAutoDownload && Config.isAutodownloadEnabled() && !sAutodownloadLocked && !failed
-                && ConnectionState.INSTANCE.isWifiConnected())
-            {
-              Location loc = MwmApplication.from(mActivity).getLocationHelper().getSavedLocation();
-              if (loc != null)
-              {
-                String country = MapManager.nativeFindCountry(loc.getLatitude(), loc.getLongitude());
-                if (TextUtils.equals(mCurrentCountry.id, country)
-                    && MapManager.nativeHasSpaceToDownloadCountry(country))
-                {
-                  app.organicmaps.workspace.WorkspaceForegroundSync.locationDownload(mActivity, country, () ->
-                      !sAutodownloadLocked && mCurrentCountry != null && country.equals(mCurrentCountry.id) &&
-                      !RoutingController.get().isNavigating());
-                }
-              }
-            }
-
             mButton.setText(failed ? R.string.downloader_retry : R.string.download);
           }
         }
@@ -222,7 +194,6 @@ public class OnmapDownloader implements MwmActivity.LeftAnimationTrackListener
         return;
 
       MapManager.nativeCancel(mCurrentCountry.id);
-      setAutodownloadLocked(true);
       mProgress.reset();
     });
     mButton.setOnClickListener(v -> {
@@ -277,8 +248,4 @@ public class OnmapDownloader implements MwmActivity.LeftAnimationTrackListener
     }
   }
 
-  public static void setAutodownloadLocked(boolean locked)
-  {
-    sAutodownloadLocked = locked;
-  }
 }

@@ -31,7 +31,6 @@ public final class Config
 
   private static final String KEY_APP_STORAGE = "StoragePath";
 
-  private static final String KEY_DOWNLOADER_AUTO = "AutoDownloadEnabled";
   private static final String KEY_PREF_ZOOM_BUTTONS = "ZoomButtonsEnabled";
   private static final String KEY_PREF_USE_GS = "UseGoogleServices";
 
@@ -209,14 +208,15 @@ public final class Config
     setInt(KEY_TRACK_MEASUREMENTS,mask);
   }
 
+  // Compatibility with inherited callers: location-based map downloads are retired.
   public static boolean isAutodownloadEnabled()
   {
-    return getBool(KEY_DOWNLOADER_AUTO, true);
+    return false;
   }
 
-  public static void setAutodownloadEnabled(boolean enabled)
+  public static void setAutodownloadEnabled(boolean ignored)
   {
-    setBool(KEY_DOWNLOADER_AUTO, enabled);
+    // Old settings must never re-enable the removed behavior.
   }
 
   public static boolean showZoomButtons()

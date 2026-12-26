@@ -4,17 +4,11 @@ import android.app.Activity;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import app.organicmaps.R;
-import app.organicmaps.downloader.MapManagerHelper;
-import app.organicmaps.sdk.downloader.MapManager;
-import app.organicmaps.sdk.util.Config;
-import app.organicmaps.sdk.util.ConnectionState;
 import app.organicmaps.sdk.util.concurrency.ThreadPool;
 import java.lang.ref.WeakReference;
-import java.util.function.BooleanSupplier;
 
 /** Foreground-only reconciliation. No service, alarm or network sync transport.
  * Shared folder reads are serialized with other workspace storage tasks. */
@@ -26,7 +20,6 @@ public final class WorkspaceForegroundSync
   private static long generation;
   private static boolean running;
   private static final Runnable TICK = WorkspaceForegroundSync::tick;
-  private static final java.util.Map<String, Long> locationChecks = new java.util.HashMap<>();
   private WorkspaceForegroundSync() {}
 
   private static boolean visible(Activity activity)
@@ -50,7 +43,6 @@ public final class WorkspaceForegroundSync
     owner.clear();
     generation++;
     MAIN.removeCallbacks(TICK);
-    locationChecks.clear();
   }
 
   private static void tick()
@@ -94,42 +86,4 @@ public final class WorkspaceForegroundSync
     });
   }
 
-  /** Existing Wi-Fi location autodownload must respect explicit exclusions.
-   * With a workspace, unlisted regions are not implicitly registered or loaded.
-   * The normal manual button remains available. Without workspace retain old behavior. */
-  public static void locationDownload(Activity activity, String id, BooleanSupplier stillRequested)
-  {
-    // onResume may run before Lifecycle reports RESUMED; only the deferred
-    // side effect requires the full foreground check.
-    if (owner.get() != activity || activity.isFinishing() || activity.isDestroyed()) return;
-    long now = SystemClock.elapsedRealtime();
-    Long previous = locationChecks.get(id);
-    if (previous != null && now - previous < INTERVAL) return;
-    if (locationChecks.size() >= 128) locationChecks.clear();
-    locationChecks.put(id, now);
-    long token = generation;
-    Context context = activity.getApplicationContext();
-    ThreadPool.getStorage().execute(() -> {
-      try
-      {
-        ActiveWorkspace binding = ActiveWorkspace.read(context);
-        // The periodic reconciliation handles wanted maps when connected.
-        if (binding != null) return;
-        MAIN.post(() -> {
-          if (generation != token || !visible(activity)) return;
-          try
-          {
-            ActiveWorkspace.requireCurrent(context, null);
-            if (stillRequested.getAsBoolean() && Config.isAutodownloadEnabled() && ConnectionState.INSTANCE.isWifiConnected() &&
-                MapManager.nativeIsWorkspaceMapLeaf(id) &&
-                MapManager.nativeGetStatus(id) == app.organicmaps.sdk.downloader.CountryItem.STATUS_DOWNLOADABLE &&
-                MapManager.nativeHasSpaceToDownloadCountry(id))
-              MapManagerHelper.startDownload(id);
-          }
-          catch (Exception ignored) {}
-        });
-      }
-      catch (Exception ignored) {}
-    });
-  }
 }
