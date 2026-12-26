@@ -606,6 +606,45 @@ public final class NotesStore
     }
   }
 
+  @FunctionalInterface
+  interface CheckedUnlink { void run() throws IOException; }
+
+  /** Materialize a verified incoming tombstone without creating a local
+   * deletion command. A failed unlink or stale note retains the note. */
+  void removeWorkspaceNote(WorkspaceNote expected, CheckedUnlink unlink) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      if (workspaceViews != 0) throw new IOException("Note view is open; synchronization deferred");
+      String id = expected.id.toString();
+      Catalog data = load();
+      Note old = data.notes.get(id);
+      if (old == null || !old.folder.equals(expected.folder) || !old.title.equals(expected.title) ||
+          !old.text.equals(expected.text)) throw new IOException("Reviewed note changed");
+      unlink.run();
+      // Native notifications may synchronously re-enter the store.
+      // Reload before committing to preserve unrelated changes.
+      data = load();
+      old = data.notes.get(id);
+      if (workspaceViews != 0 || old == null || !old.folder.equals(expected.folder) ||
+          !old.title.equals(expected.title) || !old.text.equals(expected.text))
+        throw new IOException("Reviewed note changed during unlink");
+      data.notes.remove(id);
+      data.deletions.remove(id);
+      commit(data);
+    }
+  }
+
+  public static void applyWorkspaceRemoval(Context context, WorkspaceNote expected) throws IOException
+  {
+    if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper())
+      throw new IOException("Note unlink requires main thread");
+    open(context).removeWorkspaceNote(expected, () -> {
+      try { NoteLinks.detachAll(context, expected.id.toString()); }
+      catch (JSONException ex) { throw new IOException("Note unlink failed", ex); }
+    });
+  }
+
   List<DeletionEvidence> deletionEvidence() throws IOException
   {
     synchronized (LOCK) { return List.copyOf(load().deletions.values()); }
