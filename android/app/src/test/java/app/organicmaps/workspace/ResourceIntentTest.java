@@ -45,7 +45,9 @@ public class ResourceIntentTest
     ResourceIntent.Evaluation result = ResourceIntent.evaluate(KEY, history);
     assertEquals(ResourceIntent.State.CONFLICT, result.state());
     assertTrue(result.canMergeAdditions());
-    history.add(ResourceIntent.merge(KEY, A, history));
+    WorkspaceRevision merged = ResourceIntent.merge(KEY, history);
+    assertEquals(merged.id(), ResourceIntent.merge(KEY, List.of(a, b)).id());
+    history.add(merged);
     assertEquals(ResourceScope.only(Set.of(A, B)), scope(history));
     assertFalse(scope(history).wants(C));
   }
@@ -60,7 +62,7 @@ public class ResourceIntentTest
     assertEquals(ResourceIntent.State.CONFLICT, conflict.state());
     assertFalse(conflict.canMergeAdditions());
     try { conflict.scope(); fail(); } catch (IllegalStateException expected) {}
-    try { ResourceIntent.merge(KEY, A, history); fail(); } catch (IOException expected) {}
+    try { ResourceIntent.merge(KEY, history); fail(); } catch (IOException expected) {}
     try { ResourceIntent.resolve(KEY, A, history, Set.of(remove.id()), ResourceScope.removed()); fail(); }
     catch (IOException expected) {}
     history.add(ResourceIntent.resolve(KEY, A, history, conflict.heads(), ResourceScope.only(Set.of(B))));

@@ -71,9 +71,7 @@ public final class WorkspaceReplica
       return Collections.unmodifiableSet(ids);
     }
 
-    /** Inspect cached branches even while the folder is incomplete. Callers must
-     * additionally require sharedComplete() before applying shared changes. */
-    public WorkspaceHistory history(UUID objectId, String kind)
+    public List<WorkspaceRevision> revisionsFor(UUID objectId, String kind)
     {
       List<WorkspaceRevision> matches = new ArrayList<>();
       for (WorkspaceRevision revision : revisions)
@@ -82,7 +80,14 @@ public final class WorkspaceReplica
           if (!kind.equals(revision.kind())) throw new IllegalArgumentException("Object kind conflict");
           matches.add(revision);
         }
-      return new WorkspaceHistory(objectId, kind, matches);
+      return Collections.unmodifiableList(matches);
+    }
+
+    /** Inspect cached branches even while the folder is incomplete. Callers must
+     * additionally require sharedComplete() before applying shared changes. */
+    public WorkspaceHistory history(UUID objectId, String kind)
+    {
+      return new WorkspaceHistory(objectId, kind, revisionsFor(objectId, kind));
     }
   }
 

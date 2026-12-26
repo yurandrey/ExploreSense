@@ -24,6 +24,8 @@ public final class ResourceIntent
 {
   public static final String KIND = "resource";
   private static final int MAGIC = 0x45534931; // ESI1
+  // A deterministic synthetic author is reserved for automatic merge only.
+  private static final UUID MERGE_AUTHOR = new UUID(0, 0);
   public enum Action { SYNC_ALL, SYNC_HERE, REMOVE_HERE, REMOVE_ALL, RETAIN_ONLY, RESOLVE, MERGE_ADDITIONS }
   public enum State { READY, INCOMPLETE, CONFLICT }
 
@@ -124,6 +126,8 @@ public final class ResourceIntent
       Key key = new Key(in.readUTF(), in.readUTF(), in.readUTF());
       if (!expected.equals(key)) throw new IOException("Resource key mismatch");
       Action action = Action.valueOf(in.readUTF());
+      if ((action == Action.MERGE_ADDITIONS) != MERGE_AUTHOR.equals(revision.authorId()))
+        throw new IOException("Invalid resource operation author");
       ResourceScope scope = null;
       if (action == Action.RETAIN_ONLY || action == Action.RESOLVE)
       {
@@ -256,6 +260,7 @@ public final class ResourceIntent
 
   public WorkspaceRevision append(UUID author, Collection<WorkspaceRevision> input) throws IOException
   {
+    if (MERGE_AUTHOR.equals(author)) throw new IOException("Reserved author");
     Evaluation current = evaluate(key, input);
     if (current.state != State.READY) throw new IOException("Resource history needs reconciliation");
     return new WorkspaceRevision(key.id(), author, KIND, current.heads, false, encode());
@@ -264,6 +269,7 @@ public final class ResourceIntent
   public static WorkspaceRevision resolve(Key key, UUID author, Collection<WorkspaceRevision> input,
       Set<String> reviewedHeads, ResourceScope chosen) throws IOException
   {
+    if (MERGE_AUTHOR.equals(author)) throw new IOException("Reserved author");
     Evaluation current = evaluate(key, input);
     if (current.state != State.CONFLICT || !current.heads.equals(reviewedHeads))
       throw new IOException("Resource conflict changed");
@@ -271,12 +277,12 @@ public final class ResourceIntent
         new ResourceIntent(key, Action.RESOLVE, Objects.requireNonNull(chosen)).encode());
   }
 
-  public static WorkspaceRevision merge(Key key, UUID author, Collection<WorkspaceRevision> input) throws IOException
+  public static WorkspaceRevision merge(Key key, Collection<WorkspaceRevision> input) throws IOException
   {
     Evaluation current = evaluate(key, input);
     if (current.state != State.CONFLICT || !current.additiveMerge)
       throw new IOException("Resource conflict needs manual resolution");
-    return new WorkspaceRevision(key.id(), author, KIND, current.heads, false,
+    return new WorkspaceRevision(key.id(), MERGE_AUTHOR, KIND, current.heads, false,
         new ResourceIntent(key, Action.MERGE_ADDITIONS, null).encode());
   }
 }

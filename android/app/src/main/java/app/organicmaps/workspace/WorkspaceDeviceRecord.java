@@ -49,6 +49,7 @@ public final class WorkspaceDeviceRecord
   {
     checkedName(name);
     if (!snapshot.sharedComplete()) throw new IOException("Workspace inventory incomplete");
+    for (WorkspaceRevision revision : snapshot.revisionsFor(device, KIND)) name(revision);
     WorkspaceHistory history = snapshot.history(device, KIND);
     if (history.state() != WorkspaceHistory.State.EMPTY && history.state() != WorkspaceHistory.State.LIVE)
       throw new IOException("Device registration needs resolution");
@@ -77,6 +78,7 @@ public final class WorkspaceDeviceRecord
     List<Entry> result = new ArrayList<>();
     for (UUID id : snapshot.objectIds(KIND))
     {
+      for (WorkspaceRevision revision : snapshot.revisionsFor(id, KIND)) name(revision);
       WorkspaceHistory history = snapshot.history(id, KIND);
       List<String> names = new ArrayList<>();
       for (WorkspaceRevision head : history.heads())
