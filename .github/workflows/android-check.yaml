@@ -16,6 +16,7 @@ on:
           - arm64-test
           - all-test
           - arm64-release
+          - native-only
 
 permissions:
   contents: read
@@ -27,6 +28,7 @@ env:
 jobs:
   lint:
     name: Android Lint
+    if: inputs.build_scope != 'native-only' && !startsWith(github.event.head_commit.message || '', 'Native-only checkpoint:')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout sources
@@ -90,6 +92,7 @@ jobs:
 
   android-check:
     name: Build Android apps
+    if: inputs.build_scope != 'native-only' && !startsWith(github.event.head_commit.message || '', 'Native-only checkpoint:')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

@@ -1,5 +1,3 @@
-V0.4 consolidated indoor acceptance retry 2 (2026-12-26).
-Previous failed run: 51952518475
-Parent: bf46adbe342ecf1ee252b84ea022076d64cc675d
-Target: WebBeta arm64
-Fix KmlParser::ParseAndAddPoints instance declaration; rerun all configured checks.
+V0.4 native-only retry (2026-12-26).
+Parent: 10197579c12f8316fbddcb8a3cff4395aedc947a
+APK and Lint succeeded in run 51954173866; artifact 17915605384. Retry native tests after test-only include correction. No APK rebuild. Explicit native-only scope via checkpoint commit prefix.

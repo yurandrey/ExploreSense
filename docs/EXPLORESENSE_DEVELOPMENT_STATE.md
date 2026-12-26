@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.4 ARM64 APK available; native-only retry (2026-12-26)
+
+Run 51954173866 at 897540d: ARM64 WebBeta build and configured Java tests passed, Android Lint passed. APK archive artifact 17915605384 (94,634,613 bytes), Java test artifact 17914074866. Native compilation failed on missing direct KML constants include in gps_track_test.cpp, corrected in 1019757; no application source change in that fix. To avoid a redundant APK build, added explicit native-only CI scope (manual option or dedicated checkpoint commit prefix); normal checkpoints retain all configured jobs. Native-only retry requested in this commit. Native tests still pending, indoor A/B device acceptance can start on the available APK, outdoor C deferred to final application acceptance.
+
 ## V0.4 second CI attempt — native test include (2026-12-26)
 
 Run 51954173866 at 897540d: Lint passed; previous KML parser compile blocker cleared, native build reached gps_track_test.cpp:256 and failed because kDefaultTrackWidth and kDefaultTrackColor are declared in kml/serdes_common.hpp, not included directly. Added explicit include to test translation unit only. APK job still compiling when checked; this fix does not affect the APK. No new build trigger in this commit to avoid canceling the running ARM64 job; native regression retry on corrected commit remains required. Indoor acceptance pending.
