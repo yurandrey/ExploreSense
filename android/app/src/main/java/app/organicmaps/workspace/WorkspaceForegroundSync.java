@@ -134,6 +134,24 @@ public final class WorkspaceForegroundSync
         try
         {
           ActiveWorkspace.requireCurrent(context, ready.binding);
+          // Keep the native unlink on a resumed map activity until the
+          // broader Android lifecycle has been validated. Do not retain a
+          // candidate across an activity or binding change.
+          if (ready.hasIncomingNoteRemoval() && activity instanceof app.organicmaps.MwmActivity)
+          {
+            try
+            {
+              ready.applyIncomingNoteRemoval(context);
+              // A new scan verifies actual absence and advances the baseline.
+              requestSoon();
+            }
+            catch (Exception ex)
+            {
+              WorkspaceNoteSyncStatus.failed(ready.binding);
+              // Normal periodic scan retries with newly reviewed contents.
+            }
+            return;
+          }
           long observedNow = SystemClock.elapsedRealtime();
           if (observedNow - lastAvailability >= INTERVAL)
           {
