@@ -208,4 +208,106 @@ public class WorkspaceMarkdownInventoryTest
     catch (IOException expected) {}
   }
 
+  @Test public void reviewedExternalEditPreservesIdentityAndOrdinaryNoteCheckpoint() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var edited = note("Moved", "Renamed", "# Вода\r\n- [ ] Water");
+    var replica = new WorkspaceReplica(new Memory(), new Memory());
+    var root = live(base, A, Set.of());
+    replica.publish(root);
+    var baseline = Map.of(N, root.id());
+    var observed = file(edited);
+    var files = inventory(observed);
+    var plan = WorkspaceMarkdownEdit.prepare(replica.refresh(), files, baseline, baseline,
+        List.of(base), A, N, root.id(), observed.path(), observed.hash);
+    assertEquals(N, plan.publication.objectId());
+    assertEquals(Set.of(root.id()), plan.publication.parents());
+    assertFalse(plan.publication.deleted());
+    assertArrayEquals(edited.encode(), plan.publication.payload());
+    assertEquals(plan.publication.id(), WorkspaceMarkdownEdit.prepare(replica.refresh(),
+        files, baseline, baseline, List.of(edited), A, N, root.id(),
+        observed.path(), observed.hash).publication.id());
+    try { WorkspaceMarkdownEdit.verify(replica.refresh(), files, baseline, plan); fail(); }
+    catch (IOException expected) {}
+    replica.publish(plan.publication);
+    WorkspaceMarkdownEdit.verify(replica.refresh(), files, baseline, plan);
+    assertEquals(Map.of(N, plan.publication.id()), files.acknowledgeExact(replica.refresh(),
+        baseline, Map.of(N, plan.publication.id())));
+    assertEquals(root.id(), baseline.get(N));
+    var incoming = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(base), baseline);
+    assertEquals(1, incoming.imports.size());
+    assertArrayEquals(edited.encode(), incoming.imports.get(0).encode());
+    assertEquals(1L, WorkspaceNoteSync.prepare(replica.refresh(), A,
+        List.of(note("Trip", "Title", "independent")), baseline).conflicts());
+  }
+
+  @Test public void externalEditRejectsUntrackedDuplicateStaleAndIndependentLocalChanges() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var edited = note("Moved", "Renamed", "external edit");
+    var replica = new WorkspaceReplica(new Memory(), new Memory());
+    var root = live(base, A, Set.of());
+    replica.publish(root);
+    var baseline = Map.of(N, root.id());
+    var observed = file(edited);
+    var files = inventory(observed);
+    for (List<WorkspaceNote> local : List.of(List.of(note("Trip", "Title", "independent")),
+        List.<WorkspaceNote>of(), List.of(base, base)))
+    {
+      try { WorkspaceMarkdownEdit.prepare(replica.refresh(), files, baseline, baseline,
+          local, A, N, root.id(), observed.path(), observed.hash); fail(); }
+      catch (IOException expected) {}
+    }
+    for (var inventory : List.of(inventory(), inventory(observed, file(base))))
+    {
+      try { WorkspaceMarkdownEdit.prepare(replica.refresh(), inventory, baseline, baseline,
+          List.of(base), A, N, root.id(), observed.path(), observed.hash); fail(); }
+      catch (IOException expected) {}
+    }
+    try { WorkspaceMarkdownEdit.prepare(replica.refresh(), files, Map.of(), baseline,
+        List.of(base), A, N, root.id(), observed.path(), observed.hash); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownEdit.prepare(replica.refresh(), files, baseline, Map.of(),
+        List.of(base), A, N, root.id(), observed.path(), observed.hash); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownEdit.prepare(replica.refresh(), files, baseline, baseline,
+        List.of(base), A, N, root.id(), "old path", observed.hash); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownEdit.prepare(replica.refresh(), files, baseline, baseline,
+        List.of(base), A, N, root.id(), observed.path(), "a".repeat(64)); fail(); }
+    catch (IOException expected) {}
+    assertEquals(Set.of(root.id()), replica.refresh().history(N, WorkspaceNote.KIND).headIds());
+  }
+
+  @Test public void externalEditPublicationRecoversAfterInterruptedCheckpointButRejectsFork() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var edited = note("Trip", "Title", "external");
+    var replica = new WorkspaceReplica(new Memory(), new Memory());
+    var root = live(base, A, Set.of());
+    replica.publish(root);
+    var baseline = Map.of(N, root.id());
+    var observed = file(edited);
+    var files = inventory(observed);
+    var plan = WorkspaceMarkdownEdit.prepare(replica.refresh(), files, baseline, baseline,
+        List.of(base), A, N, root.id(), observed.path(), observed.hash);
+    replica.publish(plan.publication);
+    assertEquals(WorkspaceMarkdownInventory.Action.CONVERGED, action(files, replica, baseline));
+    for (var changed : List.of(inventory(), inventory(file(base)),
+        inventory(file(note("Moved", "Title", edited.text)))))
+    {
+      try { WorkspaceMarkdownEdit.verify(replica.refresh(), changed, baseline, plan); fail(); }
+      catch (IOException expected) {}
+    }
+    try { WorkspaceMarkdownEdit.verify(replica.refresh(), files,
+        Map.of(N, plan.publication.id()), plan); fail(); }
+    catch (IOException expected) {}
+    replica.publish(live(note("Trip", "Title", "independent remote"), B, Set.of(root.id())));
+    try { WorkspaceMarkdownEdit.verify(replica.refresh(), files, baseline, plan); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownEdit.prepare(replica.refresh(), files, baseline, baseline,
+        List.of(base), A, N, root.id(), observed.path(), observed.hash); fail(); }
+    catch (IOException expected) {}
+  }
+
 }
