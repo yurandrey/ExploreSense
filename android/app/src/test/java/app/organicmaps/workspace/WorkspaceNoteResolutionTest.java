@@ -119,4 +119,85 @@ public class WorkspaceNoteResolutionTest
     assertTrue(newer.imports.isEmpty());
   }
 
+  @Test public void explicitDeletionPreservesUnpublishedLocalNoteBeforeRemoval() throws Exception
+  {
+    var replica = replica();
+    var root = root(replica, "remote");
+    var local = List.of(note("local"));
+    var review = WorkspaceNoteSync.prepare(replica.refresh(), A, local, Map.of());
+    var plan = WorkspaceNoteResolution.prepareDeletion(replica.refresh(), A, local, Map.of(),
+        review.reviewId, N, Map.of());
+    assertEquals(2, plan.publications.size());
+    var preserved = plan.publications.get(0);
+    assertEquals("local", WorkspaceNote.decode(preserved).text);
+    assertEquals(Set.of(root.id(), preserved.id()), plan.tombstone.parents());
+    assertTrue(plan.tombstone.deleted());
+    assertEquals(preserved.id(), plan.acknowledged.get(N));
+    for (var revision : plan.publications) replica.publish(revision);
+    assertTrue(WorkspaceNoteResolution.verifiedDeletion(replica.refresh(), plan));
+    var incoming = WorkspaceNoteSync.prepare(replica.refresh(), A, local, plan.acknowledged);
+    assertNotNull(incoming.firstRemoval());
+    assertEquals(plan.acknowledged, incoming.acknowledged);
+    var completed = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(), incoming.acknowledged);
+    assertEquals(plan.tombstone.id(), completed.acknowledged.get(N));
+    assertNull(completed.firstRemoval());
+    assertEquals(3, replica.refresh().revisionsFor(N, WorkspaceNote.KIND).size());
+  }
+
+  @Test public void deletionResolutionCoversReviewedBranchesButNotSubsequentEdits() throws Exception
+  {
+    var replica = replica();
+    var root = root(replica, "base");
+    var left = new WorkspaceRevision(N, A, WorkspaceNote.KIND, Set.of(root.id()), false, note("left").encode());
+    var right = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(root.id()), false, note("right").encode());
+    replica.publish(left);
+    replica.publish(right);
+    var baseline = Map.of(N, root.id());
+    var local = List.of(note("left"));
+    var review = WorkspaceNoteSync.prepare(replica.refresh(), A, local, baseline);
+    var plan = WorkspaceNoteResolution.prepareDeletion(replica.refresh(), A, local, baseline,
+        review.reviewId, N, Map.of());
+    assertEquals(1, plan.publications.size());
+    assertEquals(Set.of(left.id(), right.id()), plan.tombstone.parents());
+    replica.publish(plan.tombstone);
+    var other = WorkspaceNoteSync.prepare(replica.refresh(), B, List.of(note("right")), baseline);
+    assertNotNull(other.firstRemoval());
+    assertEquals(baseline, other.acknowledged);
+    var newer = WorkspaceNoteSync.prepare(replica.refresh(), B, List.of(note("new edit")), baseline);
+    assertEquals(1L, newer.conflicts());
+    assertNull(newer.firstRemoval());
+    replica.publish(new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(right.id()), false, note("fork").encode()));
+    assertFalse(WorkspaceNoteResolution.verifiedDeletion(replica.refresh(), plan));
+  }
+
+  @Test public void missingLocalDeletionReviewMustMatchAndAcknowledgesOnlyPublishedTombstone() throws Exception
+  {
+    var replica = replica();
+    var root = root(replica, "base");
+    var baseline = Map.of(N, root.id());
+    var review = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(), baseline);
+    assertEquals(1L, review.conflicts());
+    var plan = WorkspaceNoteResolution.prepareDeletion(replica.refresh(), A, List.of(), baseline,
+        review.reviewId, N, Map.of());
+    assertEquals(1, plan.publications.size());
+    assertEquals(plan.tombstone.id(), plan.acknowledged.get(N));
+    assertFalse(WorkspaceNoteResolution.verifiedDeletion(replica.refresh(), plan));
+    try
+    {
+      WorkspaceNoteResolution.prepareDeletion(replica.refresh(), A, List.of(note("new")), baseline,
+          review.reviewId, N, Map.of());
+      fail();
+    }
+    catch (IOException expected) {}
+    var changed = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(root.id()), false, note("changed").encode());
+    replica.publish(changed);
+    try
+    {
+      WorkspaceNoteResolution.prepareDeletion(replica.refresh(), A, List.of(), baseline,
+          review.reviewId, N, Map.of());
+      fail();
+    }
+    catch (IOException expected) {}
+  }
+
 }
