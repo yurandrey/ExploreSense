@@ -37,15 +37,15 @@ public final class WorkspaceMarkdownUpdateJournal
   {
     public final WorkspaceRevision record;
     public final String base, head;
-    public final boolean pending, conflict, cancelled;
+    public final boolean pending, conflict, cancelled, settled;
 
     private State(WorkspaceRevision record, String base, String head, boolean pending, boolean conflict)
     {
-      this(record, base, head, pending, conflict, false);
+      this(record, base, head, pending, conflict, false, false);
     }
 
     private State(WorkspaceRevision record, String base, String head, boolean pending, boolean conflict,
-                  boolean cancelled)
+                  boolean cancelled, boolean settled)
     {
       this.record = record;
       this.base = base;
@@ -53,6 +53,7 @@ public final class WorkspaceMarkdownUpdateJournal
       this.pending = pending;
       this.conflict = conflict;
       this.cancelled = cancelled;
+      this.settled = settled;
     }
   }
 
@@ -73,29 +74,44 @@ public final class WorkspaceMarkdownUpdateJournal
         String[] parts = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1);
         if (parts.length != 4 || !"ESMU1".equals(parts[0]) ||
             !WorkspaceRevision.validHash(parts[1]) || !WorkspaceRevision.validHash(parts[2]) ||
-            !("pending".equals(parts[3]) || "done".equals(parts[3]) || "cancelled".equals(parts[3])))
+            !("pending".equals(parts[3]) || "done".equals(parts[3]) || "cancelled".equals(parts[3]) || "settled".equals(parts[3])))
           throw new IOException("Invalid Markdown update payload");
         boolean pending = "pending".equals(parts[3]);
         boolean cancelled = "cancelled".equals(parts[3]);
+        boolean settled = "settled".equals(parts[3]);
         if (!Arrays.equals(record.payload(), payload(parts[1], parts[2], parts[3])))
           throw new IOException("Noncanonical Markdown update record");
         var old = versions.get(parts[1]);
         var next = versions.get(parts[2]);
         if (old == null || next == null || old.deleted() || next.deleted() ||
-            old.id().equals(next.id()) || !WorkspaceMapOwnership.descendsFrom(revisions, next.id(), old.id()))
+            (settled ? !old.id().equals(next.id()) :
+             old.id().equals(next.id()) || !WorkspaceMapOwnership.descendsFrom(revisions, next.id(), old.id())))
           throw new IOException("Invalid Markdown update source history");
         var a = WorkspaceNote.decode(old);
         var b = WorkspaceNote.decode(next);
-        if (!a.folder.equals(b.folder) || !a.title.equals(b.title) || a.text.equals(b.text))
+        if (!settled && (!a.folder.equals(b.folder) || !a.title.equals(b.title) || a.text.equals(b.text)))
           throw new IOException("Invalid body-only update");
         WorkspaceMarkdownFile.filename(a);
-        events.put(record.id(), new State(record, parts[1], parts[2], pending, false, cancelled));
+        events.put(record.id(), new State(record, parts[1], parts[2], pending, false, cancelled, settled));
       }
       for (var event : events.values())
       {
         if (event.record.parents().isEmpty())
         {
           if (!event.pending) throw new IOException("Missing Markdown update intent");
+          continue;
+        }
+        if (event.settled)
+        {
+          if (event.record.parents().size() < 2)
+            throw new IOException("Markdown settlement requires competing terminal records");
+          for (String id : event.record.parents())
+          {
+            State parent = events.get(id);
+            if (parent == null || parent.pending ||
+                !sameOrDescendant(revisions, event.head, parent.cancelled ? parent.base : parent.head))
+              throw new IOException("Invalid Markdown settlement parent");
+          }
           continue;
         }
         State parent = events.get(event.record.parents().iterator().next());
@@ -130,6 +146,11 @@ public final class WorkspaceMarkdownUpdateJournal
       return first;
     }
     catch (IllegalArgumentException ex) { throw new IOException("Invalid Markdown update identity", ex); }
+  }
+
+  private static boolean sameOrDescendant(List<WorkspaceRevision> revisions, String head, String base)
+  {
+    return head.equals(base) || WorkspaceMapOwnership.descendsFrom(revisions, head, base);
   }
 
   private static boolean equivalentReceipts(State a, State b)
@@ -215,6 +236,37 @@ public final class WorkspaceMarkdownUpdateJournal
         Set.of(intent.id()), false, payload(state.base, state.head, "cancelled"));
     snapshot.requireCapacity(List.of(receipt));
     return receipt;
+  }
+
+  /** Reconcile only terminal conflicts against an exact, already confirmed
+   * current file. Pending intents may have unobserved artifacts and cannot
+   * be cleared here. No mutable document or checkpoint is changed. */
+  public static WorkspaceRevision settle(WorkspaceReplica.Snapshot snapshot,
+      WorkspaceMarkdownInventory files, Map<UUID, String> projected, UUID note,
+      UUID author, String head, Set<String> reviewedHeads) throws IOException
+  {
+    if (author == null || reviewedHeads == null || !WorkspaceRevision.validHash(head))
+      throw new IOException("Invalid Markdown settlement review");
+    if (!inspect(snapshot, note).conflict)
+      throw new IOException("No divergent Markdown journal");
+    var history = snapshot.history(objectId(note), KIND);
+    if (!history.headIds().equals(reviewedHeads) || reviewedHeads.size() > WorkspaceRevision.MAX_PARENTS)
+      throw new IOException("Markdown settlement review changed");
+    WorkspaceMarkdownProvenance.requireConfirmed(snapshot, note, head);
+    files.acknowledgeExact(snapshot, projected, Map.of(note, head));
+    var revisions = snapshot.revisionsFor(note, WorkspaceNote.KIND);
+    for (var record : history.heads())
+    {
+      // inspect() already validated the canonical payload and transitions.
+      String[] parts = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1);
+      if ("pending".equals(parts[3]) ||
+          !sameOrDescendant(revisions, head, "cancelled".equals(parts[3]) ? parts[1] : parts[2]))
+        throw new IOException("Unresolved or divergent Markdown update artifacts");
+    }
+    var result = new WorkspaceRevision(objectId(note), author, KIND, reviewedHeads,
+        false, payload(head, head, "settled"));
+    snapshot.requireCapacity(List.of(result));
+    return result;
   }
 
   public static String stageName(WorkspaceRevision intent) { return ".es-update-" + intent.id() + ".stage"; }
