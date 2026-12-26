@@ -104,3 +104,7 @@ User requires metadata-only synchronization for remotely downloadable resources;
 ## Workspace download scope refinement (2026-12-26)
 
 User approves global/all-device and current-device-only download scope instead of local deletion as a synchronization mode. Synchronize metadata of device-only resources too, list device names and offer explicit promotion to global; no auto-download elsewhere before promotion. Details in EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md. Actual deletion/demotion policy remains open; no APK trigger.
+
+## Workspace resource action refinement (2026-12-26)
+
+Two buttons approved: Synchronize globally and Synchronize on this device only, adding current device to existing membership. See EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md. No source changes or build trigger.

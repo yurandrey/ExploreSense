@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Portable workspace — two resource synchronization actions (2026-12-26)
+
+User explicitly approves two buttons for resources belonging to other devices: Синхронизировать (global intent, all present/future devices) and Синхронизировать на этом устройстве (add current device UUID to existing device-only membership, leave others unchanged). Both use original source and reuse existing compatible payloads. Scope and actual installation remain separate. Deletion/demotion and exact milestone still open. Documentation only; build held.
+
 ## Portable workspace — global and device-only resource scope (2026-12-26)
 
 User replaces proposed local-delete synchronization mode with download scope: global/all devices or only this device. Shared inventory shows all resources including device-only entries and device names, with explicit Synchronize action to promote to global. Actual downloaded bytes stay local; global/current-device intents reconcile automatically, other-device-only intents are visible without auto-download. Concurrent local-only requests retain each device membership, not automatic promotion. Proposed stable workspace-local device UUID/name and coarse last-known availability separate from desired intent, no hardware IDs or detailed status. Destructive deletion/demotion semantics and scheduling remain to agree. Updated EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md; no source or build changes.
