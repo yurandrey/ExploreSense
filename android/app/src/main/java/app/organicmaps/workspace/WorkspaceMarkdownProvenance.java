@@ -8,9 +8,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Workspace-wide, append-only first-projection evidence. A reservation is
- * published before touching SAF. Even an interrupted reservation prevents
- * another device from treating an absent document as a new note. */
+/** Workspace-wide, append-only projection evidence. A first reservation
+ * precedes SAF creation; subsequent confirmations track observed file
+ * versions by note ancestry, never by clocks or metadata arrival order. */
 public final class WorkspaceMarkdownProvenance
 {
   public static final String KIND = "markdown_projection";
@@ -95,9 +95,11 @@ public final class WorkspaceMarkdownProvenance
           String previous = references.get(parent), current = references.get(record.id());
           if (previous == null || (!previous.equals(current) &&
               (roots.containsKey(parent) ||
-               !WorkspaceMapOwnership.descendsFrom(noteHistory, current, previous))))
+               (!sources.get(current).parents().contains(previous) &&
+                !WorkspaceMapOwnership.descendsFrom(noteHistory, current, previous)))))
             throw new IOException("Invalid Markdown confirmation");
-          observations.putIfAbsent(current, record);
+          observations.merge(current, record,
+              (a, b) -> a.id().compareTo(b.id()) <= 0 ? a : b);
         }
       if (roots.size() > 1) return new State(null, null, null, false, true);
       if (roots.isEmpty())
@@ -160,9 +162,9 @@ public final class WorkspaceMarkdownProvenance
       throw new IOException("Markdown reservation changed");
   }
 
-  /** Recovery can confirm only a unique exact file and its original live
-   * shared head. It cannot authorize a new write, an adoption of unrelated
-   * bytes, or a rollback from a newer shared note. */
+  /** Confirm the first reserved version or recover the latest already
+   * confirmed version. Requires the exact unique file and sole live head;
+   * never authorizes a write or adoption of unrelated bytes. */
   public static WorkspaceRevision confirm(WorkspaceReplica.Snapshot snapshot,
       WorkspaceMarkdownInventory files, Map<UUID, String> projected,
       UUID author, UUID note, String head) throws IOException
