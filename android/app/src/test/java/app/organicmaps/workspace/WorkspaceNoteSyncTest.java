@@ -52,7 +52,7 @@ public class WorkspaceNoteSyncTest
     assertEquals(second.acknowledged, conflict.acknowledged);
   }
 
-  @Test public void absenceAndTombstoneNeverDeleteOrReviveLocalData() throws Exception
+  @Test public void absenceCannotPublishDeletionAndIncomingRemovalRequiresMaterialization() throws Exception
   {
     WorkspaceReplica replica = new WorkspaceReplica(new Memory(), new Memory());
     var first = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(note("base")), Map.of());
@@ -63,8 +63,15 @@ public class WorkspaceNoteSyncTest
     assertTrue(missing.imports.isEmpty());
     replica.publish(new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(root.id()), true, new byte[0]));
     var removed = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(note("base")), first.acknowledged);
-    assertEquals(1L, removed.conflicts());
+    assertEquals(0L, removed.conflicts());
+    assertEquals(WorkspaceNoteSync.Action.REMOVE, removed.firstRemoval().action);
+    assertEquals(root.id(), removed.acknowledged.get(N));
     assertTrue(removed.publications.isEmpty());
+    assertTrue(removed.imports.isEmpty());
+    assertEquals("base", removed.firstRemoval().local.text);
+    var completed = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(), first.acknowledged);
+    assertNull(completed.firstRemoval());
+    assertEquals(removed.firstRemoval().remote.get(0).id(), completed.acknowledged.get(N));
   }
 
   @Test public void concurrentRootsAndUnseenBaselineAreNotAccepted() throws Exception
@@ -184,4 +191,54 @@ public class WorkspaceNoteSyncTest
     assertTrue(recreated.publications.isEmpty());
     assertTrue(recreated.imports.isEmpty());
   }
+
+  @Test public void incomingRemovalNeverDiscardsUnacknowledgedLocalChanges() throws Exception
+  {
+    WorkspaceReplica replica = new WorkspaceReplica(new Memory(), new Memory());
+    var first = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(note("base")), Map.of());
+    var root = first.publications.get(0);
+    replica.publish(root);
+    var edit = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(root.id()), false, note("remote edit").encode());
+    replica.publish(edit);
+    var tomb = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(edit.id()), true, new byte[0]);
+    replica.publish(tomb);
+    var removal = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(note("base")), first.acknowledged);
+    assertNotNull(removal.firstRemoval());
+    assertEquals(first.acknowledged, removal.acknowledged);
+    assertTrue(WorkspaceNoteSync.verified(replica.refresh(), removal));
+    for (var local : List.of(note("changed"), new WorkspaceNote(N, "Moved", "Title", "base"),
+        new WorkspaceNote(N, "Folder", "Renamed", "base")))
+    {
+      var conflict = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(local), first.acknowledged);
+      assertEquals(1L, conflict.conflicts());
+      assertNull(conflict.firstRemoval());
+    }
+    var unseen = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(note("base")), Map.of());
+    assertEquals(1L, unseen.conflicts());
+    assertNull(unseen.firstRemoval());
+    replica.publish(new WorkspaceRevision(N, A, WorkspaceNote.KIND, Set.of(root.id()), false, note("fork").encode()));
+    assertFalse(WorkspaceNoteSync.verified(replica.refresh(), removal));
+    var fork = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(note("base")), first.acknowledged);
+    assertEquals(1L, fork.conflicts());
+    assertNull(fork.firstRemoval());
+  }
+
+  @Test public void incomingRemovalIsInvalidatedByExplicitRestoration() throws Exception
+  {
+    WorkspaceReplica replica = new WorkspaceReplica(new Memory(), new Memory());
+    var first = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(note("base")), Map.of());
+    var root = first.publications.get(0);
+    replica.publish(root);
+    var tomb = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(root.id()), true, new byte[0]);
+    replica.publish(tomb);
+    var removal = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(note("base")), first.acknowledged);
+    assertNotNull(removal.firstRemoval());
+    var restored = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(tomb.id()), false, note("restored").encode());
+    replica.publish(restored);
+    assertFalse(WorkspaceNoteSync.verified(replica.refresh(), removal));
+    var next = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(note("base")), first.acknowledged);
+    assertNull(next.firstRemoval());
+    assertEquals("restored", next.imports.get(0).text);
+  }
+
 }
