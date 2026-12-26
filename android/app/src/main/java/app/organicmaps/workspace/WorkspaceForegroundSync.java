@@ -76,7 +76,7 @@ public final class WorkspaceForegroundSync
               }
         }
       }
-      catch (Exception ignored) {}
+      catch (Exception ignored) { session = null; }
       final WorkspaceSession ready = session;
       MAIN.post(() -> {
         running = false;
