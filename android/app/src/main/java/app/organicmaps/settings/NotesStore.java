@@ -488,7 +488,13 @@ public final class NotesStore
     }
     // Migrate the former UUID.txt format into root only after a verified catalog write.
     Catalog result = new Catalog();
-    if (!directory.exists()) return result;
+    if (!directory.exists())
+    {
+      // Establish an empty committed index before the first body is staged.
+      // An interrupted first edit can then leave only an unreferenced file.
+      commit(result);
+      return result;
+    }
     File[] entries = directory.listFiles();
     if (entries == null) throw new IOException("Cannot list notes");
     Set<String> seen = new LinkedHashSet<>();
@@ -511,6 +517,7 @@ public final class NotesStore
     }
     else if (new File(directory, "markdown").exists())
       throw new IOException("Missing Markdown index");
+    else commit(result);
     return result;
   }
 
