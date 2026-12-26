@@ -25,23 +25,34 @@ public final class WorkspaceMarkdownUpdateJournal
 
   private static byte[] payload(String base, String head, boolean completed)
   {
-    return ("ESMU1:" + base + ":" + head + ":" + (completed ? "done" : "pending"))
-        .getBytes(StandardCharsets.US_ASCII);
+    return payload(base, head, completed ? "done" : "pending");
+  }
+
+  private static byte[] payload(String base, String head, String status)
+  {
+    return ("ESMU1:" + base + ":" + head + ":" + status).getBytes(StandardCharsets.US_ASCII);
   }
 
   public static final class State
   {
     public final WorkspaceRevision record;
     public final String base, head;
-    public final boolean pending, conflict;
+    public final boolean pending, conflict, cancelled;
 
     private State(WorkspaceRevision record, String base, String head, boolean pending, boolean conflict)
+    {
+      this(record, base, head, pending, conflict, false);
+    }
+
+    private State(WorkspaceRevision record, String base, String head, boolean pending, boolean conflict,
+                  boolean cancelled)
     {
       this.record = record;
       this.base = base;
       this.head = head;
       this.pending = pending;
       this.conflict = conflict;
+      this.cancelled = cancelled;
     }
   }
 
@@ -62,10 +73,11 @@ public final class WorkspaceMarkdownUpdateJournal
         String[] parts = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1);
         if (parts.length != 4 || !"ESMU1".equals(parts[0]) ||
             !WorkspaceRevision.validHash(parts[1]) || !WorkspaceRevision.validHash(parts[2]) ||
-            !("pending".equals(parts[3]) || "done".equals(parts[3])))
+            !("pending".equals(parts[3]) || "done".equals(parts[3]) || "cancelled".equals(parts[3])))
           throw new IOException("Invalid Markdown update payload");
         boolean pending = "pending".equals(parts[3]);
-        if (!Arrays.equals(record.payload(), payload(parts[1], parts[2], !pending)))
+        boolean cancelled = "cancelled".equals(parts[3]);
+        if (!Arrays.equals(record.payload(), payload(parts[1], parts[2], parts[3])))
           throw new IOException("Noncanonical Markdown update record");
         var old = versions.get(parts[1]);
         var next = versions.get(parts[2]);
@@ -77,7 +89,7 @@ public final class WorkspaceMarkdownUpdateJournal
         if (!a.folder.equals(b.folder) || !a.title.equals(b.title) || a.text.equals(b.text))
           throw new IOException("Invalid body-only update");
         WorkspaceMarkdownFile.filename(a);
-        events.put(record.id(), new State(record, parts[1], parts[2], pending, false));
+        events.put(record.id(), new State(record, parts[1], parts[2], pending, false, cancelled));
       }
       for (var event : events.values())
       {
@@ -94,8 +106,8 @@ public final class WorkspaceMarkdownUpdateJournal
           if (!event.base.equals(parent.base) || !event.head.equals(parent.head))
             throw new IOException("Mismatching Markdown update receipt");
         }
-        else if (!event.base.equals(parent.head) &&
-            !WorkspaceMapOwnership.descendsFrom(revisions, event.base, parent.head))
+        else if (!event.base.equals(parent.cancelled ? parent.base : parent.head) &&
+            !WorkspaceMapOwnership.descendsFrom(revisions, event.base, parent.cancelled ? parent.base : parent.head))
           throw new IOException("Markdown update journal regressed");
       }
       var history = snapshot.history(objectId(note), KIND);
@@ -121,9 +133,10 @@ public final class WorkspaceMarkdownUpdateJournal
     WorkspaceMarkdownUpdate.verifyHistory(snapshot, plan);
     var state = inspect(snapshot, plan.previous.id);
     if (state.pending || state.conflict) throw new IOException("Markdown update already pending");
-    if (state.record != null && !plan.base.equals(state.head) &&
+    String prior = state.cancelled ? state.base : state.head;
+    if (state.record != null && !plan.base.equals(prior) &&
         !WorkspaceMapOwnership.descendsFrom(snapshot.revisionsFor(plan.previous.id, WorkspaceNote.KIND),
-            plan.base, state.head))
+            plan.base, prior))
       throw new IOException("Markdown update source regressed");
     var record = new WorkspaceRevision(objectId(plan.previous.id), author, KIND,
         state.record == null ? Set.of() : Set.of(state.record.id()), false, payload(plan.base, plan.head, false));
@@ -158,6 +171,26 @@ public final class WorkspaceMarkdownUpdateJournal
     files.acknowledgeExact(snapshot, projected, Map.of(note, state.head));
     var receipt = new WorkspaceRevision(intent.objectId(), author, KIND,
         Set.of(intent.id()), false, payload(state.base, state.head, true));
+    snapshot.requireCapacity(List.of(receipt));
+    return receipt;
+  }
+
+  /** Cancel only after observing the exact old file at its original path
+   * and the unchanged confirmed base. Caller must verify artifacts and
+   * restore the original (if backed up) before publishing this receipt. */
+  public static WorkspaceRevision cancel(WorkspaceReplica.Snapshot snapshot,
+      WorkspaceMarkdownInventory files, Map<UUID, String> projected,
+      UUID note, WorkspaceRevision intent, UUID author) throws IOException
+  {
+    if (author == null) throw new IOException("Missing Markdown update author");
+    var state = inspect(snapshot, note);
+    if (!state.pending || state.conflict || intent == null || !intent.id().equals(state.record.id()))
+      throw new IOException("No exact pending Markdown update");
+    var plan = WorkspaceMarkdownUpdate.recoveryPlan(snapshot, files, projected, note, intent.id());
+    WorkspaceMarkdownUpdate.verifyHistory(snapshot, plan);
+    if (!plan.before.sameFiles(files)) throw new IOException("Original Markdown file not restored");
+    var receipt = new WorkspaceRevision(intent.objectId(), author, KIND,
+        Set.of(intent.id()), false, payload(state.base, state.head, "cancelled"));
     snapshot.requireCapacity(List.of(receipt));
     return receipt;
   }
