@@ -33,6 +33,25 @@ public final class NotesStore
   public static final int MAX_ARCHIVE_BYTES = 16 * 1024 * 1024;
   private static final int MAX_ENTRIES = 10000;
   private static final Object LOCK = new Object();
+  private static int workspaceViews;
+
+  public static void openWorkspaceView()
+  {
+    synchronized (LOCK) { workspaceViews++; }
+  }
+
+  public static void closeWorkspaceView()
+  {
+    synchronized (LOCK)
+    {
+      if (workspaceViews > 0) workspaceViews--;
+    }
+  }
+
+  public static boolean workspaceViewOpen()
+  {
+    synchronized (LOCK) { return workspaceViews != 0; }
+  }
   private final File directory;
 
   NotesStore(File directory) { this.directory = directory; }
@@ -508,6 +527,7 @@ public final class NotesStore
   {
     synchronized (LOCK)
     {
+      if (workspaceViews != 0) throw new IOException("Note view is open; synchronization deferred");
       NotesStore store = open(context);
       Catalog catalog = store.load();
       if (expected.size() != catalog.notes.size()) throw new IOException("Local notes changed");

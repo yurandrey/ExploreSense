@@ -34,11 +34,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private boolean existing;
   private String folder = "";
   private boolean directEditor;
+  private boolean workspaceViewRegistered;
 
   @Nullable @Override public View onCreateView(@NonNull LayoutInflater inflater,
       @Nullable ViewGroup parent, @Nullable Bundle state)
   {
     Context context = requireContext();
+    NotesStore.openWorkspaceView();
+    workspaceViewRegistered = true;
     page = new InstrumentPage(context);
     store = NotesStore.open(context);
     folder = state == null ? "" : state.getString("notes_folder","");
@@ -360,6 +363,11 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   {
     editor = titleEditor = null;
     page = null;
+    if (workspaceViewRegistered)
+    {
+      workspaceViewRegistered = false;
+      NotesStore.closeWorkspaceView();
+    }
     super.onDestroyView();
   }
 }

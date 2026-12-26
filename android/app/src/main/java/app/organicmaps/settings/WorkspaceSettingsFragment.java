@@ -31,8 +31,8 @@ import app.organicmaps.workspace.RemovalLedger;
 import java.util.function.Consumer;
 import app.organicmaps.workspace.WorkspaceDeviceRecord;
 import app.organicmaps.workspace.WorkspaceSession;
-import app.organicmaps.workspace.WorkspaceNoteSeed;
 import app.organicmaps.workspace.WorkspaceNoteSync;
+import app.organicmaps.workspace.WorkspaceNoteSyncStatus;
 import app.organicmaps.workspace.WorkspaceDownloadControl;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -96,8 +96,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
             .setPositiveButton(android.R.string.ok, (d,w) -> run(context -> current.retryKnown(context), false)).show();
       return true;
     });
-    getPreference("es_ws_seed_notes").setOnPreferenceClickListener(pref -> { previewNotes(); return true; });
-    getPreference("es_ws_sync_notes").setOnPreferenceClickListener(pref -> { previewNoteSync(); return true; });
+    getPreference("es_ws_sync_notes").setOnPreferenceClickListener(pref -> { noteSyncDetails(); return true; });
     getPreference("es_ws_name").setOnPreferenceClickListener(pref -> { rename(); return true; });
     render();
   }
@@ -223,46 +222,20 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     });
   }
 
-  private void previewNotes()
+  private void noteSyncDetails()
   {
     WorkspaceSession current = session;
     if (current == null || busy) return;
-    java.util.concurrent.atomic.AtomicReference<WorkspaceNoteSeed.Plan> reviewed =
+    java.util.concurrent.atomic.AtomicReference<WorkspaceNoteSync.Plan> result =
         new java.util.concurrent.atomic.AtomicReference<>();
     run(context -> {
-      reviewed.set(current.previewNotes(context));
-      return current;
+      WorkspaceSession fresh = current.synchronizeNotesAutomatically(context, () -> true);
+      result.set(fresh.previewNoteSync(context));
+      return fresh;
     }, false, ready -> {
-      WorkspaceNoteSeed.Plan plan = reviewed.get();
+      WorkspaceNoteSync.Plan plan = result.get();
       if (plan == null) return;
-      PaletteAlertDialogBuilder dialog = new PaletteAlertDialogBuilder(requireContext());
-      dialog.setTitle(R.string.es_ws_seed_notes);
-      dialog.setMessage(getString(R.string.es_ws_seed_notes_preview, plan.additions.size(),
-          plan.identical, plan.divergent));
-      if (plan.additions.isEmpty())
-        dialog.setPositiveButton(android.R.string.ok, null);
-      else
-        dialog.setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.es_ws_seed_notes_publish, (d,w) ->
-                run(context -> ready.publishNotes(context, plan.reviewId), false,
-                    result -> message(R.string.es_ws_seed_notes_done)));
-      dialog.show();
-    });
-  }
-
-  private void previewNoteSync()
-  {
-    WorkspaceSession current = session;
-    if (current == null || busy) return;
-    java.util.concurrent.atomic.AtomicReference<WorkspaceNoteSync.Plan> reviewed =
-        new java.util.concurrent.atomic.AtomicReference<>();
-    run(context -> {
-      reviewed.set(current.previewNoteSync(context));
-      return current;
-    }, false, ready -> {
-      WorkspaceNoteSync.Plan plan = reviewed.get();
-      if (plan == null) return;
-      StringBuilder summary = new StringBuilder(getString(R.string.es_ws_sync_notes_preview,
+      StringBuilder summary = new StringBuilder(getString(R.string.es_ws_note_auto_details,
           plan.publications.size(), plan.imports.size(), plan.conflicts()));
       int shown = 0;
       for (WorkspaceNoteSync.Entry entry : plan.entries)
@@ -273,11 +246,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
             entry.id.toString() : entry.local.title + " (" + entry.id + ")");
       }
       new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_sync_notes)
-          .setMessage(summary.toString())
-          .setNegativeButton(android.R.string.cancel, null)
-          .setPositiveButton(R.string.es_ws_sync_notes_apply, (d,w) ->
-              run(context -> ready.synchronizeNotes(context, plan.reviewId), false,
-                  result -> message(R.string.es_ws_sync_notes_done))).show();
+          .setMessage(summary.toString()).setPositiveButton(android.R.string.ok, null).show();
     });
   }
 
@@ -323,8 +292,12 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     getPreference("es_ws_apply").setEnabled(ready);
     getPreference("es_ws_resume_paused").setEnabled(ready && WorkspaceDownloadControl.hasPauses(requireContext()));
     getPreference("es_ws_name").setEnabled(ready);
-    getPreference("es_ws_seed_notes").setEnabled(ready);
     getPreference("es_ws_sync_notes").setEnabled(ready);
+    WorkspaceNoteSyncStatus.Result noteStatus = WorkspaceNoteSyncStatus.get(binding);
+    getPreference("es_ws_sync_notes").setSummary(noteStatus == null ?
+        getString(R.string.es_ws_note_auto_wait) : noteStatus.failed ?
+        getString(R.string.es_ws_note_auto_error) :
+        getString(R.string.es_ws_note_auto_conflicts, noteStatus.conflicts));
     getPreference("es_ws_name").setSummary(session == null ? "" : session.device.name());
     getPreference("es_ws_restore_known").setEnabled(enabled && session != null && !session.missingKnown.isEmpty());
     PreferenceCategory devices = getPreference("es_ws_devices");

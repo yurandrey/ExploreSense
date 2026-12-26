@@ -18,7 +18,8 @@ public final class WorkspaceForegroundSync
   private static final Handler MAIN = new Handler(Looper.getMainLooper());
   private static final long INTERVAL = 60_000L;
   private static WeakReference<Activity> owner = new WeakReference<>(null);
-  private static long generation;
+  private static volatile long generation;
+  private static long lastNoteScan = -INTERVAL;
   private static boolean running;
   private static long lastAvailability = -INTERVAL;
   private static final Runnable TICK = WorkspaceForegroundSync::tick;
@@ -36,6 +37,7 @@ public final class WorkspaceForegroundSync
     owner = new WeakReference<>(activity);
     generation++;
     lastAvailability = -INTERVAL;
+    lastNoteScan = -INTERVAL;
     MAIN.removeCallbacks(TICK);
     MAIN.postDelayed(TICK, 1500);
   }
@@ -56,6 +58,9 @@ public final class WorkspaceForegroundSync
     if (running) return;
     running = true;
     long token = generation;
+    long now = SystemClock.elapsedRealtime();
+    boolean checkNotes = now - lastNoteScan >= INTERVAL;
+    if (checkNotes) lastNoteScan = now;
     Context context = activity.getApplicationContext();
     ThreadPool.getStorage().execute(() -> {
       WorkspaceSession session = null;
@@ -74,6 +79,20 @@ public final class WorkspaceForegroundSync
                 session = session.mergeAdditions(context, entry);
                 break;
               }
+          if (checkNotes && session.inventory.complete() && generation == token)
+          {
+            try
+            {
+              session = session.synchronizeNotesAutomatically(context, () -> generation == token);
+            }
+            catch (Exception ex)
+            {
+              if (generation == token) WorkspaceNoteSyncStatus.failed(binding);
+              // Refresh after a partially published note batch. Resource actions
+              // must not use a snapshot captured before a failed publication.
+              session = WorkspaceSession.load(context, binding, context.getString(R.string.es_ws_default_device));
+            }
+          }
         }
       }
       catch (Exception ignored) { session = null; }
@@ -84,16 +103,19 @@ public final class WorkspaceForegroundSync
         try
         {
           ActiveWorkspace.requireCurrent(context, ready.binding);
-          long now = SystemClock.elapsedRealtime();
-          if (now - lastAvailability >= INTERVAL)
+          long observedNow = SystemClock.elapsedRealtime();
+          if (observedNow - lastAvailability >= INTERVAL)
           {
             WorkspaceAvailability.publish(context, ready);
-            lastAvailability = now;
+            lastAvailability = observedNow;
           }
           // One safely owned removal or download per scan. Unproven ownership
           // remains a locally reviewed operation; never infer from availability.
+          // Until native removal has been validated on all screens, keep its
+          // inherited map-activity safety boundary. Downloads work on all screens.
           for (ResourceInventory.Entry entry : ready.inventory.entries())
-            if (MapResourceAdapter.applyOwnedRemoval(context, ready, entry) == MapResourceAdapter.RemovalResult.SUBMITTED)
+            if (activity instanceof app.organicmaps.MwmActivity &&
+                MapResourceAdapter.applyOwnedRemoval(context, ready, entry) == MapResourceAdapter.RemovalResult.SUBMITTED)
             {
               MAIN.removeCallbacks(TICK);
               MAIN.postDelayed(TICK, 5_000L);

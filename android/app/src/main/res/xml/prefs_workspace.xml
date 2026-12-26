@@ -11,8 +11,6 @@
   <Preference android:key="es_ws_restore_known" android:persistent="false" android:title="@string/es_ws_restore_known" />
   <Preference android:key="es_ws_apply" android:persistent="false" android:title="@string/es_ws_apply" />
   <Preference android:key="es_ws_resume_paused" android:persistent="false" android:title="@string/es_ws_resume_paused" />
-  <Preference android:key="es_ws_seed_notes" android:persistent="false" android:title="@string/es_ws_seed_notes"
-    android:summary="@string/es_ws_seed_notes_summary" />
   <Preference android:key="es_ws_sync_notes" android:persistent="false" android:title="@string/es_ws_sync_notes"
     android:summary="@string/es_ws_sync_notes_summary" />
   <PreferenceCategory android:key="es_ws_devices" android:title="@string/es_ws_devices" />

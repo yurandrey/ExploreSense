@@ -1881,7 +1881,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
       UiUtils.show(mPointChooser);
       mMapButtonsViewModel.setButtonsHidden(true);
     }
-    app.organicmaps.workspace.WorkspaceForegroundSync.resume(this);
     if (mOnmapDownloader != null)
       mOnmapDownloader.onResume();
     mNavigationController.refresh(getApplicationContext());
@@ -1906,7 +1905,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   protected void onPause()
   {
-    app.organicmaps.workspace.WorkspaceForegroundSync.pause(this);
     mMixedLibraryRequest++;
     closeMixedMapPreview();
     if (mMixedPlanningDialog != null)

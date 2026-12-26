@@ -244,6 +244,8 @@ public class MwmApplication extends Application implements Application.ActivityL
       DisplayPalette.apply(activity.getWindow(), Config.UiTheme.getCurrent());
     getSensorHelper().setRotation(activity.getWindowManager().getDefaultDisplay().getRotation());
     mTopActivity = new WeakReference<>(activity);
+    if (mOrganicMaps.arePlatformAndCoreInitialized())
+      app.organicmaps.workspace.WorkspaceForegroundSync.resume(activity);
   }
 
   @Override
@@ -254,6 +256,7 @@ public class MwmApplication extends Application implements Application.ActivityL
       Logger.i(TAG, "Skipping onActivityPaused on crash handler");
       return;
     }
+    app.organicmaps.workspace.WorkspaceForegroundSync.pause(activity);
     Utils.keepScreenOn(false, activity.getWindow());
     Logger.d(TAG, "activity = " + activity);
     mTopActivity = null;
