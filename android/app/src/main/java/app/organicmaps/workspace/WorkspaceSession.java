@@ -338,6 +338,59 @@ public final class WorkspaceSession
     });
   }
 
+  /** Read-only conflict preservation review. Does not publish or resolve. */
+  public WorkspaceMarkdownConflict.Plan previewMarkdownConflict(Context context, UUID target)
+      throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    var files = workspace.openMarkdownVault().scan();
+    var projected = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var notes = new WorkspaceNoteCheckpoint(context, binding.id, device.id()).read();
+    ActiveWorkspace.requireCurrent(context, binding);
+    if (app.organicmaps.settings.NotesStore.workspaceViewOpen())
+      throw new IOException("Note view is open");
+    var local = app.organicmaps.settings.NotesStore.workspaceSnapshot(context);
+    var plan = WorkspaceMarkdownConflict.prepare(snapshot, files, projected, notes,
+        local.notes, device.id(), target);
+    ActiveWorkspace.requireCurrent(context, binding);
+    return plan;
+  }
+
+  /** Preserve exactly the reviewed branches, without changing either
+   * mutable note store or checkpoint. A partial publication remains in
+   * immutable history and must be reviewed again, not rolled back. */
+  public void preserveMarkdownConflict(Context context, UUID target, String reviewed)
+      throws IOException
+  {
+    var plan = previewMarkdownConflict(context, target);
+    if (!plan.reviewId.equals(reviewed)) throw new IOException("Markdown conflict review changed");
+    SafWorkspace workspace = binding.open(context);
+    WorkspaceReplica replica = workspace.replica();
+    SafMarkdownVault vault = workspace.openMarkdownVault();
+    var projected = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var notes = new WorkspaceNoteCheckpoint(context, binding.id, device.id());
+    for (int i = 0; i <= plan.publications.size(); i++)
+    {
+      ActiveWorkspace.requireCurrent(context, binding);
+      var snapshot = replica.refresh();
+      requireRegistered(snapshot);
+      WorkspaceMarkdownConflict.verifyProgress(snapshot, plan, i);
+      var files = vault.scan();
+      if (app.organicmaps.settings.NotesStore.workspaceViewOpen())
+        throw new IOException("Note view is open");
+      var local = app.organicmaps.settings.NotesStore.workspaceSnapshot(context);
+      WorkspaceMarkdownConflict.verifySource(plan, files, projected.read(), notes.read(), local.notes);
+      ActiveWorkspace.requireCurrent(context, binding);
+      if (i < plan.publications.size())
+      {
+        snapshot.requireCapacity(plan.publications.subList(i, plan.publications.size()));
+        replica.publish(plan.publications.get(i));
+      }
+    }
+  }
+
   public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
   {
     WorkspaceReplica.Snapshot fresh = binding.open(context).replica().refresh();
