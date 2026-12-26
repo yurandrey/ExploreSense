@@ -45,7 +45,7 @@ public:
 
   /// Clears any previous tracking info
   /// @note Callback is called with 'toRemove' points, if some points were removed.
-  void Clear();
+  void Clear(bool discardUnreadable = false);
 
   /// Wait until queued work is processed; never call from the worker callback.
   void Flush();
@@ -98,7 +98,7 @@ private:
   void ProcessPoints();  // called on the worker thread
   void InitStorageIfNeed();
   void InitCollection(bool restore);
-  bool UpdateStorage(bool needClear, std::vector<location::GpsInfo> const & points);
+  bool UpdateStorage(bool needClear, bool discardUnreadable, std::vector<location::GpsInfo> const & points);
   void UpdateCollection(bool needClear, std::vector<location::GpsInfo> const & points,
                         std::pair<size_t, size_t> & addedIds, std::pair<size_t, size_t> & evictedIds);
   void NotifyCallback(std::pair<size_t, size_t> const & addedIds, std::pair<size_t, size_t> const & evictedIds);
@@ -107,6 +107,7 @@ private:
 
   mutable std::mutex m_dataGuard;           // protects data for stealing
   std::vector<location::GpsInfo> m_points;  // accumulated points for adding
+  bool m_discardUnreadable = false;
   bool m_needClear;                         // need clear file
 
   std::mutex m_callbackGuard;

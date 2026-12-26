@@ -14,6 +14,7 @@
 
 #include <chrono>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -55,6 +56,12 @@ UNIT_TEST(GpsTrackStorage_UnknownHeaderIsNotOverwritten)
   ifstream input(path,ios::binary);
   string const actual((istreambuf_iterator<char>(input)),istreambuf_iterator<char>());
   TEST_EQUAL(actual,original,());
+  input.close();
+  TEST(GpsTrackStorage::ResetFile(path),());
+  GpsTrackStorage reset(path);
+  size_t count=0;
+  reset.ForEach([&](auto const &) { ++count; return true; });
+  TEST_EQUAL(count,0,());
 }
 
 UNIT_TEST(GpsTrackStorage_WriteRead)

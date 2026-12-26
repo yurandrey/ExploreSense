@@ -32,6 +32,8 @@ public:
   /// Removes all data from the storage
   /// @exceptions WriteException if write fails.
   void Clear();
+  /// Explicitly replace a file whose old header cannot be opened, after confirmation.
+  static bool ResetFile(std::string const & filePath);
 
   /// Reads the storage and calls functor for each item
   /// @param fn - callable function, return true to stop ForEach

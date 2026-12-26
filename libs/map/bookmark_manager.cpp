@@ -1135,6 +1135,9 @@ kml::TrackId BookmarkManager::SaveTrackRecording(std::string trackName)
   trackData.m_timestamp = kml::TimestampClock::now();
 
   auto const groupId = LastEditedBMCategory();
+  bool const notifications=AreNotificationsEnabled();
+  SetNotificationsEnabled(false);
+  SCOPE_GUARD(restoreNotifications,[&]() { SetNotificationsEnabled(notifications); });
   kml::TrackId trackId;
   {
     auto editSession = GetEditSession();
@@ -1157,8 +1160,7 @@ kml::TrackId BookmarkManager::SaveTrackRecording(std::string trackName)
           if (!SaveKmlFileByExt(*item.second,item.first)) return false;
         return true;
       }
-      catch (std::exception const &) { return false; }
-      catch (RootException const &) { return false; }
+      catch (...) { return false; }
     };
     if (m_testModeEnabled)
       saved=write();

@@ -82,7 +82,7 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativ
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeDiscardTrackRecording(JNIEnv *, jclass)
 {
   auto & tracker=GpsTracker::Instance();
-  tracker.Clear();
+  tracker.Clear(true /* discardUnreadable */);
   if (tracker.HasStorageError())
     return false;
   frm()->StopTrackRecording();

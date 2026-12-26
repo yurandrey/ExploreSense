@@ -71,9 +71,9 @@ void GpsTracker::SetEnabled(bool enabled)
   }
 }
 
-void GpsTracker::Clear()
+void GpsTracker::Clear(bool discardUnreadable)
 {
-  m_track.Clear();
+  m_track.Clear(discardUnreadable);
   m_track.Flush();
 }
 

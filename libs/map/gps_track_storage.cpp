@@ -199,15 +199,9 @@ void GpsTrackStorage::Append(vector<TItem> const & items)
   m_itemCount += items.size();
 }
 
-void GpsTrackStorage::Clear()
+bool GpsTrackStorage::ResetFile(std::string const & filePath)
 {
-  ASSERT(m_stream.is_open(), ());
-
-  m_stream.close();
-
-  // Replace only after a complete header was written. Preserve the previous file
-  // if the replacement cannot be prepared (e.g. no space or read-only storage).
-  bool const ok=base::WriteToTempAndRenameToFile(m_filePath,[](std::string const & temporary)
+  return base::WriteToTempAndRenameToFile(filePath,[](std::string const & temporary)
   {
     fstream out(temporary,ios::out|ios::binary|ios::trunc);
     if (!out || !WriteVersion(out,kCurrentVersion))
@@ -215,7 +209,13 @@ void GpsTrackStorage::Clear()
     out.close();
     return !out.fail();
   });
-  if (!ok)
+}
+
+void GpsTrackStorage::Clear()
+{
+  ASSERT(m_stream.is_open(), ());
+  m_stream.close();
+  if (!ResetFile(m_filePath))
     MYTHROW(WriteException, ("Track storage reset failed"));
 
   m_stream.clear();

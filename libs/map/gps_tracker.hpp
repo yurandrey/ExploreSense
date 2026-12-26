@@ -21,7 +21,7 @@ public:
 
   bool IsEnabled() const;
   void SetEnabled(bool enabled);
-  void Clear();
+  void Clear(bool discardUnreadable = false);
   void Flush();
   bool HasStorageError() const { return m_track.HasStorageError(); }
   double GetLastTimestamp();

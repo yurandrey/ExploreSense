@@ -95,12 +95,13 @@ ElevationInfo GpsTrack::GetElevationInfo() const
   return m_collection ? m_collection->UpdateAndGetElevationInfo() : ElevationInfo();
 }
 
-void GpsTrack::Clear()
+void GpsTrack::Clear(bool discardUnreadable)
 {
   {
     std::lock_guard lg(m_dataGuard);
     m_points.clear();
     m_needClear = true;
+    m_discardUnreadable = discardUnreadable;
   }
   ScheduleTask();
 }
@@ -247,20 +248,21 @@ void GpsTrack::InitCollection(bool restore)
 void GpsTrack::ProcessPoints()
 {
   vector<location::GpsInfo> originPoints;
-  bool needClear;
+  bool needClear, discardUnreadable;
   // Steal data for processing
   {
     std::lock_guard lg(m_dataGuard);
     originPoints.swap(m_points);
     needClear = m_needClear;
-    m_needClear = false;
+    discardUnreadable = m_discardUnreadable;
+    m_needClear = m_discardUnreadable = false;
   }
 
   // Recording and recovery must work even when no map renderer is attached.
   if (!m_collection)
     InitCollection(!needClear);
   // A failed explicit reset must not erase the in-memory recovery data.
-  bool const stored=UpdateStorage(needClear,originPoints);
+  bool const stored=UpdateStorage(needClear,discardUnreadable,originPoints);
   if (needClear && !stored)
     return;
   if (needClear)
@@ -279,17 +281,23 @@ void GpsTrack::ProcessPoints()
   NotifyCallback(addedIds, evictedIds);
 }
 
-bool GpsTrack::UpdateStorage(bool needClear, vector<location::GpsInfo> const & points)
+bool GpsTrack::UpdateStorage(bool needClear, bool discardUnreadable, vector<location::GpsInfo> const & points)
 {
   // Do not silently resume appending after an I/O failure: a later successful
   // append would conceal a missing interval. Only an explicit reset can retry.
   if (m_storageError && !needClear)
     return false;
   InitStorageIfNeed();
-  if (!m_storage)
-    return false;
   try
   {
+    if (!m_storage && needClear && discardUnreadable)
+    {
+      if (!GpsTrackStorage::ResetFile(m_filePath))
+        return false;
+      InitStorageIfNeed();
+    }
+    if (!m_storage)
+      return false;
     if (needClear)
       m_storage->Clear();
     m_storage->Append(points);
