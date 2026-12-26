@@ -176,3 +176,7 @@ Source 4d1451e: manual reviewed bidirectional note synchronization via last ackn
 ## Automatic foreground synchronization (2026-12-26)
 
 User requires automatic synchronization of all supported data after workspace connection. Source 02f7cfa: automatic live notes via existing foreground scanner across initialized screens, automatic retries of missing known immutable history, no routine confirmation, status and conflict review only. Conservative note view guard defers until close. 13/13 standalone Java recovery assertions with four matching exact source blobs, 70 EN/RU references checked. Android tests added but unrun. Explicit note deletion, conflict resolution, real Markdown files, remaining data adapters and restart-safe map deletion pending. No APK trigger.
+
+## Reviewed note conflict resolution (2026-12-26)
+
+Source 60ce637: view local/shared versions, choose one, edit merged body or preserve all live versions as distinct notes, stable original UUID and immutable history, causal convergence for incorporated parent versions. 29/29 isolated Java tests, 133 assertions, 27 matching blobs, 84 EN/RU references checked. Explicit deletion propagation remains pending safe link handling; Android integration untested. No APK trigger.
