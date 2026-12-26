@@ -1777,5 +1777,4 @@
     <string name="es_ws_availability_pending">Загрузка ожидалась или выполнялась</string>
     <string name="es_ws_availability_unavailable">Недоступно на момент проверки</string>
     <string name="es_ws_availability_observed">Проверено: %1$s</string>
-    <string name="es_ws_availability_stale">Сведения устарели или часы устройства отличаются</string>
 </resources>

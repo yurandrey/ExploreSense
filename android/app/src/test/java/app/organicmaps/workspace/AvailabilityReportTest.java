@@ -17,7 +17,7 @@ public class AvailabilityReportTest
     var decoded = AvailabilityReport.decode(report.encode(), W, D);
     assertEquals(report.entries, decoded.entries);
     assertEquals(NOW, decoded.observedAt);
-    assertFalse(decoded.stale(NOW));
+    assertEquals(D, decoded.device);
     try { AvailabilityReport.decode(report.encode(), D, W); fail(); }
     catch (IOException expected) {}
     byte[] damaged = report.encode();
@@ -26,14 +26,14 @@ public class AvailabilityReportTest
     catch (IOException expected) {}
   }
 
-  @Test public void unchangedHeartbeatAndStaleReports() throws Exception
+  @Test public void unchangedHeartbeatAndObservationTime() throws Exception
   {
     var first = new AvailabilityReport(W, D, NOW, Map.of());
     assertFalse(new AvailabilityReport(W, D, NOW + 1000, Map.of()).shouldPublish(first));
     assertTrue(new AvailabilityReport(W, D, NOW + AvailabilityReport.HEARTBEAT_MS, Map.of()).shouldPublish(first));
     assertTrue(new AvailabilityReport(W, D, NOW + 1, Map.of(R, AvailabilityReport.State.PENDING)).shouldPublish(first));
-    assertTrue(first.stale(NOW + AvailabilityReport.STALE_MS));
-    assertTrue(first.stale(NOW - 3600000));
+    assertEquals(NOW, AvailabilityReport.decode(first.encode(), W, D).observedAt);
+    assertTrue(new AvailabilityReport(W, D, NOW + 100L * 24 * 3600000, Map.of()).shouldPublish(first));
     assertTrue(new AvailabilityReport(W, D, NOW - 1, Map.of()).shouldPublish(first));
     assertTrue(AvailabilityReport.decode(first.encode(), W, D).entries.isEmpty());
   }

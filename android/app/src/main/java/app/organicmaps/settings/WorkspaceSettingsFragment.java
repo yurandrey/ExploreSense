@@ -409,7 +409,6 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
   private void showAvailability(WorkspaceSession current, ResourceInventory.Entry entry)
   {
     StringBuilder text = new StringBuilder();
-    long now = System.currentTimeMillis();
     for (WorkspaceDeviceRecord.Entry device : current.devices)
     {
       if (text.length() > 32000) break;
@@ -435,7 +434,6 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
       };
       text.append(getString(label)).append("\n").append(getString(R.string.es_ws_availability_observed,
           java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(report.observedAt))));
-      if (report.stale(now)) text.append("\n").append(getString(R.string.es_ws_availability_stale));
     }
     new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_availability)
         .setMessage(text.toString()).setPositiveButton(android.R.string.ok, null).show();

@@ -1864,5 +1864,4 @@
     <string name="es_ws_availability_pending">Download pending at last check</string>
     <string name="es_ws_availability_unavailable">Unavailable at last check</string>
     <string name="es_ws_availability_observed">Observed: %1$s</string>
-    <string name="es_ws_availability_stale">Report stale or device clock differs</string>
 </resources>

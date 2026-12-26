@@ -19,8 +19,6 @@ public final class AvailabilityReport
   public static final int MAX_ENTRIES = 10000;
   public static final int MAX_BYTES = 48 + MAX_ENTRIES * 17 + 64;
   public static final long HEARTBEAT_MS = 30 * 60 * 1000L;
-  public static final long STALE_MS = 2 * 60 * 60 * 1000L;
-  private static final long FUTURE_TOLERANCE_MS = 5 * 60 * 1000L;
   public enum State { AVAILABLE, PENDING, UNAVAILABLE }
   public final UUID workspace, device;
   public final long observedAt;
@@ -39,11 +37,6 @@ public final class AvailabilityReport
   }
 
   public static String filename(UUID device) { return "availability-" + device + ".esstatus"; }
-  public boolean stale(long now)
-  {
-    return observedAt > now && observedAt - now > FUTURE_TOLERANCE_MS ||
-        now >= observedAt && now - observedAt >= STALE_MS;
-  }
   public boolean shouldPublish(AvailabilityReport previous)
   {
     return previous == null || !workspace.equals(previous.workspace) || !device.equals(previous.device) ||
