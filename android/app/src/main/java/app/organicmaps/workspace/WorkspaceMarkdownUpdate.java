@@ -70,6 +70,59 @@ public final class WorkspaceMarkdownUpdate
     throw new IOException("Markdown update no longer eligible");
   }
 
+  /** Reconstruct the expected inventories from a pending immutable intent.
+   * The current inventory may lack the managed file after the backup rename.
+   * This plan authorizes observation/finalization only, never a new write. */
+  public static Plan recoveryPlan(WorkspaceReplica.Snapshot snapshot, WorkspaceMarkdownInventory inventory,
+      Map<UUID, String> projected, UUID target, String reviewedIntent) throws IOException
+  {
+    var state = WorkspaceMarkdownUpdateJournal.inspect(snapshot, target);
+    if (!state.pending || state.conflict || state.record == null ||
+        !state.record.id().equals(reviewedIntent) || !state.base.equals(projected.get(target)))
+      throw new IOException("Markdown recovery intent or checkpoint changed");
+    var provenance = WorkspaceMarkdownProvenance.inspect(snapshot, target);
+    if (!provenance.verified || provenance.conflict ||
+        !(state.base.equals(provenance.head) || state.head.equals(provenance.head)))
+      throw new IOException("Markdown recovery provenance changed");
+    WorkspaceNote previous = null, desired = null;
+    for (var revision : snapshot.revisionsFor(target, WorkspaceNote.KIND))
+    {
+      if (revision.id().equals(state.base)) previous = WorkspaceNote.decode(revision);
+      if (revision.id().equals(state.head)) desired = WorkspaceNote.decode(revision);
+    }
+    if (previous == null || desired == null ||
+        !snapshot.history(target, WorkspaceNote.KIND).headIds().equals(Set.of(state.head)))
+      throw new IOException("Markdown recovery history changed");
+    String name = WorkspaceMarkdownFile.filename(previous);
+    List<WorkspaceMarkdownInventory.FileEntry> others = new ArrayList<>();
+    boolean found = false;
+    for (var file : inventory.files)
+    {
+      if (file.note != null && target.equals(file.note.id))
+      {
+        if (found || !file.folder.equals(previous.folder) || !file.name.equals(name) ||
+            !(Arrays.equals(file.note.encode(), previous.encode()) ||
+              Arrays.equals(file.note.encode(), desired.encode())))
+          throw new IOException("Markdown recovery file diverged");
+        found = true;
+      }
+      else
+      {
+        if (file.folder.equalsIgnoreCase(previous.folder) && file.name.equalsIgnoreCase(name))
+          throw new IOException("Markdown recovery path occupied");
+        others.add(file);
+      }
+    }
+    var without = new WorkspaceMarkdownInventory(others);
+    var oldFiles = new ArrayList<>(others);
+    oldFiles.add(new WorkspaceMarkdownInventory.FileEntry(previous.folder, name,
+        previous.text.getBytes(StandardCharsets.UTF_8)));
+    others.add(new WorkspaceMarkdownInventory.FileEntry(desired.folder, name,
+        desired.text.getBytes(StandardCharsets.UTF_8)));
+    return new Plan(previous, desired, state.base, state.head, name,
+        new WorkspaceMarkdownInventory(oldFiles), new WorkspaceMarkdownInventory(others), without);
+  }
+
   /** Classify observations of the managed file plus the operation's private
    * staging/backup artifacts. Null means absent, never empty. */
   public enum Phase { INITIAL, STAGED, BACKED_UP, PROMOTED, AMBIGUOUS }
