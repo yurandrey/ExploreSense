@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -13,6 +15,8 @@ import java.util.UUID;
  * append-only store. Never interpret absence in the shared folder as deletion. */
 public final class WorkspaceReplica
 {
+  // Provisional bound until per-object streaming histories and large payload references.
+  private static final long MAX_SNAPSHOT_BYTES = 32L * 1024 * 1024;
   private final RevisionStore known;
   private final RevisionStore shared;
 
@@ -28,15 +32,36 @@ public final class WorkspaceReplica
   {
     private final List<WorkspaceRevision> revisions;
     private final Set<String> missingFromShared;
+    private final Set<String> missingAncestors;
 
-    private Snapshot(List<WorkspaceRevision> revisions, Set<String> missing)
+    private Snapshot(List<WorkspaceRevision> revisions, Set<String> missing) throws IOException
     {
       this.revisions = Collections.unmodifiableList(new ArrayList<>(revisions));
       missingFromShared = Collections.unmodifiableSet(new TreeSet<>(missing));
+      Map<String, WorkspaceRevision> byId = new HashMap<>();
+      Map<UUID, String> kinds = new HashMap<>();
+      for (WorkspaceRevision revision : revisions)
+      {
+        byId.put(revision.id(), revision);
+        String previousKind = kinds.putIfAbsent(revision.objectId(), revision.kind());
+        if (previousKind != null && !previousKind.equals(revision.kind()))
+          throw new IOException("Object kind conflict");
+      }
+      Set<String> ancestors = new TreeSet<>();
+      for (WorkspaceRevision revision : revisions)
+        for (String parent : revision.parents())
+        {
+          WorkspaceRevision previous = byId.get(parent);
+          if (previous == null) ancestors.add(parent);
+          else if (!previous.objectId().equals(revision.objectId()))
+            throw new IOException("Cross-object parent");
+        }
+      missingAncestors = Collections.unmodifiableSet(ancestors);
     }
 
     public Set<String> missingFromShared() { return missingFromShared; }
-    public boolean sharedComplete() { return missingFromShared.isEmpty(); }
+    public Set<String> missingAncestors() { return missingAncestors; }
+    public boolean sharedComplete() { return missingFromShared.isEmpty() && missingAncestors.isEmpty(); }
 
     /** Inspect cached branches even while the folder is incomplete. Callers must
      * additionally require sharedComplete() before applying shared changes. */
@@ -73,13 +98,26 @@ public final class WorkspaceReplica
     Set<String> union = new HashSet<>(local);
     union.addAll(remote);
     if (union.size() > 10000) throw new IOException("Combined revision limit");
-    for (String id : remote)
-      known.publish(shared.read(id));
+    Set<String> seen = new HashSet<>();
+    shared.readListed(remote, revision -> {
+      if (!remote.contains(revision.id()) || !seen.add(revision.id()))
+        throw new IOException("Unexpected shared revision");
+      known.publish(revision);
+    });
+    if (!seen.equals(remote)) throw new IOException("Incomplete shared read");
     // A changed listing is not a coherent snapshot. Retry rather than apply it.
     if (!remote.equals(ids(shared))) throw new IOException("Shared inventory changed during scan");
     List<WorkspaceRevision> revisions = new ArrayList<>();
     Set<String> missing = ids(known);
-    for (String id : missing) revisions.add(known.read(id));
+    long bytes = 0;
+    for (String id : missing)
+    {
+      WorkspaceRevision revision = known.read(id);
+      if (!id.equals(revision.id())) throw new IOException("Local revision identity mismatch");
+      bytes += revision.encodedSize();
+      if (bytes > MAX_SNAPSHOT_BYTES) throw new IOException("Workspace snapshot size limit");
+      revisions.add(revision);
+    }
     missing.removeAll(remote);
     return new Snapshot(revisions, missing);
   }

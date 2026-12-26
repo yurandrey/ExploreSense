@@ -15,6 +15,7 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 
@@ -122,6 +123,18 @@ public final class SafRevisionStore implements RevisionStore
     if (!WorkspaceRevision.validHash(id)) throw new IOException("Invalid revision ID");
     List<Uri> copies = scan().get(id);
     if (copies == null) throw new IOException("Shared revision missing");
+    return readCopies(id, copies);
+  }
+
+  @Override public void readListed(Set<String> ids, Reader reader) throws IOException
+  {
+    Map<String, List<Uri>> entries = scan();
+    if (!entries.keySet().equals(ids)) throw new IOException("Shared inventory changed during scan");
+    for (String id : ids) reader.accept(readCopies(id, entries.get(id)));
+  }
+
+  private WorkspaceRevision readCopies(String id, List<Uri> copies) throws IOException
+  {
     WorkspaceRevision revision = null;
     // Do not ignore a corrupt duplicate. The user must be told the folder is
     // incomplete; do not treat a partially synchronized file as valid.
@@ -138,10 +151,9 @@ public final class SafRevisionStore implements RevisionStore
     }
     String name = revision.id() + "-" + UUID.randomUUID() + SUFFIX;
     String stageName = name + ".part";
-    Uri staged = null;
     try
     {
-      staged = DocumentsContract.createDocument(resolver, directory, "application/octet-stream", stageName);
+      Uri staged = DocumentsContract.createDocument(resolver, directory, "application/octet-stream", stageName);
       if (staged == null || !stageName.equals(displayName(staged)))
         throw new IOException("Provider changed staging filename");
       try (OutputStream out = resolver.openOutputStream(staged, "wt"))
@@ -154,7 +166,6 @@ public final class SafRevisionStore implements RevisionStore
       Uri published = DocumentsContract.renameDocument(resolver, staged, name);
       if (published == null) throw new IOException("Provider could not publish revision");
       // The old URI may now refer to the published file. Never delete it.
-      staged = null;
       if (!name.equals(displayName(published))) throw new IOException("Provider changed published filename");
       readDocument(published, revision.id());
     }

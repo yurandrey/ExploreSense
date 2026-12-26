@@ -55,6 +55,7 @@ public final class WorkspaceRevision
   public Set<String> parents() { return parents; }
   public boolean deleted() { return deleted; }
   public byte[] payload() { return payload.clone(); }
+  public int encodedSize() { return 45 + kind.length() + 66 * parents.size() + payload.length; }
   public String id() { return id; }
 
   public static boolean validHash(String text)

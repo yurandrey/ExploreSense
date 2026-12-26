@@ -99,8 +99,39 @@ public class WorkspaceReplicaTest
     WorkspaceRevision root = root();
     WorkspaceRevision tombstone = new WorkspaceRevision(OBJECT, B, "note", Set.of(root.id()), true, new byte[0]);
     shared.publish(tombstone);
-    assertEquals(WorkspaceHistory.State.INCOMPLETE, replica.refresh().history(OBJECT, "note").state());
+    WorkspaceReplica.Snapshot partial = replica.refresh();
+    assertFalse(partial.sharedComplete());
+    assertEquals(Set.of(root.id()), partial.missingAncestors());
+    assertEquals(WorkspaceHistory.State.INCOMPLETE, partial.history(OBJECT, "note").state());
     shared.publish(root);
     assertEquals(WorkspaceHistory.State.DELETED, replica.refresh().history(OBJECT, "note").state());
+  }
+
+  @Test public void crossObjectParentAndKindCollisionRejected() throws Exception
+  {
+    Memory known = new Memory(), shared = new Memory();
+    WorkspaceReplica replica = new WorkspaceReplica(known, shared);
+    WorkspaceRevision root = root();
+    UUID other = new UUID(1, 2);
+    WorkspaceRevision invalid = new WorkspaceRevision(other, B, "note", Set.of(root.id()), false, new byte[] {3});
+    shared.publish(root);
+    shared.publish(invalid);
+    try { replica.refresh(); fail(); }
+    catch (IOException expected) {}
+    Memory separate = new Memory();
+    WorkspaceReplica second = new WorkspaceReplica(separate, new Memory());
+    second.publish(root);
+    WorkspaceRevision wrongKind = new WorkspaceRevision(OBJECT, B, "track", Set.of(), false, new byte[] {4});
+    second.publish(wrongKind);
+    try { second.refresh(); fail(); }
+    catch (IOException expected) {}
+  }
+
+  @Test public void encodedSizeMatchesActualEnvelope()
+  {
+    WorkspaceRevision root = root();
+    WorkspaceRevision edit = new WorkspaceRevision(OBJECT, B, "note", Set.of(root.id()), false, new byte[] {2, 3});
+    assertEquals(root.encode().length, root.encodedSize());
+    assertEquals(edit.encode().length, edit.encodedSize());
   }
 }
