@@ -125,6 +125,18 @@ kml::MultiGeometry GpsTrack::GetSaveGeometry() const
   return m_collection ? m_collection->GetSaveGeometry() : kml::MultiGeometry();
 }
 
+std::string GpsTrack::GetRestInfo() const
+{
+  lock_guard<mutex> lock(m_collectionGuard);
+  return m_collection ? m_collection->GetRestInfo() : std::string();
+}
+
+double GpsTrack::GetOpenRestStart() const
+{
+  lock_guard<mutex> lock(m_collectionGuard);
+  return m_collection ? m_collection->GetOpenRestStart() : 0;
+}
+
 size_t GpsTrack::GetSize() const
 {
   lock_guard<mutex> lock(m_collectionGuard);

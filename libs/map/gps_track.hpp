@@ -52,6 +52,8 @@ public:
   bool HasStorageError() const { return m_storageError.load(); }
   double GetLastTimestamp() const;
   kml::MultiGeometry GetSaveGeometry() const;
+  std::string GetRestInfo() const;
+  double GetOpenRestStart() const;
 
   bool IsEmpty() const;
   size_t GetSize() const;

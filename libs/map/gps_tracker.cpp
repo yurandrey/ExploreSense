@@ -93,6 +93,29 @@ kml::MultiGeometry GpsTracker::GetSaveGeometry() const
   return m_track.GetSaveGeometry();
 }
 
+std::string GpsTracker::GetRestInfo() const
+{
+  return m_track.GetRestInfo();
+}
+
+double GpsTracker::GetOpenRestStart() const
+{
+  return m_track.GetOpenRestStart();
+}
+
+bool GpsTracker::AddRestEvent(location::GpsInfo const & event)
+{
+  m_track.Flush();
+  if (!m_enabled || m_track.HasStorageError() || !event.IsTrackRestEvent())
+    return false;
+  bool const beginning=event.m_source==location::EAndroidTrackRestStart;
+  if (beginning==(m_track.GetOpenRestStart()>0))
+    return false;
+  m_track.AddPoint(event);
+  m_track.Flush();
+  return !m_track.HasStorageError() && beginning==(m_track.GetOpenRestStart()>0);
+}
+
 bool GpsTracker::IsEnabled() const
 {
   return m_enabled;

@@ -1119,6 +1119,9 @@ kml::TrackId BookmarkManager::SaveTrackRecording(std::string trackName)
 
   kml::TrackData trackData;
   trackData.m_geometry = std::move(geometry);
+  auto const rests=tracker.GetRestInfo();
+  if (!rests.empty())
+    trackData.m_properties["exploresense_rest_stops_v1"]=rests;
 
   if (trackName.empty())
     trackName = GenerateTrackRecordingName();

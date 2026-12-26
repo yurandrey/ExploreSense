@@ -4,6 +4,10 @@
 #include "geometry/mercator.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <iomanip>
+#include <locale>
+#include <sstream>
 
 namespace
 {
@@ -40,11 +44,25 @@ std::pair<size_t, size_t> GpsTrackCollection::Add(std::vector<TItem> const & ite
   // Rollbacker ensure strong guarantee if exception happens while adding items
   Rollbacker<TItem> rollbacker(m_items);
 
-  for (auto const & item : items)
+  for (auto item : items)
   {
+    if (item.IsTrackRestEvent())
+    {
+      AddRestEvent(item);
+      continue;
+    }
+    // A replayed rest is a hard boundary even if an older caller forgot to tag
+    // the first sample after it. No samples belong inside an open rest.
+    if (GetOpenRestStart()>0)
+      continue;
     if (!m_items.empty() && m_items.back().m_timestamp > item.m_timestamp)
       continue;
 
+    if (m_breakAfterRest)
+    {
+      item.m_source=location::EAndroidTrackSegmentStart;
+      m_breakAfterRest=false;
+    }
     m_statistics.AddGpsInfoPoint(item);
 
     if (!m_items.empty() && !item.StartsTrackSegment())
@@ -71,6 +89,8 @@ std::pair<size_t, size_t> GpsTrackCollection::Add(std::vector<TItem> const & ite
 
 std::pair<size_t, size_t> GpsTrackCollection::Clear(bool resetIds)
 {
+  m_rests.clear();
+  m_breakAfterRest=false;
   if (m_items.empty())
   {
     if (resetIds)
@@ -155,4 +175,58 @@ kml::MultiGeometry GpsTrackCollection::GetSaveGeometry() const
   }
   finish();
   return geometry;
+}
+
+// Rest events share the durable recording stream, but never enter the point
+// collection, point IDs, distance, elevation profile or route geometry.
+void GpsTrackCollection::AddRestEvent(TItem const & item)
+{
+  if (!std::isfinite(item.m_timestamp) || item.m_timestamp<=0 || item.m_timestamp>=253402300800.0)
+    return;
+  if (item.m_source==location::EAndroidTrackRestStart)
+  {
+    if (GetOpenRestStart()>0)
+      return;
+    RestStop stop;
+    stop.start=item.m_timestamp;
+    if (!m_items.empty())
+    {
+      auto const & anchor=m_items.back();
+      stop.anchorTime=anchor.m_timestamp;
+      stop.lat=anchor.m_latitude;
+      stop.lon=anchor.m_longitude;
+    }
+    m_rests.emplace_back(stop);
+    m_breakAfterRest=true;
+    return;
+  }
+  if (GetOpenRestStart()<=0)
+    return;
+  auto & stop=m_rests.back();
+  stop.end=item.m_timestamp;
+  stop.duration=std::isfinite(item.m_speed) && item.m_speed>=0 &&
+      item.m_speed<253402300800.0 ? item.m_speed : -1;
+  stop.estimated=item.m_bearing==1;
+  m_breakAfterRest=true;
+}
+
+double GpsTrackCollection::GetOpenRestStart() const
+{
+  return m_rests.empty() || m_rests.back().end!=0 ? 0 : m_rests.back().start;
+}
+
+std::string GpsTrackCollection::GetRestInfo() const
+{
+  if (m_rests.empty()) return {};
+  std::ostringstream out;
+  out.imbue(std::locale::classic());
+  out << "1" << std::setprecision(17);
+  for (auto const & stop : m_rests)
+  {
+    out << ';' << std::llround(stop.start*1000) << ',' << std::llround(stop.end*1000)
+        << ',' << (stop.duration<0 ? -1 : std::llround(stop.duration*1000))
+        << ',' << (stop.estimated ? 1 : 0) << ',' << std::llround(stop.anchorTime*1000)
+        << ',' << stop.lat << ',' << stop.lon;
+  }
+  return out.str();
 }

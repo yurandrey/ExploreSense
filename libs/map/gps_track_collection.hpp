@@ -39,6 +39,8 @@ public:
   /// Returns number of items in the collection
   size_t GetSize() const;
   kml::MultiGeometry GetSaveGeometry() const;
+  std::string GetRestInfo() const;
+  double GetOpenRestStart() const;
   double GetLastTimestamp() const { return m_items.empty() ? 0.0 : m_items.back().m_timestamp; }
 
   /// Returns track statistics.
@@ -67,6 +69,14 @@ public:
   }
 
 private:
+  struct RestStop
+  {
+    double start=0, end=0, duration=-1, anchorTime=0, lat=0, lon=0;
+    bool estimated=false;
+  };
+  void AddRestEvent(TItem const & item);
+  std::vector<RestStop> m_rests;
+  bool m_breakAfterRest=false;
   std::deque<TItem> m_items;  // asc. sorted by timestamp
 
   size_t m_lastId;

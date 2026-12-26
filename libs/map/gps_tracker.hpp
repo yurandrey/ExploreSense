@@ -26,6 +26,9 @@ public:
   bool HasStorageError() const { return m_track.HasStorageError(); }
   double GetLastTimestamp();
   kml::MultiGeometry GetSaveGeometry() const;
+  std::string GetRestInfo() const;
+  double GetOpenRestStart() const;
+  bool AddRestEvent(location::GpsInfo const & event);
 
   bool IsEmpty() const;
   size_t GetTrackSize() const;
