@@ -3448,6 +3448,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (TrackRecorder.nativeIsTrackRecordingEmpty()) return;
     TrackRecorder.pauseSampling();
     TrackRecordingService.stopService(getApplicationContext());
+    if (!TrackRecorder.finishRest())
+      Toast.makeText(this,R.string.es_track_rest_incomplete,Toast.LENGTH_LONG).show();
     if (!TrackRecorder.nativeSaveTrackRecordingWithName(""))
     {
       Toast.makeText(this,R.string.es_track_save_failed,Toast.LENGTH_LONG).show();
@@ -3578,6 +3580,16 @@ public class MwmActivity extends BaseMwmFragmentActivity
     Toast.makeText(this,R.string.es_track_paused,Toast.LENGTH_SHORT).show();
   }
 
+  private void startTrackRest()
+  {
+    if (!TrackRecorder.isActiveOrStarting() || TrackRecorder.isStarting()) return;
+    boolean success=TrackRecorder.beginRest();
+    TrackRecordingService.stopService(getApplicationContext());
+    mMapButtonsViewModel.setTrackRecorderState(true);
+    Toast.makeText(this,success?R.string.es_track_rest_active:R.string.es_track_rest_failed,
+        Toast.LENGTH_LONG).show();
+  }
+
   private void confirmDiscardTrack()
   {
     new PaletteAlertDialogBuilder(this).setTitle(R.string.stop_without_saving)
@@ -3622,10 +3634,23 @@ public class MwmActivity extends BaseMwmFragmentActivity
     ArrayList<CharSequence> labels=new ArrayList<>();
     ArrayList<Runnable> actions=new ArrayList<>();
     boolean storageError=TrackRecorder.nativeHasStorageError();
+    boolean resting=TrackRecorder.isResting();
     if (active || !storageError)
     {
-      labels.add(getText(active ? R.string.es_track_pause : R.string.es_track_resume));
+      labels.add(getText(active ? R.string.es_track_pause :
+          resting ? R.string.es_track_rest_finish : R.string.es_track_resume));
       actions.add(active ? this::pauseTrackRecording : () -> startTrackRecording());
+      if (active)
+      {
+        labels.add(getText(R.string.es_track_rest_begin));
+        actions.add(this::startTrackRest);
+      }
+    }
+    String restInfo=TrackRecorder.nativeRestInfo();
+    if (!restInfo.isEmpty())
+    {
+      labels.add(app.organicmaps.location.TrackRestPresentation.summary(this,restInfo,true));
+      actions.add(() -> app.organicmaps.location.TrackRestPresentation.show(this,restInfo,true));
     }
     if (!empty)
     {
@@ -3635,7 +3660,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     labels.add(getText(R.string.stop_without_saving));
     actions.add(this::confirmDiscardTrack);
     int title=storageError ? R.string.es_track_storage_error :
-        active ? R.string.track_recording :
+        active ? R.string.track_recording : resting ? R.string.es_track_rest_active :
         TrackRecorder.isPaused() ? R.string.es_track_paused : R.string.es_track_recovered_title;
     mMapButtonsViewModel.setTrackRecorderState(true);
     mAlertDialog=new PaletteAlertDialogBuilder(this).setTitle(title)

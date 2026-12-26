@@ -1721,4 +1721,21 @@
     <string name="es_track_storage_error">Track storage error. Recording stopped; recovered points may be incomplete.</string>
     <string name="es_track_save_failed">Could not save the track. The unfinished recording was retained.</string>
     <string name="es_track_cleanup_failed">Could not clear the temporary recording file.</string>
+    <string name="es_track_rest_begin">Start rest stop</string>
+    <string name="es_track_rest_finish">Finish rest and resume recording</string>
+    <string name="es_track_rest_active">Rest stop</string>
+    <string name="es_track_rest_failed">Could not register the rest stop. Recording paused.</string>
+    <string name="es_track_rest_incomplete">Could not close the rest stop; its duration may be unknown.</string>
+    <string name="es_track_rest_summary">Rest stops: %1$d · %2$s</string>
+    <string name="es_track_rest_unknown">Unknown duration</string>
+    <string name="es_track_rest_estimate">Approx. %1$s</string>
+    <string name="es_track_rest_partial">%1$s + unknown time</string>
+    <string name="es_track_rest_duration">%1$d h %2$02d min %3$02d s</string>
+    <string name="es_track_rest_row">Rest stop %1$d · %2$s</string>
+    <string name="es_track_rest_since">Started: %1$s</string>
+    <string name="es_track_rest_until">Ended: %1$s</string>
+    <string name="es_track_rest_anchor">Last recorded position: %1$s (fix: %2$s)</string>
+    <string name="es_track_rest_no_position">No recorded position</string>
+    <string name="es_track_rest_on_map">Show on map</string>
+    <string name="es_track_rest_invalid">Rest stop data could not be read</string>
 </resources>

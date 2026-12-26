@@ -1634,4 +1634,21 @@
     <string name="es_track_storage_error">Ошибка хранения трека. Запись остановлена; восстановленные точки могут быть неполными.</string>
     <string name="es_track_save_failed">Не удалось сохранить трек. Незавершённая запись сохранена для повторной попытки.</string>
     <string name="es_track_cleanup_failed">Не удалось очистить временный файл записи.</string>
+    <string name="es_track_rest_begin">Начать стоянку</string>
+    <string name="es_track_rest_finish">Закончить стоянку и продолжить запись</string>
+    <string name="es_track_rest_active">Стоянка</string>
+    <string name="es_track_rest_failed">Не удалось зарегистрировать стоянку. Запись приостановлена.</string>
+    <string name="es_track_rest_incomplete">Не удалось завершить стоянку; её продолжительность может быть неизвестна.</string>
+    <string name="es_track_rest_summary">Стоянки: %1$d · %2$s</string>
+    <string name="es_track_rest_unknown">Время неизвестно</string>
+    <string name="es_track_rest_estimate">Около %1$s</string>
+    <string name="es_track_rest_partial">%1$s + неизвестное время</string>
+    <string name="es_track_rest_duration">%1$d ч %2$02d мин %3$02d с</string>
+    <string name="es_track_rest_row">Стоянка %1$d · %2$s</string>
+    <string name="es_track_rest_since">Начало: %1$s</string>
+    <string name="es_track_rest_until">Окончание: %1$s</string>
+    <string name="es_track_rest_anchor">Последняя записанная точка: %1$s (измерение: %2$s)</string>
+    <string name="es_track_rest_no_position">Нет записанной позиции</string>
+    <string name="es_track_rest_on_map">Показать на карте</string>
+    <string name="es_track_rest_invalid">Не удалось прочитать данные стоянок</string>
 </resources>

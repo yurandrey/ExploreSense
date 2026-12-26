@@ -93,12 +93,13 @@ public class MapButtonsController extends Fragment
     updateMenuBadge(enable);
     showButton(enable, MapButtons.trackRecordingStatus);
     boolean suspended=enable && !TrackRecorder.isActiveOrStarting();
+    boolean resting=suspended && TrackRecorder.isResting();
     if (mTrackRecordingStatusButton != null)
     {
-      mTrackRecordingStatusButton.setImageResource(suspended ? R.drawable.ic_es_track_paused :
-          R.drawable.ic_track_recording_status);
-      mTrackRecordingStatusButton.setContentDescription(getString(suspended ?
-          R.string.es_track_paused : R.string.track_recording));
+      mTrackRecordingStatusButton.setImageResource(resting ? R.drawable.ic_es_track_rest :
+          suspended ? R.drawable.ic_es_track_paused : R.drawable.ic_track_recording_status);
+      mTrackRecordingStatusButton.setContentDescription(getString(resting ? R.string.es_track_rest_active :
+          suspended ? R.string.es_track_paused : R.string.track_recording));
     }
     updateLeftButtonToggleState(enable && !suspended);
   };

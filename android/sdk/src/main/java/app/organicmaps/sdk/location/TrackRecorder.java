@@ -13,12 +13,18 @@ public class TrackRecorder
   private static boolean starting, paused, firstSample;
   private static long generation;
   private static String sessionSettings;
+  private static long restStartUtc, restStartElapsed;
 
   public static native void nativeStartTrackRecording();
   public static native void nativeStopTrackRecording();
   public static native boolean nativeDiscardTrackRecording();
   public static native boolean nativeSaveTrackRecordingWithName(String name);
   public static native boolean nativeHasStorageError();
+  private static native boolean nativeBeginRest(long utcMs);
+  private static native boolean nativeEndRest(long utcMs,long durationMs,boolean estimated);
+  private static native long nativeOpenRestStartMs();
+  public static native String nativeRestInfo();
+  public static native String nativeSavedRestInfo(long trackId);
   public static native boolean nativeIsTrackRecordingEmpty();
   public static native boolean nativeIsTrackRecordingEnabled();
 
@@ -51,7 +57,7 @@ public class TrackRecorder
     if (session != null) return true;
     if (sessionSettings==null) sessionSettings=settings().encode();
     long lastUtc=nativeLastRecordedUtcMs();
-    if (nativeHasStorageError()) return false;
+    if (nativeHasStorageError() || !finishRest()) return false;
     session=TrackSamplingPolicy.parse(sessionSettings,SystemClock.elapsedRealtimeNanos(),lastUtc);
     paused=false;
     firstSample=true;
@@ -67,6 +73,44 @@ public class TrackRecorder
     nativeLastRecordedUtcMs(); // Drain queued samples before suspending the service.
   }
 
+  public static synchronized boolean isResting()
+  {
+    return nativeIsTrackRecordingEnabled() && nativeOpenRestStartMs()>0;
+  }
+
+  public static synchronized boolean beginRest()
+  {
+    if (session==null || starting || nativeHasStorageError()) return false;
+    long utc=System.currentTimeMillis(), elapsed=SystemClock.elapsedRealtime();
+    pauseSampling();
+    if (!nativeBeginRest(utc)) return false;
+    restStartUtc=utc;
+    restStartElapsed=elapsed;
+    return true;
+  }
+
+  public static synchronized long currentRestDuration(long startUtc)
+  {
+    if (restStartUtc==startUtc)
+      return Math.max(0,SystemClock.elapsedRealtime()-restStartElapsed);
+    return TrackRestStops.recoveredDuration(startUtc,System.currentTimeMillis());
+  }
+
+  public static synchronized boolean currentRestEstimated(long startUtc)
+  { return restStartUtc!=startUtc; }
+
+  public static synchronized boolean finishRest()
+  {
+    long start=nativeOpenRestStartMs();
+    if (start==0) return true;
+    long now=System.currentTimeMillis();
+    boolean estimated=currentRestEstimated(start);
+    long duration=estimated ? TrackRestStops.recoveredDuration(start,now) : currentRestDuration(start);
+    if (!nativeEndRest(now,duration,estimated)) return false;
+    restStartUtc=restStartElapsed=0;
+    return true;
+  }
+
   public static synchronized void serviceStopped(long token)
   {
     if (token!=generation) return;
@@ -80,6 +124,7 @@ public class TrackRecorder
     session=null;
     starting=paused=firstSample=false;
     sessionSettings=null;
+    restStartUtc=restStartElapsed=0;
   }
 
   public static synchronized void offerLocation(Location fix)

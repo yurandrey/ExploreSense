@@ -1,6 +1,8 @@
 #include "Framework.hpp"
 
 #include "map/gps_tracker.hpp"
+#include "map/bookmark_manager.hpp"
+#include "map/track.hpp"
 
 #include "app/organicmaps/sdk/core/jni_helper.hpp"
 
@@ -17,6 +19,55 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeLa
   double const seconds = GpsTracker::Instance().GetLastTimestamp();
   return std::isfinite(seconds) && seconds > 0 && seconds < 253402300800.0
       ? static_cast<jlong>(std::llround(seconds * 1000)) : 0;
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeBeginRest(
+    JNIEnv *, jclass, jlong utc)
+{
+  if (utc<=0 || utc>=253402300800000LL) return false;
+  location::GpsInfo event;
+  event.m_source=location::EAndroidTrackRestStart;
+  event.m_timestamp=static_cast<double>(utc)/1000.0;
+  return GpsTracker::Instance().AddRestEvent(event);
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeEndRest(
+    JNIEnv *, jclass, jlong utc,jlong duration,jboolean estimated)
+{
+  if (utc<=0 || utc>=253402300800000LL || duration< -1 || duration>=253402300800000LL)
+    return false;
+  location::GpsInfo event;
+  event.m_source=location::EAndroidTrackRestEnd;
+  event.m_timestamp=static_cast<double>(utc)/1000.0;
+  event.m_speed=duration<0 ? -1 : static_cast<double>(duration)/1000.0;
+  event.m_bearing=estimated ? 1 : 0;
+  return GpsTracker::Instance().AddRestEvent(event);
+}
+
+JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeOpenRestStartMs(JNIEnv *,jclass)
+{
+  auto & tracker=GpsTracker::Instance();
+  if (!tracker.IsEnabled()) return 0;
+  tracker.Flush();
+  return static_cast<jlong>(std::llround(tracker.GetOpenRestStart()*1000));
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeRestInfo(JNIEnv * env,jclass)
+{
+  auto & tracker=GpsTracker::Instance();
+  if (!tracker.IsEnabled()) return jni::ToJavaString(env,std::string());
+  tracker.Flush();
+  return jni::ToJavaString(env,tracker.GetRestInfo());
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSavedRestInfo(
+    JNIEnv * env,jclass,jlong id)
+{
+  auto const * track=frm()->GetBookmarkManager().GetTrack(static_cast<kml::TrackId>(id));
+  if (!track) return jni::ToJavaString(env,std::string());
+  auto const & properties=track->GetData().m_properties;
+  auto const it=properties.find("exploresense_rest_stops_v1");
+  return jni::ToJavaString(env,it==properties.end()?std::string():it->second);
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeRecordSample(
