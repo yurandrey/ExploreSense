@@ -78,3 +78,5 @@ Pedometer reset pauses and stops counting. Rest stops are a separate recording s
 Saved-track measurement statistics source implemented in existing track card; validated aggregates and source/quality labels EN/RU. No new recorder or chart implementation. Next: sensor graph data and gaps in inherited chart controller, map synchronization, altitude source fusion. Full Android/native tests pending.
 
 Sensor graph data and source UI implemented with inherited controller; separate line datasets for gaps, source/derivation changes, heading wrap and recording segments. Exact recorded-point chart-to-map and nearest valid interval map-to-chart. Pending device testing and performance, gap-aware original elevation profile and altitude fusion, expanded time statistics. No APK trigger.
+
+Graph checkpoint: source through 0a66a91 includes gap-aware selection in both directions, millisecond marker times, source/derivation changes and heading wrap. Isolated graph tests passed; full integration pending. Next audit existing altitude fusion and extend recording analysis; original elevation gap handling and expanded time statistics remain. No APK trigger.
