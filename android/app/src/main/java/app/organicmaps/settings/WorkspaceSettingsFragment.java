@@ -540,10 +540,10 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
       try
       {
         ResourceReconciler.Action action =
-            MapResourceAdapter.reconcileDownload(current, entry, false);
+            MapResourceAdapter.reconcileDownload(requireContext(), current, entry, false);
         if (action == ResourceReconciler.Action.DOWNLOAD) submitted++;
       }
-      catch (RuntimeException ex)
+      catch (Exception ex)
       {
         render();
         message(R.string.es_ws_failed);

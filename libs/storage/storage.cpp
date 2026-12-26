@@ -760,7 +760,7 @@ bool Storage::DeleteWorkspaceMap(CountryId const & countryId)
 bool Storage::DownloadWorkspaceMap(CountryId const & countryId, std::string const & token)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
-  if (token.size() != 138 || IsWorldCountryID(countryId) || !IsLeaf(countryId) ||
+  if (token.size() != 175 || IsWorldCountryID(countryId) || !IsLeaf(countryId) ||
       GetLatestLocalFile(countryId) || CountryStatusEx(countryId) != Status::NotDownloaded ||
       m_downloader->GetPendingRequests().Contains(countryId))
     return false;

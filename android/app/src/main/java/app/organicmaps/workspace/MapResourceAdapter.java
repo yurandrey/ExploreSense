@@ -116,10 +116,11 @@ public final class MapResourceAdapter
       return RemovalResult.WAIT;
     String owner = MapManager.nativeGetWorkspaceMapOwner(entry.key.resource);
     if (owner == null) return RemovalResult.WAIT;
-    String directive = entry.ownedRemovalDirective(session.binding.id, session.device.id(), owner);
+    String directive = entry.ownedRemovalDirective(session.binding.id, session.device.id(), session.ownershipEpoch, owner);
     if (directive == null || session.removalEntry(entry.key, directive) == null)
       return RemovalResult.WAIT;
-    ActiveWorkspace.requireCurrent(context, session.binding);
+    if (!session.ownershipEpoch.equals(ActiveWorkspace.ownershipEpoch(context, session.binding)))
+      return RemovalResult.WAIT;
     ResourceReconciler.LocalState local = state(entry.key);
     if ((local != ResourceReconciler.LocalState.INSTALLED && local != ResourceReconciler.LocalState.OUTDATED) ||
         !canRemove(entry.key.resource, local))
@@ -131,14 +132,16 @@ public final class MapResourceAdapter
   }
 
   /** Recheck immediately, then delegate one action to the original downloader. */
-  public static ResourceReconciler.Action reconcileDownload(WorkspaceSession session,
-      ResourceInventory.Entry entry, boolean retryAllowed)
+  public static ResourceReconciler.Action reconcileDownload(Context context, WorkspaceSession session,
+      ResourceInventory.Entry entry, boolean retryAllowed) throws IOException
   {
+    if (!session.ownershipEpoch.equals(ActiveWorkspace.ownershipEpoch(context, session.binding)))
+      return ResourceReconciler.Action.BLOCKED_HISTORY;
     ResourceReconciler.Action action = plan(session.inventory, entry, session.device.id(), retryAllowed);
     switch (action)
     {
       case DOWNLOAD:
-        String token = entry.ownershipToken(session.binding.id, session.device.id());
+        String token = entry.ownershipToken(session.binding.id, session.device.id(), session.ownershipEpoch);
         if (token == null || !MapManagerHelper.startWorkspaceDownload(entry.key.resource, token))
           return ResourceReconciler.Action.NONE;
         break;

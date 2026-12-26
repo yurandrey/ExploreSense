@@ -19,6 +19,7 @@ public final class ActiveWorkspace
 {
   private static final int MAGIC = 0x45534131;
   private static final Object LOCK = new Object();
+  private static UUID ownershipEpoch = UUID.randomUUID();
   public final UUID id;
   public final Uri tree;
 
@@ -64,6 +65,8 @@ public final class ActiveWorkspace
 
   private static void write(Context context, ActiveWorkspace selection) throws IOException
   {
+    // Invalidate all process-local removal grants even after a failed switch.
+    ownershipEpoch = UUID.randomUUID();
     AtomicFile file = file(context);
     FileOutputStream stream = file.startWrite();
     try
@@ -119,6 +122,16 @@ public final class ActiveWorkspace
   public static void requireCurrent(Context context, ActiveWorkspace expected) throws IOException
   {
     if (!Objects.equals(read(context), expected)) throw new IOException("Active workspace changed");
+  }
+
+  /** Distinguish reconnecting the same UUID/URI from a continuously active binding. */
+  public static UUID ownershipEpoch(Context context, ActiveWorkspace expected) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      requireCurrent(context, expected);
+      return ownershipEpoch;
+    }
   }
 
   public SafWorkspace open(Context context) throws IOException

@@ -105,7 +105,7 @@ public final class WorkspaceForegroundSync
             if (WorkspaceDownloadControl.paused(context, entry.key)) continue;
             if (MapResourceAdapter.plan(ready.inventory, entry, ready.device.id(), false) !=
                 ResourceReconciler.Action.DOWNLOAD) continue;
-            if (MapResourceAdapter.reconcileDownload(ready, entry, false) != ResourceReconciler.Action.DOWNLOAD)
+            if (MapResourceAdapter.reconcileDownload(context, ready, entry, false) != ResourceReconciler.Action.DOWNLOAD)
               continue;
             MAIN.removeCallbacks(TICK);
             MAIN.postDelayed(TICK, 5_000L);

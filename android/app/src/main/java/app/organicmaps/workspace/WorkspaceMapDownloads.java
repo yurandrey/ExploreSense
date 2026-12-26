@@ -172,7 +172,7 @@ public final class WorkspaceMapDownloads
           ActiveWorkspace.requireCurrent(context, binding);
           for (ResourceInventory.Entry entry : ready.inventory.entries())
             if (wanted.contains(entry.key) &&
-                MapResourceAdapter.reconcileDownload(ready, entry, false) == ResourceReconciler.Action.DOWNLOAD)
+                MapResourceAdapter.reconcileDownload(context, ready, entry, false) == ResourceReconciler.Action.DOWNLOAD)
               submitted++;
           if (submitted > 0)
           {

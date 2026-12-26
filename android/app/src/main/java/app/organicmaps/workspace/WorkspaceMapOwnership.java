@@ -9,21 +9,22 @@ import java.util.Set;
 import java.util.UUID;
 
 /** Process-local native ownership token, bound to workspace, device and exact
- * authorizing resource revision. No clock comparison and no remote report authority. */
+ * active binding epoch and authorizing revision. No clock or remote report authority. */
 public final class WorkspaceMapOwnership
 {
   private WorkspaceMapOwnership() {}
 
-  public static String token(UUID workspace, UUID device, String head)
+  public static String token(UUID workspace, UUID device, UUID epoch, String head)
   {
-    if (workspace == null || device == null || !WorkspaceRevision.validHash(head))
+    if (workspace == null || device == null || epoch == null || !WorkspaceRevision.validHash(head))
       throw new IllegalArgumentException("Invalid ownership token");
-    return workspace + "/" + device + "/" + head;
+    return workspace + "/" + device + "/" + epoch + "/" + head;
   }
 
-  public static String head(UUID workspace, UUID device, String token)
+  public static String head(UUID workspace, UUID device, UUID epoch, String token)
   {
-    String prefix = workspace + "/" + device + "/";
+    if (workspace == null || device == null || epoch == null) return null;
+    String prefix = workspace + "/" + device + "/" + epoch + "/";
     if (token == null || !token.startsWith(prefix)) return null;
     String head = token.substring(prefix.length());
     return WorkspaceRevision.validHash(head) ? head : null;

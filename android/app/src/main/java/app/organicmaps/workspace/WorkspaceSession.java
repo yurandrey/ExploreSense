@@ -11,15 +11,17 @@ import java.util.UUID;
 public final class WorkspaceSession
 {
   public final ActiveWorkspace binding;
+  public final UUID ownershipEpoch;
   public final WorkspaceDeviceIdentity device;
   public final ResourceInventory inventory;
   public final List<WorkspaceDeviceRecord.Entry> devices;
   public final Set<String> missingKnown;
 
   private WorkspaceSession(ActiveWorkspace binding, WorkspaceDeviceIdentity device,
-                           WorkspaceReplica.Snapshot snapshot) throws IOException
+                           WorkspaceReplica.Snapshot snapshot, UUID ownershipEpoch) throws IOException
   {
     this.binding = binding;
+    this.ownershipEpoch = ownershipEpoch;
     this.device = device;
     inventory = new ResourceInventory(snapshot);
     devices = WorkspaceDeviceRecord.entries(snapshot);
@@ -41,8 +43,7 @@ public final class WorkspaceSession
         snapshot = replica.refresh();
       }
     }
-    ActiveWorkspace.requireCurrent(context, binding);
-    return new WorkspaceSession(binding, device, snapshot);
+    return new WorkspaceSession(binding, device, snapshot, ActiveWorkspace.ownershipEpoch(context, binding));
   }
 
   public WorkspaceSession rename(Context context, String name) throws IOException

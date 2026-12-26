@@ -29,17 +29,17 @@ public final class ResourceInventory
       return ResourceIntent.removalDirective(key, revisions, device);
     }
 
-    public String ownershipToken(UUID workspace, UUID device)
+    public String ownershipToken(UUID workspace, UUID device, UUID epoch)
     {
       if (evaluation.state() != ResourceIntent.State.READY || evaluation.heads().size() != 1 ||
           !evaluation.scope().wants(device)) return null;
-      return WorkspaceMapOwnership.token(workspace, device, evaluation.heads().iterator().next());
+      return WorkspaceMapOwnership.token(workspace, device, epoch, evaluation.heads().iterator().next());
     }
 
     /** Only explicit removal causally following the original download authorization. */
-    public String ownedRemovalDirective(UUID workspace, UUID device, String token) throws IOException
+    public String ownedRemovalDirective(UUID workspace, UUID device, UUID epoch, String token) throws IOException
     {
-      String head = WorkspaceMapOwnership.head(workspace, device, token);
+      String head = WorkspaceMapOwnership.head(workspace, device, epoch, token);
       String directive = removalDirective(device);
       return WorkspaceMapOwnership.descendsFrom(revisions, directive, head) ? directive : null;
     }
