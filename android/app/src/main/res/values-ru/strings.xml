@@ -1777,4 +1777,9 @@
     <string name="es_ws_availability_pending">Загрузка ожидалась или выполнялась</string>
     <string name="es_ws_availability_unavailable">Недоступно на момент проверки</string>
     <string name="es_ws_availability_observed">Проверено: %1$s</string>
+    <string name="es_ws_seed_notes">Перенести существующие заметки</string>
+    <string name="es_ws_seed_notes_summary">Предварительный просмотр первичного переноса в общую папку. Локальные заметки не изменяются.</string>
+    <string name="es_ws_seed_notes_preview">Новые заметки: %1$d\nСовпадающие заметки: %2$d\nРазличающиеся версии или удалённые заметки: %3$d\nБудут перенесены только новые заметки. Различающиеся версии сохранятся в своих хранилищах. Пустые папки и вложения пока не переносятся. При сбое часть записей может сохраниться.</string>
+    <string name="es_ws_seed_notes_publish">Перенести новые заметки</string>
+    <string name="es_ws_seed_notes_done">Первичный перенос заметок проверен. Локальные заметки не изменены.</string>
 </resources>

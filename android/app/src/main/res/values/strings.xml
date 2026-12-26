@@ -1864,4 +1864,9 @@
     <string name="es_ws_availability_pending">Download pending at last check</string>
     <string name="es_ws_availability_unavailable">Unavailable at last check</string>
     <string name="es_ws_availability_observed">Observed: %1$s</string>
+    <string name="es_ws_seed_notes">Publish existing notes</string>
+    <string name="es_ws_seed_notes_summary">Preview initial publication to the shared folder; local notes are not changed.</string>
+    <string name="es_ws_seed_notes_preview">New notes: %1$d\nIdentical notes: %2$d\nDifferent versions or deleted notes: %3$d\nOnly new notes will be published. Different versions stay in their respective stores. Empty folders and attachments are not included yet. A failed transfer may leave some records published.</string>
+    <string name="es_ws_seed_notes_publish">Publish new notes</string>
+    <string name="es_ws_seed_notes_done">Initial note publication verified. Local notes unchanged.</string>
 </resources>

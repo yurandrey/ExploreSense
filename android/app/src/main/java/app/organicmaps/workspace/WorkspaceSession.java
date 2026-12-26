@@ -49,6 +49,45 @@ public final class WorkspaceSession
     return new WorkspaceSession(binding, device, snapshot, epoch);
   }
 
+  /** Prepare initial note publication from a consistent local snapshot. */
+  public WorkspaceNoteSeed.Plan previewNotes(Context context) throws IOException
+  {
+    ActiveWorkspace.requireCurrent(context, binding);
+    WorkspaceReplica replica = binding.open(context).replica();
+    WorkspaceReplica.Snapshot fresh = replica.refresh();
+    requireRegistered(fresh);
+    return WorkspaceNoteSeed.prepare(fresh, device.id(),
+        app.organicmaps.settings.NotesStore.workspaceNotes(context));
+  }
+
+  private void requireRegistered(WorkspaceReplica.Snapshot fresh) throws IOException
+  {
+    if (!fresh.sharedComplete()) throw new IOException("Workspace inventory incomplete");
+    for (WorkspaceDeviceRecord.Entry record : WorkspaceDeviceRecord.entries(fresh))
+      if (record.id.equals(device.id()) && record.state == WorkspaceHistory.State.LIVE) return;
+    throw new IOException("Device not registered");
+  }
+
+  /** Exact reviewed local contents and remote heads must still match. No local
+   * notes are changed. Publication may be partial, never silently rolled back. */
+  public WorkspaceSession publishNotes(Context context, String reviewed) throws IOException
+  {
+    WorkspaceReplica replica = binding.open(context).replica();
+    WorkspaceReplica.Snapshot fresh = replica.refresh();
+    requireRegistered(fresh);
+    WorkspaceNoteSeed.Plan plan = WorkspaceNoteSeed.prepare(fresh, device.id(),
+        app.organicmaps.settings.NotesStore.workspaceNotes(context));
+    if (!plan.reviewId.equals(reviewed)) throw new IOException("Notes changed since preview");
+    for (WorkspaceRevision revision : plan.additions)
+    {
+      ActiveWorkspace.requireCurrent(context, binding);
+      replica.publish(revision);
+    }
+    if (!WorkspaceNoteSeed.published(replica.refresh(), plan))
+      throw new IOException("Note publication incomplete or concurrent change");
+    return load(context, binding, device.name());
+  }
+
   public WorkspaceSession rename(Context context, String name) throws IOException
   {
     binding.open(context).renameDevice(name);

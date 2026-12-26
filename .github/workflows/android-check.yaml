@@ -214,6 +214,7 @@ jobs:
               --tests 'app.organicmaps.workspace.DownloadPauseStateTest' \
               --tests 'app.organicmaps.workspace.AvailabilityReportTest' \
               --tests 'app.organicmaps.workspace.WorkspaceMapOwnershipTest' \
+              --tests 'app.organicmaps.workspace.WorkspaceNoteSeedTest' \
               --tests 'app.organicmaps.workspace.ActiveWorkspaceTest' \
               --tests 'app.organicmaps.workspace.WorkspaceManifestTest' \
               :sdk:testBetaUnitTest --tests 'app.organicmaps.sdk.widget.placepage.ExploreCoordinatesTest' \

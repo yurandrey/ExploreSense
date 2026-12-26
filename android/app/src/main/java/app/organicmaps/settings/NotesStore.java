@@ -486,6 +486,20 @@ public final class NotesStore
     }
   }
 
+  /** One consistent snapshot; logical paths never become filesystem paths.
+   * Keep the existing canonical catalog and its stable note IDs intact. */
+  public static List<app.organicmaps.workspace.WorkspaceNote> workspaceNotes(Context context) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      List<app.organicmaps.workspace.WorkspaceNote> result = new ArrayList<>();
+      for (Note note : open(context).load().notes.values())
+        result.add(new app.organicmaps.workspace.WorkspaceNote(UUID.fromString(note.id),
+            note.folder, note.title, note.text));
+      return java.util.Collections.unmodifiableList(result);
+    }
+  }
+
   public static void validateArchive(byte[] bytes) throws IOException { decode(bytes); }
 
   void merge(byte[] bytes) throws IOException

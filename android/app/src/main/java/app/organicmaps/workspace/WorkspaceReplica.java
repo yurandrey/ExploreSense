@@ -66,6 +66,21 @@ public final class WorkspaceReplica
       byKind = Collections.unmodifiableMap(kinds);
     }
 
+    /** Preflight new immutable records against current provisional replica limits.
+     * Publication itself is not a distributed transaction. */
+    public void requireCapacity(java.util.Collection<WorkspaceRevision> additions) throws IOException
+    {
+      Set<String> ids = new HashSet<>();
+      long bytes = 0;
+      for (List<WorkspaceRevision> history : byObject.values())
+        for (WorkspaceRevision revision : history)
+          if (ids.add(revision.id())) bytes += revision.encodedSize();
+      for (WorkspaceRevision revision : additions)
+        if (ids.add(revision.id())) bytes += revision.encodedSize();
+      if (ids.size() > 10000 || bytes > MAX_SNAPSHOT_BYTES)
+        throw new IOException("Workspace publication exceeds snapshot limit");
+    }
+
     public Set<String> missingFromShared() { return missingFromShared; }
     public Set<String> missingAncestors() { return missingAncestors; }
     public boolean sharedComplete() { return missingFromShared.isEmpty() && missingAncestors.isEmpty(); }
