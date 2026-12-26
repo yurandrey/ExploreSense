@@ -14,13 +14,29 @@ public final class TrackSamplingPolicy
   private double lastLat, lastLon;
 
   public TrackSamplingPolicy(Mode mode,int seconds,int meters,int accuracy,long startedNs)
+  { this(mode,seconds,meters,accuracy,startedNs,0); }
+
+  public TrackSamplingPolicy(Mode mode,int seconds,int meters,int accuracy,long startedNs,long minimumUtcMs)
   {
     if (mode == null || seconds < 1 || seconds > 3600 || meters < 1 || meters > 10000 ||
-        accuracy < 1 || accuracy > 250 || startedNs < 0)
+        accuracy < 1 || accuracy > 250 || startedNs < 0 || minimumUtcMs < 0)
       throw new IllegalArgumentException("Invalid recording policy");
     this.mode=mode; this.seconds=seconds; this.meters=meters; this.accuracy=accuracy;
     this.startedNs=startedNs;
+    lastUtcMs=minimumUtcMs;
   }
+
+  public static final String DEFAULT_SETTINGS = "TIME,5,10,30";
+
+  public static TrackSamplingPolicy parse(String settings,long startedNs,long minimumUtcMs)
+  {
+    String[] parts=settings.split(",",-1);
+    if (parts.length != 4) throw new IllegalArgumentException("Invalid recording settings");
+    return new TrackSamplingPolicy(Mode.valueOf(parts[0]),Integer.parseInt(parts[1]),
+        Integer.parseInt(parts[2]),Integer.parseInt(parts[3]),startedNs,minimumUtcMs);
+  }
+
+  public String encode() { return mode.name()+","+seconds+","+meters+","+accuracy; }
 
   public boolean accept(long fixNs,long utcMs,long nowNs,double lat,double lon,double horizontalAccuracy,boolean mock)
   {

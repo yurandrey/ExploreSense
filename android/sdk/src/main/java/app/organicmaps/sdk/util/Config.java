@@ -181,6 +181,19 @@ public final class Config
     setString(KEY_APP_STORAGE, path);
   }
 
+  private static final String KEY_TRACK_SAMPLING = "ExploreSenseTrackSampling";
+
+  public static String getTrackSampling()
+  {
+    return getString(KEY_TRACK_SAMPLING,app.organicmaps.sdk.location.TrackSamplingPolicy.DEFAULT_SETTINGS);
+  }
+
+  public static void setTrackSampling(String value)
+  {
+    var policy=app.organicmaps.sdk.location.TrackSamplingPolicy.parse(value,0,0);
+    setString(KEY_TRACK_SAMPLING,policy.encode());
+  }
+
   public static boolean isAutodownloadEnabled()
   {
     return getBool(KEY_DOWNLOADER_AUTO, true);

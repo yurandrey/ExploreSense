@@ -3409,8 +3409,15 @@ public class MwmActivity extends BaseMwmFragmentActivity
       final int offset = mCurrentWindowInsets.getInsets(WindowInsetsCompat.Type.systemBars()).top;
       updateCompassOffset(offset + dimen(this, R.dimen.map_button_size));
     }
+    try { TrackRecordingService.startForegroundService(getApplicationContext()); }
+    catch (RuntimeException ex)
+    {
+      TrackRecorder.endSampling();
+      TrackRecordingService.stopService(getApplicationContext());
+      Toast.makeText(this,R.string.es_track_start_failed,Toast.LENGTH_LONG).show();
+      return false;
+    }
     Toast.makeText(this, R.string.track_recording, Toast.LENGTH_SHORT).show();
-    TrackRecordingService.startForegroundService(getApplicationContext());
     mMapButtonsViewModel.setTrackRecorderState(true);
     return true;
   }
@@ -3429,6 +3436,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       }
       updateCompassOffset(offsetY, offsetX);
     }
+    TrackRecorder.endSampling();
     TrackRecordingService.stopService(getApplicationContext());
     mMapButtonsViewModel.setTrackRecorderState(false);
   }

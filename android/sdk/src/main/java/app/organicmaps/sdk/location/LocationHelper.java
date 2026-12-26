@@ -212,6 +212,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
                                         mSavedLocation.getLongitude(), mSavedLocation.getAccuracy(),
                                         mSavedLocation.getAltitude(), mSavedLocation.getSpeed(),
                                         mSavedLocation.getBearing());
+    TrackRecorder.offerLocation(mSavedLocation);
   }
 
   /** Keep one direct GPS observation while automatic altitude is displayed.

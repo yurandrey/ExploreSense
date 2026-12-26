@@ -1701,4 +1701,5 @@
     <string name="es_notes_delete_assigned">Delete this note permanently? These objects will remain, but their note links will be removed:\n%1$s</string>
     <string name="es_notes_delete_scan_pending">Delete this note permanently? Links to saved objects will be removed if the link scan succeeds. Objects themselves will remain.</string>
     <string name="es_notes_delete_incomplete">Deletion could not finish. The note was retained; some links may already have been removed. Try again after saved objects finish loading.</string>
+    <string name="es_track_start_failed">Could not start track recording</string>
 </resources>

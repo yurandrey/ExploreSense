@@ -54,10 +54,11 @@ public class TrackRecordingService extends Service implements LocationListener
   @RequiresPermission(value = ACCESS_FINE_LOCATION)
   public static void startForegroundService(@NonNull Context context)
   {
+    // Do not clear the previous native recording if Android rejects the service start.
+    ContextCompat.startForegroundService(context, new Intent(context, TrackRecordingService.class));
     if (!TrackRecorder.nativeIsTrackRecordingEnabled())
       TrackRecorder.nativeStartTrackRecording();
     MwmApplication.from(context).getLocationHelper().restartWithNewMode();
-    ContextCompat.startForegroundService(context, new Intent(context, TrackRecordingService.class));
   }
 
   public static void createNotificationChannel(@NonNull Context context)
@@ -131,6 +132,7 @@ public class TrackRecordingService extends Service implements LocationListener
   {
     mNotificationBuilder = null;
     mWarningBuilder = null;
+    TrackRecorder.endSampling();
     if (TrackRecorder.nativeIsTrackRecordingEnabled())
       TrackRecorder.nativeStopTrackRecording();
     MwmApplication.from(this).getLocationHelper().removeListener(this);
@@ -182,8 +184,12 @@ public class TrackRecordingService extends Service implements LocationListener
       }
       else
         Logger.e(TAG, "Failed to promote the service to foreground", e);
+      TrackRecorder.endSampling();
+      stopSelf();
+      return START_NOT_STICKY;
     }
 
+    TrackRecorder.beginSampling();
     final LocationHelper locationHelper = MwmApplication.from(this).getLocationHelper();
 
     // Subscribe to location updates. This call is idempotent.
@@ -237,8 +243,6 @@ public class TrackRecordingService extends Service implements LocationListener
   @Override
   public void onLocationUpdated(@NonNull Location location)
   {
-    Logger.i(TAG, "Location is being updated in Track Recording service");
-
     if (mWarningNotification)
     {
       mWarningNotification = false;
