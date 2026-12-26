@@ -265,12 +265,49 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     {
       if (entry.action != WorkspaceNoteSync.Action.CONFLICT) continue;
       conflicts.add(entry);
-      labels.add(entry.local == null || entry.local.title.isEmpty() ? entry.id.toString() :
-          entry.local.title + " (" + entry.id + ")");
+      WorkspaceNote display = entry.local;
+      if (display == null)
+      {
+        try
+        {
+          for (WorkspaceRevision revision : entry.remote)
+            if (!revision.deleted()) { display = WorkspaceNote.decode(revision); break; }
+        }
+        catch (java.io.IOException ex) { message(R.string.es_ws_failed); return; }
+      }
+      labels.add(conflicts.size() + ". " + noteDisplayLabel(display));
     }
     new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_note_conflicts_review)
         .setItems(labels.toArray(new CharSequence[0]), (d,w) -> reviewNoteVersions(current, plan, conflicts.get(w)))
         .setNegativeButton(android.R.string.cancel, null).show();
+  }
+
+  /** Display only logical note metadata, never its storage filename or UUID.
+   * Duplicate titles remain distinct by their reviewed list positions. */
+  private String noteDisplayLabel(WorkspaceNote note)
+  {
+    if (note == null) return getString(R.string.es_ws_note_local_missing);
+    String label = note.title;
+    if (label.isEmpty())
+    {
+      label = note.text.trim().replaceAll("\\s+", " ");
+      if (label.length() > 80)
+      {
+        int end = 80;
+        if (Character.isHighSurrogate(label.charAt(end - 1))) end--;
+        label = label.substring(0, end) + "…";
+      }
+      if (label.isEmpty()) label = getString(R.string.es_notes_untitled);
+    }
+    return note.folder.isEmpty() ? label : note.folder + " / " + label;
+  }
+
+  private String noteAuthorLabel(WorkspaceSession current, UUID author)
+  {
+    for (WorkspaceDeviceRecord.Entry device : current.devices)
+      if (device.id.equals(author) && !device.names.isEmpty())
+        return String.join(" / ", device.names);
+    return getString(R.string.es_ws_note_unknown_device);
   }
 
   private void reviewNoteVersions(WorkspaceSession current, WorkspaceNoteSync.Plan plan,
@@ -287,7 +324,8 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
       {
         versions.add(revision.deleted() ? null : WorkspaceNote.decode(revision));
         labels.add(getString(revision.deleted() ? R.string.es_ws_note_deleted_version :
-            R.string.es_ws_note_shared_version, revision.authorId().toString(), revision.id().substring(0, 12)));
+            R.string.es_ws_note_shared_version, noteAuthorLabel(current, revision.authorId()),
+            Integer.toString(versions.size() - 1)));
       }
     }
     catch (java.io.IOException ex) { message(R.string.es_ws_failed); return; }
