@@ -70,6 +70,7 @@ void GpxParser::ResetPoint()
   m_measurements.clear();
   m_measurementGeometryChanged = false;
   m_duplicateMeasurements = false;
+  m_preserveSamples = false;
   m_org = {};
   m_predefinedColor = PredefinedColor::None;
   m_color = kInvalidColor;
@@ -254,12 +255,12 @@ void GpxParser::Pop(std::string_view tag)
   if (tag == gpx::kTrkPt || tag == gpx::kRtePt)
   {
     m2::PointD const p = mercator::FromLatLon(m_lat, m_lon);
-    // A stationary fix can carry independent time or altitude information even
-    // without sensor extensions. Preserve it; only discard redundant coordinates.
+    // ExploreSense exports may carry independent time/altitude readings at
+    // coincident points even without sensor fields. Keep their exact indices;
+    // unmarked third-party GPX retains the inherited proximity deduplication.
     if (m_timestamp == base::INVALID_TIME_STAMP)
       m_measurementGeometryChanged = true;
-    if (!m_measurements.empty() || m_line.empty() ||
-        m_timestamp != m_timestamps.back() || m_altitude != m_line.back().GetAltitude() ||
+    if (m_preserveSamples || !m_measurements.empty() || m_line.empty() ||
         !AlmostEqualAbs(m_line.back().GetPoint(), p, kMwmPointAccuracy))
     {
       m_line.emplace_back(p, m_altitude);
@@ -386,6 +387,9 @@ void GpxParser::CharData(std::string & value)
 
     if (currTag == "es:restStops" && prevTag == "extensions" && count>2 && GetTagFromEnd(2)==gpx::kTrk)
       m_restStops=value;
+    else if (currTag == "es:preserveSamples" && prevTag == "extensions" && count > 2 &&
+             GetTagFromEnd(2) == gpx::kTrk)
+      m_preserveSamples = (value == "1");
     else if (currTag == "es:measurements" && prevTag == "extensions" && count > 2 &&
              GetTagFromEnd(2) == gpx::kTrk)
     {
@@ -605,9 +609,28 @@ void SaveTrackData(Writer & writer, TrackData const & trackData)
       ValidateExploreSenseMeasurements(measurements->second, trackData.m_geometry);
   if (measurements != trackData.m_properties.end() && !hasMeasurements)
     LOG(LWARNING, ("Ignoring GPX measurements with invalid point association"));
-  if (color != kDefaultTrackColor || rests!=trackData.m_properties.end() || hasMeasurements)
+  // Emit an explicit opt-in only if inherited import would collapse samples.
+  // Tracks with valid measurements already opt in via their own extension.
+  bool preserveSamples = false;
+  if (!hasMeasurements)
+  {
+    for (auto const & line : trackData.m_geometry.m_lines)
+    {
+      for (size_t i = 1; i < line.size(); ++i)
+        if (AlmostEqualAbs(line[i - 1].GetPoint(), line[i].GetPoint(), kMwmPointAccuracy))
+        {
+          preserveSamples = true;
+          break;
+        }
+      if (preserveSamples)
+        break;
+    }
+  }
+  if (color != kDefaultTrackColor || rests!=trackData.m_properties.end() || hasMeasurements || preserveSamples)
   {
     writer << kIndent2 << "<extensions>\n";
+    if (preserveSamples)
+      writer << kIndent4 << "<es:preserveSamples xmlns:es=\"urn:exploresense:track:1\">1</es:preserveSamples>\n";
     if (rests!=trackData.m_properties.end())
     {
       writer << kIndent4 << "<es:restStops xmlns:es=\"urn:exploresense:track:1\">";

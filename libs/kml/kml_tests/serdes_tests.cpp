@@ -923,7 +923,8 @@ UNIT_TEST(ExploreSense_KmlMeasurementAssociation)
 {
   std::string const payload = "1;1704067200000,0,0,4,0,-1,0,1,0;1704067210000,0,1,4,10,-1,0,1,0";
   std::string const input = "<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\" "
-      "xmlns:mwm=\"https://maps.me\"><Document><Placemark><gx:Track>"
+      "xmlns:mwm=\"https://maps.me\"><Document><Placemark>"
+      "<Style><LineStyle><color>ffC76e00</color><width>5</width></LineStyle></Style><gx:Track>"
       "<when>2024-01-01T00:00:00Z</when><when>2024-01-01T00:00:10Z</when>"
       "<gx:coord>25 60 0</gx:coord><gx:coord>25 60 5</gx:coord></gx:Track>"
       "<ExtendedData><mwm:properties><mwm:value key=\"exploresense_measurements_v1\">" + payload +
@@ -933,6 +934,7 @@ UNIT_TEST(ExploreSense_KmlMeasurementAssociation)
   TEST_EQUAL(data.m_tracksData.size(), 1, ());
   auto const & track = data.m_tracksData[0];
   TEST_EQUAL(track.m_geometry.m_lines[0].size(), 2, ());
+  TEST_EQUAL(track.m_layers.size(), 1, ());
   TEST_EQUAL(track.m_properties.at(kml::kExploreSenseMeasurementsProperty), payload, ());
   std::string buffer;
   MemWriter<decltype(buffer)> sink(buffer);

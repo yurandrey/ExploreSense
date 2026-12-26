@@ -94,6 +94,7 @@ private:
   std::string m_measurements;
   bool m_measurementGeometryChanged = false;
   bool m_duplicateMeasurements = false;
+  bool m_preserveSamples = false;
   PredefinedColor m_predefinedColor;
   geometry::PointWithAltitude m_org;
 

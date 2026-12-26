@@ -610,7 +610,8 @@ UNIT_TEST(ExploreSense_ExplicitZeroAltitude)
 UNIT_TEST(ExploreSense_StationaryTrackRoundTrip)
 {
   auto const data = LoadGpxFromString(
-      "<gpx><trk><trkseg><trkpt lat=\"60\" lon=\"25\"><ele>0</ele><time>2024-01-01T00:00:00Z</time></trkpt>"
+      "<gpx xmlns:es=\"urn:exploresense:track:1\"><trk><extensions><es:preserveSamples>1</es:preserveSamples>"
+      "</extensions><trkseg><trkpt lat=\"60\" lon=\"25\"><ele>0</ele><time>2024-01-01T00:00:00Z</time></trkpt>"
       "<trkpt lat=\"60\" lon=\"25\"><ele>0</ele><time>2024-01-01T00:00:10Z</time></trkpt>"
       "<trkpt lat=\"60\" lon=\"25\"><ele>5</ele><time>2024-01-01T00:00:20Z</time></trkpt>"
       "</trkseg></trk></gpx>");
@@ -621,8 +622,31 @@ UNIT_TEST(ExploreSense_StationaryTrackRoundTrip)
   TEST_EQUAL(analysis.m_recordedSeconds, 20, ());
   TEST_EQUAL(analysis.m_length, 0, ());
   TEST_EQUAL(analysis.m_movingSeconds, 0, ());
-  auto const copy = LoadGpxFromString(Serialize(data));
+  auto const serialized = Serialize(data);
+  TEST(serialized.find("es:preserveSamples") != std::string::npos, ());
+  auto const copy = LoadGpxFromString(serialized);
   TEST_EQUAL(copy.m_tracksData[0].m_geometry, geom, ());
+  TEST(copy.m_tracksData[0].m_properties.empty(), ());
+}
+
+UNIT_TEST(ExploreSense_GpxPreserveSamplesScope)
+{
+  auto const data = LoadGpxFromString(
+      "<gpx xmlns:es=\"urn:exploresense:track:1\"><trk><extensions><es:preserveSamples>1</es:preserveSamples>"
+      "</extensions><trkseg><trkpt lat=\"1\" lon=\"2\"/><trkpt lat=\"1\" lon=\"2\"/>"
+      "<trkpt lat=\"1.1\" lon=\"2\"/></trkseg></trk>"
+      "<trk><trkseg><trkpt lat=\"1\" lon=\"2\"/><trkpt lat=\"1\" lon=\"2\"/>"
+      "<trkpt lat=\"1.1\" lon=\"2\"/></trkseg></trk></gpx>");
+  TEST_EQUAL(data.m_tracksData.size(), 2, ());
+  TEST_EQUAL(data.m_tracksData[0].m_geometry.m_lines[0].size(), 3, ());
+  TEST_EQUAL(data.m_tracksData[1].m_geometry.m_lines[0].size(), 2, ());
+  auto const output = Serialize(data);
+  auto const first = output.find("<es:preserveSamples");
+  TEST(first != std::string::npos, ());
+  TEST(output.find("<es:preserveSamples", first + 1) == std::string::npos, ());
+  auto const copy = LoadGpxFromString(output);
+  TEST_EQUAL(copy.m_tracksData[0].m_geometry, data.m_tracksData[0].m_geometry, ());
+  TEST_EQUAL(copy.m_tracksData[1].m_geometry, data.m_tracksData[1].m_geometry, ());
 }
 
 }  // namespace gpx_tests
