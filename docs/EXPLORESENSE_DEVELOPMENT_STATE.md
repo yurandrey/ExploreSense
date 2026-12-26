@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Portable workspace — global and device-only resource scope (2026-12-26)
+
+User replaces proposed local-delete synchronization mode with download scope: global/all devices or only this device. Shared inventory shows all resources including device-only entries and device names, with explicit Synchronize action to promote to global. Actual downloaded bytes stay local; global/current-device intents reconcile automatically, other-device-only intents are visible without auto-download. Concurrent local-only requests retain each device membership, not automatic promotion. Proposed stable workspace-local device UUID/name and coarse last-known availability separate from desired intent, no hardware IDs or detailed status. Destructive deletion/demotion semantics and scheduling remain to agree. Updated EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md; no source or build changes.
+
 ## Portable workspace — resource inventory only (2026-12-26)
 
 User explicitly rejects syncing cloud-downloadable payloads via shared workspace. Synchronize desired resource inventory (map regions, DEM areas, imagery coverage/source/resolution, remote layers, weather regions/models/horizon), automatically enqueue missing resources on other devices from original approved sources, reuse compatible local files, defer while offline or blocked by network/storage/platform, and keep actual payloads/progress device-local. Irreplaceable user files and imported layers remain portable. Proposed deletion semantics, conflict-safe per-resource intents and trusted identifier validation documented in EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md; removal policy still to agree. No own network sync service. No application source changes or build trigger; V0.4 build hold remains.

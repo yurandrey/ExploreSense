@@ -100,3 +100,7 @@ User approved Obsidian-inspired Markdown notes and both private and shared file 
 ## Workspace resource inventory decision (2026-12-26)
 
 User requires metadata-only synchronization for remotely downloadable resources; automatic reconciliation and download from original approved sources on each device. No downloaded payloads in shared sync folder. See EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md. Remaining implementation milestone and deletion policy to agree; V0.4 build held.
+
+## Workspace download scope refinement (2026-12-26)
+
+User approves global/all-device and current-device-only download scope instead of local deletion as a synchronization mode. Synchronize metadata of device-only resources too, list device names and offer explicit promotion to global; no auto-download elsewhere before promotion. Details in EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md. Actual deletion/demotion policy remains open; no APK trigger.
