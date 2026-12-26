@@ -71,7 +71,7 @@ public final class MapResourceAdapter
     else if (!wanted && local != ResourceReconciler.LocalState.UNKNOWN && local != ResourceReconciler.LocalState.MISSING)
       safeRemoval = canRemove(key.resource, local);
     return ResourceReconciler.decide(inventory.complete(), entry.evaluation, device, true, local,
-        network, space, retryAllowed, safeRemoval);
+        network, space, retryAllowed, false, safeRemoval);
   }
 
   /** Recheck immediately, then delegate one action to the original downloader.

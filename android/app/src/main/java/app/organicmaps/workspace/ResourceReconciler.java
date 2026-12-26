@@ -9,13 +9,13 @@ public final class ResourceReconciler
 {
   public enum LocalState { MISSING, INSTALLED, OUTDATED, QUEUED, ACTIVE, APPLYING, FAILED, UNKNOWN }
   public enum Action { NONE, BLOCKED_HISTORY, BLOCKED_PROVIDER, WAIT_NETWORK, WAIT_SPACE,
-                       WAIT_RETRY, WAIT_SAFE_REMOVAL, DOWNLOAD, RETRY, CANCEL, DELETE }
+                       WAIT_RETRY, WAIT_REMOVAL_AUTHORIZATION, WAIT_SAFE_REMOVAL, DOWNLOAD, RETRY, CANCEL, DELETE }
 
   private ResourceReconciler() {}
 
   public static Action decide(boolean complete, ResourceIntent.Evaluation evaluation, UUID device,
                               boolean supported, LocalState local, boolean network, boolean space,
-                              boolean retryAllowed, boolean safeRemoval)
+                              boolean retryAllowed, boolean removalAuthorized, boolean safeRemoval)
   {
     Objects.requireNonNull(device);
     Objects.requireNonNull(local);
@@ -37,6 +37,9 @@ public final class ResourceReconciler
         default: return Action.BLOCKED_PROVIDER;
       }
     }
+    // An absent membership is not permission to remove an existing local map.
+    if (local != LocalState.MISSING && !removalAuthorized)
+      return Action.WAIT_REMOVAL_AUTHORIZATION;
     switch (local)
     {
       case MISSING: return Action.NONE;
