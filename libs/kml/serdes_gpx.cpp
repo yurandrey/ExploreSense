@@ -515,11 +515,22 @@ void SaveBookmarkData(Writer & writer, BookmarkData const & bookmarkData)
 
 bool TrackHasAltitudes(TrackData const & trackData)
 {
-  auto const & lines = trackData.m_geometry.m_lines;
-  if (lines.empty() || lines.front().empty())
-    return false;
-  auto const altitude = lines.front().front().GetAltitude();
-  return altitude != geometry::kDefaultAltitudeMeters && altitude != geometry::kInvalidAltitude;
+  bool hasKnown=false,hasMissing=false;
+  for (auto const & line : trackData.m_geometry.m_lines)
+    for (auto const & point : line)
+    {
+      auto const altitude=point.GetAltitude();
+      if (altitude==geometry::kInvalidAltitude)
+        hasMissing=true;
+      else
+      {
+        hasKnown=true;
+        if (altitude!=geometry::kDefaultAltitudeMeters)
+          return true;
+      }
+    }
+  // Preserve the legacy all-default-zero convention.
+  return hasKnown && hasMissing;
 }
 
 uint32_t TrackColor(TrackData const & trackData)
@@ -579,7 +590,7 @@ void SaveTrackData(Writer & writer, TrackData const & trackData)
 
       writer << kIndent4 << "<trkpt lat=\"" << CoordToString(lat) << "\" lon=\"" << CoordToString(lon) << "\">\n";
 
-      if (trackHasAltitude)
+      if (trackHasAltitude && point.GetAltitude()!=geometry::kInvalidAltitude)
         writer << kIndent6 << "<ele>" << CoordToString(point.GetAltitude()) << "</ele>\n";
 
       if (lineHasTimestamps)

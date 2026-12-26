@@ -1896,6 +1896,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     super.onResumeFragments();
     RoutingController.get().restore();
+    if (Map.isEngineCreated())
+      mMapButtonsViewModel.setTrackRecorderState(TrackRecorder.nativeIsTrackRecordingEnabled() ||
+          TrackRecorder.isActiveOrStarting());
     if (Map.isEngineCreated() && TrackRecorder.nativeIsTrackRecordingEnabled() &&
         !TrackRecorder.isActiveOrStarting() && !TrackRecorder.isPaused())
       showRecoveredTrackDialog();
@@ -3466,8 +3469,17 @@ public class MwmActivity extends BaseMwmFragmentActivity
       if (TrackRecorder.isActiveOrStarting()) showTrackSaveDialog();
       else showRecoveredTrackDialog();
     }
+    else if (TrackRecorder.nativeHasStorageError())
+    {
+      new PaletteAlertDialogBuilder(this).setTitle(R.string.es_track_storage_error)
+          .setNegativeButton(android.R.string.cancel,null)
+          .setPositiveButton(R.string.stop_without_saving,(d,w)->confirmDiscardTrack()).show();
+    }
     else
+    {
+      mMapButtonsViewModel.setTrackRecorderState(false);
       showTrackRecordingSettings();
+    }
   }
 
   private android.widget.EditText trackNumber(android.widget.LinearLayout body,int label,int value)

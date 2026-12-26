@@ -92,7 +92,15 @@ public class MapButtonsController extends Fragment
   {
     updateMenuBadge(enable);
     showButton(enable, MapButtons.trackRecordingStatus);
-    updateLeftButtonToggleState(enable);
+    boolean suspended=enable && !TrackRecorder.isActiveOrStarting();
+    if (mTrackRecordingStatusButton != null)
+    {
+      mTrackRecordingStatusButton.setImageResource(suspended ? R.drawable.ic_es_track_paused :
+          R.drawable.ic_track_recording_status);
+      mTrackRecordingStatusButton.setContentDescription(getString(suspended ?
+          R.string.es_track_paused : R.string.track_recording));
+    }
+    updateLeftButtonToggleState(enable && !suspended);
   };
   private final Observer<Integer> mTopButtonMarginObserver = this::updateTopButtonsMargin;
   private final Observer<MapButtonsViewModel.RoutePreviewControlsState> mRoutePreviewControlsObserver =

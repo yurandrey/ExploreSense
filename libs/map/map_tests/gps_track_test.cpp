@@ -5,6 +5,10 @@
 #include "platform/platform.hpp"
 
 #include "coding/file_writer.hpp"
+#include "coding/reader.hpp"
+#include "coding/writer.hpp"
+#include "kml/serdes.hpp"
+#include "kml/serdes_gpx.hpp"
 
 #include "geometry/latlon.hpp"
 
@@ -232,6 +236,51 @@ UNIT_TEST(GpsTrack_StorageFailureIsReportedAndMemoryRetained)
   track.Flush();
   TEST(track.HasStorageError(),());
   TEST_EQUAL(track.GetSize(),2,());
+}
+
+UNIT_TEST(GpsTrack_SegmentsAndMissingHeightSurviveKmlAndGpx)
+{
+  GpsTrackCollection collection;
+  auto a=Make(1000,ms::LatLon(10,10),1);
+  auto b=Make(1005,ms::LatLon(10,10.001),1);
+  auto c=Make(2000,ms::LatLon(20,20),1);
+  auto d=Make(2005,ms::LatLon(20,20.001),1);
+  a.m_source=c.m_source=location::EAndroidTrackSegmentStart;
+  b.m_source=d.m_source=location::EAndroidTrackSample;
+  a.m_altitude=geometry::kInvalidAltitude; b.m_altitude=0;
+  c.m_altitude=123; d.m_altitude=geometry::kInvalidAltitude;
+  collection.Add({a,b,c,d});
+  kml::FileData data;
+  kml::TrackData track;
+  kml::SetDefaultStr(track.m_name,"Segments");
+  track.m_layers={{kml::kDefaultTrackWidth,{kml::PredefinedColor::None,kml::kDefaultTrackColor}}};
+  track.m_geometry=collection.GetSaveGeometry();
+  data.m_tracksData.emplace_back(std::move(track));
+  for (bool gpx : {false,true})
+  {
+    string serialized;
+    MemWriter<string> writer(serialized);
+    if (gpx)
+      kml::gpx::SerializerGpx(data).Serialize(writer);
+    else
+      kml::SerializerKml(data).Serialize(writer);
+    kml::FileData restored;
+    if (gpx)
+      kml::DeserializerGpx(restored).Deserialize(MemReader(serialized));
+    else
+      kml::DeserializerKml(restored).Deserialize(MemReader(serialized));
+    TEST_EQUAL(restored.m_tracksData.size(),1,());
+    auto const & restoredGeometry=restored.m_tracksData[0].m_geometry;
+    TEST_EQUAL(restoredGeometry.m_lines.size(),2,());
+    TEST_EQUAL(restoredGeometry.m_lines[0].size(),2,());
+    TEST_EQUAL(restoredGeometry.m_lines[1].size(),2,());
+    TEST_EQUAL(restoredGeometry.m_timestamps[0],(kml::MultiGeometry::TimeT{1000,1005}),());
+    TEST_EQUAL(restoredGeometry.m_timestamps[1],(kml::MultiGeometry::TimeT{2000,2005}),());
+    TEST_EQUAL(restoredGeometry.m_lines[0][0].GetAltitude(),geometry::kInvalidAltitude,());
+    TEST_EQUAL(restoredGeometry.m_lines[0][1].GetAltitude(),0,());
+    TEST_EQUAL(restoredGeometry.m_lines[1][0].GetAltitude(),123,());
+    TEST_EQUAL(restoredGeometry.m_lines[1][1].GetAltitude(),geometry::kInvalidAltitude,());
+  }
 }
 
 UNIT_TEST(GpsTrack_Simple)
