@@ -171,6 +171,13 @@ public final class WorkspaceSession
     {
       ActiveWorkspace.requireCurrent(context, binding);
       requireActive(active);
+      var cleanup = acknowledgedDeletionEvidence(fresh, plan, localSnapshot);
+      if (!cleanup.isEmpty())
+        ActiveWorkspace.withCurrent(context, binding, () -> {
+          requireActive(active);
+          if (!checkpoint.read().equals(baseline)) throw new IOException("Note baseline changed");
+          app.organicmaps.settings.NotesStore.clearAcknowledgedDeletions(context, cleanup);
+        });
       return noteSyncResult(fresh, plan, baseline);
     }
     for (WorkspaceRevision revision : plan.publications)
@@ -210,8 +217,35 @@ public final class WorkspaceSession
       if (!checkpoint.read().equals(baseline)) throw new IOException("Note baseline changed");
       app.organicmaps.settings.NotesStore.applyWorkspaceImports(context, local, plan.imports);
       checkpoint.write(baseline, plan.acknowledged);
+      // A failure here leaves the durable checkpoint intact. The next
+      // no-op scan can retry removing the same evidence.
+      requireActive(active);
+      app.organicmaps.settings.NotesStore.clearAcknowledgedDeletions(context,
+          acknowledgedDeletionEvidence(verified, plan, localSnapshot));
     });
     return noteSyncResult(verified, plan, baseline);
+  }
+
+  /** Only a fully acknowledged, sole current tombstone in this workspace
+   * makes local deletion evidence redundant. Keep unresolved or foreign
+   * evidence, including absent notes that never reached shared history. */
+  private List<app.organicmaps.settings.NotesStore.DeletionEvidence> acknowledgedDeletionEvidence(
+      WorkspaceReplica.Snapshot snapshot, WorkspaceNoteSync.Plan plan,
+      app.organicmaps.settings.NotesStore.WorkspaceSnapshot local)
+  {
+    var cleanup = new java.util.ArrayList<app.organicmaps.settings.NotesStore.DeletionEvidence>();
+    if (!snapshot.sharedComplete()) return cleanup;
+    for (var evidence : local.deletions)
+    {
+      if (!binding.id.equals(evidence.workspaceId)) continue;
+      String acknowledged = plan.acknowledged.get(evidence.noteId);
+      if (acknowledged == null) continue;
+      WorkspaceHistory history = snapshot.history(evidence.noteId, WorkspaceNote.KIND);
+      if (history.state() == WorkspaceHistory.State.DELETED &&
+          history.headIds().equals(Set.of(acknowledged)))
+        cleanup.add(evidence);
+    }
+    return cleanup;
   }
 
   private WorkspaceSession noteSyncResult(WorkspaceReplica.Snapshot snapshot,
