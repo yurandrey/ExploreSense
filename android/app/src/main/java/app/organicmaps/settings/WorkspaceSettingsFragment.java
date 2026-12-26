@@ -27,6 +27,8 @@ import app.organicmaps.workspace.ResourceScope;
 import app.organicmaps.workspace.WorkspaceDeviceRecord;
 import app.organicmaps.workspace.WorkspaceSession;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.UUID;
 
@@ -208,6 +210,8 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     PreferenceCategory resources = getPreference("es_ws_resources");
     devices.removeAll();
     resources.removeAll();
+    PreferenceCategory unregistered = getPreference("es_ws_unregistered");
+    unregistered.removeAll();
     if (session == null) return;
     for (WorkspaceDeviceRecord.Entry entry : session.devices)
     {
@@ -221,8 +225,10 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
               "\n" + getString(R.string.es_ws_conflict) : ""));
       devices.addPreference(row);
     }
+    Set<UUID> registered = new HashSet<>();
     for (ResourceInventory.Entry entry : session.inventory.entries())
     {
+      registered.add(entry.key.id());
       Preference row = new Preference(requireContext());
       row.setPersistent(false);
       boolean supported = MapResourceAdapter.supports(entry.key);
@@ -232,6 +238,35 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
       row.setOnPreferenceClickListener(pref -> { actions(entry); return true; });
       resources.addPreference(row);
     }
+    List<String> installed = new ArrayList<>();
+    MapManager.nativeListWorkspaceInstalledMaps(installed);
+    for (String id : installed)
+    {
+      ResourceIntent.Key key;
+      try { key = new ResourceIntent.Key(MapResourceAdapter.PROVIDER, MapResourceAdapter.TYPE, id); }
+      catch (IllegalArgumentException ex) { continue; }
+      if (registered.contains(key.id())) continue;
+      Preference row = new Preference(requireContext());
+      row.setPersistent(false);
+      row.setTitle(MapManager.nativeGetName(id));
+      row.setSummary(R.string.es_ws_unregistered_summary);
+      row.setEnabled(ready);
+      row.setOnPreferenceClickListener(pref -> { adopt(key); return true; });
+      unregistered.addPreference(row);
+    }
+  }
+
+  private void adopt(ResourceIntent.Key key)
+  {
+    WorkspaceSession current = session;
+    if (current == null || busy || !current.inventory.complete() || !MapResourceAdapter.supports(key) ||
+        !MapManager.nativeCanDeleteWorkspaceMap(key.resource)) return;
+    CharSequence[] labels = {getString(R.string.es_ws_sync_all), getString(R.string.es_ws_sync_here)};
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(MapManager.nativeGetName(key.resource))
+        .setItems(labels, (d,w) -> {
+          if (MapResourceAdapter.supports(key) && MapManager.nativeCanDeleteWorkspaceMap(key.resource))
+            run(context -> current.adoptMap(context, key, w == 0), false);
+        }).show();
   }
 
   private String scopeText(WorkspaceSession current, ResourceInventory.Entry entry)

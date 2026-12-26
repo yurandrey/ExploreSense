@@ -744,6 +744,15 @@ bool Storage::CanDeleteWorkspaceMap(CountryId const & countryId) const
   return true;
 }
 
+void Storage::GetWorkspaceInstalledMaps(CountriesVec & maps) const
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  maps.clear();
+  for (auto const & entry : m_localFiles)
+    if (CanDeleteWorkspaceMap(entry.first))
+      maps.push_back(entry.first);
+}
+
 bool Storage::IsInnerNode(CountryId const & countryId) const
 {
   if (!IsCountryIdValid(countryId))

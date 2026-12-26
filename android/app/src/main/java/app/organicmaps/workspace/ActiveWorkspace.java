@@ -94,6 +94,7 @@ public final class ActiveWorkspace
     synchronized (LOCK)
     {
       requireCurrent(context, previous);
+      if (create && previous != null) throw new IOException("Disconnect current workspace first");
       SafWorkspace.takeGrant(context, tree, flags);
       // Re-selecting a folder must not silently switch to a different workspace.
       SafWorkspace workspace = create ? SafWorkspace.create(context, tree) :

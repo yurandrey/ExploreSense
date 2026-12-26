@@ -4,7 +4,6 @@ import android.content.Context;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
 /** Storage-thread operations for the selected workspace. No native map calls. */
 public final class WorkspaceSession
@@ -80,6 +79,22 @@ public final class WorkspaceSession
       ResourceIntent.Action action = all ? ResourceIntent.Action.SYNC_ALL : ResourceIntent.Action.SYNC_HERE;
       replica.publish(ResourceIntent.operation(entry.key, action).append(device.id(), revisions));
     }
+    return load(context, binding, device.name());
+  }
+
+  /** Adopt an explicitly selected existing map. Never overwrite an existing
+   * intent, including a removed or excluded map. Caller validates the local map. */
+  public WorkspaceSession adoptMap(Context context, ResourceIntent.Key key, boolean all) throws IOException
+  {
+    if (!inventory.complete() || !MapResourceAdapter.PROVIDER.equals(key.provider) ||
+        !MapResourceAdapter.TYPE.equals(key.type))
+      throw new IOException("Map not ready for adoption");
+    WorkspaceReplica replica = binding.open(context).replica();
+    WorkspaceReplica.Snapshot fresh = replica.refresh();
+    if (!fresh.sharedComplete() || !fresh.revisionsFor(key.id(), ResourceIntent.KIND).isEmpty())
+      throw new IOException("Resource changed; refresh");
+    ResourceIntent.Action action = all ? ResourceIntent.Action.SYNC_ALL : ResourceIntent.Action.SYNC_HERE;
+    replica.publish(ResourceIntent.operation(key, action).append(device.id(), java.util.Collections.emptyList()));
     return load(context, binding, device.name());
   }
 

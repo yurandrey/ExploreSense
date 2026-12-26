@@ -326,6 +326,19 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_downloader_MapManager_native
   return GetStorage().CanDeleteWorkspaceMap(jni::ToNativeString(env, id));
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeListWorkspaceInstalledMaps(
+    JNIEnv * env, jclass, jobject result)
+{
+  storage::CountriesVec maps;
+  GetStorage().GetWorkspaceInstalledMaps(maps);
+  auto const add = jni::ListBuilder::Instance(env).m_add;
+  for (auto const & id : maps)
+  {
+    jni::TScopedLocalRef const value(env, jni::ToJavaString(env, id));
+    env->CallBooleanMethod(result, add, value.get());
+  }
+}
+
 // static void nativeGetStatus(String root);
 JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeGetStatus(JNIEnv * env, jclass clazz,
                                                                                       jstring root)

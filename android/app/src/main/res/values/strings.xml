@@ -1826,4 +1826,6 @@
     <string name="es_ws_sync_here">Synchronize on this device</string>
     <string name="es_ws_merge_confirm">Combine compatible device-only download requests?</string>
     <string name="es_ws_submitted">Download requests submitted: %1$d. Other resources may be waiting for network, space or conflict resolution.</string>
+    <string name="es_ws_unregistered">Installed maps outside the shared inventory</string>
+    <string name="es_ws_unregistered_summary">Tap to register metadata without downloading again.</string>
 </resources>

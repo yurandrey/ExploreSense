@@ -1739,4 +1739,6 @@
     <string name="es_ws_sync_here">Синхронизировать на этом устройстве</string>
     <string name="es_ws_merge_confirm">Объединить совместимые запросы загрузки на отдельных устройствах?</string>
     <string name="es_ws_submitted">Отправлено запросов на загрузку: %1$d. Остальные ресурсы могут ожидать сети, свободного места или разрешения конфликтов.</string>
+    <string name="es_ws_unregistered">Загруженные карты вне общего перечня</string>
+    <string name="es_ws_unregistered_summary">Нажмите, чтобы включить карту в перечень без повторной загрузки.</string>
 </resources>
