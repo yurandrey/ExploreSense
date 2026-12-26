@@ -156,15 +156,60 @@ public final class WorkspaceSession
     requireRegistered(fresh);
     WorkspaceNote note = files.creationCandidate(fresh, baseline, target, reviewedHead);
     requireProjectionSource(context, note, reviewedHead);
+    if (!checkpoint.read().equals(baseline) || !files.sameFiles(vault.scan()))
+      throw new IOException("Markdown review changed");
+    var before = replica.refresh();
+    requireRegistered(before);
+    var reservation = WorkspaceMarkdownProvenance.reserve(before, files, baseline,
+        device.id(), target, reviewedHead);
+    requireProjectionSource(context, note, reviewedHead);
+    // Persist the reservation in shared history BEFORE creating any file.
+    // Once reserved, an absent document cannot be automatically recreated.
+    replica.publish(reservation);
+    var reserved = replica.refresh();
+    requireRegistered(reserved);
+    var checked = files.creationCandidate(reserved, baseline, target, reviewedHead, reservation);
+    requireProjectionSource(context, checked, reviewedHead);
     if (!checkpoint.read().equals(baseline)) throw new IOException("Markdown checkpoint changed");
-    var verifiedFiles = vault.createNew(note, files);
-    var verifiedHistory = replica.refresh();
-    requireRegistered(verifiedHistory);
-    if (!verifiedFiles.sameFiles(vault.scan())) throw new IOException("Markdown inventory changed");
+    vault.createNew(checked, files);
+    recoverFirstMarkdown(context, target, reviewedHead);
+  }
+
+  /** Complete or recover a previously reserved first projection by exact
+   * equality only. Never creates, overwrites, renames or deletes a file.
+   * May also establish an independent checkpoint on another device. */
+  public void recoverFirstMarkdown(Context context, UUID target, String reviewedHead) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    WorkspaceReplica replica = workspace.replica();
+    SafMarkdownVault vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var files = vault.scan();
+    var fresh = replica.refresh();
+    requireRegistered(fresh);
+    var confirmation = WorkspaceMarkdownProvenance.confirm(fresh, files, baseline,
+        device.id(), target, reviewedHead);
+    WorkspaceNote note = WorkspaceNote.decode(fresh.history(target, WorkspaceNote.KIND).heads().get(0));
+    requireProjectionSource(context, note, reviewedHead);
+    if (!files.sameFiles(vault.scan()) || !checkpoint.read().equals(baseline))
+      throw new IOException("Markdown recovery changed");
+    var before = replica.refresh();
+    requireRegistered(before);
+    var checked = WorkspaceMarkdownProvenance.confirm(before, files, baseline,
+        device.id(), target, reviewedHead);
+    if (confirmation != null && checked != null && !confirmation.id().equals(checked.id()))
+      throw new IOException("Markdown confirmation changed");
+    requireProjectionSource(context, note, reviewedHead);
+    if (checked != null) replica.publish(checked);
+    var verified = replica.refresh();
+    requireRegistered(verified);
+    WorkspaceMarkdownProvenance.requireConfirmed(verified, target, reviewedHead);
+    var verifiedFiles = vault.scan();
+    if (!files.sameFiles(verifiedFiles)) throw new IOException("Markdown inventory changed");
     ActiveWorkspace.withCurrent(context, binding, () -> {
       requireProjectionSource(context, note, reviewedHead);
-      checkpoint.acknowledge(baseline, java.util.Map.of(target, reviewedHead),
-          verifiedFiles, verifiedHistory);
+      checkpoint.acknowledge(baseline, java.util.Map.of(target, reviewedHead), verifiedFiles, verified);
     });
   }
 
