@@ -44,7 +44,7 @@ public final class WorkspaceMarkdownInventory
   public enum Action
   {
     UNCHANGED, EXTERNAL_CHANGE, SHARED_CHANGE, CONVERGED, CONFLICT,
-    MISSING, UNTRACKED, DUPLICATE, SHARED_DELETED, NEW_SHARED
+    MISSING, UNTRACKED, DUPLICATE, SHARED_DELETED, NEW_SHARED, RESERVED
   }
 
   public static final class Review
@@ -140,10 +140,19 @@ public final class WorkspaceMarkdownInventory
   public WorkspaceNote creationCandidate(WorkspaceReplica.Snapshot snapshot,
       Map<UUID, String> projected, UUID target, String reviewedHead) throws IOException
   {
+    return creationCandidate(snapshot, projected, target, reviewedHead, null);
+  }
+
+  WorkspaceNote creationCandidate(WorkspaceReplica.Snapshot snapshot, Map<UUID, String> projected,
+      UUID target, String reviewedHead, WorkspaceRevision reservation) throws IOException
+  {
     if (target == null || !WorkspaceRevision.validHash(reviewedHead))
       throw new IOException("Invalid Markdown creation request");
+    if (reservation != null)
+      WorkspaceMarkdownProvenance.requireReservation(snapshot, target, reservation, reviewedHead);
+    Action required = reservation == null ? Action.NEW_SHARED : Action.RESERVED;
     for (Review item : review(snapshot, projected))
-      if (item.id.equals(target) && item.action == Action.NEW_SHARED && item.head != null &&
+      if (item.id.equals(target) && item.action == required && item.head != null &&
           !item.head.deleted() && item.head.id().equals(reviewedHead))
       {
         WorkspaceNote note = WorkspaceNote.decode(item.head);
@@ -187,7 +196,9 @@ public final class WorkspaceMarkdownInventory
           history.state() == WorkspaceHistory.State.INCOMPLETE) action = Action.CONFLICT;
       else if (found.isEmpty())
         action = base != null ? Action.MISSING :
-            head != null && !head.deleted() ? Action.NEW_SHARED : Action.UNTRACKED;
+            head != null && !head.deleted() ?
+                (WorkspaceMarkdownProvenance.inspect(snapshot, id).seen() ? Action.RESERVED : Action.NEW_SHARED) :
+                Action.UNTRACKED;
       else if (base == null) action = Action.UNTRACKED;
       else if (head == null || !(Objects.equals(head.id(), baseId) ||
           WorkspaceMapOwnership.descendsFrom(revisions, head.id(), baseId))) action = Action.CONFLICT;
