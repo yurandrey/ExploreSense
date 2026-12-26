@@ -130,7 +130,8 @@ public final class WorkspaceNoteSync
           }
           else if (descendant && base != null && here != null)
           {
-            if (Arrays.equals(content, base.payload()))
+            if (Arrays.equals(content, base.payload()) ||
+                includesResolvedLocalVersion(revisions, remote, baseId, content))
             {
               action = Action.IMPORT;
               incoming = WorkspaceNote.decode(remote);
@@ -159,6 +160,22 @@ public final class WorkspaceNoteSync
     snapshot.requireCapacity(publications);
     return new Plan(entries, publications, imports, acknowledged,
         WorkspaceRevision.sha256(review.toString().getBytes(StandardCharsets.UTF_8)));
+  }
+
+  /** A multi-parent note resolution explicitly incorporates its direct
+   * parent versions. A different or subsequent unpublished edit is not
+   * covered by that resolution and must remain a conflict. */
+  private static boolean includesResolvedLocalVersion(List<WorkspaceRevision> revisions,
+      WorkspaceRevision remote, String baseline, byte[] local)
+  {
+    if (remote.parents().size() < 2) return false;
+    for (WorkspaceRevision parent : revisions)
+      if (!parent.deleted() && remote.parents().contains(parent.id()) &&
+          (parent.id().equals(baseline) ||
+              WorkspaceMapOwnership.descendsFrom(revisions, parent.id(), baseline)) &&
+          Arrays.equals(local, parent.payload()))
+        return true;
+    return false;
   }
 
   /** Do not apply a plan if a reviewed live head has changed in the meantime. */

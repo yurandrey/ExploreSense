@@ -95,8 +95,9 @@ public final class WorkspaceNoteResolution
           WorkspaceNote source = version.getValue();
           WorkspaceNote copy = new WorkspaceNote(id, source.folder, source.title, source.text);
           WorkspaceNote existing = localById.get(id);
-          if (existing != null && !Arrays.equals(existing.encode(), copy.encode()))
-            throw new IOException("Conflict copy already edited locally");
+          if (existing != null && !Arrays.equals(existing.encode(), copy.encode()) ||
+              existing == null && baseline.containsKey(id))
+            throw new IOException("Conflict copy already edited or removed locally");
           WorkspaceHistory copyHistory = snapshot.history(id, WorkspaceNote.KIND);
           WorkspaceRevision head;
           if (copyHistory.state() == WorkspaceHistory.State.EMPTY && existing == null)

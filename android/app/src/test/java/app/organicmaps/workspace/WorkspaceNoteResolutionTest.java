@@ -96,4 +96,27 @@ public class WorkspaceNoteResolutionTest
     replica.publish(new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(root.id()), false, note("new").encode()));
     assertFalse(WorkspaceNoteResolution.verified(replica.refresh(), plan));
   }
+
+  @Test public void reviewedResolutionConvergesOnOtherDeviceButPreservesNewEdits() throws Exception
+  {
+    var replica = replica();
+    var root = root(replica, "base");
+    var left = new WorkspaceRevision(N, A, WorkspaceNote.KIND, Set.of(root.id()), false, note("left").encode());
+    var right = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(root.id()), false, note("right").encode());
+    replica.publish(left);
+    replica.publish(right);
+    var baseline = Map.of(N, root.id());
+    var local = List.of(note("left"));
+    var review = WorkspaceNoteSync.prepare(replica.refresh(), A, local, baseline);
+    var resolution = WorkspaceNoteResolution.prepare(replica.refresh(), A, local, baseline, review.reviewId,
+        note("combined"), false);
+    publish(replica, resolution);
+    var other = WorkspaceNoteSync.prepare(replica.refresh(), B, List.of(note("right")), baseline);
+    assertEquals(0L, other.conflicts());
+    assertEquals("combined", other.imports.get(0).text);
+    var newer = WorkspaceNoteSync.prepare(replica.refresh(), B, List.of(note("new edit")), baseline);
+    assertEquals(1L, newer.conflicts());
+    assertTrue(newer.imports.isEmpty());
+  }
+
 }
