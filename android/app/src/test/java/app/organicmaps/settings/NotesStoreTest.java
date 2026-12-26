@@ -213,4 +213,90 @@ public class NotesStoreTest
     assertEquals("remote", store.read(id));
   }
 
+  @Test public void reviewedDeletionEvidenceSurvivesRestartButNotArchiveTransfer() throws Exception
+  {
+    File directory = folder.newFolder();
+    NotesStore store = new NotesStore(directory);
+    String path = store.createFolder("", "Trip");
+    String id = NotesStore.newId(), other = NotesStore.newId();
+    store.write(id, path, "Title", "Exact body\n");
+    store.write(other, "", "", "keep");
+    var reviewed = store.deletionCandidate(id);
+    var workspace = java.util.UUID.randomUUID();
+    var epoch = java.util.UUID.randomUUID();
+    var author = java.util.UUID.randomUUID();
+    var live = new app.organicmaps.workspace.WorkspaceRevision(reviewed.id, author,
+        app.organicmaps.workspace.WorkspaceNote.KIND, java.util.List.of(), false, reviewed.encode());
+    store.deleteReviewed(reviewed, workspace, epoch);
+    NotesStore restored = new NotesStore(directory);
+    assertNull(restored.read(id));
+    assertEquals("keep", restored.read(other));
+    assertEquals(1, restored.deletionEvidence().size());
+    var evidence = restored.deletionEvidence().get(0);
+    assertEquals(reviewed.id, evidence.noteId);
+    assertTrue(evidence.matches(workspace, epoch, live));
+    assertFalse(evidence.matches(java.util.UUID.randomUUID(), epoch, live));
+    assertFalse(evidence.matches(workspace, java.util.UUID.randomUUID(), live));
+    var edited = new app.organicmaps.workspace.WorkspaceNote(reviewed.id, path, "Title", "New body");
+    var changed = new app.organicmaps.workspace.WorkspaceRevision(reviewed.id, author,
+        app.organicmaps.workspace.WorkspaceNote.KIND, java.util.List.of(live.id()), false, edited.encode());
+    assertFalse(evidence.matches(workspace, epoch, changed));
+    var tombstone = new app.organicmaps.workspace.WorkspaceRevision(reviewed.id, author,
+        app.organicmaps.workspace.WorkspaceNote.KIND, java.util.List.of(live.id()), true, new byte[0]);
+    assertFalse(evidence.matches(workspace, epoch, tombstone));
+    restored.renameFolder(path, "Renamed");
+    assertTrue(restored.deletionEvidence().get(0).matches(workspace, epoch, live));
+    byte[] archive = restored.snapshot();
+    NotesStore.validateArchive(archive);
+    NotesStore imported = new NotesStore(folder.newFolder());
+    imported.merge(archive);
+    assertTrue(imported.deletionEvidence().isEmpty());
+    assertNull(imported.read(id));
+    assertEquals("keep", imported.read(other));
+  }
+
+  @Test public void staleReviewAndLocalOnlyDeletionNeverAuthorizeRemoteDeletion() throws Exception
+  {
+    NotesStore store = new NotesStore(folder.newFolder());
+    String id = NotesStore.newId();
+    store.write(id, "", "Title", "first");
+    var reviewed = store.deletionCandidate(id);
+    var workspace = java.util.UUID.randomUUID();
+    var epoch = java.util.UUID.randomUUID();
+    store.updateText(id, "first", "second");
+    try { store.deleteReviewed(reviewed, workspace, epoch); fail(); }
+    catch (IOException expected) {}
+    assertEquals("second", store.read(id));
+    assertTrue(store.deletionEvidence().isEmpty());
+    reviewed = store.deletionCandidate(id);
+    try { store.deleteReviewed(reviewed, workspace, null); fail(); }
+    catch (IllegalArgumentException expected) {}
+    assertEquals("second", store.read(id));
+    store.deleteReviewed(reviewed, null, null);
+    assertNull(store.read(id));
+    assertTrue(store.deletionEvidence().isEmpty());
+    try { store.deleteReviewed(reviewed, workspace, epoch); fail(); }
+    catch (IOException expected) {}
+    assertTrue(store.deletionEvidence().isEmpty());
+  }
+
+  @Test public void explicitRecreationOrImportRevokesOldDeletionEvidence() throws Exception
+  {
+    NotesStore source = new NotesStore(folder.newFolder()), target = new NotesStore(folder.newFolder());
+    String id = NotesStore.newId();
+    source.write(id, "original");
+    target.merge(source.snapshot());
+    var workspace = java.util.UUID.randomUUID();
+    var epoch = java.util.UUID.randomUUID();
+    target.deleteReviewed(target.deletionCandidate(id), workspace, epoch);
+    assertEquals(1, target.deletionEvidence().size());
+    target.write(id, "recreated");
+    assertTrue(target.deletionEvidence().isEmpty());
+    assertEquals("recreated", target.read(id));
+    target.deleteReviewed(target.deletionCandidate(id), workspace, epoch);
+    assertEquals(1, target.deletionEvidence().size());
+    target.merge(source.snapshot());
+    assertEquals("original", target.read(id));
+    assertTrue(target.deletionEvidence().isEmpty());
+  }
 }
