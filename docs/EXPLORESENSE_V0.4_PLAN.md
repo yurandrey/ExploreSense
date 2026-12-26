@@ -128,3 +128,7 @@ Source 5bb5452: explicit SAF workspace root creation/open and UUID/cache isolati
 ## V0.4.3 resource inventory/map adapter checkpoint (2026-12-26)
 
 Source 655aaaa: resource inventory and reconciliation decision model, existing downloader adapter, native validated leaf/registered-map checks, explicit removal-authorization gate. 11/11 isolated Java tests, 54 assertions, exact source hashes checked. Android/JNI compilation and actual downloads untested; no production caller, no physical deletion, no existing UI changes. Build held. See workspace plan for remaining integration.
+
+## V0.4.3 workspace settings checkpoint (2026-12-26)
+
+Source 3e9b84c: settings subsection, persistent private selection, explicit create/connect/reselect/disconnect, device registry/name, resource display and both synchronization actions, explicit foreground download reconciliation and existing-map adoption. Static checks: 11 preference keys, 41 EN/RU string references, fragment and JNI wiring. Two Robolectric tests registered, not run; Android/native build and actual device validation pending. No user-data migration, automatic background sync or physical removal. Build held.
