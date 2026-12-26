@@ -51,7 +51,16 @@ final class MarkdownBodyStore
 
   String read(UUID id, String hash) throws IOException
   {
-    File source = file(id, hash);
+    byte[] data = readBytes(file(id, hash));
+    if (!hash.equals(WorkspaceRevision.sha256(data))) throw new IOException("Markdown body changed");
+    String text = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(data)).toString();
+    if (text.length() > MAX_CHARS) throw new IOException("Markdown body limit");
+    return text;
+  }
+
+  private static byte[] readBytes(File source) throws IOException
+  {
     if (!source.isFile() || source.length() > MAX_BYTES)
       throw new IOException("Missing or oversized Markdown body");
     ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -65,12 +74,7 @@ final class MarkdownBodyStore
         out.write(buffer, 0, n);
       }
     }
-    byte[] data = out.toByteArray();
-    if (!hash.equals(WorkspaceRevision.sha256(data))) throw new IOException("Markdown body changed");
-    String text = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-        .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(data)).toString();
-    if (text.length() > MAX_CHARS) throw new IOException("Markdown body limit");
-    return text;
+    return out.toByteArray();
   }
 
   /** Caller serializes all operations through NotesStore.LOCK. */
@@ -94,7 +98,7 @@ final class MarkdownBodyStore
         out.write(data);
         out.getFD().sync();
       }
-      if (!Arrays.equals(data, java.nio.file.Files.readAllBytes(temp.toPath())))
+      if (!Arrays.equals(data, readBytes(temp)))
         throw new IOException("Markdown staging verification failed");
       if (target.exists() || !temp.renameTo(target))
         throw new IOException("Cannot publish Markdown body");
