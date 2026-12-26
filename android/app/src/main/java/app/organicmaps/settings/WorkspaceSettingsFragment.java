@@ -40,6 +40,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
   private ActiveWorkspace binding;
   private WorkspaceSession session;
   private boolean busy, selectionKnown, pickerPending;
+  private String pickerExpected;
   private final ActivityResultLauncher<Intent> createPicker = registerForActivityResult(
       new ActivityResultContracts.StartActivityForResult(), result -> selected(result, true));
   private final ActivityResultLauncher<Intent> openPicker = registerForActivityResult(
@@ -50,6 +51,11 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
   @Override public void onCreatePreferences(Bundle state, String root)
   {
     super.onCreatePreferences(state, root);
+    if (state != null)
+    {
+      pickerPending = state.getBoolean("es_ws_picker_pending");
+      pickerExpected = state.getString("es_ws_picker_expected");
+    }
     getPreference("es_ws_create").setOnPreferenceClickListener(pref -> { pick(true); return true; });
     getPreference("es_ws_open").setOnPreferenceClickListener(pref -> { pick(false); return true; });
     getPreference("es_ws_disconnect").setOnPreferenceClickListener(pref -> {
@@ -82,6 +88,18 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     if (!busy && !pickerPending) refresh(false);
   }
 
+  @Override public void onSaveInstanceState(android.os.Bundle state)
+  {
+    super.onSaveInstanceState(state);
+    state.putBoolean("es_ws_picker_pending", pickerPending);
+    state.putString("es_ws_picker_expected", pickerExpected);
+  }
+
+  private static String bindingToken(ActiveWorkspace value)
+  {
+    return value == null ? "none" : value.id + "\n" + value.tree;
+  }
+
   private void pick(boolean create)
   {
     if (busy || pickerPending || !selectionKnown || (create && binding != null)) return;
@@ -91,6 +109,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
             Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
     try
     {
+      pickerExpected = bindingToken(binding);
       pickerPending = true;
       render();
       (create ? createPicker : openPicker).launch(intent);
@@ -98,6 +117,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     catch (RuntimeException ex)
     {
       pickerPending = false;
+      pickerExpected = null;
       render();
       message(R.string.error_no_file_manager_app);
     }
@@ -106,17 +126,20 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
   private void selected(androidx.activity.result.ActivityResult result, boolean create)
   {
     pickerPending = false;
+    String expected = pickerExpected;
+    pickerExpected = null;
     if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || !isAdded())
     {
       if (isAdded()) refresh(false);
       return;
     }
     Intent data = result.getData();
-    // Read the expected selection on the storage thread. After recreation this
-    // must still match the selection captured when launching the picker.
-    ActiveWorkspace previous = binding;
-    if (!selectionKnown) { refresh(false); message(R.string.es_ws_select_again); return; }
+    // A result after rotation/recreation must still belong to the binding
+    // captured before the picker launched, not a newly selected workspace.
+    if (expected == null) { refresh(false); message(R.string.es_ws_select_again); return; }
     run(context -> {
+      ActiveWorkspace previous = ActiveWorkspace.read(context);
+      if (!expected.equals(bindingToken(previous))) throw new java.io.IOException("Workspace selection changed");
       ActiveWorkspace selected = ActiveWorkspace.connect(context, data.getData(), data.getFlags(), create, previous);
       return WorkspaceSession.load(context, selected, context.getString(R.string.es_ws_default_device));
     }, false);
@@ -335,8 +358,18 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     for (ResourceInventory.Entry entry : current.inventory.entries())
     {
       if (submitted >= 16) break;
-      ResourceReconciler.Action action = MapResourceAdapter.reconcileDownload(current.inventory, entry, current.device.id(), false);
-      if (action == ResourceReconciler.Action.DOWNLOAD) submitted++;
+      try
+      {
+        ResourceReconciler.Action action =
+            MapResourceAdapter.reconcileDownload(current.inventory, entry, current.device.id(), false);
+        if (action == ResourceReconciler.Action.DOWNLOAD) submitted++;
+      }
+      catch (RuntimeException ex)
+      {
+        render();
+        message(R.string.es_ws_failed);
+        return;
+      }
     }
     render();
     if (isResumed())
