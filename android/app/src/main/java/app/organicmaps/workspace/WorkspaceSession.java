@@ -168,6 +168,94 @@ public final class WorkspaceSession
     });
   }
 
+  private WorkspaceMarkdownEdit.Plan prepareMarkdownEdit(Context context,
+      WorkspaceReplica.Snapshot snapshot, WorkspaceMarkdownInventory files,
+      java.util.Map<UUID, String> projected, UUID target, String reviewedHead,
+      String reviewedPath, String reviewedHash) throws IOException
+  {
+    ActiveWorkspace.requireCurrent(context, binding);
+    if (app.organicmaps.settings.NotesStore.workspaceViewOpen())
+      throw new IOException("Note view is open");
+    var notes = new WorkspaceNoteCheckpoint(context, binding.id, device.id());
+    var local = app.organicmaps.settings.NotesStore.workspaceSnapshot(context);
+    return WorkspaceMarkdownEdit.prepare(snapshot, files, projected, notes.read(),
+        local.notes, device.id(), target, reviewedHead, reviewedPath, reviewedHash);
+  }
+
+  /** Publish one reviewed external edit without touching the mutable file
+   * or overwriting local note content. Ordinary note reconciliation imports
+   * the resulting revision, or reports a concurrent local edit as a conflict. */
+  public void publishExternalMarkdown(Context context, UUID target, String reviewedHead,
+      String reviewedPath, String reviewedHash) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    WorkspaceReplica replica = workspace.replica();
+    SafMarkdownVault vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var files = vault.scan();
+    var fresh = replica.refresh();
+    requireRegistered(fresh);
+    var plan = prepareMarkdownEdit(context, fresh, files, baseline, target,
+        reviewedHead, reviewedPath, reviewedHash);
+    // Recheck the mutable file and shared history immediately before publication.
+    var beforeFiles = vault.scan();
+    if (!files.sameFiles(beforeFiles) || !checkpoint.read().equals(baseline))
+      throw new IOException("Markdown review changed");
+    var before = replica.refresh();
+    requireRegistered(before);
+    var checked = prepareMarkdownEdit(context, before, beforeFiles, baseline, target,
+        reviewedHead, reviewedPath, reviewedHash);
+    if (!plan.publication.id().equals(checked.publication.id()))
+      throw new IOException("Markdown publication changed");
+    replica.publish(checked.publication);
+    var verifiedHistory = replica.refresh();
+    requireRegistered(verifiedHistory);
+    var verifiedFiles = vault.scan();
+    WorkspaceMarkdownEdit.verify(verifiedHistory, verifiedFiles, baseline, checked);
+    ActiveWorkspace.withCurrent(context, binding, () -> {
+      // Validate the local source against the prepublication state again.
+      // No local catalog or ordinary note baseline is written here.
+      var localCheck = prepareMarkdownEdit(context, before, beforeFiles, baseline, target,
+          reviewedHead, reviewedPath, reviewedHash);
+      if (!localCheck.publication.id().equals(checked.publication.id()))
+        throw new IOException("Local Markdown source changed");
+      checkpoint.acknowledge(baseline, java.util.Map.of(target, checked.publication.id()),
+          verifiedFiles, verifiedHistory);
+    });
+  }
+
+  /** Recover an already projected edit after an interrupted checkpoint
+   * commit or a convergent remote publication. Never adopt an untracked file. */
+  public void acknowledgeConvergedMarkdown(Context context, UUID target, String reviewedHead)
+      throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    WorkspaceReplica replica = workspace.replica();
+    SafMarkdownVault vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    if (!baseline.containsKey(target) || !WorkspaceRevision.validHash(reviewedHead))
+      throw new IOException("Markdown projection not tracked");
+    var files = vault.scan();
+    var fresh = replica.refresh();
+    requireRegistered(fresh);
+    WorkspaceNote note = null;
+    for (var item : files.review(fresh, baseline))
+      if (item.id.equals(target) && item.action == WorkspaceMarkdownInventory.Action.CONVERGED &&
+          item.head != null && item.head.id().equals(reviewedHead))
+        note = WorkspaceNote.decode(item.head);
+    if (note == null) throw new IOException("Markdown convergence not verified");
+    final WorkspaceNote source = note;
+    if (!files.sameFiles(vault.scan())) throw new IOException("Markdown inventory changed");
+    var verified = replica.refresh();
+    requireRegistered(verified);
+    ActiveWorkspace.withCurrent(context, binding, () -> {
+      requireProjectionSource(context, source, reviewedHead);
+      checkpoint.acknowledge(baseline, java.util.Map.of(target, reviewedHead), files, verified);
+    });
+  }
+
   public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
   {
     WorkspaceReplica.Snapshot fresh = binding.open(context).replica().refresh();
