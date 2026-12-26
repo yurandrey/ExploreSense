@@ -670,6 +670,68 @@ public final class WorkspaceSession
     requireProjectionSource(context, source, head);
   }
 
+  /** Read-only review of the exact existing file and conflicting projection
+   * branches. Does not acknowledge a file or create a missing document. */
+  public WorkspaceRevision previewMarkdownProvenanceSettlement(Context context, UUID target,
+      String head) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var files = workspace.openMarkdownVault().scan();
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    var projected = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var reviewed = snapshot.history(WorkspaceMarkdownProvenance.objectId(target),
+        WorkspaceMarkdownProvenance.KIND).headIds();
+    var settlement = WorkspaceMarkdownProvenance.settle(snapshot, files, projected,
+        device.id(), target, head, reviewed);
+    requireProjectionSource(context, WorkspaceNote.decode(snapshot.history(target,
+        WorkspaceNote.KIND).heads().get(0)), head);
+    return settlement;
+  }
+
+  /** Resolve only the reviewed metadata conflict. The actual file must
+   * already equal the merged note, and the update journal must be idle.
+   * Neither the managed document nor either local checkpoint is written. */
+  public void settleMarkdownProvenance(Context context, UUID target, String head, String reviewed)
+      throws IOException
+  {
+    var plan = previewMarkdownProvenanceSettlement(context, target, head);
+    if (!plan.id().equals(reviewed)) throw new IOException("Markdown provenance review changed");
+    SafWorkspace workspace = binding.open(context);
+    var replica = workspace.replica();
+    var vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var files = vault.scan();
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var checked = WorkspaceMarkdownProvenance.settle(snapshot, files, baseline,
+        device.id(), target, head, plan.parents());
+    if (!checked.id().equals(reviewed) || !files.sameFiles(vault.scan()) ||
+        !checkpoint.read().equals(baseline))
+      throw new IOException("Markdown provenance settlement source changed");
+    var fresh = replica.refresh();
+    requireRegistered(fresh);
+    var latest = WorkspaceMarkdownProvenance.settle(fresh, files, baseline,
+        device.id(), target, head, plan.parents());
+    if (!latest.id().equals(reviewed)) throw new IOException("Markdown provenance heads changed");
+    var source = WorkspaceNote.decode(fresh.history(target, WorkspaceNote.KIND).heads().get(0));
+    requireProjectionSource(context, source, head);
+    replica.publish(latest);
+    var verified = replica.refresh();
+    requireRegistered(verified);
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
+    WorkspaceMarkdownProvenance.requireConfirmed(verified, target, head);
+    if (!verified.history(WorkspaceMarkdownProvenance.objectId(target),
+        WorkspaceMarkdownProvenance.KIND).headIds().contains(latest.id()))
+      throw new IOException("Markdown provenance settlement no longer current");
+    var observed = vault.scan();
+    if (!files.sameFiles(observed) || !checkpoint.read().equals(baseline))
+      throw new IOException("Markdown provenance settlement source changed");
+    observed.acknowledgeExact(verified, baseline, java.util.Map.of(target, head));
+    requireProjectionSource(context, source, head);
+  }
+
   public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
   {
     WorkspaceReplica.Snapshot fresh = binding.open(context).replica().refresh();
