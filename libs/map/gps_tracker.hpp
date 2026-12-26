@@ -23,6 +23,7 @@ public:
   void SetEnabled(bool enabled);
   void Clear();
   void Flush();
+  bool HasStorageError() const { return m_track.HasStorageError(); }
   double GetLastTimestamp();
   kml::MultiGeometry GetSaveGeometry() const;
 

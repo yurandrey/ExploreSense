@@ -13,6 +13,7 @@
 #include "base/scope_guard.hpp"
 
 #include <chrono>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,25 @@ location::GpsInfo Make(double timestamp, ms::LatLon const & ll, double speed)
 inline string GetGpsTrackFilePath()
 {
   return base::JoinPath(GetPlatform().WritableDir(), "gpstrack_test.bin");
+}
+
+UNIT_TEST(GpsTrackStorage_UnknownHeaderIsNotOverwritten)
+{
+  string const path=GetGpsTrackFilePath();
+  FileWriter::DeleteFileX(path);
+  SCOPE_GUARD(remove,bind(FileWriter::DeleteFileX,path));
+  string const original="invalid track data";
+  {
+    ofstream out(path,ios::binary);
+    out.write(original.data(),original.size());
+  }
+  bool rejected=false;
+  try { GpsTrackStorage storage(path); }
+  catch (GpsTrackStorage::OpenException const &) { rejected=true; }
+  TEST(rejected,());
+  ifstream input(path,ios::binary);
+  string const actual((istreambuf_iterator<char>(input)),istreambuf_iterator<char>());
+  TEST_EQUAL(actual,original,());
 }
 
 UNIT_TEST(GpsTrackStorage_WriteRead)

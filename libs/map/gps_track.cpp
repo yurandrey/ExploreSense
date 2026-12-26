@@ -186,6 +186,7 @@ void GpsTrack::InitStorageIfNeed()
   }
   catch (RootException const & e)
   {
+    m_storageError=true;
     LOG(LWARNING, ("Track storage creation error:", e.Msg()));
   }
 }
@@ -237,7 +238,8 @@ void GpsTrack::InitCollection(bool restore)
   catch (RootException const & e)
   {
     LOG(LWARNING, ("Track storage exception:", e.Msg()));
-    m_collection->Clear();
+    // Keep successfully decoded blocks available for a best-effort save.
+    m_storageError=true;
     m_storage.reset();
   }
 }
@@ -257,13 +259,12 @@ void GpsTrack::ProcessPoints()
   // Recording and recovery must work even when no map renderer is attached.
   if (!m_collection)
     InitCollection(!needClear);
+  // A failed explicit reset must not erase the in-memory recovery data.
+  bool const stored=UpdateStorage(needClear,originPoints);
+  if (needClear && !stored)
+    return;
   if (needClear)
     m_filter->Reset();
-
-  // All origin points are written in the storage,
-  // and filtered points are inserted in the runtime collection.
-
-  UpdateStorage(needClear, originPoints);
 
   if (!m_collection)
     return;
@@ -278,23 +279,30 @@ void GpsTrack::ProcessPoints()
   NotifyCallback(addedIds, evictedIds);
 }
 
-void GpsTrack::UpdateStorage(bool needClear, vector<location::GpsInfo> const & points)
+bool GpsTrack::UpdateStorage(bool needClear, vector<location::GpsInfo> const & points)
 {
+  // Do not silently resume appending after an I/O failure: a later successful
+  // append would conceal a missing interval. Only an explicit reset can retry.
+  if (m_storageError && !needClear)
+    return false;
   InitStorageIfNeed();
   if (!m_storage)
-    return;
-
+    return false;
   try
   {
     if (needClear)
       m_storage->Clear();
-
     m_storage->Append(points);
+    if (needClear)
+      m_storageError=false;
+    return true;
   }
   catch (RootException const & e)
   {
+    m_storageError=true;
     LOG(LWARNING, ("Track storage exception:", e.Msg()));
     m_storage.reset();
+    return false;
   }
 }
 

@@ -58,6 +58,8 @@ void GpsTracker::SetEnabled(bool enabled)
   {
     m_track.Clear();
     m_track.Flush();
+    if (m_track.HasStorageError())
+      return;
     SetSettingsIsEnabled(true);
     m_enabled = true;
   }
@@ -128,7 +130,7 @@ void GpsTracker::Disconnect()
 
 void GpsTracker::OnLocationUpdated(location::GpsInfo const & info)
 {
-  if (!m_enabled)
+  if (!m_enabled || m_track.HasStorageError())
     return;
   m_track.AddPoint(info);
 }

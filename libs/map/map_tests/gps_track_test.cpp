@@ -217,6 +217,23 @@ UNIT_TEST(GpsTrack_SegmentsSurviveStorageAndExcludeGaps)
   }
 }
 
+UNIT_TEST(GpsTrack_StorageFailureIsReportedAndMemoryRetained)
+{
+  // A file in a missing parent directory cannot be opened for writing.
+  string const path=base::JoinPath(GetGpsTrackFilePath(),"missing","track.bin");
+  GpsTrack track(path);
+  auto a=Make(10,ms::LatLon(0,0),1);
+  auto b=Make(15,ms::LatLon(0,0.001),1);
+  track.AddPoints({a,b});
+  track.Flush();
+  TEST(track.HasStorageError(),());
+  TEST_EQUAL(track.GetSize(),2,());
+  track.Clear();
+  track.Flush();
+  TEST(track.HasStorageError(),());
+  TEST_EQUAL(track.GetSize(),2,());
+}
+
 UNIT_TEST(GpsTrack_Simple)
 {
   string const filePath = GetGpsTrackFilePath();

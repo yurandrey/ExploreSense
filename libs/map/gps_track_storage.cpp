@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <filesystem>
 
 using namespace std;
 
@@ -127,10 +128,7 @@ GpsTrackStorage::GpsTrackStorage(string const & filePath) : m_filePath(filePath)
     uint32_t version = 0;
     if (!ReadVersion(m_stream, version))
     {
-      LOG(LWARNING, ("Recreating", m_filePath, "because can't read version from it."));
-      m_stream.close();
-      createNewFile();
-      version = kCurrentVersion;
+      MYTHROW(OpenException, ("Unreadable track storage header"));
     }
 
     if (version == kCurrentVersion)
@@ -154,14 +152,19 @@ GpsTrackStorage::GpsTrackStorage(string const & filePath) : m_filePath(filePath)
     }
     else
     {
-      m_stream.close();
-      // TODO: migration for file m_filePath from version 'version' to version 'kCurrentVersion'
-      // TODO: For now we support only one version, but in future migration may be needed.
+      MYTHROW(OpenException, ("Unsupported track storage version",version));
     }
   }
 
   if (!m_stream)
+  {
+    std::error_code ec;
+    bool const exists=std::filesystem::exists(m_filePath,ec);
+    if (ec || exists)
+      MYTHROW(OpenException, ("Existing track storage could not be opened"));
+    m_stream.clear();
     createNewFile();
+  }
 }
 
 void GpsTrackStorage::Append(vector<TItem> const & items)
@@ -200,20 +203,29 @@ void GpsTrackStorage::Clear()
 {
   ASSERT(m_stream.is_open(), ());
 
-  m_itemCount = 0;
-
   m_stream.close();
 
-  m_stream.open(m_filePath, ios::in | ios::out | ios::binary | ios::trunc);
+  // Replace only after a complete header was written. Preserve the previous file
+  // if the replacement cannot be prepared (e.g. no space or read-only storage).
+  bool const ok=base::WriteToTempAndRenameToFile(m_filePath,[](std::string const & temporary)
+  {
+    fstream out(temporary,ios::out|ios::binary|ios::trunc);
+    if (!out || !WriteVersion(out,kCurrentVersion))
+      return false;
+    out.close();
+    return !out.fail();
+  });
+  if (!ok)
+    MYTHROW(WriteException, ("Track storage reset failed"));
 
+  m_stream.clear();
+  m_stream.open(m_filePath,ios::in|ios::out|ios::binary);
   if (!m_stream)
-    MYTHROW(WriteException, ("File:", m_filePath));
-
-  if (!WriteVersion(m_stream, kCurrentVersion))
-    MYTHROW(WriteException, ("File:", m_filePath));
-
-  // Write position is set to the first item in the file
-  ASSERT_EQUAL(m_stream.tellp(), static_cast<typename fstream::pos_type>(GetItemOffset(0)), ());
+    MYTHROW(WriteException, ("Track storage reopen failed"));
+  m_itemCount=0;
+  m_stream.seekp(GetItemOffset(0),ios::beg);
+  if (!m_stream.good())
+    MYTHROW(WriteException, ("Track storage seek failed"));
 }
 
 void GpsTrackStorage::ForEach(std::function<bool(TItem const & item)> const & fn)

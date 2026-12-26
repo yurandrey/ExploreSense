@@ -8,6 +8,7 @@
 #include "base/macros.hpp"
 #include "base/thread.hpp"
 
+#include <atomic>
 #include <condition_variable>
 #include <functional>
 #include <memory>
@@ -48,6 +49,7 @@ public:
 
   /// Wait until queued work is processed; never call from the worker callback.
   void Flush();
+  bool HasStorageError() const { return m_storageError.load(); }
   double GetLastTimestamp() const;
   kml::MultiGeometry GetSaveGeometry() const;
 
@@ -96,7 +98,7 @@ private:
   void ProcessPoints();  // called on the worker thread
   void InitStorageIfNeed();
   void InitCollection(bool restore);
-  void UpdateStorage(bool needClear, std::vector<location::GpsInfo> const & points);
+  bool UpdateStorage(bool needClear, std::vector<location::GpsInfo> const & points);
   void UpdateCollection(bool needClear, std::vector<location::GpsInfo> const & points,
                         std::pair<size_t, size_t> & addedIds, std::pair<size_t, size_t> & evictedIds);
   void NotifyCallback(std::pair<size_t, size_t> const & addedIds, std::pair<size_t, size_t> const & evictedIds);
@@ -114,6 +116,7 @@ private:
   TGpsTrackDiffCallback m_callback;
   bool m_needSendSnapshop;  // need send initial snapshot
 
+  std::atomic<bool> m_storageError{false};
   std::unique_ptr<GpsTrackStorage> m_storage;        // used in the worker thread
   // Guards collection mutations and reads from outside the worker thread.
   mutable std::mutex m_collectionGuard;

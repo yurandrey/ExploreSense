@@ -1928,6 +1928,8 @@ void Framework::StartTrackRecording()
   auto & tracker = GpsTracker::Instance();
   if (!tracker.IsEnabled())
     tracker.SetEnabled(true);
+  if (!tracker.IsEnabled() || tracker.HasStorageError())
+    return;
   m_connectToGpsTrack = true;
   if (m_drapeEngine)
   {
