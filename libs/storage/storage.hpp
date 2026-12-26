@@ -240,6 +240,13 @@ private:
   /// Usually the list value has only 1 entry.
   /// 2 entries are possible in a moment of updating a map (old and new are present).
   std::map<CountryId, std::list<LocalFilePtr>> m_localFiles;
+  // Process-local provenance. Never infer ownership of pre-existing/restored maps.
+  struct WorkspaceOwnedMap
+  {
+    std::string m_token;
+    std::weak_ptr<platform::LocalCountryFile> m_file;
+  };
+  std::map<CountryId, WorkspaceOwnedMap> m_workspaceOwnedMaps;
 
   // World and WorldCoasts are fake countries, together with any custom mwm in data folder.
   // Together with "old" (outdated) countries, that were splitted with the new regions set.
@@ -580,6 +587,9 @@ public:
   /// Workspace deletion must never follow old-map aliases or delete bundled maps.
   bool CanDeleteWorkspaceMap(CountryId const & countryId) const;
   bool DeleteWorkspaceMap(CountryId const & countryId);
+  bool DownloadWorkspaceMap(CountryId const & countryId, std::string const & token);
+  std::string GetWorkspaceMapOwner(CountryId const & countryId) const;
+  bool DeleteOwnedWorkspaceMap(CountryId const & countryId, std::string const & token);
   void GetWorkspaceInstalledMaps(CountriesVec & maps) const;
 
   // Returns true iff |countryId| is an inner node of the tree.

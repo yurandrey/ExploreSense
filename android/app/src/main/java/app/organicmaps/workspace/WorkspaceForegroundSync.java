@@ -90,13 +90,23 @@ public final class WorkspaceForegroundSync
             WorkspaceAvailability.publish(context, ready);
             lastAvailability = now;
           }
+          // One safely owned removal or download per scan. Unproven ownership
+          // remains a locally reviewed operation; never infer from availability.
+          for (ResourceInventory.Entry entry : ready.inventory.entries())
+            if (MapResourceAdapter.applyOwnedRemoval(context, ready, entry) == MapResourceAdapter.RemovalResult.SUBMITTED)
+            {
+              MAIN.removeCallbacks(TICK);
+              MAIN.postDelayed(TICK, 5_000L);
+              return;
+            }
           // One request at a time: use current aggregate free space on the next pass.
           for (ResourceInventory.Entry entry : ready.inventory.entries())
           {
             if (WorkspaceDownloadControl.paused(context, entry.key)) continue;
             if (MapResourceAdapter.plan(ready.inventory, entry, ready.device.id(), false) !=
                 ResourceReconciler.Action.DOWNLOAD) continue;
-            MapResourceAdapter.reconcileDownload(ready.inventory, entry, ready.device.id(), false);
+            if (MapResourceAdapter.reconcileDownload(ready, entry, false) != ResourceReconciler.Action.DOWNLOAD)
+              continue;
             MAIN.removeCallbacks(TICK);
             MAIN.postDelayed(TICK, 5_000L);
             break;

@@ -166,17 +166,16 @@ public final class WorkspaceMapDownloads
           return;
         }
         Set<ResourceIntent.Key> wanted = new HashSet<>(keys);
-        List<String> downloads = new ArrayList<>();
+        int submitted = 0;
         try
         {
           ActiveWorkspace.requireCurrent(context, binding);
           for (ResourceInventory.Entry entry : ready.inventory.entries())
             if (wanted.contains(entry.key) &&
-                MapResourceAdapter.plan(ready.inventory, entry, ready.device.id(), false) == ResourceReconciler.Action.DOWNLOAD)
-              downloads.add(entry.key.resource);
-          if (!downloads.isEmpty())
+                MapResourceAdapter.reconcileDownload(ready, entry, false) == ResourceReconciler.Action.DOWNLOAD)
+              submitted++;
+          if (submitted > 0)
           {
-            MapManagerHelper.startDownload(downloads.toArray(new String[0]));
             if (onAccept != null) onAccept.run();
           }
           else notice(activity, R.string.es_ws_download_pending);

@@ -106,14 +106,42 @@ public final class MapResourceAdapter
     return RemovalResult.SUBMITTED;
   }
 
-  /** Recheck immediately, then delegate one action to the original downloader. */
-  public static ResourceReconciler.Action reconcileDownload(ResourceInventory inventory,
-      ResourceInventory.Entry entry, UUID device, boolean retryAllowed)
+  /** Automatic removal only for a map actually downloaded by the current
+   * workspace in this process, with a causally later explicit removal.
+   * Unowned, restored, retried or replaced files still require local review. */
+  public static RemovalResult applyOwnedRemoval(Context context, WorkspaceSession session,
+                                                ResourceInventory.Entry entry) throws IOException
   {
-    ResourceReconciler.Action action = plan(inventory, entry, device, retryAllowed);
+    if (!session.inventory.complete() || !session.inventory.entries().contains(entry) || !supports(entry.key))
+      return RemovalResult.WAIT;
+    String owner = MapManager.nativeGetWorkspaceMapOwner(entry.key.resource);
+    if (owner == null) return RemovalResult.WAIT;
+    String directive = entry.ownedRemovalDirective(session.binding.id, session.device.id(), owner);
+    if (directive == null || session.removalEntry(entry.key, directive) == null)
+      return RemovalResult.WAIT;
+    ActiveWorkspace.requireCurrent(context, session.binding);
+    ResourceReconciler.LocalState local = state(entry.key);
+    if ((local != ResourceReconciler.LocalState.INSTALLED && local != ResourceReconciler.LocalState.OUTDATED) ||
+        !canRemove(entry.key.resource, local))
+      return RemovalResult.WAIT;
+    RemovalLedger ledger = new RemovalLedger(context.getNoBackupFilesDir(), session.binding.id, session.device.id());
+    if (!ledger.claim(entry.key.id(), directive)) return RemovalResult.CLAIMED;
+    return MapManager.nativeDeleteOwnedWorkspaceMap(entry.key.resource, owner) ?
+        RemovalResult.SUBMITTED : RemovalResult.CLAIMED;
+  }
+
+  /** Recheck immediately, then delegate one action to the original downloader. */
+  public static ResourceReconciler.Action reconcileDownload(WorkspaceSession session,
+      ResourceInventory.Entry entry, boolean retryAllowed)
+  {
+    ResourceReconciler.Action action = plan(session.inventory, entry, session.device.id(), retryAllowed);
     switch (action)
     {
-      case DOWNLOAD: MapManagerHelper.startDownload(entry.key.resource); break;
+      case DOWNLOAD:
+        String token = entry.ownershipToken(session.binding.id, session.device.id());
+        if (token == null || !MapManagerHelper.startWorkspaceDownload(entry.key.resource, token))
+          return ResourceReconciler.Action.NONE;
+        break;
       case RETRY: MapManagerHelper.retryDownload(entry.key.resource); break;
       default: break;
     }

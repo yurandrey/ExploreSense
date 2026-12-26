@@ -540,7 +540,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
       try
       {
         ResourceReconciler.Action action =
-            MapResourceAdapter.reconcileDownload(current.inventory, entry, current.device.id(), false);
+            MapResourceAdapter.reconcileDownload(current, entry, false);
         if (action == ResourceReconciler.Action.DOWNLOAD) submitted++;
       }
       catch (RuntimeException ex)

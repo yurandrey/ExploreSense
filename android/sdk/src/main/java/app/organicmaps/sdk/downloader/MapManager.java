@@ -194,6 +194,11 @@ public final class MapManager
   /** Submit deletion of a directly registered non-bundled leaf only. */
   public static native boolean nativeDeleteWorkspaceMap(String countryId);
 
+  public static native boolean nativeDownloadWorkspaceMap(String countryId, String token);
+  @Nullable
+  public static native String nativeGetWorkspaceMapOwner(String countryId);
+  public static native boolean nativeDeleteOwnedWorkspaceMap(String countryId, String token);
+
   /** Direct registered non-bundled leaf maps only; excludes aliases and custom maps. */
   public static native void nativeListWorkspaceInstalledMaps(List<String> result);
 

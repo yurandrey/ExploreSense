@@ -339,6 +339,39 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_downloader_MapManager_native
   return submitted;
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeDownloadWorkspaceMap(
+    JNIEnv * env, jclass, jstring id, jstring token)
+{
+  if (id == nullptr || token == nullptr)
+    return false;
+  StartBatchingCallbacks();
+  bool const submitted = GetStorage().DownloadWorkspaceMap(jni::ToNativeString(env, id),
+                                                            jni::ToNativeString(env, token));
+  EndBatchingCallbacks(env);
+  return submitted;
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeGetWorkspaceMapOwner(
+    JNIEnv * env, jclass, jstring id)
+{
+  if (id == nullptr)
+    return nullptr;
+  auto const token = GetStorage().GetWorkspaceMapOwner(jni::ToNativeString(env, id));
+  return token.empty() ? nullptr : jni::ToJavaString(env, token);
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeDeleteOwnedWorkspaceMap(
+    JNIEnv * env, jclass, jstring id, jstring token)
+{
+  if (id == nullptr || token == nullptr)
+    return false;
+  StartBatchingCallbacks();
+  bool const submitted = GetStorage().DeleteOwnedWorkspaceMap(jni::ToNativeString(env, id),
+                                                               jni::ToNativeString(env, token));
+  EndBatchingCallbacks(env);
+  return submitted;
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeListWorkspaceInstalledMaps(
     JNIEnv * env, jclass, jobject result)
 {

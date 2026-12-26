@@ -554,6 +554,7 @@ void Storage::Clear()
   m_downloader->Clear();
   m_justDownloaded.clear();
   m_failedCountries.clear();
+  m_workspaceOwnedMaps.clear();
   m_localFiles.clear();
   m_localFilesForFakeCountries.clear();
   SaveDownloadQueue();
@@ -642,6 +643,7 @@ void Storage::RegisterAllLocalMaps(bool enableDiffs /* = false */)
   // CHECK_THREAD_CHECKER(m_threadChecker, ());
   // ASSERT(!IsDownloadInProgress(), ());
 
+  m_workspaceOwnedMaps.clear();
   m_localFiles.clear();
   m_localFilesForFakeCountries.clear();
 
@@ -753,6 +755,50 @@ bool Storage::DeleteWorkspaceMap(CountryId const & countryId)
   // DeleteCountry already clears the download queue and respects deferred deletion.
   DeleteCountry(countryId, MapFileType::Map);
   return true;
+}
+
+bool Storage::DownloadWorkspaceMap(CountryId const & countryId, std::string const & token)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (token.size() != 138 || IsWorldCountryID(countryId) || !IsLeaf(countryId) ||
+      GetLatestLocalFile(countryId) || CountryStatusEx(countryId) != Status::NotDownloaded ||
+      m_downloader->GetPendingRequests().Contains(countryId))
+    return false;
+  DownloadCountry(countryId, MapFileType::Map);
+  // A completed local staging file can finish synchronously. Otherwise keep
+  // only pending provenance until the normal registration callback succeeds.
+  if (m_failedCountries.count(countryId) != 0)
+    return false;
+  auto const file = GetLatestLocalFile(countryId);
+  if (!file && !IsCountryInQueue(countryId) && !m_downloader->GetPendingRequests().Contains(countryId))
+    return false;
+  m_workspaceOwnedMaps[countryId] = {token, file};
+  return true;
+}
+
+std::string Storage::GetWorkspaceMapOwner(CountryId const & countryId) const
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  auto const owner = m_workspaceOwnedMaps.find(countryId);
+  if (owner == m_workspaceOwnedMaps.end() || !CanDeleteWorkspaceMap(countryId) ||
+      m_downloader->GetPendingRequests().Contains(countryId))
+    return {};
+  auto const status = CountryStatusEx(countryId);
+  if (status != Status::OnDisk && status != Status::OnDiskOutOfDate)
+    return {};
+  auto const files = m_localFiles.find(countryId);
+  auto const file = owner->second.m_file.lock();
+  if (!file || files->second.size() != 1 || files->second.front() != file)
+    return {};
+  return owner->second.m_token;
+}
+
+bool Storage::DeleteOwnedWorkspaceMap(CountryId const & countryId, std::string const & token)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (token.empty() || GetWorkspaceMapOwner(countryId) != token)
+    return false;
+  return DeleteWorkspaceMap(countryId);
 }
 
 void Storage::GetWorkspaceInstalledMaps(CountriesVec & maps) const
@@ -936,6 +982,7 @@ void Storage::RestoreDownloadQueue()
 void Storage::DownloadCountry(CountryId const & countryId, MapFileType type)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
+  m_workspaceOwnedMaps.erase(countryId);
 
   if (IsCountryInQueue(countryId) || IsDiffApplyingInProgressToCountry(countryId))
     return;
@@ -1209,6 +1256,9 @@ void Storage::RegisterDownloadedFiles(CountryId const & countryId, MapFileType t
 
     LocalFilePtr localFile = GetLocalFile(countryId, m_currentVersion);
     ASSERT(localFile, ());
+    auto const owned = m_workspaceOwnedMaps.find(countryId);
+    if (owned != m_workspaceOwnedMaps.end())
+      owned->second.m_file = localFile;
 
     // This is the final point of success download or diff or update, so better
     // to call DisableBackupForFile here and don't depend from different downloaders.
@@ -1393,6 +1443,7 @@ void Storage::RegisterLocalFile(platform::LocalCountryFile const & localFile)
   LocalFilePtr ptr;
 
   CountryId const & countryId = FindCountryId(localFile);
+  m_workspaceOwnedMaps.erase(countryId);
   if (IsLeaf(countryId))
   {
     ptr = GetLocalFile(countryId, localFile.GetVersion());
@@ -1420,6 +1471,7 @@ void Storage::RegisterLocalFile(platform::LocalCountryFile const & localFile)
 
 void Storage::DeleteCountryFiles(CountryId const & countryId, MapFileType type, bool deferredDelete)
 {
+  m_workspaceOwnedMaps.erase(countryId);
   auto const it = m_localFiles.find(countryId);
   if (it == m_localFiles.end())
     return;
@@ -1447,6 +1499,7 @@ void Storage::DeleteCountryFiles(CountryId const & countryId, MapFileType type, 
 bool Storage::DeleteCountryFilesFromDownloader(CountryId const & countryId)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
+  m_workspaceOwnedMaps.erase(countryId);
 
   if (IsDiffApplyingInProgressToCountry(countryId))
     m_diffsBeingApplied[countryId]->Cancel();
@@ -1790,6 +1843,13 @@ void Storage::DownloadNode(CountryId const & countryId, bool isUpdate /* = false
   if (!node)
     return;
 
+  // Even an ordinary request for an already installed map revokes the
+  // automatic removal grant; the user may want to retain it independently.
+  node->ForEachInSubtree([this](CountryTree::Node const & descendant)
+  {
+    if (descendant.IsLeaf())
+      m_workspaceOwnedMaps.erase(descendant.Value().Name());
+  });
   if (GetNodeStatus(*node).status == NodeStatus::OnDisk)
     return;
 
@@ -2292,6 +2352,7 @@ void Storage::CancelDownloadNode(CountryId const & countryId)
 
   ForEachInSubtree(countryId, [&](CountryId const & descendantId, bool /* groupNode */)
   {
+    m_workspaceOwnedMaps.erase(descendantId);
     auto needNotify = false;
     if (setQueue.count(descendantId) != 0)
       needNotify = DeleteCountryFilesFromDownloader(descendantId);
@@ -2424,6 +2485,7 @@ MwmSize Storage::GetRemoteSize(CountryFile const & file) const
 
 void Storage::OnMapDownloadFailed(CountryId const & countryId)
 {
+  m_workspaceOwnedMaps.erase(countryId);
   m_failedCountries.insert(countryId);
   NotifyStatusChangedForHierarchy(countryId);
 }

@@ -215,6 +215,13 @@ public class MapManagerHelper
   /**
    * Enqueues the given list of nodes and its children in downloader.
    */
+  public static boolean startWorkspaceDownload(String countryId, String token)
+  {
+    if (!ExploreNetworkPolicy.allowsDownloads()) return false;
+    DownloaderService.startForegroundService();
+    return MapManager.nativeDownloadWorkspaceMap(countryId, token);
+  }
+
   public static void startDownload(String... countries)
   {
     if (!ExploreNetworkPolicy.allowsDownloads())
