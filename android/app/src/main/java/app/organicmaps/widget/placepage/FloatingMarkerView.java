@@ -46,9 +46,10 @@ public class FloatingMarkerView extends RelativeLayout implements IMarker
   private View mTextContentContainer;
 
   private float mOffset;
-  @Nullable private String mMeasurementUnit;
+  @Nullable private app.organicmaps.sdk.location.TrackMeasurementGraph mMeasurementGraph;
 
-  public void setMeasurementUnit(@Nullable String unit) { mMeasurementUnit = unit; }
+  public void setMeasurementMode(@Nullable app.organicmaps.sdk.location.TrackMeasurementGraph graph)
+  { mMeasurementGraph = graph; }
 
   public static String formatGraphTime(double seconds)
   {
@@ -196,10 +197,14 @@ public class FloatingMarkerView extends RelativeLayout implements IMarker
 
   private void updatePointValues(@NonNull Entry entry)
   {
-    if (mMeasurementUnit != null && entry.getData() instanceof app.organicmaps.sdk.location.TrackMeasurementGraph.Point p)
+    if (mMeasurementGraph != null && entry.getData() instanceof app.organicmaps.sdk.location.TrackMeasurementGraph.Point p)
     {
-      mDistanceValueView.setText(formatGraphTime(entry.getX()));
-      mAltitudeView.setText(formatMeasurement(p.value, mMeasurementUnit));
+      long ms = p.utcMs - mMeasurementGraph.startUtcMs;
+      String time = formatGraphTime(ms / 1000.0);
+      if (ms % 1000 != 0)
+        time += String.format(java.util.Locale.ROOT, ".%03d", ms % 1000);
+      mDistanceValueView.setText(time);
+      mAltitudeView.setText(formatMeasurement(p.value, mMeasurementGraph.field.unit));
       return;
     }
     mDistanceValueView.setText(

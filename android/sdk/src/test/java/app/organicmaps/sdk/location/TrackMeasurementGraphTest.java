@@ -35,6 +35,16 @@ public class TrackMeasurementGraphTest
     assertEquals(2,g.seconds(g.runs.get(1).get(1)),0);
   }
 
+  @Test public void unmatchedSegmentBoundaryDoesNotSelectEarlierRun()
+  {
+    var g = new TrackMeasurementGraph(TrackMeasurements.Field.LIGHT,new double[]{
+        0,0,1000,0,0,0,1,1,0,
+        0,1,2000,10,0,0.00009,2,1,0,
+        1,1,9000,20,1,1.00009,3,1,0});
+    assertNull(g.nearest(10,1,1));
+    assertSame(g.runs.get(0).get(1),g.nearest(10,0,0.00009));
+  }
+
   @Test public void invalidGraphRejected()
   {
     for (double[] d : new double[][]{ {}, {1}, {0,0,1000,0,0,0,Double.NaN,1,0},

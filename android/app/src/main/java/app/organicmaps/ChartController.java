@@ -172,7 +172,7 @@ public class ChartController implements OnChartValueSelectedListener
     if (mMeasurementGraph == null) return;
     mMeasurementGraph = null;
     mMeasurementHighlights.clear();
-    mFloatingMarkerView.setMeasurementUnit(null);
+    mFloatingMarkerView.setMeasurementMode(null);
     mChart.getXAxis().setValueFormatter(new AxisValueFormatter(mChart));
     mChart.getXAxis().setGranularity(CHART_AXIS_GRANULARITY);
     mChart.highlightValues(Collections.emptyList(), Collections.emptyList());
@@ -184,7 +184,7 @@ public class ChartController implements OnChartValueSelectedListener
     mTrackId = trackId;
     mMeasurementGraph = graph;
     mMeasurementHighlights.clear();
-    mFloatingMarkerView.setMeasurementUnit(graph.field.unit);
+    mFloatingMarkerView.setMeasurementMode(graph);
     mChart.getXAxis().setGranularity(1f);
     mChart.getXAxis().setValueFormatter((value, axis) -> FloatingMarkerView.formatGraphTime(value));
     mChart.highlightValues(Collections.emptyList(), Collections.emptyList());

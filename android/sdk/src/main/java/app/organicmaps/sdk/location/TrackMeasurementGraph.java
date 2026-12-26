@@ -105,16 +105,32 @@ public final class TrackMeasurementGraph
         if (run.get(mid).distance < distance) low = mid + 1;
         else high = mid;
       }
-      // Include equal-distance points at the boundary, distinguish by coordinates.
-      int start = Math.max(0, low-1), end = Math.min(n, low+1);
-      while (start > 0 && run.get(start-1).distance == run.get(start).distance) --start;
-      while (end < n && run.get(end-1).distance == run.get(end).distance) ++end;
-      for (int i = start; i < end; ++i)
+      // At a measured distance, require matching coordinates. In particular,
+      // a disjoint segment can start at exactly the previous segment's distance.
+      int exactStart = low;
+      while (exactStart > 0 && distance - run.get(exactStart-1).distance <= 0.02)
+        --exactStart;
+      int exactEnd = low;
+      while (exactEnd < n && run.get(exactEnd).distance - distance <= 0.02)
+        ++exactEnd;
+      if (exactStart < exactEnd)
+      {
+        for (int i = exactStart; i < exactEnd; ++i)
+        {
+          Point p = run.get(i);
+          double spatial = TrackSamplingPolicy.displacement(lat, lon, p.lat, p.lon);
+          double score = Math.abs(distance - p.distance) + spatial;
+          if (spatial <= 2.0 && score < bestScore) { best = p; bestScore = score; }
+        }
+        continue;
+      }
+      // Between two contiguous measured points, choose an endpoint; never
+      // extend a run beyond its boundaries.
+      if (low == 0 || low == n) continue;
+      for (int i = low-1; i <= low; ++i)
       {
         Point p = run.get(i);
         double spatial = TrackSamplingPolicy.displacement(lat, lon, p.lat, p.lon);
-        if (Math.abs(distance - p.distance) <= 0.02 && spatial > 2.0)
-          continue;
         double score = Math.abs(distance - p.distance) + spatial;
         if (score < bestScore) { best = p; bestScore = score; }
       }
