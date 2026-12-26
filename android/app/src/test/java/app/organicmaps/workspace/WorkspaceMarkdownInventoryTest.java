@@ -645,4 +645,98 @@ public class WorkspaceMarkdownInventoryTest
     catch (IOException expected) {}
   }
 
+  @Test public void reviewedBodyReplacementPreservesOtherFilesAndRejectsMovesOrExternalEdits() throws Exception
+  {
+    var base = note("Trip", "Title", "base\r\n");
+    var changed = note("Trip", "Title", "# Вода\r\n- [ ] Water");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var edit = live(changed, B, Set.of(root.id()));
+    replica.publish(edit);
+    var ordinary = new WorkspaceMarkdownInventory.FileEntry("Trip", "ordinary.md", bytes("unchanged"));
+    var files = inventory(file(base), ordinary);
+    var plan = WorkspaceMarkdownUpdate.prepare(replica.refresh(), files, baseline, N, edit.id());
+    assertArrayEquals(base.encode(), plan.previous.encode());
+    assertArrayEquals(changed.encode(), plan.desired.encode());
+    assertTrue(plan.before.sameFiles(files));
+    assertTrue(plan.withoutOriginal.sameFiles(inventory(ordinary)));
+    assertTrue(plan.after.sameFiles(inventory(file(changed), ordinary)));
+    for (var wrong : List.of(inventory(), inventory(file(changed)),
+        inventory(file(note("Trip", "Title", "independent edit"))),
+        inventory(file(base), file(note("Other", "Title", base.text)))))
+    {
+      try { WorkspaceMarkdownUpdate.prepare(replica.refresh(), wrong, baseline, N, edit.id()); fail(); }
+      catch (IOException expected) {}
+    }
+    var moved = live(note("Other", "Title", changed.text), B, Set.of(edit.id()));
+    replica.publish(moved);
+    try { WorkspaceMarkdownUpdate.prepare(replica.refresh(), files, baseline, N, moved.id()); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownUpdate.verifyHistory(replica.refresh(), plan); fail(); }
+    catch (IOException expected) {}
+  }
+
+  @Test public void interruptedReplacementPhasesDoNotConfuseEmptyOrMissingDocuments() throws Exception
+  {
+    var base = note("Trip", "Title", "");
+    var changed = note("Trip", "Title", "new body");
+    byte[] old = bytes(base.text), next = bytes(changed.text);
+    assertEquals(WorkspaceMarkdownUpdate.Phase.INITIAL,
+        WorkspaceMarkdownUpdate.phase(old, null, null, base, changed));
+    assertEquals(WorkspaceMarkdownUpdate.Phase.STAGED,
+        WorkspaceMarkdownUpdate.phase(old, next, null, base, changed));
+    assertEquals(WorkspaceMarkdownUpdate.Phase.BACKED_UP,
+        WorkspaceMarkdownUpdate.phase(null, next, old, base, changed));
+    assertEquals(WorkspaceMarkdownUpdate.Phase.PROMOTED,
+        WorkspaceMarkdownUpdate.phase(next, null, old, base, changed));
+    assertEquals(WorkspaceMarkdownUpdate.Phase.AMBIGUOUS,
+        WorkspaceMarkdownUpdate.phase(null, next, null, base, changed));
+    assertEquals(WorkspaceMarkdownUpdate.Phase.AMBIGUOUS,
+        WorkspaceMarkdownUpdate.phase(next, null, null, base, changed));
+    assertEquals(WorkspaceMarkdownUpdate.Phase.AMBIGUOUS,
+        WorkspaceMarkdownUpdate.phase(old, bytes("partial"), null, base, changed));
+    assertEquals(WorkspaceMarkdownUpdate.Phase.AMBIGUOUS,
+        WorkspaceMarkdownUpdate.phase(next, next, old, base, changed));
+  }
+
+  @Test public void replacementJournalBlocksConcurrentIntentsAndAllowsObservationOnlyCompletion() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var changed = note("Trip", "Title", "new body");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var edit = live(changed, B, Set.of(root.id()));
+    replica.publish(edit);
+    var plan = WorkspaceMarkdownUpdate.prepare(replica.refresh(), inventory(file(base)), baseline, N, edit.id());
+    var intent = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, A);
+    var competing = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, B);
+    assertFalse(intent.id().equals(competing.id()));
+    replica.publish(intent);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(replica.refresh(), N).pending);
+    try { WorkspaceMarkdownUpdateJournal.requireIdle(replica.refresh(), N); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, B); fail(); }
+    catch (IOException expected) {}
+    var recovered = WorkspaceMarkdownUpdate.recoveryPlan(replica.refresh(), inventory(), baseline, N, intent.id());
+    assertTrue(recovered.before.sameFiles(plan.before));
+    assertTrue(recovered.after.sameFiles(plan.after));
+    try { WorkspaceMarkdownUpdateJournal.complete(replica.refresh(), plan.after, baseline, N, intent, A); fail(); }
+    catch (IOException expected) {}
+    replica.publish(WorkspaceMarkdownProvenance.advance(replica.refresh(), plan.after, baseline, A, N, edit.id()));
+    try { WorkspaceMarkdownUpdateJournal.complete(replica.refresh(), plan.before, baseline, N, intent, A); fail(); }
+    catch (IOException expected) {}
+    var receipt = WorkspaceMarkdownUpdateJournal.complete(replica.refresh(), plan.after, baseline, N, intent, A);
+    replica.publish(receipt);
+    WorkspaceMarkdownUpdateJournal.requireIdle(replica.refresh(), N);
+    assertEquals(Map.of(N, edit.id()), plan.after.acknowledgeExact(replica.refresh(), baseline, Map.of(N, edit.id())));
+    try { WorkspaceMarkdownUpdate.recoveryPlan(replica.refresh(), plan.after, baseline, N, intent.id()); fail(); }
+    catch (IOException expected) {}
+    replica.publish(competing);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(replica.refresh(), N).conflict);
+    try { WorkspaceMarkdownUpdateJournal.requireIdle(replica.refresh(), N); fail(); }
+    catch (IOException expected) {}
+  }
+
 }
