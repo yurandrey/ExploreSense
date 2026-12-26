@@ -291,6 +291,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   private void confirmDelete(String id)
   {
+    final app.organicmaps.workspace.WorkspaceNote reviewed;
+    final app.organicmaps.workspace.ActiveWorkspace binding;
+    try
+    {
+      reviewed = store.deletionCandidate(id);
+      binding = app.organicmaps.workspace.ActiveWorkspace.read(requireContext());
+    }
+    catch (IOException ex) { error(); return; }
     String message;
     try
     {
@@ -308,8 +316,13 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         .setPositiveButton(R.string.es_notes_delete,(d,w) -> {
           try
           {
+            app.organicmaps.workspace.ActiveWorkspace.requireCurrent(requireContext(), binding);
+            if (!java.util.Arrays.equals(reviewed.encode(), store.deletionCandidate(id).encode()))
+              throw new IOException("Reviewed note changed");
             NoteLinks.detachAll(requireContext(),id);
-            store.delete(id);
+            app.organicmaps.workspace.ActiveWorkspace.requireCurrent(requireContext(), binding);
+            store.deleteReviewed(reviewed, binding == null ? null : binding.id,
+                binding == null ? null : binding.epoch);
             editor = titleEditor = null;
             editingId = null;
             leaveEditor();
