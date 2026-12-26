@@ -84,3 +84,7 @@ Graph checkpoint: source through 0a66a91 includes gap-aware selection in both di
 ## Elevation and analysis checkpoint
 
 Source 946a50b: gap-aware original geometry profile; selectable recorded altitude fields by distance/time; existing automatic GNSS-MSL barometer estimator reused, new automatic records TRACKING-only; distinct vertical datums, no replacement of geometry. Explicit zero GPX and new Android all-zero profiles preserved, legacy unmarked all-zero ambiguous. Extended saved-track statistics use valid stored UTC intervals and 0.5 m/s movement heuristic; explicit rest independent. Isolated C++ 46 checks and Java 6 methods/28 assertions passed. Full build/native integration/device acceptance pending; no APK trigger. Review integrated source before consolidated build when requested.
+
+## Integration and device acceptance
+
+Source 149d413: graph geographic coordinate contract, stationary GPX, KML association validation and Parcelable fixes. Indoor fixture and staged device checklist prepared; see EXPLORESENSE_V0.4_DEVICE_CHECKLIST.md. No full build or device acceptance yet. No V0.5.

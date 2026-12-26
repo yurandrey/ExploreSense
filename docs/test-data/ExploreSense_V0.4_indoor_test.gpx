@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="ExploreSense test fixture" xmlns="http://www.topografix.com/GPX/1/1" xmlns:es="urn:exploresense:track:1">
+  <trk>
+    <name>ExploreSense V0.4 indoor test</name>
+    <extensions>
+      <es:restStops>1;1704067230000,1704067320000,90000,0,1704067230000,60.0002,25</es:restStops>
+      <es:measurements>1;1704067200000,0,0,1,100000,-1,0,1,0;1704067200000,0,0,4,10,-1,0,1,0;1704067210000,0,1,1,99900,-1,0,1,0;1704067210000,0,1,4,20,-1,0,1,0;1704067220000,0,2,1,99800,-1,0,1,0;1704067230000,0,3,1,99700,-1,0,1,0;1704067230000,0,3,4,40,-1,0,1,0;1704067320000,1,0,1,98800,-1,0,1,0;1704067320000,1,0,4,130,-1,0,1,0;1704067330000,1,1,1,98700,-1,0,1,0;1704067330000,1,1,4,140,-1,0,1,0;1704067340000,1,2,1,98600,-1,0,1,0;1704067340000,1,2,4,150,-1,0,1,0</es:measurements>
+    </extensions>
+    <trkseg>
+      <trkpt lat="60" lon="25"><ele>0</ele><time>2024-01-01T00:00:00Z</time></trkpt>
+      <trkpt lat="60" lon="25"><ele>0</ele><time>2024-01-01T00:00:10Z</time></trkpt>
+      <trkpt lat="60.0001" lon="25"><time>2024-01-01T00:00:20Z</time></trkpt>
+      <trkpt lat="60.0002" lon="25"><ele>10</ele><time>2024-01-01T00:00:30Z</time></trkpt>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="60.01" lon="25"><ele>20</ele><time>2024-01-01T00:02:00Z</time></trkpt>
+      <trkpt lat="60.0101" lon="25"><ele>22</ele><time>2024-01-01T00:02:10Z</time></trkpt>
+      <trkpt lat="60.0101" lon="25"><ele>22</ele><time>2024-01-01T00:02:20Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

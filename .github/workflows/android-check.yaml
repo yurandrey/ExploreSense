@@ -306,7 +306,10 @@ jobs:
           binary="$(find "$RUNNER_TEMP/es-native" -type f -name kml_tests -perm -u+x -print -quit)"
           test -n "$binary"
           "$binary" --list_tests | tee native-kml-tests-list.txt
-          grep -q 'gpx_tests\.cpp::ExploreSense_GpxMeasurementsRoundTrip' native-kml-tests-list.txt
+          for test in ExploreSense_GpxMeasurementsRoundTrip ExploreSense_GeometryProfileWithoutTime ExploreSense_TrackAnalysis ExploreSense_ExplicitZeroAltitude ExploreSense_StationaryTrackRoundTrip; do
+            grep -q "gpx_tests\.cpp::${test}" native-kml-tests-list.txt
+          done
+          grep -q 'serdes_tests\.cpp::ExploreSense_KmlMeasurementAssociation' native-kml-tests-list.txt
           "$binary" --filter='(gpx_tests|serdes_tests)\.cpp::' --data_path="$GITHUB_WORKSPACE/data" --user_resource_path="$GITHUB_WORKSPACE/data" 2>&1 | tee native-kml-tests.log
       - name: Upload native test logs
         if: always()
