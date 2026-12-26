@@ -112,6 +112,62 @@ public final class WorkspaceSession
     return proofs;
   }
 
+  /** Read-only review of an explicitly created/opened Markdown vault. */
+  public List<WorkspaceMarkdownInventory.Review> previewMarkdownVault(Context context) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    WorkspaceReplica replica = workspace.replica();
+    WorkspaceMarkdownInventory files = workspace.openMarkdownVault().scan();
+    WorkspaceReplica.Snapshot snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var result = files.review(snapshot, checkpoint.read());
+    ActiveWorkspace.requireCurrent(context, binding);
+    return result;
+  }
+
+  private void requireProjectionSource(Context context, WorkspaceNote note, String head) throws IOException
+  {
+    ActiveWorkspace.requireCurrent(context, binding);
+    if (app.organicmaps.settings.NotesStore.workspaceViewOpen())
+      throw new IOException("Note view is open");
+    var noteCheckpoint = new WorkspaceNoteCheckpoint(context, binding.id, device.id());
+    if (!head.equals(noteCheckpoint.read().get(note.id)))
+      throw new IOException("Local note is not acknowledged at the shared head");
+    var local = app.organicmaps.settings.NotesStore.workspaceSnapshot(context);
+    for (WorkspaceNote saved : local.notes)
+      if (saved.id.equals(note.id) && java.util.Arrays.equals(saved.encode(), note.encode()))
+        return;
+    throw new IOException("Local note changed or missing");
+  }
+
+  /** Materialize a specifically reviewed, already synchronized live note.
+   * Existing or previously projected files cannot be overwritten/recreated.
+   * This operation is not yet invoked by automatic foreground reconciliation. */
+  public void projectNewMarkdown(Context context, UUID target, String reviewedHead) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    WorkspaceReplica replica = workspace.replica();
+    SafMarkdownVault vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var files = vault.scan();
+    var fresh = replica.refresh();
+    requireRegistered(fresh);
+    WorkspaceNote note = files.creationCandidate(fresh, baseline, target, reviewedHead);
+    requireProjectionSource(context, note, reviewedHead);
+    if (!checkpoint.read().equals(baseline)) throw new IOException("Markdown checkpoint changed");
+    var verifiedFiles = vault.createNew(note, files);
+    var verifiedHistory = replica.refresh();
+    requireRegistered(verifiedHistory);
+    if (!verifiedFiles.sameFiles(vault.scan())) throw new IOException("Markdown inventory changed");
+    ActiveWorkspace.withCurrent(context, binding, () -> {
+      requireProjectionSource(context, note, reviewedHead);
+      checkpoint.acknowledge(baseline, java.util.Map.of(target, reviewedHead),
+          verifiedFiles, verifiedHistory);
+    });
+  }
+
   public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
   {
     WorkspaceReplica.Snapshot fresh = binding.open(context).replica().refresh();
