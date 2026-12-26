@@ -492,7 +492,9 @@ public final class WorkspaceSession
     requireRegistered(verified);
     WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
     var state = WorkspaceMarkdownUpdateJournal.inspect(verified, target);
-    if (state.record == null || !state.record.id().equals(receipt.id()))
+    if (state.record == null || state.cancelled || state.settled ||
+        !verified.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+            WorkspaceMarkdownUpdateJournal.KIND).headIds().contains(receipt.id()))
       throw new IOException("Markdown replacement receipt changed");
     WorkspaceMarkdownProvenance.requireConfirmed(verified, target, plan.head);
     var finalFiles = vault.verifyReplacement(plan, intent);
@@ -595,7 +597,9 @@ public final class WorkspaceSession
     requireRegistered(verified);
     WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
     var state = WorkspaceMarkdownUpdateJournal.inspect(verified, target);
-    if (!state.cancelled || state.record == null || !state.record.id().equals(receipt.id()))
+    if (!state.cancelled || state.record == null ||
+        !verified.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+            WorkspaceMarkdownUpdateJournal.KIND).headIds().contains(receipt.id()))
       throw new IOException("Markdown cancellation receipt changed");
     WorkspaceMarkdownProvenance.requireConfirmed(verified, target, plan.base);
     if (!restored.sameFiles(vault.verifyCancelled(plan, intent)) || !checkpoint.read().equals(baseline))
