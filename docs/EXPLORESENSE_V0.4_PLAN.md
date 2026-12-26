@@ -41,3 +41,7 @@ Removed inherited Framework::OnTapEvent ruler auto-append branch: ordinary map t
 ## Favorites and inclinometer source checkpoint
 
 Notes now opened by dedicated notebook icon in existing Favorites screen toolbar (star still opens bookmarks/tracks directly); removed Notes from three-line menu. Linked text in favorite card increased to 17sp. Inclinometer replaces generic circular axes with directed phone-edge side profiles against a horizontal line, positive end dot, labeled transverse/longitudinal tilt and screen-normal arrow, numerical angles plus surface slope and face-up/down/vertical indicator. Existing TiltReading rotation-aware gravity math and electronic level preserved. Device/UI review pending; no build.
+
+## Note title source checkpoint
+
+Optional editable title (200 UTF-16 code units), canonical same UUID, title+text atomic compare-and-update, list and attachment picker show title with fallback to text preview, linked point shows title and text. Catalog version 2 when titles exist, v1 remains readable and emitted for untitled-only data, no UUID migration or link change. Move/rename/merge preserve title; conflict comparison includes title. New regression test registered, not executed. Deletion policy still pending. No APK trigger.

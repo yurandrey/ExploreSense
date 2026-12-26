@@ -126,6 +126,26 @@ public class NotesStoreTest
     assertEquals("third",store.read(NoteLinks.id(bookmark)));
   }
 
+  @Test public void titledNoteKeepsIdentityThroughMoveAndArchive() throws Exception
+  {
+    NotesStore source=new NotesStore(folder.newFolder()), target=new NotesStore(folder.newFolder());
+    String id=NotesStore.newId();
+    source.write(id,"","Title","Body");
+    assertEquals("Title",source.titleOf(id));
+    source.updateNote(id,"Title","Body","New title","New body");
+    String path=source.createFolder("","Trip");
+    source.move(id,path);
+    source.renameFolder(path,"Renamed");
+    target.merge(source.snapshot());
+    assertEquals("New title",target.titleOf(id));
+    assertEquals("New body",target.read(id));
+    assertEquals("Renamed",target.folderOf(id));
+    assertTrue(target.previews("Renamed").get(id).startsWith("New title"));
+    try { target.updateNote(id,"Title","New body","stale","bad"); fail(); }
+    catch (IOException expected) {}
+    assertEquals("New title",target.titleOf(id));
+  }
+
   @Test public void rejectsInvalidIdAndOverlongEditWithoutOverwrite() throws Exception
   {
     NotesStore store = new NotesStore(folder.newFolder());

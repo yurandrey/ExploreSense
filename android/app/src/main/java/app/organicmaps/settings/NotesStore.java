@@ -29,6 +29,7 @@ import org.json.JSONTokener;
 public final class NotesStore
 {
   public static final int MAX_CHARS = 262_144;
+  public static final int MAX_TITLE = 200;
   public static final int MAX_ARCHIVE_BYTES = 16 * 1024 * 1024;
   private static final int MAX_ENTRIES = 10000;
   private static final Object LOCK = new Object();
@@ -88,11 +89,13 @@ public final class NotesStore
 
   private static final class Note
   {
-    final String id, folder, text;
+    final String id, folder, title, text;
     final long modified;
-    Note(String id,String folder,String text,long modified)
-    { this.id=id; this.folder=folder; this.text=text; this.modified=modified; }
-    boolean same(Note other) { return other != null && folder.equals(other.folder) && text.equals(other.text); }
+    Note(String id,String folder,String text,long modified) { this(id,folder,"",text,modified); }
+    Note(String id,String folder,String title,String text,long modified)
+    { this.id=id; this.folder=folder; this.title=title; this.text=text; this.modified=modified; }
+    boolean same(Note other) { return other != null && folder.equals(other.folder) &&
+        title.equals(other.title) && text.equals(other.text); }
   }
 
   private static final class Catalog
@@ -131,6 +134,14 @@ public final class NotesStore
         .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
   }
 
+  private static boolean validTitle(String title)
+  {
+    if (title == null || title.length() > MAX_TITLE || !title.equals(title.trim()) ||
+        !StandardCharsets.UTF_8.newEncoder().canEncode(title)) return false;
+    for (int i=0;i<title.length();i++) if (Character.isISOControl(title.charAt(i))) return false;
+    return true;
+  }
+
   private static void validate(Catalog data) throws IOException
   {
     if (data.folders.size() > MAX_ENTRIES || data.notes.size() > MAX_ENTRIES)
@@ -146,9 +157,9 @@ public final class NotesStore
     for (Note note : data.notes.values())
     {
       if (!validId(note.id) || !data.hasFolder(note.folder) || note.text.length() > MAX_CHARS ||
-          note.modified < 0 || !StandardCharsets.UTF_8.newEncoder().canEncode(note.text))
+          note.modified < 0 || !validTitle(note.title) || !StandardCharsets.UTF_8.newEncoder().canEncode(note.text))
         throw new IOException("Invalid note");
-      characters += note.text.length()+note.folder.length()+note.id.length();
+      characters += note.title.length()+note.text.length()+note.folder.length()+note.id.length();
       if (characters > MAX_ARCHIVE_BYTES) throw new IOException("Notes catalog too large");
     }
     if (characters > MAX_ARCHIVE_BYTES) throw new IOException("Notes catalog too large");
@@ -161,7 +172,9 @@ public final class NotesStore
     {
       JSONObject root = new JSONObject();
       root.put("format","ExploreSense-notes");
-      root.put("version",1);
+      boolean titled = false;
+      for (Note note : data.notes.values()) if (!note.title.isEmpty()) { titled=true; break; }
+      root.put("version",titled ? 2 : 1);
       JSONArray folders = new JSONArray();
       for (String path : data.folders) folders.put(path);
       root.put("folders",folders);
@@ -171,6 +184,7 @@ public final class NotesStore
         JSONObject item = new JSONObject();
         item.put("id",note.id);
         item.put("folder",note.folder);
+        if (titled) item.put("title",note.title);
         item.put("text",note.text);
         item.put("modified",note.modified);
         notes.put(item);
@@ -192,8 +206,11 @@ public final class NotesStore
       JSONTokener tokener = new JSONTokener(utf8(bytes));
       Object value = tokener.nextValue();
       if (!(value instanceof JSONObject root) || tokener.nextClean() != 0 || root.length() != 4 ||
-          !"ExploreSense-notes".equals(root.get("format")) || !Integer.valueOf(1).equals(root.get("version")))
+          !"ExploreSense-notes".equals(root.get("format")))
         throw new IOException("Unknown notes archive format");
+      boolean titled = Integer.valueOf(2).equals(root.get("version"));
+      if (!titled && !Integer.valueOf(1).equals(root.get("version")))
+        throw new IOException("Unknown notes archive version");
       JSONArray folders = root.getJSONArray("folders"), notes = root.getJSONArray("notes");
       if (folders.length() > MAX_ENTRIES || notes.length() > MAX_ENTRIES)
         throw new IOException("Notes entry limit");
@@ -207,12 +224,14 @@ public final class NotesStore
       for (int i = 0; i < notes.length(); i++)
       {
         JSONObject item = notes.getJSONObject(i);
-        if (item.length() != 4 || !(item.get("id") instanceof String id) ||
+        if (item.length() != (titled?5:4) || !(item.get("id") instanceof String id) ||
             !(item.get("folder") instanceof String folder) || !(item.get("text") instanceof String text))
           throw new IOException("Invalid note fields");
+        Object rawTitle = titled ? item.get("title") : "";
+        if (!(rawTitle instanceof String title)) throw new IOException("Invalid note title");
         Object modified = item.get("modified");
         if (!(modified instanceof Integer || modified instanceof Long) ||
-            result.notes.put(id,new Note(id,folder,text,((Number)modified).longValue())) != null)
+            result.notes.put(id,new Note(id,folder,title,text,((Number)modified).longValue())) != null)
           throw new IOException("Duplicate/invalid note");
       }
       validate(result);
@@ -291,7 +310,8 @@ public final class NotesStore
       for (Note note : notes)
       {
         String preview = note.text.trim();
-        result.put(note.id,preview.length() > 160 ? preview.substring(0,160) : preview);
+        if (preview.length() > 160) preview=preview.substring(0,160);
+        result.put(note.id,note.title.isEmpty() ? preview : note.title+(preview.isEmpty()?"":"\n"+preview));
       }
       return result;
     }
@@ -308,6 +328,7 @@ public final class NotesStore
       {
         String preview = note.text.trim();
         if (preview.length() > 120) preview = preview.substring(0,120);
+        if (!note.title.isEmpty()) preview=note.title;
         result.put(note.id,note.folder.isEmpty() ? preview : note.folder + " / " + preview);
       }
       return result;
@@ -325,6 +346,16 @@ public final class NotesStore
     synchronized (LOCK) { Note note = load().notes.get(id); return note == null ? null : note.text; }
   }
 
+  public String titleOf(String id) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      Note note=load().notes.get(id);
+      if (note == null) throw new IOException("Missing note");
+      return note.title;
+    }
+  }
+
   String folderOf(String id) throws IOException
   {
     synchronized (LOCK)
@@ -338,13 +369,16 @@ public final class NotesStore
   void write(String id,String value) throws IOException { write(id,"",value); }
 
   void write(String id,String folder,String value) throws IOException
+  { write(id,folder,"",value); }
+
+  void write(String id,String folder,String title,String value) throws IOException
   {
-    if (!validId(id) || value.length() > MAX_CHARS) throw new IllegalArgumentException("Invalid note");
+    if (!validId(id) || !validTitle(title) || value.length() > MAX_CHARS) throw new IllegalArgumentException("Invalid note");
     synchronized (LOCK)
     {
       Catalog data = load();
       if (!data.hasFolder(folder)) throw new IOException("Missing folder");
-      data.notes.put(id,new Note(id,folder,value,System.currentTimeMillis()));
+      data.notes.put(id,new Note(id,folder,title,value,System.currentTimeMillis()));
       commit(data);
     }
   }
@@ -352,14 +386,23 @@ public final class NotesStore
   /** Update the canonical text without changing its folder or overwriting another editor. */
   void updateText(String id,String expected,String value) throws IOException
   {
-    if (!validId(id) || value.length() > MAX_CHARS) throw new IllegalArgumentException("Invalid note");
+    synchronized (LOCK)
+    {
+      String title=titleOf(id);
+      updateNote(id,title,expected,title,value);
+    }
+  }
+
+  void updateNote(String id,String expectedTitle,String expected,String title,String value) throws IOException
+  {
+    if (!validId(id) || !validTitle(title) || value.length() > MAX_CHARS) throw new IllegalArgumentException("Invalid note");
     synchronized (LOCK)
     {
       Catalog data = load();
       Note note = data.notes.get(id);
-      if (note == null || !note.text.equals(expected)) throw new IOException("Note changed");
-      if (note.text.equals(value)) return;
-      data.notes.put(id,new Note(id,note.folder,value,System.currentTimeMillis()));
+      if (note == null || !note.title.equals(expectedTitle) || !note.text.equals(expected)) throw new IOException("Note changed");
+      if (note.title.equals(title) && note.text.equals(value)) return;
+      data.notes.put(id,new Note(id,note.folder,title,value,System.currentTimeMillis()));
       commit(data);
     }
   }
@@ -398,7 +441,7 @@ public final class NotesStore
       {
         String folder = note.folder.equals(path) || note.folder.startsWith(path+"/") ?
             next+note.folder.substring(path.length()) : note.folder;
-        updated.notes.put(note.id,new Note(note.id,folder,note.text,note.modified));
+        updated.notes.put(note.id,new Note(note.id,folder,note.title,note.text,note.modified));
       }
       commit(updated);
       return next;
@@ -428,7 +471,7 @@ public final class NotesStore
       if (note == null || !data.hasFolder(folder)) throw new IOException("Missing note or folder");
       if (!note.folder.equals(folder))
       {
-        data.notes.put(id,new Note(id,folder,note.text,System.currentTimeMillis()));
+        data.notes.put(id,new Note(id,folder,note.title,note.text,System.currentTimeMillis()));
         commit(data);
       }
     }
@@ -463,14 +506,14 @@ public final class NotesStore
           int counter = 0;
           do
           {
-            String seed = note.id+"\n"+note.folder+"\n"+note.text+"\n"+counter++;
+            String seed = note.id+"\n"+note.folder+"\n"+(note.title.isEmpty()?"":note.title+"\n")+note.text+"\n"+counter++;
             id = UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8)).toString();
             old = data.notes.get(id);
           }
           while (old != null && !note.same(old));
           if (note.same(old)) continue;
         }
-        data.notes.put(id,new Note(id,note.folder,note.text,note.modified));
+        data.notes.put(id,new Note(id,note.folder,note.title,note.text,note.modified));
         changed = true;
       }
       if (changed) commit(data);

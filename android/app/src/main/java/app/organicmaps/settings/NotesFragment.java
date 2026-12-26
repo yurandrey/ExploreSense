@@ -29,8 +29,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 {
   private InstrumentPage page;
   private NotesStore store;
-  private EditText editor;
-  private String editingId, savedText;
+  private EditText editor, titleEditor;
+  private String editingId, savedText, savedTitle;
   private boolean existing;
   private String folder = "";
   private boolean directEditor;
@@ -55,6 +55,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         if (stored != null) folder = store.folderOf(id);
         showEditor(id,stored,state == null ? (stored == null ? "" : stored) :
             state.getString("note_text",stored == null ? "" : stored));
+        if (state != null && state.containsKey("note_title"))
+          titleEditor.setText(state.getString("note_title",""));
       }
       catch (IOException | IllegalArgumentException ex) { error(); }
     }
@@ -68,8 +70,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   private void renderList()
   {
-    editingId = savedText = null;
-    editor = null;
+    editingId = savedText = savedTitle = null;
+    editor = titleEditor = null;
     existing = false;
     page.body.removeAllViews();
     page.text(page.body,14,false).setText(R.string.es_notes_help);
@@ -209,6 +211,10 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     editingId = id;
     existing = stored != null;
     savedText = stored;
+    savedTitle = "";
+    if (existing)
+      try { savedTitle=store.titleOf(id); }
+      catch (IOException ex) { error(); renderList(); return; }
     page.body.removeAllViews();
     if (existing)
     {
@@ -221,6 +227,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       }
       catch (Exception ex) { assignments.setText(R.string.es_note_assignments_unavailable); }
     }
+    titleEditor = new EditText(requireContext());
+    titleEditor.setSingleLine(true);
+    titleEditor.setSaveEnabled(false);
+    titleEditor.setFilters(new InputFilter[]{new InputFilter.LengthFilter(NotesStore.MAX_TITLE)});
+    titleEditor.setHint(R.string.es_note_title_hint);
+    titleEditor.setText(savedTitle);
+    page.body.addView(titleEditor,new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     editor = new EditText(requireContext());
     editor.setGravity(Gravity.TOP | Gravity.START);
     editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE |
@@ -251,13 +265,15 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private boolean save()
   {
     if (editor == null || editingId == null) return true;
-    String value = editor.getText().toString();
-    if (value.equals(savedText) || (!existing && value.trim().isEmpty())) return true;
+    String value = editor.getText().toString(), title=titleEditor.getText().toString().trim();
+    if ((value.equals(savedText) && title.equals(savedTitle)) ||
+        (!existing && title.isEmpty() && value.trim().isEmpty())) return true;
     try
     {
-      if (existing) store.updateText(editingId,savedText,value);
-      else store.write(editingId,folder,value);
+      if (existing) store.updateNote(editingId,savedTitle,savedText,title,value);
+      else store.write(editingId,folder,title,value);
       savedText = value;
+      savedTitle = title;
       existing = true;
       return true;
     }
@@ -336,13 +352,16 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       out.putString("note_id",editingId);
       // Persist large drafts to the catalog instead of the Activity's Binder state.
       if (!save() && editor.length() <= 32768)
+      {
         out.putString("note_text",editor.getText().toString());
+        out.putString("note_title",titleEditor.getText().toString());
+      }
     }
   }
 
   @Override public void onDestroyView()
   {
-    editor = null;
+    editor = titleEditor = null;
     page = null;
     super.onDestroyView();
   }

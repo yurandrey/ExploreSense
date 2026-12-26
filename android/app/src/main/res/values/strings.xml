@@ -1697,4 +1697,5 @@
     <string name="es_tilt_top_edge">Top edge</string>
     <string name="es_tilt_screen_plane">Display</string>
     <string name="es_tilt_screen_out">Outward</string>
+    <string name="es_note_title_hint">Note title</string>
 </resources>

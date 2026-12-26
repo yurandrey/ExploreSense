@@ -1610,4 +1610,5 @@
     <string name="es_tilt_top_edge">Верхний край</string>
     <string name="es_tilt_screen_plane">Экран</string>
     <string name="es_tilt_screen_out">Наружу</string>
+    <string name="es_note_title_hint">Название заметки</string>
 </resources>

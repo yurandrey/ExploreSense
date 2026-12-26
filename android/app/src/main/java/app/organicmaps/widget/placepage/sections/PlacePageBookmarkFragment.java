@@ -142,9 +142,16 @@ public class PlacePageBookmarkFragment extends Fragment implements View.OnClickL
     UiUtils.showIf(id != null,detach);
     if (id == null) return;
     String value = null;
-    try { value = app.organicmaps.settings.NotesStore.open(requireContext()).read(id); }
+    String title = "";
+    try
+    {
+      var store = app.organicmaps.settings.NotesStore.open(requireContext());
+      value=store.read(id);
+      if (value != null) title=store.titleOf(id);
+    }
     catch (java.io.IOException ignored) {}
-    text.setText(value == null ? getString(R.string.es_note_missing) : value);
+    text.setText(value == null ? getString(R.string.es_note_missing) :
+        title.isEmpty() ? value : title+"\n\n"+value);
     UiUtils.showIf(value != null,edit);
     edit.setOnClickListener(v -> startActivity(app.organicmaps.settings.NotePicker.editIntent(requireContext(),id)));
     detach.setOnClickListener(v -> {
