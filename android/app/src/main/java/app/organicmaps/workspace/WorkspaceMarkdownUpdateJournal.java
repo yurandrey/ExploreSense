@@ -1,0 +1,167 @@
+package app.organicmaps.workspace;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/** Append-only intent/receipt history for body-only file replacements.
+ * An outstanding intent is a blocker, not permission to retry a write.
+ * This is not a distributed lock: divergent journals require review. */
+public final class WorkspaceMarkdownUpdateJournal
+{
+  public static final String KIND = "markdown_update";
+  private WorkspaceMarkdownUpdateJournal() {}
+
+  public static UUID objectId(UUID note)
+  {
+    return UUID.nameUUIDFromBytes(("ExploreSense/markdown-update/v1/" + note)
+        .getBytes(StandardCharsets.US_ASCII));
+  }
+
+  private static byte[] payload(String base, String head, boolean completed)
+  {
+    return ("ESMU1:" + base + ":" + head + ":" + (completed ? "done" : "pending"))
+        .getBytes(StandardCharsets.US_ASCII);
+  }
+
+  public static final class State
+  {
+    public final WorkspaceRevision record;
+    public final String base, head;
+    public final boolean pending, conflict;
+
+    private State(WorkspaceRevision record, String base, String head, boolean pending, boolean conflict)
+    {
+      this.record = record;
+      this.base = base;
+      this.head = head;
+      this.pending = pending;
+      this.conflict = conflict;
+    }
+  }
+
+  public static State inspect(WorkspaceReplica.Snapshot snapshot, UUID note) throws IOException
+  {
+    if (note == null || !snapshot.sharedComplete()) throw new IOException("Incomplete Markdown update history");
+    try
+    {
+      var records = snapshot.revisionsFor(objectId(note), KIND);
+      var revisions = snapshot.revisionsFor(note, WorkspaceNote.KIND);
+      Map<String, WorkspaceRevision> versions = new HashMap<>();
+      for (var revision : revisions) versions.put(revision.id(), revision);
+      Map<String, State> events = new HashMap<>();
+      for (var record : records)
+      {
+        if (record.deleted() || record.payload().length > 160 || record.parents().size() > 1)
+          throw new IOException("Invalid Markdown update record");
+        String[] parts = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1);
+        if (parts.length != 4 || !"ESMU1".equals(parts[0]) ||
+            !WorkspaceRevision.validHash(parts[1]) || !WorkspaceRevision.validHash(parts[2]) ||
+            !("pending".equals(parts[3]) || "done".equals(parts[3])))
+          throw new IOException("Invalid Markdown update payload");
+        boolean pending = "pending".equals(parts[3]);
+        if (!Arrays.equals(record.payload(), payload(parts[1], parts[2], !pending)))
+          throw new IOException("Noncanonical Markdown update record");
+        var old = versions.get(parts[1]);
+        var next = versions.get(parts[2]);
+        if (old == null || next == null || old.deleted() || next.deleted() ||
+            old.id().equals(next.id()) || !WorkspaceMapOwnership.descendsFrom(revisions, next.id(), old.id()))
+          throw new IOException("Invalid Markdown update source history");
+        var a = WorkspaceNote.decode(old);
+        var b = WorkspaceNote.decode(next);
+        if (!a.folder.equals(b.folder) || !a.title.equals(b.title) || a.text.equals(b.text))
+          throw new IOException("Invalid body-only update");
+        WorkspaceMarkdownFile.filename(a);
+        events.put(record.id(), new State(record, parts[1], parts[2], pending, false));
+      }
+      for (var event : events.values())
+      {
+        if (event.record.parents().isEmpty())
+        {
+          if (!event.pending) throw new IOException("Missing Markdown update intent");
+          continue;
+        }
+        State parent = events.get(event.record.parents().iterator().next());
+        if (parent == null || parent.pending == event.pending)
+          throw new IOException("Invalid Markdown update transition");
+        if (!event.pending)
+        {
+          if (!event.base.equals(parent.base) || !event.head.equals(parent.head))
+            throw new IOException("Mismatching Markdown update receipt");
+        }
+        else if (!event.base.equals(parent.head) &&
+            !WorkspaceMapOwnership.descendsFrom(revisions, event.base, parent.head))
+          throw new IOException("Markdown update journal regressed");
+      }
+      var history = snapshot.history(objectId(note), KIND);
+      if (history.state() == WorkspaceHistory.State.EMPTY) return new State(null, null, null, false, false);
+      if (history.state() == WorkspaceHistory.State.INCOMPLETE)
+        throw new IOException("Incomplete Markdown update journal");
+      if (history.state() != WorkspaceHistory.State.LIVE) return new State(null, null, null, false, true);
+      return events.get(history.heads().get(0).id());
+    }
+    catch (IllegalArgumentException ex) { throw new IOException("Invalid Markdown update identity", ex); }
+  }
+
+  public static void requireIdle(WorkspaceReplica.Snapshot snapshot, UUID note) throws IOException
+  {
+    var state = inspect(snapshot, note);
+    if (state.pending || state.conflict) throw new IOException("Markdown update requires recovery");
+  }
+
+  public static WorkspaceRevision begin(WorkspaceReplica.Snapshot snapshot,
+      WorkspaceMarkdownUpdate.Plan plan, UUID author) throws IOException
+  {
+    if (author == null) throw new IOException("Missing Markdown update author");
+    WorkspaceMarkdownUpdate.verifyHistory(snapshot, plan);
+    var state = inspect(snapshot, plan.previous.id);
+    if (state.pending || state.conflict) throw new IOException("Markdown update already pending");
+    if (state.record != null && !plan.base.equals(state.head) &&
+        !WorkspaceMapOwnership.descendsFrom(snapshot.revisionsFor(plan.previous.id, WorkspaceNote.KIND),
+            plan.base, state.head))
+      throw new IOException("Markdown update source regressed");
+    var record = new WorkspaceRevision(objectId(plan.previous.id), author, KIND,
+        state.record == null ? Set.of() : Set.of(state.record.id()), false, payload(plan.base, plan.head, false));
+    var receipt = new WorkspaceRevision(record.objectId(), author, KIND,
+        Set.of(record.id()), false, payload(plan.base, plan.head, true));
+    snapshot.requireCapacity(List.of(record, receipt));
+    return record;
+  }
+
+  public static void requirePending(WorkspaceReplica.Snapshot snapshot, UUID note,
+      WorkspaceRevision intent, String base, String head) throws IOException
+  {
+    var state = inspect(snapshot, note);
+    if (intent == null || state.conflict || !state.pending || !state.record.id().equals(intent.id()) ||
+        !state.base.equals(base) || !state.head.equals(head))
+      throw new IOException("Markdown update intent changed");
+  }
+
+  /** Only record completion after verified mutable artifacts and shared file
+   * observation. This method checks the immutable/file inventory portion;
+   * the SAF caller must separately verify the retained backup. */
+  public static WorkspaceRevision complete(WorkspaceReplica.Snapshot snapshot,
+      WorkspaceMarkdownInventory files, Map<UUID, String> projected,
+      UUID note, WorkspaceRevision intent, UUID author) throws IOException
+  {
+    if (author == null) throw new IOException("Missing Markdown update author");
+    var state = inspect(snapshot, note);
+    if (state.conflict || !state.pending || intent == null || !intent.id().equals(state.record.id()))
+      throw new IOException("No exact pending Markdown update");
+    if (!state.base.equals(projected.get(note))) throw new IOException("Markdown update checkpoint changed");
+    WorkspaceMarkdownProvenance.requireConfirmed(snapshot, note, state.head);
+    files.acknowledgeExact(snapshot, projected, Map.of(note, state.head));
+    var receipt = new WorkspaceRevision(intent.objectId(), author, KIND,
+        Set.of(intent.id()), false, payload(state.base, state.head, true));
+    snapshot.requireCapacity(List.of(receipt));
+    return receipt;
+  }
+
+  public static String stageName(WorkspaceRevision intent) { return ".es-update-" + intent.id() + ".stage"; }
+  public static String backupName(WorkspaceRevision intent) { return ".es-update-" + intent.id() + ".backup"; }
+}
