@@ -3,6 +3,11 @@
 
 ## Current V0.3 checkpoint — 2026-12-26: shared notes and unified geodesic; requested consolidated CI
 
+### Consolidated feedback checkpoint — CI passed, device acceptance pending
+
+Run [51865821150](https://github.com/yurandrey/ExploreSense/actions/runs/51865821150), attempt 1, exact source `674c4ba637a01fa84e3b73df3ea6c244516b265a`, completed SUCCESS all three jobs. Android WebBeta ARM64 job 160351195511 executed configured app and SDK Java test tasks and `BUILD SUCCESSFUL in 13m 36s`. APK ZIP artifact [17880298330](https://github.com/yurandrey/ExploreSense/actions/runs/51865821150/artifacts/17880298330), 94,105,533 bytes, nonexpired when checked; Java XML artifact 17879939912. Native Linux job 160351195257 actually ran 28 tests, all passed, including MixedRoute_BeyondFormerLegLimit; native log artifact 17880042878. Android Lint job 160351195024 completed success (3m15s), UI source checks passed; SDK log reports 21 warnings and one existing baseline-filtered error, no blocking Lint errors. No new suppression or retries. Device acceptance remains pending: retest prior 6 confirmed items affected by feedback, the remaining 10 unconfirmed items, notes folder/linked editing both directions/backup restore, unified target heading, original chart reuse and menu/periodic backup changes. Provide plain copyable APK URL and copy-only checklist. Do not mark V0.3 accepted or start V0.4. Docs-only update, no new build.
+
+
 ### Active requested consolidated build
 
 Actual GitHub Actions run [51865821150](https://github.com/yurandrey/ExploreSense/actions/runs/51865821150), attempt 1, exact source `674c4ba637a01fa84e3b73df3ea6c244516b265a`, observed in_progress: Android Lint 160351195024, native Linux routing regression 160351195257, Android WebBeta ARM64 160351195511. No completion or new APK yet. Next inspect actual results, fix errors and rerun as needed under this authorized checkpoint. This documentation commit does not trigger a new build.
