@@ -152,3 +152,7 @@ Source 3eec57c: three removal scopes available in ordinary downloader including 
 ## Location autodownload removal and local pause checkpoint (2026-12-26)
 
 User requests permanent removal of map downloads by location. Source bc2679c removes active location-autodownload branch, settings switch and deferred request, keeps manual/route/shared inventory downloads; old backup field accepted and ignored, new false. Persistent local download pause prevents normal workspace scans restarting cancelled map, explicit resume action and generation checks. Exact Java tests 3/3, 10 assertions plus two expected errors, hashes checked; Android persistence/integration untested. Auto physical removal and remote availability pending. Build held.
+
+## Advisory availability and revision indexing (2026-12-26)
+
+Source c0294f2: coarse per-device availability reports with timestamp, checksum and unknown/stale handling; settings dialog, foreground publication, immutable object/kind indexes, deterministic additive merge on foreground scan. Exact pure Java regression 14/14, 59 assertions, 17 matching blobs; index-specific new CI test not run locally, Android integration untested. No automatic physical deletion, no build trigger.
