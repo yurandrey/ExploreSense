@@ -57,9 +57,15 @@ public final class WorkspaceMarkdownProvenance
       List<WorkspaceRevision> records = snapshot.revisionsFor(objectId(note), KIND);
       Map<String, WorkspaceRevision> roots = new java.util.TreeMap<>();
       Map<String, String> references = new java.util.HashMap<>();
+      Map<String, WorkspaceRevision> sources = new java.util.HashMap<>();
+      if (!records.isEmpty())
+        for (WorkspaceRevision revision : snapshot.revisionsFor(note, WorkspaceNote.KIND))
+          sources.put(revision.id(), revision);
+      Set<String> validated = new java.util.HashSet<>();
       for (WorkspaceRevision record : records)
       {
-        if (record.deleted()) throw new IOException("Deleted Markdown provenance");
+        if (record.deleted() || record.payload().length > 128)
+          throw new IOException("Invalid Markdown provenance size or tombstone");
         String[] parts = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1);
         if (parts.length != 4 || !"ESMP1".equals(parts[0]) || !note.toString().equals(parts[1]) ||
             !WorkspaceRevision.validHash(parts[2]) ||
@@ -69,15 +75,9 @@ public final class WorkspaceMarkdownProvenance
         if (!Arrays.equals(record.payload(), payload(note, parts[2], verified)) ||
             (verified ? record.parents().size() != 1 : !record.parents().isEmpty()))
           throw new IOException("Invalid Markdown provenance relationship");
-        boolean found = false;
-        for (WorkspaceRevision revision : snapshot.revisionsFor(note, WorkspaceNote.KIND))
-          if (revision.id().equals(parts[2]) && !revision.deleted())
-          {
-            WorkspaceNote.decode(revision);
-            found = true;
-            break;
-          }
-        if (!found) throw new IOException("Markdown provenance source missing");
+        WorkspaceRevision source = sources.get(parts[2]);
+        if (source == null || source.deleted()) throw new IOException("Markdown provenance source missing");
+        if (validated.add(source.id())) WorkspaceNote.decode(source);
         references.put(record.id(), parts[2]);
         if (!verified) roots.put(record.id(), record);
       }
@@ -107,7 +107,10 @@ public final class WorkspaceMarkdownProvenance
     files.creationCandidate(snapshot, projected, note, head);
     WorkspaceRevision record = new WorkspaceRevision(objectId(note), author, KIND,
         Set.of(), false, payload(note, head, false));
-    snapshot.requireCapacity(List.of(record));
+    // Preflight both immutable records before leaving an outstanding reservation.
+    WorkspaceRevision confirmation = new WorkspaceRevision(objectId(note), author, KIND,
+        Set.of(record.id()), false, payload(note, head, true));
+    snapshot.requireCapacity(List.of(record, confirmation));
     return record;
   }
 
@@ -117,7 +120,8 @@ public final class WorkspaceMarkdownProvenance
       WorkspaceRevision reservation, String head) throws IOException
   {
     State state = inspect(snapshot, note);
-    if (state.conflict || state.verified || state.reservation == null ||
+    if (reservation == null || !WorkspaceRevision.validHash(head) ||
+        state.conflict || state.verified || state.reservation == null ||
         !state.reservation.id().equals(reservation.id()) || !head.equals(state.head))
       throw new IOException("Markdown reservation changed");
   }
@@ -130,7 +134,8 @@ public final class WorkspaceMarkdownProvenance
       UUID author, UUID note, String head) throws IOException
   {
     State state = inspect(snapshot, note);
-    if (author == null || state.conflict || state.reservation == null || !head.equals(state.head))
+    if (author == null || !WorkspaceRevision.validHash(head) ||
+        state.conflict || state.reservation == null || !head.equals(state.head))
       throw new IOException("Markdown reservation not recoverable");
     files.acknowledgeExact(snapshot, projected, Map.of(note, head));
     if (state.verified) return null;
@@ -144,7 +149,7 @@ public final class WorkspaceMarkdownProvenance
       throws IOException
   {
     State state = inspect(snapshot, note);
-    if (state.conflict || !state.verified || !head.equals(state.head))
+    if (!WorkspaceRevision.validHash(head) || state.conflict || !state.verified || !head.equals(state.head))
       throw new IOException("Markdown confirmation not verified");
   }
 }
