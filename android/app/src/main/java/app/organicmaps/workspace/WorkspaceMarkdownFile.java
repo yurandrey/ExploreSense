@@ -14,7 +14,7 @@ public final class WorkspaceMarkdownFile
 {
   public static final int MAX_BYTES = WorkspaceNote.MAX_CHARS * 4;
   private static final Pattern MANAGED = Pattern.compile(
-      "(?:(.+) )?\\[([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\]\\.md");
+      "(?:(.+) -- )?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\\.(?i:md)");
 
   private WorkspaceMarkdownFile() {}
 
@@ -33,11 +33,30 @@ public final class WorkspaceMarkdownFile
 
   public static String filename(WorkspaceNote note) throws IOException
   {
-    String name = (note.title.isEmpty() ? "" : note.title + " ") + "[" + note.id + "].md";
+    String name = (note.title.isEmpty() ? "" : note.title + " -- ") + note.id + ".md";
     requireComponent(name);
-    if (!note.folder.isEmpty())
-      for (String part : note.folder.split("/", -1)) requireComponent(part);
+    requireFolder(note.folder);
     return name;
+  }
+
+  public static boolean editorDirectory(String name)
+  {
+    return ".obsidian".equalsIgnoreCase(name) || ".git".equalsIgnoreCase(name) ||
+        ".trash".equalsIgnoreCase(name);
+  }
+
+  public static void requireFolder(String folder) throws IOException
+  {
+    if (folder == null || folder.length() > 2048) throw new IOException("Invalid Markdown folder");
+    if (folder.isEmpty()) return;
+    String[] parts = folder.split("/", -1);
+    if (parts.length > 32) throw new IOException("Markdown folder depth");
+    for (String part : parts)
+    {
+      requireComponent(part);
+      if (part.length() > 120 || editorDirectory(part))
+        throw new IOException("Unsupported Markdown folder");
+    }
   }
 
   public static boolean markdown(String name)
@@ -66,9 +85,7 @@ public final class WorkspaceMarkdownFile
   public static WorkspaceNote decode(String folder, String name, byte[] data) throws IOException
   {
     requireComponent(name);
-    if (folder == null) throw new IOException("Missing Markdown folder");
-    if (!folder.isEmpty())
-      for (String part : folder.split("/", -1)) requireComponent(part);
+    requireFolder(folder);
     Matcher match = MANAGED.matcher(name);
     if (!match.matches()) throw new IOException("Unmanaged Markdown filename");
     try
