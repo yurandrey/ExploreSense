@@ -284,6 +284,49 @@ public final class SafWorkspace
     catch (RuntimeException ex) { throw new IOException("Availability publication failed", ex); }
   }
 
+  private Uri findMarkdownDirectory(List<Entry> entries) throws IOException
+  {
+    Uri found = null;
+    for (Entry entry : entries)
+      if ("notes".equals(entry.name))
+      {
+        if (found != null || !Document.MIME_TYPE_DIR.equals(entry.mime))
+          throw new IOException("Ambiguous Markdown directory");
+        found = entry.uri;
+      }
+    return found;
+  }
+
+  Uri markdownDirectory() throws IOException
+  {
+    verify();
+    Uri found = findMarkdownDirectory(children());
+    if (found == null) throw new IOException("Markdown directory missing");
+    return found;
+  }
+
+  /** Explicit setup only. Never replace an existing file or adopt its notes. */
+  public SafMarkdownVault createMarkdownVault() throws IOException
+  {
+    verify();
+    if (findMarkdownDirectory(children()) == null)
+    {
+      try
+      {
+        Uri created = DocumentsContract.createDocument(resolver, root, Document.MIME_TYPE_DIR, "notes");
+        if (created == null || !created.equals(markdownDirectory()))
+          throw new IOException("Markdown directory creation not verified");
+      }
+      catch (RuntimeException ex) { throw new IOException("Cannot create Markdown directory", ex); }
+    }
+    return openMarkdownVault();
+  }
+
+  public SafMarkdownVault openMarkdownVault() throws IOException
+  {
+    return new SafMarkdownVault(context, this, markdownDirectory());
+  }
+
   public WorkspaceReplica replica() throws IOException
   {
     verify();
