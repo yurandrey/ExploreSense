@@ -196,4 +196,26 @@ public class WorkspaceReplicaTest
     catch (UnsupportedOperationException expected) {}
   }
 
+
+  @Test public void automaticRetryIsBoundedAndDoesNotReviveDeletedObjects() throws Exception
+  {
+    Memory known = new Memory(), shared = new Memory();
+    WorkspaceReplica replica = new WorkspaceReplica(known, shared);
+    WorkspaceRevision root = root();
+    WorkspaceRevision tombstone = new WorkspaceRevision(OBJECT, B, "note", Set.of(root.id()), true, new byte[0]);
+    replica.publish(root);
+    replica.publish(tombstone);
+    shared.records.clear();
+    WorkspaceReplica.Snapshot missing = replica.refresh();
+    assertFalse(missing.sharedComplete());
+    assertEquals(0, replica.retryMissingKnown(missing, 1, () -> false));
+    assertEquals(1, replica.retryMissingKnown(missing, 1, () -> true));
+    assertFalse(replica.refresh().sharedComplete());
+    assertEquals(1, replica.retryMissingKnown(replica.refresh(), 16, () -> true));
+    assertTrue(replica.refresh().sharedComplete());
+    assertEquals(WorkspaceHistory.State.DELETED, replica.refresh().history(OBJECT, "note").state());
+    assertEquals(0, replica.retryMissingKnown(replica.refresh(), 16, () -> true));
+    assertEquals(2, shared.records.size());
+  }
+
 }

@@ -69,16 +69,21 @@ public final class WorkspaceForegroundSync
         ActiveWorkspace binding = ActiveWorkspace.read(context);
         if (binding != null)
         {
+          if (generation != token) throw new java.io.IOException("Foreground changed");
           session = WorkspaceSession.load(context, binding, context.getString(R.string.es_ws_default_device));
+          if (!session.missingKnown.isEmpty() && generation == token)
+            session = session.retryKnownAutomatically(context, () -> generation == token);
           // Merge only the direct additive siblings whose provenance is validated.
           // Any destructive or ambiguous fork remains visible for manual review.
-          if (session.inventory.complete())
+          if (session.inventory.complete() && generation == token)
             for (ResourceInventory.Entry entry : session.inventory.entries())
               if (entry.evaluation.canMergeAdditions())
               {
                 session = session.mergeAdditions(context, entry);
                 break;
               }
+          if (checkNotes && !session.inventory.complete() && generation == token)
+            WorkspaceNoteSyncStatus.failed(binding);
           if (checkNotes && session.inventory.complete() && generation == token)
           {
             try
@@ -99,7 +104,16 @@ public final class WorkspaceForegroundSync
       final WorkspaceSession ready = session;
       MAIN.post(() -> {
         running = false;
-        if (generation != token || !visible(activity) || ready == null || !ready.inventory.complete()) return;
+        if (generation != token)
+        {
+          if (visible(owner.get()))
+          {
+            MAIN.removeCallbacks(TICK);
+            MAIN.postDelayed(TICK, 1500);
+          }
+          return;
+        }
+        if (!visible(activity) || ready == null || !ready.inventory.complete()) return;
         try
         {
           ActiveWorkspace.requireCurrent(context, ready.binding);

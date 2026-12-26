@@ -186,4 +186,31 @@ public class NotesStoreTest
     assertEquals(id, reopened.list("Trip/Day").get(0));
   }
 
+
+  @Test public void openNoteViewBlocksAutomaticImportsUntilClosed() throws Exception
+  {
+    android.content.Context context = org.robolectric.RuntimeEnvironment.getApplication();
+    NotesStore store = NotesStore.open(context);
+    String id = NotesStore.newId();
+    store.write(id, "local");
+    var reviewed = NotesStore.workspaceNotes(context);
+    var incoming = new app.organicmaps.workspace.WorkspaceNote(java.util.UUID.fromString(id), "", "", "remote");
+    NotesStore.openWorkspaceView();
+    NotesStore.openWorkspaceView();
+    try
+    {
+      assertTrue(NotesStore.workspaceViewOpen());
+      try { NotesStore.applyWorkspaceImports(context, reviewed, java.util.List.of(incoming)); fail(); }
+      catch (IOException expected) {}
+      assertEquals("local", store.read(id));
+      NotesStore.closeWorkspaceView();
+      assertTrue(NotesStore.workspaceViewOpen());
+      assertEquals("local", store.read(id));
+    }
+    finally { NotesStore.closeWorkspaceView(); }
+    assertFalse(NotesStore.workspaceViewOpen());
+    NotesStore.applyWorkspaceImports(context, reviewed, java.util.List.of(incoming));
+    assertEquals("remote", store.read(id));
+  }
+
 }

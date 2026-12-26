@@ -49,6 +49,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
   private WorkspaceSession session;
   private java.util.Map<UUID, AvailabilityReport> availability = java.util.Collections.emptyMap();
   private boolean busy, selectionKnown, pickerPending;
+  private final Runnable noteStatusListener = this::renderNoteStatus;
   private String pickerExpected;
   private final ActivityResultLauncher<Intent> createPicker = registerForActivityResult(
       new ActivityResultContracts.StartActivityForResult(), result -> selected(result, true));
@@ -104,7 +105,15 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
   @Override public void onResume()
   {
     super.onResume();
+    WorkspaceNoteSyncStatus.addListener(noteStatusListener);
+    renderNoteStatus();
     if (!busy && !pickerPending) refresh(false);
+  }
+
+  @Override public void onPause()
+  {
+    WorkspaceNoteSyncStatus.removeListener(noteStatusListener);
+    super.onPause();
   }
 
   @Override public void onSaveInstanceState(android.os.Bundle state)
@@ -274,6 +283,16 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
           .setPositiveButton(android.R.string.ok, null).show();
   }
 
+  private void renderNoteStatus()
+  {
+    if (!isAdded()) return;
+    WorkspaceNoteSyncStatus.Result noteStatus = WorkspaceNoteSyncStatus.get(binding);
+    getPreference("es_ws_sync_notes").setSummary(noteStatus == null ?
+        getString(R.string.es_ws_note_auto_wait) : noteStatus.failed ?
+        getString(R.string.es_ws_note_auto_error) :
+        getString(R.string.es_ws_note_auto_conflicts, noteStatus.conflicts));
+  }
+
   private void render()
   {
     boolean enabled = !busy && !pickerPending;
@@ -293,11 +312,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     getPreference("es_ws_resume_paused").setEnabled(ready && WorkspaceDownloadControl.hasPauses(requireContext()));
     getPreference("es_ws_name").setEnabled(ready);
     getPreference("es_ws_sync_notes").setEnabled(ready);
-    WorkspaceNoteSyncStatus.Result noteStatus = WorkspaceNoteSyncStatus.get(binding);
-    getPreference("es_ws_sync_notes").setSummary(noteStatus == null ?
-        getString(R.string.es_ws_note_auto_wait) : noteStatus.failed ?
-        getString(R.string.es_ws_note_auto_error) :
-        getString(R.string.es_ws_note_auto_conflicts, noteStatus.conflicts));
+    renderNoteStatus();
     getPreference("es_ws_name").setSummary(session == null ? "" : session.device.name());
     getPreference("es_ws_restore_known").setEnabled(enabled && session != null && !session.missingKnown.isEmpty());
     PreferenceCategory devices = getPreference("es_ws_devices");

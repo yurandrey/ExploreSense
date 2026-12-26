@@ -140,7 +140,7 @@ public final class WorkspaceSession
       ActiveWorkspace.requireCurrent(context, binding);
       requireActive(active);
       WorkspaceNoteSyncStatus.success(binding, plan.conflicts());
-      return this;
+      return new WorkspaceSession(binding, device, fresh, ownershipEpoch);
     }
     for (WorkspaceRevision revision : plan.publications)
     {
@@ -166,6 +166,23 @@ public final class WorkspaceSession
   {
     binding.open(context).renameDevice(name);
     return load(context, binding, name);
+  }
+
+  /** Retry interrupted immutable publications automatically. Restoring an
+   * immutable history record is not a logical undelete. Never invent a revision. */
+  public WorkspaceSession retryKnownAutomatically(Context context,
+      java.util.function.BooleanSupplier active) throws IOException
+  {
+    requireActive(active);
+    WorkspaceReplica replica = binding.open(context).replica();
+    WorkspaceReplica.Snapshot fresh = replica.refresh();
+    replica.retryMissingKnown(fresh, 16, () -> {
+      if (!active.getAsBoolean()) return false;
+      try { ActiveWorkspace.requireCurrent(context, binding); return true; }
+      catch (IOException ex) { return false; }
+    });
+    requireActive(active);
+    return load(context, binding, device.name());
   }
 
   /** User explicitly restores missing immutable records to the same workspace. */

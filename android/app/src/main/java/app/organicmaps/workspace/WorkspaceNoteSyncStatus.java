@@ -19,17 +19,32 @@ public final class WorkspaceNoteSyncStatus
   }
 
   private static volatile Result last;
+  private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
+  private static final java.util.Set<Runnable> listeners = new java.util.HashSet<>();
+
+  /** UI-thread subscription; no note contents are exposed to observers. */
+  public static void addListener(Runnable listener) { listeners.add(listener); }
+  public static void removeListener(Runnable listener) { listeners.remove(listener); }
+
+  private static void notifyListeners()
+  {
+    MAIN.post(() -> {
+      for (Runnable listener : new java.util.ArrayList<>(listeners)) listener.run();
+    });
+  }
   private WorkspaceNoteSyncStatus() {}
 
   static void success(ActiveWorkspace binding, long conflicts)
   {
     last = new Result(binding, conflicts, false);
+    notifyListeners();
   }
 
   static void failed(ActiveWorkspace binding)
   {
     Result previous = get(binding);
     last = new Result(binding, previous == null ? 0 : previous.conflicts, true);
+    notifyListeners();
   }
 
   public static Result get(ActiveWorkspace binding)

@@ -172,10 +172,28 @@ public final class WorkspaceReplica
     shared.read(revision.id());
   }
 
+  /** Bounded recovery of already validated immutable records. Missing ancestors
+   * not present locally cannot be fabricated. The next scan still validates the
+   * complete union before any materialized changes are applied. */
+  public synchronized int retryMissingKnown(Snapshot snapshot, int limit,
+      java.util.function.BooleanSupplier active) throws IOException
+  {
+    if (limit <= 0 || limit > 10000) throw new IllegalArgumentException("Invalid retry limit");
+    int count = 0;
+    for (String id : snapshot.missingFromShared())
+    {
+      if (count >= limit || !active.getAsBoolean()) break;
+      retryKnown(id);
+      count++;
+    }
+    return count;
+  }
+
   public synchronized void retryKnown(String id) throws IOException
   {
     WorkspaceRevision revision = known.read(id);
+    if (!id.equals(revision.id())) throw new IOException("Local retry identity mismatch");
     shared.publish(revision);
-    shared.read(id);
+    if (!id.equals(shared.read(id).id())) throw new IOException("Shared retry identity mismatch");
   }
 }
