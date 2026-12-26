@@ -202,6 +202,7 @@ jobs:
               --tests 'app.organicmaps.maplayer.TouchUnlockGestureTest' \
               --tests 'app.organicmaps.routing.MixedRouteLibraryTest' \
               --tests 'app.organicmaps.settings.NotesStoreTest' \
+              --tests 'app.organicmaps.workspace.WorkspaceCoreTest' \
               :sdk:testBetaUnitTest --tests 'app.organicmaps.sdk.widget.placepage.ExploreCoordinatesTest' \
               --tests 'app.organicmaps.sdk.util.ExploreNetworkPolicyTest' \
               --tests 'app.organicmaps.sdk.util.NetworkActivityMonitorTest' \
