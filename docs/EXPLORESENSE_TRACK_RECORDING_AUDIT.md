@@ -17,3 +17,7 @@ Inspected at source `f2cad90e797a77f30ec49e8693f3e451476d7e6d`. No recorder impl
 4. Design sensor series storage linked to portable saved-track identity, preserving import/export/backup; avoid duplicate position tracks. Reuse shared measurement sources and original chart. Audit altitude calibrations before fusion.
 
 No external sensor subsystem or terrain DEM implementation here. This is initial audit only, not a completed V0.4.2 implementation.
+
+## Sampling policy (source)
+
+Implemented standalone TrackSamplingPolicy with four explicit criteria TIME, DISTANCE, EITHER, BOTH; default 5 s / 10 m / 30 m horizontal accuracy. Distance is spherical displacement from last recorded position, not cumulative path. First valid fix admitted, no speed requirement, time mode records stationary fixes. Reject mock, missing/zero/excessive accuracy, invalid coordinates, stale/future and non-increasing monotonic fixes; UTC ordering checked separately. Maximum fix age 15 s, fixes before explicit session start rejected. Time interval range 1–3600 s, distance 1–10000 m, accuracy 1–250 m. Tests registered for future CI. Integration next; no recorder behavior change in this commit alone.
