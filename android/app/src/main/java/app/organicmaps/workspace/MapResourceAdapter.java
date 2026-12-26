@@ -100,12 +100,10 @@ public final class MapResourceAdapter
       return RemovalResult.WAIT;
     if (!canRemove(key.resource, local)) return RemovalResult.WAIT;
     if (!ledger.claim(key.id(), directive)) return RemovalResult.CLAIMED;
-    // Same main-thread turn, no deferred runnable or automatic replay.
-    MapManager.nativeCancel(key.resource);
-    if (!MapManager.nativeCanDeleteWorkspaceMap(key.resource) ||
-        !canRemove(key.resource, state(key)))
+    // Same main-thread turn; native entry point repeats the direct-leaf guard.
+    // DeleteCountry itself clears its downloader entries; no group cancellation.
+    if (!MapManager.nativeDeleteWorkspaceMap(key.resource))
       return RemovalResult.CLAIMED;
-    MapManager.nativeDelete(key.resource);
     OnmapDownloader.setAutodownloadLocked(true);
     return RemovalResult.SUBMITTED;
   }

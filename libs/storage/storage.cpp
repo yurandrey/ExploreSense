@@ -744,6 +744,17 @@ bool Storage::CanDeleteWorkspaceMap(CountryId const & countryId) const
   return true;
 }
 
+bool Storage::DeleteWorkspaceMap(CountryId const & countryId)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (!CanDeleteWorkspaceMap(countryId))
+    return false;
+  // Do not use DeleteNode: it traverses descendants and may follow aliases.
+  // DeleteCountry already clears the download queue and respects deferred deletion.
+  DeleteCountry(countryId, MapFileType::Map);
+  return true;
+}
+
 void Storage::GetWorkspaceInstalledMaps(CountriesVec & maps) const
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());

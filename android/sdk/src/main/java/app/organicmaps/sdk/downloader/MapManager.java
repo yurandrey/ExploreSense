@@ -191,6 +191,9 @@ public final class MapManager
   /** A direct, non-bundled registered map, not a deprecated shared fallback. */
   public static native boolean nativeCanDeleteWorkspaceMap(String countryId);
 
+  /** Submit deletion of a directly registered non-bundled leaf only. */
+  public static native boolean nativeDeleteWorkspaceMap(String countryId);
+
   /** Direct registered non-bundled leaf maps only; excludes aliases and custom maps. */
   public static native void nativeListWorkspaceInstalledMaps(List<String> result);
 

@@ -579,6 +579,7 @@ public:
 
   /// Workspace deletion must never follow old-map aliases or delete bundled maps.
   bool CanDeleteWorkspaceMap(CountryId const & countryId) const;
+  bool DeleteWorkspaceMap(CountryId const & countryId);
   void GetWorkspaceInstalledMaps(CountriesVec & maps) const;
 
   // Returns true iff |countryId| is an inner node of the tree.
