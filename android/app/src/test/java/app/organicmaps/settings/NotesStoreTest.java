@@ -158,4 +158,32 @@ public class NotesStoreTest
     catch (IllegalArgumentException expected) {}
     assertEquals(1,store.list().size());
   }
+
+  @Test public void reviewedWorkspaceImportPreservesIdentityFoldersAndConcurrentLocalEdits() throws Exception
+  {
+    android.content.Context context = org.robolectric.RuntimeEnvironment.getApplication();
+    NotesStore store = NotesStore.open(context);
+    String id = NotesStore.newId(), other = NotesStore.newId();
+    store.createFolder("", "Empty");
+    store.write(id, "", "Title", "base");
+    store.write(other, "", "", "unchanged");
+    var reviewed = NotesStore.workspaceNotes(context);
+    var incoming = new app.organicmaps.workspace.WorkspaceNote(java.util.UUID.fromString(id),
+        "Trip/Day", "Remote title", "# Remote\\n- [ ] Water");
+    store.updateText(id, "base", "independent edit");
+    byte[] before = store.snapshot();
+    try { NotesStore.applyWorkspaceImports(context, reviewed, java.util.List.of(incoming)); fail(); }
+    catch (IOException expected) {}
+    assertArrayEquals(before, store.snapshot());
+    reviewed = NotesStore.workspaceNotes(context);
+    NotesStore.applyWorkspaceImports(context, reviewed, java.util.List.of(incoming));
+    NotesStore reopened = NotesStore.open(context);
+    assertEquals("Remote title", reopened.titleOf(id));
+    assertEquals(incoming.text, reopened.read(id));
+    assertEquals("Trip/Day", reopened.folderOf(id));
+    assertEquals("unchanged", reopened.read(other));
+    assertTrue(reopened.folders().containsAll(java.util.List.of("Empty", "Trip", "Trip/Day")));
+    assertEquals(id, reopened.list("Trip/Day").get(0));
+  }
+
 }
