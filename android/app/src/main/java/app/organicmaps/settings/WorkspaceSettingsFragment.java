@@ -291,12 +291,39 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
       }
     }
     catch (java.io.IOException ex) { message(R.string.es_ws_failed); return; }
+    boolean canDelete = !entry.remote.isEmpty();
+    if (canDelete) labels.add(getString(R.string.es_ws_note_choose_deletion));
     new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_note_versions)
         .setItems(labels.toArray(new CharSequence[0]), (d,w) -> {
+          if (w == versions.size())
+          {
+            confirmNoteDeletion(current, plan, entry);
+            return;
+          }
           WorkspaceNote chosen = versions.get(w);
-          if (chosen == null) message(R.string.es_ws_note_delete_pending);
+          if (chosen == null)
+          {
+            if (canDelete) confirmNoteDeletion(current, plan, entry);
+            else message(R.string.es_ws_failed);
+          }
           else showNoteVersion(current, plan, chosen);
         }).setNegativeButton(android.R.string.cancel, null).show();
+  }
+
+  private void confirmNoteDeletion(WorkspaceSession current, WorkspaceNoteSync.Plan plan,
+                                   WorkspaceNoteSync.Entry entry)
+  {
+    if (!isAdded() || !isResumed() || busy || entry.remote.isEmpty()) return;
+    new PaletteAlertDialogBuilder(requireContext())
+        .setTitle(R.string.es_ws_note_choose_deletion)
+        .setMessage(R.string.es_ws_note_delete_confirm)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(android.R.string.ok, (d,w) ->
+            run(context -> current.resolveNoteDeletion(context, plan.reviewId, entry.id), false,
+                result -> {
+                  app.organicmaps.workspace.WorkspaceForegroundSync.requestSoon();
+                  message(R.string.es_ws_note_delete_accepted);
+                })).show();
   }
 
   private void showNoteVersion(WorkspaceSession current, WorkspaceNoteSync.Plan plan, WorkspaceNote chosen)
