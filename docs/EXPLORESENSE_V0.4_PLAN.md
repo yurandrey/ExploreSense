@@ -1,5 +1,9 @@
 # ExploreSense V0.4 — track recording and analysis
 
+## Current V0.4 checkpoint — carryover implementation in source (2026-12-26)
+
+V0.3 remains accepted at APK source `674c4ba637a01fa84e3b73df3ea6c244516b265a`. V0.4 source through `f2cad90e797a77f30ec49e8693f3e451476d7e6d` implements all seven deferred refinements plus the two additional requests: astronomy event labels and intermediate point insertion. Commits: e519d0c (astronomy), 55526f6 (explicit route insertion and ruler tap), 0df578d (Favorites notes button, inclinometer, larger note text), 35340d2 (titles), f2cad90 (confirmed deletion and batch route unlink). Static verification across 120 relevant EN/RU resource references, astronomy solar events and touch, retained Polaris details, note title v1/v2 format and reference detach wiring, Favorites toolbar, 17sp card text, Java/JNI/native insertion declarations and removed ruler tap block, three tilt diagrams — all checked. Two additional note/route regression tests registered, not executed. No new APK/Gradle/Lint/native build or device tests. V0.4.1 implemented in source only. Next V0.4.2 inherited recorder audit and extension; see audit below. Do not trigger frequent builds. Full V0.4 acceptance still pending.
+
 Accepted baseline: V0.3 APK source `674c4ba637a01fa84e3b73df3ea6c244516b265a`, device acceptance 33/33; native 28/28. See EXPLORESENSE_V0.3_ACCEPTANCE.md.
 
 ## 0. Carryover: user requests on 2026-12-26 (implement first)
@@ -49,3 +53,7 @@ Optional editable title (200 UTF-16 code units), canonical same UUID, title+text
 ## Confirmed deletion source checkpoint
 
 Any note can be selected for deletion; confirmation lists current linked objects when available. On confirm, detachAll uses inherited bookmark/track update APIs, verifies changed descriptions, clears all matching route refs in one atomic library update, rechecks no remaining links, then deletes canonical note. No linked objects or original descriptions are deleted. If scan or unlink fails, retain note and report possible partial unlink; retry safe and idempotent. The native object store and catalog are separate persistence systems, not a single atomic transaction. Added mixed route batch-unlink regression test. Route card shows live title and 17sp text. No build trigger; native/Android integration remains to verify.
+
+## Initial recorder audit
+
+See [inherited track subsystem audit](EXPLORESENSE_TRACK_RECORDING_AUDIT.md). Existing local recorder and foreground service will be extended, not duplicated. Actual new recording policy still pending.

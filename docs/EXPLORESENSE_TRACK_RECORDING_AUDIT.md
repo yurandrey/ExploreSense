@@ -1,0 +1,19 @@
+# ExploreSense V0.4 — inherited track subsystem audit (initial)
+
+Inspected at source `f2cad90e797a77f30ec49e8693f3e451476d7e6d`. No recorder implementation change yet.
+
+| Existing component | Observed capability and reuse |
+| --- | --- |
+| MwmActivity recording actions and TrackRecordingService | Explicit foreground recording, existing location service notification and stop/save/discard controls; reuse this service, no parallel recorder or background service. Current service requires precise permission, START_NOT_STICKY, starts native recorder before foreground promotion; failures and revocation need hardening. |
+| TrackRecorder.java / TrackRecorder.cpp / Framework::StartTrackRecording, StopTrackRecording, SaveTrackRecordingWithName | Existing JNI/native lifecycle, rendering and bookmark manager save. Preserve one pipeline; add settings and pause separately. |
+| GpsTracker / GpsTrack / GpsTrackStorage / GpsTrackCollection | Existing local file-backed GPS data, timestamps, points, statistics, elevation. Enabling after disabled clears track; therefore pause must NOT toggle enabled or discard data. Need inspect actual asynchronous storage/filter reset/flush and recovery semantics before implementing. |
+| GpsTrackFilter | Inherited 250 m default horizontal accuracy setting, fixed 10 m spacing, rejection of missing speed/predictor, direction/acceleration/overlapping-accuracy gates, first two points update history without output, duplicate uses return instead of continue (drops later batch), older timestamps modify history. It is not a configurable sampling policy. Debug logs include coordinates; remove location details from recording logs. Replace or refactor filter with explicit sampling policy and tested fix validation; do not silently retain 10 m minimum for time mode. |
+| TrackStatistics / existing ChartController and ElevationProfileViewRenderer | Length, duration, ascent/descent, min/max elevation; original graph and marker interactions already reused in V0.3. Extend with moving-time/speed and sensor series, not a second elevation renderer. |
+
+## Next design/implementation order
+1. Inspect GpsTrack worker, JNI GPS ingress, BookmarkManager::SaveTrackRecording, KML geometry/timestamps and existing tests. Determine exact persistence/flush guarantees.
+2. Implement unit-tested time/distance sampling policy at native accepted-point stage, with validation and reset on session boundaries, no hidden extra decimation. Preserve existing behavior for imported tracks. Define pause/resume state without clearing; decide explicit recovery rather than silently restarting collection after process death. Fix service failure handling and coordinate logging.
+3. Add configuration and recording controls to existing UI/service. Use monotonic timing for intervals where available and wall time only for portable timestamps. Do not fabricate unavailable speed or altitude.
+4. Design sensor series storage linked to portable saved-track identity, preserving import/export/backup; avoid duplicate position tracks. Reuse shared measurement sources and original chart. Audit altitude calibrations before fusion.
+
+No external sensor subsystem or terrain DEM implementation here. This is initial audit only, not a completed V0.4.2 implementation.
