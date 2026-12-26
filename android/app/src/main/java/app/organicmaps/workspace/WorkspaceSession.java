@@ -88,13 +88,27 @@ public final class WorkspaceSession
     return load(context, binding, device.name());
   }
 
+  /** Only this workspace and its current continuous binding can authorize a
+   * deletion. Evidence from a prior connection blocks unreviewed import of
+   * the missing UUID but cannot authorize publication. */
+  private java.util.Map<UUID, String> noteDeletionProofs(
+      app.organicmaps.settings.NotesStore.WorkspaceSnapshot local)
+  {
+    java.util.Map<UUID, String> proofs = new java.util.TreeMap<>();
+    for (var evidence : local.deletions)
+      if (binding.id.equals(evidence.workspaceId))
+        proofs.put(evidence.noteId, binding.epoch.equals(evidence.bindingEpoch) ? evidence.contentHash : "");
+    return proofs;
+  }
+
   public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
   {
     WorkspaceReplica.Snapshot fresh = binding.open(context).replica().refresh();
     requireRegistered(fresh);
     WorkspaceNoteCheckpoint checkpoint = new WorkspaceNoteCheckpoint(context, binding.id, device.id());
+    var local = app.organicmaps.settings.NotesStore.workspaceSnapshot(context);
     WorkspaceNoteSync.Plan plan = WorkspaceNoteSync.prepare(fresh, device.id(),
-        app.organicmaps.settings.NotesStore.workspaceNotes(context), checkpoint.read());
+        local.notes, checkpoint.read(), noteDeletionProofs(local));
     ActiveWorkspace.requireCurrent(context, binding);
     return plan;
   }
@@ -102,7 +116,8 @@ public final class WorkspaceSession
   /** Reviewed live synchronization. Publish immutable revisions first, then
    * verify current heads, compare-and-apply local catalog, then acknowledge.
    * A crash between catalog and checkpoint is recovered by equality on the next
-   * review or reported as a conflict; never delete from either store. */
+   * review or reported as a conflict. Only explicit proven local deletion
+   * can publish a tombstone; incoming live-note removal is not yet enabled. */
   public WorkspaceSession synchronizeNotes(Context context, String reviewId) throws IOException
   {
     return synchronizeNotes(context, reviewId, () -> true);
@@ -135,8 +150,10 @@ public final class WorkspaceSession
     requireRegistered(fresh);
     WorkspaceNoteCheckpoint checkpoint = new WorkspaceNoteCheckpoint(context, binding.id, device.id());
     java.util.Map<UUID, String> baseline = checkpoint.read();
-    List<WorkspaceNote> local = app.organicmaps.settings.NotesStore.workspaceNotes(context);
-    WorkspaceNoteSync.Plan plan = WorkspaceNoteSync.prepare(fresh, device.id(), local, baseline);
+    var localSnapshot = app.organicmaps.settings.NotesStore.workspaceSnapshot(context);
+    List<WorkspaceNote> local = localSnapshot.notes;
+    var proofs = noteDeletionProofs(localSnapshot);
+    WorkspaceNoteSync.Plan plan = WorkspaceNoteSync.prepare(fresh, device.id(), local, baseline, proofs);
     if (reviewId != null && !plan.reviewId.equals(reviewId)) throw new IOException("Notes changed since preview");
     // Avoid a second full scan and a catalog write when there is nothing to apply.
     if (plan.publications.isEmpty() && plan.imports.isEmpty() && plan.acknowledged.equals(baseline))
@@ -150,6 +167,26 @@ public final class WorkspaceSession
     {
       requireActive(active);
       ActiveWorkspace.requireCurrent(context, binding);
+      if (revision.deleted())
+      {
+        if (app.organicmaps.settings.NotesStore.workspaceViewOpen() ||
+            !checkpoint.read().equals(baseline) ||
+            !java.util.Objects.equals(proofs.get(revision.objectId()),
+                noteDeletionProofs(app.organicmaps.settings.NotesStore.workspaceSnapshot(context)).get(revision.objectId())))
+          throw new IOException("Note deletion evidence changed");
+        // A fresh shared scan catches an edit that arrived since planning.
+        WorkspaceReplica.Snapshot beforeDelete = replica.refresh();
+        requireRegistered(beforeDelete);
+        WorkspaceHistory history = beforeDelete.history(revision.objectId(), WorkspaceNote.KIND);
+        if (history.state() != WorkspaceHistory.State.LIVE || !history.headIds().equals(revision.parents()))
+          throw new IOException("Note deletion head changed");
+        requireActive(active);
+        ActiveWorkspace.requireCurrent(context, binding);
+        if (app.organicmaps.settings.NotesStore.workspaceViewOpen() ||
+            !java.util.Objects.equals(proofs.get(revision.objectId()),
+                noteDeletionProofs(app.organicmaps.settings.NotesStore.workspaceSnapshot(context)).get(revision.objectId())))
+          throw new IOException("Note deletion evidence changed");
+      }
       replica.publish(revision);
     }
     requireActive(active);
@@ -178,9 +215,10 @@ public final class WorkspaceSession
     requireRegistered(fresh);
     WorkspaceNoteCheckpoint checkpoint = new WorkspaceNoteCheckpoint(context, binding.id, device.id());
     java.util.Map<UUID, String> baseline = checkpoint.read();
-    List<WorkspaceNote> local = app.organicmaps.settings.NotesStore.workspaceNotes(context);
+    var localSnapshot = app.organicmaps.settings.NotesStore.workspaceSnapshot(context);
+    List<WorkspaceNote> local = localSnapshot.notes;
     WorkspaceNoteResolution.Plan plan = WorkspaceNoteResolution.prepare(fresh, device.id(), local,
-        baseline, reviewed, chosen, keepAll);
+        baseline, reviewed, chosen, keepAll, noteDeletionProofs(localSnapshot));
     for (WorkspaceRevision revision : plan.publications)
     {
       ActiveWorkspace.requireCurrent(context, binding);
@@ -194,8 +232,9 @@ public final class WorkspaceSession
       app.organicmaps.settings.NotesStore.applyWorkspaceImports(context, local, plan.imports);
       checkpoint.write(baseline, plan.acknowledged);
     });
+    var after = app.organicmaps.settings.NotesStore.workspaceSnapshot(context);
     WorkspaceNoteSyncStatus.success(binding, WorkspaceNoteSync.prepare(verified, device.id(),
-        app.organicmaps.settings.NotesStore.workspaceNotes(context), checkpoint.read()).conflicts());
+        after.notes, checkpoint.read(), noteDeletionProofs(after)).conflicts());
     return new WorkspaceSession(binding, device, verified, ownershipEpoch);
   }
 
