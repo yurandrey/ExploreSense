@@ -55,7 +55,8 @@ public final class MapResourceAdapter
   public static ResourceReconciler.Action plan(ResourceInventory inventory, ResourceInventory.Entry entry,
                                                UUID device, boolean retryAllowed)
   {
-    if (!inventory.complete() || entry.evaluation.state() != ResourceIntent.State.READY)
+    if (!inventory.complete() || !inventory.entries().contains(entry) ||
+        entry.evaluation.state() != ResourceIntent.State.READY)
       return ResourceReconciler.Action.BLOCKED_HISTORY;
     ResourceIntent.Key key = entry.key;
     if (!supports(key)) return ResourceReconciler.Action.BLOCKED_PROVIDER;
