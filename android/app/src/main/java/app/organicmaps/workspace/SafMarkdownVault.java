@@ -17,9 +17,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Bounded scan and explicit first creation in the selected workspace's
- * editable notes tree. No document IDs are interpreted as filesystem paths.
- * No existing document updates, attachment writes or absence-based deletion. */
+/** Bounded scan, explicit first creation and reviewed staged body replacement
+ * in the selected workspace's editable notes tree. No document IDs are
+ * interpreted as filesystem paths. No attachment writes or deletion. */
 public final class SafMarkdownVault
 {
   private static final String[] COLUMNS = {
@@ -249,6 +249,106 @@ public final class SafMarkdownVault
     WorkspaceMarkdownInventory verified = scan();
     if (!wanted.sameFiles(verified)) throw new IOException("Markdown inventory changed after creation");
     return verified;
+  }
+
+  private byte[] readNamed(Uri parent, String name) throws IOException
+  {
+    Child child = named(directChildren(parent), name);
+    if (child == null) return null;
+    if (Document.MIME_TYPE_DIR.equals(child.mime)) throw new IOException("Markdown artifact is a directory");
+    return read(uri(child), WorkspaceMarkdownFile.MAX_BYTES);
+  }
+
+  private void requirePhase(Uri parent, WorkspaceMarkdownUpdate.Plan plan,
+      WorkspaceRevision intent, WorkspaceMarkdownUpdate.Phase required) throws IOException
+  {
+    verify();
+    if (!parent.equals(folder(plan.previous.folder, false))) throw new IOException("Markdown folder changed");
+    var phase = WorkspaceMarkdownUpdate.phase(readNamed(parent, plan.name),
+        readNamed(parent, WorkspaceMarkdownUpdateJournal.stageName(intent)),
+        readNamed(parent, WorkspaceMarkdownUpdateJournal.backupName(intent)), plan.previous, plan.desired);
+    if (phase != required) throw new IOException("Unexpected Markdown replacement phase");
+  }
+
+  /** Verify both source and unoccupied destination by child identity. The
+   * provider's rename is not assumed atomic or guaranteed to preserve IDs. */
+  private void renameChild(Uri parent, String from, String to, byte[] expected) throws IOException
+  {
+    verify();
+    var entries = directChildren(parent);
+    Child source = named(entries, from);
+    if (source == null || Document.MIME_TYPE_DIR.equals(source.mime) || named(entries, to) != null ||
+        !Arrays.equals(expected, read(uri(source), WorkspaceMarkdownFile.MAX_BYTES)))
+      throw new IOException("Markdown rename source or destination changed");
+    try
+    {
+      Uri renamed = DocumentsContract.renameDocument(resolver, uri(source), to);
+      if (renamed == null) throw new IOException("Provider could not rename Markdown document");
+      var after = directChildren(parent);
+      Child result = named(after, to);
+      if (named(after, from) != null || result == null ||
+          !result.id.equals(DocumentsContract.getDocumentId(renamed)) ||
+          Document.MIME_TYPE_DIR.equals(result.mime) ||
+          !Arrays.equals(expected, read(uri(result), WorkspaceMarkdownFile.MAX_BYTES)))
+        throw new IOException("Markdown rename not verified");
+      verify();
+    }
+    catch (RuntimeException ex) { throw new IOException("Markdown rename failed", ex); }
+  }
+
+  /** Stage and read back new bytes first; rename the old document to a
+   * retained backup, then promote the staged document. Never truncate the
+   * original document and never delete any artifact. Only a fresh intent
+   * in the same live operation permits mutation; recovery must be reviewed. */
+  WorkspaceMarkdownInventory replaceBody(WorkspaceMarkdownUpdate.Plan plan, WorkspaceRevision intent,
+      ActiveWorkspace.CheckedAction guard) throws IOException
+  {
+    String stage = WorkspaceMarkdownUpdateJournal.stageName(intent);
+    String backup = WorkspaceMarkdownUpdateJournal.backupName(intent);
+    byte[] old = plan.previous.text.getBytes(StandardCharsets.UTF_8);
+    byte[] next = plan.desired.text.getBytes(StandardCharsets.UTF_8);
+    Uri parent = folder(plan.previous.folder, false);
+    if (!plan.before.sameFiles(scan())) throw new IOException("Markdown inventory changed");
+    guard.run();
+    requirePhase(parent, plan, intent, WorkspaceMarkdownUpdate.Phase.INITIAL);
+    Uri staged = createChild(parent, stage, "application/octet-stream");
+    if (read(staged, WorkspaceMarkdownFile.MAX_BYTES).length != 0)
+      throw new IOException("Markdown staging document not empty");
+    guard.run();
+    if (!parent.equals(folder(plan.previous.folder, false))) throw new IOException("Markdown folder changed");
+    Child current = named(directChildren(parent), stage);
+    if (current == null || !staged.equals(uri(current)) ||
+        read(staged, WorkspaceMarkdownFile.MAX_BYTES).length != 0)
+      throw new IOException("Markdown staging identity changed");
+    try (OutputStream out = resolver.openOutputStream(staged, "wt"))
+    {
+      if (out == null) throw new IOException("Cannot write Markdown staging document");
+      out.write(next);
+      out.flush();
+    }
+    catch (RuntimeException ex) { throw new IOException("Markdown staging write failed", ex); }
+    if (!plan.before.sameFiles(scan())) throw new IOException("Markdown inventory changed before backup");
+    guard.run();
+    requirePhase(parent, plan, intent, WorkspaceMarkdownUpdate.Phase.STAGED);
+    renameChild(parent, plan.name, backup, old);
+    if (!plan.withoutOriginal.sameFiles(scan())) throw new IOException("Markdown inventory changed after backup");
+    guard.run();
+    requirePhase(parent, plan, intent, WorkspaceMarkdownUpdate.Phase.BACKED_UP);
+    renameChild(parent, stage, plan.name, next);
+    return verifyReplacement(plan, intent);
+  }
+
+  /** Verify the promoted document, absence of the staging artifact and
+   * retained exact original bytes. No cleanup is performed. */
+  WorkspaceMarkdownInventory verifyReplacement(WorkspaceMarkdownUpdate.Plan plan, WorkspaceRevision intent)
+      throws IOException
+  {
+    Uri parent = folder(plan.previous.folder, false);
+    requirePhase(parent, plan, intent, WorkspaceMarkdownUpdate.Phase.PROMOTED);
+    var observed = scan();
+    if (!plan.after.sameFiles(observed)) throw new IOException("Markdown replacement inventory mismatch");
+    requirePhase(parent, plan, intent, WorkspaceMarkdownUpdate.Phase.PROMOTED);
+    return observed;
   }
 
   private WorkspaceMarkdownInventory scanOnce() throws IOException
