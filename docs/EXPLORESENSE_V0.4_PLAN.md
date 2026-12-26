@@ -92,3 +92,7 @@ Source 149d413: graph geographic coordinate contract, stationary GPX, KML associ
 ## Acceptance scope decision (2026-12-26)
 
 User confirms indoor positioning is available. Perform A/B indoor device checks for V0.4, defer all C outdoor checks to final application acceptance. No assumed passes. Consolidated ARM64 WebBeta build explicitly requested; CI and indoor acceptance still pending.
+
+## Approved Markdown expansion (2026-12-26)
+
+User approved Obsidian-inspired Markdown notes and both private and shared file storage modes; see [Markdown and portable workspace plan](EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md). Exact implementation placement remains to be agreed; no change to current V0.4 acceptance status or later roadmap. General portable workspace for all meaningful app data is a design proposal. Build remains held.
