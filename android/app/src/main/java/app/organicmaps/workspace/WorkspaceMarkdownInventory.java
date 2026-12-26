@@ -25,14 +25,8 @@ public final class WorkspaceMarkdownInventory
     public FileEntry(String folder, String name, byte[] bytes) throws IOException
     {
       WorkspaceMarkdownFile.requireComponent(name);
-      if (!WorkspaceMarkdownFile.markdown(name) || folder == null || folder.length() > 2048)
-        throw new IOException("Invalid Markdown path");
-      if (!folder.isEmpty())
-      {
-        String[] parts = folder.split("/", -1);
-        if (parts.length > 32) throw new IOException("Markdown folder depth");
-        for (String part : parts) WorkspaceMarkdownFile.requireComponent(part);
-      }
+      if (!WorkspaceMarkdownFile.markdown(name)) throw new IOException("Invalid Markdown path");
+      WorkspaceMarkdownFile.requireFolder(folder);
       WorkspaceMarkdownFile.decodeBody(bytes);
       this.folder = folder;
       this.name = name;
