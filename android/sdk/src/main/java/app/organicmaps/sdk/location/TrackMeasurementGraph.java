@@ -1,0 +1,124 @@
+package app.organicmaps.sdk.location;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/** Selected scalar series from the validated native geometry, independent of Android UI. */
+public final class TrackMeasurementGraph
+{
+  private static final int STRIDE = 9;
+  public static final class Point
+  {
+    public final int segment, index, source;
+    public final long utcMs;
+    public final double distance, lat, lon, value;
+    public final boolean derived;
+    private Point(double[] data, int i)
+    {
+      segment = integer(data[i]); index = integer(data[i+1]);
+      double utc = data[i+2];
+      if (!(utc > 0 && utc < 253402300800000.0 && utc == Math.floor(utc)))
+        throw new IllegalArgumentException("Invalid graph time");
+      utcMs = (long)utc;
+      distance = data[i+3]; lat = data[i+4]; lon = data[i+5]; value = data[i+6];
+      source = integer(data[i+7]);
+      if (!(distance >= 0 && Double.isFinite(distance) && lat >= -90 && lat <= 90 &&
+            lon >= -180 && lon <= 180 && Math.abs(value) <= 1e30 &&
+            source >= 1 && source <= 5 && (data[i+8] == 0 || data[i+8] == 1)))
+        throw new IllegalArgumentException("Invalid graph point");
+      derived = data[i+8] == 1;
+    }
+  }
+
+  public final TrackMeasurements.Field field;
+  public final List<List<Point>> runs;
+  public final long startUtcMs;
+  public final double minimum, maximum;
+
+  private static int integer(double n)
+  {
+    if (!(n >= 0 && n <= Integer.MAX_VALUE && n == Math.floor(n)))
+      throw new IllegalArgumentException("Invalid graph index");
+    return (int)n;
+  }
+
+  public TrackMeasurementGraph(TrackMeasurements.Field field, double[] data)
+  {
+    if (field == null || data == null || data.length == 0 || data.length % STRIDE != 0)
+      throw new IllegalArgumentException("Missing graph");
+    this.field = field;
+    boolean heading = field == TrackMeasurements.Field.MAGNETIC_HEADING ||
+        field == TrackMeasurements.Field.TRUE_HEADING;
+    List<List<Point>> groups = new ArrayList<>();
+    List<Point> run = new ArrayList<>();
+    Point previous = null;
+    double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
+    for (int i = 0; i < data.length; i += STRIDE)
+    {
+      Point p = new Point(data, i);
+      if (previous != null)
+      {
+        if (p.segment < previous.segment || (p.segment == previous.segment && p.index <= previous.index) ||
+            p.utcMs <= previous.utcMs || p.distance < previous.distance)
+          throw new IllegalArgumentException("Unordered graph");
+        // Missing scalar at an accepted point, pause/rest, provider/derivation change,
+        // or crossing north: never fabricate a connecting line.
+        if (p.segment != previous.segment || p.index - previous.index != 1 ||
+            p.source != previous.source || p.derived != previous.derived ||
+            (heading && Math.abs(p.value - previous.value) > 180))
+        {
+          groups.add(Collections.unmodifiableList(run));
+          run = new ArrayList<>();
+        }
+      }
+      run.add(p);
+      previous = p;
+      min = Math.min(min, p.value); max = Math.max(max, p.value);
+    }
+    groups.add(Collections.unmodifiableList(run));
+    runs = Collections.unmodifiableList(groups);
+    startUtcMs = runs.get(0).get(0).utcMs;
+    minimum = min; maximum = max;
+  }
+
+  public double seconds(Point p) { return (p.utcMs - startUtcMs) / 1000.0; }
+
+  /** Map-to-chart: exact recorded coordinate or closest endpoint of a continuous
+   * measured interval. Never select through an unmeasured gap. Ties at repeated
+   * coordinates are inherently ambiguous: retain the first matching point. */
+  public Point nearest(double distance, double lat, double lon)
+  {
+    if (!Double.isFinite(distance) || !Double.isFinite(lat) || !Double.isFinite(lon))
+      return null;
+    Point best = null;
+    double bestScore = Double.POSITIVE_INFINITY;
+    for (List<Point> run : runs)
+    {
+      int n = run.size();
+      if (distance < run.get(0).distance - 0.02 || distance > run.get(n-1).distance + 0.02)
+        continue;
+      int low = 0, high = n;
+      while (low < high)
+      {
+        int mid = (low + high) >>> 1;
+        if (run.get(mid).distance < distance) low = mid + 1;
+        else high = mid;
+      }
+      // Include equal-distance points at the boundary, distinguish by coordinates.
+      int start = Math.max(0, low-1), end = Math.min(n, low+1);
+      while (start > 0 && run.get(start-1).distance == run.get(start).distance) --start;
+      while (end < n && run.get(end-1).distance == run.get(end).distance) ++end;
+      for (int i = start; i < end; ++i)
+      {
+        Point p = run.get(i);
+        double spatial = TrackSamplingPolicy.displacement(lat, lon, p.lat, p.lon);
+        if (Math.abs(distance - p.distance) <= 0.02 && spatial > 2.0)
+          continue;
+        double score = Math.abs(distance - p.distance) + spatial;
+        if (score < bestScore) { best = p; bestScore = score; }
+      }
+    }
+    return best;
+  }
+}

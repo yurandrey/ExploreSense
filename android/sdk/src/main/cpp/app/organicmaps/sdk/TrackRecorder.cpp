@@ -4,6 +4,9 @@
 #include "map/bookmark_manager.hpp"
 #include "map/track.hpp"
 #include "kml/exploresense_measurements.hpp"
+#include "kml/exploresense_measurement_graph.hpp"
+
+#include <limits>
 
 #include "app/organicmaps/sdk/core/jni_helper.hpp"
 
@@ -106,6 +109,31 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_n
   }
   auto const result = env->NewDoubleArray(static_cast<jsize>(values.size()));
   if (result)
+    env->SetDoubleArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+  return result;
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSavedMeasurementGraph(
+    JNIEnv * env, jclass, jlong id, jint field)
+{
+  auto const * track = frm()->GetBookmarkManager().GetTrack(static_cast<kml::TrackId>(id));
+  if (!track) return nullptr;
+  auto const & data = track->GetData();
+  auto const it = data.m_properties.find(kml::kExploreSenseMeasurementsProperty);
+  if (it == data.m_properties.end()) return env->NewDoubleArray(0);
+  auto const points = kml::ExploreSenseGraph(it->second, data.m_geometry, field);
+  if (!points || points->size() > static_cast<size_t>(std::numeric_limits<jsize>::max()) / 9)
+    return nullptr;
+  std::vector<jdouble> values;
+  values.reserve(points->size() * 9);
+  for (auto const & p : *points)
+  {
+    values.insert(values.end(), {static_cast<double>(p.m_segment), static_cast<double>(p.m_point),
+        static_cast<double>(p.m_utc), p.m_distance, p.m_lat, p.m_lon, p.m_value,
+        static_cast<double>(p.m_source), p.m_derived ? 1.0 : 0.0});
+  }
+  auto const result = env->NewDoubleArray(static_cast<jsize>(values.size()));
+  if (result && !values.empty())
     env->SetDoubleArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
   return result;
 }

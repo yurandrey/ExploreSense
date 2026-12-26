@@ -1,0 +1,48 @@
+package app.organicmaps.sdk.location;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class TrackMeasurementGraphTest
+{
+  @Test public void gapAndSegmentAndSourceSplit()
+  {
+    var g = new TrackMeasurementGraph(TrackMeasurements.Field.LIGHT, new double[]{
+        0,0,1000,0,0,0,0,1,0,
+        0,1,2000,10,0,0.00009,20,1,0,
+        0,3,4000,30,0,0.00027,15,1,0,
+        1,0,9000,30,1,1,18,1,0,
+        1,1,10000,40,1,1.00009,19,2,0});
+    assertEquals(4,g.runs.size());
+    assertEquals(2,g.runs.get(0).size());
+    assertEquals(0,g.minimum,0);
+    assertEquals(20,g.maximum,0);
+    assertEquals(8,g.seconds(g.runs.get(2).get(0)),0);
+    assertNull(g.nearest(20,0,0.00018));
+    assertSame(g.runs.get(1).get(0),g.nearest(30,0,0.00027));
+    assertSame(g.runs.get(2).get(0),g.nearest(30,1,1));
+    assertSame(g.runs.get(0).get(1),g.nearest(9,0,0.00008));
+  }
+
+  @Test public void headingWrapAndStationaryTime()
+  {
+    var g = new TrackMeasurementGraph(TrackMeasurements.Field.TRUE_HEADING,new double[]{
+        0,0,1000,0,0,0,359,1,1,
+        0,1,2000,0,0,0,1,1,1,
+        0,2,3000,0,0,0,5,1,1});
+    assertEquals(2,g.runs.size());
+    assertEquals(1,g.seconds(g.runs.get(1).get(0)),0);
+    assertEquals(2,g.seconds(g.runs.get(1).get(1)),0);
+  }
+
+  @Test public void invalidGraphRejected()
+  {
+    for (double[] d : new double[][]{ {}, {1}, {0,0,1000,0,0,0,Double.NaN,1,0},
+        {0,0,1000,0,0,0,1,1,0,0,1,1000,0,0,0,1,1,0},
+        {0,0,1000,0,0,0,1,1,0,0,0,2000,0,0,0,1,1,0}})
+    {
+      try { new TrackMeasurementGraph(TrackMeasurements.Field.LIGHT,d); fail(); }
+      catch (IllegalArgumentException expected) {}
+    }
+  }
+}

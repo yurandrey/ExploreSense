@@ -4,6 +4,7 @@
 #include "kml/serdes_common.hpp"
 #include "kml/serdes_gpx.hpp"
 #include "kml/exploresense_measurements.hpp"
+#include "kml/exploresense_measurement_graph.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -513,6 +514,28 @@ UNIT_TEST(ExploreSense_MeasurementsSummary)
   TEST_EQUAL((*stats)[0].m_count, 0, ());
   TEST(!kml::SummarizeExploreSenseMeasurements(
       "1;1704067200000,0,0,4,0,-1,0,1,0;1704067201000,0,2,4,20,1,0,1,0", geom), ());
+}
+
+UNIT_TEST(ExploreSense_MeasurementsGraph)
+{
+  auto const data = LoadGpxFromString(
+      "<gpx><trk><trkseg><trkpt lat=\"1\" lon=\"2\"><time>2024-01-01T00:00:00Z</time></trkpt>"
+      "<trkpt lat=\"2\" lon=\"3\"><time>2024-01-01T00:00:01Z</time></trkpt>"
+      "<trkpt lat=\"3\" lon=\"4\"><time>2024-01-01T00:00:02Z</time></trkpt></trkseg>"
+      "<trkseg><trkpt lat=\"40\" lon=\"50\"><time>2024-01-01T00:00:05Z</time></trkpt>"
+      "<trkpt lat=\"41\" lon=\"51\"><time>2024-01-01T00:00:06Z</time></trkpt></trkseg></trk></gpx>");
+  auto const & geom = data.m_tracksData[0].m_geometry;
+  auto const graph = kml::ExploreSenseGraph(
+      "1;1704067200123,0,0,4,0,-1,0,1,0;1704067201000,0,1,1,100000,-1,0,1,0;"
+      "1704067202000,0,2,4,20,1,0,1,0;1704067205000,1,0,4,30,1,0,1,0", geom, 4);
+  TEST(graph.has_value(), ());
+  TEST_EQUAL(graph->size(), 3, ());
+  TEST_EQUAL((*graph)[0].m_utc, 1704067200123LL, ());
+  TEST_EQUAL((*graph)[1].m_point, 2, ());
+  TEST_EQUAL((*graph)[2].m_segment, 1, ());
+  TEST((*graph)[1].m_distance > 0, ());
+  TEST_EQUAL((*graph)[1].m_distance, (*graph)[2].m_distance, ());
+  TEST(!kml::ExploreSenseGraph("1;1704067200123,0,0,4,0,-1,0,1,0", geom, 13), ());
 }
 
 }  // namespace gpx_tests
