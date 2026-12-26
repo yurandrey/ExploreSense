@@ -339,4 +339,60 @@ public class NotesStoreTest
     assertEquals("resolved", store.read(id));
     assertTrue(NotesStore.workspaceSnapshot(context).deletions.isEmpty());
   }
+
+  @Test public void incomingRemovalRetainsNoteOnFailedUnlinkAndRejectsStaleEditor() throws Exception
+  {
+    NotesStore store = new NotesStore(folder.newFolder());
+    String id = NotesStore.newId();
+    store.write(id, "", "Title", "base");
+    var reviewed = store.deletionCandidate(id);
+    try { store.removeWorkspaceNote(reviewed, () -> { throw new IOException("Unlink failed"); }); fail(); }
+    catch (IOException expected) {}
+    assertEquals("base", store.read(id));
+    assertTrue(store.deletionEvidence().isEmpty());
+
+    NotesStore.openWorkspaceView();
+    try
+    {
+      try { store.removeWorkspaceNote(reviewed, () -> fail("Must not unlink open view")); fail(); }
+      catch (IOException expected) {}
+      assertEquals("base", store.read(id));
+    }
+    finally { NotesStore.closeWorkspaceView(); }
+    store.updateText(id, "base", "edited");
+    try { store.removeWorkspaceNote(reviewed, () -> fail("Must not unlink changed note")); fail(); }
+    catch (IOException expected) {}
+    assertEquals("edited", store.read(id));
+    assertTrue(store.deletionEvidence().isEmpty());
+  }
+
+  @Test public void incomingRemovalReloadsAfterUnlinkAndDoesNotRepublishTombstone() throws Exception
+  {
+    NotesStore store = new NotesStore(folder.newFolder());
+    String path = store.createFolder("", "Trip");
+    String id = NotesStore.newId(), other = NotesStore.newId();
+    store.write(id, path, "Title", "base");
+    store.write(other, "", "", "unrelated");
+    var reviewed = store.deletionCandidate(id);
+    store.removeWorkspaceNote(reviewed, () -> store.updateText(other, "unrelated", "new unrelated"));
+    assertNull(store.read(id));
+    assertEquals("new unrelated", store.read(other));
+    assertTrue(store.folders().contains(path));
+    assertTrue(store.deletionEvidence().isEmpty());
+    try { store.removeWorkspaceNote(reviewed, () -> fail("Must not unlink absent note")); fail(); }
+    catch (IOException expected) {}
+  }
+
+  @Test public void incomingRemovalDoesNotDiscardReentrantLocalEdit() throws Exception
+  {
+    NotesStore store = new NotesStore(folder.newFolder());
+    String id = NotesStore.newId();
+    store.write(id, "base");
+    var reviewed = store.deletionCandidate(id);
+    try { store.removeWorkspaceNote(reviewed, () -> store.updateText(id, "base", "changed during unlink")); fail(); }
+    catch (IOException expected) {}
+    assertEquals("changed during unlink", store.read(id));
+    assertTrue(store.deletionEvidence().isEmpty());
+  }
+
 }
