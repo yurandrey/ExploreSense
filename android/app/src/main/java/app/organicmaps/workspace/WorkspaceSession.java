@@ -151,6 +151,68 @@ public final class WorkspaceSession
     return load(context, binding, device.name());
   }
 
+  /** Validate all reviewed map heads before writing a batch of removal requests.
+   * For previously unregistered leaves an explicit removal is also an intent.
+   * Partial publication is possible and is never hidden or rolled back. */
+  public WorkspaceSession removeMaps(Context context, List<ResourceIntent.Key> keys,
+                                     ResourceRemoval.Mode mode, Set<UUID> selected) throws IOException
+  {
+    if (!inventory.complete() || keys.isEmpty() || keys.size() > WorkspaceDownloadBatch.MAX_MAPS)
+      throw new IOException("Invalid removal batch");
+    WorkspaceReplica replica = binding.open(context).replica();
+    WorkspaceReplica.Snapshot fresh = replica.refresh();
+    if (!fresh.sharedComplete()) throw new IOException("Workspace inventory incomplete");
+    Set<UUID> registered = new HashSet<>(), reviewedDevices = new HashSet<>();
+    for (WorkspaceDeviceRecord.Entry record : devices) reviewedDevices.add(record.id);
+    for (WorkspaceDeviceRecord.Entry record : WorkspaceDeviceRecord.entries(fresh))
+    {
+      if (record.state != WorkspaceHistory.State.LIVE) throw new IOException("Device registry conflict");
+      registered.add(record.id);
+    }
+    if (!registered.contains(device.id()) ||
+        (mode == ResourceRemoval.Mode.SELECTED && !registered.equals(reviewedDevices)))
+      throw new IOException("Device list changed");
+    java.util.Map<ResourceIntent.Key, ResourceInventory.Entry> reviewed = new java.util.HashMap<>();
+    for (ResourceInventory.Entry entry : inventory.entries()) reviewed.put(entry.key, entry);
+    Set<UUID> seen = new HashSet<>();
+    java.util.ArrayList<WorkspaceRevision> changes = new java.util.ArrayList<>();
+    for (ResourceIntent.Key key : keys)
+    {
+      if (!MapResourceAdapter.PROVIDER.equals(key.provider) || !MapResourceAdapter.TYPE.equals(key.type) ||
+          !seen.add(key.id())) throw new IOException("Invalid map selection");
+      List<WorkspaceRevision> revisions = fresh.revisionsFor(key.id(), ResourceIntent.KIND);
+      ResourceIntent.Evaluation current = ResourceIntent.evaluate(key, revisions);
+      ResourceInventory.Entry old = reviewed.get(key);
+      Set<String> heads = old == null ? java.util.Collections.emptySet() : old.evaluation.heads();
+      if (current.state() != ResourceIntent.State.READY || !heads.equals(current.heads()) ||
+          (old != null && old.evaluation.state() != ResourceIntent.State.READY))
+        throw new IOException("Map scope changed");
+      // Removing an unregistered map here must not create global membership.
+      changes.add(ResourceRemoval.operation(key, mode, selected, registered).append(device.id(), revisions));
+    }
+    for (WorkspaceRevision change : changes)
+    {
+      ActiveWorkspace.requireCurrent(context, binding);
+      replica.publish(change);
+    }
+    WorkspaceSession result = load(context, binding, device.name());
+    if (!result.inventory.complete()) throw new IOException("Removal batch not fully verified");
+    java.util.Map<ResourceIntent.Key, ResourceInventory.Entry> updated = new java.util.HashMap<>();
+    for (ResourceInventory.Entry entry : result.inventory.entries()) updated.put(entry.key, entry);
+    for (ResourceIntent.Key key : keys)
+    {
+      ResourceInventory.Entry entry = updated.get(key);
+      if (entry == null || entry.evaluation.state() != ResourceIntent.State.READY)
+        throw new IOException("Removal scope changed");
+      ResourceScope scope = entry.evaluation.scope();
+      if (mode == ResourceRemoval.Mode.HERE ? scope.wants(device.id()) :
+          mode == ResourceRemoval.Mode.ALL ? !scope.isRemoved() :
+          !scope.equals(ResourceScope.only(selected)))
+        throw new IOException("Removal scope changed");
+    }
+    return result;
+  }
+
   /** Refresh and verify an exact removal command explicitly reviewed on this device. */
   public WorkspaceSession reviewRemoval(Context context, ResourceInventory.Entry entry, String directive)
       throws IOException

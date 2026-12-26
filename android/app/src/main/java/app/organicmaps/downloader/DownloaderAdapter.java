@@ -118,6 +118,12 @@ class DownloaderAdapter extends RecyclerView.Adapter<DownloaderAdapter.ViewHolde
 
   void onDeleteActionSelected(final CountryItem item, final DownloaderAdapter adapter)
   {
+    app.organicmaps.workspace.WorkspaceMapRemoval.request(adapter.mActivity, item.id,
+        () -> deleteWithoutWorkspace(item, adapter));
+  }
+
+  private void deleteWithoutWorkspace(final CountryItem item, final DownloaderAdapter adapter)
+  {
     if (RoutingController.get().isNavigating())
     {
       new MaterialAlertDialogBuilder(adapter.mActivity)

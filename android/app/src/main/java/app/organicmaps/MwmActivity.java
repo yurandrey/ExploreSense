@@ -1884,6 +1884,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (mOnmapDownloader != null)
       mOnmapDownloader.onResume();
 
+    app.organicmaps.workspace.WorkspaceForegroundSync.resume(this);
     mNavigationController.refresh(getApplicationContext());
     refreshLightStatusBar();
 
@@ -1906,6 +1907,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   protected void onPause()
   {
+    app.organicmaps.workspace.WorkspaceForegroundSync.pause(this);
     mMixedLibraryRequest++;
     closeMixedMapPreview();
     if (mMixedPlanningDialog != null)

@@ -1849,4 +1849,8 @@
     <string name="es_ws_removal_submitted">Removal submitted to the map engine. Check the map status.</string>
     <string name="es_ws_removal_not_needed">No local map to remove.</string>
     <string name="es_ws_removal_wait">Removal deferred: map in use, downloading, updating or not safely removable.</string>
+    <string name="es_ws_remove_count">Selected map regions: %1$d</string>
+    <string name="es_ws_remove_unavailable">This selection cannot be safely handled by the shared inventory. Choose individual map regions.</string>
+    <string name="es_ws_remove_saved">Removal scope saved. Confirm local file removal in Shared storage.</string>
+    <string name="es_ws_remove_partial">Removal request could not be fully verified. Some metadata may have been saved. Check Shared storage; no file deletion was started.</string>
 </resources>
