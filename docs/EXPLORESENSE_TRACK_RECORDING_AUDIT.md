@@ -45,3 +45,7 @@ No automatic recording restart after process death or unexpected foreground serv
 ## Segment-aware native recording
 
 Appended EAndroidTrackSegmentStart to the existing one-byte source enum (no binary format change). Segment starts bypass legacy filtering and reset the edge contribution in live statistics and elevation distance, without resetting total extrema. Save geometry uses separate native KML lines and corresponding timestamps. Segments with one point remain in unfinished storage/live stats but cannot form a portable track line: KML/GPX parsers discard them; save omits them explicitly, and all-singleton sessions cannot be saved as a track. UI warning and live renderer changes follow. Added native replay/geometry/stats regression including separated segments and singleton-only session; not run.
+
+## Live renderer
+
+Native recording renderer receives segment-start flag. Replaced its single continuous spline with clipped per-edge dotted rendering: spacing maintained within each segment, no interpolation across pause/recovery, stationary duplicate samples no longer collapse a spline's point-index mapping. Missing speed uses unknown-distance color rather than assumed walking speed. Off-screen edges clipped before interpolation. Renderer compile/visual/performance tests pending.

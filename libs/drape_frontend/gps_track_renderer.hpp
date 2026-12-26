@@ -8,7 +8,6 @@
 #include "drape/pointers.hpp"
 
 #include "geometry/point2d.hpp"
-#include "geometry/spline.hpp"
 
 #include <functional>
 #include <map>
@@ -54,7 +53,6 @@ private:
   TRenderDataRequestFn m_dataRequestFn;
   std::vector<drape_ptr<CirclesPackRenderData>> m_renderData;
   std::vector<GpsTrackPoint> m_points;
-  m2::Spline m_pointsSpline;
   bool m_needUpdate;
   bool m_waitForRenderData;
   std::vector<std::pair<CirclesPackHandle *, size_t>> m_handlesCache;

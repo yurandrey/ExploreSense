@@ -2005,6 +2005,7 @@ void Framework::OnUpdateGpsTrackPointsCallback(vector<pair<size_t, location::Gps
     pt.m_id = static_cast<uint32_t>(ip.first);
     pt.m_speedMPS = ip.second.m_speed;
     pt.m_timestamp = ip.second.m_timestamp;
+    pt.m_startsSegment = ip.second.StartsTrackSegment();
     pt.m_point = mercator::FromLatLon(ip.second.m_latitude, ip.second.m_longitude);
     pointsAdd.emplace_back(pt);
   }

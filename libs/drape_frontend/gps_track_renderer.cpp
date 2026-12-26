@@ -29,6 +29,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace df
 {
@@ -100,7 +101,6 @@ void GpsTrackRenderer::ClearRenderData()
 
 void GpsTrackRenderer::UpdatePoints(std::vector<GpsTrackPoint> const & toAdd, std::vector<uint32_t> const & toRemove)
 {
-  bool recreateSpline = false;
   if (!toRemove.empty())
   {
     size_t const szBefore = m_points.size();
@@ -108,7 +108,6 @@ void GpsTrackRenderer::UpdatePoints(std::vector<GpsTrackPoint> const & toAdd, st
 
     if (szBefore > m_points.size())  // if removed any
     {
-      recreateSpline = true;
       m_needUpdate = true;
     }
   }
@@ -121,17 +120,7 @@ void GpsTrackRenderer::UpdatePoints(std::vector<GpsTrackPoint> const & toAdd, st
     m_needUpdate = true;
   }
 
-  if (recreateSpline)  // Recreate Spline only if Remove (Clear) was invoked.
-  {
-    m_pointsSpline = m2::Spline(m_points.size());
-    for (auto const & p : m_points)
-      m_pointsSpline.AddPoint(p.m_point);
-  }
-  else  // Simple append points otherwise.
-  {
-    for (auto const & p : toAdd)
-      m_pointsSpline.AddPoint(p.m_point);
-  }
+
 }
 
 size_t GpsTrackRenderer::GetAvailablePointsCount() const
@@ -173,15 +162,18 @@ dp::Color GpsTrackRenderer::CalculatePointColor(size_t pointIndex, m2::PointD co
 
   double const length = (end.m_point - start.m_point).Length();
   double const dist = (curPoint - start.m_point).Length();
-  double const td = math::Clamp(dist / length, 0.0, 1.0);
+  double const td = length > 0 ? math::Clamp(dist / length, 0.0, 1.0) : 0.0;
 
-  double const speed = std::max(start.m_speedMPS * (1.0 - td) + end.m_speedMPS * td, 0.0);
+  double const speed = start.m_speedMPS < 0 || end.m_speedMPS < 0 ? -1.0 :
+      start.m_speedMPS * (1.0 - td) + end.m_speedMPS * td;
   dp::Color const color = GetColorBySpeed(speed);
   return dp::Color(color.GetRed(), color.GetGreen(), color.GetBlue(), static_cast<uint8_t>(alpha));
 }
 
 dp::Color GpsTrackRenderer::GetColorBySpeed(double speed) const
 {
+  if (speed < 0)
+    return df::GetColorConstant(df::kTrackUnknownDistanceColor);
   if (speed > kHumanSpeed && speed <= kCarSpeed)
     return df::GetColorConstant(df::kTrackCarSpeedColor);
   else if (speed > kCarSpeed)
@@ -236,61 +228,79 @@ void GpsTrackRenderer::RenderTrack(ref_ptr<dp::GraphicsContext> context, ref_ptr
     m_pivot = screen.GlobalRect().Center();
 
     size_t cacheIndex = 0;
-    if (m_points.size() == 1)
+    auto const clip = screen.ClipRect();
+    m2::RectD const visible(clip.minX()-radiusMercator,clip.minY()-radiusMercator,
+                            clip.maxX()+radiusMercator,clip.maxY()+radiusMercator);
+    auto draw = [&](m2::PointD const & p, dp::Color const & color)
     {
-      dp::Color const color = GetColorBySpeed(m_points.front().m_speedMPS);
-      m2::PointD const pt = MapShape::ConvertToLocal(m_points.front().m_point, m_pivot, kShapeCoordScalar);
-      m_handlesCache[cacheIndex].first->SetPoint(0, pt, m_radius, color);
-      m_handlesCache[cacheIndex].second++;
-    }
-    else
+      if (!visible.IsPointInside(p))
+        return true;
+      auto & cache = m_handlesCache[cacheIndex];
+      auto const local = MapShape::ConvertToLocal(p,m_pivot,kShapeCoordScalar);
+      cache.first->SetPoint(cache.second++,local,m_radius,color);
+      if (cache.second >= cache.first->GetPointsCount())
+        ++cacheIndex;
+      if (cacheIndex < m_handlesCache.size())
+        return true;
+      m_dataRequestFn(kAveragePointsCount,m_subID++);
+      m_waitForRenderData=true;
+      return false;
+    };
+
+    // Draw only actual edges within each recording segment. The old single
+    // spline would bridge pauses and could collapse consecutive equal fixes.
+    if (!(step > 0) || !std::isfinite(step))
+      return;
+    double nextDistance=0.0;
+    for (size_t i=0;i<m_points.size();++i)
     {
-      m2::Spline::iterator it;
-      it.Attach(m_pointsSpline);
-      auto const fullLength = it.GetFullLength();
-      double lengthFromStart = 0.0;
-      while (!it.BeginAgain())
+      auto const & from=m_points[i];
+      if (i==0 || from.m_startsSegment)
+        nextDistance=0.0;
+      if (i+1==m_points.size() || m_points[i+1].m_startsSegment)
       {
-        m2::PointD const pt = it.m_pos;
-        m2::RectD pointRect(pt.x - radiusMercator, pt.y - radiusMercator, pt.x + radiusMercator, pt.y + radiusMercator);
-        if (screen.ClipRect().IsIntersect(pointRect))
-        {
-          dp::Color const color = CalculatePointColor(it.GetIndex(), pt, lengthFromStart, fullLength);
-          m2::PointD const convertedPt = MapShape::ConvertToLocal(pt, m_pivot, kShapeCoordScalar);
-          m_handlesCache[cacheIndex].first->SetPoint(m_handlesCache[cacheIndex].second, convertedPt, m_radius, color);
-          m_handlesCache[cacheIndex].second++;
-          if (m_handlesCache[cacheIndex].second >= m_handlesCache[cacheIndex].first->GetPointsCount())
-            cacheIndex++;
-
-          if (cacheIndex >= m_handlesCache.size())
-          {
-            m_dataRequestFn(kAveragePointsCount, m_subID++);
-            m_waitForRenderData = true;
-            return;
-          }
-        }
-        lengthFromStart += step;
-        it.Advance(step);
-      }
-
-#ifdef GPS_TRACK_SHOW_RAW_POINTS
-      for (size_t i = 0; i < m_points.size(); i++)
-      {
-        m2::PointD const convertedPt = MapShape::ConvertToLocal(m_points[i].m_point, m_pivot, kShapeCoordScalar);
-        m_handlesCache[cacheIndex].first->SetPoint(m_handlesCache[cacheIndex].second, convertedPt, m_radius * 1.2,
-                                                   dp::Color(0, 0, 255, 255));
-        m_handlesCache[cacheIndex].second++;
-        if (m_handlesCache[cacheIndex].second >= m_handlesCache[cacheIndex].first->GetPointsCount())
-          cacheIndex++;
-
-        if (cacheIndex >= m_handlesCache.size())
-        {
-          m_dataRequestFn(kAveragePointsCount);
-          m_waitForRenderData = true;
+        if (!draw(from.m_point,GetColorBySpeed(from.m_speedMPS)))
           return;
+        continue;
+      }
+      auto const delta=m_points[i+1].m_point-from.m_point;
+      double const length=delta.Length();
+      if (!(length > 0))
+        continue;
+
+      // Clip the interpolation parameter before sampling: a long off-screen
+      // edge must not iterate over millions of invisible circles.
+      double low=0.0,high=1.0;
+      auto clipAxis=[&](double origin,double direction,double min,double max)
+      {
+        if (direction==0)
+          return origin>=min && origin<=max;
+        double a=(min-origin)/direction,b=(max-origin)/direction;
+        if (a>b) std::swap(a,b);
+        low=std::max(low,a);
+        high=std::min(high,b);
+        return low<=high;
+      };
+      if (clipAxis(from.m_point.x,delta.x,visible.minX(),visible.maxX()) &&
+          clipAxis(from.m_point.y,delta.y,visible.minY(),visible.maxY()))
+      {
+        double d=nextDistance;
+        if (d<low*length)
+          d+=std::ceil((low*length-d)/step)*step;
+        for (;d<length && d<=high*length;d+=step)
+        {
+          double const t=d/length;
+          auto const p=from.m_point+delta*t;
+          auto const color=CalculatePointColor(i,p,static_cast<double>(i)+t,
+                                                static_cast<double>(m_points.size()-1));
+          if (!draw(p,color))
+            return;
         }
       }
-#endif
+      // Preserve spacing across consecutive edges but reset at every break.
+      double const remainder=std::fmod(length-nextDistance,step);
+      nextDistance=length<nextDistance ? nextDistance-length :
+          (remainder==0.0 ? 0.0 : step-remainder);
     }
     m_needUpdate = false;
   }
@@ -326,7 +336,6 @@ void GpsTrackRenderer::Update()
 void GpsTrackRenderer::Clear()
 {
   m_points.clear();
-  m_pointsSpline.Clear();
 
   ClearRenderData();
 }
