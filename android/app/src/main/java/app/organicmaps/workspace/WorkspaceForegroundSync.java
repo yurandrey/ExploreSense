@@ -70,6 +70,7 @@ public final class WorkspaceForegroundSync
         try
         {
           ActiveWorkspace.requireCurrent(context, ready.binding);
+          WorkspaceAvailability.publish(context, ready);
           // One request at a time: use current aggregate free space on the next pass.
           for (ResourceInventory.Entry entry : ready.inventory.entries())
           {

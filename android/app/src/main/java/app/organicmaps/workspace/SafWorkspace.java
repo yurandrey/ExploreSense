@@ -184,6 +184,106 @@ public final class SafWorkspace
       throw new IOException("Workspace binding changed");
   }
 
+  private Entry availabilityFile(List<Entry> entries, UUID device) throws IOException
+  {
+    String name = AvailabilityReport.filename(device);
+    Entry found = null;
+    for (Entry entry : entries)
+      if (entry.name.startsWith("availability-" + device))
+      {
+        if (found != null || !name.equals(entry.name) || Document.MIME_TYPE_DIR.equals(entry.mime))
+          throw new IOException("Ambiguous availability file");
+        found = entry;
+      }
+    return found;
+  }
+
+  private AvailabilityReport readAvailabilityFile(Entry entry, UUID device) throws IOException
+  {
+    if (entry == null) return null;
+    try (InputStream in = resolver.openInputStream(entry.uri))
+    {
+      if (in == null) throw new IOException("Cannot read availability");
+      ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+      byte[] buffer = new byte[4096];
+      int count;
+      while ((count = in.read(buffer)) != -1)
+      {
+        if (count > AvailabilityReport.MAX_BYTES - bytes.size()) throw new IOException("Availability size limit");
+        bytes.write(buffer, 0, count);
+      }
+      return AvailabilityReport.decode(bytes.toByteArray(), id, device);
+    }
+    catch (RuntimeException ex) { throw new IOException("Availability read failed", ex); }
+  }
+
+  /** Read bounded advisory reports. An unavailable or corrupt report is unknown,
+   * not a missing map, and never blocks the authoritative revision history. */
+  public java.util.Map<UUID, AvailabilityReport> readAvailability(List<WorkspaceDeviceRecord.Entry> devices)
+      throws IOException
+  {
+    verify();
+    List<Entry> files = children();
+    java.util.Map<UUID, AvailabilityReport> reports = new java.util.HashMap<>();
+    int inspected = 0, total = 0;
+    for (WorkspaceDeviceRecord.Entry device : devices)
+    {
+      if (device.state != WorkspaceHistory.State.LIVE) continue;
+      if (++inspected > 128) break;
+      try
+      {
+        AvailabilityReport report = readAvailabilityFile(availabilityFile(files, device.id), device.id);
+        if (report != null && total + report.entries.size() <= 100000)
+        {
+          reports.put(device.id, report);
+          total += report.entries.size();
+        }
+      }
+      catch (IOException ignored) {}
+    }
+    verify();
+    return java.util.Collections.unmodifiableMap(reports);
+  }
+
+  /** Only the local registered device may write its advisory snapshot.
+   * In-place provider writes can be observed partially; checksum rejects them.
+   * No history or user data is replaced, and no removal depends on these files. */
+  public void publishAvailability(AvailabilityReport report) throws IOException
+  {
+    verify();
+    if (!id.equals(report.workspace) || !device("Device").id().equals(report.device))
+      throw new IOException("Wrong availability owner");
+    Entry entry = availabilityFile(children(), report.device);
+    AvailabilityReport previous = null;
+    try { previous = readAvailabilityFile(entry, report.device); }
+    catch (IOException ignored) {}
+    if (!report.shouldPublish(previous)) return;
+    try
+    {
+      if (entry == null)
+      {
+        Uri created = DocumentsContract.createDocument(resolver, root, "application/octet-stream",
+            AvailabilityReport.filename(report.device));
+        entry = availabilityFile(children(), report.device);
+        if (created == null || entry == null || !created.equals(entry.uri))
+          throw new IOException("Availability creation not verified");
+      }
+      verify();
+      byte[] encoded = report.encode();
+      try (OutputStream out = resolver.openOutputStream(entry.uri, "wt"))
+      {
+        if (out == null) throw new IOException("Cannot publish availability");
+        out.write(encoded);
+        out.flush();
+      }
+      AvailabilityReport checked = readAvailabilityFile(availabilityFile(children(), report.device), report.device);
+      if (checked == null || !java.util.Arrays.equals(encoded, checked.encode()))
+        throw new IOException("Availability publication not verified");
+      verify();
+    }
+    catch (RuntimeException ex) { throw new IOException("Availability publication failed", ex); }
+  }
+
   public WorkspaceReplica replica() throws IOException
   {
     verify();

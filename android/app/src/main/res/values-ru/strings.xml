@@ -1771,4 +1771,11 @@
     <string name="es_ws_resume_paused_confirm">Снять локальные ограничения и проверить необходимые карты? Общая область загрузки не изменится.</string>
     <string name="es_ws_download_paused">Загрузка приостановлена на этом устройстве</string>
     <string name="es_ws_pause_error">Состояние локальных пауз недоступно. Автоматические загрузки общего хранилища заблокированы до сброса пауз.</string>
+    <string name="es_ws_availability">Доступность на устройствах</string>
+    <string name="es_ws_availability_unknown">Нет проверенных сведений</string>
+    <string name="es_ws_availability_available">Доступно на момент проверки</string>
+    <string name="es_ws_availability_pending">Загрузка ожидалась или выполнялась</string>
+    <string name="es_ws_availability_unavailable">Недоступно на момент проверки</string>
+    <string name="es_ws_availability_observed">Проверено: %1$s</string>
+    <string name="es_ws_availability_stale">Сведения устарели или часы устройства отличаются</string>
 </resources>

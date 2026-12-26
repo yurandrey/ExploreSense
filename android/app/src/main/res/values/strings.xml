@@ -1858,4 +1858,11 @@
     <string name="es_ws_resume_paused_confirm">Clear local pauses and check required maps? Shared download scopes remain unchanged.</string>
     <string name="es_ws_download_paused">Download paused on this device</string>
     <string name="es_ws_pause_error">Local pause state unavailable. Automatic workspace downloads are blocked until the pause state is reset.</string>
+    <string name="es_ws_availability">Availability on devices</string>
+    <string name="es_ws_availability_unknown">No verified report</string>
+    <string name="es_ws_availability_available">Available at last check</string>
+    <string name="es_ws_availability_pending">Download pending at last check</string>
+    <string name="es_ws_availability_unavailable">Unavailable at last check</string>
+    <string name="es_ws_availability_observed">Observed: %1$s</string>
+    <string name="es_ws_availability_stale">Report stale or device clock differs</string>
 </resources>

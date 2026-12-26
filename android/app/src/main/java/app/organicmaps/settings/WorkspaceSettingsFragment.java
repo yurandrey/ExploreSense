@@ -19,6 +19,8 @@ import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.util.concurrency.ThreadPool;
 import app.organicmaps.util.PaletteAlertDialogBuilder;
 import app.organicmaps.workspace.ActiveWorkspace;
+import app.organicmaps.workspace.AvailabilityReport;
+import app.organicmaps.workspace.WorkspaceAvailability;
 import app.organicmaps.workspace.MapResourceAdapter;
 import app.organicmaps.workspace.ResourceIntent;
 import app.organicmaps.workspace.ResourceInventory;
@@ -43,6 +45,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
   private final Handler main = new Handler(Looper.getMainLooper());
   private ActiveWorkspace binding;
   private WorkspaceSession session;
+  private java.util.Map<UUID, AvailabilityReport> availability = java.util.Collections.emptyMap();
   private boolean busy, selectionKnown, pickerPending;
   private String pickerExpected;
   private final ActivityResultLauncher<Intent> createPicker = registerForActivityResult(
@@ -188,6 +191,11 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
       catch (Exception ignored) {}
       try { active = ActiveWorkspace.read(context); known = true; }
       catch (Exception ignored) {}
+      java.util.Map<UUID, AvailabilityReport> reports = java.util.Collections.emptyMap();
+      if (ready != null)
+        try { reports = ready.binding.open(context).readAvailability(ready.devices); }
+        catch (Exception ignored) {}
+      final java.util.Map<UUID, AvailabilityReport> observed = reports;
       final WorkspaceSession value = ready;
       final ActiveWorkspace selected = active;
       final boolean selectionValid = known, success = ok;
@@ -196,11 +204,14 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
         binding = selected;
         selectionKnown = selectionValid;
         session = success && value != null && value.binding.equals(selected) ? value : null;
+        availability = session == null ? java.util.Collections.emptyMap() : observed;
         if (!isAdded() || getView() == null) return;
         render();
         if (!success || !selectionValid) message(R.string.es_ws_failed);
         else if (isResumed() && session != null)
         {
+          try { WorkspaceAvailability.publish(requireContext(), session); }
+          catch (RuntimeException ignored) {}
           if (after != null) after.accept(session);
           else if (apply) applyDownloads(session);
         }
@@ -365,6 +376,8 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     if (!MapResourceAdapter.supports(entry.key)) { message(R.string.es_ws_unsupported); return; }
     List<CharSequence> labels = new ArrayList<>();
     List<Runnable> choices = new ArrayList<>();
+    labels.add(getString(R.string.es_ws_availability));
+    choices.add(() -> showAvailability(current, entry));
     ResourceScope scope = entry.evaluation.scope();
     if (!scope.equals(ResourceScope.all()))
     {
@@ -391,6 +404,41 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     catch (java.io.IOException ex) { message(R.string.es_ws_failed); return; }
     new PaletteAlertDialogBuilder(requireContext()).setTitle(MapManager.nativeGetName(entry.key.resource))
         .setItems(labels.toArray(new CharSequence[0]), (d,w) -> choices.get(w).run()).show();
+  }
+
+  private void showAvailability(WorkspaceSession current, ResourceInventory.Entry entry)
+  {
+    StringBuilder text = new StringBuilder();
+    long now = System.currentTimeMillis();
+    for (WorkspaceDeviceRecord.Entry device : current.devices)
+    {
+      if (text.length() > 32000) break;
+      if (text.length() > 0) text.append("\n\n");
+      text.append(String.join(" / ", device.names)).append(" (").append(device.id).append(")\n");
+      if (device.id.equals(current.device.id()))
+      {
+        text.append(localText(entry));
+        continue;
+      }
+      AvailabilityReport report = availability.get(device.id);
+      AvailabilityReport.State state = report == null ? null : report.entries.get(entry.key.id());
+      if (state == null)
+      {
+        text.append(getString(R.string.es_ws_availability_unknown));
+        continue;
+      }
+      int label = switch (state)
+      {
+        case AVAILABLE -> R.string.es_ws_availability_available;
+        case PENDING -> R.string.es_ws_availability_pending;
+        case UNAVAILABLE -> R.string.es_ws_availability_unavailable;
+      };
+      text.append(getString(label)).append("\n").append(getString(R.string.es_ws_availability_observed,
+          java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(report.observedAt))));
+      if (report.stale(now)) text.append("\n").append(getString(R.string.es_ws_availability_stale));
+    }
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_availability)
+        .setMessage(text.toString()).setPositiveButton(android.R.string.ok, null).show();
   }
 
   private String removalText(WorkspaceSession current, ResourceInventory.Entry entry)
