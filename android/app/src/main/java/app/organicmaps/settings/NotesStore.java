@@ -645,6 +645,34 @@ public final class NotesStore
     });
   }
 
+  /** Remove only the exact reviewed local evidence after a durable
+   * tombstone checkpoint. Never remove live notes or newer evidence. */
+  void clearAcknowledgedDeletions(List<DeletionEvidence> acknowledged) throws IOException
+  {
+    if (acknowledged.isEmpty()) return;
+    synchronized (LOCK)
+    {
+      Catalog data = load();
+      boolean changed = false;
+      for (DeletionEvidence evidence : acknowledged)
+      {
+        String id = evidence.noteId.toString();
+        if (!data.notes.containsKey(id) && evidence.equals(data.deletions.get(id)))
+        {
+          data.deletions.remove(id);
+          changed = true;
+        }
+      }
+      if (changed) commit(data);
+    }
+  }
+
+  public static void clearAcknowledgedDeletions(Context context, List<DeletionEvidence> acknowledged)
+      throws IOException
+  {
+    open(context).clearAcknowledgedDeletions(acknowledged);
+  }
+
   List<DeletionEvidence> deletionEvidence() throws IOException
   {
     synchronized (LOCK) { return List.copyOf(load().deletions.values()); }
