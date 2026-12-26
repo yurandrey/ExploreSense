@@ -132,3 +132,7 @@ Source 655aaaa: resource inventory and reconciliation decision model, existing d
 ## V0.4.3 workspace settings checkpoint (2026-12-26)
 
 Source 3e9b84c: settings subsection, persistent private selection, explicit create/connect/reselect/disconnect, device registry/name, resource display and both synchronization actions, explicit foreground download reconciliation and existing-map adoption. Static checks: 11 preference keys, 41 EN/RU string references, fragment and JNI wiring. Two Robolectric tests registered, not run; Android/native build and actual device validation pending. No user-data migration, automatic background sync or physical removal. Build held.
+
+## Selective object exchange added to V0.4.3 (2026-12-26)
+
+User requests importing/exporting built routes, recorded tracks and selected saved points for person-to-person exchange. Add interoperable GPX/KML/KMZ and versioned ExploreSense exchange package with explicit selection and privacy preview; extend existing sharing/import mechanisms, not full backup restore or new network service. Additional scope and tests in EXPLORESENSE_EXCHANGE_PLAN.md. Implementation in V0.4.3 alongside user-data migration; no build trigger.
