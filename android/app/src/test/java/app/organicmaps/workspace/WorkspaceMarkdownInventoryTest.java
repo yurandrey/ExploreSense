@@ -524,4 +524,125 @@ public class WorkspaceMarkdownInventoryTest
     catch (IOException expected) {}
   }
 
+  private static WorkspaceReplica confirmedMarkdown(WorkspaceNote base, WorkspaceRevision root)
+      throws Exception
+  {
+    var replica = new WorkspaceReplica(new Memory(), new Memory());
+    replica.publish(root);
+    var reservation = WorkspaceMarkdownProvenance.reserve(replica.refresh(), inventory(),
+        Map.of(), A, N, root.id());
+    replica.publish(reservation);
+    replica.publish(WorkspaceMarkdownProvenance.confirm(replica.refresh(), inventory(file(base)),
+        Map.of(), A, N, root.id()));
+    return replica;
+  }
+
+  @Test public void preserveLocalAndExternalSiblingsWithoutChoosingWinner() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var local = note("Trip", "Title", "local");
+    var external = note("Moved", "Renamed", "# Вода\r\n");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var files = inventory(file(external));
+    var plan = WorkspaceMarkdownConflict.prepare(replica.refresh(), files, baseline,
+        baseline, List.of(local), A, N);
+    assertEquals(2, plan.publications.size());
+    assertArrayEquals(local.encode(), plan.publications.get(0).payload());
+    assertArrayEquals(external.encode(), plan.publications.get(1).payload());
+    for (var revision : plan.publications)
+    {
+      assertEquals(N, revision.objectId());
+      assertEquals(Set.of(root.id()), revision.parents());
+      assertFalse(revision.deleted());
+    }
+    WorkspaceMarkdownConflict.verifySource(plan, files, baseline, baseline, List.of(local));
+    WorkspaceMarkdownConflict.verifyProgress(replica.refresh(), plan, 0);
+    replica.publish(plan.publications.get(0));
+    WorkspaceMarkdownConflict.verifyProgress(replica.refresh(), plan, 1);
+    var retry = WorkspaceMarkdownConflict.prepare(replica.refresh(), files, baseline,
+        baseline, List.of(local), A, N);
+    assertEquals(1, retry.publications.size());
+    assertEquals(plan.publications.get(1).id(), retry.publications.get(0).id());
+    replica.publish(retry.publications.get(0));
+    WorkspaceMarkdownConflict.verifyProgress(replica.refresh(), plan, 2);
+    assertEquals(plan.finalHeads, replica.refresh().history(N, WorkspaceNote.KIND).headIds());
+    var conflict = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(local), baseline);
+    assertEquals(1L, conflict.conflicts());
+    assertTrue(conflict.imports.isEmpty());
+    var resolution = WorkspaceNoteResolution.prepare(replica.refresh(), A, List.of(local),
+        baseline, conflict.reviewId, external, false);
+    assertEquals(plan.finalHeads, resolution.publications.get(0).parents());
+    assertEquals(root.id(), WorkspaceMarkdownProvenance.inspect(replica.refresh(), N).head);
+    try { WorkspaceMarkdownConflict.prepare(replica.refresh(), files, baseline,
+        baseline, List.of(local), A, N); fail(); }
+    catch (IOException expected) {}
+  }
+
+  @Test public void preserveExternalConflictAgainstSharedEditOrTombstone() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var external = note("Moved", "Renamed", "external");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var files = inventory(file(external));
+    var remote = live(note("Trip", "Title", "remote"), B, Set.of(root.id()));
+    replica.publish(remote);
+    var plan = WorkspaceMarkdownConflict.prepare(replica.refresh(), files, baseline,
+        baseline, List.of(base), A, N);
+    assertEquals(1, plan.publications.size());
+    assertTrue(plan.finalHeads.contains(remote.id()));
+    var tomb = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(remote.id()), true, new byte[0]);
+    replica.publish(tomb);
+    try { WorkspaceMarkdownConflict.verifyProgress(replica.refresh(), plan, 0); fail(); }
+    catch (IOException expected) {}
+    var deletionConflict = WorkspaceMarkdownConflict.prepare(replica.refresh(), files, baseline,
+        baseline, List.of(), A, N);
+    assertTrue(deletionConflict.finalHeads.contains(tomb.id()));
+    replica.publish(deletionConflict.publications.get(0));
+    WorkspaceMarkdownConflict.verifyProgress(replica.refresh(), deletionConflict, 1);
+    assertEquals(WorkspaceHistory.State.CONFLICT, replica.refresh().history(N, WorkspaceNote.KIND).state());
+    replica.publish(live(note("Trip", "Title", "late"), A, Set.of(root.id())));
+    try { WorkspaceMarkdownConflict.verifyProgress(replica.refresh(), deletionConflict, 1); fail(); }
+    catch (IOException expected) {}
+  }
+
+  @Test public void externalConflictReviewRejectsChangedSourcesAndUntrackedFiles() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var local = note("Trip", "Title", "local");
+    var external = note("Moved", "Renamed", "external");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var files = inventory(file(external));
+    var plan = WorkspaceMarkdownConflict.prepare(replica.refresh(), files, baseline,
+        baseline, List.of(local), A, N);
+    for (var wrong : List.of(inventory(), inventory(file(base), file(external)),
+        inventory(file(note("Elsewhere", external.title, external.text)))))
+    {
+      try { WorkspaceMarkdownConflict.verifySource(plan, wrong, baseline, baseline,
+          List.of(local)); fail(); }
+      catch (IOException expected) {}
+    }
+    for (var changed : List.of(List.of(base), List.<WorkspaceNote>of(), List.of(local, local)))
+    {
+      try { WorkspaceMarkdownConflict.verifySource(plan, files, baseline, baseline, changed); fail(); }
+      catch (IOException expected) {}
+    }
+    for (var equal : List.of(List.of(base), List.of(external), List.<WorkspaceNote>of()))
+    {
+      try { WorkspaceMarkdownConflict.prepare(replica.refresh(), files, baseline,
+          baseline, equal, A, N); fail(); }
+      catch (IOException expected) {}
+    }
+    try { WorkspaceMarkdownConflict.prepare(replica.refresh(), files, Map.of(),
+        baseline, List.of(local), A, N); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownConflict.verifySource(plan, files, baseline, Map.of(), List.of(local)); fail(); }
+    catch (IOException expected) {}
+  }
+
 }
