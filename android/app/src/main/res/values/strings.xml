@@ -1879,4 +1879,18 @@
     <string name="es_ws_note_auto_conflicts">Automatic synchronization. Conflicts: %1$d</string>
     <string name="es_ws_note_auto_details">Pending publications: %1$d\nPending imports: %2$d\nConflicts: %3$d\nNon-conflicting changes synchronize automatically. Conflicts and deletions remain unchanged.</string>
     <string name="es_ws_note_auto_deferred">Note synchronization resumes automatically when the note screen closes.</string>
+    <string name="es_ws_note_conflicts_review">Review note conflicts</string>
+    <string name="es_ws_note_local_missing">Local note is absent</string>
+    <string name="es_ws_note_local_version">Local version</string>
+    <string name="es_ws_note_deleted_version">Deleted version — %1$s / %2$s</string>
+    <string name="es_ws_note_shared_version">Shared version — %1$s / %2$s</string>
+    <string name="es_ws_note_versions">Note versions</string>
+    <string name="es_ws_note_delete_pending">Resolving a deletion is not supported yet. Choose a live version to retain the note.</string>
+    <string name="es_ws_note_use_version">Use this version</string>
+    <string name="es_ws_note_more_choices">Other choices</string>
+    <string name="es_ws_note_keep_all">Keep all live versions</string>
+    <string name="es_ws_note_combine">Edit and combine text</string>
+    <string name="es_ws_note_keep_all_confirm">Keep the selected version under the original note ID and save the other distinct live versions as separate notes? Existing map links remain on the original ID.</string>
+    <string name="es_ws_note_resolve_confirm">Use the selected or edited text as the shared note? This retains the original note ID. Earlier versions remain in the revision history, including deletion records.</string>
+    <string name="es_ws_note_resolved">Note resolution saved. Further synchronization is automatic.</string>
 </resources>

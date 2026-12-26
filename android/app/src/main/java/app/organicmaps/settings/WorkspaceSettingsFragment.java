@@ -32,6 +32,8 @@ import java.util.function.Consumer;
 import app.organicmaps.workspace.WorkspaceDeviceRecord;
 import app.organicmaps.workspace.WorkspaceSession;
 import app.organicmaps.workspace.WorkspaceNoteSync;
+import app.organicmaps.workspace.WorkspaceNote;
+import app.organicmaps.workspace.WorkspaceRevision;
 import app.organicmaps.workspace.WorkspaceNoteSyncStatus;
 import app.organicmaps.workspace.WorkspaceDownloadControl;
 import java.util.ArrayList;
@@ -245,17 +247,122 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
       if (plan == null) return;
       StringBuilder summary = new StringBuilder(getString(R.string.es_ws_note_auto_details,
           plan.publications.size(), plan.imports.size(), plan.conflicts()));
-      int shown = 0;
-      for (WorkspaceNoteSync.Entry entry : plan.entries)
-      {
-        if (entry.action != WorkspaceNoteSync.Action.CONFLICT) continue;
-        if (++shown > 20) { summary.append("\n…"); break; }
-        summary.append("\n").append(entry.local == null || entry.local.title.isEmpty() ?
-            entry.id.toString() : entry.local.title + " (" + entry.id + ")");
-      }
-      new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_sync_notes)
-          .setMessage(summary.toString()).setPositiveButton(android.R.string.ok, null).show();
+      PaletteAlertDialogBuilder dialog = new PaletteAlertDialogBuilder(requireContext());
+      dialog.setTitle(R.string.es_ws_sync_notes).setMessage(summary.toString())
+          .setPositiveButton(android.R.string.ok, null);
+      if (plan.conflicts() > 0)
+        dialog.setNeutralButton(R.string.es_ws_note_conflicts_review, (d,w) -> reviewNoteConflicts(ready, plan));
+      dialog.show();
     });
+  }
+
+  private void reviewNoteConflicts(WorkspaceSession current, WorkspaceNoteSync.Plan plan)
+  {
+    if (!isAdded() || !isResumed()) return;
+    List<WorkspaceNoteSync.Entry> conflicts = new ArrayList<>();
+    List<CharSequence> labels = new ArrayList<>();
+    for (WorkspaceNoteSync.Entry entry : plan.entries)
+    {
+      if (entry.action != WorkspaceNoteSync.Action.CONFLICT) continue;
+      conflicts.add(entry);
+      labels.add(entry.local == null || entry.local.title.isEmpty() ? entry.id.toString() :
+          entry.local.title + " (" + entry.id + ")");
+    }
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_note_conflicts_review)
+        .setItems(labels.toArray(new CharSequence[0]), (d,w) -> reviewNoteVersions(current, plan, conflicts.get(w)))
+        .setNegativeButton(android.R.string.cancel, null).show();
+  }
+
+  private void reviewNoteVersions(WorkspaceSession current, WorkspaceNoteSync.Plan plan,
+                                  WorkspaceNoteSync.Entry entry)
+  {
+    if (!isAdded() || !isResumed()) return;
+    List<WorkspaceNote> versions = new ArrayList<>();
+    List<CharSequence> labels = new ArrayList<>();
+    versions.add(entry.local);
+    labels.add(getString(entry.local == null ? R.string.es_ws_note_local_missing : R.string.es_ws_note_local_version));
+    try
+    {
+      for (WorkspaceRevision revision : entry.remote)
+      {
+        versions.add(revision.deleted() ? null : WorkspaceNote.decode(revision));
+        labels.add(getString(revision.deleted() ? R.string.es_ws_note_deleted_version :
+            R.string.es_ws_note_shared_version, revision.authorId().toString(), revision.id().substring(0, 12)));
+      }
+    }
+    catch (java.io.IOException ex) { message(R.string.es_ws_failed); return; }
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_note_versions)
+        .setItems(labels.toArray(new CharSequence[0]), (d,w) -> {
+          WorkspaceNote chosen = versions.get(w);
+          if (chosen == null) message(R.string.es_ws_note_delete_pending);
+          else showNoteVersion(current, plan, chosen);
+        }).setNegativeButton(android.R.string.cancel, null).show();
+  }
+
+  private void showNoteVersion(WorkspaceSession current, WorkspaceNoteSync.Plan plan, WorkspaceNote chosen)
+  {
+    if (!isAdded() || !isResumed()) return;
+    android.widget.ScrollView scroll = new android.widget.ScrollView(requireContext());
+    android.widget.TextView text = new android.widget.TextView(requireContext());
+    text.setTextIsSelectable(true);
+    int pad = (int) (16 * getResources().getDisplayMetrics().density);
+    text.setPadding(pad, pad, pad, pad);
+    text.setText(chosen.folder + "\n" + chosen.title + "\n\n" + chosen.text);
+    scroll.addView(text);
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_note_versions)
+        .setView(scroll)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(R.string.es_ws_note_use_version, (d,w) -> confirmNoteResolution(current, plan, chosen, false))
+        .setNeutralButton(R.string.es_ws_note_more_choices, (d,w) -> noteResolutionChoices(current, plan, chosen))
+        .show();
+  }
+
+  private void noteResolutionChoices(WorkspaceSession current, WorkspaceNoteSync.Plan plan, WorkspaceNote chosen)
+  {
+    if (!isAdded() || !isResumed()) return;
+    CharSequence[] choices = {getString(R.string.es_ws_note_keep_all), getString(R.string.es_ws_note_combine)};
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_note_more_choices)
+        .setItems(choices, (d,w) -> {
+          if (w == 0) confirmNoteResolution(current, plan, chosen, true);
+          else editResolvedNote(current, plan, chosen);
+        }).setNegativeButton(android.R.string.cancel, null).show();
+  }
+
+  private void editResolvedNote(WorkspaceSession current, WorkspaceNoteSync.Plan plan, WorkspaceNote chosen)
+  {
+    if (!isAdded() || !isResumed()) return;
+    EditText input = new EditText(requireContext());
+    input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+    input.setGravity(android.view.Gravity.TOP);
+    input.setMinLines(6);
+    input.setMaxLines(14);
+    input.setFilters(new InputFilter[] { new InputFilter.LengthFilter(WorkspaceNote.MAX_CHARS) });
+    input.setText(chosen.text);
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_note_combine).setView(input)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(android.R.string.ok, (d,w) -> {
+          try
+          {
+            WorkspaceNote combined = new WorkspaceNote(chosen.id, chosen.folder, chosen.title, input.getText().toString());
+            confirmNoteResolution(current, plan, combined, false);
+          }
+          catch (IllegalArgumentException ex) { message(R.string.es_ws_failed); }
+        }).show();
+  }
+
+  private void confirmNoteResolution(WorkspaceSession current, WorkspaceNoteSync.Plan plan,
+                                     WorkspaceNote chosen, boolean keepAll)
+  {
+    if (!isAdded() || !isResumed()) return;
+    new PaletteAlertDialogBuilder(requireContext())
+        .setMessage(keepAll ? R.string.es_ws_note_keep_all_confirm : R.string.es_ws_note_resolve_confirm)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(android.R.string.ok, (d,w) ->
+            run(context -> current.resolveNote(context, plan.reviewId, chosen, keepAll), false,
+                result -> {
+                  app.organicmaps.workspace.WorkspaceForegroundSync.requestSoon();
+                  message(R.string.es_ws_note_resolved);
+                })).show();
   }
 
   private void rename()

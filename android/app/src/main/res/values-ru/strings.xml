@@ -1792,4 +1792,18 @@
     <string name="es_ws_note_auto_conflicts">Автоматическая синхронизация. Конфликты: %1$d</string>
     <string name="es_ws_note_auto_details">Ожидают передачи: %1$d\nОжидают получения: %2$d\nКонфликты: %3$d\nБесконфликтные изменения синхронизируются автоматически. Конфликты и удаления сохраняются без изменений.</string>
     <string name="es_ws_note_auto_deferred">Синхронизация заметок автоматически возобновится после закрытия экрана заметок.</string>
+    <string name="es_ws_note_conflicts_review">Разрешить конфликты заметок</string>
+    <string name="es_ws_note_local_missing">Локальная заметка отсутствует</string>
+    <string name="es_ws_note_local_version">Локальная версия</string>
+    <string name="es_ws_note_deleted_version">Удалённая версия — %1$s / %2$s</string>
+    <string name="es_ws_note_shared_version">Общая версия — %1$s / %2$s</string>
+    <string name="es_ws_note_versions">Версии заметки</string>
+    <string name="es_ws_note_delete_pending">Разрешение конфликта в пользу удаления пока недоступно. Для сохранения заметки выберите существующую версию.</string>
+    <string name="es_ws_note_use_version">Выбрать версию</string>
+    <string name="es_ws_note_more_choices">Другие варианты</string>
+    <string name="es_ws_note_keep_all">Сохранить все существующие версии</string>
+    <string name="es_ws_note_combine">Изменить и объединить текст</string>
+    <string name="es_ws_note_keep_all_confirm">Сохранить выбранную версию под исходным идентификатором, а остальные отличающиеся версии — отдельными заметками? Ссылки с карты останутся у исходной заметки.</string>
+    <string name="es_ws_note_resolve_confirm">Использовать выбранный или отредактированный текст в общей заметке? Исходный идентификатор сохранится. Предыдущие версии и записи об удалении останутся в истории.</string>
+    <string name="es_ws_note_resolved">Решение конфликта сохранено. Дальнейшая синхронизация автоматическая.</string>
 </resources>
