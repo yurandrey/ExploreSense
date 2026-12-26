@@ -193,6 +193,7 @@ void GpsTrackRenderer::RenderTrack(ref_ptr<dp::GraphicsContext> context, ref_ptr
     // Skip rendering if there is no any point.
     if (m_points.empty())
     {
+      m_handlesCache.clear();
       m_needUpdate = false;
       return;
     }

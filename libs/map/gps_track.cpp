@@ -290,15 +290,17 @@ bool GpsTrack::UpdateStorage(bool needClear, bool discardUnreadable, vector<loca
   InitStorageIfNeed();
   try
   {
+    bool resetAlready=false;
     if (!m_storage && needClear && discardUnreadable)
     {
       if (!GpsTrackStorage::ResetFile(m_filePath))
         return false;
+      resetAlready=true;
       InitStorageIfNeed();
     }
     if (!m_storage)
       return false;
-    if (needClear)
+    if (needClear && !resetAlready)
       m_storage->Clear();
     m_storage->Append(points);
     if (needClear)
