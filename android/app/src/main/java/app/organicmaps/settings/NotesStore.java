@@ -3,6 +3,8 @@ package app.organicmaps.settings;
 import android.content.Context;
 import android.util.AtomicFile;
 import androidx.annotation.Nullable;
+import app.organicmaps.workspace.WorkspaceNote;
+import app.organicmaps.workspace.WorkspaceRevision;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -32,6 +34,8 @@ public final class NotesStore
   public static final int MAX_TITLE = 200;
   public static final int MAX_ARCHIVE_BYTES = 16 * 1024 * 1024;
   private static final int MAX_ENTRIES = 10000;
+  // Allow bounded device-local deletion evidence without reducing the portable archive limit.
+  private static final int MAX_LOCAL_BYTES = MAX_ARCHIVE_BYTES + 4 * 1024 * 1024;
   private static final Object LOCK = new Object();
   private static int workspaceViews;
 
@@ -121,7 +125,34 @@ public final class NotesStore
   {
     final Set<String> folders = new LinkedHashSet<>();
     final LinkedHashMap<String,Note> notes = new LinkedHashMap<>();
+    final LinkedHashMap<String,DeletionEvidence> deletions = new LinkedHashMap<>();
     boolean hasFolder(String path) { return "".equals(path) || folders.contains(path); }
+  }
+
+  /** Device-local proof of an explicit deletion of exact saved note contents.
+   * Not a portable tombstone and not permission to delete a remote note by itself. */
+  public static final class DeletionEvidence
+  {
+    public final UUID noteId, workspaceId, bindingEpoch;
+    public final String contentHash;
+
+    private DeletionEvidence(UUID noteId, UUID workspaceId, UUID bindingEpoch, String contentHash)
+    {
+      this.noteId = java.util.Objects.requireNonNull(noteId);
+      this.workspaceId = java.util.Objects.requireNonNull(workspaceId);
+      this.bindingEpoch = java.util.Objects.requireNonNull(bindingEpoch);
+      if (!WorkspaceRevision.validHash(contentHash)) throw new IllegalArgumentException("Invalid note digest");
+      this.contentHash = contentHash;
+    }
+
+    /** Evidence must match the active binding and the exact reviewed live revision.
+     * A future deletion planner must additionally verify ancestry and current heads. */
+    public boolean matches(UUID workspace, UUID epoch, WorkspaceRevision live)
+    {
+      return workspaceId.equals(workspace) && bindingEpoch.equals(epoch) && live != null &&
+          !live.deleted() && WorkspaceNote.KIND.equals(live.kind()) && noteId.equals(live.objectId()) &&
+          contentHash.equals(WorkspaceRevision.sha256(live.payload()));
+    }
   }
 
   private AtomicFile catalogFile() { return new AtomicFile(new File(directory,"catalog.json")); }
@@ -259,23 +290,98 @@ public final class NotesStore
     catch (JSONException ex) { throw new IOException("Invalid notes archive",ex); }
   }
 
+  /** Private catalog extension. Backups continue using the original v1/v2
+   * portable encoding and never include device-local deletion evidence. */
+  private static byte[] encodeLocal(Catalog data) throws IOException
+  {
+    byte[] portable = encode(data);
+    if (data.deletions.isEmpty()) return portable;
+    if (data.deletions.size() > MAX_ENTRIES) throw new IOException("Note deletion evidence limit");
+    try
+    {
+      JSONObject root = new JSONObject();
+      root.put("format", "ExploreSense-notes-local");
+      root.put("version", 1);
+      root.put("catalog", new JSONObject(utf8(portable)));
+      JSONArray deletions = new JSONArray();
+      for (DeletionEvidence evidence : data.deletions.values())
+      {
+        if (data.notes.containsKey(evidence.noteId.toString()))
+          throw new IOException("Live note has deletion evidence");
+        JSONObject item = new JSONObject();
+        item.put("id", evidence.noteId.toString());
+        item.put("workspace", evidence.workspaceId.toString());
+        item.put("epoch", evidence.bindingEpoch.toString());
+        item.put("hash", evidence.contentHash);
+        deletions.put(item);
+      }
+      root.put("deletions", deletions);
+      byte[] bytes = root.toString().getBytes(StandardCharsets.UTF_8);
+      if (bytes.length > MAX_LOCAL_BYTES) throw new IOException("Local notes catalog too large");
+      return bytes;
+    }
+    catch (JSONException ex) { throw new IOException("Invalid local notes catalog", ex); }
+  }
+
+  private static UUID evidenceUuid(JSONObject item, String key) throws JSONException, IOException
+  {
+    Object value = item.get(key);
+    if (!(value instanceof String text) || !validId(text))
+      throw new IOException("Invalid note deletion identity");
+    return UUID.fromString(text);
+  }
+
+  private static Catalog decodeLocal(byte[] bytes) throws IOException
+  {
+    if (bytes == null || bytes.length == 0 || bytes.length > MAX_LOCAL_BYTES)
+      throw new IOException("Invalid local notes catalog size");
+    try
+    {
+      JSONTokener tokener = new JSONTokener(utf8(bytes));
+      Object value = tokener.nextValue();
+      if (!(value instanceof JSONObject root) || tokener.nextClean() != 0)
+        throw new IOException("Invalid local notes catalog");
+      if ("ExploreSense-notes".equals(root.get("format"))) return decode(bytes);
+      if (!"ExploreSense-notes-local".equals(root.get("format")) || root.length() != 4 ||
+          !Integer.valueOf(1).equals(root.get("version")))
+        throw new IOException("Unknown local notes catalog format");
+      Catalog result = decode(root.getJSONObject("catalog").toString().getBytes(StandardCharsets.UTF_8));
+      JSONArray deletions = root.getJSONArray("deletions");
+      if (deletions.length() > MAX_ENTRIES) throw new IOException("Note deletion evidence limit");
+      for (int i = 0; i < deletions.length(); i++)
+      {
+        JSONObject item = deletions.getJSONObject(i);
+        if (item.length() != 4 || !(item.get("hash") instanceof String hash) ||
+            !WorkspaceRevision.validHash(hash))
+          throw new IOException("Invalid note deletion evidence");
+        UUID id = evidenceUuid(item, "id");
+        DeletionEvidence evidence = new DeletionEvidence(id, evidenceUuid(item, "workspace"),
+            evidenceUuid(item, "epoch"), hash);
+        if (result.notes.containsKey(id.toString()) || result.deletions.put(id.toString(), evidence) != null)
+          throw new IOException("Duplicate or live note deletion evidence");
+      }
+      return result;
+    }
+    catch (JSONException | IllegalArgumentException ex) { throw new IOException("Invalid local notes catalog", ex); }
+  }
+
   private void commit(Catalog data) throws IOException
   {
-    byte[] bytes = encode(data);
+    byte[] bytes = encodeLocal(data);
     if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory())
       throw new IOException("Cannot create notes directory");
     AtomicFile target = catalogFile();
     FileOutputStream out = target.startWrite();
     try { out.write(bytes); target.finishWrite(out); }
     catch (IOException | RuntimeException ex) { target.failWrite(out); throw ex; }
-    if (!Arrays.equals(bytes,readRaw(target,MAX_ARCHIVE_BYTES)))
+    if (!Arrays.equals(bytes,readRaw(target,MAX_LOCAL_BYTES)))
       throw new IOException("Notes write not verified");
   }
 
   private Catalog load() throws IOException
   {
-    byte[] bytes = readRaw(catalogFile(),MAX_ARCHIVE_BYTES);
-    if (bytes != null) return decode(bytes);
+    byte[] bytes = readRaw(catalogFile(),MAX_LOCAL_BYTES);
+    if (bytes != null) return decodeLocal(bytes);
     // Migrate the former UUID.txt format into root only after a verified catalog write.
     Catalog result = new Catalog();
     if (!directory.exists()) return result;
@@ -398,6 +504,7 @@ public final class NotesStore
       Catalog data = load();
       if (!data.hasFolder(folder)) throw new IOException("Missing folder");
       data.notes.put(id,new Note(id,folder,title,value,System.currentTimeMillis()));
+      data.deletions.remove(id);
       commit(data);
     }
   }
@@ -429,7 +536,58 @@ public final class NotesStore
   void delete(String id) throws IOException
   {
     if (!validId(id)) throw new IllegalArgumentException("Invalid note ID");
-    synchronized (LOCK) { Catalog data = load(); if (data.notes.remove(id) != null) commit(data); }
+    synchronized (LOCK)
+    {
+      Catalog data = load();
+      if (data.notes.remove(id) != null)
+      {
+        data.deletions.remove(id);
+        commit(data);
+      }
+    }
+  }
+
+  WorkspaceNote deletionCandidate(String id) throws IOException
+  {
+    if (!validId(id)) throw new IllegalArgumentException("Invalid note ID");
+    synchronized (LOCK)
+    {
+      Note note = load().notes.get(id);
+      if (note == null) throw new IOException("Missing note");
+      return new WorkspaceNote(UUID.fromString(note.id), note.folder, note.title, note.text);
+    }
+  }
+
+  /** Called after explicit confirmation and successful UI-thread link detachment.
+   * The exact reviewed note removal and local evidence share one AtomicFile commit.
+   * A missing note, backup import, or catalog reconciliation is never a delete request. */
+  void deleteReviewed(WorkspaceNote expected, @Nullable UUID workspace, @Nullable UUID epoch) throws IOException
+  {
+    if ((workspace == null) != (epoch == null)) throw new IllegalArgumentException("Incomplete workspace binding");
+    synchronized (LOCK)
+    {
+      Catalog data = load();
+      String id = expected.id.toString();
+      Note old = data.notes.get(id);
+      if (old == null || !old.folder.equals(expected.folder) || !old.title.equals(expected.title) ||
+          !old.text.equals(expected.text)) throw new IOException("Reviewed note changed");
+      data.notes.remove(id);
+      data.deletions.remove(id);
+      if (workspace != null)
+        data.deletions.put(id, new DeletionEvidence(expected.id, workspace, epoch,
+            WorkspaceRevision.sha256(expected.encode())));
+      commit(data);
+    }
+  }
+
+  List<DeletionEvidence> deletionEvidence() throws IOException
+  {
+    synchronized (LOCK) { return List.copyOf(load().deletions.values()); }
+  }
+
+  public static List<DeletionEvidence> workspaceDeletions(Context context) throws IOException
+  {
+    return open(context).deletionEvidence();
   }
 
   String createFolder(String parent,String name) throws IOException
@@ -454,6 +612,7 @@ public final class NotesStore
       if (next.equals(path)) return path;
       if (data.folders.contains(next)) throw new IOException("Folder already exists");
       Catalog updated = new Catalog();
+      updated.deletions.putAll(data.deletions);
       for (String item : data.folders)
         updated.folders.add(item.equals(path) || item.startsWith(path+"/") ? next+item.substring(path.length()) : item);
       for (Note note : data.notes.values())
@@ -552,6 +711,7 @@ public final class NotesStore
           path = parent(path);
         }
         catalog.notes.put(id, new Note(id, item.folder, item.title, item.text, System.currentTimeMillis()));
+        catalog.deletions.remove(id);
       }
       if (!imports.isEmpty()) store.commit(catalog);
     }
@@ -585,6 +745,7 @@ public final class NotesStore
           if (note.same(old)) continue;
         }
         data.notes.put(id,new Note(id,note.folder,note.title,note.text,note.modified));
+        data.deletions.remove(id);
         changed = true;
       }
       if (changed) commit(data);
