@@ -1881,10 +1881,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
       UiUtils.show(mPointChooser);
       mMapButtonsViewModel.setButtonsHidden(true);
     }
+    app.organicmaps.workspace.WorkspaceForegroundSync.resume(this);
     if (mOnmapDownloader != null)
       mOnmapDownloader.onResume();
-
-    app.organicmaps.workspace.WorkspaceForegroundSync.resume(this);
     mNavigationController.refresh(getApplicationContext());
     refreshLightStatusBar();
 

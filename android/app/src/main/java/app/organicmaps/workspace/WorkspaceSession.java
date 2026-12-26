@@ -172,44 +172,16 @@ public final class WorkspaceSession
     if (!registered.contains(device.id()) ||
         (mode == ResourceRemoval.Mode.SELECTED && !registered.equals(reviewedDevices)))
       throw new IOException("Device list changed");
-    java.util.Map<ResourceIntent.Key, ResourceInventory.Entry> reviewed = new java.util.HashMap<>();
-    for (ResourceInventory.Entry entry : inventory.entries()) reviewed.put(entry.key, entry);
-    Set<UUID> seen = new HashSet<>();
-    java.util.ArrayList<WorkspaceRevision> changes = new java.util.ArrayList<>();
-    for (ResourceIntent.Key key : keys)
-    {
-      if (!MapResourceAdapter.PROVIDER.equals(key.provider) || !MapResourceAdapter.TYPE.equals(key.type) ||
-          !seen.add(key.id())) throw new IOException("Invalid map selection");
-      List<WorkspaceRevision> revisions = fresh.revisionsFor(key.id(), ResourceIntent.KIND);
-      ResourceIntent.Evaluation current = ResourceIntent.evaluate(key, revisions);
-      ResourceInventory.Entry old = reviewed.get(key);
-      Set<String> heads = old == null ? java.util.Collections.emptySet() : old.evaluation.heads();
-      if (current.state() != ResourceIntent.State.READY || !heads.equals(current.heads()) ||
-          (old != null && old.evaluation.state() != ResourceIntent.State.READY))
-        throw new IOException("Map scope changed");
-      // Removing an unregistered map here must not create global membership.
-      changes.add(ResourceRemoval.operation(key, mode, selected, registered).append(device.id(), revisions));
-    }
+    List<WorkspaceRevision> changes = WorkspaceRemovalBatch.prepare(inventory, fresh, device.id(),
+        keys, mode, selected, registered);
     for (WorkspaceRevision change : changes)
     {
       ActiveWorkspace.requireCurrent(context, binding);
       replica.publish(change);
     }
     WorkspaceSession result = load(context, binding, device.name());
-    if (!result.inventory.complete()) throw new IOException("Removal batch not fully verified");
-    java.util.Map<ResourceIntent.Key, ResourceInventory.Entry> updated = new java.util.HashMap<>();
-    for (ResourceInventory.Entry entry : result.inventory.entries()) updated.put(entry.key, entry);
-    for (ResourceIntent.Key key : keys)
-    {
-      ResourceInventory.Entry entry = updated.get(key);
-      if (entry == null || entry.evaluation.state() != ResourceIntent.State.READY)
-        throw new IOException("Removal scope changed");
-      ResourceScope scope = entry.evaluation.scope();
-      if (mode == ResourceRemoval.Mode.HERE ? scope.wants(device.id()) :
-          mode == ResourceRemoval.Mode.ALL ? !scope.isRemoved() :
-          !scope.equals(ResourceScope.only(selected)))
-        throw new IOException("Removal scope changed");
-    }
+    if (!WorkspaceRemovalBatch.approved(result.inventory, changes))
+      throw new IOException("Removal batch not fully verified");
     return result;
   }
 

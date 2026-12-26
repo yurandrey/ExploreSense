@@ -210,6 +210,7 @@ jobs:
               --tests 'app.organicmaps.workspace.WorkspaceDownloadBatchTest' \
               --tests 'app.organicmaps.workspace.ResourceRemovalDirectiveTest' \
               --tests 'app.organicmaps.workspace.ResourceRemovalTest' \
+              --tests 'app.organicmaps.workspace.WorkspaceRemovalBatchTest' \
               --tests 'app.organicmaps.workspace.ActiveWorkspaceTest' \
               --tests 'app.organicmaps.workspace.WorkspaceManifestTest' \
               :sdk:testBetaUnitTest --tests 'app.organicmaps.sdk.widget.placepage.ExploreCoordinatesTest' \

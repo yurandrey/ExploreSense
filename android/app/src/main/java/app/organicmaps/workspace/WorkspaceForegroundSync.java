@@ -14,6 +14,7 @@ import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.util.ConnectionState;
 import app.organicmaps.sdk.util.concurrency.ThreadPool;
 import java.lang.ref.WeakReference;
+import java.util.function.BooleanSupplier;
 
 /** Foreground-only reconciliation. No service, alarm or network sync transport.
  * Shared folder reads are serialized with other workspace storage tasks. */
@@ -83,6 +84,8 @@ public final class WorkspaceForegroundSync
             if (MapResourceAdapter.plan(ready.inventory, entry, ready.device.id(), false) !=
                 ResourceReconciler.Action.DOWNLOAD) continue;
             MapResourceAdapter.reconcileDownload(ready.inventory, entry, ready.device.id(), false);
+            MAIN.removeCallbacks(TICK);
+            MAIN.postDelayed(TICK, 5_000L);
             break;
           }
         }
@@ -94,7 +97,7 @@ public final class WorkspaceForegroundSync
   /** Existing Wi-Fi location autodownload must respect explicit exclusions.
    * With a workspace, unlisted regions are not implicitly registered or loaded.
    * The normal manual button remains available. Without workspace retain old behavior. */
-  public static void locationDownload(Activity activity, String id)
+  public static void locationDownload(Activity activity, String id, BooleanSupplier stillRequested)
   {
     if (!visible(activity)) return;
     long now = SystemClock.elapsedRealtime();
@@ -115,7 +118,7 @@ public final class WorkspaceForegroundSync
           try
           {
             ActiveWorkspace.requireCurrent(context, null);
-            if (Config.isAutodownloadEnabled() && ConnectionState.INSTANCE.isWifiConnected() &&
+            if (stillRequested.getAsBoolean() && Config.isAutodownloadEnabled() && ConnectionState.INSTANCE.isWifiConnected() &&
                 MapManager.nativeIsWorkspaceMapLeaf(id) &&
                 MapManager.nativeGetStatus(id) == app.organicmaps.sdk.downloader.CountryItem.STATUS_DOWNLOADABLE &&
                 MapManager.nativeHasSpaceToDownloadCountry(id))

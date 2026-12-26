@@ -1853,4 +1853,5 @@
     <string name="es_ws_remove_unavailable">This selection cannot be safely handled by the shared inventory. Choose individual map regions.</string>
     <string name="es_ws_remove_saved">Removal scope saved. Confirm local file removal in Shared storage.</string>
     <string name="es_ws_remove_partial">Removal request could not be fully verified. Some metadata may have been saved. Check Shared storage; no file deletion was started.</string>
+    <string name="es_ws_retain_group_warning">The same selected device list will replace the scope of every region in this group.</string>
 </resources>

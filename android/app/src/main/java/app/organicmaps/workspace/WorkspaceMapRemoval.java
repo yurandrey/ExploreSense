@@ -127,9 +127,12 @@ public final class WorkspaceMapRemoval
         mode == ResourceRemoval.Mode.ALL || selected.isEmpty() ? R.string.es_ws_remove_all_confirm :
         R.string.es_ws_retain_confirm;
     new PaletteAlertDialogBuilder(activity)
-        .setMessage(activity.getString(R.string.es_ws_remove_count, keys.size()) + "\n" + activity.getString(text))
+        .setMessage(activity.getString(R.string.es_ws_remove_count, keys.size()) + "\n" + activity.getString(text) +
+            (mode == ResourceRemoval.Mode.SELECTED && keys.size() > 1 ?
+                "\n" + activity.getString(R.string.es_ws_retain_group_warning) : ""))
         .setNegativeButton(android.R.string.cancel, null)
         .setPositiveButton(android.R.string.ok, (d,w) -> {
+          if (!visible(activity)) return;
           Context context = activity.getApplicationContext();
           ThreadPool.getStorage().execute(() -> {
             try

@@ -184,7 +184,9 @@ public class OnmapDownloader implements MwmActivity.LeftAnimationTrackListener
                 if (TextUtils.equals(mCurrentCountry.id, country)
                     && MapManager.nativeHasSpaceToDownloadCountry(country))
                 {
-                  app.organicmaps.workspace.WorkspaceForegroundSync.locationDownload(mActivity, country);
+                  app.organicmaps.workspace.WorkspaceForegroundSync.locationDownload(mActivity, country, () ->
+                      !sAutodownloadLocked && mCurrentCountry != null && country.equals(mCurrentCountry.id) &&
+                      !RoutingController.get().isNavigating());
                 }
               }
             }
