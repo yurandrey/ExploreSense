@@ -18,7 +18,7 @@ public final class WorkspaceNoteSync
 {
   private WorkspaceNoteSync() {}
 
-  public enum Action { UNCHANGED, PUBLISH, IMPORT, CONFLICT }
+  public enum Action { UNCHANGED, PUBLISH, IMPORT, REMOVE, CONFLICT }
 
   public static final class Entry
   {
@@ -57,6 +57,15 @@ public final class WorkspaceNoteSync
       this.imports = List.copyOf(imports);
       this.acknowledged = Collections.unmodifiableMap(new TreeMap<>(acknowledged));
       this.reviewId = reviewId;
+    }
+
+    /** Materialization is separate from publication/import, on the UI thread.
+     * Keep the old live baseline until removal has actually succeeded. */
+    public Entry firstRemoval()
+    {
+      for (Entry entry : entries)
+        if (entry.action == Action.REMOVE) return entry;
+      return null;
     }
 
     public long conflicts()
@@ -168,14 +177,24 @@ public final class WorkspaceNoteSync
             }
           }
         }
-        else if (history.state() == WorkspaceHistory.State.DELETED && here == null)
+        else if (history.state() == WorkspaceHistory.State.DELETED)
         {
           WorkspaceRevision remote = history.heads().get(0);
-          if (base == null || remote.id().equals(baseId) ||
-              WorkspaceMapOwnership.descendsFrom(revisions, remote.id(), baseId))
+          boolean descendant = base == null || remote.id().equals(baseId) ||
+              WorkspaceMapOwnership.descendsFrom(revisions, remote.id(), baseId);
+          if (here == null && descendant)
           {
             action = Action.UNCHANGED;
             acknowledged.put(id, remote.id());
+          }
+          else if (here != null && base != null && !base.deleted() && descendant &&
+              Arrays.equals(content, base.payload()))
+          {
+            // Local bytes are exactly an acknowledged live ancestor of a
+            // complete, single tombstone head. No independent local edit is lost.
+            // Do NOT acknowledge deletion until the native links and note
+            // have actually been removed by the receiving device.
+            action = Action.REMOVE;
           }
         }
 
