@@ -1,0 +1,199 @@
+package app.organicmaps.workspace;
+
+import android.content.ContentResolver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.UriPermission;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.provider.DocumentsContract.Document;
+import app.organicmaps.backup.LocalBackupDocuments;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** Explicitly create or connect a local workspace. No implicit initialization
+ * of an existing/nonempty folder and no recovery by guessing an identity. */
+public final class SafWorkspace
+{
+  private static final String[] COLUMNS = {
+      Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE
+  };
+  private static final String REVISIONS = "revisions";
+  private final Context context;
+  private final ContentResolver resolver;
+  private final Uri tree, root;
+  private final UUID id;
+  private final Uri revisionDirectory;
+
+  private static final class Entry
+  {
+    final Uri uri;
+    final String name, mime;
+    Entry(Uri uri, String name, String mime) { this.uri = uri; this.name = name; this.mime = mime; }
+  }
+
+  private SafWorkspace(Context context, Uri tree, UUID expected, boolean create) throws IOException
+  {
+    if (!LocalBackupDocuments.isLocal(tree) || !DocumentsContract.isTreeUri(tree))
+      throw new IOException("Select a local document tree");
+    this.context = context.getApplicationContext();
+    resolver = this.context.getContentResolver();
+    this.tree = tree;
+    root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+    checkGrant();
+    if (create) initializeEmpty();
+    List<Entry> entries = children();
+    id = marker(entries).id();
+    if (expected != null && !expected.equals(id)) throw new IOException("Wrong workspace folder");
+    revisionDirectory = revisionDirectory(entries);
+    verify();
+  }
+
+  /** Called only after an explicit Android folder picker selection. */
+  public static void takeGrant(Context context, Uri tree, int returnedFlags) throws IOException
+  {
+    int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+    if (!LocalBackupDocuments.isLocal(tree) || !DocumentsContract.isTreeUri(tree) ||
+        (returnedFlags & flags) != flags)
+      throw new IOException("Local read/write folder required");
+    try { context.getContentResolver().takePersistableUriPermission(tree, flags); }
+    catch (RuntimeException ex) { throw new IOException("Cannot retain workspace permission", ex); }
+  }
+
+  public static SafWorkspace create(Context context, Uri tree) throws IOException
+  {
+    return new SafWorkspace(context, tree, null, true);
+  }
+
+  public static SafWorkspace open(Context context, Uri tree, UUID expected) throws IOException
+  {
+    return new SafWorkspace(context, tree, expected, false);
+  }
+
+  public UUID id() { return id; }
+  public Uri tree() { return tree; }
+  Uri revisionDirectory() { return revisionDirectory; }
+
+  private void checkGrant() throws IOException
+  {
+    for (UriPermission permission : resolver.getPersistedUriPermissions())
+      if (tree.equals(permission.getUri()) && permission.isReadPermission() && permission.isWritePermission())
+        return;
+    throw new IOException("Workspace folder permission missing");
+  }
+
+  private List<Entry> children() throws IOException
+  {
+    checkGrant();
+    Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(root));
+    List<Entry> result = new ArrayList<>();
+    try (Cursor cursor = resolver.query(children, COLUMNS, null, null, null))
+    {
+      if (cursor == null) throw new IOException("Cannot list workspace");
+      while (cursor.moveToNext())
+      {
+        if (result.size() >= 30000) throw new IOException("Workspace directory limit");
+        String name = cursor.getString(1), document = cursor.getString(0), mime = cursor.getString(2);
+        if (name == null || document == null || mime == null) throw new IOException("Invalid workspace entry");
+        result.add(new Entry(DocumentsContract.buildDocumentUriUsingTree(tree, document), name, mime));
+      }
+    }
+    catch (RuntimeException ex) { throw new IOException("Cannot access workspace folder", ex); }
+    return result;
+  }
+
+  private WorkspaceManifest marker(List<Entry> entries) throws IOException
+  {
+    Entry found = null;
+    for (Entry entry : entries)
+      if (WorkspaceManifest.looksLikeMarker(entry.name))
+      {
+        // An interrupted marker or duplicate cannot be guessed away.
+        if (found != null || Document.MIME_TYPE_DIR.equals(entry.mime))
+          throw new IOException("Ambiguous workspace identity");
+        found = entry;
+      }
+    if (found == null) throw new IOException("Workspace identity missing");
+    try (InputStream in = resolver.openInputStream(found.uri))
+    {
+      if (in == null) throw new IOException("Cannot read workspace identity");
+      ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+      byte[] buffer = new byte[128];
+      int count;
+      while ((count = in.read(buffer)) != -1)
+      {
+        if (count > 128 - bytes.size()) throw new IOException("Workspace identity too large");
+        bytes.write(buffer, 0, count);
+      }
+      return WorkspaceManifest.decode(found.name, bytes.toByteArray());
+    }
+    catch (RuntimeException ex) { throw new IOException("Workspace identity read failed", ex); }
+  }
+
+  private Uri revisionDirectory(List<Entry> entries) throws IOException
+  {
+    Uri found = null;
+    for (Entry entry : entries)
+      if (REVISIONS.equals(entry.name))
+      {
+        if (found != null || !Document.MIME_TYPE_DIR.equals(entry.mime))
+          throw new IOException("Ambiguous revision directory");
+        found = entry.uri;
+      }
+    if (found == null) throw new IOException("Workspace revision directory missing");
+    return found;
+  }
+
+  private void initializeEmpty() throws IOException
+  {
+    if (!children().isEmpty()) throw new IOException("Create workspace in an empty folder");
+    WorkspaceManifest manifest = new WorkspaceManifest(UUID.randomUUID());
+    try
+    {
+      Uri directory = DocumentsContract.createDocument(resolver, root, Document.MIME_TYPE_DIR, REVISIONS);
+      if (directory == null || !directory.equals(revisionDirectory(children())))
+        throw new IOException("Cannot create revision directory");
+      Uri file = DocumentsContract.createDocument(resolver, root, "application/octet-stream", manifest.filename());
+      if (file == null) throw new IOException("Cannot create workspace identity");
+      try (OutputStream out = resolver.openOutputStream(file, "wt"))
+      {
+        if (out == null) throw new IOException("Cannot write workspace identity");
+        out.write(manifest.encode());
+        out.flush();
+      }
+      if (!manifest.id().equals(marker(children()).id())) throw new IOException("Workspace creation not verified");
+    }
+    catch (RuntimeException ex) { throw new IOException("Workspace creation failed", ex); }
+    // Never delete files on failure; interrupted creation requires explicit recovery.
+  }
+
+  /** Revalidate binding before each shared scan/publication. Never follow a
+   * replaced root to a different workspace or redirect a cached history. */
+  void verify() throws IOException
+  {
+    List<Entry> entries = children();
+    if (!id.equals(marker(entries).id()) || !revisionDirectory.equals(revisionDirectory(entries)))
+      throw new IOException("Workspace binding changed");
+  }
+
+  public WorkspaceReplica replica() throws IOException
+  {
+    verify();
+    File root = new File(context.getNoBackupFilesDir(), "exploresense-workspaces");
+    File local = new File(new File(root, id.toString()), "known");
+    return new WorkspaceReplica(new PrivateRevisionStore(local), new SafRevisionStore(context, this));
+  }
+
+  public WorkspaceDeviceIdentity device(String initialName) throws IOException
+  {
+    verify();
+    return WorkspaceDeviceIdentity.open(context, id, initialName);
+  }
+}

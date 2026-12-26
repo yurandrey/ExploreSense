@@ -205,6 +205,7 @@ jobs:
               --tests 'app.organicmaps.workspace.WorkspaceCoreTest' \
               --tests 'app.organicmaps.workspace.WorkspaceReplicaTest' \
               --tests 'app.organicmaps.workspace.ResourceIntentTest' \
+              --tests 'app.organicmaps.workspace.WorkspaceManifestTest' \
               :sdk:testBetaUnitTest --tests 'app.organicmaps.sdk.widget.placepage.ExploreCoordinatesTest' \
               --tests 'app.organicmaps.sdk.util.ExploreNetworkPolicyTest' \
               --tests 'app.organicmaps.sdk.util.NetworkActivityMonitorTest' \

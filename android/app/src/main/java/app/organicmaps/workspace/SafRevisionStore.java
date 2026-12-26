@@ -7,7 +7,6 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
-import app.organicmaps.backup.LocalBackupDocuments;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -29,16 +28,17 @@ public final class SafRevisionStore implements RevisionStore
   };
   private static final String SUFFIX = ".esr";
   private final ContentResolver resolver;
+  private final SafWorkspace workspace;
   private final Uri tree;
   private final Uri directory;
 
-  public SafRevisionStore(Context context, Uri tree) throws IOException
+  SafRevisionStore(Context context, SafWorkspace workspace) throws IOException
   {
-    if (!LocalBackupDocuments.isLocal(tree) || !DocumentsContract.isTreeUri(tree))
-      throw new IOException("Select a local document tree");
     this.resolver = context.getContentResolver();
-    this.tree = tree;
-    this.directory = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+    this.workspace = workspace;
+    this.tree = workspace.tree();
+    this.directory = workspace.revisionDirectory();
+    workspace.verify();
     checkGrant();
     try (Cursor cursor = resolver.query(directory, COLUMNS, null, null, null))
     {
@@ -60,6 +60,7 @@ public final class SafRevisionStore implements RevisionStore
    * one another. A valid duplicate represents the same immutable revision. */
   private Map<String, List<Uri>> scan() throws IOException
   {
+    workspace.verify();
     checkGrant();
     Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(directory));
     Map<String, List<Uri>> result = new TreeMap<>();
@@ -163,11 +164,13 @@ public final class SafRevisionStore implements RevisionStore
         out.flush();
       }
       readDocument(staged, revision.id());
+      workspace.verify();
       Uri published = DocumentsContract.renameDocument(resolver, staged, name);
       if (published == null) throw new IOException("Provider could not publish revision");
       // The old URI may now refer to the published file. Never delete it.
       if (!name.equals(displayName(published))) throw new IOException("Provider changed published filename");
       readDocument(published, revision.id());
+      workspace.verify();
     }
     catch (RuntimeException ex) { throw new IOException("Shared revision publication failed", ex); }
     // Leave interrupted .part files untouched. They are never applied; the
