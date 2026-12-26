@@ -1411,6 +1411,16 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeAppendDraftP
   return frm()->GetRoutingManager().AppendDraftPoint(mercator::FromLatLon(lat,lon));
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeInsertDraftPoint(
+    JNIEnv *, jclass, jdouble lat, jdouble lon, jint beforeIndex)
+{
+  if (beforeIndex <= 0 || !std::isfinite(lat) || !std::isfinite(lon) ||
+      std::abs(lat) > mercator::YToLat(mercator::Bounds::kMaxY) || !mercator::ValidLon(lon))
+    return false;
+  return frm()->GetRoutingManager().InsertDraftPoint(mercator::FromLatLon(lat,lon),
+                                                     static_cast<size_t>(beforeIndex));
+}
+
 JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_Framework_nativeStartMixedPlanning(
     JNIEnv * env, jclass, jlong revision, jdoubleArray latLonPairs, jintArray modes)
 {

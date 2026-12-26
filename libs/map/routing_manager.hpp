@@ -287,6 +287,7 @@ public:
   void HideRoutePoint(RouteMarkType type, size_t intermediateIndex = 0);
   bool CouldAddIntermediatePoint() const;
   bool AppendDraftPoint(m2::PointD const & position);
+  bool InsertDraftPoint(m2::PointD const & position, size_t beforeIndex);
   bool IsMyPosition(RouteMarkType type, size_t intermediateIndex = 0);
 
   void RemoveRoute(bool deactivateFollowing);

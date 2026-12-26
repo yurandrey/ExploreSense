@@ -1680,4 +1680,8 @@
     <string name="es_note_target_route">Route: %1$s</string>
     <string name="es_astro_chart_rise">Rise %1$s</string>
     <string name="es_astro_chart_set">Set %1$s</string>
+    <string name="es_route_add_point">Add route point</string>
+    <string name="es_route_append_end">Append at end</string>
+    <string name="es_route_insert_between">Insert between points</string>
+    <string name="es_route_insert_leg">%1$d → %2$d: %3$s → %4$s</string>
 </resources>

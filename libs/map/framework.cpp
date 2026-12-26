@@ -2328,35 +2328,7 @@ void Framework::DeactivateHotelSearchMark()
 void Framework::OnTapEvent(place_page::BuildInfo const & buildInfo)
 {
   auto placePageInfo = BuildPlacePageInfo(buildInfo);
-  bool isRoutePoint = placePageInfo.IsRoutePoint();
-
-  if (m_routingManager.IsRoutingActive() && m_routingManager.GetCurrentRouterType() == routing::RouterType::Ruler &&
-      !buildInfo.m_isLongTap && !isRoutePoint)
-  {
-    DeactivateMapSelection();
-
-    // Continue route to the point
-    RouteMarkData data;
-    data.m_title = placePageInfo.GetTitle();
-    data.m_subTitle = std::string();
-    data.m_pointType = RouteMarkType::Finish;
-    data.m_intermediateIndex = m_routingManager.GetRoutePointsCount() - 1;
-    data.m_isMyPosition = false;
-
-    if (placePageInfo.IsBookmark())
-      // Continue route to exact bookmark position.
-      data.m_position = placePageInfo.GetBookmarkData().m_point;
-    else
-      data.m_position = buildInfo.m_mercator;
-
-    m_routingManager.ContinueRouteToPoint(std::move(data));
-
-    // Refresh route
-    m_routingManager.RemoveRoute(false /* deactivateFollowing */);
-    m_routingManager.BuildRoute();
-
-    return;
-  }
+  // Route points are changed only by explicit planner actions, not by ordinary taps.
 
   if (buildInfo.m_isLongTap)
   {

@@ -1690,6 +1690,31 @@ bool RoutingManager::AppendDraftPoint(m2::PointD const & position)
   return true;
 }
 
+bool RoutingManager::InsertDraftPoint(m2::PointD const & position, size_t beforeIndex)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ("InsertDraftPoint"));
+  if (!m_bmManager || m_mixedJourney || IsRouteBuilding() || IsRoutingFollowing() ||
+      IsPreviewingTurn() || !std::isfinite(position.x) || !std::isfinite(position.y) ||
+      !mercator::ValidX(position.x) || !mercator::ValidY(position.y))
+    return false;
+  auto const points = GetRoutePoints();
+  if (points.size() < 2 || points.size() >= RoutePointsLayout::kMaxIntermediatePointsCount + 2 ||
+      beforeIndex == 0 || beforeIndex >= points.size() ||
+      points.front().m_pointType != RouteMarkType::Start || points.back().m_pointType != RouteMarkType::Finish)
+    return false;
+  for (auto const & p : points)
+    if (p.m_isPassed || p.m_position.EqualDxDy(position, mercator::kPointEqualityEps))
+      return false;
+  CloseRouting(false);
+  RouteMarkData mark;
+  mark.m_position = position;
+  mark.m_pointType = RouteMarkType::Intermediate;
+  mark.m_intermediateIndex = beforeIndex - 1;
+  mark.m_isVisible = true;
+  RoutePointsLayout(*m_bmManager).AddRoutePoint(std::move(mark));
+  return true;
+}
+
 void RoutingManager::AddRoutePoint(RouteMarkData && markData, bool reorderIntermediatePoints)
 {
   if (m_mixedJourney) return;

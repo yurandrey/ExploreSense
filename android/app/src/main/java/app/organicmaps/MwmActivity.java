@@ -693,9 +693,15 @@ public class MwmActivity extends BaseMwmFragmentActivity
     RoutingController controller = RoutingController.get();
     if (append)
     {
-      if (!controller.appendDraftPoint(center[0],center[1]))
-        Toast.makeText(this,R.string.es_route_append_failed,Toast.LENGTH_SHORT).show();
-      else closePlacePage();
+      RouteMarkData[] points = Framework.nativeGetRoutePoints();
+      if (points.length < 2) appendCenterPoint(center);
+      else new PaletteAlertDialogBuilder(this).setTitle(R.string.es_route_add_point)
+          .setItems(new CharSequence[]{getText(R.string.es_route_append_end),getText(R.string.es_route_insert_between)},
+              (dialog,which) -> {
+                if (!canEditRoutePoints()) return;
+                if (which == 0) appendCenterPoint(center);
+                else showInsertionLegs(points,center);
+              }).setNegativeButton(android.R.string.cancel,null).show();
       return;
     }
     MapObject point = MapObject.createMapObject(FeatureId.EMPTY, MapObject.POI, "", "", center[0], center[1]);
@@ -703,7 +709,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     choices.add(getText(R.string.es_route_center_start));
     choices.add(getText(R.string.es_route_center_finish));
     if (controller.getStartPoint() != null && controller.getEndPoint() != null && controller.isStopPointAllowed())
-      choices.add(getText(R.string.es_route_center_stop));
+      choices.add(getText(R.string.es_route_insert_between));
     new PaletteAlertDialogBuilder(this)
         .setTitle(getString(R.string.es_route_center_coordinates, center[0], center[1]))
         .setItems(choices.toArray(new CharSequence[0]), (dialog, which) -> {
@@ -720,10 +726,47 @@ public class MwmActivity extends BaseMwmFragmentActivity
           if (which == 0) controller.setStartPoint(point);
           else if (which == 1) controller.setEndPoint(point);
           else if (which == 2 && controller.getStartPoint() != null &&
-              controller.getEndPoint() != null && controller.isStopPointAllowed()) controller.addStop(point);
+              controller.getEndPoint() != null && controller.isStopPointAllowed())
+          {
+            showInsertionLegs(Framework.nativeGetRoutePoints(),center);
+            return;
+          }
           closePlacePage();
         })
         .setNegativeButton(android.R.string.cancel, null).show();
+  }
+
+  private void appendCenterPoint(double[] center)
+  {
+    if (!canEditRoutePoints() || !RoutingController.get().appendDraftPoint(center[0],center[1]))
+      Toast.makeText(this,R.string.es_route_append_failed,Toast.LENGTH_SHORT).show();
+    else closePlacePage();
+  }
+
+  private void showInsertionLegs(RouteMarkData[] points,double[] center)
+  {
+    if (points.length < 2 || !canEditRoutePoints()) return;
+    CharSequence[] labels = new CharSequence[points.length-1];
+    for (int i = 0; i < labels.length; i++)
+    {
+      RouteMarkData a = points[i], b = points[i+1];
+      String from = a.mTitle == null || a.mTitle.isEmpty() ?
+          getString(R.string.es_route_center_coordinates,a.mLat,a.mLon) : a.mTitle;
+      String to = b.mTitle == null || b.mTitle.isEmpty() ?
+          getString(R.string.es_route_center_coordinates,b.mLat,b.mLon) : b.mTitle;
+      labels[i] = getString(R.string.es_route_insert_leg,i+1,i+2,from,to);
+    }
+    new PaletteAlertDialogBuilder(this).setTitle(R.string.es_route_insert_between)
+        .setItems(labels,(dialog,which) -> {
+          if (!canEditRoutePoints() ||
+              !RoutingController.get().insertDraftPoint(points,which+1,center[0],center[1]))
+            Toast.makeText(this,R.string.es_route_append_failed,Toast.LENGTH_SHORT).show();
+          else
+          {
+            closeMixedMapPreview();
+            closePlacePage();
+          }
+        }).setNegativeButton(android.R.string.cancel,null).show();
   }
 
   public void showMixedRoutePlanner()

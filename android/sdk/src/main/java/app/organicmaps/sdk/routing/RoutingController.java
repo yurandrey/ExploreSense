@@ -1250,6 +1250,34 @@ public class RoutingController
     if (!isPlanning() || isMixedJourney() || isBuilding() || isPreviewingTurn()) return false;
     applyRemovingIntermediatePointsTransaction();
     if (!Framework.nativeAppendDraftPoint(lat,lon)) return false;
+    invalidateSequentialDraft();
+    return true;
+  }
+
+  /** Explicit intermediate insertion against an unchanged ordered snapshot. */
+  public boolean insertDraftPoint(@NonNull RouteMarkData[] expected,int beforeIndex,double lat,double lon)
+  {
+    if (!isPlanning() || isMixedJourney() || isBuilding() || isPreviewingTurn()) return false;
+    RouteMarkData[] points = Framework.nativeGetRoutePoints();
+    if (points.length != expected.length || beforeIndex <= 0 || beforeIndex >= points.length) return false;
+    for (int i = 0; i < points.length; i++)
+    {
+      RouteMarkData a = points[i], b = expected[i];
+      if (a.mIsPassed || a.mPointType != b.mPointType || a.mIntermediateIndex != b.mIntermediateIndex ||
+          a.mIsMyPosition != b.mIsMyPosition || a.mIsPassed != b.mIsPassed ||
+          Double.doubleToLongBits(a.mLat) != Double.doubleToLongBits(b.mLat) ||
+          Double.doubleToLongBits(a.mLon) != Double.doubleToLongBits(b.mLon)) return false;
+    }
+    boolean rebuild = isBuilt() && mMixedDraft.plan() == null;
+    applyRemovingIntermediatePointsTransaction();
+    if (!Framework.nativeInsertDraftPoint(lat,lon,beforeIndex)) return false;
+    invalidateSequentialDraft();
+    if (rebuild) build(false);
+    return true;
+  }
+
+  private void invalidateSequentialDraft()
+  {
     mSequentialDraft = true;
     mWaitingPoiPickType = null;
     mContainsCachedResult = false;
@@ -1260,7 +1288,6 @@ public class RoutingController
     mLastBuildProgress = 0;
     setBuildState(BuildState.NONE);
     updatePlan();
-    return true;
   }
 
   public boolean calculateDraft()
