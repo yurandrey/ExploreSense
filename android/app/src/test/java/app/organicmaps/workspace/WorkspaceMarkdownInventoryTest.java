@@ -739,4 +739,103 @@ public class WorkspaceMarkdownInventoryTest
     catch (IOException expected) {}
   }
 
+  @Test public void reviewedRecoveryActionsAreBoundToIntentAndExactPhase() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var edit = live(note("Trip", "Title", "changed"), B, Set.of(root.id()));
+    replica.publish(edit);
+    var plan = WorkspaceMarkdownUpdate.prepare(replica.refresh(), inventory(file(base)), baseline, N, edit.id());
+    var intent = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, A);
+    var other = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, B);
+    var tokens = new java.util.HashSet<String>();
+    for (var phase : WorkspaceMarkdownUpdate.Phase.values())
+    {
+      var expected = switch (phase)
+      {
+        case INITIAL, STAGED, BACKED_UP -> Set.of(WorkspaceMarkdownUpdate.RecoveryAction.RESUME,
+            WorkspaceMarkdownUpdate.RecoveryAction.CANCEL);
+        case PROMOTED -> Set.of(WorkspaceMarkdownUpdate.RecoveryAction.FINISH);
+        case AMBIGUOUS -> Set.<WorkspaceMarkdownUpdate.RecoveryAction>of();
+      };
+      assertEquals(expected, WorkspaceMarkdownUpdate.recoveryActions(phase));
+      String token = WorkspaceMarkdownUpdate.recoveryReview(plan, intent, phase);
+      assertTrue(tokens.add(token));
+      assertEquals(token, WorkspaceMarkdownUpdate.recoveryReview(plan, intent, phase));
+      assertFalse(token.equals(WorkspaceMarkdownUpdate.recoveryReview(plan, other, phase)));
+    }
+    try { WorkspaceMarkdownUpdate.recoveryReview(plan, root, WorkspaceMarkdownUpdate.Phase.INITIAL); fail(); }
+    catch (IOException expected) {}
+  }
+
+  @Test public void cancellationRetainsOriginalProjectionAndAllowsDistinctNewAttempt() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var edit = live(note("Trip", "Title", "changed"), B, Set.of(root.id()));
+    replica.publish(edit);
+    var plan = WorkspaceMarkdownUpdate.prepare(replica.refresh(), inventory(file(base)), baseline, N, edit.id());
+    var intent = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, A);
+    replica.publish(intent);
+    var pending = replica.refresh();
+    for (var wrong : List.of(plan.withoutOriginal, plan.after))
+    {
+      try { WorkspaceMarkdownUpdateJournal.cancel(pending, wrong, baseline, N, intent, A); fail(); }
+      catch (IOException expected) {}
+    }
+    var receipt = WorkspaceMarkdownUpdateJournal.cancel(pending, plan.before, baseline, N, intent, A);
+    replica.publish(receipt);
+    var cancelled = replica.refresh();
+    var state = WorkspaceMarkdownUpdateJournal.inspect(cancelled, N);
+    assertTrue(state.cancelled);
+    assertFalse(state.pending);
+    assertFalse(state.conflict);
+    assertEquals(root.id(), WorkspaceMarkdownProvenance.inspect(cancelled, N).head);
+    assertEquals(Set.of(edit.id()), cancelled.history(N, WorkspaceNote.KIND).headIds());
+    WorkspaceMarkdownUpdateJournal.requireIdle(cancelled, N);
+    try { WorkspaceMarkdownUpdate.recoveryPlan(cancelled, plan.before, baseline, N, intent.id()); fail(); }
+    catch (IOException expected) {}
+    var retry = WorkspaceMarkdownUpdateJournal.begin(cancelled, plan, A);
+    assertEquals(Set.of(receipt.id()), retry.parents());
+    assertFalse(intent.id().equals(retry.id()));
+    assertFalse(WorkspaceMarkdownUpdateJournal.stageName(intent).equals(WorkspaceMarkdownUpdateJournal.stageName(retry)));
+    replica.publish(retry);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(replica.refresh(), N).pending);
+    replica.publish(WorkspaceMarkdownProvenance.advance(replica.refresh(), plan.after, baseline, A, N, edit.id()));
+    try { WorkspaceMarkdownUpdateJournal.cancel(replica.refresh(), plan.before, baseline, N, retry, A); fail(); }
+    catch (IOException expected) {}
+    var done = WorkspaceMarkdownUpdateJournal.complete(replica.refresh(), plan.after, baseline, N, retry, A);
+    replica.publish(done);
+    assertFalse(WorkspaceMarkdownUpdateJournal.inspect(replica.refresh(), N).cancelled);
+  }
+
+  @Test public void cancellationCannotClearCompetingIntentsOrChangedSharedHead() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var edit = live(note("Trip", "Title", "changed"), B, Set.of(root.id()));
+    replica.publish(edit);
+    var plan = WorkspaceMarkdownUpdate.prepare(replica.refresh(), inventory(file(base)), baseline, N, edit.id());
+    var intent = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, A);
+    var competing = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, B);
+    replica.publish(intent);
+    try { WorkspaceMarkdownUpdateJournal.cancel(replica.refresh(), plan.before, Map.of(), N, intent, A); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownUpdateJournal.cancel(replica.refresh(), plan.before, baseline, N, competing, A); fail(); }
+    catch (IOException expected) {}
+    replica.publish(live(note("Trip", "Title", "newer"), B, Set.of(edit.id())));
+    try { WorkspaceMarkdownUpdateJournal.cancel(replica.refresh(), plan.before, baseline, N, intent, A); fail(); }
+    catch (IOException expected) {}
+    replica.publish(competing);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(replica.refresh(), N).conflict);
+    try { WorkspaceMarkdownUpdateJournal.cancel(replica.refresh(), plan.before, baseline, N, intent, A); fail(); }
+    catch (IOException expected) {}
+  }
+
 }
