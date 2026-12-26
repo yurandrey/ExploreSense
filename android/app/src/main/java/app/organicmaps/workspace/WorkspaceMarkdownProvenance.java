@@ -31,13 +31,15 @@ public final class WorkspaceMarkdownProvenance
 
   public static final class State
   {
-    public final WorkspaceRevision reservation;
+    public final WorkspaceRevision reservation, proof;
     public final String head;
     public final boolean verified, conflict;
 
-    private State(WorkspaceRevision reservation, String head, boolean verified, boolean conflict)
+    private State(WorkspaceRevision reservation, WorkspaceRevision proof, String head,
+                  boolean verified, boolean conflict)
     {
       this.reservation = reservation;
+      this.proof = proof;
       this.head = head;
       this.verified = verified;
       this.conflict = conflict;
@@ -81,19 +83,51 @@ public final class WorkspaceMarkdownProvenance
         references.put(record.id(), parts[2]);
         if (!verified) roots.put(record.id(), record);
       }
-      boolean verified = false;
+      // Every confirmation references a reservation or an earlier confirmation.
+      // First confirmation must name the reserved version; later observations
+      // can advance only along the note's own causal history.
+      Map<String, WorkspaceRevision> observations = new java.util.TreeMap<>();
+      List<WorkspaceRevision> noteHistory = snapshot.revisionsFor(note, WorkspaceNote.KIND);
       for (WorkspaceRevision record : records)
         if (!record.parents().isEmpty())
         {
           String parent = record.parents().iterator().next();
-          if (!roots.containsKey(parent) || !references.get(parent).equals(references.get(record.id())))
+          String previous = references.get(parent), current = references.get(record.id());
+          if (previous == null || (!previous.equals(current) &&
+              (roots.containsKey(parent) ||
+               !WorkspaceMapOwnership.descendsFrom(noteHistory, current, previous))))
             throw new IOException("Invalid Markdown confirmation");
-          verified = true;
+          observations.putIfAbsent(current, record);
         }
-      if (roots.size() > 1) return new State(null, null, false, true);
-      if (roots.isEmpty()) return new State(null, null, false, false);
+      if (roots.size() > 1) return new State(null, null, null, false, true);
+      if (roots.isEmpty())
+      {
+        if (!records.isEmpty()) throw new IOException("Missing Markdown reservation");
+        return new State(null, null, null, false, false);
+      }
       WorkspaceRevision root = roots.values().iterator().next();
-      return new State(root, references.get(root.id()), verified, false);
+      if (observations.isEmpty()) return new State(root, null, references.get(root.id()), false, false);
+
+      // Find maximal observed note versions, not the newest timestamp or
+      // metadata record. Late duplicate or older confirmations cannot
+      // regress the observed file version. Incomparable versions conflict.
+      Set<String> ancestors = new java.util.HashSet<>();
+      java.util.ArrayDeque<String> pending = new java.util.ArrayDeque<>();
+      for (String observed : observations.keySet()) pending.addAll(sources.get(observed).parents());
+      while (!pending.isEmpty())
+      {
+        String ancestor = pending.removeFirst();
+        if (ancestors.add(ancestor))
+        {
+          WorkspaceRevision source = sources.get(ancestor);
+          if (source == null) throw new IOException("Missing observed note ancestor");
+          pending.addAll(source.parents());
+        }
+      }
+      observations.keySet().removeAll(ancestors);
+      if (observations.size() != 1) return new State(root, null, null, false, true);
+      var latest = observations.entrySet().iterator().next();
+      return new State(root, latest.getValue(), latest.getKey(), true, false);
     }
     catch (IllegalArgumentException ex) { throw new IOException("Invalid Markdown provenance identity", ex); }
   }
@@ -141,6 +175,27 @@ public final class WorkspaceMarkdownProvenance
     if (state.verified) return null;
     WorkspaceRevision record = new WorkspaceRevision(objectId(note), author, KIND,
         Set.of(state.reservation.id()), false, payload(note, head, true));
+    snapshot.requireCapacity(List.of(record));
+    return record;
+  }
+
+  /** Record an exact later file observation. Unknown devices may recover
+   * an already confirmed version but cannot advance an untracked file. */
+  public static WorkspaceRevision advance(WorkspaceReplica.Snapshot snapshot,
+      WorkspaceMarkdownInventory files, Map<UUID, String> projected,
+      UUID author, UUID note, String head) throws IOException
+  {
+    State state = inspect(snapshot, note);
+    if (author == null || !WorkspaceRevision.validHash(head) || state.conflict ||
+        !state.verified || state.proof == null)
+      throw new IOException("Markdown projection not confirmed");
+    files.acknowledgeExact(snapshot, projected, Map.of(note, head));
+    if (head.equals(state.head)) return null;
+    if (!projected.containsKey(note) || !WorkspaceMapOwnership.descendsFrom(
+        snapshot.revisionsFor(note, WorkspaceNote.KIND), head, state.head))
+      throw new IOException("Markdown observation not descended from confirmed version");
+    WorkspaceRevision record = new WorkspaceRevision(objectId(note), author, KIND,
+        Set.of(state.proof.id()), false, payload(note, head, true));
     snapshot.requireCapacity(List.of(record));
     return record;
   }
