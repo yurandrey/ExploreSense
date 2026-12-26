@@ -310,4 +310,113 @@ public class WorkspaceMarkdownInventoryTest
     catch (IOException expected) {}
   }
 
+  @Test public void sharedReservationPreventsRecreationOnNewDevice() throws Exception
+  {
+    var base = note("Trip", "Title", "body");
+    var shared = new Memory();
+    var replica = new WorkspaceReplica(new Memory(), shared);
+    var root = live(base, A, Set.of());
+    replica.publish(root);
+    var empty = inventory();
+    var reservation = WorkspaceMarkdownProvenance.reserve(replica.refresh(), empty, Map.of(), A, N, root.id());
+    assertFalse(WorkspaceMarkdownProvenance.inspect(replica.refresh(), N).seen());
+    replica.publish(reservation);
+    var second = new WorkspaceReplica(new Memory(), shared);
+    var snapshot = second.refresh();
+    assertEquals(WorkspaceMarkdownInventory.Action.RESERVED, action(empty, second, Map.of()));
+    assertTrue(WorkspaceMarkdownProvenance.inspect(snapshot, N).seen());
+    assertFalse(WorkspaceMarkdownProvenance.inspect(snapshot, N).verified);
+    try { empty.creationCandidate(snapshot, Map.of(), N, root.id()); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownProvenance.reserve(snapshot, empty, Map.of(), B, N, root.id()); fail(); }
+    catch (IOException expected) {}
+    assertArrayEquals(base.encode(), empty.creationCandidate(snapshot, Map.of(), N, root.id(),
+        reservation).encode());
+    try { WorkspaceMarkdownProvenance.confirm(snapshot, empty, Map.of(), B, N, root.id()); fail(); }
+    catch (IOException expected) {}
+  }
+
+  @Test public void firstProjectionRecoveryRequiresExactFileAndSupportsOtherDevices() throws Exception
+  {
+    var base = note("Trip", "Title", "body");
+    var shared = new Memory();
+    var replica = new WorkspaceReplica(new Memory(), shared);
+    var root = live(base, A, Set.of());
+    replica.publish(root);
+    var reservation = WorkspaceMarkdownProvenance.reserve(replica.refresh(), inventory(),
+        Map.of(), A, N, root.id());
+    replica.publish(reservation);
+    var second = new WorkspaceReplica(new Memory(), shared);
+    var exact = inventory(file(base));
+    var snapshot = second.refresh();
+    assertEquals(WorkspaceMarkdownInventory.Action.RECOVERABLE, action(exact, second, Map.of()));
+    for (var wrong : List.of(inventory(), inventory(file(note("Trip", "Title", ""))),
+        inventory(file(base), file(note("Moved", "Title", "body")))))
+    {
+      try { WorkspaceMarkdownProvenance.confirm(snapshot, wrong, Map.of(), B, N, root.id()); fail(); }
+      catch (IOException expected) {}
+    }
+    var confirmation = WorkspaceMarkdownProvenance.confirm(snapshot, exact, Map.of(), B, N, root.id());
+    assertEquals(Set.of(reservation.id()), confirmation.parents());
+    second.publish(confirmation);
+    var verified = replica.refresh();
+    WorkspaceMarkdownProvenance.requireConfirmed(verified, N, root.id());
+    assertNull(WorkspaceMarkdownProvenance.confirm(verified, exact, Map.of(), A, N, root.id()));
+    assertEquals(Map.of(N, root.id()), exact.acknowledgeExact(verified, Map.of(), Map.of(N, root.id())));
+    assertEquals(WorkspaceMarkdownInventory.Action.RESERVED, action(inventory(), replica, Map.of()));
+    try { inventory().creationCandidate(verified, Map.of(), N, root.id(), reservation); fail(); }
+    catch (IOException expected) {}
+    var newer = live(note("Trip", "Title", "new body"), A, Set.of(root.id()));
+    replica.publish(newer);
+    assertEquals(WorkspaceMarkdownInventory.Action.CONFLICT, action(exact, replica, Map.of()));
+    try { WorkspaceMarkdownProvenance.confirm(replica.refresh(), exact, Map.of(), B, N, root.id()); fail(); }
+    catch (IOException expected) {}
+  }
+
+  @Test public void concurrentFirstReservationsBlockCreationAndAcknowledgement() throws Exception
+  {
+    var base = note("Trip", "Title", "body");
+    var replica = new WorkspaceReplica(new Memory(), new Memory());
+    var root = live(base, A, Set.of());
+    replica.publish(root);
+    var snapshot = replica.refresh();
+    var empty = inventory();
+    var first = WorkspaceMarkdownProvenance.reserve(snapshot, empty, Map.of(), A, N, root.id());
+    var second = WorkspaceMarkdownProvenance.reserve(snapshot, empty, Map.of(), B, N, root.id());
+    replica.publish(first);
+    replica.publish(second);
+    var conflicted = replica.refresh();
+    assertTrue(WorkspaceMarkdownProvenance.inspect(conflicted, N).conflict);
+    assertEquals(WorkspaceMarkdownInventory.Action.CONFLICT, action(empty, replica, Map.of()));
+    assertEquals(WorkspaceMarkdownInventory.Action.CONFLICT, action(inventory(file(base)),
+        replica, Map.of(N, root.id())));
+    try { empty.creationCandidate(conflicted, Map.of(), N, root.id(), first); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownProvenance.confirm(conflicted, inventory(file(base)),
+        Map.of(), A, N, root.id()); fail(); }
+    catch (IOException expected) {}
+  }
+
+  @Test public void missingAndMalformedProvenanceFailsClosed() throws Exception
+  {
+    var base = note("Trip", "Title", "body");
+    var shared = new Memory();
+    var replica = new WorkspaceReplica(new Memory(), shared);
+    var root = live(base, A, Set.of());
+    replica.publish(root);
+    var reservation = WorkspaceMarkdownProvenance.reserve(replica.refresh(), inventory(),
+        Map.of(), A, N, root.id());
+    replica.publish(reservation);
+    shared.records.remove(reservation.id());
+    assertFalse(replica.refresh().sharedComplete());
+    try { WorkspaceMarkdownProvenance.inspect(replica.refresh(), N); fail(); }
+    catch (IOException expected) {}
+    replica.retryKnown(reservation.id());
+    var malformed = new WorkspaceRevision(WorkspaceMarkdownProvenance.objectId(N), B,
+        WorkspaceMarkdownProvenance.KIND, Set.of(reservation.id()), false, bytes("bad"));
+    replica.publish(malformed);
+    try { WorkspaceMarkdownProvenance.inspect(replica.refresh(), N); fail(); }
+    catch (IOException expected) {}
+  }
+
 }
