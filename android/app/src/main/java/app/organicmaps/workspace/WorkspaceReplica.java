@@ -89,8 +89,8 @@ public final class WorkspaceReplica
     return ids;
   }
 
-  /** Cache all validated shared records before exposing a snapshot. On any
-   * read/list failure, propagate it and keep previously validated local data. */
+  /** Validate the bounded union before committing new records to known storage.
+   * On read/list/semantic failure, keep previously validated local data. */
   public synchronized Snapshot refresh() throws IOException
   {
     Set<String> remote = ids(shared);
@@ -98,28 +98,41 @@ public final class WorkspaceReplica
     Set<String> union = new HashSet<>(local);
     union.addAll(remote);
     if (union.size() > 10000) throw new IOException("Combined revision limit");
+    Map<String, WorkspaceRevision> records = new HashMap<>();
+    long[] bytes = {0};
+    for (String id : local)
+    {
+      WorkspaceRevision revision = known.read(id);
+      if (!id.equals(revision.id())) throw new IOException("Local revision identity mismatch");
+      addBounded(records, bytes, revision);
+    }
     Set<String> seen = new HashSet<>();
     shared.readListed(remote, revision -> {
       if (!remote.contains(revision.id()) || !seen.add(revision.id()))
         throw new IOException("Unexpected shared revision");
-      known.publish(revision);
+      addBounded(records, bytes, revision);
     });
     if (!seen.equals(remote)) throw new IOException("Incomplete shared read");
     // A changed listing is not a coherent snapshot. Retry rather than apply it.
     if (!remote.equals(ids(shared))) throw new IOException("Shared inventory changed during scan");
-    List<WorkspaceRevision> revisions = new ArrayList<>();
-    Set<String> missing = ids(known);
-    long bytes = 0;
-    for (String id : missing)
-    {
-      WorkspaceRevision revision = known.read(id);
-      if (!id.equals(revision.id())) throw new IOException("Local revision identity mismatch");
-      bytes += revision.encodedSize();
-      if (bytes > MAX_SNAPSHOT_BYTES) throw new IOException("Workspace snapshot size limit");
-      revisions.add(revision);
-    }
+    Set<String> missing = new TreeSet<>(local);
     missing.removeAll(remote);
-    return new Snapshot(revisions, missing);
+    Snapshot snapshot = new Snapshot(new ArrayList<>(records.values()), missing);
+    // Check cross-object relations before storing new records in known history.
+    if (!local.equals(ids(known))) throw new IOException("Local inventory changed during scan");
+    for (String id : remote)
+      if (!local.contains(id)) known.publish(records.get(id));
+    if (!union.equals(ids(known))) throw new IOException("Local inventory changed during publication");
+    return snapshot;
+  }
+
+  private static void addBounded(Map<String, WorkspaceRevision> records, long[] bytes,
+                                 WorkspaceRevision revision) throws IOException
+  {
+    if (records.containsKey(revision.id())) return;
+    bytes[0] += revision.encodedSize();
+    if (bytes[0] > MAX_SNAPSHOT_BYTES) throw new IOException("Workspace snapshot size limit");
+    records.put(revision.id(), revision);
   }
 
   /** Save locally first. If publication fails, the immutable version remains

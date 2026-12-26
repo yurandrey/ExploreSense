@@ -115,9 +115,13 @@ public class WorkspaceReplicaTest
     UUID other = new UUID(1, 2);
     WorkspaceRevision invalid = new WorkspaceRevision(other, B, "note", Set.of(root.id()), false, new byte[] {3});
     shared.publish(root);
+    assertTrue(replica.refresh().sharedComplete());
     shared.publish(invalid);
     try { replica.refresh(); fail(); }
     catch (IOException expected) {}
+    assertFalse(known.records.containsKey(invalid.id()));
+    shared.records.remove(invalid.id());
+    assertTrue(replica.refresh().sharedComplete());
     Memory separate = new Memory();
     WorkspaceReplica second = new WorkspaceReplica(separate, new Memory());
     second.publish(root);
