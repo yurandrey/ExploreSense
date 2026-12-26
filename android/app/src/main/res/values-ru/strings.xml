@@ -1611,4 +1611,7 @@
     <string name="es_tilt_screen_plane">Экран</string>
     <string name="es_tilt_screen_out">Наружу</string>
     <string name="es_note_title_hint">Название заметки</string>
+    <string name="es_notes_delete_assigned">Удалить заметку без возможности восстановления? Эти объекты останутся, но связи с заметкой будут удалены:\n%1$s</string>
+    <string name="es_notes_delete_scan_pending">Удалить заметку без возможности восстановления? Связи с объектами будут удалены после успешной проверки. Сами объекты останутся.</string>
+    <string name="es_notes_delete_incomplete">Не удалось завершить удаление. Заметка сохранена; часть связей могла быть снята. Повторите после загрузки сохранённых объектов.</string>
 </resources>

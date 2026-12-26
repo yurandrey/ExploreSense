@@ -288,36 +288,33 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   private void confirmDelete(String id)
   {
+    String message;
     try
     {
-      if (!NoteLinks.assignedObjects(requireContext(),id).isEmpty())
-      {
-        Toast.makeText(requireContext(),R.string.es_note_delete_linked,Toast.LENGTH_LONG).show();
-        return;
-      }
+      var assigned=NoteLinks.assignedObjects(requireContext(),id);
+      message=assigned.isEmpty() ? getString(R.string.es_notes_delete_confirm) :
+          getString(R.string.es_notes_delete_assigned,android.text.TextUtils.join("\n",assigned));
     }
     catch (Exception ex)
     {
-      Toast.makeText(requireContext(),R.string.es_note_assignments_unavailable,Toast.LENGTH_LONG).show();
-      return;
+      // Still allow confirmation; retry the safe unlink scan when confirmed.
+      message=getString(R.string.es_notes_delete_scan_pending);
     }
     new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_delete)
-        .setMessage(R.string.es_notes_delete_confirm)
-        .setNegativeButton(android.R.string.cancel,null)
+        .setMessage(message).setNegativeButton(android.R.string.cancel,null)
         .setPositiveButton(R.string.es_notes_delete,(d,w) -> {
           try
           {
-            if (!NoteLinks.assignedObjects(requireContext(),id).isEmpty())
-            {
-              Toast.makeText(requireContext(),R.string.es_note_delete_linked,Toast.LENGTH_LONG).show();
-              return;
-            }
+            NoteLinks.detachAll(requireContext(),id);
             store.delete(id);
-            editor = null;
+            editor = titleEditor = null;
             editingId = null;
             leaveEditor();
           }
-          catch (Exception ex) { error(); }
+          catch (Exception ex)
+          {
+            Toast.makeText(requireContext(),R.string.es_notes_delete_incomplete,Toast.LENGTH_LONG).show();
+          }
         }).show();
   }
 

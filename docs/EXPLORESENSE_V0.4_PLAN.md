@@ -45,3 +45,7 @@ Notes now opened by dedicated notebook icon in existing Favorites screen toolbar
 ## Note title source checkpoint
 
 Optional editable title (200 UTF-16 code units), canonical same UUID, title+text atomic compare-and-update, list and attachment picker show title with fallback to text preview, linked point shows title and text. Catalog version 2 when titles exist, v1 remains readable and emitted for untitled-only data, no UUID migration or link change. Move/rename/merge preserve title; conflict comparison includes title. New regression test registered, not executed. Deletion policy still pending. No APK trigger.
+
+## Confirmed deletion source checkpoint
+
+Any note can be selected for deletion; confirmation lists current linked objects when available. On confirm, detachAll uses inherited bookmark/track update APIs, verifies changed descriptions, clears all matching route refs in one atomic library update, rechecks no remaining links, then deletes canonical note. No linked objects or original descriptions are deleted. If scan or unlink fails, retain note and report possible partial unlink; retry safe and idempotent. The native object store and catalog are separate persistence systems, not a single atomic transaction. Added mixed route batch-unlink regression test. Route card shows live title and 17sp text. No build trigger; native/Android integration remains to verify.

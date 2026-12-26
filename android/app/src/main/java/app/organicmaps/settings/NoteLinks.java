@@ -43,6 +43,44 @@ public final class NoteLinks
     return (body.isEmpty() ? "" : body+"\n")+PREFIX+id+"]";
   }
 
+  /** Remove links only; retain native objects, descriptions and canonical note until verified. */
+  public static void detachAll(Context context,String noteId) throws IOException,JSONException
+  {
+    BookmarkManager manager=BookmarkManager.INSTANCE;
+    if (manager.isAsyncBookmarksLoadingInProgress()) throw new IOException("Bookmarks loading");
+    var categories=new java.util.ArrayDeque<>(manager.getCategories());
+    var visited=new java.util.HashSet<Long>();
+    while (!categories.isEmpty())
+    {
+      var category=categories.removeFirst();
+      if (!visited.add(category.getId())) continue;
+      categories.addAll(manager.getChildrenCategories(category.getId()));
+      for (int i=0;i<category.getBookmarksCount();i++)
+      {
+        long objectId=manager.getBookmarkIdByPosition(category.getId(),i);
+        String old=manager.getBookmarkDescription(objectId);
+        if (!noteId.equals(id(old))) continue;
+        var info=manager.getBookmarkInfo(objectId);
+        if (info == null) throw new IOException("Missing bookmark");
+        String clean=description(old);
+        manager.notifyParametersUpdating(info,info.getName(),info.getIcon(),clean);
+        if (!clean.equals(manager.getBookmarkDescription(objectId))) throw new IOException("Bookmark unlink failed");
+      }
+      for (int i=0;i<category.getTracksCount();i++)
+      {
+        long objectId=manager.getTrackIdByPosition(category.getId(),i);
+        String old=manager.getTrackDescription(objectId);
+        if (!noteId.equals(id(old))) continue;
+        var track=manager.getTrack(objectId);
+        String clean=description(old);
+        manager.notifyParametersUpdating(track,track.getName(),track.getColor(),clean);
+        if (!clean.equals(manager.getTrackDescription(objectId))) throw new IOException("Track unlink failed");
+      }
+    }
+    MixedRouteLibrary.detachNoteReferences(context,noteId);
+    if (!assignedObjects(context,noteId).isEmpty()) throw new IOException("Remaining links");
+  }
+
   /** UI-thread native bookmark access. No cached local numeric object identifiers. */
   public static List<String> assignedObjects(Context context,String noteId) throws IOException,JSONException
   {

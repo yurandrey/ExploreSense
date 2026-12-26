@@ -252,6 +252,22 @@ public final class MixedRouteLibrary
     throw new IOException("Route not found");
   }
 
+  /** Atomically clear all matching route references without changing itinerary or name. */
+  public static synchronized void detachNoteReferences(Context context,String noteId) throws IOException,JSONException
+  {
+    List<Entry> entries=list(context);
+    boolean changed=false;
+    for (int i=0;i<entries.size();i++)
+    {
+      Entry old=entries.get(i);
+      if (!noteId.equals(app.organicmaps.settings.NoteLinks.id(old.note))) continue;
+      entries.set(i,new Entry(old.id,old.name,old.coordinates,old.modes,
+          app.organicmaps.settings.NoteLinks.description(old.note)));
+      changed=true;
+    }
+    if (changed) write(context,entries);
+  }
+
   public static synchronized boolean delete(Context context, String id) throws IOException, JSONException
   {
     List<Entry> entries = list(context);

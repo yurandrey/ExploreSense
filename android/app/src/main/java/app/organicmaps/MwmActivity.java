@@ -938,13 +938,20 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (!entry.note.isEmpty())
     {
       android.widget.TextView note = new android.widget.TextView(this);
-      String value = null;
+      String value = null, title = "";
       if (linkedId != null)
       {
-        try { value = app.organicmaps.settings.NotesStore.open(this).read(linkedId); }
+        try
+        {
+          var store=app.organicmaps.settings.NotesStore.open(this);
+          value=store.read(linkedId);
+          if (value != null) title=store.titleOf(linkedId);
+        }
         catch (java.io.IOException ignored) {}
       }
-      note.setText(linkedId == null ? entry.note : value == null ? getString(R.string.es_note_missing) : value);
+      note.setText(linkedId == null ? entry.note : value == null ? getString(R.string.es_note_missing) :
+          title.isEmpty() ? value : title+"\n\n"+value);
+      note.setTextSize(17);
       note.setTextIsSelectable(true);
       body.addView(note);
       if (linkedId != null && value != null)

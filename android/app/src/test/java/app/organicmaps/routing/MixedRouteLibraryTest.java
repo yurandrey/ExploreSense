@@ -86,6 +86,31 @@ public class MixedRouteLibraryTest
     assertEquals(1,new org.json.JSONObject(new String(MixedRouteLibrary.snapshot(origin),StandardCharsets.UTF_8)).getInt("version"));
   }
 
+  @Test public void unlinkAllPreservesNamedRoutesAndOtherReferences() throws Exception
+  {
+    Context context=localContext();
+    String id="d9e12ef0-03b3-4f34-a5b1-d5cfc680bf84", other="d9e12ef0-03b3-4f34-a5b1-d5cfc680bf85";
+    MixedRouteLibrary.save(context,"One",plan());
+    MixedRouteLibrary.save(context,"Two",plan());
+    MixedRouteLibrary.save(context,"Other",plan());
+    var entries=MixedRouteLibrary.list(context);
+    for (int i=0;i<entries.size();i++)
+      MixedRouteLibrary.setNote(context,entries.get(i),app.organicmaps.settings.NoteLinks.withLink("",i<2?id:other));
+    MixedRouteLibrary.detachNoteReferences(context,id);
+    MixedRouteLibrary.detachNoteReferences(context,id);
+    var restored=MixedRouteLibrary.list(context);
+    assertEquals(3,restored.size());
+    assertEquals("",restored.get(0).note);
+    assertEquals("",restored.get(1).note);
+    assertEquals(other,app.organicmaps.settings.NoteLinks.id(restored.get(2).note));
+    for (int i=0;i<entries.size();i++)
+    {
+      assertEquals(entries.get(i).id,restored.get(i).id);
+      assertEquals(entries.get(i).name,restored.get(i).name);
+      assertEquals(entries.get(i).legCount(),restored.get(i).legCount());
+    }
+  }
+
   @Test public void mergeDoesNotOverwriteOrDuplicate() throws Exception
   {
     Context destination = localContext(), source = localContext();
