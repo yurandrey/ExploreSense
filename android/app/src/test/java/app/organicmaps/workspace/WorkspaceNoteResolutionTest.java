@@ -1,0 +1,99 @@
+package app.organicmaps.workspace;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class WorkspaceNoteResolutionTest
+{
+  private static final UUID A = new UUID(0, 1), B = new UUID(0, 2), N = new UUID(0, 3);
+  private static WorkspaceNote note(String text) { return new WorkspaceNote(N, "Trip", "Title", text); }
+  private static final class Memory implements RevisionStore
+  {
+    final Map<String, WorkspaceRevision> records = new HashMap<>();
+    public void publish(WorkspaceRevision revision) { records.putIfAbsent(revision.id(), revision); }
+    public WorkspaceRevision read(String id) throws IOException
+    {
+      WorkspaceRevision value = records.get(id);
+      if (value == null) throw new IOException("Missing revision");
+      return value;
+    }
+    public List<String> listIds() { return new ArrayList<>(records.keySet()); }
+  }
+  private static WorkspaceReplica replica() { return new WorkspaceReplica(new Memory(), new Memory()); }
+  private static WorkspaceRevision root(WorkspaceReplica replica, String text) throws IOException
+  {
+    var root = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(), false, note(text).encode());
+    replica.publish(root);
+    return root;
+  }
+  private static void publish(WorkspaceReplica replica, WorkspaceNoteResolution.Plan plan) throws IOException
+  {
+    for (var revision : plan.publications) replica.publish(revision);
+  }
+
+  @Test public void choosingRemotePreservesPreviouslyUnpublishedLocalVersion() throws Exception
+  {
+    var replica = replica();
+    var root = root(replica, "remote");
+    var local = List.of(note("local"));
+    var review = WorkspaceNoteSync.prepare(replica.refresh(), A, local, Map.of());
+    var plan = WorkspaceNoteResolution.prepare(replica.refresh(), A, local, Map.of(), review.reviewId,
+        note("remote"), false);
+    assertEquals(2, plan.publications.size());
+    assertEquals(N, plan.imports.get(0).id);
+    assertEquals("local", WorkspaceNote.decode(plan.publications.get(0)).text);
+    assertEquals(Set.of(root.id(), plan.publications.get(0).id()), plan.publications.get(1).parents());
+    publish(replica, plan);
+    assertTrue(WorkspaceNoteResolution.verified(replica.refresh(), plan));
+    assertEquals(3, replica.refresh().revisionsFor(N, WorkspaceNote.KIND).size());
+    assertEquals(0L, WorkspaceNoteSync.prepare(replica.refresh(), A, plan.imports, plan.acknowledged).conflicts());
+  }
+
+  @Test public void keepAllDeduplicatesAndPreservesPrimaryId() throws Exception
+  {
+    var replica = replica();
+    root(replica, "remote");
+    var local = List.of(note("local"));
+    var review = WorkspaceNoteSync.prepare(replica.refresh(), A, local, Map.of());
+    var plan = WorkspaceNoteResolution.prepare(replica.refresh(), A, local, Map.of(), review.reviewId,
+        note("local"), true);
+    assertEquals(2, plan.imports.size());
+    assertNotEquals(N, plan.imports.get(0).id);
+    assertEquals("remote", plan.imports.get(0).text);
+    assertEquals(N, plan.imports.get(1).id);
+    assertEquals("local", plan.imports.get(1).text);
+    var same = WorkspaceNoteResolution.prepare(replica.refresh(), A, local, Map.of(), review.reviewId,
+        note("local"), true);
+    assertEquals(plan.imports.get(0).id, same.imports.get(0).id);
+    publish(replica, plan);
+    assertTrue(WorkspaceNoteResolution.verified(replica.refresh(), plan));
+    assertEquals(0L, WorkspaceNoteSync.prepare(replica.refresh(), A, plan.imports, plan.acknowledged).conflicts());
+  }
+
+  @Test public void staleReviewAndConcurrentResolutionAreRejected() throws Exception
+  {
+    var replica = replica();
+    var root = root(replica, "remote");
+    var local = List.of(note("local"));
+    var review = WorkspaceNoteSync.prepare(replica.refresh(), A, local, Map.of());
+    try
+    {
+      WorkspaceNoteResolution.prepare(replica.refresh(), A, List.of(note("changed")), Map.of(),
+          review.reviewId, note("local"), false);
+      fail();
+    }
+    catch (IOException expected) {}
+    var plan = WorkspaceNoteResolution.prepare(replica.refresh(), A, local, Map.of(), review.reviewId,
+        note("combined"), false);
+    publish(replica, plan);
+    replica.publish(new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(root.id()), false, note("new").encode()));
+    assertFalse(WorkspaceNoteResolution.verified(replica.refresh(), plan));
+  }
+}

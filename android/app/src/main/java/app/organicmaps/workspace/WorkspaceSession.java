@@ -166,6 +166,39 @@ public final class WorkspaceSession
     return new WorkspaceSession(binding, device, verified, ownershipEpoch);
   }
 
+  /** Resolve one reviewed conflict. Publish preservation branches/copies before
+   * the final resolution, then compare-and-apply the local catalog. */
+  public WorkspaceSession resolveNote(Context context, String reviewed, WorkspaceNote chosen,
+                                      boolean keepAll) throws IOException
+  {
+    if (app.organicmaps.settings.NotesStore.workspaceViewOpen())
+      throw new IOException("Note view is open");
+    WorkspaceReplica replica = binding.open(context).replica();
+    WorkspaceReplica.Snapshot fresh = replica.refresh();
+    requireRegistered(fresh);
+    WorkspaceNoteCheckpoint checkpoint = new WorkspaceNoteCheckpoint(context, binding.id, device.id());
+    java.util.Map<UUID, String> baseline = checkpoint.read();
+    List<WorkspaceNote> local = app.organicmaps.settings.NotesStore.workspaceNotes(context);
+    WorkspaceNoteResolution.Plan plan = WorkspaceNoteResolution.prepare(fresh, device.id(), local,
+        baseline, reviewed, chosen, keepAll);
+    for (WorkspaceRevision revision : plan.publications)
+    {
+      ActiveWorkspace.requireCurrent(context, binding);
+      replica.publish(revision);
+    }
+    WorkspaceReplica.Snapshot verified = replica.refresh();
+    requireRegistered(verified);
+    if (!WorkspaceNoteResolution.verified(verified, plan)) throw new IOException("Resolution heads changed");
+    ActiveWorkspace.withCurrent(context, binding, () -> {
+      if (!checkpoint.read().equals(baseline)) throw new IOException("Note baseline changed");
+      app.organicmaps.settings.NotesStore.applyWorkspaceImports(context, local, plan.imports);
+      checkpoint.write(baseline, plan.acknowledged);
+    });
+    WorkspaceNoteSyncStatus.success(binding, WorkspaceNoteSync.prepare(verified, device.id(),
+        app.organicmaps.settings.NotesStore.workspaceNotes(context), checkpoint.read()).conflicts());
+    return new WorkspaceSession(binding, device, verified, ownershipEpoch);
+  }
+
   public WorkspaceSession rename(Context context, String name) throws IOException
   {
     binding.open(context).renameDevice(name);
