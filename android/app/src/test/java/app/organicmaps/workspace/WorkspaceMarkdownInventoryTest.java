@@ -167,4 +167,45 @@ public class WorkspaceMarkdownInventoryTest
     catch (IOException expected) {}
   }
 
+  @Test public void firstCreationRequiresUnprojectedAbsentIdentityAndExactSharedHead() throws Exception
+  {
+    WorkspaceNote base = note("Trip", "Title", "body");
+    WorkspaceReplica replica = new WorkspaceReplica(new Memory(), new Memory());
+    var root = live(base, A, Set.of());
+    replica.publish(root);
+    var baseline = Map.of(N, root.id());
+    var empty = inventory();
+    assertArrayEquals(base.encode(), empty.creationCandidate(replica.refresh(), Map.of(), N, root.id()).encode());
+    try { empty.creationCandidate(replica.refresh(), baseline, N, root.id()); fail(); }
+    catch (IOException expected) {}
+    try { inventory(file(base)).creationCandidate(replica.refresh(), Map.of(), N, root.id()); fail(); }
+    catch (IOException expected) {}
+    var moved = note("Moved", "Title", "edit");
+    try { inventory(file(moved)).creationCandidate(replica.refresh(), Map.of(), N, root.id()); fail(); }
+    catch (IOException expected) {}
+    var edit = live(moved, B, Set.of(root.id()));
+    replica.publish(edit);
+    try { empty.creationCandidate(replica.refresh(), Map.of(), N, root.id()); fail(); }
+    catch (IOException expected) {}
+    assertArrayEquals(moved.encode(), empty.creationCandidate(replica.refresh(), Map.of(), N, edit.id()).encode());
+    replica.publish(new WorkspaceRevision(N, A, WorkspaceNote.KIND, Set.of(edit.id()), true, new byte[0]));
+    try { empty.creationCandidate(replica.refresh(), Map.of(), N, edit.id()); fail(); }
+    catch (IOException expected) {}
+    replica.publish(live(base, B, Set.of(root.id())));
+    try { empty.creationCandidate(replica.refresh(), Map.of(), N, edit.id()); fail(); }
+    catch (IOException expected) {}
+  }
+
+  @Test public void inventoryByteLimitIncludesOrdinaryUnmanagedFiles() throws Exception
+  {
+    byte[] body = bytes("界".repeat(WorkspaceNote.MAX_CHARS));
+    var files = new ArrayList<WorkspaceMarkdownInventory.FileEntry>();
+    for (int i = 0; i < 22; i++)
+      files.add(new WorkspaceMarkdownInventory.FileEntry("", "ordinary-" + i + ".md", body));
+    assertEquals(body.length, files.get(0).size);
+    assertEquals(21, new WorkspaceMarkdownInventory(files.subList(0, 21)).unmanaged.size());
+    try { new WorkspaceMarkdownInventory(files); fail(); }
+    catch (IOException expected) {}
+  }
+
 }
