@@ -95,4 +95,93 @@ public class WorkspaceNoteSyncTest
     try { WorkspaceNoteBaseline.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()))); fail(); }
     catch (IOException expected) {}
   }
+  @Test public void reviewedDeletionPublishesOnceAndAcknowledgesAfterInterruptedCheckpoint() throws Exception
+  {
+    WorkspaceReplica replica = new WorkspaceReplica(new Memory(), new Memory());
+    var first = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(note("base")), Map.of());
+    var root = first.publications.get(0);
+    replica.publish(root);
+    var proof = Map.of(N, WorkspaceRevision.sha256(root.payload()));
+    var deletion = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(), first.acknowledged, proof);
+    assertEquals(1, deletion.publications.size());
+    assertTrue(deletion.imports.isEmpty());
+    var tombstone = deletion.publications.get(0);
+    assertTrue(tombstone.deleted());
+    assertEquals(Set.of(root.id()), tombstone.parents());
+    assertEquals(tombstone.id(), deletion.acknowledged.get(N));
+    replica.publish(tombstone);
+    assertTrue(WorkspaceNoteSync.verified(replica.refresh(), deletion));
+    // Publication survived; the local checkpoint did not.
+    var resumed = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(), first.acknowledged, proof);
+    assertEquals(0L, resumed.conflicts());
+    assertTrue(resumed.publications.isEmpty());
+    assertEquals(deletion.acknowledged, resumed.acknowledged);
+    var again = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(), resumed.acknowledged, proof);
+    assertEquals(0L, again.conflicts());
+    assertEquals(resumed.acknowledged, again.acknowledged);
+    assertTrue(again.publications.isEmpty());
+    // An explicit restoration elsewhere is a live descendant of the deletion.
+    var restored = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(tombstone.id()), false,
+        note("restored").encode());
+    replica.publish(restored);
+    var receive = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(), again.acknowledged, proof);
+    assertEquals("restored", receive.imports.get(0).text);
+    assertEquals(restored.id(), receive.acknowledged.get(N));
+  }
+
+  @Test public void mismatchedMissingOrRevokedProofCannotPublishDeletion() throws Exception
+  {
+    WorkspaceReplica replica = new WorkspaceReplica(new Memory(), new Memory());
+    var first = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(note("base")), Map.of());
+    var root = first.publications.get(0);
+    replica.publish(root);
+    var correct = Map.of(N, WorkspaceRevision.sha256(root.payload()));
+    for (Map<UUID, String> proof : List.of(Map.<UUID, String>of(),
+        Map.of(N, ""), Map.of(N, WorkspaceRevision.sha256(note("edited").encode()))))
+    {
+      var plan = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(), first.acknowledged, proof);
+      assertEquals(1L, plan.conflicts());
+      assertTrue(plan.publications.isEmpty());
+      assertTrue(plan.imports.isEmpty());
+    }
+    var noBaseline = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(), Map.of(), correct);
+    assertEquals(1L, noBaseline.conflicts());
+    assertTrue(noBaseline.imports.isEmpty());
+    assertTrue(noBaseline.publications.isEmpty());
+    try { WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(note("base")), first.acknowledged, correct); fail(); }
+    catch (IOException expected) {}
+    var deletion = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(), first.acknowledged, correct);
+    var revoked = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(), first.acknowledged, Map.of(N, ""));
+    assertNotEquals(deletion.reviewId, revoked.reviewId);
+  }
+
+  @Test public void remoteEditAndLocalRecreationArePreservedAsConflicts() throws Exception
+  {
+    WorkspaceReplica replica = new WorkspaceReplica(new Memory(), new Memory());
+    var first = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(note("base")), Map.of());
+    var root = first.publications.get(0);
+    replica.publish(root);
+    var proof = Map.of(N, WorkspaceRevision.sha256(root.payload()));
+    var deletion = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(), first.acknowledged, proof);
+    var edit = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(root.id()), false, note("edit").encode());
+    replica.publish(edit);
+    var changed = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(), first.acknowledged, proof);
+    assertEquals(1L, changed.conflicts());
+    assertTrue(changed.publications.isEmpty());
+    assertTrue(changed.imports.isEmpty());
+    // If both operations escaped the same causal base, both immutable heads survive.
+    replica.publish(deletion.publications.get(0));
+    assertFalse(WorkspaceNoteSync.verified(replica.refresh(), deletion));
+    var fork = WorkspaceNoteSync.prepare(replica.refresh(), A, List.of(), first.acknowledged, proof);
+    assertEquals(1L, fork.conflicts());
+    assertEquals(2, fork.entries.get(0).remote.size());
+
+    WorkspaceReplica other = new WorkspaceReplica(new Memory(), new Memory());
+    other.publish(root);
+    other.publish(deletion.publications.get(0));
+    var recreated = WorkspaceNoteSync.prepare(other.refresh(), A, List.of(note("recreated")), deletion.acknowledged);
+    assertEquals(1L, recreated.conflicts());
+    assertTrue(recreated.publications.isEmpty());
+    assertTrue(recreated.imports.isEmpty());
+  }
 }
