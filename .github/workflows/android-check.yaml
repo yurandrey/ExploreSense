@@ -218,6 +218,7 @@ jobs:
               --tests 'app.organicmaps.workspace.WorkspaceNoteSyncTest' \
               --tests 'app.organicmaps.workspace.WorkspaceNoteResolutionTest' \
               --tests 'app.organicmaps.workspace.WorkspaceMarkdownInventoryTest' \
+              --tests 'app.organicmaps.workspace.WorkspaceMarkdownCheckpointTest' \
               --tests 'app.organicmaps.workspace.ActiveWorkspaceTest' \
               --tests 'app.organicmaps.workspace.WorkspaceManifestTest' \
               :sdk:testBetaUnitTest --tests 'app.organicmaps.sdk.widget.placepage.ExploreCoordinatesTest' \
