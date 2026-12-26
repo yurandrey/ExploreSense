@@ -843,4 +843,107 @@ public class WorkspaceMarkdownInventoryTest
     catch (IOException expected) {}
   }
 
+  @Test public void equivalentUpdateReceiptsAreIdleAndNextIntentConsumesAllOfThem() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var edit = live(note("Trip", "Title", "new body"), B, Set.of(root.id()));
+    replica.publish(edit);
+    var plan = WorkspaceMarkdownUpdate.prepare(replica.refresh(), inventory(file(base)), baseline, N, edit.id());
+    var intent = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, A);
+    replica.publish(intent);
+    var pending = replica.refresh();
+    var first = WorkspaceMarkdownUpdateJournal.cancel(pending, plan.before, baseline, N, intent, A);
+    var second = WorkspaceMarkdownUpdateJournal.cancel(pending, plan.before, baseline, N, intent, B);
+    replica.publish(first);
+    replica.publish(second);
+    var cancelled = replica.refresh();
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(cancelled, N).cancelled);
+    WorkspaceMarkdownUpdateJournal.requireIdle(cancelled, N);
+    var retry = WorkspaceMarkdownUpdateJournal.begin(cancelled, plan, A);
+    assertEquals(Set.of(first.id(), second.id()), retry.parents());
+    replica.publish(retry);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(replica.refresh(), N).pending);
+    replica.publish(WorkspaceMarkdownProvenance.advance(replica.refresh(), plan.after, baseline, A, N, edit.id()));
+    var observed = replica.refresh();
+    var doneA = WorkspaceMarkdownUpdateJournal.complete(observed, plan.after, baseline, N, retry, A);
+    var doneB = WorkspaceMarkdownUpdateJournal.complete(observed, plan.after, baseline, N, retry, B);
+    replica.publish(doneA);
+    replica.publish(doneB);
+    WorkspaceMarkdownUpdateJournal.requireIdle(replica.refresh(), N);
+    var newer = live(note("Trip", "Title", "later body"), A, Set.of(edit.id()));
+    replica.publish(newer);
+    var next = WorkspaceMarkdownUpdate.prepare(replica.refresh(), plan.after, Map.of(N, edit.id()), N, newer.id());
+    var nextIntent = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), next, A);
+    assertEquals(Set.of(doneA.id(), doneB.id()), nextIntent.parents());
+    replica.publish(nextIntent);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(replica.refresh(), N).pending);
+  }
+
+  @Test public void reviewedTerminalSettlementRequiresExactConfirmedFileAndAllHeads() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var edit = live(note("Trip", "Title", "new body"), B, Set.of(root.id()));
+    replica.publish(edit);
+    var plan = WorkspaceMarkdownUpdate.prepare(replica.refresh(), inventory(file(base)), baseline, N, edit.id());
+    var intent = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, A);
+    replica.publish(intent);
+    var pending = replica.refresh();
+    var cancel = WorkspaceMarkdownUpdateJournal.cancel(pending, plan.before, baseline, N, intent, B);
+    replica.publish(WorkspaceMarkdownProvenance.advance(pending, plan.after, baseline, A, N, edit.id()));
+    var done = WorkspaceMarkdownUpdateJournal.complete(replica.refresh(), plan.after, baseline, N, intent, A);
+    replica.publish(done);
+    replica.publish(cancel);
+    var conflict = replica.refresh();
+    var heads = Set.of(done.id(), cancel.id());
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(conflict, N).conflict);
+    for (var wrong : List.of(plan.before, plan.withoutOriginal))
+    {
+      try { WorkspaceMarkdownUpdateJournal.settle(conflict, wrong, baseline, N, A, edit.id(), heads); fail(); }
+      catch (IOException expected) {}
+    }
+    try { WorkspaceMarkdownUpdateJournal.settle(conflict, plan.after, baseline, N, A, edit.id(), Set.of(done.id())); fail(); }
+    catch (IOException expected) {}
+    var settled = WorkspaceMarkdownUpdateJournal.settle(conflict, plan.after, baseline, N, A, edit.id(), heads);
+    var equivalent = WorkspaceMarkdownUpdateJournal.settle(conflict, plan.after, baseline, N, B, edit.id(), heads);
+    assertEquals(heads, settled.parents());
+    replica.publish(settled);
+    replica.publish(equivalent);
+    var verified = replica.refresh();
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(verified, N).settled);
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, N);
+    assertEquals(Set.of(edit.id()), verified.history(N, WorkspaceNote.KIND).headIds());
+    assertEquals(edit.id(), WorkspaceMarkdownProvenance.inspect(verified, N).head);
+    assertEquals(root.id(), baseline.get(N));
+  }
+
+  @Test public void terminalSettlementCannotClearPendingBranches() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var edit = live(note("Trip", "Title", "new body"), B, Set.of(root.id()));
+    replica.publish(edit);
+    var plan = WorkspaceMarkdownUpdate.prepare(replica.refresh(), inventory(file(base)), baseline, N, edit.id());
+    var first = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, A);
+    var second = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, B);
+    replica.publish(first);
+    replica.publish(second);
+    replica.publish(WorkspaceMarkdownProvenance.advance(replica.refresh(), plan.after, baseline, A, N, edit.id()));
+    var heads = Set.of(first.id(), second.id());
+    try { WorkspaceMarkdownUpdateJournal.settle(replica.refresh(), plan.after, baseline, N, A, edit.id(), heads); fail(); }
+    catch (IOException expected) {}
+    var forged = new WorkspaceRevision(first.objectId(), A, WorkspaceMarkdownUpdateJournal.KIND,
+        heads, false, bytes("ESMU1:" + edit.id() + ":" + edit.id() + ":settled"));
+    replica.publish(forged);
+    try { WorkspaceMarkdownUpdateJournal.inspect(replica.refresh(), N); fail(); }
+    catch (IOException expected) {}
+  }
+
 }
