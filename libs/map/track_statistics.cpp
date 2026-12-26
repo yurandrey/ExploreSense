@@ -78,7 +78,7 @@ void TrackStatistics::AddGpsInfoPoint(location::GpsInfo const & point)
       geometry::PointWithAltitude(mercator::FromLatLon(point.m_latitude, point.m_longitude), point.m_altitude);
   auto const altitude = pointWithAltitude.GetAltitude();
   AddAltitude(altitude);
-  if (!HasNoPoints())
+  if (!HasNoPoints() && !point.StartsTrackSegment())
   {
     AddAltitudeDelta(m_previousPoint.GetAltitude(), altitude);
     m_length += mercator::DistanceOnEarth(m_previousPoint.GetPoint(), pointWithAltitude.GetPoint());

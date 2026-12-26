@@ -83,7 +83,7 @@ void GpsTrackFilter::Process(std::vector<location::GpsInfo> const & inPoints,
   {
     // Android-selected samples are already validated and decimated before persistence.
     // Replaying the file must preserve them even if the user later changes sampling settings.
-    if (currInfo.m_source == location::EAndroidTrackSample)
+    if (currInfo.m_source == location::EAndroidTrackSample || currInfo.StartsTrackSegment())
     {
       outPoints.emplace_back(currInfo);
       continue;

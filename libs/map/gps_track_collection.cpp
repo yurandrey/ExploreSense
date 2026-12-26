@@ -1,6 +1,7 @@
 #include "map/gps_track_collection.hpp"
 
 #include "base/assert.hpp"
+#include "geometry/mercator.hpp"
 
 #include <algorithm>
 
@@ -46,6 +47,8 @@ std::pair<size_t, size_t> GpsTrackCollection::Add(std::vector<TItem> const & ite
 
     m_statistics.AddGpsInfoPoint(item);
 
+    if (!m_items.empty() && !item.StartsTrackSegment())
+      m_hasDrawableSegment = true;
     m_items.emplace_back(item);
     m_hasMissingAltitude |= item.m_altitude == geometry::kInvalidAltitude;
     ++added;
@@ -86,6 +89,7 @@ std::pair<size_t, size_t> GpsTrackCollection::Clear(bool resetIds)
   m_statistics = {};
   m_elevationInfo = {};
   m_hasMissingAltitude = false;
+  m_hasDrawableSegment = false;
 
   if (resetIds)
     m_lastId = 0;
@@ -122,5 +126,33 @@ ElevationInfo const & GpsTrackCollection::UpdateAndGetElevationInfo()
 
 bool GpsTrackCollection::IsEmpty() const
 {
-  return m_items.size() < 2;
+  return !m_hasDrawableSegment;
+}
+
+kml::MultiGeometry GpsTrackCollection::GetSaveGeometry() const
+{
+  kml::MultiGeometry geometry;
+  kml::MultiGeometry::LineT line;
+  kml::MultiGeometry::TimeT times;
+  auto finish = [&]()
+  {
+    // KML and GPX readers discard single-point track segments. Never manufacture
+    // another coordinate or connect two unrelated singletons to make a line.
+    if (line.size() >= 2)
+    {
+      geometry.m_lines.emplace_back(std::move(line));
+      geometry.m_timestamps.emplace_back(std::move(times));
+    }
+    line.clear();
+    times.clear();
+  };
+  for (auto const & item : m_items)
+  {
+    if (item.StartsTrackSegment())
+      finish();
+    line.emplace_back(mercator::FromLatLon(item.m_latitude,item.m_longitude),item.m_altitude);
+    times.emplace_back(item.m_timestamp);
+  }
+  finish();
+  return geometry;
 }

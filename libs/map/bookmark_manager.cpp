@@ -1113,21 +1113,8 @@ kml::TrackId BookmarkManager::SaveTrackRecording(std::string trackName)
   auto const & tracker = GpsTracker::Instance();
   CHECK(!tracker.IsEmpty(), ("Track recording should be not be empty"));
 
-  kml::MultiGeometry geometry;
-  geometry.m_lines.emplace_back();
-  geometry.m_timestamps.emplace_back();
-  auto & line = geometry.m_lines.back();
-  auto & timestamps = geometry.m_timestamps.back();
-  auto const trackSize = tracker.GetTrackSize();
-  line.reserve(trackSize);
-  timestamps.reserve(trackSize);
-
-  tracker.ForEachTrackPoint([&line, &timestamps](location::GpsInfo const & pt, size_t id) -> bool
-  {
-    line.emplace_back(mercator::FromLatLon(pt.m_latitude, pt.m_longitude), pt.m_altitude);
-    timestamps.emplace_back(pt.m_timestamp);
-    return true;
-  });
+  auto geometry = tracker.GetSaveGeometry();
+  CHECK(geometry.IsValid(), ());
 
   kml::TrackData trackData;
   trackData.m_geometry = std::move(geometry);

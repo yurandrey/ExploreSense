@@ -118,6 +118,12 @@ double GpsTrack::GetLastTimestamp() const
   return m_collection ? m_collection->GetLastTimestamp() : 0.0;
 }
 
+kml::MultiGeometry GpsTrack::GetSaveGeometry() const
+{
+  lock_guard<mutex> lock(m_collectionGuard);
+  return m_collection ? m_collection->GetSaveGeometry() : kml::MultiGeometry();
+}
+
 size_t GpsTrack::GetSize() const
 {
   lock_guard<mutex> lock(m_collectionGuard);

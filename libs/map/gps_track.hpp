@@ -49,6 +49,7 @@ public:
   /// Wait until queued work is processed; never call from the worker callback.
   void Flush();
   double GetLastTimestamp() const;
+  kml::MultiGeometry GetSaveGeometry() const;
 
   bool IsEmpty() const;
   size_t GetSize() const;

@@ -34,7 +34,8 @@ enum TLocationSource
   EGeoClue2,
   EPredictor,
   EUser,
-  EAndroidTrackSample  // Local recorder only: already selected by the Android sampling policy.
+  EAndroidTrackSample,  // Local recorder only: already selected by the Android sampling policy.
+  EAndroidTrackSegmentStart  // First accepted sample after an explicit resume or recovery.
 };
 
 /// Our structure ALWAYS has valid lat, lon and horizontal accuracy.
@@ -58,6 +59,7 @@ public:
   double m_bearing = -1.0;              //!< positive degrees from the true North
   double m_speed = -1.0;                //!< metres per second
 
+  bool StartsTrackSegment() const { return m_source == EAndroidTrackSegmentStart; }
   bool IsValid() const { return m_source != EUndefined; }
   bool HasBearing() const { return m_bearing >= 0.0; }
   bool HasSpeed() const { return m_speed >= 0.0; }

@@ -38,6 +38,7 @@ public:
 
   /// Returns number of items in the collection
   size_t GetSize() const;
+  kml::MultiGeometry GetSaveGeometry() const;
   double GetLastTimestamp() const { return m_items.empty() ? 0.0 : m_items.back().m_timestamp; }
 
   /// Returns track statistics.
@@ -73,4 +74,5 @@ private:
   ElevationInfo m_elevationInfo;
   bool m_elevationInfoDirty;
   bool m_hasMissingAltitude = false;
+  bool m_hasDrawableSegment = false;
 };

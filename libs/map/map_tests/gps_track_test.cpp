@@ -171,6 +171,52 @@ UNIT_TEST(GpsTrack_PreselectedSamplesFlushAndRecoverWithoutRenderer)
   }
 }
 
+UNIT_TEST(GpsTrack_SegmentsSurviveStorageAndExcludeGaps)
+{
+  string const filePath = GetGpsTrackFilePath();
+  FileWriter::DeleteFileX(filePath);
+  SCOPE_GUARD(gpsTestFileDeleter, bind(FileWriter::DeleteFileX, filePath));
+  auto a=Make(10,ms::LatLon(0,0),-1);
+  auto b=Make(15,ms::LatLon(0,0.001),-1);
+  auto c=Make(1000,ms::LatLon(20,20),-1);
+  auto d=Make(1005,ms::LatLon(20,20.001),-1);
+  auto e=Make(2000,ms::LatLon(40,40),-1);
+  a.m_source=c.m_source=e.m_source=location::EAndroidTrackSegmentStart;
+  b.m_source=d.m_source=location::EAndroidTrackSample;
+  a.m_altitude=10; b.m_altitude=20; c.m_altitude=1000; d.m_altitude=990; e.m_altitude=5;
+  {
+    GpsTrack track(filePath,make_unique<GpsTrackFilter>());
+    track.AddPoints({a,b,c});
+    track.Flush();
+    track.AddPoints({d,e});
+    track.Flush();
+  }
+  {
+    GpsTrack track(filePath,make_unique<GpsTrackFilter>());
+    track.Flush();
+    TEST_EQUAL(track.GetSize(),5,());
+    TEST(!track.IsEmpty(),());
+    auto const stats=track.GetTrackStatistics();
+    TEST_EQUAL(stats.m_duration,10,());
+    TEST_EQUAL(stats.m_ascent,10,());
+    TEST_EQUAL(stats.m_descent,10,());
+    TEST(stats.m_length > 200 && stats.m_length < 230,());
+    auto const geometry=track.GetSaveGeometry();
+    TEST_EQUAL(geometry.m_lines.size(),2,());
+    TEST_EQUAL(geometry.m_lines[0].size(),2,());
+    TEST_EQUAL(geometry.m_timestamps[1][0],1000,());
+    auto const elevation=track.GetElevationInfo();
+    TEST_EQUAL(elevation.GetSegmentsDistances().size(),2,());
+    TEST_EQUAL(elevation.GetPoints()[1].m_distance,elevation.GetPoints()[2].m_distance,());
+    track.Clear();
+    track.Flush();
+    track.AddPoints({a,c,e});
+    track.Flush();
+    TEST(track.IsEmpty(),());
+    TEST(track.GetSaveGeometry().m_lines.empty(),());
+  }
+}
+
 UNIT_TEST(GpsTrack_Simple)
 {
   string const filePath = GetGpsTrackFilePath();

@@ -86,6 +86,11 @@ double GpsTracker::GetLastTimestamp()
   return m_track.GetLastTimestamp();
 }
 
+kml::MultiGeometry GpsTracker::GetSaveGeometry() const
+{
+  return m_track.GetSaveGeometry();
+}
+
 bool GpsTracker::IsEnabled() const
 {
   return m_enabled;

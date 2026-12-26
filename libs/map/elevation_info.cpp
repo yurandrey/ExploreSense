@@ -28,7 +28,18 @@ void ElevationInfo::AddGpsPoints(GpsPoints const & points)
   GeometryLine line;
   line.reserve(points.size());
   for (auto const & point : points)
-    line.emplace_back(FromLatLon(point.m_latitude, point.m_longitude), point.m_altitude);
+  {
+    if (point.StartsTrackSegment())
+    {
+      AddPoints(line);
+      line.clear();
+      if (!m_points.empty())
+        m_segmentsDistances.emplace_back(m_points.back().m_distance);
+      AddPoints({PointWithAltitude(FromLatLon(point.m_latitude, point.m_longitude), point.m_altitude)}, true);
+    }
+    else
+      line.emplace_back(FromLatLon(point.m_latitude, point.m_longitude), point.m_altitude);
+  }
   AddPoints(line);
 }
 

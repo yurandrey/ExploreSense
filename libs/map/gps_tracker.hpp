@@ -24,6 +24,7 @@ public:
   void Clear();
   void Flush();
   double GetLastTimestamp();
+  kml::MultiGeometry GetSaveGeometry() const;
 
   bool IsEmpty() const;
   size_t GetTrackSize() const;
