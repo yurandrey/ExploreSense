@@ -144,3 +144,7 @@ Source f944a18: normal manual downloader and on-map button now offer global/curr
 ## Reviewed resource removal checkpoint (2026-12-26)
 
 Source adc32d2: all three scope choices in shared-storage resource menu, confirmed metadata publication, fresh local review, private one-shot command ledger and native guarded single-map deletion. 9/9 isolated tests, 40 assertions plus expected errors, exact new blob hashes checked. Physical removal requires separate confirmation on each device, no automatic replay or active-transfer cancellation; ordinary downloader removal remains inherited. Android/native build and actual deletion not tested. No APK trigger.
+
+## Ordinary downloader removal and foreground reconciliation (2026-12-26)
+
+Source 3eec57c: three removal scopes available in ordinary downloader including leaf batches, exact reviewed-head validation, foreground periodic desired-map reconciliation on main map activity; connected location autodownload no longer bypasses desired scope. 12/12 isolated Java tests, 49 assertions; new exact hashes and static hooks/localization checked. Physical removal still separately confirmed in shared storage, cancellation/route paths and auto-delete pending. No Android/native build or APK trigger.
