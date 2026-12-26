@@ -221,6 +221,8 @@ public final class WorkspaceSession
     ActiveWorkspace.requireCurrent(context, binding);
     if (app.organicmaps.settings.NotesStore.workspaceViewOpen())
       throw new IOException("Note view is open");
+    // A tracked external edit requires confirmed shared projection history.
+    WorkspaceMarkdownProvenance.requireConfirmed(snapshot, target, reviewedHead);
     var notes = new WorkspaceNoteCheckpoint(context, binding.id, device.id());
     var local = app.organicmaps.settings.NotesStore.workspaceSnapshot(context);
     return WorkspaceMarkdownEdit.prepare(snapshot, files, projected, notes.read(),
@@ -258,6 +260,9 @@ public final class WorkspaceSession
     requireRegistered(verifiedHistory);
     var verifiedFiles = vault.scan();
     WorkspaceMarkdownEdit.verify(verifiedHistory, verifiedFiles, baseline, checked);
+    var checkedHistory = recordMarkdownObservation(context, replica, vault, checkpoint,
+        baseline, verifiedHistory, verifiedFiles, target, checked.publication.id());
+    WorkspaceMarkdownEdit.verify(checkedHistory, verifiedFiles, baseline, checked);
     ActiveWorkspace.withCurrent(context, binding, () -> {
       // Validate the local source against the prepublication state again.
       // No local catalog or ordinary note baseline is written here.
@@ -266,8 +271,37 @@ public final class WorkspaceSession
       if (!localCheck.publication.id().equals(checked.publication.id()))
         throw new IOException("Local Markdown source changed");
       checkpoint.acknowledge(baseline, java.util.Map.of(target, checked.publication.id()),
-          verifiedFiles, verifiedHistory);
+          verifiedFiles, checkedHistory);
     });
+  }
+
+  /** Record an exact observed file version in shared history before advancing
+   * the device checkpoint. This is observation only, never a file write. */
+  private WorkspaceReplica.Snapshot recordMarkdownObservation(Context context,
+      WorkspaceReplica replica, SafMarkdownVault vault, WorkspaceMarkdownCheckpoint checkpoint,
+      java.util.Map<UUID, String> baseline, WorkspaceReplica.Snapshot history,
+      WorkspaceMarkdownInventory files, UUID target, String head) throws IOException
+  {
+    requireRegistered(history);
+    ActiveWorkspace.requireCurrent(context, binding);
+    var planned = WorkspaceMarkdownProvenance.advance(history, files, baseline,
+        device.id(), target, head);
+    if (!checkpoint.read().equals(baseline) || !files.sameFiles(vault.scan()))
+      throw new IOException("Markdown observation changed");
+    var before = replica.refresh();
+    requireRegistered(before);
+    var checked = WorkspaceMarkdownProvenance.advance(before, files, baseline,
+        device.id(), target, head);
+    if (planned != null && checked != null && !planned.id().equals(checked.id()))
+      throw new IOException("Markdown observation history changed");
+    ActiveWorkspace.requireCurrent(context, binding);
+    if (checked != null) replica.publish(checked);
+    var verified = replica.refresh();
+    requireRegistered(verified);
+    WorkspaceMarkdownProvenance.requireConfirmed(verified, target, head);
+    if (!files.sameFiles(vault.scan())) throw new IOException("Observed Markdown file changed");
+    files.acknowledgeExact(verified, baseline, java.util.Map.of(target, head));
+    return verified;
   }
 
   /** Recover an already projected edit after an interrupted checkpoint
@@ -295,9 +329,12 @@ public final class WorkspaceSession
     if (!files.sameFiles(vault.scan())) throw new IOException("Markdown inventory changed");
     var verified = replica.refresh();
     requireRegistered(verified);
+    requireProjectionSource(context, source, reviewedHead);
+    var observed = recordMarkdownObservation(context, replica, vault, checkpoint,
+        baseline, verified, files, target, reviewedHead);
     ActiveWorkspace.withCurrent(context, binding, () -> {
       requireProjectionSource(context, source, reviewedHead);
-      checkpoint.acknowledge(baseline, java.util.Map.of(target, reviewedHead), files, verified);
+      checkpoint.acknowledge(baseline, java.util.Map.of(target, reviewedHead), files, observed);
     });
   }
 
