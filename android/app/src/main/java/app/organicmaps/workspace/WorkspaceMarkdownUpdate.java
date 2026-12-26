@@ -147,6 +147,37 @@ public final class WorkspaceMarkdownUpdate
     return Phase.AMBIGUOUS;
   }
 
+  public enum RecoveryAction { RESUME, CANCEL, FINISH }
+
+  /** No destructive repair of an ambiguous artifact set. A fully promoted
+   * replacement may only be finalized; it cannot be rolled back silently. */
+  public static Set<RecoveryAction> recoveryActions(Phase phase)
+  {
+    switch (phase)
+    {
+      case INITIAL:
+      case STAGED:
+      case BACKED_UP:
+        return Set.of(RecoveryAction.RESUME, RecoveryAction.CANCEL);
+      case PROMOTED:
+        return Set.of(RecoveryAction.FINISH);
+      default:
+        return Set.of();
+    }
+  }
+
+  /** Bind the explicit recovery review to the immutable intent and exact
+   * observed phase, not a generic permission to retry a file write. */
+  public static String recoveryReview(Plan plan, WorkspaceRevision intent, Phase phase)
+      throws IOException
+  {
+    if (intent == null || phase == null || !WorkspaceMarkdownUpdateJournal.KIND.equals(intent.kind()) ||
+        !WorkspaceMarkdownUpdateJournal.objectId(plan.previous.id).equals(intent.objectId()))
+      throw new IOException("Invalid Markdown recovery review");
+    return WorkspaceRevision.sha256((plan.reviewId + "\n" + intent.id() + "\n" + phase.name())
+        .getBytes(StandardCharsets.US_ASCII));
+  }
+
   /** Verify exact sole current head and original confirmed source before
    * moving the old file. Does not require a file after backup rename. */
   public static void verifyHistory(WorkspaceReplica.Snapshot snapshot, Plan plan) throws IOException
