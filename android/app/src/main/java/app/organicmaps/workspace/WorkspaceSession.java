@@ -180,9 +180,11 @@ public final class WorkspaceSession
         WorkspaceHistory history = beforeDelete.history(revision.objectId(), WorkspaceNote.KIND);
         if (history.state() != WorkspaceHistory.State.LIVE || !history.headIds().equals(revision.parents()))
           throw new IOException("Note deletion head changed");
+        beforeDelete.requireCapacity(List.of(revision));
         requireActive(active);
         ActiveWorkspace.requireCurrent(context, binding);
         if (app.organicmaps.settings.NotesStore.workspaceViewOpen() ||
+            !checkpoint.read().equals(baseline) ||
             !java.util.Objects.equals(proofs.get(revision.objectId()),
                 noteDeletionProofs(app.organicmaps.settings.NotesStore.workspaceSnapshot(context)).get(revision.objectId())))
           throw new IOException("Note deletion evidence changed");
