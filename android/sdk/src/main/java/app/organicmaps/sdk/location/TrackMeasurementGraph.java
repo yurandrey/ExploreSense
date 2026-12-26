@@ -14,24 +14,27 @@ public final class TrackMeasurementGraph
     public final long utcMs;
     public final double distance, lat, lon, value;
     public final boolean derived;
-    private Point(double[] data, int i)
+    private Point(double[] data, int i, boolean geometry)
     {
       segment = integer(data[i]); index = integer(data[i+1]);
       double utc = data[i+2];
-      if (!(utc > 0 && utc < 253402300800000.0 && utc == Math.floor(utc)))
+      if (geometry ? utc != 0 : !(utc > 0 && utc < 253402300800000.0 && utc == Math.floor(utc)))
         throw new IllegalArgumentException("Invalid graph time");
       utcMs = (long)utc;
       distance = data[i+3]; lat = data[i+4]; lon = data[i+5]; value = data[i+6];
       source = integer(data[i+7]);
       if (!(distance >= 0 && Double.isFinite(distance) && lat >= -90 && lat <= 90 &&
             lon >= -180 && lon <= 180 && Math.abs(value) <= 1e30 &&
-            source >= 1 && source <= 5 && (data[i+8] == 0 || data[i+8] == 1)))
+            (geometry ? source == 0 && data[i+8] == 0 : source >= 1 && source <= 5) &&
+            (data[i+8] == 0 || data[i+8] == 1)))
         throw new IllegalArgumentException("Invalid graph point");
       derived = data[i+8] == 1;
     }
   }
 
+  // Null only for original geometry; its vertical datum may be unknown.
   public final TrackMeasurements.Field field;
+  public final boolean geometry;
   public final List<List<Point>> runs;
   public final long startUtcMs;
   public final double minimum, maximum;
@@ -45,9 +48,18 @@ public final class TrackMeasurementGraph
 
   public TrackMeasurementGraph(TrackMeasurements.Field field, double[] data)
   {
-    if (field == null || data == null || data.length == 0 || data.length % STRIDE != 0)
+    this(field, data, false);
+  }
+
+  public static TrackMeasurementGraph originalElevation(double[] data)
+  { return new TrackMeasurementGraph(null, data, true); }
+
+  private TrackMeasurementGraph(TrackMeasurements.Field field, double[] data, boolean geometry)
+  {
+    if ((!geometry && field == null) || data == null || data.length == 0 || data.length % STRIDE != 0)
       throw new IllegalArgumentException("Missing graph");
     this.field = field;
+    this.geometry = geometry;
     boolean heading = field == TrackMeasurements.Field.MAGNETIC_HEADING ||
         field == TrackMeasurements.Field.TRUE_HEADING;
     List<List<Point>> groups = new ArrayList<>();
@@ -56,11 +68,11 @@ public final class TrackMeasurementGraph
     double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
     for (int i = 0; i < data.length; i += STRIDE)
     {
-      Point p = new Point(data, i);
+      Point p = new Point(data, i, geometry);
       if (previous != null)
       {
         if (p.segment < previous.segment || (p.segment == previous.segment && p.index <= previous.index) ||
-            p.utcMs <= previous.utcMs || p.distance < previous.distance)
+            (!geometry && p.utcMs <= previous.utcMs) || p.distance < previous.distance)
           throw new IllegalArgumentException("Unordered graph");
         // Missing scalar at an accepted point, pause/rest, provider/derivation change,
         // or crossing north: never fabricate a connecting line.
@@ -83,6 +95,7 @@ public final class TrackMeasurementGraph
   }
 
   public double seconds(Point p) { return (p.utcMs - startUtcMs) / 1000.0; }
+  public double x(Point p) { return geometry ? p.distance : seconds(p); }
 
   /** Map-to-chart: exact recorded coordinate or closest endpoint of a continuous
    * measured interval. Never select through an unmeasured gap. Ties at repeated

@@ -41,6 +41,7 @@ public class PlacePageTrackFragment extends Fragment
   private Button mMeasurements;
   private Button mGraph;
   private boolean mShowingMeasurement;
+  private TrackMeasurementGraph mOriginalProfile;
 
   @Nullable
   @Override
@@ -98,6 +99,7 @@ public class PlacePageTrackFragment extends Fragment
     if (mapObject == null || !mapObject.isTrack())
     {
       mTrack = null;
+      mOriginalProfile = null;
       mShowingMeasurement = false;
       mElevationProfileViewRenderer.clear();
       return;
@@ -119,9 +121,14 @@ public class PlacePageTrackFragment extends Fragment
     {
       mElevationProfileViewRenderer.clear();
       mShowingMeasurement = false;
+      mOriginalProfile = null;
+      double[] original = TrackRecorder.nativeSavedElevationGraph(track.getTrackId());
+      if (original != null && original.length > 0)
+        try { mOriginalProfile = TrackMeasurementGraph.originalElevation(original); }
+        catch (IllegalArgumentException ignored) {}
       showElevation(track);
     }
-    else if (!mShowingMeasurement && track.getElevationInfo() == null)
+    else if (!mShowingMeasurement && mOriginalProfile == null)
       UiUtils.hide(mElevationProfileView);
   }
 
@@ -129,9 +136,9 @@ public class PlacePageTrackFragment extends Fragment
   {
     mShowingMeasurement = false;
     mGraph.setText(R.string.es_track_graph_choose);
-    if (track.getElevationInfo() != null)
+    if (mOriginalProfile != null)
     {
-      mElevationProfileViewRenderer.render(track);
+      mElevationProfileViewRenderer.renderOriginalProfile(track, mOriginalProfile);
       UiUtils.show(mElevationProfileView);
     }
     else
@@ -154,7 +161,7 @@ public class PlacePageTrackFragment extends Fragment
     }
     ArrayList<CharSequence> labels = new ArrayList<>();
     ArrayList<TrackMeasurements.Field> choices = new ArrayList<>();
-    if (track.getElevationInfo() != null)
+    if (mOriginalProfile != null)
     {
       labels.add(getString(R.string.es_track_graph_elevation));
       choices.add(null);
@@ -193,6 +200,7 @@ public class PlacePageTrackFragment extends Fragment
   {
     mElevationProfileViewRenderer.clear();
     mTrack = null;
+    mOriginalProfile = null;
     mShowingMeasurement = false;
     super.onDestroyView();
   }

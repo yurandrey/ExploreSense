@@ -45,6 +45,23 @@ public class TrackMeasurementGraphTest
     assertSame(g.runs.get(0).get(1),g.nearest(10,0,0.00009));
   }
 
+  @Test public void geometryWithNoTimeAndMissingAltitude()
+  {
+    var g = TrackMeasurementGraph.originalElevation(new double[]{
+        0,0,0,0,0,0,0,0,0,
+        0,2,0,20,0,0.00018,-4,0,0,
+        1,0,0,20,1,1,8,0,0,
+        1,1,0,30,1,1.00009,10,0,0});
+    assertTrue(g.geometry);
+    assertNull(g.field);
+    assertEquals(3,g.runs.size());
+    assertEquals(-4,g.minimum,0);
+    assertEquals(10,g.maximum,0);
+    assertEquals(20,g.x(g.runs.get(2).get(0)),0);
+    assertNull(g.nearest(10,0,0.00009));
+    assertSame(g.runs.get(2).get(0),g.nearest(20,1,1));
+  }
+
   @Test public void invalidGraphRejected()
   {
     for (double[] d : new double[][]{ {}, {1}, {0,0,1000,0,0,0,Double.NaN,1,0},

@@ -113,6 +113,33 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_n
   return result;
 }
 
+namespace
+{
+jdoubleArray EncodeGraph(JNIEnv * env, std::vector<kml::ExploreSenseGraphPoint> const & points)
+{
+  if (points.size() > static_cast<size_t>(std::numeric_limits<jsize>::max()) / 9)
+    return nullptr;
+  std::vector<jdouble> values;
+  values.reserve(points.size() * 9);
+  for (auto const & p : points)
+    values.insert(values.end(), {static_cast<double>(p.m_segment), static_cast<double>(p.m_point),
+        static_cast<double>(p.m_utc), p.m_distance, p.m_lat, p.m_lon, p.m_value,
+        static_cast<double>(p.m_source), p.m_derived ? 1.0 : 0.0});
+  auto const result = env->NewDoubleArray(static_cast<jsize>(values.size()));
+  if (result && !values.empty())
+    env->SetDoubleArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+  return result;
+}
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSavedElevationGraph(
+    JNIEnv * env, jclass, jlong id)
+{
+  auto const * track = frm()->GetBookmarkManager().GetTrack(static_cast<kml::TrackId>(id));
+  if (!track) return nullptr;
+  return EncodeGraph(env, kml::ExploreSenseGeometryProfile(track->GetData().m_geometry));
+}
+
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSavedMeasurementGraph(
     JNIEnv * env, jclass, jlong id, jint field)
 {
@@ -122,20 +149,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_n
   auto const it = data.m_properties.find(kml::kExploreSenseMeasurementsProperty);
   if (it == data.m_properties.end()) return env->NewDoubleArray(0);
   auto const points = kml::ExploreSenseGraph(it->second, data.m_geometry, field);
-  if (!points || points->size() > static_cast<size_t>(std::numeric_limits<jsize>::max()) / 9)
-    return nullptr;
-  std::vector<jdouble> values;
-  values.reserve(points->size() * 9);
-  for (auto const & p : *points)
-  {
-    values.insert(values.end(), {static_cast<double>(p.m_segment), static_cast<double>(p.m_point),
-        static_cast<double>(p.m_utc), p.m_distance, p.m_lat, p.m_lon, p.m_value,
-        static_cast<double>(p.m_source), p.m_derived ? 1.0 : 0.0});
-  }
-  auto const result = env->NewDoubleArray(static_cast<jsize>(values.size()));
-  if (result && !values.empty())
-    env->SetDoubleArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
-  return result;
+  return points ? EncodeGraph(env, *points) : nullptr;
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeRecordSample(

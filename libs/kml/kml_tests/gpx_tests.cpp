@@ -538,4 +538,22 @@ UNIT_TEST(ExploreSense_MeasurementsGraph)
   TEST(!kml::ExploreSenseGraph("1;1704067200123,0,0,4,0,-1,0,1,0", geom, 13), ());
 }
 
+UNIT_TEST(ExploreSense_GeometryProfileWithoutTime)
+{
+  auto const data = LoadGpxFromString(
+      "<gpx><trk><trkseg><trkpt lat=\"1\" lon=\"2\"><ele>0</ele></trkpt>"
+      "<trkpt lat=\"2\" lon=\"3\"/><trkpt lat=\"3\" lon=\"4\"><ele>-5</ele></trkpt></trkseg>"
+      "<trkseg><trkpt lat=\"40\" lon=\"50\"><ele>10</ele></trkpt>"
+      "<trkpt lat=\"41\" lon=\"51\"><ele>20</ele></trkpt></trkseg></trk></gpx>");
+  auto const graph = kml::ExploreSenseGeometryProfile(data.m_tracksData[0].m_geometry);
+  TEST_EQUAL(graph.size(), 4, ());
+  TEST_EQUAL(graph[0].m_value, 0, ());
+  TEST_EQUAL(graph[1].m_point, 2, ());
+  TEST_EQUAL(graph[1].m_value, -5, ());
+  TEST_EQUAL(graph[1].m_distance, graph[2].m_distance, ());
+  TEST_EQUAL(graph[2].m_segment, 1, ());
+  TEST_EQUAL(graph[3].m_utc, 0, ());
+  TEST_EQUAL(graph[3].m_source, 0, ());
+}
+
 }  // namespace gpx_tests

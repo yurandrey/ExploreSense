@@ -64,4 +64,26 @@ inline std::optional<std::vector<ExploreSenseGraphPoint>> ExploreSenseGraph(
     return std::nullopt;
   return result;
 }
+// Geometry profile has no measurement-provider claim, and requires no timestamps.
+// Keep the original point indices, including skipped unknown altitudes.
+inline std::vector<ExploreSenseGraphPoint> ExploreSenseGeometryProfile(MultiGeometry const & geometry)
+{
+  std::vector<ExploreSenseGraphPoint> result;
+  double distance = 0;
+  for (size_t s = 0; s < geometry.m_lines.size(); ++s)
+  {
+    auto const & line = geometry.m_lines[s];
+    for (size_t i = 0; i < line.size(); ++i)
+    {
+      if (i != 0)
+        distance += mercator::DistanceOnEarth(line[i-1].GetPoint(), line[i].GetPoint());
+      auto const altitude = line[i].GetAltitude();
+      if (altitude == geometry::kInvalidAltitude)
+        continue;
+      auto const ll = mercator::ToLatLon(line[i].GetPoint());
+      result.push_back({s, i, 0, distance, ll.m_lat, ll.m_lon, static_cast<double>(altitude), 0, false});
+    }
+  }
+  return result;
+}
 }  // namespace kml

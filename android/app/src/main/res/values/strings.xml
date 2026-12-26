@@ -1770,4 +1770,5 @@
     <string name="es_track_graph_elevation">Original elevation profile</string>
     <string name="es_track_graph_title">%1$s · UTC time since first reading</string>
     <string name="es_track_graph_selected">Graph: %1$s</string>
+    <string name="es_track_graph_original_datum">Original elevation · stored height reference</string>
 </resources>

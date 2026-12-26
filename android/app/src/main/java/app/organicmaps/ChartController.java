@@ -185,8 +185,9 @@ public class ChartController implements OnChartValueSelectedListener
     mMeasurementGraph = graph;
     mMeasurementHighlights.clear();
     mFloatingMarkerView.setMeasurementMode(graph);
-    mChart.getXAxis().setGranularity(1f);
-    mChart.getXAxis().setValueFormatter((value, axis) -> FloatingMarkerView.formatGraphTime(value));
+    mChart.getXAxis().setGranularity(graph.geometry ? CHART_AXIS_GRANULARITY : 1f);
+    mChart.getXAxis().setValueFormatter(graph.geometry ? new AxisValueFormatter(mChart) :
+        (value, axis) -> FloatingMarkerView.formatGraphTime(value));
     mChart.highlightValues(Collections.emptyList(), Collections.emptyList());
     List<ILineDataSet> sets = new ArrayList<>();
     for (var run : graph.runs)
@@ -195,11 +196,11 @@ public class ChartController implements OnChartValueSelectedListener
       int dataSetIndex = sets.size();
       for (var p : run)
       {
-        float x = (float)graph.seconds(p), y = (float)p.value;
+        float x = (float)graph.x(p), y = (float)p.value;
         values.add(new Entry(x, y, p));
         mMeasurementHighlights.put(p, new Highlight(x, y, dataSetIndex));
       }
-      LineDataSet set = new LineDataSet(values, graph.field.name());
+      LineDataSet set = new LineDataSet(values, graph.geometry ? ELEVATION_PROFILE_POINTS : graph.field.name());
       styleDataSet(set, true, run.size() == 1);
       sets.add(set);
     }
@@ -207,8 +208,10 @@ public class ChartController implements OnChartValueSelectedListener
     data.setDrawValues(false);
     mChart.setData(data);
     mChart.fitScreen();
-    mMinAltitude.setText(FloatingMarkerView.formatMeasurement(graph.minimum, graph.field.unit));
-    mMaxAltitude.setText(FloatingMarkerView.formatMeasurement(graph.maximum, graph.field.unit));
+    mMinAltitude.setText(graph.geometry ? Framework.nativeFormatAltitude(graph.minimum) :
+        FloatingMarkerView.formatMeasurement(graph.minimum, graph.field.unit));
+    mMaxAltitude.setText(graph.geometry ? Framework.nativeFormatAltitude(graph.maximum) :
+        FloatingMarkerView.formatMeasurement(graph.maximum, graph.field.unit));
     mChart.invalidate();
     syncMeasurementFromMap();
   }

@@ -90,6 +90,20 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
     mMinAltitude.setText(Framework.nativeFormatAltitude(profile.minM));
   }
 
+  public void renderOriginalProfile(Track track, app.organicmaps.sdk.location.TrackMeasurementGraph graph)
+  {
+    mElevationInfo = null;
+    UiUtils.show(mAltitudeStats, mTitleContainer);
+    UiUtils.hide(mDifficultyContainer, mTimeContainer);
+    mTitle.setText(R.string.es_track_graph_original_datum);
+    TrackStatistics stats = track.getTrackStatistics();
+    mAscent.setText(Framework.nativeFormatAltitude(stats.getAscent()));
+    mDescent.setText(Framework.nativeFormatAltitude(stats.getDescent()));
+    mMaxAltitude.setText(Framework.nativeFormatAltitude(graph.maximum));
+    mMinAltitude.setText(Framework.nativeFormatAltitude(graph.minimum));
+    mChartController.setMeasurementData(track.getTrackId(), graph);
+  }
+
   public void renderMeasurements(long trackId, app.organicmaps.sdk.location.TrackMeasurementGraph graph, String label)
   {
     mElevationInfo = null;
