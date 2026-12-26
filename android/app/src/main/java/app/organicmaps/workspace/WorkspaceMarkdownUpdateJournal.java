@@ -68,7 +68,7 @@ public final class WorkspaceMarkdownUpdateJournal
       Map<String, State> events = new HashMap<>();
       for (var record : records)
       {
-        if (record.deleted() || record.payload().length > 160 || record.parents().size() > 1)
+        if (record.deleted() || record.payload().length > 160)
           throw new IOException("Invalid Markdown update record");
         String[] parts = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1);
         if (parts.length != 4 || !"ESMU1".equals(parts[0]) ||
@@ -101,6 +101,15 @@ public final class WorkspaceMarkdownUpdateJournal
         State parent = events.get(event.record.parents().iterator().next());
         if (parent == null || parent.pending == event.pending)
           throw new IOException("Invalid Markdown update transition");
+        // A new intent may consume several equivalent receipts of the same
+        // earlier intent. A receipt itself always has exactly one parent.
+        if (event.record.parents().size() > 1)
+        {
+          if (!event.pending) throw new IOException("Invalid multiple receipt parents");
+          for (String id : event.record.parents())
+            if (!equivalentReceipts(parent, events.get(id)))
+              throw new IOException("Divergent Markdown update parents");
+        }
         if (!event.pending)
         {
           if (!event.base.equals(parent.base) || !event.head.equals(parent.head))
@@ -114,10 +123,20 @@ public final class WorkspaceMarkdownUpdateJournal
       if (history.state() == WorkspaceHistory.State.EMPTY) return new State(null, null, null, false, false);
       if (history.state() == WorkspaceHistory.State.INCOMPLETE)
         throw new IOException("Incomplete Markdown update journal");
-      if (history.state() != WorkspaceHistory.State.LIVE) return new State(null, null, null, false, true);
-      return events.get(history.heads().get(0).id());
+      State first = events.get(history.heads().get(0).id());
+      for (var head : history.heads())
+        if (!head.id().equals(first.record.id()) && !equivalentReceipts(first, events.get(head.id())))
+          return new State(null, null, null, false, true);
+      return first;
     }
     catch (IllegalArgumentException ex) { throw new IOException("Invalid Markdown update identity", ex); }
+  }
+
+  private static boolean equivalentReceipts(State a, State b)
+  {
+    return a != null && b != null && !a.pending && !b.pending &&
+        a.record.parents().equals(b.record.parents()) &&
+        Arrays.equals(a.record.payload(), b.record.payload());
   }
 
   public static void requireIdle(WorkspaceReplica.Snapshot snapshot, UUID note) throws IOException
@@ -138,8 +157,11 @@ public final class WorkspaceMarkdownUpdateJournal
         !WorkspaceMapOwnership.descendsFrom(snapshot.revisionsFor(plan.previous.id, WorkspaceNote.KIND),
             plan.base, prior))
       throw new IOException("Markdown update source regressed");
+    Set<String> parents = snapshot.history(objectId(plan.previous.id), KIND).headIds();
+    if (parents.size() > WorkspaceRevision.MAX_PARENTS)
+      throw new IOException("Markdown receipt parent limit");
     var record = new WorkspaceRevision(objectId(plan.previous.id), author, KIND,
-        state.record == null ? Set.of() : Set.of(state.record.id()), false, payload(plan.base, plan.head, false));
+        parents, false, payload(plan.base, plan.head, false));
     var receipt = new WorkspaceRevision(record.objectId(), author, KIND,
         Set.of(record.id()), false, payload(plan.base, plan.head, true));
     snapshot.requireCapacity(List.of(record, receipt));
