@@ -112,3 +112,7 @@ Two buttons approved: Synchronize globally and Synchronize on this device only, 
 ## Approved V0.4.3 scope (2026-12-26)
 
 User approved shared workspace, Markdown notes in both storage modes, metadata-only resource synchronization and manual conflict resolution preserving both versions, before V0.5. Resource removal: current device only (global exclusion or remove membership), all devices, or retain exact selected devices; no unintended auto-redownload. See EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md. Earlier open scope decisions superseded. Current build held; documentation only.
+
+## V0.4.3 core checkpoint (2026-12-26)
+
+Source 10d449f: pure-Java resource scope, immutable revision envelope/history, private revision storage and six regression tests. Local exact-source javac and lightweight harness: 6/6 methods, 32 assertions plus expected exceptions. Not connected to live app, no SAF, no migration, no Android build. See workspace plan for limits/next steps. Existing V0.4.1/2 CI and device acceptance pending; build held.
