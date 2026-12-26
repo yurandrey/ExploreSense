@@ -1651,4 +1651,18 @@
     <string name="es_track_rest_no_position">Нет записанной позиции</string>
     <string name="es_track_rest_on_map">Показать на карте</string>
     <string name="es_track_rest_invalid">Не удалось прочитать данные стоянок</string>
+    <string name="es_track_measurements_select">Дополнительные записываемые измерения</string>
+    <string name="es_track_measurements_help">С точками трека сохраняются только выбранные, доступные и актуальные измерения. Все необязательны. На паузе и стоянке измерения не записываются.</string>
+    <string name="es_track_field_pressure">Давление</string>
+    <string name="es_track_field_temperature">Температура воздуха</string>
+    <string name="es_track_field_humidity">Влажность</string>
+    <string name="es_track_field_light">Освещённость</string>
+    <string name="es_track_field_vertical_speed">Барометрическая вертикальная скорость</string>
+    <string name="es_track_field_pressure_altitude">Высота по стандартному давлению</string>
+    <string name="es_track_field_calibrated_altitude">Высота с ручной калибровкой</string>
+    <string name="es_track_field_auto_altitude">Автоматическая барометрическая высота</string>
+    <string name="es_track_field_magnetic_heading">Магнитный азимут телефона</string>
+    <string name="es_track_field_true_heading">Истинный азимут телефона</string>
+    <string name="es_track_field_position_speed">Скорость по позиционированию</string>
+    <string name="es_track_field_ellipsoid_altitude">Высота по позиционированию (эллипсоид)</string>
 </resources>

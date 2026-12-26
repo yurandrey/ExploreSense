@@ -1738,4 +1738,18 @@
     <string name="es_track_rest_no_position">No recorded position</string>
     <string name="es_track_rest_on_map">Show on map</string>
     <string name="es_track_rest_invalid">Rest stop data could not be read</string>
+    <string name="es_track_measurements_select">Additional recorded measurements</string>
+    <string name="es_track_measurements_help">Only selected, available and fresh readings are stored with accepted track points. All are optional. No measurements are recorded during pauses or rest stops.</string>
+    <string name="es_track_field_pressure">Pressure</string>
+    <string name="es_track_field_temperature">Ambient temperature</string>
+    <string name="es_track_field_humidity">Humidity</string>
+    <string name="es_track_field_light">Illuminance</string>
+    <string name="es_track_field_vertical_speed">Barometric vertical speed</string>
+    <string name="es_track_field_pressure_altitude">Standard pressure altitude</string>
+    <string name="es_track_field_calibrated_altitude">Manually calibrated altitude</string>
+    <string name="es_track_field_auto_altitude">Automatic barometric altitude</string>
+    <string name="es_track_field_magnetic_heading">Magnetic heading</string>
+    <string name="es_track_field_true_heading">True heading</string>
+    <string name="es_track_field_position_speed">Position speed</string>
+    <string name="es_track_field_ellipsoid_altitude">Position altitude (ellipsoid)</string>
 </resources>

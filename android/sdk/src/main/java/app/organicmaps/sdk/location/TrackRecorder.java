@@ -13,6 +13,9 @@ public class TrackRecorder
   private static boolean starting, paused, firstSample;
   private static long generation;
   private static String sessionSettings;
+  private static int sessionMask=-1;
+  private static long samplingStartedNs;
+  private static TrackMeasurements.Source measurementSource;
   private static long restStartUtc, restStartElapsed;
 
   public static native void nativeStartTrackRecording();
@@ -30,13 +33,19 @@ public class TrackRecorder
 
   private static native long nativeLastRecordedUtcMs();
   private static native void nativeRecordSample(long time,double lat,double lon,float accuracy,
-      double altitude,float speed,float bearing,float verticalAccuracy,boolean segmentStart);
+      double altitude,float speed,float bearing,float verticalAccuracy,boolean segmentStart,double[] measurements);
 
   public static TrackSamplingPolicy settings()
   {
     try { return TrackSamplingPolicy.parse(Config.getTrackSampling(),0,0); }
     catch (IllegalArgumentException ex) { return TrackSamplingPolicy.parse(TrackSamplingPolicy.DEFAULT_SETTINGS,0,0); }
   }
+
+  public static synchronized int selectedMeasurements()
+  { return sessionMask<0?Config.getTrackMeasurementMask():sessionMask; }
+
+  public static synchronized void setMeasurementSource(long token,TrackMeasurements.Source source)
+  { if (isCurrentStart(token)) measurementSource=source; }
 
   public static synchronized long markStarting()
   {
@@ -58,7 +67,9 @@ public class TrackRecorder
     if (sessionSettings==null) sessionSettings=settings().encode();
     long lastUtc=nativeLastRecordedUtcMs();
     if (nativeHasStorageError() || !finishRest()) return false;
-    session=TrackSamplingPolicy.parse(sessionSettings,SystemClock.elapsedRealtimeNanos(),lastUtc);
+    if (sessionMask<0) sessionMask=Config.getTrackMeasurementMask();
+    samplingStartedNs=SystemClock.elapsedRealtimeNanos();
+    session=TrackSamplingPolicy.parse(sessionSettings,samplingStartedNs,lastUtc);
     paused=false;
     firstSample=true;
     return true;
@@ -68,6 +79,7 @@ public class TrackRecorder
   {
     ++generation;
     session=null;
+    measurementSource=null;
     starting=false;
     paused=true;
     nativeLastRecordedUtcMs(); // Drain queued samples before suspending the service.
@@ -115,6 +127,7 @@ public class TrackRecorder
   {
     if (token!=generation) return;
     session=null;
+    measurementSource=null;
     starting=false;
   }
 
@@ -122,6 +135,8 @@ public class TrackRecorder
   {
     ++generation;
     session=null;
+    measurementSource=null;
+    sessionMask=-1;
     starting=paused=firstSample=false;
     sessionSettings=null;
     restStartUtc=restStartElapsed=0;
@@ -130,13 +145,25 @@ public class TrackRecorder
   public static synchronized void offerLocation(Location fix)
   {
     if (session == null || !nativeIsTrackRecordingEnabled() || nativeHasStorageError() || !fix.hasAccuracy()) return;
-    if (!session.accept(fix.getElapsedRealtimeNanos(),fix.getTime(),SystemClock.elapsedRealtimeNanos(),
+    long now=SystemClock.elapsedRealtimeNanos();
+    if (!session.accept(fix.getElapsedRealtimeNanos(),fix.getTime(),now,
         fix.getLatitude(),fix.getLongitude(),fix.getAccuracy(),fix.isFromMockProvider())) return;
     float vertical=Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && fix.hasVerticalAccuracy() ?
         fix.getVerticalAccuracyMeters() : -1;
+    var batch=new TrackMeasurements.Batch(sessionMask,fix.getElapsedRealtimeNanos(),now,samplingStartedNs);
+    if (measurementSource!=null)
+      for (var field:TrackMeasurements.Field.values())
+        if (field.quantity!=null && (sessionMask&field.bit)!=0)
+          batch.addMeasurement(field,measurementSource.latest(field.quantity));
+    int source=TrackMeasurements.positionSource(fix.getProvider());
+    if (fix.hasSpeed())
+      batch.addPosition(TrackMeasurements.Field.POSITION_SPEED,fix.getSpeed(),
+          Build.VERSION.SDK_INT>=26 && fix.hasSpeedAccuracy()?fix.getSpeedAccuracyMetersPerSecond():-1,source);
+    if (fix.hasAltitude())
+      batch.addPosition(TrackMeasurements.Field.ELLIPSOID_ALTITUDE,fix.getAltitude(),vertical,source);
     nativeRecordSample(fix.getTime(),fix.getLatitude(),fix.getLongitude(),fix.getAccuracy(),
         fix.hasAltitude() ? fix.getAltitude() : Double.NaN,
-        fix.hasSpeed() ? fix.getSpeed() : -1,fix.hasBearing() ? fix.getBearing() : -1,vertical,firstSample);
+        fix.hasSpeed() ? fix.getSpeed() : -1,fix.hasBearing() ? fix.getBearing() : -1,vertical,firstSample,batch.encode());
     firstSample=false;
   }
 }

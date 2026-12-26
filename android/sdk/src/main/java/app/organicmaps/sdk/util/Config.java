@@ -194,6 +194,21 @@ public final class Config
     setString(KEY_TRACK_SAMPLING,policy.encode());
   }
 
+  private static final String KEY_TRACK_MEASUREMENTS="ExploreSenseTrackMeasurements";
+
+  public static int getTrackMeasurementMask()
+  {
+    int mask=getInt(KEY_TRACK_MEASUREMENTS,0);
+    return app.organicmaps.sdk.location.TrackMeasurements.validMask(mask)?mask:0;
+  }
+
+  public static void setTrackMeasurementMask(int mask)
+  {
+    if (!app.organicmaps.sdk.location.TrackMeasurements.validMask(mask))
+      throw new IllegalArgumentException("Invalid measurement mask");
+    setInt(KEY_TRACK_MEASUREMENTS,mask);
+  }
+
   public static boolean isAutodownloadEnabled()
   {
     return getBool(KEY_DOWNLOADER_AUTO, true);

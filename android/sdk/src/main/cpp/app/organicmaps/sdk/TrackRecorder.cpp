@@ -71,8 +71,8 @@ JNIEXPORT jstring JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_native
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeRecordSample(
-    JNIEnv *, jclass, jlong time, jdouble lat, jdouble lon, jfloat accuracy, jdouble altitude,
-    jfloat speed, jfloat bearing, jfloat verticalAccuracy, jboolean segmentStart)
+    JNIEnv * env, jclass, jlong time, jdouble lat, jdouble lon, jfloat accuracy, jdouble altitude,
+    jfloat speed, jfloat bearing, jfloat verticalAccuracy, jboolean segmentStart,jdoubleArray measurements)
 {
   if (time <= 0 || !(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) ||
       !(accuracy > 0 && accuracy <= 250))
@@ -92,7 +92,27 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeRec
     info.m_speed = speed;
   if (bearing >= 0 && bearing < 360)
     info.m_bearing = bearing;
-  GpsTracker::Instance().OnLocationUpdated(info);
+  std::vector<location::GpsInfo> batch{info};
+  if (measurements)
+  {
+    auto const count=env->GetArrayLength(measurements);
+    if (count>0 && count<=72 && count%6==0)
+    {
+      jdouble fields[72];
+      env->GetDoubleArrayRegion(measurements,0,count,fields);
+      if (env->ExceptionCheck()) return;
+      for (jsize i=0;i<count;i+=6)
+      {
+        location::GpsInfo m;
+        m.m_source=location::EAndroidTrackMeasurement;
+        m.m_timestamp=info.m_timestamp;
+        m.m_latitude=fields[i]; m.m_altitude=fields[i+1]; m.m_speed=fields[i+2];
+        m.m_bearing=fields[i+3]; m.m_longitude=fields[i+4]; m.m_horizontalAccuracy=fields[i+5];
+        batch.emplace_back(m);
+      }
+    }
+  }
+  GpsTracker::Instance().AddSampleBatch(batch);
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSetEnabled(JNIEnv * env, jclass clazz,

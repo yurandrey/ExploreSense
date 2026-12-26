@@ -45,6 +45,7 @@ public class TrackRecordingService extends Service implements LocationListener
   private PendingIntent mExitPendingIntent;
   private static final String START_TOKEN = "es_track_start_token";
   private long mStartToken = -1;
+  private app.organicmaps.measurements.PhoneMeasurements.Subscription mMeasurements;
 
   @Nullable
   @Override
@@ -141,6 +142,7 @@ public class TrackRecordingService extends Service implements LocationListener
     mNotificationBuilder = null;
     mWarningBuilder = null;
     TrackRecorder.serviceStopped(mStartToken);
+    if (mMeasurements!=null) { mMeasurements.close(); mMeasurements=null; }
     // Explicit save/discard already stops the native tracker. An unexpected service
     // shutdown must retain the unfinished session flag and file for recovery.
     if (MwmApplication.from(this).getOrganicMaps().arePlatformAndCoreInitialized())
@@ -207,6 +209,11 @@ public class TrackRecordingService extends Service implements LocationListener
       stopSelf();
       return START_NOT_STICKY;
     }
+    var phone=MwmApplication.from(this).getPhoneMeasurements();
+    if (mMeasurements!=null) mMeasurements.close();
+    mMeasurements=phone.subscribe(app.organicmaps.sdk.location.TrackMeasurements.quantities(
+        TrackRecorder.selectedMeasurements()));
+    TrackRecorder.setMeasurementSource(token,phone::latest);
     final LocationHelper locationHelper = MwmApplication.from(this).getLocationHelper();
 
     // Subscribe to location updates. This call is idempotent.

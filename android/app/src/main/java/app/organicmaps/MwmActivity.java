@@ -3528,6 +3528,28 @@ public class MwmActivity extends BaseMwmFragmentActivity
     android.widget.TextView help=new android.widget.TextView(this);
     help.setText(R.string.es_track_sampling_help);
     body.addView(help);
+    android.widget.TextView fieldsLabel=new android.widget.TextView(this);
+    fieldsLabel.setText(R.string.es_track_measurements_select);
+    body.addView(fieldsLabel);
+    int[] fieldLabels={R.string.es_track_field_pressure,R.string.es_track_field_temperature,
+        R.string.es_track_field_humidity,R.string.es_track_field_light,R.string.es_track_field_vertical_speed,
+        R.string.es_track_field_pressure_altitude,R.string.es_track_field_calibrated_altitude,
+        R.string.es_track_field_auto_altitude,R.string.es_track_field_magnetic_heading,
+        R.string.es_track_field_true_heading,R.string.es_track_field_position_speed,
+        R.string.es_track_field_ellipsoid_altitude};
+    var fields=app.organicmaps.sdk.location.TrackMeasurements.Field.values();
+    var checks=new android.widget.CheckBox[fields.length];
+    int mask=app.organicmaps.sdk.util.Config.getTrackMeasurementMask();
+    for (int i=0;i<fields.length;i++)
+    {
+      checks[i]=new android.widget.CheckBox(this);
+      checks[i].setText(fieldLabels[i]);
+      checks[i].setChecked((mask&fields[i].bit)!=0);
+      body.addView(checks[i]);
+    }
+    android.widget.TextView fieldsHelp=new android.widget.TextView(this);
+    fieldsHelp.setText(R.string.es_track_measurements_help);
+    body.addView(fieldsHelp);
     Runnable update=() -> {
       seconds.setEnabled(modes.getCheckedRadioButtonId()!=ids[1]);
       meters.setEnabled(modes.getCheckedRadioButtonId()!=ids[0]);
@@ -3549,7 +3571,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
             seconds.isEnabled() ? Integer.parseInt(seconds.getText().toString()) : policy.seconds,
             meters.isEnabled() ? Integer.parseInt(meters.getText().toString()) : policy.meters,
             Integer.parseInt(accuracy.getText().toString()),0);
+        int selectedMask=0;
+        for (int i=0;i<checks.length;i++) if (checks[i].isChecked()) selectedMask|=fields[i].bit;
         app.organicmaps.sdk.util.Config.setTrackSampling(chosen.encode());
+        app.organicmaps.sdk.util.Config.setTrackMeasurementMask(selectedMask);
         dialog.dismiss();
         startTrackRecording();
       }
