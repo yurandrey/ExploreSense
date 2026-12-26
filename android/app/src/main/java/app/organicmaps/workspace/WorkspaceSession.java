@@ -321,6 +321,52 @@ public final class WorkspaceSession
     return new WorkspaceSession(binding, device, verified, ownershipEpoch);
   }
 
+  /** Explicit choice to delete a conflicted note. Preserve all reviewed
+   * versions in immutable history; materialize deletion via the ordinary
+   * foreground pipeline, not the settings storage executor. */
+  public WorkspaceSession resolveNoteDeletion(Context context, String reviewed, UUID target) throws IOException
+  {
+    if (app.organicmaps.settings.NotesStore.workspaceViewOpen())
+      throw new IOException("Note view is open");
+    WorkspaceReplica replica = binding.open(context).replica();
+    WorkspaceReplica.Snapshot fresh = replica.refresh();
+    requireRegistered(fresh);
+    WorkspaceNoteCheckpoint checkpoint = new WorkspaceNoteCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var local = app.organicmaps.settings.NotesStore.workspaceSnapshot(context);
+    var proofs = noteDeletionProofs(local);
+    var plan = WorkspaceNoteResolution.prepareDeletion(fresh, device.id(), local.notes, baseline,
+        reviewed, target, proofs);
+    for (WorkspaceRevision revision : plan.publications)
+    {
+      ActiveWorkspace.requireCurrent(context, binding);
+      if (!checkpoint.read().equals(baseline) ||
+          !noteDeletionProofs(app.organicmaps.settings.NotesStore.workspaceSnapshot(context)).equals(proofs))
+        throw new IOException("Note deletion review changed");
+      app.organicmaps.settings.NotesStore.applyWorkspaceImports(context, local.notes, List.of());
+      replica.publish(revision);
+    }
+    WorkspaceReplica.Snapshot verified = replica.refresh();
+    requireRegistered(verified);
+    if (!WorkspaceNoteResolution.verifiedDeletion(verified, plan))
+      throw new IOException("Deletion resolution heads changed");
+    ActiveWorkspace.withCurrent(context, binding, () -> {
+      if (!checkpoint.read().equals(baseline) ||
+          !noteDeletionProofs(app.organicmaps.settings.NotesStore.workspaceSnapshot(context)).equals(proofs))
+        throw new IOException("Note deletion review changed");
+      app.organicmaps.settings.NotesStore.applyWorkspaceImports(context, local.notes, List.of());
+      // An existing local note is acknowledged only at its exact preserved
+      // live parent. The tombstone is acknowledged after actual removal.
+      checkpoint.write(baseline, plan.acknowledged);
+    });
+    var after = app.organicmaps.settings.NotesStore.workspaceSnapshot(context);
+    var next = WorkspaceNoteSync.prepare(verified, device.id(), after.notes, checkpoint.read(),
+        noteDeletionProofs(after));
+    if (next.firstRemoval() != null) WorkspaceNoteSyncStatus.deferred(binding);
+    else WorkspaceNoteSyncStatus.success(binding, next.conflicts());
+    return new WorkspaceSession(binding, device, verified, ownershipEpoch);
+  }
+
   public WorkspaceSession rename(Context context, String name) throws IOException
   {
     binding.open(context).renameDevice(name);
