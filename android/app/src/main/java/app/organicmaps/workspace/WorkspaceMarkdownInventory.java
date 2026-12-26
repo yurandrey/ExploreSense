@@ -1,0 +1,153 @@
+package app.organicmaps.workspace;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.UUID;
+
+/** Read-only vault inventory and three-way classification. A projection
+ * baseline is the exact revision actually materialized to the vault, not
+ * the ordinary device note checkpoint. This class never publishes or deletes. */
+public final class WorkspaceMarkdownInventory
+{
+  public static final class FileEntry
+  {
+    public final String folder, name, hash;
+    public final WorkspaceNote note;
+
+    public FileEntry(String folder, String name, byte[] bytes) throws IOException
+    {
+      WorkspaceMarkdownFile.requireComponent(name);
+      if (!WorkspaceMarkdownFile.markdown(name) || folder == null || folder.length() > 2048)
+        throw new IOException("Invalid Markdown path");
+      if (!folder.isEmpty())
+      {
+        String[] parts = folder.split("/", -1);
+        if (parts.length > 32) throw new IOException("Markdown folder depth");
+        for (String part : parts) WorkspaceMarkdownFile.requireComponent(part);
+      }
+      WorkspaceMarkdownFile.decodeBody(bytes);
+      this.folder = folder;
+      this.name = name;
+      hash = WorkspaceRevision.sha256(bytes);
+      note = WorkspaceMarkdownFile.identity(name) == null ? null :
+          WorkspaceMarkdownFile.decode(folder, name, bytes);
+    }
+
+    public String path() { return folder.isEmpty() ? name : folder + "/" + name; }
+  }
+
+  public enum Action
+  {
+    UNCHANGED, EXTERNAL_CHANGE, SHARED_CHANGE, CONVERGED, CONFLICT,
+    MISSING, UNTRACKED, DUPLICATE, SHARED_DELETED, NEW_SHARED
+  }
+
+  public static final class Review
+  {
+    public final UUID id;
+    public final Action action;
+    public final List<FileEntry> files;
+    public final WorkspaceRevision head;
+
+    private Review(UUID id, Action action, List<FileEntry> files, WorkspaceRevision head)
+    {
+      this.id = id;
+      this.action = action;
+      this.files = List.copyOf(files);
+      this.head = head;
+    }
+  }
+
+  public final List<FileEntry> files;
+  public final List<FileEntry> unmanaged;
+  private final Map<UUID, List<FileEntry>> managed;
+
+  public WorkspaceMarkdownInventory(List<FileEntry> input) throws IOException
+  {
+    if (input.size() > 10000) throw new IOException("Markdown file count limit");
+    Map<String, FileEntry> paths = new TreeMap<>();
+    Map<UUID, List<FileEntry>> ids = new TreeMap<>();
+    List<FileEntry> ordinary = new ArrayList<>();
+    for (FileEntry file : input)
+    {
+      if (paths.put(file.path(), file) != null) throw new IOException("Duplicate Markdown path");
+      if (file.note == null) ordinary.add(file);
+      else ids.computeIfAbsent(file.note.id, unused -> new ArrayList<>()).add(file);
+    }
+    ids.replaceAll((id, entries) -> List.copyOf(entries));
+    managed = Collections.unmodifiableMap(ids);
+    files = List.copyOf(paths.values());
+    unmanaged = List.copyOf(ordinary);
+  }
+
+  /** Content and relative paths must agree across independent scans. */
+  public boolean sameFiles(WorkspaceMarkdownInventory other)
+  {
+    if (files.size() != other.files.size()) return false;
+    for (int i = 0; i < files.size(); i++)
+    {
+      FileEntry a = files.get(i), b = other.files.get(i);
+      if (!a.path().equals(b.path()) || !a.hash.equals(b.hash)) return false;
+    }
+    return true;
+  }
+
+  public List<Review> review(WorkspaceReplica.Snapshot snapshot, Map<UUID, String> projected)
+      throws IOException
+  {
+    if (!snapshot.sharedComplete() || projected.size() > 10000)
+      throw new IOException("Incomplete Markdown revision history");
+    Set<UUID> ids = new TreeSet<>(snapshot.objectIds(WorkspaceNote.KIND));
+    ids.addAll(managed.keySet());
+    ids.addAll(projected.keySet());
+    if (ids.size() > 10000) throw new IOException("Markdown note count limit");
+    List<Review> result = new ArrayList<>();
+    for (UUID id : ids)
+    {
+      List<FileEntry> found = managed.getOrDefault(id, List.of());
+      WorkspaceHistory history = snapshot.history(id, WorkspaceNote.KIND);
+      WorkspaceRevision head = history.heads().size() == 1 ? history.heads().get(0) : null;
+      String baseId = projected.get(id);
+      WorkspaceRevision base = null;
+      List<WorkspaceRevision> revisions = snapshot.revisionsFor(id, WorkspaceNote.KIND);
+      for (WorkspaceRevision revision : revisions)
+      {
+        if (!revision.deleted()) WorkspaceNote.decode(revision);
+        if (revision.id().equals(baseId)) base = revision;
+      }
+      if (projected.containsKey(id) && (base == null || base.deleted()))
+        throw new IOException("Invalid Markdown projection baseline");
+      Action action;
+      if (found.size() > 1) action = Action.DUPLICATE;
+      else if (history.state() == WorkspaceHistory.State.CONFLICT ||
+          history.state() == WorkspaceHistory.State.INCOMPLETE) action = Action.CONFLICT;
+      else if (found.isEmpty())
+        action = base != null ? Action.MISSING :
+            head != null && !head.deleted() ? Action.NEW_SHARED : Action.UNTRACKED;
+      else if (base == null) action = Action.UNTRACKED;
+      else if (head == null || !(Objects.equals(head.id(), baseId) ||
+          WorkspaceMapOwnership.descendsFrom(revisions, head.id(), baseId))) action = Action.CONFLICT;
+      else
+      {
+        byte[] file = found.get(0).note.encode();
+        boolean unchanged = Arrays.equals(file, base.payload());
+        if (head.deleted()) action = unchanged ? Action.SHARED_DELETED : Action.CONFLICT;
+        else if (Arrays.equals(file, head.payload()))
+          action = unchanged && head.id().equals(baseId) ? Action.UNCHANGED : Action.CONVERGED;
+        else if (head.id().equals(baseId)) action = Action.EXTERNAL_CHANGE;
+        else if (unchanged) action = Action.SHARED_CHANGE;
+        else action = Action.CONFLICT;
+      }
+      result.add(new Review(id, action, found, head));
+    }
+    return List.copyOf(result);
+  }
+}
