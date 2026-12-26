@@ -88,3 +88,7 @@ Source 946a50b: gap-aware original geometry profile; selectable recorded altitud
 ## Integration and device acceptance
 
 Source 149d413: graph geographic coordinate contract, stationary GPX, KML association validation and Parcelable fixes. Indoor fixture and staged device checklist prepared; see EXPLORESENSE_V0.4_DEVICE_CHECKLIST.md. No full build or device acceptance yet. No V0.5.
+
+## Acceptance scope decision (2026-12-26)
+
+User confirms indoor positioning is available. Perform A/B indoor device checks for V0.4, defer all C outdoor checks to final application acceptance. No assumed passes. Consolidated ARM64 WebBeta build explicitly requested; CI and indoor acceptance still pending.

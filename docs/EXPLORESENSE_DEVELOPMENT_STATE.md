@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.4 consolidated build and acceptance policy (2026-12-26)
+
+User confirms indoor positioning works and explicitly requests ARM64 WebBeta checkpoint build. Complete indoor groups A and B of the device checklist now, with actual device feedback after APK is available; outdoor group C is deferred to final application acceptance, not waived or counted as passed. V0.4 stage acceptance may proceed after CI and indoor acceptance; unresolved outdoor checks stay on the final acceptance list. No V0.5 source changes in this checkpoint. Build request is triggered by the dedicated file in this commit; status must be verified via Actions.
+
 ## Current V0.4 integration review — graph coordinates and format safety (2026-12-26)
 
 V0.4 source through `149d4139d0be86aa54d2bba2b4f8ad6b4bf5bb03`. Two integration commits: `43dddc2` fixes native/Java graph coordinate contract (geographic lat/lon converted to Mercator only at native boundary; legacy JNI elevation points now geographic too), missing selection markers return -1/null rather than assert or fabricated 0/0, stationary GPX points with distinct time/altitude retained, bounded KML altitude import; `149d413` validates KML measurement metadata after geometry repair and removes invalid property without removing geometry, clears stale skipped-index state on discarded singleton segment, fixes missing latitude/longitude in ElevationInfo.Point Parcelable writer. New regression tests for stationary GPX and KML valid/invalid sensor association; CI checks their presence alongside earlier tests. Review based on exact remote files; full native/Android builds and device tests not run. Existing GPX timestamp repair/interpolation and whole-second export precision remain inherited limitations; not a claim of exact monotonic elapsed. No new V0.5 work or external API.

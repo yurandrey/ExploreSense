@@ -1,6 +1,6 @@
 # ExploreSense V0.4 — device acceptance in two passes
 
-Pending: consolidated ARM64 WebBeta build. No APK triggered by this commit.
+User approved consolidated ARM64 WebBeta build on 2026-12-26. Indoor positioning is available on the test device. V0.4 stage acceptance uses groups A and B indoors; group C is explicitly deferred to final application acceptance, not waived. Mark any indoor case that cannot be exercised as deferred or untested, never passed by assumption.
 Use a test folder and back up existing user data before destructive tests. Do not select real user notes or pending recordings for discard tests.
 
 ## A. Indoors, no location fix required
@@ -20,7 +20,7 @@ Use a test folder and back up existing user data before destructive tests. Do no
 - A13 Barometer, standard and manually calibrated altitude, vertical speed on stairs if available; missing sensors show unavailable.
 - A14 Existing V0.3 essentials: map controls, themes, location controls, navigation, QR, backup and offline startup.
 
-## B. Indoors with usable position or outdoors if no fix
+## B. Indoors with available positioning
 
 - B01 Start recording, notification, pause/resume, start/end rest, explicit save; check correct segments.
 - B02 Screen off/background, return; recording only while explicitly active.
@@ -31,7 +31,7 @@ Use a test folder and back up existing user data before destructive tests. Do no
 - B07 Select pressure/light and other available sensors; record, pause and save, verify actual recorded fields. No mock location accepted by production sampling.
 - B08 Check missing altitude and speed; data remains missing, not zero. Test singleton warning with short test recording.
 
-## C. Outdoors, real GNSS
+## C. Final application acceptance — deferred outdoor GNSS tests
 
 - C01 Known walking route, all four policies; compare accepted points, geometry, length and speed.
 - C02 Pause then move elsewhere, resume; no artificial connecting line or distance; check rest markers.

@@ -1,4 +1,4 @@
-Explicit V0.3 consolidated post-device-feedback checkpoint requested 2026-12-26.
-Source parent: 76bb5023bb32cce01782b1a4eb1a5924ca2a901a
+Explicit V0.4 consolidated indoor acceptance checkpoint requested 2026-12-26.
+Source parent: e76706319f32128e532d74f7f0e86ee2ce7f636a
 Target: WebBeta arm64
-All V0.3 revisions including shared note UUID links, menu/notes backup and WGS84 GeographicLib; full configured Lint, native routing and Java regression suite.
+Full configured Lint, native routing/track/KML and Java regression suite. Indoor groups A/B now; outdoor group C deferred to final application acceptance.
