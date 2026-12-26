@@ -96,6 +96,7 @@ private:
   GeometryType m_geometryType;
 
   MultiGeometry m_geometry;
+  bool m_measurementGeometryChanged = false;
   std::map<size_t, std::set<size_t>> m_skipTimes;
   size_t m_lastTrackPointsCount;
 

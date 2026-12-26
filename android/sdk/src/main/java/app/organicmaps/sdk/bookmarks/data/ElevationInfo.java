@@ -136,6 +136,8 @@ public class ElevationInfo implements PlacePageData
     {
       dest.writeDouble(mDistance);
       dest.writeInt(mAltitude);
+      dest.writeDouble(mLatitude);
+      dest.writeDouble(mLongitude);
     }
   }
 

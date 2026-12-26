@@ -989,6 +989,7 @@ public enum BookmarkManager {
 
   private static native double nativeGetElevationActivePointDistance(long trackId);
 
+  @Nullable
   public ElevationInfo.Point getElevationActivePointCoordinates(long trackId)
   {
     return nativeGetElevationActivePointCoordinates(trackId);

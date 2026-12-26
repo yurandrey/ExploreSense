@@ -1,3 +1,4 @@
+#include "kml/exploresense_measurements.hpp"
 #include <cmath>
 #include "kml/serdes.hpp"
 
@@ -692,6 +693,7 @@ void KmlParser::ResetPoint()
   m_icon = BookmarkIcon::None;
 
   m_geometry.Clear();
+  m_measurementGeometryChanged = false;
   m_geometryType = GEOMETRY_TYPE_UNKNOWN;
   m_skipTimes.clear();
   m_lastTrackPointsCount = std::numeric_limits<size_t>::max();
@@ -715,7 +717,10 @@ void KmlParser::ParseAndAddPoints(MultiGeometry::LineT & line, std::string_view 
     if (ParsePointWithAltitude(v, coordSeparator, point))
       line.emplace_back(point);
     else
+    {
+      m_measurementGeometryChanged = true;
       LOG(LWARNING, ("Can not parse KML coordinates from", v));
+    }
   });
 }
 
@@ -733,6 +738,8 @@ void KmlParser::ParseLineString(std::string const & s)
     m_geometry.m_lines.push_back(std::move(line));
     m_geometry.m_timestamps.emplace_back();
   }
+  else
+    m_measurementGeometryChanged = true;
 }
 
 bool KmlParser::MakeValid()
@@ -759,6 +766,7 @@ bool KmlParser::MakeValid()
 
       if (skipSet)
       {
+        m_measurementGeometryChanged = true;
         MultiGeometry::TimeT newTimes;
         newTimes.reserve(timestamps.size() - skipSet->size());
 
@@ -973,6 +981,10 @@ void KmlParser::Pop(std::string_view tag)
           trackData.m_visible = m_visible;
           trackData.m_nearestToponyms = std::move(m_nearestToponyms);
           trackData.m_properties = bookmarkData.m_properties;
+          if (auto it = trackData.m_properties.find(kExploreSenseMeasurementsProperty);
+              it != trackData.m_properties.end() &&
+              (m_measurementGeometryChanged || !ValidateExploreSenseMeasurements(it->second, trackData.m_geometry)))
+            trackData.m_properties.erase(it);
           m_data.m_tracksData.push_back(std::move(trackData));
         }
       }
@@ -988,6 +1000,13 @@ void KmlParser::Pop(std::string_view tag)
         data.m_visible = m_visible;
         data.m_nearestToponyms = std::move(m_nearestToponyms);
         data.m_properties = std::move(m_properties);
+        if (auto it = data.m_properties.find(kExploreSenseMeasurementsProperty);
+            it != data.m_properties.end() &&
+            (m_measurementGeometryChanged || !ValidateExploreSenseMeasurements(it->second, data.m_geometry)))
+        {
+          LOG(LWARNING, ("Ignoring KML measurements with invalid point association"));
+          data.m_properties.erase(it);
+        }
         m_data.m_tracksData.push_back(std::move(data));
       }
     }
@@ -1037,6 +1056,8 @@ void KmlParser::Pop(std::string_view tag)
     ASSERT(!lines.empty(), ());
     if (lines.back().size() < 2)
     {
+      m_measurementGeometryChanged = true;
+      m_skipTimes.erase(lines.size() - 1);
       lines.pop_back();
       m_geometry.m_timestamps.pop_back();
     }
@@ -1047,6 +1068,7 @@ void KmlParser::Pop(std::string_view tag)
     if (m_geometry.m_lines.back().size() == m_lastTrackPointsCount)
     {
       // Add skip coordinate/timestamp index.
+      m_measurementGeometryChanged = true;
       auto & e = m_skipTimes[m_geometry.m_lines.size() - 1];
       e.insert(m_lastTrackPointsCount + e.size());
     }
