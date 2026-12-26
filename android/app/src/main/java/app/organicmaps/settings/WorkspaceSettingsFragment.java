@@ -1,0 +1,311 @@
+package app.organicmaps.settings;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputFilter;
+import android.widget.EditText;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.Keep;
+import androidx.preference.Preference;
+import androidx.preference.PreferenceCategory;
+import app.organicmaps.R;
+import app.organicmaps.backup.BackupUtils;
+import app.organicmaps.sdk.downloader.MapManager;
+import app.organicmaps.sdk.util.concurrency.ThreadPool;
+import app.organicmaps.util.PaletteAlertDialogBuilder;
+import app.organicmaps.workspace.ActiveWorkspace;
+import app.organicmaps.workspace.MapResourceAdapter;
+import app.organicmaps.workspace.ResourceIntent;
+import app.organicmaps.workspace.ResourceInventory;
+import app.organicmaps.workspace.ResourceReconciler;
+import app.organicmaps.workspace.ResourceScope;
+import app.organicmaps.workspace.WorkspaceDeviceRecord;
+import app.organicmaps.workspace.WorkspaceSession;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** Foreground setup and resource control. Existing user data is not migrated yet. */
+@Keep
+public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
+{
+  private final Handler main = new Handler(Looper.getMainLooper());
+  private ActiveWorkspace binding;
+  private WorkspaceSession session;
+  private boolean busy, selectionKnown, pickerPending;
+  private final ActivityResultLauncher<Intent> createPicker = registerForActivityResult(
+      new ActivityResultContracts.StartActivityForResult(), result -> selected(result, true));
+  private final ActivityResultLauncher<Intent> openPicker = registerForActivityResult(
+      new ActivityResultContracts.StartActivityForResult(), result -> selected(result, false));
+
+  @Override protected int getXmlResources() { return R.xml.prefs_workspace; }
+
+  @Override public void onCreatePreferences(Bundle state, String root)
+  {
+    super.onCreatePreferences(state, root);
+    getPreference("es_ws_create").setOnPreferenceClickListener(pref -> { pick(true); return true; });
+    getPreference("es_ws_open").setOnPreferenceClickListener(pref -> { pick(false); return true; });
+    getPreference("es_ws_disconnect").setOnPreferenceClickListener(pref -> {
+      ActiveWorkspace previous = binding;
+      new PaletteAlertDialogBuilder(requireContext()).setMessage(R.string.es_ws_disconnect_confirm)
+          .setNegativeButton(android.R.string.cancel, null)
+          .setPositiveButton(android.R.string.ok, (d,w) -> run(context -> {
+            ActiveWorkspace.disconnect(context, previous);
+            return null;
+          }, false)).show();
+      return true;
+    });
+    getPreference("es_ws_refresh").setOnPreferenceClickListener(pref -> { refresh(false); return true; });
+    getPreference("es_ws_apply").setOnPreferenceClickListener(pref -> { refresh(true); return true; });
+    getPreference("es_ws_restore_known").setOnPreferenceClickListener(pref -> {
+      WorkspaceSession current = session;
+      if (current != null)
+        new PaletteAlertDialogBuilder(requireContext()).setMessage(R.string.es_ws_restore_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok, (d,w) -> run(context -> current.retryKnown(context), false)).show();
+      return true;
+    });
+    getPreference("es_ws_name").setOnPreferenceClickListener(pref -> { rename(); return true; });
+    render();
+  }
+
+  @Override public void onResume()
+  {
+    super.onResume();
+    if (!busy && !pickerPending) refresh(false);
+  }
+
+  private void pick(boolean create)
+  {
+    if (busy || pickerPending || !selectionKnown || (create && binding != null)) return;
+    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        .putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+    try
+    {
+      pickerPending = true;
+      render();
+      (create ? createPicker : openPicker).launch(intent);
+    }
+    catch (RuntimeException ex)
+    {
+      pickerPending = false;
+      render();
+      message(R.string.error_no_file_manager_app);
+    }
+  }
+
+  private void selected(androidx.activity.result.ActivityResult result, boolean create)
+  {
+    pickerPending = false;
+    if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || !isAdded())
+    {
+      if (isAdded()) refresh(false);
+      return;
+    }
+    Intent data = result.getData();
+    // Read the expected selection on the storage thread. After recreation this
+    // must still match the selection captured when launching the picker.
+    ActiveWorkspace previous = binding;
+    if (!selectionKnown) { refresh(false); message(R.string.es_ws_select_again); return; }
+    run(context -> {
+      ActiveWorkspace selected = ActiveWorkspace.connect(context, data.getData(), data.getFlags(), create, previous);
+      return WorkspaceSession.load(context, selected, context.getString(R.string.es_ws_default_device));
+    }, false);
+  }
+
+  private interface Task { WorkspaceSession execute(Context context) throws Exception; }
+
+  private void refresh(boolean apply)
+  {
+    run(context -> {
+      ActiveWorkspace active = ActiveWorkspace.read(context);
+      return active == null ? null :
+          WorkspaceSession.load(context, active, context.getString(R.string.es_ws_default_device));
+    }, apply);
+  }
+
+  private void run(Task task, boolean apply)
+  {
+    if (busy || !isAdded()) return;
+    busy = true;
+    render();
+    Context context = requireContext().getApplicationContext();
+    ThreadPool.getStorage().execute(() -> {
+      WorkspaceSession ready = null;
+      ActiveWorkspace active = null;
+      boolean known = false, ok = false;
+      try { ready = task.execute(context); ok = true; }
+      catch (Exception ignored) {}
+      try { active = ActiveWorkspace.read(context); known = true; }
+      catch (Exception ignored) {}
+      final WorkspaceSession value = ready;
+      final ActiveWorkspace selected = active;
+      final boolean selectionValid = known, success = ok;
+      main.post(() -> {
+        busy = false;
+        binding = selected;
+        selectionKnown = selectionValid;
+        session = success && value != null && value.binding.equals(selected) ? value : null;
+        if (!isAdded() || getView() == null) return;
+        render();
+        if (!success || !selectionValid) message(R.string.es_ws_failed);
+        else if (apply && isResumed() && session != null) applyDownloads(session);
+      });
+    });
+  }
+
+  private void rename()
+  {
+    WorkspaceSession current = session;
+    if (current == null || busy) return;
+    EditText input = new EditText(requireContext());
+    input.setSingleLine(true);
+    input.setFilters(new InputFilter[] { new InputFilter.LengthFilter(120) });
+    input.setText(current.device.name());
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_name).setView(input)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(android.R.string.ok, (d,w) -> {
+          String name = input.getText().toString().trim();
+          if (name.isEmpty()) { message(R.string.es_ws_failed); return; }
+          run(context -> current.rename(context, name), false);
+        }).show();
+  }
+
+  private void message(int text)
+  {
+    if (isAdded() && isResumed())
+      new PaletteAlertDialogBuilder(requireContext()).setMessage(text)
+          .setPositiveButton(android.R.string.ok, null).show();
+  }
+
+  private void render()
+  {
+    boolean enabled = !busy && !pickerPending;
+    boolean connected = binding != null;
+    boolean ready = enabled && session != null && session.inventory.complete();
+    getPreference("es_ws_status").setSummary(busy ? getString(R.string.es_ws_busy) :
+        !selectionKnown ? getString(R.string.es_ws_unknown) :
+        !connected ? getString(R.string.es_ws_disconnected) :
+        BackupUtils.formatReadableFolderPath(requireContext(), binding.tree) + "\n" +
+            getString(session == null ? R.string.es_ws_unavailable :
+                session.inventory.complete() ? R.string.es_ws_connected : R.string.es_ws_incomplete));
+    getPreference("es_ws_create").setEnabled(enabled && selectionKnown && !connected);
+    getPreference("es_ws_open").setEnabled(enabled && selectionKnown);
+    getPreference("es_ws_disconnect").setEnabled(enabled && connected);
+    getPreference("es_ws_refresh").setEnabled(enabled);
+    getPreference("es_ws_apply").setEnabled(ready);
+    getPreference("es_ws_name").setEnabled(ready);
+    getPreference("es_ws_name").setSummary(session == null ? "" : session.device.name());
+    getPreference("es_ws_restore_known").setEnabled(enabled && session != null && !session.missingKnown.isEmpty());
+    PreferenceCategory devices = getPreference("es_ws_devices");
+    PreferenceCategory resources = getPreference("es_ws_resources");
+    devices.removeAll();
+    resources.removeAll();
+    if (session == null) return;
+    for (WorkspaceDeviceRecord.Entry entry : session.devices)
+    {
+      Preference row = new Preference(requireContext());
+      row.setPersistent(false);
+      row.setSelectable(false);
+      row.setTitle(String.join(" / ", entry.names));
+      row.setSummary(entry.id.toString() + (entry.id.equals(session.device.id()) ?
+          "\n" + getString(R.string.es_ws_this_device) : "") +
+          (entry.state == app.organicmaps.workspace.WorkspaceHistory.State.CONFLICT ?
+              "\n" + getString(R.string.es_ws_conflict) : ""));
+      devices.addPreference(row);
+    }
+    for (ResourceInventory.Entry entry : session.inventory.entries())
+    {
+      Preference row = new Preference(requireContext());
+      row.setPersistent(false);
+      boolean supported = MapResourceAdapter.supports(entry.key);
+      row.setTitle(supported ? MapManager.nativeGetName(entry.key.resource) : entry.key.resource);
+      row.setSummary(scopeText(session, entry) + "\n" + localText(entry));
+      row.setEnabled(ready);
+      row.setOnPreferenceClickListener(pref -> { actions(entry); return true; });
+      resources.addPreference(row);
+    }
+  }
+
+  private String scopeText(WorkspaceSession current, ResourceInventory.Entry entry)
+  {
+    if (entry.evaluation.state() != ResourceIntent.State.READY) return getString(R.string.es_ws_conflict);
+    ResourceScope scope = entry.evaluation.scope();
+    if (scope.isRemoved()) return getString(R.string.es_ws_removed);
+    List<String> names = new ArrayList<>();
+    for (UUID id : scope.deviceIds())
+    {
+      String name = id.toString();
+      for (WorkspaceDeviceRecord.Entry d : current.devices)
+        if (d.id.equals(id) && !d.names.isEmpty()) { name = String.join(" / ", d.names); break; }
+      names.add(name);
+    }
+    if (scope.isGlobal()) return names.isEmpty() ? getString(R.string.es_ws_all) :
+        getString(R.string.es_ws_except, String.join(", ", names));
+    return getString(R.string.es_ws_only, String.join(", ", names));
+  }
+
+  private String localText(ResourceInventory.Entry entry)
+  {
+    switch (MapResourceAdapter.state(entry.key))
+    {
+      case INSTALLED: case OUTDATED: return getString(R.string.es_ws_installed);
+      case QUEUED: case ACTIVE: case APPLYING: return getString(R.string.es_ws_downloading);
+      case MISSING: return getString(R.string.es_ws_missing);
+      case FAILED: return getString(R.string.es_ws_download_failed);
+      default: return getString(R.string.es_ws_unsupported);
+    }
+  }
+
+  private void actions(ResourceInventory.Entry entry)
+  {
+    WorkspaceSession current = session;
+    if (current == null || busy || !current.inventory.complete()) return;
+    if (entry.evaluation.canMergeAdditions())
+    {
+      new PaletteAlertDialogBuilder(requireContext()).setMessage(R.string.es_ws_merge_confirm)
+          .setNegativeButton(android.R.string.cancel, null)
+          .setPositiveButton(android.R.string.ok, (d,w) -> run(context -> current.mergeAdditions(context, entry), false)).show();
+      return;
+    }
+    if (entry.evaluation.state() != ResourceIntent.State.READY)
+    {
+      message(R.string.es_ws_conflict);
+      return;
+    }
+    if (!MapResourceAdapter.supports(entry.key)) { message(R.string.es_ws_unsupported); return; }
+    List<CharSequence> labels = new ArrayList<>();
+    List<Boolean> all = new ArrayList<>();
+    ResourceScope scope = entry.evaluation.scope();
+    if (!scope.equals(ResourceScope.all())) { labels.add(getString(R.string.es_ws_sync_all)); all.add(true); }
+    if (!scope.wants(current.device.id())) { labels.add(getString(R.string.es_ws_sync_here)); all.add(false); }
+    if (labels.isEmpty()) { refresh(true); return; }
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(entry.key.resource)
+        .setItems(labels.toArray(new CharSequence[0]), (d,w) ->
+            run(context -> current.synchronize(context, entry, all.get(w)), true)).show();
+  }
+
+  /** Explicit foreground action only; no hidden automatic downloads yet. */
+  private void applyDownloads(WorkspaceSession current)
+  {
+    if (!current.inventory.complete() || !isResumed()) return;
+    int submitted = 0;
+    for (ResourceInventory.Entry entry : current.inventory.entries())
+    {
+      if (submitted >= 16) break;
+      ResourceReconciler.Action action = MapResourceAdapter.reconcileDownload(current.inventory, entry, current.device.id(), false);
+      if (action == ResourceReconciler.Action.DOWNLOAD) submitted++;
+    }
+    render();
+    if (isResumed())
+      new PaletteAlertDialogBuilder(requireContext()).setMessage(getString(R.string.es_ws_submitted, submitted))
+          .setPositiveButton(android.R.string.ok, null).show();
+  }
+}

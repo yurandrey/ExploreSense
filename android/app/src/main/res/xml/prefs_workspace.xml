@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+  <Preference android:key="es_ws_status" android:persistent="false" android:selectable="false"
+    android:title="@string/es_ws_status" />
+  <Preference android:key="es_ws_create" android:persistent="false" android:title="@string/es_ws_create"
+    android:summary="@string/es_ws_create_summary" />
+  <Preference android:key="es_ws_open" android:persistent="false" android:title="@string/es_ws_open" />
+  <Preference android:key="es_ws_disconnect" android:persistent="false" android:title="@string/es_ws_disconnect" />
+  <Preference android:key="es_ws_name" android:persistent="false" android:title="@string/es_ws_name" />
+  <Preference android:key="es_ws_refresh" android:persistent="false" android:title="@string/es_ws_refresh" />
+  <Preference android:key="es_ws_restore_known" android:persistent="false" android:title="@string/es_ws_restore_known" />
+  <Preference android:key="es_ws_apply" android:persistent="false" android:title="@string/es_ws_apply" />
+  <PreferenceCategory android:key="es_ws_devices" android:title="@string/es_ws_devices" />
+  <PreferenceCategory android:key="es_ws_resources" android:title="@string/es_ws_resources" />
+</androidx.preference.PreferenceScreen>

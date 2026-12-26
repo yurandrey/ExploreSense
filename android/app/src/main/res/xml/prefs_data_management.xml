@@ -4,6 +4,10 @@
 
 
 
+  <Preference android:key="es_workspace" android:persistent="false"
+    android:title="@string/es_ws_title" android:summary="@string/es_ws_summary"
+    android:fragment="app.organicmaps.settings.WorkspaceSettingsFragment" />
+
   <PreferenceCategory android:title="@string/es_data_archive">
     <Preference android:key="es_export_data" android:persistent="false"
       android:title="@string/es_data_export" android:summary="@string/es_data_export_summary" />
