@@ -140,3 +140,7 @@ User requests importing/exporting built routes, recorded tracks and selected sav
 ## Scoped manual downloader checkpoint (2026-12-26)
 
 Source f944a18: normal manual downloader and on-map button now offer global/current-device scope when a workspace is active, with leaf expansion (512 map temporary bound), metadata-first publication and fresh catalogue/scope checks before inherited enqueue. Existing automatic/retry/update paths unchanged. Explicit removal provenance from operation graph added, physical deletion disabled pending ledger and UI. Exact-source Java verification: 7/7 methods, 28 assertions plus 3 expected rejection paths; Android/JNI/native build untested. User approved all exchange additions, plan retained in V0.4.3. Build held.
+
+## Reviewed resource removal checkpoint (2026-12-26)
+
+Source adc32d2: all three scope choices in shared-storage resource menu, confirmed metadata publication, fresh local review, private one-shot command ledger and native guarded single-map deletion. 9/9 isolated tests, 40 assertions plus expected errors, exact new blob hashes checked. Physical removal requires separate confirmation on each device, no automatic replay or active-transfer cancellation; ordinary downloader removal remains inherited. Android/native build and actual deletion not tested. No APK trigger.
