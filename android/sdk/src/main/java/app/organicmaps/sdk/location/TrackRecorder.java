@@ -16,8 +16,9 @@ public class TrackRecorder
 
   public static native void nativeStartTrackRecording();
   public static native void nativeStopTrackRecording();
-  public static native void nativeDiscardTrackRecording();
-  public static native void nativeSaveTrackRecordingWithName(String name);
+  public static native boolean nativeDiscardTrackRecording();
+  public static native boolean nativeSaveTrackRecordingWithName(String name);
+  public static native boolean nativeHasStorageError();
   public static native boolean nativeIsTrackRecordingEmpty();
   public static native boolean nativeIsTrackRecordingEnabled();
 
@@ -49,8 +50,9 @@ public class TrackRecorder
     starting=false;
     if (session != null) return true;
     if (sessionSettings==null) sessionSettings=settings().encode();
-    session=TrackSamplingPolicy.parse(sessionSettings,SystemClock.elapsedRealtimeNanos(),
-        nativeLastRecordedUtcMs());
+    long lastUtc=nativeLastRecordedUtcMs();
+    if (nativeHasStorageError()) return false;
+    session=TrackSamplingPolicy.parse(sessionSettings,SystemClock.elapsedRealtimeNanos(),lastUtc);
     paused=false;
     firstSample=true;
     return true;
@@ -82,7 +84,7 @@ public class TrackRecorder
 
   public static synchronized void offerLocation(Location fix)
   {
-    if (session == null || !nativeIsTrackRecordingEnabled() || !fix.hasAccuracy()) return;
+    if (session == null || !nativeIsTrackRecordingEnabled() || nativeHasStorageError() || !fix.hasAccuracy()) return;
     if (!session.accept(fix.getElapsedRealtimeNanos(),fix.getTime(),SystemClock.elapsedRealtimeNanos(),
         fix.getLatitude(),fix.getLongitude(),fix.getAccuracy(),fix.isFromMockProvider())) return;
     float vertical=Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && fix.hasVerticalAccuracy() ?

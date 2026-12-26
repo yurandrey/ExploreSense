@@ -203,6 +203,7 @@ public class TrackRecordingService extends Service implements LocationListener
     if (TrackRecorder.isStarting()) TrackRecorder.nativeStartTrackRecording();
     if (!TrackRecorder.beginSampling(token))
     {
+      if (TrackRecorder.nativeHasStorageError()) reportStorageError();
       stopSelf();
       return START_NOT_STICKY;
     }
@@ -242,9 +243,17 @@ public class TrackRecordingService extends Service implements LocationListener
     return mWarningBuilder;
   }
 
+  private void reportStorageError()
+  {
+    android.widget.Toast.makeText(this,R.string.es_track_storage_error,android.widget.Toast.LENGTH_LONG).show();
+    TrackRecorder.serviceStopped(mStartToken);
+    stopSelf();
+  }
+
   @Override
   public void onLocationUpdateTimeout()
   {
+    if (TrackRecorder.nativeHasStorageError()) { reportStorageError(); return; }
     Logger.i(TAG, "Location update timeout");
     mWarningNotification = true;
     // post notification permission is not there but we will not stop the runnable because if
@@ -259,6 +268,7 @@ public class TrackRecordingService extends Service implements LocationListener
   @Override
   public void onLocationUpdated(@NonNull Location location)
   {
+    if (TrackRecorder.nativeHasStorageError()) { reportStorageError(); return; }
     if (mWarningNotification)
     {
       mWarningNotification = false;

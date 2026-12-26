@@ -35,6 +35,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <future>
 #include <limits>
 #include <sstream>
 
@@ -1133,12 +1134,52 @@ kml::TrackId BookmarkManager::SaveTrackRecording(std::string trackName)
   trackData.m_layers = std::move(m_layers);
   trackData.m_timestamp = kml::TimestampClock::now();
 
-  auto editSession = GetEditSession();
-  auto const track = editSession.CreateTrack(std::move(trackData));
   auto const groupId = LastEditedBMCategory();
-  auto const trackId = track->GetId();
-  AttachTrack(trackId, groupId);
-  return trackId;
+  kml::TrackId trackId;
+  {
+    auto editSession = GetEditSession();
+    auto const track = editSession.CreateTrack(std::move(trackData));
+    trackId = track->GetId();
+    AttachTrack(trackId,groupId);
+  }
+
+  // Verify a complete category save on the same ordered file queue as ordinary
+  // bookmark writes. The raw recording must survive until this succeeds.
+  auto collection=PrepareToSaveBookmarks({groupId});
+  bool saved=false;
+  if (collection && !collection->empty())
+  {
+    auto write=[collection]()
+    {
+      try
+      {
+        for (auto const & item : *collection)
+          if (!SaveKmlFileByExt(*item.second,item.first)) return false;
+        return true;
+      }
+      catch (std::exception const &) { return false; }
+      catch (RootException const &) { return false; }
+    };
+    if (m_testModeEnabled)
+      saved=write();
+    else
+    {
+      auto result=std::make_shared<std::promise<bool>>();
+      auto future=result->get_future();
+      auto posted=GetPlatform().RunTask(Platform::Thread::File,[result,write]()
+      { result->set_value(write()); });
+      if (posted.m_isSuccess)
+        saved=future.get();
+    }
+  }
+  if (saved)
+    return trackId;
+
+  // Remove only the newly created in-memory track. Normal autosave restores
+  // the category without this track; the unfinished recording remains intact.
+  auto editSession=GetEditSession();
+  editSession.DeleteTrack(trackId);
+  return kml::kInvalidTrackId;
 }
 
 std::string BookmarkManager::GenerateTrackRecordingName() const

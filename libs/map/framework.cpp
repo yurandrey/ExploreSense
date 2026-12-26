@@ -1960,17 +1960,20 @@ void Framework::StopTrackRecording()
     m_drapeEngine->ClearGpsTrackPoints();
 }
 
-void Framework::SaveTrackRecordingWithName(std::string const & name)
+bool Framework::SaveTrackRecordingWithName(std::string const & name)
 {
   auto & tracker = GpsTracker::Instance();
   tracker.Flush();
-  if (tracker.IsEmpty())
-    return;
+  if (tracker.IsEmpty() || GetBookmarkManager().IsAsyncLoadingInProgress())
+    return false;
   auto const trackId = GetBookmarkManager().SaveTrackRecording(name);
+  if (trackId == kml::kInvalidTrackId)
+    return false;
   if (m_drapeEngine)
     m_drapeEngine->ClearGpsTrackPoints();
   ShowTrack(trackId);
-  GpsTracker::Instance().Clear();
+  tracker.Clear();
+  return true;
 }
 
 bool Framework::IsTrackRecordingEmpty() const

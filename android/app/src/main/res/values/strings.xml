@@ -1718,4 +1718,7 @@
     <string name="es_track_paused">Track recording paused</string>
     <string name="es_track_discard_confirm">Discard the entire unfinished recording?</string>
     <string name="es_track_singleton_warning">Save the recorded segments? Segments with only one point cannot be stored as KML or GPX track lines and will not be included.</string>
+    <string name="es_track_storage_error">Track storage error. Recording stopped; recovered points may be incomplete.</string>
+    <string name="es_track_save_failed">Could not save the track. The unfinished recording was retained.</string>
+    <string name="es_track_cleanup_failed">Could not clear the temporary recording file.</string>
 </resources>

@@ -74,18 +74,26 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSto
   frm()->StopTrackRecording();
 }
 
-JNIEXPORT void JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeDiscardTrackRecording(JNIEnv *, jclass)
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeHasStorageError(JNIEnv *, jclass)
 {
-  auto & tracker=GpsTracker::Instance();
-  if (!tracker.IsEnabled())
-    tracker.Clear();
+  return GpsTracker::Instance().HasStorageError();
 }
 
-JNIEXPORT void JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSaveTrackRecordingWithName(JNIEnv * env,
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeDiscardTrackRecording(JNIEnv *, jclass)
+{
+  auto & tracker=GpsTracker::Instance();
+  tracker.Clear();
+  if (tracker.HasStorageError())
+    return false;
+  frm()->StopTrackRecording();
+  return true;
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSaveTrackRecordingWithName(JNIEnv * env,
                                                                                                         jclass clazz,
                                                                                                         jstring name)
 {
-  frm()->SaveTrackRecordingWithName(jni::ToNativeString(env, name));
+  return frm()->SaveTrackRecordingWithName(jni::ToNativeString(env, name));
 }
 
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeIsTrackRecordingEmpty(JNIEnv * env,

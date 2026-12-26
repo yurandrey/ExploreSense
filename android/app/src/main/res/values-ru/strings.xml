@@ -1631,4 +1631,7 @@
     <string name="es_track_paused">Запись трека приостановлена</string>
     <string name="es_track_discard_confirm">Удалить всю незавершённую запись?</string>
     <string name="es_track_singleton_warning">Сохранить записанные участки? Участки из одной точки нельзя сохранить как линии трека KML или GPX, поэтому они не войдут в сохранённый трек.</string>
+    <string name="es_track_storage_error">Ошибка хранения трека. Запись остановлена; восстановленные точки могут быть неполными.</string>
+    <string name="es_track_save_failed">Не удалось сохранить трек. Незавершённая запись сохранена для повторной попытки.</string>
+    <string name="es_track_cleanup_failed">Не удалось очистить временный файл записи.</string>
 </resources>

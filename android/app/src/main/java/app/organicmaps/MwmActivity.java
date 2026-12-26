@@ -3443,11 +3443,19 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   private void saveAndStopTrackRecording()
   {
-    TrackRecorder.endSampling();
-    if (!TrackRecorder.nativeIsTrackRecordingEmpty())
-      TrackRecorder.nativeSaveTrackRecordingWithName("");
+    if (TrackRecorder.nativeIsTrackRecordingEmpty()) return;
+    TrackRecorder.pauseSampling();
+    TrackRecordingService.stopService(getApplicationContext());
+    if (!TrackRecorder.nativeSaveTrackRecordingWithName(""))
+    {
+      Toast.makeText(this,R.string.es_track_save_failed,Toast.LENGTH_LONG).show();
+      return;
+    }
+    boolean cleanupFailed=TrackRecorder.nativeHasStorageError();
     TrackRecorder.nativeStopTrackRecording();
     stopTrackRecording();
+    if (cleanupFailed)
+      Toast.makeText(this,R.string.es_track_cleanup_failed,Toast.LENGTH_LONG).show();
   }
 
   private void onTrackRecordingOptionSelected()
@@ -3539,9 +3547,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   private void discardAndStopTrackRecording()
   {
-    TrackRecorder.endSampling();
-    TrackRecorder.nativeStopTrackRecording();
-    TrackRecorder.nativeDiscardTrackRecording();
+    TrackRecorder.pauseSampling();
+    TrackRecordingService.stopService(getApplicationContext());
+    if (!TrackRecorder.nativeDiscardTrackRecording())
+    {
+      Toast.makeText(this,R.string.es_track_cleanup_failed,Toast.LENGTH_LONG).show();
+      return;
+    }
     stopTrackRecording();
   }
 
@@ -3598,8 +3610,12 @@ public class MwmActivity extends BaseMwmFragmentActivity
     boolean empty=TrackRecorder.nativeIsTrackRecordingEmpty();
     ArrayList<CharSequence> labels=new ArrayList<>();
     ArrayList<Runnable> actions=new ArrayList<>();
-    labels.add(getText(active ? R.string.es_track_pause : R.string.es_track_resume));
-    actions.add(active ? this::pauseTrackRecording : () -> startTrackRecording());
+    boolean storageError=TrackRecorder.nativeHasStorageError();
+    if (active || !storageError)
+    {
+      labels.add(getText(active ? R.string.es_track_pause : R.string.es_track_resume));
+      actions.add(active ? this::pauseTrackRecording : () -> startTrackRecording());
+    }
     if (!empty)
     {
       labels.add(getText(R.string.save));
@@ -3607,7 +3623,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     }
     labels.add(getText(R.string.stop_without_saving));
     actions.add(this::confirmDiscardTrack);
-    int title=active ? R.string.track_recording :
+    int title=storageError ? R.string.es_track_storage_error :
+        active ? R.string.track_recording :
         TrackRecorder.isPaused() ? R.string.es_track_paused : R.string.es_track_recovered_title;
     mMapButtonsViewModel.setTrackRecorderState(true);
     mAlertDialog=new PaletteAlertDialogBuilder(this).setTitle(title)
