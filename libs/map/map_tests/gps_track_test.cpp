@@ -255,6 +255,8 @@ UNIT_TEST(GpsTrack_SegmentsAndMissingHeightSurviveKmlAndGpx)
   kml::SetDefaultStr(track.m_name,"Segments");
   track.m_layers={{kml::kDefaultTrackWidth,{kml::PredefinedColor::None,kml::kDefaultTrackColor}}};
   track.m_geometry=collection.GetSaveGeometry();
+  std::string const rests="1;1010000,1040000,30000,0,1005000,10,10.001";
+  track.m_properties["exploresense_rest_stops_v1"]=rests;
   data.m_tracksData.emplace_back(std::move(track));
   for (bool gpx : {false,true})
   {
@@ -270,6 +272,7 @@ UNIT_TEST(GpsTrack_SegmentsAndMissingHeightSurviveKmlAndGpx)
     else
       kml::DeserializerKml(restored).Deserialize(MemReader(serialized));
     TEST_EQUAL(restored.m_tracksData.size(),1,());
+    TEST_EQUAL(restored.m_tracksData[0].m_properties.at("exploresense_rest_stops_v1"),rests,());
     auto const & restoredGeometry=restored.m_tracksData[0].m_geometry;
     TEST_EQUAL(restoredGeometry.m_lines.size(),2,());
     TEST_EQUAL(restoredGeometry.m_lines[0].size(),2,());

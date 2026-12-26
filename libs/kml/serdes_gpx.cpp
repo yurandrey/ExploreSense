@@ -40,6 +40,7 @@ std::string_view constexpr kTime = "time";
 std::string_view constexpr kGpxHeader = R"(<?xml version="1.0"?>
 <gpx version="1.1" creator="CoMaps" xmlns="http://www.topografix.com/GPX/1/1"
     xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3"
+    xmlns:es="urn:exploresense:track:1"
     xmlns:gpx_style="http://www.topografix.com/GPX/gpx_style/0/2"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.topografix.com/GPX/1/1 https://www.topografix.com/GPX/1/1/gpx.xsd http://www.topografix.com/GPX/gpx_style/0/2 https://www.topografix.com/GPX/gpx_style/0/2/gpx_style.xsd http://www.garmin.com/xmlschemas/GpxExtensions/v3 https://www.garmin.com/xmlschemas/GpxExtensionsv3.xsd">
@@ -62,6 +63,7 @@ void GpxParser::ResetPoint()
   m_name.clear();
   m_description.clear();
   m_comment.clear();
+  m_restStops.clear();
   m_org = {};
   m_predefinedColor = PredefinedColor::None;
   m_color = kInvalidColor;
@@ -327,6 +329,8 @@ void GpxParser::Pop(std::string_view tag)
           data.m_description[kDefaultLang] = BuildDescription();
         data.m_layers.push_back(layer);
         data.m_geometry = std::move(m_geometry);
+        if (!m_restStops.empty())
+          data.m_properties["exploresense_rest_stops_v1"]=std::move(m_restStops);
 
         m_data.m_tracksData.push_back(std::move(data));
       }
@@ -353,7 +357,9 @@ void GpxParser::CharData(std::string & value)
     std::string const & currTag = m_tags[count - 1];
     std::string const & prevTag = m_tags[count - 2];
 
-    if (currTag == gpx::kName)
+    if (currTag == "es:restStops" && prevTag == "extensions" && count>2 && GetTagFromEnd(2)==gpx::kTrk)
+      m_restStops=value;
+    else if (currTag == gpx::kName)
       ParseName(value, prevTag);
     else if (currTag == gpx::kDesc)
       ParseDescription(value, prevTag);
@@ -556,9 +562,19 @@ void SaveTrackData(Writer & writer, TrackData const & trackData)
     SaveStringWithCDATA(writer, *description);
     writer << "</desc>\n";
   }
-  if (auto const color = TrackColor(trackData); color != kDefaultTrackColor)
+  auto const color = TrackColor(trackData);
+  auto const rests=trackData.m_properties.find("exploresense_rest_stops_v1");
+  if (color != kDefaultTrackColor || rests!=trackData.m_properties.end())
   {
     writer << kIndent2 << "<extensions>\n";
+    if (rests!=trackData.m_properties.end())
+    {
+      writer << kIndent4 << "<es:restStops>";
+      SaveStringWithCDATA(writer,rests->second);
+      writer << "</es:restStops>\n";
+    }
+    if (color != kDefaultTrackColor)
+    {
     writer << kIndent4 << "<gpxx:TrackExtension><gpxx:DisplayColor>";
     writer << kml::MapGarminColor(color);
     writer << "</gpxx:DisplayColor></gpxx:TrackExtension>\n";
@@ -568,6 +584,7 @@ void SaveTrackData(Writer & writer, TrackData const & trackData)
     writer << kIndent4 << "<xsi:gpx><color>#";
     SaveColorToARGB(writer, color);
     writer << "</color></xsi:gpx>\n";
+    }
     writer << kIndent2 << "</extensions>\n";
   }
   bool const trackHasAltitude = TrackHasAltitudes(trackData);

@@ -90,6 +90,7 @@ private:
   std::string m_name;
   std::string m_description;
   std::string m_comment;
+  std::string m_restStops;
   PredefinedColor m_predefinedColor;
   geometry::PointWithAltitude m_org;
 

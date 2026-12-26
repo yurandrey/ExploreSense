@@ -51,8 +51,9 @@ public final class TrackRestPresentation
         }
       }
       String value=time(context,known);
+      if (partial && known==0) value=context.getString(R.string.es_track_rest_unknown);
       if (approximate) value=context.getString(R.string.es_track_rest_estimate,value);
-      if (partial) value=context.getString(R.string.es_track_rest_partial,value);
+      if (partial && known>0) value=context.getString(R.string.es_track_rest_partial,value);
       return context.getString(R.string.es_track_rest_summary,stops.size(),value);
     }
     catch (IllegalArgumentException ex) { return context.getString(R.string.es_track_rest_invalid); }

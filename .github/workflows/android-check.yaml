@@ -202,6 +202,7 @@ jobs:
               --tests 'app.organicmaps.sdk.util.ExploreThemeTest' \
               --tests 'app.organicmaps.sdk.location.LocationUpdateIntervalTest' \
               --tests 'app.organicmaps.sdk.location.TrackSamplingPolicyTest' \
+              --tests 'app.organicmaps.sdk.location.TrackRestStopsTest' \
               --tests 'app.organicmaps.sdk.location.ProviderDiagnosticsTest' \
               --tests 'app.organicmaps.sdk.external.Nmea0183Test' \
               --tests 'app.organicmaps.sdk.external.NmeaEpochAssemblerTest' \
