@@ -91,6 +91,9 @@ private:
   std::string m_description;
   std::string m_comment;
   std::string m_restStops;
+  std::string m_measurements;
+  bool m_measurementGeometryChanged = false;
+  bool m_duplicateMeasurements = false;
   PredefinedColor m_predefinedColor;
   geometry::PointWithAltitude m_org;
 

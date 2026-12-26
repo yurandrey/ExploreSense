@@ -70,3 +70,7 @@ See [inherited track subsystem audit](EXPLORESENSE_TRACK_RECORDING_AUDIT.md). Ex
 
 - Reset pedometer to zero and pause immediately; stop existing foreground service, ignore late events, explicit start required. Source implemented with regression test.
 - Explicit track rest stop: record position when available, start/end and separate accumulated rest duration; no movement geometry across stop, ordinary pause is distinct. Persist and restore, include in saved track analysis. Implementation in progress.
+
+## Recording and measurement source checkpoint (2026-12-26)
+
+Pedometer reset pauses and stops counting. Rest stops are a separate recording state, retained in saved track properties and shown in the track card; GPX rest metadata supported. Selected sensor recording (12 optional fields, default none) uses the existing foreground recorder and stores only fresh readings attached to accepted points. GPX measurement property round-trip and association validation now implemented in source; native tests added but not executed. Next: use the validator for saved-track analysis, then extend the inherited charts/statistics and altitude fusion. V0.4 is not accepted. No APK trigger.

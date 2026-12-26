@@ -3,6 +3,7 @@
 #include "kml/color_parser.hpp"
 #include "kml/serdes_common.hpp"
 #include "kml/serdes_gpx.hpp"
+#include "kml/exploresense_measurements.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -427,6 +428,69 @@ UNIT_TEST(MapGarminColor)
   TEST_EQUAL("DarkYellow", kml::MapGarminColor(0xb4b820ff), ());
   TEST_EQUAL("DarkYellow", kml::MapGarminColor(0xb6b820ff), ());
   TEST_EQUAL("DarkYellow", kml::MapGarminColor(0xb5b721ff), ());
+}
+
+UNIT_TEST(ExploreSense_GpxMeasurementsRoundTrip)
+{
+  // 2024-01-01 00:00:00 UTC. Milliseconds remain in metadata even though
+  // inherited geometry time serialization is in whole seconds.
+  std::string const payload =
+      "1;1704067200123,0,0,1,100100,-1,-50,1,0;1704067201456,0,1,4,0,0,0,1,0;"
+      "1704067203000,1,0,12,23,2,0,2,0";
+  std::string const rests = "1;1704067202000,1704067203000,1000,0,1704067201456,1,2";
+  std::string const input = "<gpx><trk><extensions><es:measurements>" + payload +
+      "</es:measurements><es:restStops>" + rests + "</es:restStops></extensions>"
+      "<trkseg><trkpt lat=\"1\" lon=\"2\"><time>2024-01-01T00:00:00Z</time></trkpt>"
+      "<trkpt lat=\"1\" lon=\"2\"><time>2024-01-01T00:00:01Z</time></trkpt></trkseg>"
+      "<trkseg><trkpt lat=\"2\" lon=\"3\"><time>2024-01-01T00:00:03Z</time></trkpt>"
+      "<trkpt lat=\"3\" lon=\"4\"><time>2024-01-01T00:00:04Z</time></trkpt></trkseg></trk>"
+      "<trk><trkseg><trkpt lat=\"1\" lon=\"2\"/><trkpt lat=\"2\" lon=\"3\"/></trkseg></trk></gpx>";
+  auto const data = LoadGpxFromString(input);
+  TEST_EQUAL(data.m_tracksData.size(), 2, ());
+  auto const & track = data.m_tracksData[0];
+  TEST_EQUAL(track.m_geometry.m_lines.size(), 2, ());
+  TEST_EQUAL(track.m_geometry.m_lines[0].size(), 2, ());
+  TEST_EQUAL(track.m_properties.at(kml::kExploreSenseMeasurementsProperty), payload, ());
+  TEST_EQUAL(track.m_properties.at("exploresense_rest_stops_v1"), rests, ());
+  TEST(data.m_tracksData[1].m_properties.empty(), ());
+  auto const output = Serialize(data);
+  TEST(output.find("xmlns:es=\"urn:exploresense:track:1\"") != std::string::npos, ());
+  auto const copy = LoadGpxFromString(output);
+  TEST_EQUAL(copy.m_tracksData[0].m_properties, track.m_properties, ());
+  TEST_EQUAL(copy.m_tracksData[0].m_geometry, track.m_geometry, ());
+  TEST(copy.m_tracksData[1].m_properties.empty(), ());
+}
+
+UNIT_TEST(ExploreSense_MeasurementsValidateAssociation)
+{
+  auto const data = LoadGpxFromString(
+      "<gpx><trk><trkseg><trkpt lat=\"1\" lon=\"2\"><time>2024-01-01T00:00:00Z</time></trkpt>"
+      "<trkpt lat=\"2\" lon=\"3\"><time>2024-01-01T00:00:01Z</time></trkpt></trkseg></trk></gpx>");
+  auto geom = data.m_tracksData[0].m_geometry;
+  using kml::ValidateExploreSenseMeasurements;
+  TEST(ValidateExploreSenseMeasurements("1;1704067200123,0,0,1,0,-1,0,1,0", geom), ());
+  TEST(!ValidateExploreSenseMeasurements("1;1704067201123,0,0,1,0,-1,0,1,0", geom), ());
+  TEST(!ValidateExploreSenseMeasurements("1;1704067200123,1,0,1,0,-1,0,1,0", geom), ());
+  TEST(!ValidateExploreSenseMeasurements("1;1704067200123,0,2,1,0,-1,0,1,0", geom), ());
+  TEST(!ValidateExploreSenseMeasurements("1;1704067200123,0,0,13,0,-1,0,1,0", geom), ());
+  TEST(!ValidateExploreSenseMeasurements("1;1704067200123,0,0,1,0,-1,0,1,0;", geom), ());
+  TEST(!ValidateExploreSenseMeasurements(
+      "1;1704067200123,0,0,1,0,-1,0,1,0;1704067200123,0,0,1,5,-1,0,1,0", geom), ());
+  geom.m_timestamps[0][0] += 0.123;
+  TEST(ValidateExploreSenseMeasurements("1;1704067200123,0,0,1,0,-1,0,1,0", geom), ());
+  TEST(!ValidateExploreSenseMeasurements("1;1704067200124,0,0,1,0,-1,0,1,0", geom), ());
+}
+
+UNIT_TEST(ExploreSense_GpxMeasurementsRejectInterpolatedTime)
+{
+  auto const data = LoadGpxFromString(
+      "<gpx><trk><extensions><es:measurements>1;1704067200123,0,0,1,12,-1,0,1,0"
+      "</es:measurements></extensions><trkseg><trkpt lat=\"1\" lon=\"2\"/>"
+      "<trkpt lat=\"2\" lon=\"3\"><time>2024-01-01T00:00:00Z</time></trkpt>"
+      "</trkseg></trk></gpx>");
+  TEST_EQUAL(data.m_tracksData.size(), 1, ());
+  TEST(data.m_tracksData[0].m_properties.empty(), ());
+  TEST(Serialize(data).find("xmlns:es=") == std::string::npos, ());
 }
 
 }  // namespace gpx_tests

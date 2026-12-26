@@ -1,4 +1,5 @@
 #include "kml/serdes_gpx.hpp"
+#include "kml/exploresense_measurements.hpp"
 #include "kml/color_parser.hpp"
 #include "kml/serdes_common.hpp"
 
@@ -40,7 +41,6 @@ std::string_view constexpr kTime = "time";
 std::string_view constexpr kGpxHeader = R"(<?xml version="1.0"?>
 <gpx version="1.1" creator="CoMaps" xmlns="http://www.topografix.com/GPX/1/1"
     xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3"
-    xmlns:es="urn:exploresense:track:1"
     xmlns:gpx_style="http://www.topografix.com/GPX/gpx_style/0/2"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.topografix.com/GPX/1/1 https://www.topografix.com/GPX/1/1/gpx.xsd http://www.topografix.com/GPX/gpx_style/0/2 https://www.topografix.com/GPX/gpx_style/0/2/gpx_style.xsd http://www.garmin.com/xmlschemas/GpxExtensions/v3 https://www.garmin.com/xmlschemas/GpxExtensionsv3.xsd">
@@ -64,6 +64,9 @@ void GpxParser::ResetPoint()
   m_description.clear();
   m_comment.clear();
   m_restStops.clear();
+  m_measurements.clear();
+  m_measurementGeometryChanged = false;
+  m_duplicateMeasurements = false;
   m_org = {};
   m_predefinedColor = PredefinedColor::None;
   m_color = kInvalidColor;
@@ -248,11 +251,17 @@ void GpxParser::Pop(std::string_view tag)
   if (tag == gpx::kTrkPt || tag == gpx::kRtePt)
   {
     m2::PointD const p = mercator::FromLatLon(m_lat, m_lon);
-    if (m_line.empty() || !AlmostEqualAbs(m_line.back().GetPoint(), p, kMwmPointAccuracy))
+    // A recorder track may have repeated coordinates with independent readings.
+    // Keep their indices when the track-level extension precedes the segments.
+    if (m_timestamp == base::INVALID_TIME_STAMP)
+      m_measurementGeometryChanged = true;
+    if (!m_measurements.empty() || m_line.empty() || !AlmostEqualAbs(m_line.back().GetPoint(), p, kMwmPointAccuracy))
     {
       m_line.emplace_back(p, m_altitude);
       m_timestamps.emplace_back(m_timestamp);
     }
+    else
+      m_measurementGeometryChanged = true;
     m_altitude = geometry::kInvalidAltitude;
     m_timestamp = base::INVALID_TIME_STAMP;
   }
@@ -265,6 +274,9 @@ void GpxParser::Pop(std::string_view tag)
       m_geometry.m_lines.push_back(std::move(m_line));
       m_geometry.m_timestamps.push_back(std::move(m_timestamps));
     }
+
+    else
+      m_measurementGeometryChanged = true;
 
     // Clear segment (it may be incomplete).
     m_line.clear();
@@ -331,6 +343,14 @@ void GpxParser::Pop(std::string_view tag)
         data.m_geometry = std::move(m_geometry);
         if (!m_restStops.empty())
           data.m_properties["exploresense_rest_stops_v1"]=std::move(m_restStops);
+        if (!m_measurements.empty())
+        {
+          if (!m_measurementGeometryChanged && !m_duplicateMeasurements &&
+              ValidateExploreSenseMeasurements(m_measurements, data.m_geometry))
+            data.m_properties[kExploreSenseMeasurementsProperty] = std::move(m_measurements);
+          else
+            LOG(LWARNING, ("Ignoring GPX measurements with invalid point association"));
+        }
 
         m_data.m_tracksData.push_back(std::move(data));
       }
@@ -359,6 +379,14 @@ void GpxParser::CharData(std::string & value)
 
     if (currTag == "es:restStops" && prevTag == "extensions" && count>2 && GetTagFromEnd(2)==gpx::kTrk)
       m_restStops=value;
+    else if (currTag == "es:measurements" && prevTag == "extensions" && count > 2 &&
+             GetTagFromEnd(2) == gpx::kTrk)
+    {
+      if (!m_measurements.empty())
+        m_duplicateMeasurements = true;
+      else
+        m_measurements = value;
+    }
     else if (currTag == gpx::kName)
       ParseName(value, prevTag);
     else if (currTag == gpx::kDesc)
@@ -564,14 +592,25 @@ void SaveTrackData(Writer & writer, TrackData const & trackData)
   }
   auto const color = TrackColor(trackData);
   auto const rests=trackData.m_properties.find("exploresense_rest_stops_v1");
-  if (color != kDefaultTrackColor || rests!=trackData.m_properties.end())
+  auto const measurements = trackData.m_properties.find(kExploreSenseMeasurementsProperty);
+  bool const hasMeasurements = measurements != trackData.m_properties.end() &&
+      ValidateExploreSenseMeasurements(measurements->second, trackData.m_geometry);
+  if (measurements != trackData.m_properties.end() && !hasMeasurements)
+    LOG(LWARNING, ("Ignoring GPX measurements with invalid point association"));
+  if (color != kDefaultTrackColor || rests!=trackData.m_properties.end() || hasMeasurements)
   {
     writer << kIndent2 << "<extensions>\n";
     if (rests!=trackData.m_properties.end())
     {
-      writer << kIndent4 << "<es:restStops>";
+      writer << kIndent4 << "<es:restStops xmlns:es=\"urn:exploresense:track:1\">";
       SaveStringWithCDATA(writer,rests->second);
       writer << "</es:restStops>\n";
+    }
+    if (hasMeasurements)
+    {
+      writer << kIndent4 << "<es:measurements xmlns:es=\"urn:exploresense:track:1\">";
+      SaveStringWithCDATA(writer, measurements->second);
+      writer << "</es:measurements>\n";
     }
     if (color != kDefaultTrackColor)
     {
