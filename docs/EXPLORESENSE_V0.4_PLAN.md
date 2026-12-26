@@ -1,0 +1,31 @@
+# ExploreSense V0.4 — track recording and analysis
+
+Accepted baseline: V0.3 APK source `674c4ba637a01fa84e3b73df3ea6c244516b265a`, device acceptance 33/33; native 28/28. See EXPLORESENSE_V0.3_ACCEPTANCE.md.
+
+## 0. Carryover: user requests on 2026-12-26 (implement first)
+
+1. Move Notes from the three-line quick-access menu to the star Favorites entry. Integrate with existing Favorites navigation rather than adding a duplicate bottom button; preserve bookmarks and tracks access.
+2. Redesign inclinometer for intuitive use (user grants full design freedom). Provide clearly labeled longitudinal/lateral tilt and three-axis orientation relative to gravity/horizontal, with understandable signs and device orientation illustration, numeric values and visual feedback. Preserve the electronic level and do not claim yaw can be measured by gravity alone. Audit existing tilt math and test flat, upright, upside-down, axis tilts and rotation.
+3. Astronomy: remove Polaris curve/marker from the graph only, retain its numerical information and other astronomy tools. Replace the time slider with touch selection/drag directly on the graph; keep animation, time controls and seven-day/selected-date calendars.
+4. Add editable note titles, with backward-compatible migration of untitled records and preservation of UUIDs, links, folder hierarchy and backup compatibility. Titles and text must refer to one canonical record, not copies.
+5. Increase linked note text size moderately in the favorite point card, using scalable theme typography; maintain readability and scrolling for long text.
+6. Permit deletion of any note with confirmation, including assigned notes. Proposed implementation: show affected objects in confirmation, remove only note references from all associated saved objects while preserving their descriptions/routes/tracks; delete canonical note after safe unlinking, report failures and avoid silent data loss. No mandatory manual unlink beforehand. Preserve backup compatibility and explicitly test interrupted/failed deletion and missing references.
+7. Prevent ordinary map taps from adding points to an already calculated ruler route. Explicit point append/edit actions remain available; audit native and Android routing gesture paths and preserve other route modes, map selection and viewport.
+
+These are V0.4 requirements, not implemented yet. Do not rebuild just for stage closure.
+
+## 1. Audit inherited track subsystem
+
+Before designing new features, inspect existing native and Android recording, saved-track storage and editing, KML/KMZ/GPX handling, statistics, elevation profile, map/graph synchronization, recording lifecycle, permissions, service and backup mechanisms. Record existing capabilities, gaps and reuse decisions. No parallel chart or recorder when inherited implementation can be extended.
+
+## 2. Recording
+
+Extend existing track recording with selectable time interval and distance criteria, explicit start/pause/resume/stop, reliable lifecycle and recovery, valid fix/accuracy checks, time and distance accounting, preservation of existing saved tracks and formats. Define recording behavior and user controls before changing background behavior; no covert collection or unnecessary services. Reuse shared measurement model for available internal sensors; no full external sensor API/adapters now (deferred until before V0.8).
+
+## 3. Measurement series and analysis
+
+Record selected available sensor measurements linked to track timestamps: speed, altitude, vertical speed, pressure and other supported values. Explicit units, source/accuracy and missing-data treatment. Assess altitude source fusion and calibration; distinguish measured/estimated values. Keep monotonic elapsed time separate from UTC timestamps. Extend original graph and statistics rather than duplicate: route length, elapsed/moving time, speed, ascent/descent, selectable sensor graphs, touch zoom/pan, synchronized map marker and graph cursor. Preserve original elevation profile and ordinary track behavior. Decide portable data representation after inherited-format audit; preserve old imports/backups and local-only privacy. Terrain DEM enhancements remain V0.5.
+
+## 4. Checkpoint and acceptance
+
+Accumulate changes before requested ARM64 WebBeta CI. Test carryover items plus recording modes, pause/resume, background lifecycle, invalid/stale positions, selected measurements, source changes, graphs and statistics, import/export/backup, old track preservation, startup and essential V0.3 regression. Report actual test results, not inferred coverage. Raw copyable APK URL and copy-only device checklist. Do not begin V0.5 before V0.4 acceptance. Desktop portability remains later; no desktop build now.

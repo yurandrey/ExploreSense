@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Current state — V0.3 accepted; V0.4 next (2026-12-26)
+
+V0.3 accepted by the user on the device-tested APK source `674c4ba637a01fa84e3b73df3ea6c244516b265a`. All 33 checklist items reported passed on device, all three CI jobs successful, 28/28 native regression tests passed. Seven new refinements explicitly deferred to V0.4; they are not V0.3 blockers. See [V0.3 acceptance](EXPLORESENSE_V0.3_ACCEPTANCE.md) and [V0.4 plan](EXPLORESENSE_V0.4_PLAN.md). Next: implement deferred refinements first, then track recording and analysis, starting with an inherited CoMaps/Organic Maps functionality audit. No source modifications or APK build at stage closure. Actual branch HEAD must be checked before further writes. The chronological notes below are historical and superseded wherever they say V0.3 is pending or forbid V0.4.
+
 
 ## Current V0.3 checkpoint — 2026-12-26: shared notes and unified geodesic; requested consolidated CI
 
