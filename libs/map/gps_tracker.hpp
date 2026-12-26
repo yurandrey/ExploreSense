@@ -22,6 +22,8 @@ public:
   bool IsEnabled() const;
   void SetEnabled(bool enabled);
   void Clear();
+  void Flush();
+  double GetLastTimestamp();
 
   bool IsEmpty() const;
   size_t GetTrackSize() const;

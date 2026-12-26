@@ -46,6 +46,10 @@ public:
   /// @note Callback is called with 'toRemove' points, if some points were removed.
   void Clear();
 
+  /// Wait until queued work is processed; never call from the worker callback.
+  void Flush();
+  double GetLastTimestamp() const;
+
   bool IsEmpty() const;
   size_t GetSize() const;
 
@@ -89,7 +93,6 @@ private:
 
   void ScheduleTask();
   void ProcessPoints();  // called on the worker thread
-  bool HasCallback();
   void InitStorageIfNeed();
   void InitCollection();
   void UpdateStorage(bool needClear, std::vector<location::GpsInfo> const & points);

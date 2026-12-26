@@ -33,7 +33,8 @@ enum TLocationSource
   ETizen,  // Deprecated but left here for backward compatibility.
   EGeoClue2,
   EPredictor,
-  EUser
+  EUser,
+  EAndroidTrackSample  // Local recorder only: already selected by the Android sampling policy.
 };
 
 /// Our structure ALWAYS has valid lat, lon and horizontal accuracy.

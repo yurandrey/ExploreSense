@@ -142,6 +142,35 @@ UNIT_TEST(GpsTrack_ElevationSnapshot)
   TEST_EQUAL(snapshot.GetPoints()[1].m_point.GetAltitude(), 20, ());
 }
 
+UNIT_TEST(GpsTrack_PreselectedSamplesFlushAndRecoverWithoutRenderer)
+{
+  string const filePath = GetGpsTrackFilePath();
+  FileWriter::DeleteFileX(filePath);
+  SCOPE_GUARD(gpsTestFileDeleter, bind(FileWriter::DeleteFileX, filePath));
+  auto a = Make(10, ms::LatLon(0, 0), -1);
+  auto b = Make(15, ms::LatLon(0, 0), -1);
+  a.m_source = b.m_source = location::EAndroidTrackSample;
+  {
+    GpsTrack track(filePath, make_unique<GpsTrackFilter>());
+    track.AddPoints({a,b});
+    track.Flush();
+    TEST_EQUAL(track.GetSize(), 2, ());
+    TEST_EQUAL(track.GetLastTimestamp(), 15.0, ());
+  }
+  {
+    GpsTrack track(filePath, make_unique<GpsTrackFilter>());
+    track.Flush();
+    TEST_EQUAL(track.GetSize(), 2, ());
+    TEST_EQUAL(track.GetLastTimestamp(), 15.0, ());
+    track.Clear();
+    track.Flush();
+    TEST(track.IsEmpty(), ());
+    track.AddPoint(a);
+    track.Flush();
+    TEST_EQUAL(track.GetSize(), 1, ());
+  }
+}
+
 UNIT_TEST(GpsTrack_Simple)
 {
   string const filePath = GetGpsTrackFilePath();

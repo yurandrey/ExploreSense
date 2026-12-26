@@ -58,6 +58,12 @@ GpsTrackFilter::GpsTrackFilter()
   settings::TryGet(kMinHorizontalAccuracyKey, m_minAccuracy);
 }
 
+void GpsTrackFilter::Reset()
+{
+  m_countLastInfo = 0;
+  m_countAcceptedInfo = 0;
+}
+
 void GpsTrackFilter::Process(std::vector<location::GpsInfo> const & inPoints,
                              std::vector<location::GpsInfo> & outPoints)
 {
@@ -75,8 +81,13 @@ void GpsTrackFilter::Process(std::vector<location::GpsInfo> const & inPoints,
 
   for (location::GpsInfo const & currInfo : inPoints)
   {
-    LOG(LDEBUG, ("GpsTrackFilter: Examining point - timestamp:", currInfo.m_timestamp, "lat:", currInfo.m_latitude,
-                 "lon:", currInfo.m_longitude, "acc:", currInfo.m_horizontalAccuracy));
+    // Android-selected samples are already validated and decimated before persistence.
+    // Replaying the file must preserve them even if the user later changes sampling settings.
+    if (currInfo.m_source == location::EAndroidTrackSample)
+    {
+      outPoints.emplace_back(currInfo);
+      continue;
+    }
 
     // Do not accept points from the predictor
     if (currInfo.m_source == location::EPredictor)
@@ -99,7 +110,7 @@ void GpsTrackFilter::Process(std::vector<location::GpsInfo> const & inPoints,
       if (currInfo.m_latitude == last.m_latitude && currInfo.m_longitude == last.m_longitude)
       {
         LOG(LDEBUG, ("GpsTrackFilter: Skipped duplicate point"));
-        return;
+        continue;
       }
     }
 
@@ -113,9 +124,7 @@ void GpsTrackFilter::Process(std::vector<location::GpsInfo> const & inPoints,
 
     if (currInfo.m_timestamp < GetLastAcceptedInfo().m_timestamp)
     {
-      LOG(LDEBUG, ("GpsTrackFilter: Auto-accepted (older timestamp)"));
-      AddLastInfo(currInfo);
-      AddLastAcceptedInfo(currInfo);
+      LOG(LDEBUG, ("GpsTrackFilter: Skipped older timestamp"));
       continue;
     }
 

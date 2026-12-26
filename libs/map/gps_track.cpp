@@ -105,6 +105,19 @@ void GpsTrack::Clear()
   ScheduleTask();
 }
 
+void GpsTrack::Flush()
+{
+  ScheduleTask();
+  unique_lock<mutex> lock(m_threadGuard);
+  m_cv.wait(lock, [this]() { return !m_threadWakeup; });
+}
+
+double GpsTrack::GetLastTimestamp() const
+{
+  lock_guard<mutex> lock(m_collectionGuard);
+  return m_collection ? m_collection->GetLastTimestamp() : 0.0;
+}
+
 size_t GpsTrack::GetSize() const
 {
   lock_guard<mutex> lock(m_collectionGuard);
@@ -145,6 +158,7 @@ void GpsTrack::ScheduleTask()
           break;
         m_threadWakeup = false;
         ProcessPoints();
+        m_cv.notify_all();
       }
 
       m_storage.reset();
@@ -152,7 +166,7 @@ void GpsTrack::ScheduleTask()
   }
 
   m_threadWakeup = true;
-  m_cv.notify_one();
+  m_cv.notify_all();
 }
 
 void GpsTrack::InitStorageIfNeed()
@@ -232,9 +246,11 @@ void GpsTrack::ProcessPoints()
     m_needClear = false;
   }
 
-  // Create collection only if callback appears
-  if (!m_collection && HasCallback())
+  // Recording and recovery must work even when no map renderer is attached.
+  if (!m_collection)
     InitCollection();
+  if (needClear)
+    m_filter->Reset();
 
   // All origin points are written in the storage,
   // and filtered points are inserted in the runtime collection.
@@ -252,12 +268,6 @@ void GpsTrack::ProcessPoints()
   UpdateCollection(needClear, points, addedIds, evictedIds);
 
   NotifyCallback(addedIds, evictedIds);
-}
-
-bool GpsTrack::HasCallback()
-{
-  lock_guard<mutex> lg(m_callbackGuard);
-  return m_callback != nullptr;
 }
 
 void GpsTrack::UpdateStorage(bool needClear, vector<location::GpsInfo> const & points)

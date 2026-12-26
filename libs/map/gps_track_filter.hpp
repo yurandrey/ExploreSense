@@ -9,6 +9,7 @@ class IGpsTrackFilter
 {
 public:
   virtual ~IGpsTrackFilter() = default;
+  virtual void Reset() {}
 
   virtual void Process(std::vector<location::GpsInfo> const & inPoints, std::vector<location::GpsInfo> & outPoints) = 0;
 };
@@ -27,6 +28,7 @@ public:
   static void StoreMinHorizontalAccuracy(double value);
 
   GpsTrackFilter();
+  void Reset() override;
 
   // IGpsTrackFilter overrides
   void Process(std::vector<location::GpsInfo> const & inPoints, std::vector<location::GpsInfo> & outPoints) override;

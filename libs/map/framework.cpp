@@ -1960,6 +1960,10 @@ void Framework::StopTrackRecording()
 
 void Framework::SaveTrackRecordingWithName(std::string const & name)
 {
+  auto & tracker = GpsTracker::Instance();
+  tracker.Flush();
+  if (tracker.IsEmpty())
+    return;
   auto const trackId = GetBookmarkManager().SaveTrackRecording(name);
   if (m_drapeEngine)
     m_drapeEngine->ClearGpsTrackPoints();
@@ -1969,7 +1973,9 @@ void Framework::SaveTrackRecordingWithName(std::string const & name)
 
 bool Framework::IsTrackRecordingEmpty() const
 {
-  return GpsTracker::Instance().IsEmpty();
+  auto & tracker = GpsTracker::Instance();
+  tracker.Flush();
+  return tracker.IsEmpty();
 }
 
 bool Framework::IsTrackRecordingEnabled() const

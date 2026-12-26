@@ -54,16 +54,36 @@ void GpsTracker::SetEnabled(bool enabled)
   if (enabled == m_enabled)
     return;
 
-  SetSettingsIsEnabled(enabled);
-  m_enabled = enabled;
-
   if (enabled)
+  {
     m_track.Clear();
+    m_track.Flush();
+    SetSettingsIsEnabled(true);
+    m_enabled = true;
+  }
+  else
+  {
+    m_enabled = false;
+    m_track.Flush();
+    SetSettingsIsEnabled(false);
+  }
 }
 
 void GpsTracker::Clear()
 {
   m_track.Clear();
+  m_track.Flush();
+}
+
+void GpsTracker::Flush()
+{
+  m_track.Flush();
+}
+
+double GpsTracker::GetLastTimestamp()
+{
+  m_track.Flush();
+  return m_track.GetLastTimestamp();
 }
 
 bool GpsTracker::IsEnabled() const

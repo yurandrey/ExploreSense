@@ -38,6 +38,7 @@ public:
 
   /// Returns number of items in the collection
   size_t GetSize() const;
+  double GetLastTimestamp() const { return m_items.empty() ? 0.0 : m_items.back().m_timestamp; }
 
   /// Returns track statistics.
   TrackStatistics const GetTrackStatistics() const { return m_statistics; }
