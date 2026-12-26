@@ -1684,4 +1684,6 @@
     <string name="es_track_graph_title">%1$s · Время UTC от первого отсчёта</string>
     <string name="es_track_graph_selected">График: %1$s</string>
     <string name="es_track_graph_original_datum">Исходная высота · сохранённая система отсчёта</string>
+    <string name="es_track_graph_distance_choice">%1$s · по расстоянию</string>
+    <string name="es_track_graph_distance_title">%1$s · расстояние</string>
 </resources>

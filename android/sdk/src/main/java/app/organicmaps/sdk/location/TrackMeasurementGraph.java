@@ -35,6 +35,7 @@ public final class TrackMeasurementGraph
   // Null only for original geometry; its vertical datum may be unknown.
   public final TrackMeasurements.Field field;
   public final boolean geometry;
+  public final boolean distanceAxis;
   public final List<List<Point>> runs;
   public final long startUtcMs;
   public final double minimum, maximum;
@@ -48,18 +49,33 @@ public final class TrackMeasurementGraph
 
   public TrackMeasurementGraph(TrackMeasurements.Field field, double[] data)
   {
-    this(field, data, false);
+    this(field, data, false, false);
   }
 
   public static TrackMeasurementGraph originalElevation(double[] data)
-  { return new TrackMeasurementGraph(null, data, true); }
+  { return new TrackMeasurementGraph(null, data, true, true); }
 
-  private TrackMeasurementGraph(TrackMeasurements.Field field, double[] data, boolean geometry)
+  public static boolean isAltitude(TrackMeasurements.Field field)
+  {
+    return field == TrackMeasurements.Field.PRESSURE_ALTITUDE ||
+        field == TrackMeasurements.Field.CALIBRATED_ALTITUDE ||
+        field == TrackMeasurements.Field.AUTO_ALTITUDE ||
+        field == TrackMeasurements.Field.ELLIPSOID_ALTITUDE;
+  }
+
+  public static TrackMeasurementGraph altitudeProfile(TrackMeasurements.Field field, double[] data)
+  {
+    if (!isAltitude(field)) throw new IllegalArgumentException("Not an altitude field");
+    return new TrackMeasurementGraph(field, data, false, true);
+  }
+
+  private TrackMeasurementGraph(TrackMeasurements.Field field, double[] data, boolean geometry, boolean distanceAxis)
   {
     if ((!geometry && field == null) || data == null || data.length == 0 || data.length % STRIDE != 0)
       throw new IllegalArgumentException("Missing graph");
     this.field = field;
     this.geometry = geometry;
+    this.distanceAxis = distanceAxis;
     boolean heading = field == TrackMeasurements.Field.MAGNETIC_HEADING ||
         field == TrackMeasurements.Field.TRUE_HEADING;
     List<List<Point>> groups = new ArrayList<>();
@@ -95,7 +111,34 @@ public final class TrackMeasurementGraph
   }
 
   public double seconds(Point p) { return (p.utcMs - startUtcMs) / 1000.0; }
-  public double x(Point p) { return geometry ? p.distance : seconds(p); }
+  public double x(Point p) { return distanceAxis ? p.distance : seconds(p); }
+
+  /** A distance-only position has no unique segment at a discontinuity.
+   * For the live marker, select only if exactly one continuous run contains it. */
+  public Point atUnambiguousDistance(double distance)
+  {
+    if (!Double.isFinite(distance) || distance < 0) return null;
+    Point best = null;
+    for (List<Point> run : runs)
+    {
+      int n = run.size();
+      if (distance < run.get(0).distance || distance > run.get(n-1).distance) continue;
+      if (best != null) return null;
+      int low = 0, high = n;
+      while (low < high)
+      {
+        int mid = (low + high) >>> 1;
+        if (run.get(mid).distance < distance) low = mid + 1;
+        else high = mid;
+      }
+      int i = Math.min(low,n-1);
+      if (i > 0 && distance-run.get(i-1).distance < run.get(i).distance-distance) --i;
+      if ((i > 0 && run.get(i-1).distance == run.get(i).distance) ||
+          (i+1 < n && run.get(i+1).distance == run.get(i).distance)) return null;
+      best = run.get(i);
+    }
+    return best;
+  }
 
   /** Map-to-chart: exact recorded coordinate or closest endpoint of a continuous
    * measured interval. Never select through an unmeasured gap. Ties at repeated

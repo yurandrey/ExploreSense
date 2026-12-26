@@ -253,6 +253,18 @@ public final class PhoneMeasurements implements SensorEventListener
     };
   }
 
+  /** Recording cannot currently persist reference-quality states, so only archive
+   * automatic altitude when the existing estimator is TRACKING. Live instruments
+   * continue to expose provisional and held values with their quality labels. */
+  public Measurement latestForTrack(Quantity q)
+  {
+    Measurement m = latest(q);
+    if (q == Quantity.AUTO_ALTITUDE_M &&
+        automaticReference.quality(SystemClock.elapsedRealtimeNanos()) != AutomaticAltitudeReference.Quality.TRACKING)
+      return null;
+    return m;
+  }
+
   /** Null means missing or invalid; caller may explicitly label stale readings. */
   public Measurement latest(Quantity q)
   {

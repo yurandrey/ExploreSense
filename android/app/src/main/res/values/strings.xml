@@ -1771,4 +1771,6 @@
     <string name="es_track_graph_title">%1$s · UTC time since first reading</string>
     <string name="es_track_graph_selected">Graph: %1$s</string>
     <string name="es_track_graph_original_datum">Original elevation · stored height reference</string>
+    <string name="es_track_graph_distance_choice">%1$s · by distance</string>
+    <string name="es_track_graph_distance_title">%1$s · distance</string>
 </resources>

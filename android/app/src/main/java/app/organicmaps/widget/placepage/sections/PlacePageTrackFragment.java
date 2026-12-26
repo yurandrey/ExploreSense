@@ -161,16 +161,26 @@ public class PlacePageTrackFragment extends Fragment
     }
     ArrayList<CharSequence> labels = new ArrayList<>();
     ArrayList<TrackMeasurements.Field> choices = new ArrayList<>();
+    ArrayList<Boolean> byDistance = new ArrayList<>();
     if (mOriginalProfile != null)
     {
       labels.add(getString(R.string.es_track_graph_elevation));
       choices.add(null);
+      byDistance.add(true);
     }
     for (var field : fields)
       if (summary[(field.id-1)*7] > 0)
       {
-        labels.add(getString(TrackMeasurementPresentation.label(field)));
+        String label = getString(TrackMeasurementPresentation.label(field));
+        if (TrackMeasurementGraph.isAltitude(field))
+        {
+          labels.add(getString(R.string.es_track_graph_distance_choice,label));
+          choices.add(field);
+          byDistance.add(true);
+        }
+        labels.add(label);
         choices.add(field);
+        byDistance.add(false);
       }
     new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_track_graph_choose)
         .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> {
@@ -179,12 +189,14 @@ public class PlacePageTrackFragment extends Fragment
           if (field == null) { showElevation(mTrack); return; }
           try
           {
-            var graph = new TrackMeasurementGraph(field,
-                TrackRecorder.nativeSavedMeasurementGraph(track.getTrackId(), field.id));
+            double[] data = TrackRecorder.nativeSavedMeasurementGraph(track.getTrackId(), field.id);
+            var graph = byDistance.get(which) ? TrackMeasurementGraph.altitudeProfile(field,data) :
+                new TrackMeasurementGraph(field,data);
             mShowingMeasurement = true;
             String label = getString(TrackMeasurementPresentation.label(field));
             mElevationProfileViewRenderer.renderMeasurements(track.getTrackId(), graph, label);
-            mGraph.setText(getString(R.string.es_track_graph_selected, label));
+            mGraph.setText(getString(R.string.es_track_graph_selected, byDistance.get(which) ?
+                getString(R.string.es_track_graph_distance_choice,label) : label));
             UiUtils.show(mElevationProfileView);
           }
           catch (IllegalArgumentException ex)

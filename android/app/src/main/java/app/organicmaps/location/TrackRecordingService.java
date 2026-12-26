@@ -213,7 +213,7 @@ public class TrackRecordingService extends Service implements LocationListener
     if (mMeasurements!=null) mMeasurements.close();
     mMeasurements=phone.subscribe(app.organicmaps.sdk.location.TrackMeasurements.quantities(
         TrackRecorder.selectedMeasurements()));
-    TrackRecorder.setMeasurementSource(token,phone::latest);
+    TrackRecorder.setMeasurementSource(token,phone::latestForTrack);
     final LocationHelper locationHelper = MwmApplication.from(this).getLocationHelper();
 
     // Subscribe to location updates. This call is idempotent.

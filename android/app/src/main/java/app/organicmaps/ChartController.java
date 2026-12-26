@@ -185,8 +185,8 @@ public class ChartController implements OnChartValueSelectedListener
     mMeasurementGraph = graph;
     mMeasurementHighlights.clear();
     mFloatingMarkerView.setMeasurementMode(graph);
-    mChart.getXAxis().setGranularity(graph.geometry ? CHART_AXIS_GRANULARITY : 1f);
-    mChart.getXAxis().setValueFormatter(graph.geometry ? new AxisValueFormatter(mChart) :
+    mChart.getXAxis().setGranularity(graph.distanceAxis ? CHART_AXIS_GRANULARITY : 1f);
+    mChart.getXAxis().setValueFormatter(graph.distanceAxis ? new AxisValueFormatter(mChart) :
         (value, axis) -> FloatingMarkerView.formatGraphTime(value));
     mChart.highlightValues(Collections.emptyList(), Collections.emptyList());
     List<ILineDataSet> sets = new ArrayList<>();
@@ -256,7 +256,11 @@ public class ChartController implements OnChartValueSelectedListener
     mFloatingMarkerView.updateOffsets(e, h);
     if (mMeasurementGraph != null)
     {
-      mChart.highlightValues(Collections.singletonList(h), Collections.singletonList(mFloatingMarkerView));
+      Highlight live = getGraphLiveHighlight();
+      if (live == null)
+        mChart.highlightValues(Collections.singletonList(h), Collections.singletonList(mFloatingMarkerView));
+      else
+        mChart.highlightValues(Arrays.asList(live,h), Arrays.asList(mCurrentLocationMarkerView,mFloatingMarkerView));
       if (!mSyncingMeasurement && e.getData() instanceof TrackMeasurementGraph.Point p)
       {
         mSyncingMeasurement = true;
@@ -291,7 +295,11 @@ public class ChartController implements OnChartValueSelectedListener
   @Override
   public void onNothingSelected()
   {
-    if (mMeasurementGraph != null) return;
+    if (mMeasurementGraph != null)
+    {
+      showGraphLiveOnly();
+      return;
+    }
     if (mTrackId == Utils.INVALID_ID || mCurrentPositionOutOfTrack)
       return;
 
@@ -300,7 +308,11 @@ public class ChartController implements OnChartValueSelectedListener
 
   public void onCurrentPositionChanged()
   {
-    if (mMeasurementGraph != null) return;
+    if (mMeasurementGraph != null)
+    {
+      syncMeasurementFromMap();
+      return;
+    }
     if (mTrackId == Utils.INVALID_ID)
       return;
 
@@ -322,6 +334,24 @@ public class ChartController implements OnChartValueSelectedListener
     highlightActivePointManually();
   }
 
+  private Highlight getGraphLiveHighlight()
+  {
+    // Restore the inherited current-location marker on distance profiles only.
+    // The core supplies distance, not segment identity, so ambiguity is hidden.
+    if (mMeasurementGraph == null || !mMeasurementGraph.distanceAxis || mTrackId == Utils.INVALID_ID)
+      return null;
+    var p = mMeasurementGraph.atUnambiguousDistance(
+        BookmarkManager.INSTANCE.getElevationCurPositionDistance(mTrackId));
+    return p == null ? null : mMeasurementHighlights.get(p);
+  }
+
+  private void showGraphLiveOnly()
+  {
+    Highlight live = getGraphLiveHighlight();
+    if (live == null) mChart.highlightValues(Collections.emptyList(),Collections.emptyList());
+    else mChart.highlightValues(Collections.singletonList(live),Collections.singletonList(mCurrentLocationMarkerView));
+  }
+
   private void syncMeasurementFromMap()
   {
     if (mSyncingMeasurement || mTrackId == Utils.INVALID_ID || mMeasurementGraph == null) return;
@@ -332,7 +362,7 @@ public class ChartController implements OnChartValueSelectedListener
     mSyncingMeasurement = true;
     try
     {
-      if (p == null) mChart.highlightValues(Collections.emptyList(), Collections.emptyList());
+      if (p == null) showGraphLiveOnly();
       else mChart.highlightValue(mMeasurementHighlights.get(p), true);
     }
     finally { mSyncingMeasurement = false; }

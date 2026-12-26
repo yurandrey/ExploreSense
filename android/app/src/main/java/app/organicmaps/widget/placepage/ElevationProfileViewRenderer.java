@@ -109,7 +109,8 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
     mElevationInfo = null;
     UiUtils.hide(mAltitudeStats, mDifficultyContainer, mTimeContainer);
     UiUtils.show(mTitleContainer);
-    mTitle.setText(mTitle.getContext().getString(R.string.es_track_graph_title, label));
+    mTitle.setText(mTitle.getContext().getString(graph.distanceAxis ? R.string.es_track_graph_distance_title :
+        R.string.es_track_graph_title, label));
     mChartController.setMeasurementData(trackId, graph);
   }
 

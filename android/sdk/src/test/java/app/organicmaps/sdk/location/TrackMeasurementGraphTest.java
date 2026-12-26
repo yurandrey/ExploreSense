@@ -62,6 +62,23 @@ public class TrackMeasurementGraphTest
     assertSame(g.runs.get(2).get(0),g.nearest(20,1,1));
   }
 
+  @Test public void separateAltitudeDatumAndDistanceAxis()
+  {
+    var g = TrackMeasurementGraph.altitudeProfile(TrackMeasurements.Field.AUTO_ALTITUDE,new double[]{
+        0,0,1000,0,0,0,5,1,1,
+        0,1,2000,10,0,0.00009,7,1,1,
+        1,0,4000,10,1,1,11,1,1,
+        1,1,5000,20,1,1.00009,12,1,1});
+    assertTrue(g.distanceAxis);
+    assertFalse(g.geometry);
+    assertEquals(20,g.x(g.runs.get(1).get(1)),0);
+    assertNull(g.atUnambiguousDistance(10));
+    assertSame(g.runs.get(0).get(1),g.atUnambiguousDistance(8));
+    assertNull(g.atUnambiguousDistance(30));
+    try { TrackMeasurementGraph.altitudeProfile(TrackMeasurements.Field.LIGHT,new double[0]); fail(); }
+    catch (IllegalArgumentException expected) {}
+  }
+
   @Test public void invalidGraphRejected()
   {
     for (double[] d : new double[][]{ {}, {1}, {0,0,1000,0,0,0,Double.NaN,1,0},

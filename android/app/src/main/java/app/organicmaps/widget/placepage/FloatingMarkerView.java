@@ -199,10 +199,11 @@ public class FloatingMarkerView extends RelativeLayout implements IMarker
   {
     if (mMeasurementGraph != null && entry.getData() instanceof app.organicmaps.sdk.location.TrackMeasurementGraph.Point p)
     {
-      if (mMeasurementGraph.geometry)
+      if (mMeasurementGraph.distanceAxis)
       {
         mDistanceValueView.setText(StringUtils.nativeFormatDistance(p.distance).toString(getContext()));
-        mAltitudeView.setText(Framework.nativeFormatAltitude(p.value));
+        mAltitudeView.setText(mMeasurementGraph.geometry ? Framework.nativeFormatAltitude(p.value) :
+            formatMeasurement(p.value, mMeasurementGraph.field.unit));
         return;
       }
       long ms = p.utcMs - mMeasurementGraph.startUtcMs;
