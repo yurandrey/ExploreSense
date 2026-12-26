@@ -44,7 +44,7 @@ public final class WorkspaceMarkdownInventory
   public enum Action
   {
     UNCHANGED, EXTERNAL_CHANGE, SHARED_CHANGE, CONVERGED, CONFLICT,
-    MISSING, UNTRACKED, DUPLICATE, SHARED_DELETED, NEW_SHARED, RESERVED
+    MISSING, UNTRACKED, DUPLICATE, SHARED_DELETED, NEW_SHARED, RESERVED, RECOVERABLE
   }
 
   public static final class Review
@@ -127,7 +127,7 @@ public final class WorkspaceMarkdownInventory
       // projection/adoption request with exact bytes and a sole live head.
       if (projected.containsKey(id) && item.action != Action.UNCHANGED && item.action != Action.CONVERGED)
         throw new IOException("Markdown projection baseline diverged");
-      if (!projected.containsKey(id) && item.action != Action.UNTRACKED)
+      if (!projected.containsKey(id) && item.action != Action.UNTRACKED && item.action != Action.RECOVERABLE)
         throw new IOException("Markdown projection not eligible");
       next.put(id, revision);
     }
@@ -190,16 +190,24 @@ public final class WorkspaceMarkdownInventory
       }
       if (projected.containsKey(id) && (base == null || base.deleted()))
         throw new IOException("Invalid Markdown projection baseline");
+      WorkspaceMarkdownProvenance.State provenance = WorkspaceMarkdownProvenance.inspect(snapshot, id);
       Action action;
       if (found.size() > 1) action = Action.DUPLICATE;
-      else if (history.state() == WorkspaceHistory.State.CONFLICT ||
+      else if (provenance.conflict || history.state() == WorkspaceHistory.State.CONFLICT ||
           history.state() == WorkspaceHistory.State.INCOMPLETE) action = Action.CONFLICT;
       else if (found.isEmpty())
         action = base != null ? Action.MISSING :
             head != null && !head.deleted() ?
-                (WorkspaceMarkdownProvenance.inspect(snapshot, id).seen() ? Action.RESERVED : Action.NEW_SHARED) :
+                (provenance.seen() ? Action.RESERVED : Action.NEW_SHARED) :
                 Action.UNTRACKED;
-      else if (base == null) action = Action.UNTRACKED;
+      else if (base == null)
+      {
+        if (!provenance.seen()) action = Action.UNTRACKED;
+        else if (head != null && !head.deleted() && head.id().equals(provenance.head) &&
+            Arrays.equals(found.get(0).note.encode(), head.payload()))
+          action = Action.RECOVERABLE;
+        else action = Action.CONFLICT;
+      }
       else if (head == null || !(Objects.equals(head.id(), baseId) ||
           WorkspaceMapOwnership.descendsFrom(revisions, head.id(), baseId))) action = Action.CONFLICT;
       else
