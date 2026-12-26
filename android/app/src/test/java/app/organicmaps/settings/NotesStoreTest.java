@@ -426,4 +426,137 @@ public class NotesStoreTest
     assertEquals(2, restored.deletionEvidence().size());
   }
 
+  private static File markdownBody(File directory, String id, String text) throws IOException
+  {
+    return new File(new File(directory, "markdown"),
+        id + "-" + MarkdownBodyStore.digest(text) + ".md");
+  }
+
+  @Test public void markdownBodyIsCanonicalAndSurvivesRenameMoveAndBackup() throws Exception
+  {
+    File directory = folder.newFolder();
+    NotesStore store = new NotesStore(directory);
+    String id = NotesStore.newId();
+    String body = "# Markdown body sentinel\r\n- [ ] Вода\n![photo](photo.jpg)\n";
+    store.write(id, "", "Title", body);
+    File file = markdownBody(directory, id, body);
+    assertTrue(file.isFile());
+    assertArrayEquals(body.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+        java.nio.file.Files.readAllBytes(file.toPath()));
+    String index = java.nio.file.Files.readString(new File(directory, "catalog.json").toPath());
+    assertFalse(index.contains("Markdown body sentinel"));
+    assertTrue(index.contains(MarkdownBodyStore.digest(body)));
+    assertEquals(body, new NotesStore(directory).read(id));
+    String path = store.createFolder("", "Trip");
+    store.move(id, path);
+    store.renameFolder(path, "New trip");
+    store.updateNote(id, "Title", body, "New title", body);
+    assertTrue(file.isFile());
+    assertEquals(id, store.list("New trip").get(0));
+    NotesStore imported = new NotesStore(folder.newFolder());
+    imported.merge(store.snapshot());
+    assertEquals(body, imported.read(id));
+    assertEquals("New title", imported.titleOf(id));
+    assertEquals("New trip", imported.folderOf(id));
+    store.updateText(id, body, "next");
+    assertFalse(file.exists());
+    assertTrue(markdownBody(directory, id, "next").isFile());
+    store.delete(id);
+    assertFalse(markdownBody(directory, id, "next").exists());
+    assertNull(store.read(id));
+  }
+
+  @Test public void migratesInlineCatalogAndKeepsLocalDeletionEvidence() throws Exception
+  {
+    File directory = folder.newFolder();
+    String id = NotesStore.newId(), deleted = NotesStore.newId();
+    String workspace = NotesStore.newId(), epoch = NotesStore.newId();
+    String proof = "a".repeat(64), body = "Original body\n# Heading";
+    org.json.JSONObject note = new org.json.JSONObject().put("id", id).put("folder", "Trip")
+        .put("title", "Old title").put("text", body).put("modified", 42);
+    org.json.JSONObject inline = new org.json.JSONObject().put("format", "ExploreSense-notes")
+        .put("version", 2).put("folders", new org.json.JSONArray().put("Trip").put("Empty"))
+        .put("notes", new org.json.JSONArray().put(note));
+    org.json.JSONObject evidence = new org.json.JSONObject().put("id", deleted)
+        .put("workspace", workspace).put("epoch", epoch).put("hash", proof);
+    org.json.JSONObject legacy = new org.json.JSONObject().put("format", "ExploreSense-notes-local")
+        .put("version", 1).put("catalog", inline)
+        .put("deletions", new org.json.JSONArray().put(evidence));
+    File index = new File(directory, "catalog.json");
+    java.nio.file.Files.writeString(index.toPath(), legacy.toString());
+    NotesStore store = new NotesStore(directory);
+    assertEquals(body, store.read(id));
+    assertEquals("Old title", store.titleOf(id));
+    assertEquals("Trip", store.folderOf(id));
+    assertTrue(store.folders().contains("Empty"));
+    assertTrue(markdownBody(directory, id, body).isFile());
+    assertFalse(java.nio.file.Files.readString(index.toPath()).contains("Original body"));
+    var restored = new NotesStore(directory).deletionEvidence().get(0);
+    assertEquals(deleted, restored.noteId.toString());
+    assertEquals(workspace, restored.workspaceId.toString());
+    assertEquals(epoch, restored.bindingEpoch.toString());
+    assertEquals(proof, restored.contentHash);
+  }
+
+  @Test public void failedMarkdownMigrationRetainsOriginalInlineCatalog() throws Exception
+  {
+    File directory = folder.newFolder();
+    NotesStore origin = new NotesStore(folder.newFolder());
+    String id = NotesStore.newId();
+    origin.write(id, "legacy");
+    byte[] legacy = origin.snapshot();
+    File index = new File(directory, "catalog.json");
+    java.nio.file.Files.write(index.toPath(), legacy);
+    File blocker = new File(directory, "markdown");
+    java.nio.file.Files.writeString(blocker.toPath(), "block directory");
+    try { new NotesStore(directory).read(id); fail(); }
+    catch (IOException expected) {}
+    assertArrayEquals(legacy, java.nio.file.Files.readAllBytes(index.toPath()));
+    assertEquals("block directory", java.nio.file.Files.readString(blocker.toPath()));
+    assertTrue(blocker.delete());
+    assertEquals("legacy", new NotesStore(directory).read(id));
+    assertTrue(markdownBody(directory, id, "legacy").isFile());
+  }
+
+  @Test public void changedOrMissingMarkdownBodyNeverBecomesImplicitDeletion() throws Exception
+  {
+    File directory = folder.newFolder();
+    NotesStore store = new NotesStore(directory);
+    String id = NotesStore.newId();
+    store.write(id, "base");
+    File body = markdownBody(directory, id, "base");
+    File index = new File(directory, "catalog.json");
+    byte[] before = java.nio.file.Files.readAllBytes(index.toPath());
+    java.nio.file.Files.writeString(body.toPath(), "external edit");
+    try { store.workspaceSnapshot(); fail(); }
+    catch (IOException expected) {}
+    try { store.write(id, "overwrite"); fail(); }
+    catch (IOException expected) {}
+    assertEquals("external edit", java.nio.file.Files.readString(body.toPath()));
+    assertArrayEquals(before, java.nio.file.Files.readAllBytes(index.toPath()));
+    assertTrue(body.delete());
+    try { store.workspaceSnapshot(); fail(); }
+    catch (IOException expected) {}
+    assertArrayEquals(before, java.nio.file.Files.readAllBytes(index.toPath()));
+    java.nio.file.Files.writeString(body.toPath(), "base");
+    assertEquals("base", store.read(id));
+    assertTrue(store.deletionEvidence().isEmpty());
+  }
+
+  @Test public void uncommittedBodyDoesNotReplaceCurrentNoteAndMissingIndexFailsClosed() throws Exception
+  {
+    File directory = folder.newFolder();
+    NotesStore store = new NotesStore(directory);
+    String id = NotesStore.newId();
+    store.write(id, "base");
+    new MarkdownBodyStore(directory).stage(java.util.UUID.fromString(id), "staged but not committed");
+    assertEquals("base", new NotesStore(directory).read(id));
+    assertTrue(markdownBody(directory, id, "staged but not committed").isFile());
+    assertTrue(new File(directory, "catalog.json").delete());
+    try { new NotesStore(directory).workspaceSnapshot(); fail(); }
+    catch (IOException expected) {}
+    assertTrue(markdownBody(directory, id, "base").isFile());
+    assertTrue(markdownBody(directory, id, "staged but not committed").isFile());
+  }
+
 }
