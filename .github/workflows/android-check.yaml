@@ -290,6 +290,12 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: exploresense-routing-native
+      - name: Run local map provenance regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          c++ -std=c++20 -Wall -Wextra -Werror -Ilibs tools/unix/exploresense_workspace_provenance_test.cpp -o "$RUNNER_TEMP/es-provenance-test"
+          "$RUNNER_TEMP/es-provenance-test" | tee native-workspace-provenance.log
       - name: Build native routing and track tests
         env:
           CMAKE_CONFIG: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
@@ -343,4 +349,5 @@ jobs:
             native-track-tests.log
             native-kml-tests-list.txt
             native-kml-tests.log
+            native-workspace-provenance.log
           if-no-files-found: warn

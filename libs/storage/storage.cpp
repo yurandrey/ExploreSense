@@ -777,7 +777,8 @@ void Storage::SaveWorkspaceOwnership(CountryId const & countryId, LocalFilePtr c
   auto const owner = m_workspaceOwnedMaps.find(countryId);
   if (owner == m_workspaceOwnedMaps.end() || !file)
     return;
-  if (!CanDeleteWorkspaceMap(countryId) ||
+  auto const files = m_localFiles.find(countryId);
+  if (!CanDeleteWorkspaceMap(countryId) || files->second.size() != 1 || files->second.front() != file ||
       !workspace_provenance::Save(WorkspaceProvenanceDir(), countryId, file->GetPath(MapFileType::Map),
                                   file->GetVersion(), owner->second.m_token))
   {
@@ -794,18 +795,13 @@ bool Storage::DownloadWorkspaceMap(CountryId const & countryId, std::string cons
       GetLatestLocalFile(countryId) || CountryStatusEx(countryId) != Status::NotDownloaded ||
       m_downloader->GetPendingRequests().Contains(countryId))
     return false;
-  DownloadCountry(countryId, MapFileType::Map);
-  // A completed local staging file can finish synchronously. Otherwise keep
-  // only pending provenance until the normal registration callback succeeds.
+  // Attach pending provenance before the downloader can synchronously finish
+  // or invoke callbacks. A subsequent ordinary request can revoke it.
+  DownloadCountry(countryId, MapFileType::Map, token);
   if (m_failedCountries.count(countryId) != 0)
     return false;
-  auto const file = GetLatestLocalFile(countryId);
-  if (!file && !IsCountryInQueue(countryId) && !m_downloader->GetPendingRequests().Contains(countryId))
-    return false;
-  m_workspaceOwnedMaps[countryId] = {token, file};
-  if (file)
-    SaveWorkspaceOwnership(countryId, file);
-  return true;
+  return GetLatestLocalFile(countryId) || IsCountryInQueue(countryId) ||
+         m_downloader->GetPendingRequests().Contains(countryId);
 }
 
 std::string Storage::GetWorkspaceMapOwner(CountryId const & countryId) const
@@ -1014,7 +1010,7 @@ void Storage::RestoreDownloadQueue()
   });
 }
 
-void Storage::DownloadCountry(CountryId const & countryId, MapFileType type)
+void Storage::DownloadCountry(CountryId const & countryId, MapFileType type, std::string const & workspaceToken)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
   RevokeWorkspaceOwnership(countryId);
@@ -1022,6 +1018,8 @@ void Storage::DownloadCountry(CountryId const & countryId, MapFileType type)
   if (IsCountryInQueue(countryId) || IsDiffApplyingInProgressToCountry(countryId))
     return;
 
+  if (workspace_provenance::ValidToken(workspaceToken))
+    m_workspaceOwnedMaps[countryId] = {workspaceToken, {}};
   m_failedCountries.erase(countryId);
   auto const countryFile = GetCountryFile(countryId);
   // If it's not even possible to prepare directory for files before

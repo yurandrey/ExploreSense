@@ -608,7 +608,7 @@ public:
   /// Puts country denoted by countryId into the downloader's queue.
   /// During downloading process notifies observers about downloading
   /// progress and status changes.
-  void DownloadCountry(CountryId const & countryId, MapFileType type);
+  void DownloadCountry(CountryId const & countryId, MapFileType type, std::string const & workspaceToken = {});
 
   /// Removes country files (for all versions) from the device.
   /// Notifies observers about country status change.

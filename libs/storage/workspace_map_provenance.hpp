@@ -1,11 +1,13 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
 
 #if defined(__linux__)
 #include <cerrno>
+#include <cstdio>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -96,9 +98,19 @@ inline bool Forget(std::string const & directory, std::string_view region)
   Fd dir(::open(directory.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW));
   if (!dir)
     return errno == ENOENT;
-  bool const removed = RemoveAt(dir.Get(), name);
-  bool const temporary = RemoveAt(dir.Get(), name + ".tmp");
-  return removed && temporary && ::fsync(dir.Get()) == 0;
+  bool changed = false;
+  auto const erase = [&](std::string const & item)
+  {
+    if (::unlinkat(dir.Get(), item.c_str(), 0) == 0)
+    {
+      changed = true;
+      return true;
+    }
+    return errno == ENOENT;
+  };
+  bool const removed = erase(name);
+  bool const temporary = erase(name + ".tmp");
+  return removed && temporary && (!changed || ::fsync(dir.Get()) == 0);
 }
 
 inline std::string Read(std::string const & directory, std::string_view region,
@@ -178,7 +190,7 @@ inline bool Save(std::string const & directory, std::string_view region, std::st
   return false;
 }
 #else
-inline bool Forget(std::string const &, std::string_view) { return false; }
+inline bool Forget(std::string const &, std::string_view) { return true; }
 inline std::string Read(std::string const &, std::string_view, std::string const &, int64_t) { return {}; }
 inline bool Save(std::string const &, std::string_view, std::string const &, int64_t, std::string const &)
 {
