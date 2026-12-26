@@ -607,4 +607,22 @@ UNIT_TEST(ExploreSense_ExplicitZeroAltitude)
   TEST(kml::ExploreSenseGeometryProfile(missing.m_tracksData[0].m_geometry).empty(), ());
 }
 
+UNIT_TEST(ExploreSense_StationaryTrackRoundTrip)
+{
+  auto const data = LoadGpxFromString(
+      "<gpx><trk><trkseg><trkpt lat=\"60\" lon=\"25\"><ele>0</ele><time>2024-01-01T00:00:00Z</time></trkpt>"
+      "<trkpt lat=\"60\" lon=\"25\"><ele>0</ele><time>2024-01-01T00:00:10Z</time></trkpt>"
+      "<trkpt lat=\"60\" lon=\"25\"><ele>5</ele><time>2024-01-01T00:00:20Z</time></trkpt>"
+      "</trkseg></trk></gpx>");
+  TEST_EQUAL(data.m_tracksData.size(), 1, ());
+  auto const & geom = data.m_tracksData[0].m_geometry;
+  TEST_EQUAL(geom.m_lines[0].size(), 3, ());
+  auto const analysis = kml::AnalyzeExploreSenseTrack(geom);
+  TEST_EQUAL(analysis.m_recordedSeconds, 20, ());
+  TEST_EQUAL(analysis.m_length, 0, ());
+  TEST_EQUAL(analysis.m_movingSeconds, 0, ());
+  auto const copy = LoadGpxFromString(Serialize(data));
+  TEST_EQUAL(copy.m_tracksData[0].m_geometry, geom, ());
+}
+
 }  // namespace gpx_tests

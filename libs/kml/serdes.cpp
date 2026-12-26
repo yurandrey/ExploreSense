@@ -1,3 +1,4 @@
+#include <cmath>
 #include "kml/serdes.hpp"
 
 #include "kml/color_parser.hpp"
@@ -608,8 +609,9 @@ bool ParsePoint(std::string_view s, char const * delim, m2::PointD & pt, geometr
       pt = mercator::FromLatLon(lat, lon);
 
       double rawAltitude;
-      if (++iter && strings::to_double(*iter, rawAltitude))
-        altitude = static_cast<geometry::Altitude>(round(rawAltitude));
+      if (++iter && strings::to_double(*iter, rawAltitude) && std::isfinite(rawAltitude) &&
+          std::round(rawAltitude) >= -32767 && std::round(rawAltitude) <= 32767)
+        altitude = static_cast<geometry::Altitude>(std::round(rawAltitude));
 
       return true;
     }

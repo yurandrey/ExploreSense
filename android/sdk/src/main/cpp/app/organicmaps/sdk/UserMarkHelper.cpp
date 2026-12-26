@@ -1,3 +1,4 @@
+#include "geometry/mercator.hpp"
 #include "UserMarkHelper.hpp"
 
 #include "app/organicmaps/sdk/routing/RoutePointInfo.hpp"
@@ -297,9 +298,10 @@ jobject CreateElevationPoint(JNIEnv * env, ElevationInfo::Point const & point)
       jni::GetGlobalClassRef(env, "app/organicmaps/sdk/bookmarks/data/ElevationInfo$Point");
   // public Point(double distance, int altitude, double latitude, double longitude)
   static jmethodID const pointCtorId = jni::GetConstructorID(env, pointClass, "(DIDD)V");
+  auto const ll = mercator::ToLatLon(point.m_point.GetPoint());
   return env->NewObject(
       pointClass, pointCtorId, static_cast<jdouble>(point.m_distance), static_cast<jint>(point.m_point.GetAltitude()),
-      static_cast<jdouble>(point.m_point.GetPoint().x), static_cast<jdouble>(point.m_point.GetPoint().y));
+      static_cast<jdouble>(ll.m_lat), static_cast<jdouble>(ll.m_lon));
 }
 
 jobjectArray ToElevationPointArray(JNIEnv * env, ElevationInfo::Points const & points)

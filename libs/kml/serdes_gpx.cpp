@@ -254,11 +254,13 @@ void GpxParser::Pop(std::string_view tag)
   if (tag == gpx::kTrkPt || tag == gpx::kRtePt)
   {
     m2::PointD const p = mercator::FromLatLon(m_lat, m_lon);
-    // A recorder track may have repeated coordinates with independent readings.
-    // Keep their indices when the track-level extension precedes the segments.
+    // A stationary fix can carry independent time or altitude information even
+    // without sensor extensions. Preserve it; only discard redundant coordinates.
     if (m_timestamp == base::INVALID_TIME_STAMP)
       m_measurementGeometryChanged = true;
-    if (!m_measurements.empty() || m_line.empty() || !AlmostEqualAbs(m_line.back().GetPoint(), p, kMwmPointAccuracy))
+    if (!m_measurements.empty() || m_line.empty() ||
+        m_timestamp != m_timestamps.back() || m_altitude != m_line.back().GetAltitude() ||
+        !AlmostEqualAbs(m_line.back().GetPoint(), p, kMwmPointAccuracy))
     {
       m_line.emplace_back(p, m_altitude);
       m_timestamps.emplace_back(m_timestamp);

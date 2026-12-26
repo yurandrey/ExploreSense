@@ -862,7 +862,8 @@ double BookmarkManager::GetElevationMyPosition(kml::TrackId const & trackId) con
   CHECK_THREAD_CHECKER(m_threadChecker, ());
 
   auto const markId = GetTrackSelectionMarkId(trackId);
-  CHECK(markId != kml::kInvalidMarkId, ());
+  if (markId == kml::kInvalidMarkId)
+    return -1.0;
 
   auto const trackSelectionMark = GetMark<TrackSelectionMark>(markId);
   return trackSelectionMark->GetMyPositionDistance();
@@ -894,7 +895,8 @@ double BookmarkManager::GetElevationActivePoint(kml::TrackId const & trackId) co
   CHECK_THREAD_CHECKER(m_threadChecker, ());
 
   auto const markId = GetTrackSelectionMarkId(trackId);
-  CHECK(markId != kml::kInvalidMarkId, ());
+  if (markId == kml::kInvalidMarkId)
+    return -1.0;
 
   auto const trackSelectionMark = GetMark<TrackSelectionMark>(markId);
   return trackSelectionMark->GetDistance();

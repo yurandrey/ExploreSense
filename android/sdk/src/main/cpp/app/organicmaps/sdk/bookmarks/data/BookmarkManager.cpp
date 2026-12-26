@@ -5,6 +5,8 @@
 
 #include "map/bookmark_helpers.hpp"
 #include "map/place_page_info.hpp"
+#include "geometry/mercator.hpp"
+#include <cmath>
 
 #include "coding/zip_creator.hpp"
 
@@ -893,8 +895,11 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_bookmarks_data_BookmarkManager_n
     JNIEnv *, jclass, jlong trackId, jdouble distanceInMeters, jdouble latitude, jdouble longitude)
 {
   auto & bm = frm()->GetBookmarkManager();
-  bm.SetElevationActivePoint(static_cast<kml::TrackId>(trackId), {latitude, longitude},
-                             static_cast<double>(distanceInMeters));
+  auto const id = static_cast<kml::TrackId>(trackId);
+  if (!bm.GetTrack(id) || !mercator::ValidLat(latitude) || !mercator::ValidLon(longitude) ||
+      !std::isfinite(distanceInMeters) || distanceInMeters < 0)
+    return;
+  bm.SetElevationActivePoint(id, mercator::FromLatLon(latitude, longitude), distanceInMeters);
 }
 
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_sdk_bookmarks_data_BookmarkManager_nativeGetElevationActivePointDistance(
@@ -949,7 +954,9 @@ Java_app_organicmaps_sdk_bookmarks_data_BookmarkManager_nativeGetElevationActive
       jni::GetGlobalClassRef(env, "app/organicmaps/sdk/bookmarks/data/ElevationInfo$Point");
   static jmethodID const pointCtorId = jni::GetConstructorID(env, pointClass, "(DIDD)V");
   auto const & trackInfo = frm()->GetBookmarkManager().GetTrackSelectionInfo(track_id);
+  if (trackInfo.m_trackId == kml::kInvalidTrackId)
+    return nullptr;
   auto const latlon = mercator::ToLatLon(trackInfo.m_trackPoint);
-  return env->NewObject(pointClass, pointCtorId, 0.0, 0, latlon.m_lat, latlon.m_lon);
+  return env->NewObject(pointClass, pointCtorId, trackInfo.m_distFromBegM, 0, latlon.m_lat, latlon.m_lon);
 }
 }  // extern "C"

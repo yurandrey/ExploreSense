@@ -357,7 +357,11 @@ public class ChartController implements OnChartValueSelectedListener
     if (mSyncingMeasurement || mTrackId == Utils.INVALID_ID || mMeasurementGraph == null) return;
     double distance = BookmarkManager.INSTANCE.getElevationActivePointDistance(mTrackId);
     ElevationInfo.Point coords = BookmarkManager.INSTANCE.getElevationActivePointCoordinates(mTrackId);
-    if (coords == null) return;
+    if (coords == null || distance < 0)
+    {
+      showGraphLiveOnly();
+      return;
+    }
     var p = mMeasurementGraph.nearest(distance, coords.getLatitude(), coords.getLongitude());
     mSyncingMeasurement = true;
     try
@@ -371,6 +375,11 @@ public class ChartController implements OnChartValueSelectedListener
   private void highlightActivePointManually()
   {
     Highlight highlight = getActivePoint();
+    if (highlight.getX() < 0)
+    {
+      mChart.highlightValues(Collections.emptyList(), Collections.emptyList());
+      return;
+    }
     mInformSelectedActivePointToCore = false;
     mChart.highlightValue(highlight, true);
   }
