@@ -173,4 +173,27 @@ public class WorkspaceReplicaTest
     try { WorkspaceDeviceRecord.name(foreign); fail(); }
     catch (IOException expected) {}
   }
+  @Test public void snapshotIndexesAreImmutableAndKeepObjectKindsSeparate() throws Exception
+  {
+    Memory known = new Memory(), shared = new Memory();
+    WorkspaceReplica replica = new WorkspaceReplica(known, shared);
+    WorkspaceRevision note = root();
+    UUID other = new UUID(2, 1);
+    WorkspaceRevision map = new WorkspaceRevision(other, A, "resource", Set.of(), false, new byte[] {3});
+    shared.publish(note);
+    shared.publish(map);
+    WorkspaceReplica.Snapshot snapshot = replica.refresh();
+    assertEquals(Set.of(OBJECT), snapshot.objectIds("note"));
+    assertEquals(Set.of(other), snapshot.objectIds("resource"));
+    assertTrue(snapshot.objectIds("track").isEmpty());
+    assertEquals(note.id(), snapshot.revisionsFor(OBJECT, "note").get(0).id());
+    assertTrue(snapshot.revisionsFor(new UUID(3, 1), "note").isEmpty());
+    try { snapshot.revisionsFor(OBJECT, "resource"); fail(); }
+    catch (IllegalArgumentException expected) {}
+    try { snapshot.objectIds("note").clear(); fail(); }
+    catch (UnsupportedOperationException expected) {}
+    try { snapshot.revisionsFor(OBJECT, "note").clear(); fail(); }
+    catch (UnsupportedOperationException expected) {}
+  }
+
 }

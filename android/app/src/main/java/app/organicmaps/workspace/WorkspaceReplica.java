@@ -30,22 +30,25 @@ public final class WorkspaceReplica
 
   public static final class Snapshot
   {
-    private final List<WorkspaceRevision> revisions;
+    private final Map<UUID, List<WorkspaceRevision>> byObject;
+    private final Map<String, Set<UUID>> byKind;
     private final Set<String> missingFromShared;
     private final Set<String> missingAncestors;
 
     private Snapshot(List<WorkspaceRevision> revisions, Set<String> missing) throws IOException
     {
-      this.revisions = Collections.unmodifiableList(new ArrayList<>(revisions));
       missingFromShared = Collections.unmodifiableSet(new TreeSet<>(missing));
       Map<String, WorkspaceRevision> byId = new HashMap<>();
-      Map<UUID, String> kinds = new HashMap<>();
+      Map<UUID, List<WorkspaceRevision>> objects = new HashMap<>();
+      Map<String, Set<UUID>> kinds = new HashMap<>();
       for (WorkspaceRevision revision : revisions)
       {
         byId.put(revision.id(), revision);
-        String previousKind = kinds.putIfAbsent(revision.objectId(), revision.kind());
-        if (previousKind != null && !previousKind.equals(revision.kind()))
+        List<WorkspaceRevision> history = objects.computeIfAbsent(revision.objectId(), unused -> new ArrayList<>());
+        if (!history.isEmpty() && !history.get(0).kind().equals(revision.kind()))
           throw new IOException("Object kind conflict");
+        history.add(revision);
+        kinds.computeIfAbsent(revision.kind(), unused -> new TreeSet<>()).add(revision.objectId());
       }
       Set<String> ancestors = new TreeSet<>();
       for (WorkspaceRevision revision : revisions)
@@ -57,6 +60,10 @@ public final class WorkspaceReplica
             throw new IOException("Cross-object parent");
         }
       missingAncestors = Collections.unmodifiableSet(ancestors);
+      objects.replaceAll((id, history) -> Collections.unmodifiableList(history));
+      kinds.replaceAll((kind, ids) -> Collections.unmodifiableSet(ids));
+      byObject = Collections.unmodifiableMap(objects);
+      byKind = Collections.unmodifiableMap(kinds);
     }
 
     public Set<String> missingFromShared() { return missingFromShared; }
@@ -65,22 +72,15 @@ public final class WorkspaceReplica
 
     public Set<UUID> objectIds(String kind)
     {
-      Set<UUID> ids = new TreeSet<>();
-      for (WorkspaceRevision revision : revisions)
-        if (kind.equals(revision.kind())) ids.add(revision.objectId());
-      return Collections.unmodifiableSet(ids);
+      return byKind.getOrDefault(kind, Collections.emptySet());
     }
 
     public List<WorkspaceRevision> revisionsFor(UUID objectId, String kind)
     {
-      List<WorkspaceRevision> matches = new ArrayList<>();
-      for (WorkspaceRevision revision : revisions)
-        if (objectId.equals(revision.objectId()))
-        {
-          if (!kind.equals(revision.kind())) throw new IllegalArgumentException("Object kind conflict");
-          matches.add(revision);
-        }
-      return Collections.unmodifiableList(matches);
+      List<WorkspaceRevision> matches = byObject.get(objectId);
+      if (matches == null) return Collections.emptyList();
+      if (!kind.equals(matches.get(0).kind())) throw new IllegalArgumentException("Object kind conflict");
+      return matches;
     }
 
     /** Inspect cached branches even while the folder is incomplete. Callers must

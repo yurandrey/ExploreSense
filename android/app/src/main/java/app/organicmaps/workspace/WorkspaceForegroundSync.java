@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import app.organicmaps.R;
@@ -19,6 +20,7 @@ public final class WorkspaceForegroundSync
   private static WeakReference<Activity> owner = new WeakReference<>(null);
   private static long generation;
   private static boolean running;
+  private static long lastAvailability = -INTERVAL;
   private static final Runnable TICK = WorkspaceForegroundSync::tick;
   private WorkspaceForegroundSync() {}
 
@@ -33,6 +35,7 @@ public final class WorkspaceForegroundSync
   {
     owner = new WeakReference<>(activity);
     generation++;
+    lastAvailability = -INTERVAL;
     MAIN.removeCallbacks(TICK);
     MAIN.postDelayed(TICK, 1500);
   }
@@ -60,7 +63,18 @@ public final class WorkspaceForegroundSync
       {
         ActiveWorkspace binding = ActiveWorkspace.read(context);
         if (binding != null)
+        {
           session = WorkspaceSession.load(context, binding, context.getString(R.string.es_ws_default_device));
+          // Merge only the direct additive siblings whose provenance is validated.
+          // Any destructive or ambiguous fork remains visible for manual review.
+          if (session.inventory.complete())
+            for (ResourceInventory.Entry entry : session.inventory.entries())
+              if (entry.evaluation.canMergeAdditions())
+              {
+                session = session.mergeAdditions(context, entry);
+                break;
+              }
+        }
       }
       catch (Exception ignored) {}
       final WorkspaceSession ready = session;
@@ -70,7 +84,12 @@ public final class WorkspaceForegroundSync
         try
         {
           ActiveWorkspace.requireCurrent(context, ready.binding);
-          WorkspaceAvailability.publish(context, ready);
+          long now = SystemClock.elapsedRealtime();
+          if (now - lastAvailability >= INTERVAL)
+          {
+            WorkspaceAvailability.publish(context, ready);
+            lastAvailability = now;
+          }
           // One request at a time: use current aggregate free space on the next pass.
           for (ResourceInventory.Entry entry : ready.inventory.entries())
           {
