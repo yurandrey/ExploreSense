@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.4 CI retry — KML parser compile fix (2026-12-26)
+
+Initial run 51952518475 at bf46adb: Android Lint passed, Android WebBeta ARM64 and native Linux compilation failed with the same error at libs/kml/serdes.cpp:721: invalid use of non-static member m_measurementGeometryChanged in static ParseAndAddPoints. Changed ParseAndAddPoints to an instance method; both call sites are in instance methods. No features changed; no test disabled. Retry triggered with dedicated request file. Full native/Java tests and APK remain pending; indoor A/B acceptance and final deferred outdoor C unchanged.
+
 ## V0.4 consolidated build and acceptance policy (2026-12-26)
 
 User confirms indoor positioning works and explicitly requests ARM64 WebBeta checkpoint build. Complete indoor groups A and B of the device checklist now, with actual device feedback after APK is available; outdoor group C is deferred to final application acceptance, not waived or counted as passed. V0.4 stage acceptance may proceed after CI and indoor acceptance; unresolved outdoor checks stay on the final acceptance list. No V0.5 source changes in this checkpoint. Build request is triggered by the dedicated file in this commit; status must be verified via Actions.

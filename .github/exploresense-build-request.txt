@@ -1,4 +1,5 @@
-Explicit V0.4 consolidated indoor acceptance checkpoint requested 2026-12-26.
-Source parent: e76706319f32128e532d74f7f0e86ee2ce7f636a
+V0.4 consolidated indoor acceptance retry 2 (2026-12-26).
+Previous failed run: 51952518475
+Parent: bf46adbe342ecf1ee252b84ea022076d64cc675d
 Target: WebBeta arm64
-Full configured Lint, native routing/track/KML and Java regression suite. Indoor groups A/B now; outdoor group C deferred to final application acceptance.
+Fix KmlParser::ParseAndAddPoints instance declaration; rerun all configured checks.

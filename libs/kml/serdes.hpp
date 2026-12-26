@@ -79,8 +79,8 @@ private:
 
   void ResetPoint();
   void SetOrigin(std::string const & s);
-  static void ParseAndAddPoints(MultiGeometry::LineT & line, std::string_view s, char const * blockSeparator,
-                                char const * coordSeparator);
+  void ParseAndAddPoints(MultiGeometry::LineT & line, std::string_view s, char const * blockSeparator,
+                         char const * coordSeparator);
   void ParseLineString(std::string const & s);
 
   bool MakeValid();
