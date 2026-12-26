@@ -233,6 +233,10 @@ public class NotesStoreTest
     assertEquals("keep", restored.read(other));
     assertEquals(1, restored.deletionEvidence().size());
     var evidence = restored.deletionEvidence().get(0);
+    var snapshot = restored.workspaceSnapshot();
+    assertEquals(1, snapshot.notes.size());
+    assertEquals(other, snapshot.notes.get(0).id.toString());
+    assertEquals(java.util.List.of(evidence), snapshot.deletions);
     assertEquals(reviewed.id, evidence.noteId);
     assertTrue(evidence.matches(workspace, epoch, live));
     assertFalse(evidence.matches(java.util.UUID.randomUUID(), epoch, live));
@@ -298,5 +302,41 @@ public class NotesStoreTest
     target.merge(source.snapshot());
     assertEquals("original", target.read(id));
     assertTrue(target.deletionEvidence().isEmpty());
+  }
+  @Test public void corruptLocalEvidenceIsRejectedWithoutReplacingCatalog() throws Exception
+  {
+    File directory = folder.newFolder();
+    NotesStore store = new NotesStore(directory);
+    String id = NotesStore.newId(), other = NotesStore.newId();
+    store.write(id, "to delete");
+    store.write(other, "keep");
+    store.deleteReviewed(store.deletionCandidate(id), java.util.UUID.randomUUID(), java.util.UUID.randomUUID());
+    String hash = store.deletionEvidence().get(0).contentHash;
+    File catalog = new File(directory, "catalog.json");
+    String original = java.nio.file.Files.readString(catalog.toPath());
+    String corrupt = original.replace(hash, "invalid");
+    assertNotEquals(original, corrupt);
+    java.nio.file.Files.writeString(catalog.toPath(), corrupt);
+    NotesStore restored = new NotesStore(directory);
+    try { restored.workspaceSnapshot(); fail(); }
+    catch (IOException expected) {}
+    try { restored.write(other, "unexpected"); fail(); }
+    catch (IOException expected) {}
+    assertEquals(corrupt, java.nio.file.Files.readString(catalog.toPath()));
+  }
+
+  @Test public void workspaceImportOfReviewedLiveVersionRevokesPriorLocalEvidence() throws Exception
+  {
+    android.content.Context context = org.robolectric.RuntimeEnvironment.getApplication();
+    NotesStore store = NotesStore.open(context);
+    String id = NotesStore.newId();
+    store.write(id, "local");
+    var old = store.deletionCandidate(id);
+    store.deleteReviewed(old, java.util.UUID.randomUUID(), java.util.UUID.randomUUID());
+    assertEquals(1, NotesStore.workspaceSnapshot(context).deletions.size());
+    var incoming = new app.organicmaps.workspace.WorkspaceNote(old.id, "", "", "resolved");
+    NotesStore.applyWorkspaceImports(context, NotesStore.workspaceNotes(context), java.util.List.of(incoming));
+    assertEquals("resolved", store.read(id));
+    assertTrue(NotesStore.workspaceSnapshot(context).deletions.isEmpty());
   }
 }
