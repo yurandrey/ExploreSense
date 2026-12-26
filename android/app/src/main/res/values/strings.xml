@@ -1882,8 +1882,9 @@
     <string name="es_ws_note_conflicts_review">Review note conflicts</string>
     <string name="es_ws_note_local_missing">Local note is absent</string>
     <string name="es_ws_note_local_version">Local version</string>
-    <string name="es_ws_note_deleted_version">Deleted version — %1$s / %2$s</string>
-    <string name="es_ws_note_shared_version">Shared version — %1$s / %2$s</string>
+    <string name="es_ws_note_deleted_version">Deleted version — %1$s (no. %2$s)</string>
+    <string name="es_ws_note_shared_version">Shared version — %1$s (no. %2$s)</string>
+    <string name="es_ws_note_unknown_device">Unknown device</string>
     <string name="es_ws_note_versions">Note versions</string>
     <string name="es_ws_note_choose_deletion">Delete note on all devices</string>
     <string name="es_ws_note_delete_confirm">Resolve this conflict by deleting the note on all devices? Previous versions remain in shared history. Links to this note will be removed; map objects themselves will be retained.</string>
