@@ -98,6 +98,23 @@ public final class WorkspaceSession
     return load(context, binding, device.name());
   }
 
+  /** Explicit downloader request; register all selected leaf intents before
+   * enqueueing any payload. A failed publication is never silently rolled back. */
+  public WorkspaceSession requestMaps(Context context, List<ResourceIntent.Key> keys, boolean all) throws IOException
+  {
+    WorkspaceReplica replica = binding.open(context).replica();
+    WorkspaceReplica.Snapshot fresh = replica.refresh();
+    for (WorkspaceRevision change : WorkspaceDownloadBatch.prepare(fresh, device.id(), keys, all))
+    {
+      ActiveWorkspace.requireCurrent(context, binding);
+      replica.publish(change);
+    }
+    WorkspaceSession result = load(context, binding, device.name());
+    if (!WorkspaceDownloadBatch.approved(result.inventory, device.id(), keys, all))
+      throw new IOException("Map scope changed during publication");
+    return result;
+  }
+
   public WorkspaceSession mergeAdditions(Context context, ResourceInventory.Entry entry) throws IOException
   {
     if (!inventory.complete() || !inventory.entries().contains(entry) || !entry.evaluation.canMergeAdditions())

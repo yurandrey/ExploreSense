@@ -223,22 +223,16 @@ public class OnmapDownloader implements MwmActivity.LeftAnimationTrackListener
       setAutodownloadLocked(true);
       mProgress.reset();
     });
-    mButton.setOnClickListener(
-        v -> MapManagerHelper.warnOn3g(mActivity, mCurrentCountry == null ? null : mCurrentCountry.id, () -> {
-          if (mCurrentCountry == null)
-            return;
-
-          boolean retry = (mCurrentCountry.status == CountryItem.STATUS_FAILED);
-          if (retry)
-          {
-            MapManagerHelper.retryDownload(mCurrentCountry.id);
-          }
-          else
-          {
-            MapManagerHelper.startDownload(mCurrentCountry.id);
-            mActivity.requestPostNotificationsPermission();
-          }
-        }));
+    mButton.setOnClickListener(v -> {
+      CountryItem selected = mCurrentCountry;
+      if (selected == null)
+        return;
+      if (selected.status == CountryItem.STATUS_FAILED)
+        MapManagerHelper.warn3gAndRetry(mActivity, selected.id, null);
+      else
+        app.organicmaps.workspace.WorkspaceMapDownloads.request(mActivity, selected.id,
+            mActivity::requestPostNotificationsPermission);
+    });
 
     ViewCompat.setOnApplyWindowInsetsListener(mFrame, PaddingInsetsListener.allSides());
   }

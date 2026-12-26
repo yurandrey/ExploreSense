@@ -1,0 +1,169 @@
+package app.organicmaps.workspace;
+
+import android.app.Activity;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import androidx.annotation.Nullable;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
+import app.organicmaps.R;
+import app.organicmaps.downloader.MapManagerHelper;
+import app.organicmaps.sdk.downloader.MapManager;
+import app.organicmaps.sdk.util.ConnectionState;
+import app.organicmaps.sdk.util.concurrency.ThreadPool;
+import app.organicmaps.util.PaletteAlertDialogBuilder;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.WeakHashMap;
+
+/** Manual map-download entry point. With no connected workspace the inherited
+ * path is unchanged. With a workspace, metadata is committed before downloads. */
+public final class WorkspaceMapDownloads
+{
+  private static final Handler MAIN = new Handler(Looper.getMainLooper());
+  private static final Set<Activity> BUSY = java.util.Collections.newSetFromMap(new WeakHashMap<>());
+  private WorkspaceMapDownloads() {}
+
+  private static boolean visible(Activity activity)
+  {
+    return !activity.isFinishing() && !activity.isDestroyed() &&
+        (!(activity instanceof LifecycleOwner owner) ||
+            owner.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED));
+  }
+
+  public static void request(Activity activity, String root, @Nullable Runnable onAccept)
+  {
+    if (!visible(activity) || !BUSY.add(activity)) return;
+    Context context = activity.getApplicationContext();
+    ThreadPool.getStorage().execute(() -> {
+      ActiveWorkspace binding = null;
+      boolean ok = false;
+      try { binding = ActiveWorkspace.read(context); ok = true; }
+      catch (Exception ignored) {}
+      final ActiveWorkspace selected = binding;
+      final boolean readOk = ok;
+      MAIN.post(() -> {
+        BUSY.remove(activity);
+        if (!visible(activity)) return;
+        if (!readOk) { fallback(activity, root, onAccept); return; }
+        if (selected == null)
+        {
+          MapManagerHelper.warn3gAndDownload(activity, root, onAccept);
+          return;
+        }
+        List<String> leaves = new ArrayList<>();
+        if (!MapManager.nativeListWorkspaceMapLeaves(root, leaves) || leaves.isEmpty() ||
+            leaves.size() > WorkspaceDownloadBatch.MAX_MAPS)
+        {
+          fallback(activity, root, onAccept);
+          return;
+        }
+        List<ResourceIntent.Key> keys = new ArrayList<>();
+        try
+        {
+          for (String id : leaves)
+          {
+            ResourceIntent.Key key = new ResourceIntent.Key(MapResourceAdapter.PROVIDER, MapResourceAdapter.TYPE, id);
+            if (!MapResourceAdapter.supports(key)) throw new IllegalArgumentException("Invalid catalogue leaf");
+            keys.add(key);
+          }
+        }
+        catch (RuntimeException ex) { fallback(activity, root, onAccept); return; }
+        new PaletteAlertDialogBuilder(activity)
+            .setTitle(R.string.es_ws_download_scope)
+            .setMessage(activity.getString(R.string.es_ws_download_scope_count, keys.size()))
+            .setPositiveButton(R.string.es_ws_download_all, (d,w) -> save(activity, selected, root, keys, true, onAccept))
+            .setNegativeButton(R.string.es_ws_download_here, (d,w) -> save(activity, selected, root, keys, false, onAccept))
+            .setNeutralButton(android.R.string.cancel, null).show();
+      });
+    });
+  }
+
+  private static void fallback(Activity activity, String root, @Nullable Runnable onAccept)
+  {
+    if (!visible(activity)) return;
+    new PaletteAlertDialogBuilder(activity).setMessage(R.string.es_ws_download_unavailable)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(R.string.es_ws_download_untracked, (d,w) ->
+            MapManagerHelper.warn3gAndDownload(activity, root, onAccept)).show();
+  }
+
+  private static void save(Activity activity, ActiveWorkspace binding, String root,
+      List<ResourceIntent.Key> keys, boolean all, @Nullable Runnable onAccept)
+  {
+    if (!visible(activity) || !BUSY.add(activity)) return;
+    Context context = activity.getApplicationContext();
+    ThreadPool.getStorage().execute(() -> {
+      boolean ok = false;
+      try
+      {
+        WorkspaceSession.load(context, binding, context.getString(R.string.es_ws_default_device))
+            .requestMaps(context, keys, all);
+        ok = true;
+      }
+      catch (Exception ignored) {}
+      final boolean saved = ok;
+      MAIN.post(() -> {
+        BUSY.remove(activity);
+        if (!visible(activity)) return;
+        if (!saved) { fallback(activity, root, onAccept); return; }
+        if (!ConnectionState.INSTANCE.isConnected())
+        {
+          notice(activity, R.string.es_ws_download_pending);
+          return;
+        }
+        // Keep the original aggregate space and mobile-data consent checks.
+        // Re-read the workspace after the consent dialog, before any enqueue.
+        MapManagerHelper.warnOn3g(activity, root, () -> apply(activity, binding, keys, all, onAccept));
+      });
+    });
+  }
+
+  private static void apply(Activity activity, ActiveWorkspace binding,
+      List<ResourceIntent.Key> keys, boolean all, @Nullable Runnable onAccept)
+  {
+    if (!visible(activity) || !BUSY.add(activity)) return;
+    Context context = activity.getApplicationContext();
+    ThreadPool.getStorage().execute(() -> {
+      WorkspaceSession current = null;
+      try { current = WorkspaceSession.load(context, binding, context.getString(R.string.es_ws_default_device)); }
+      catch (Exception ignored) {}
+      final WorkspaceSession ready = current;
+      MAIN.post(() -> {
+        BUSY.remove(activity);
+        if (!visible(activity)) return;
+        if (ready == null || !WorkspaceDownloadBatch.approved(ready.inventory, ready.device.id(), keys, all))
+        {
+          notice(activity, R.string.es_ws_download_pending);
+          return;
+        }
+        Set<ResourceIntent.Key> wanted = new HashSet<>(keys);
+        List<String> downloads = new ArrayList<>();
+        try
+        {
+          ActiveWorkspace.requireCurrent(context, binding);
+          for (ResourceInventory.Entry entry : ready.inventory.entries())
+            if (wanted.contains(entry.key) &&
+                MapResourceAdapter.plan(ready.inventory, entry, ready.device.id(), false) == ResourceReconciler.Action.DOWNLOAD)
+              downloads.add(entry.key.resource);
+          if (!downloads.isEmpty())
+          {
+            MapManagerHelper.startDownload(downloads.toArray(new String[0]));
+            if (onAccept != null) onAccept.run();
+          }
+          else notice(activity, R.string.es_ws_download_pending);
+        }
+        catch (Exception ignored) { notice(activity, R.string.es_ws_download_pending); }
+      });
+    });
+  }
+
+  private static void notice(Activity activity, int message)
+  {
+    if (visible(activity))
+      android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_LONG).show();
+  }
+}

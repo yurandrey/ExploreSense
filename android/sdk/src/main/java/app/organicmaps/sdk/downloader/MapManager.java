@@ -194,6 +194,9 @@ public final class MapManager
   /** Direct registered non-bundled leaf maps only; excludes aliases and custom maps. */
   public static native void nativeListWorkspaceInstalledMaps(List<String> result);
 
+  /** Expand a known catalogue node into unique downloadable leaf IDs. */
+  public static native boolean nativeListWorkspaceMapLeaves(String countryId, List<String> result);
+
   /**
    * Returns downloading error for given {@code root} node.
    */

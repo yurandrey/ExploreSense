@@ -18,6 +18,7 @@
 
 #include <functional>
 #include <memory>
+#include <set>
 #include <vector>
 
 namespace
@@ -337,6 +338,34 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeList
     jni::TScopedLocalRef const value(env, jni::ToJavaString(env, id));
     env->CallBooleanMethod(result, add, value.get());
   }
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeListWorkspaceMapLeaves(
+    JNIEnv * env, jclass, jstring id, jobject result)
+{
+  if (id == nullptr || result == nullptr)
+    return false;
+  auto const root = jni::ToNativeString(env, id);
+  auto & catalogue = GetStorage();
+  if (root.empty() || !catalogue.IsNode(root))
+    return false;
+  std::set<storage::CountryId> leaves;
+  catalogue.ForEachInSubtree(root, [&](storage::CountryId const & country, bool)
+  {
+    if (!country.starts_with("World") && catalogue.IsLeaf(country))
+      leaves.insert(country);
+  });
+  if (leaves.empty() || leaves.size() > 512)
+    return false;
+  auto const add = jni::ListBuilder::Instance(env).m_add;
+  for (auto const & country : leaves)
+  {
+    jni::TScopedLocalRef const value(env, jni::ToJavaString(env, country));
+    env->CallBooleanMethod(result, add, value.get());
+    if (env->ExceptionCheck())
+      return false;
+  }
+  return true;
 }
 
 // static void nativeGetStatus(String root);
