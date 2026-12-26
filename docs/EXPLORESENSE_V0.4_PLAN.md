@@ -96,3 +96,7 @@ User confirms indoor positioning is available. Perform A/B indoor device checks 
 ## Approved Markdown expansion (2026-12-26)
 
 User approved Obsidian-inspired Markdown notes and both private and shared file storage modes; see [Markdown and portable workspace plan](EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md). Exact implementation placement remains to be agreed; no change to current V0.4 acceptance status or later roadmap. General portable workspace for all meaningful app data is a design proposal. Build remains held.
+
+## Workspace resource inventory decision (2026-12-26)
+
+User requires metadata-only synchronization for remotely downloadable resources; automatic reconciliation and download from original approved sources on each device. No downloaded payloads in shared sync folder. See EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md. Remaining implementation milestone and deletion policy to agree; V0.4 build held.

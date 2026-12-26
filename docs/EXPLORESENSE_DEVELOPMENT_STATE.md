@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Portable workspace — resource inventory only (2026-12-26)
+
+User explicitly rejects syncing cloud-downloadable payloads via shared workspace. Synchronize desired resource inventory (map regions, DEM areas, imagery coverage/source/resolution, remote layers, weather regions/models/horizon), automatically enqueue missing resources on other devices from original approved sources, reuse compatible local files, defer while offline or blocked by network/storage/platform, and keep actual payloads/progress device-local. Irreplaceable user files and imported layers remain portable. Proposed deletion semantics, conflict-safe per-resource intents and trusted identifier validation documented in EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md; removal policy still to agree. No own network sync service. No application source changes or build trigger; V0.4 build hold remains.
+
 ## Approved Markdown notes and proposed portable data workspace (2026-12-26)
 
 User approved the complete Obsidian-inspired Markdown notes feature proposal, including both private internal and user-selected shared .md storage modes. Requirements and proposed integration/storage design in [Markdown and portable workspace plan](EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md). Preserve existing UUIDs, links, notes folders, migration and archive compatibility; audit reusable Markor/Markwon/parser components before selection and implementation. Markdown scope approved; exact scheduling and shared workspace architecture for other application data are proposals, not yet approved. Existing roadmap stages V0.5–V0.9 and external sensor API timing unchanged. V0.4 build hold remains in force; no source changes or build trigger in this planning commit.
