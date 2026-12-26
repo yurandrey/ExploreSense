@@ -240,13 +240,15 @@ private:
   /// Usually the list value has only 1 entry.
   /// 2 entries are possible in a moment of updating a map (old and new are present).
   std::map<CountryId, std::list<LocalFilePtr>> m_localFiles;
-  // Process-local provenance. Never infer ownership of pre-existing/restored maps.
+  // Live provenance. Persisted evidence is additionally checked; it cannot yet restore a live grant.
   struct WorkspaceOwnedMap
   {
     std::string m_token;
     std::weak_ptr<platform::LocalCountryFile> m_file;
   };
   std::map<CountryId, WorkspaceOwnedMap> m_workspaceOwnedMaps;
+  void RevokeWorkspaceOwnership(CountryId const & countryId);
+  void SaveWorkspaceOwnership(CountryId const & countryId, LocalFilePtr const & file);
 
   // World and WorldCoasts are fake countries, together with any custom mwm in data folder.
   // Together with "old" (outdated) countries, that were splitted with the new regions set.

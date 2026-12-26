@@ -6,6 +6,7 @@
 #include "storage/downloader.hpp"
 #include "storage/map_files_downloader.hpp"
 #include "storage/storage_helpers.hpp"
+#include "storage/workspace_map_provenance.hpp"
 
 #include "platform/crypto/ed25519.hpp"
 #include "platform/downloader_utils.hpp"
@@ -46,6 +47,12 @@ using namespace std;
 namespace
 {
 string const kDownloadQueueKey = "DownloadQueue";
+
+string WorkspaceProvenanceDir()
+{
+  auto const & settings = GetPlatform().SettingsDir();
+  return settings.empty() ? string{} : base::JoinPath(settings, ".exploresense-map-owners");
+}
 
 // Editing maps older than approximately three months old is disabled, since the data
 // is most likely already fixed on OSM. Not limited to the latest one or two versions,
@@ -757,10 +764,33 @@ bool Storage::DeleteWorkspaceMap(CountryId const & countryId)
   return true;
 }
 
+void Storage::RevokeWorkspaceOwnership(CountryId const & countryId)
+{
+  m_workspaceOwnedMaps.erase(countryId);
+  // Best effort durable revocation. A failed operation never restores a live grant.
+  if (!workspace_provenance::Forget(WorkspaceProvenanceDir(), countryId))
+    LOG(LWARNING, ("Workspace ownership evidence could not be revoked", countryId));
+}
+
+void Storage::SaveWorkspaceOwnership(CountryId const & countryId, LocalFilePtr const & file)
+{
+  auto const owner = m_workspaceOwnedMaps.find(countryId);
+  if (owner == m_workspaceOwnedMaps.end() || !file)
+    return;
+  if (!CanDeleteWorkspaceMap(countryId) ||
+      !workspace_provenance::Save(WorkspaceProvenanceDir(), countryId, file->GetPath(MapFileType::Map),
+                                  file->GetVersion(), owner->second.m_token))
+  {
+    RevokeWorkspaceOwnership(countryId);
+    return;
+  }
+  owner->second.m_file = file;
+}
+
 bool Storage::DownloadWorkspaceMap(CountryId const & countryId, std::string const & token)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
-  if (token.size() != 175 || IsWorldCountryID(countryId) || !IsLeaf(countryId) ||
+  if (!workspace_provenance::ValidToken(token) || IsWorldCountryID(countryId) || !IsLeaf(countryId) ||
       GetLatestLocalFile(countryId) || CountryStatusEx(countryId) != Status::NotDownloaded ||
       m_downloader->GetPendingRequests().Contains(countryId))
     return false;
@@ -773,6 +803,8 @@ bool Storage::DownloadWorkspaceMap(CountryId const & countryId, std::string cons
   if (!file && !IsCountryInQueue(countryId) && !m_downloader->GetPendingRequests().Contains(countryId))
     return false;
   m_workspaceOwnedMaps[countryId] = {token, file};
+  if (file)
+    SaveWorkspaceOwnership(countryId, file);
   return true;
 }
 
@@ -790,7 +822,10 @@ std::string Storage::GetWorkspaceMapOwner(CountryId const & countryId) const
   auto const file = owner->second.m_file.lock();
   if (!file || files->second.size() != 1 || files->second.front() != file)
     return {};
-  return owner->second.m_token;
+  // Matching live pointer alone cannot detect an externally replaced file.
+  auto const persisted = workspace_provenance::Read(WorkspaceProvenanceDir(), countryId,
+                                                    file->GetPath(MapFileType::Map), file->GetVersion());
+  return persisted == owner->second.m_token ? persisted : string{};
 }
 
 bool Storage::DeleteOwnedWorkspaceMap(CountryId const & countryId, std::string const & token)
@@ -982,7 +1017,7 @@ void Storage::RestoreDownloadQueue()
 void Storage::DownloadCountry(CountryId const & countryId, MapFileType type)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
-  m_workspaceOwnedMaps.erase(countryId);
+  RevokeWorkspaceOwnership(countryId);
 
   if (IsCountryInQueue(countryId) || IsDiffApplyingInProgressToCountry(countryId))
     return;
@@ -1256,9 +1291,6 @@ void Storage::RegisterDownloadedFiles(CountryId const & countryId, MapFileType t
 
     LocalFilePtr localFile = GetLocalFile(countryId, m_currentVersion);
     ASSERT(localFile, ());
-    auto const owned = m_workspaceOwnedMaps.find(countryId);
-    if (owned != m_workspaceOwnedMaps.end())
-      owned->second.m_file = localFile;
 
     // This is the final point of success download or diff or update, so better
     // to call DisableBackupForFile here and don't depend from different downloaders.
@@ -1266,6 +1298,7 @@ void Storage::RegisterDownloadedFiles(CountryId const & countryId, MapFileType t
 
     DeleteCountryIndexes(*localFile);
     m_didDownload(countryId, localFile);
+    SaveWorkspaceOwnership(countryId, localFile);
 
     SaveDownloadQueue();
 
@@ -1471,7 +1504,7 @@ void Storage::RegisterLocalFile(platform::LocalCountryFile const & localFile)
 
 void Storage::DeleteCountryFiles(CountryId const & countryId, MapFileType type, bool deferredDelete)
 {
-  m_workspaceOwnedMaps.erase(countryId);
+  RevokeWorkspaceOwnership(countryId);
   auto const it = m_localFiles.find(countryId);
   if (it == m_localFiles.end())
     return;
@@ -1499,7 +1532,7 @@ void Storage::DeleteCountryFiles(CountryId const & countryId, MapFileType type, 
 bool Storage::DeleteCountryFilesFromDownloader(CountryId const & countryId)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
-  m_workspaceOwnedMaps.erase(countryId);
+  RevokeWorkspaceOwnership(countryId);
 
   if (IsDiffApplyingInProgressToCountry(countryId))
     m_diffsBeingApplied[countryId]->Cancel();
@@ -1848,7 +1881,7 @@ void Storage::DownloadNode(CountryId const & countryId, bool isUpdate /* = false
   node->ForEachInSubtree([this](CountryTree::Node const & descendant)
   {
     if (descendant.IsLeaf())
-      m_workspaceOwnedMaps.erase(descendant.Value().Name());
+      RevokeWorkspaceOwnership(descendant.Value().Name());
   });
   if (GetNodeStatus(*node).status == NodeStatus::OnDisk)
     return;
@@ -2352,7 +2385,7 @@ void Storage::CancelDownloadNode(CountryId const & countryId)
 
   ForEachInSubtree(countryId, [&](CountryId const & descendantId, bool /* groupNode */)
   {
-    m_workspaceOwnedMaps.erase(descendantId);
+    RevokeWorkspaceOwnership(descendantId);
     auto needNotify = false;
     if (setQueue.count(descendantId) != 0)
       needNotify = DeleteCountryFilesFromDownloader(descendantId);
@@ -2485,7 +2518,7 @@ MwmSize Storage::GetRemoteSize(CountryFile const & file) const
 
 void Storage::OnMapDownloadFailed(CountryId const & countryId)
 {
-  m_workspaceOwnedMaps.erase(countryId);
+  RevokeWorkspaceOwnership(countryId);
   m_failedCountries.insert(countryId);
   NotifyStatusChangedForHierarchy(countryId);
 }
