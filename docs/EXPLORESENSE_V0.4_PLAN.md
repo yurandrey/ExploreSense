@@ -172,3 +172,7 @@ Source ad5f6ad: stable UUID, logical folder/title and exact UTF-8 Markdown revis
 ## Reviewed two-way note synchronization (2026-12-26)
 
 Source 4d1451e: manual reviewed bidirectional note synchronization via last acknowledged revision and private per-workspace/device baseline. Publish/import one-sided live changes, preserve both conflicting versions, no implicit deletion. Atomic compare/apply on current NotesStore, verify remote heads and baseline. 25/25 isolated Java tests, 113 assertions, three new blob hashes verified. Android regression added but unrun, no full build or APK trigger. Full conflict resolution and real .md storage pending.
+
+## Automatic foreground synchronization (2026-12-26)
+
+User requires automatic synchronization of all supported data after workspace connection. Source 02f7cfa: automatic live notes via existing foreground scanner across initialized screens, automatic retries of missing known immutable history, no routine confirmation, status and conflict review only. Conservative note view guard defers until close. 13/13 standalone Java recovery assertions with four matching exact source blobs, 70 EN/RU references checked. Android tests added but unrun. Explicit note deletion, conflict resolution, real Markdown files, remaining data adapters and restart-safe map deletion pending. No APK trigger.
