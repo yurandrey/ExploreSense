@@ -124,3 +124,7 @@ Source c7322a9 adds local SAF revision backend, private per-workspace device ide
 ## V0.4.3 binding and operation checkpoint (2026-12-26)
 
 Source 5bb5452: explicit SAF workspace root creation/open and UUID/cache isolation, device registry/name history, canonical resource intent and conflict-safe direct additive merge. Actual exact-source Java compile, ResourceIntentTest 5/5 (20 assertions plus 7 rejection paths), standalone manifest/scope 16/16 checks. Android SAF and extended registration tests pending; no live data adapters or physical resource actions. Existing build hold unchanged.
+
+## V0.4.3 resource inventory/map adapter checkpoint (2026-12-26)
+
+Source 655aaaa: resource inventory and reconciliation decision model, existing downloader adapter, native validated leaf/registered-map checks, explicit removal-authorization gate. 11/11 isolated Java tests, 54 assertions, exact source hashes checked. Android/JNI compilation and actual downloads untested; no production caller, no physical deletion, no existing UI changes. Build held. See workspace plan for remaining integration.
