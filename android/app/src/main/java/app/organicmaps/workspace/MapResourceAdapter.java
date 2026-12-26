@@ -129,7 +129,8 @@ public final class MapResourceAdapter
       return RemovalResult.WAIT;
     RemovalLedger ledger = new RemovalLedger(context.getNoBackupFilesDir(), session.binding.id, session.device.id());
     if (!ledger.claim(entry.key.id(), directive)) return RemovalResult.CLAIMED;
-    return MapManager.nativeDeleteOwnedWorkspaceMap(entry.key.resource, owner) ?
+    return ActiveWorkspace.withOwnershipEpoch(context, session.binding, session.ownershipEpoch,
+        () -> MapManager.nativeDeleteOwnedWorkspaceMap(entry.key.resource, owner)) ?
         RemovalResult.SUBMITTED : RemovalResult.CLAIMED;
   }
 
@@ -144,7 +145,8 @@ public final class MapResourceAdapter
     {
       case DOWNLOAD:
         String token = entry.ownershipToken(session.binding.id, session.device.id(), session.ownershipEpoch);
-        if (token == null || !MapManagerHelper.startWorkspaceDownload(entry.key.resource, token))
+        if (token == null || !ActiveWorkspace.withOwnershipEpoch(context, session.binding, session.ownershipEpoch,
+            () -> MapManagerHelper.startWorkspaceDownload(entry.key.resource, token)))
           return ResourceReconciler.Action.NONE;
         break;
       case RETRY: MapManagerHelper.retryDownload(entry.key.resource); break;

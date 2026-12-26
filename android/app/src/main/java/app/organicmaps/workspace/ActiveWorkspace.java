@@ -134,6 +134,17 @@ public final class ActiveWorkspace
     }
   }
 
+  /** Serialize the final native action with changes to the local workspace binding. */
+  static boolean withOwnershipEpoch(Context context, ActiveWorkspace expected, UUID epoch,
+                                    java.util.function.BooleanSupplier action) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      requireCurrent(context, expected);
+      return ownershipEpoch.equals(epoch) && action.getAsBoolean();
+    }
+  }
+
   public SafWorkspace open(Context context) throws IOException
   {
     requireCurrent(context, this);
