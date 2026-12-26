@@ -9,7 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.FragmentFactory;
 import app.organicmaps.R;
-import app.organicmaps.downloader.MapManagerHelper;
+import app.organicmaps.workspace.WorkspaceDownloadControl;
 import app.organicmaps.sdk.downloader.CountryItem;
 import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.routing.RoutingController;
@@ -33,6 +33,7 @@ public class RoutingMapsDownloadFragment extends BaseRoutingErrorDialogFragment
     super.beforeDialogCreated(builder);
     builder.setTitle(R.string.downloading);
 
+    mMaps.clear();
     mMapsArray = new String[mMissingMaps.size()];
     for (int i = 0; i < mMissingMaps.size(); i++)
     {
@@ -41,7 +42,7 @@ public class RoutingMapsDownloadFragment extends BaseRoutingErrorDialogFragment
       mMapsArray[i] = item.id;
     }
 
-    MapManagerHelper.startDownload(mMapsArray);
+    // The consent dialog submits downloads once; this fragment only observes.
   }
 
   private View setupFrame(View frame)
@@ -103,7 +104,7 @@ public class RoutingMapsDownloadFragment extends BaseRoutingErrorDialogFragment
   {
     if (mCancelled)
       for (String item : mMaps)
-        MapManager.nativeCancel(item);
+        WorkspaceDownloadControl.cancel(requireContext(), item);
 
     super.onDismiss(dialog);
   }
@@ -114,6 +115,12 @@ public class RoutingMapsDownloadFragment extends BaseRoutingErrorDialogFragment
     super.onStart();
     setCancelable(false);
 
+    mMaps.removeIf(id -> MapManager.nativeGetStatus(id) == CountryItem.STATUS_DONE);
+    if (mMaps.isEmpty())
+    {
+      finishRouteDownload();
+      return;
+    }
     mSubscribeSlot = MapManager.nativeSubscribe(new MapManager.StorageCallback() {
       {
         update();
@@ -137,9 +144,7 @@ public class RoutingMapsDownloadFragment extends BaseRoutingErrorDialogFragment
               mMaps.remove(item.countryId);
               if (mMaps.isEmpty())
               {
-                mCancelled = false;
-                RoutingController.get().checkAndBuildRoute();
-                dismissAllowingStateLoss();
+                finishRouteDownload();
                 return;
               }
             }
@@ -156,6 +161,13 @@ public class RoutingMapsDownloadFragment extends BaseRoutingErrorDialogFragment
           update();
       }
     });
+  }
+
+  private void finishRouteDownload()
+  {
+    mCancelled = false;
+    RoutingController.get().checkAndBuildRoute();
+    dismissAllowingStateLoss();
   }
 
   @Override

@@ -82,6 +82,118 @@ public final class WorkspaceMapDownloads
     });
   }
 
+  /** Route download has its own existing aggregate consent/progress dialog.
+   * Reuse the same leaf intent model, but leave native route requests independent
+   * of automatic removal ownership. Never start a stale dialog callback. */
+  public static void requestRoute(Activity activity, String[] roots,
+                                  java.util.function.BooleanSupplier valid, Runnable submit)
+  {
+    if (!visible(activity) || !valid.getAsBoolean() || !BUSY.add(activity)) return;
+    Context context = activity.getApplicationContext();
+    long cancelToken = WorkspaceDownloadControl.cancelGeneration();
+    ThreadPool.getStorage().execute(() -> {
+      ActiveWorkspace binding = null;
+      boolean ok = false;
+      try { binding = ActiveWorkspace.read(context); ok = true; }
+      catch (Exception ignored) {}
+      final ActiveWorkspace selected = binding;
+      final boolean readOk = ok;
+      MAIN.post(() -> {
+        BUSY.remove(activity);
+        if (!routeValid(activity, valid, cancelToken)) return;
+        if (!readOk) { routeFallback(activity, valid, cancelToken, submit); return; }
+        if (selected == null)
+        {
+          try { ActiveWorkspace.requireCurrent(context, null); submit.run(); }
+          catch (Exception ex) { routeFallback(activity, valid, cancelToken, submit); }
+          return;
+        }
+        List<ResourceIntent.Key> keys = routeKeys(roots);
+        if (keys == null) { routeFallback(activity, valid, cancelToken, submit); return; }
+        new PaletteAlertDialogBuilder(activity)
+            .setTitle(R.string.es_ws_download_scope)
+            .setMessage(activity.getString(R.string.es_ws_download_scope_count, keys.size()))
+            .setPositiveButton(R.string.es_ws_download_all, (d,w) ->
+                saveRoute(activity, selected, roots, keys, true, valid, cancelToken, submit))
+            .setNegativeButton(R.string.es_ws_download_here, (d,w) ->
+                saveRoute(activity, selected, roots, keys, false, valid, cancelToken, submit))
+            .setNeutralButton(android.R.string.cancel, null).show();
+      });
+    });
+  }
+
+  private static boolean routeValid(Activity activity, java.util.function.BooleanSupplier valid, long token)
+  {
+    return visible(activity) && valid.getAsBoolean() && WorkspaceDownloadControl.cancelGeneration() == token;
+  }
+
+  private static List<ResourceIntent.Key> routeKeys(String[] roots)
+  {
+    Set<ResourceIntent.Key> unique = new java.util.LinkedHashSet<>();
+    try
+    {
+      for (String root : roots)
+      {
+        List<String> leaves = new ArrayList<>();
+        if (!MapManager.nativeListWorkspaceMapLeaves(root, leaves) || leaves.isEmpty()) return null;
+        for (String id : leaves)
+        {
+          ResourceIntent.Key key = new ResourceIntent.Key(MapResourceAdapter.PROVIDER, MapResourceAdapter.TYPE, id);
+          if (!MapResourceAdapter.supports(key)) return null;
+          unique.add(key);
+          if (unique.size() > WorkspaceDownloadBatch.MAX_MAPS) return null;
+        }
+      }
+      return unique.isEmpty() ? null : new ArrayList<>(unique);
+    }
+    catch (RuntimeException ex) { return null; }
+  }
+
+  private static void routeFallback(Activity activity, java.util.function.BooleanSupplier valid,
+                                    long token, Runnable submit)
+  {
+    if (!routeValid(activity, valid, token)) return;
+    new PaletteAlertDialogBuilder(activity).setMessage(R.string.es_ws_download_unavailable)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(R.string.es_ws_download_untracked, (d,w) -> {
+          if (routeValid(activity, valid, token)) submit.run();
+        }).show();
+  }
+
+  private static void saveRoute(Activity activity, ActiveWorkspace binding, String[] roots,
+                                List<ResourceIntent.Key> keys, boolean all,
+                                java.util.function.BooleanSupplier valid, long token, Runnable submit)
+  {
+    if (!routeValid(activity, valid, token) || !BUSY.add(activity)) return;
+    Context context = activity.getApplicationContext();
+    ThreadPool.getStorage().execute(() -> {
+      WorkspaceSession current = null;
+      try
+      {
+        current = WorkspaceSession.load(context, binding, context.getString(R.string.es_ws_default_device))
+            .requestMaps(context, keys, all);
+      }
+      catch (Exception ignored) {}
+      final WorkspaceSession ready = current;
+      MAIN.post(() -> {
+        BUSY.remove(activity);
+        if (!routeValid(activity, valid, token)) return;
+        try
+        {
+          if (ready != null && keys.equals(routeKeys(roots)) &&
+              ready.ownershipEpoch.equals(ActiveWorkspace.ownershipEpoch(context, binding)) &&
+              WorkspaceDownloadBatch.approved(ready.inventory, ready.device.id(), keys, all))
+          {
+            submit.run();
+            return;
+          }
+        }
+        catch (Exception ignored) {}
+        routeFallback(activity, valid, token, submit);
+      });
+    });
+  }
+
   private static void fallback(Activity activity, String root, @Nullable Runnable onAccept)
   {
     if (!visible(activity)) return;

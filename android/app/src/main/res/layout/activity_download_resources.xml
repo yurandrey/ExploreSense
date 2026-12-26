@@ -28,7 +28,7 @@
       android:layout_marginHorizontal="@dimen/margin_base"
       android:gravity="center"
       android:orientation="vertical"
-      app:layout_constraintBottom_toTopOf="@id/chb_download_country"
+      app:layout_constraintBottom_toTopOf="@id/button_progress"
       app:layout_constraintTop_toTopOf="parent">
       <com.google.android.material.imageview.ShapeableImageView
         android:layout_width="90dp"
@@ -54,15 +54,6 @@
         tools:text="@string/download_resources" />
     </LinearLayout>
 
-    <com.google.android.material.checkbox.MaterialCheckBox
-        android:id="@+id/chb_download_country"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/download_country_ask"
-        android:textAppearance="@style/MwmTextAppearance.Body2"
-        android:layout_marginHorizontal="@dimen/margin_base"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintBottom_toTopOf="@+id/button_progress" />
     <LinearLayout
         android:id="@+id/button_progress"
         android:layout_width="0dp"

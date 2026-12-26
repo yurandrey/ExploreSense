@@ -14,11 +14,8 @@ import android.annotation.SuppressLint;
 import android.app.Dialog;
 import android.content.ComponentName;
 import android.content.Intent;
-import android.location.Location;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.view.View;
-import android.view.animation.OvershootInterpolator;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.CallSuper;
@@ -28,26 +25,18 @@ import androidx.annotation.StringRes;
 import androidx.core.view.ViewCompat;
 import app.organicmaps.base.BaseMwmFragmentActivity;
 import app.organicmaps.dialog.CustomMapServerDialog;
-import app.organicmaps.downloader.MapManagerHelper;
 import app.organicmaps.intent.Factory;
 import app.organicmaps.sdk.Framework;
-import app.organicmaps.sdk.downloader.CountryItem;
-import app.organicmaps.sdk.downloader.MapManager;
-import app.organicmaps.sdk.location.LocationListener;
-import app.organicmaps.sdk.location.LocationHelper;
 import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.util.ConnectionState;
-import app.organicmaps.sdk.util.LocationUtils;
 import app.organicmaps.sdk.util.StringUtils;
 import app.organicmaps.util.UiUtils;
 import app.organicmaps.util.Utils;
 import app.organicmaps.util.WindowInsetUtils.PaddingInsetsListener;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.checkbox.MaterialCheckBox;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.textview.MaterialTextView;
-import java.util.List;
 import java.util.Objects;
 
 @SuppressLint("StringFormatMatches")
@@ -59,9 +48,7 @@ public class DownloadResourcesLegacyActivity extends BaseMwmFragmentActivity
   private LinearProgressIndicator mProgress;
   private MaterialButton mBtnDownload;
   private MaterialButton mBtnAdvanced;
-  private MaterialCheckBox mChbDownloadCountry;
 
-  private String mCurrentCountry;
 
   @Nullable
   private Dialog mAlertDialog;
@@ -75,58 +62,11 @@ public class DownloadResourcesLegacyActivity extends BaseMwmFragmentActivity
   private static final int PAUSE = 1;
   private static final int RESUME = 2;
   private static final int TRY_AGAIN = 3;
-  private static final int PROCEED_TO_MAP = 4;
-  private static final int BTN_COUNT = 5;
+  private static final int BTN_COUNT = 4;
 
   private View.OnClickListener[] mBtnListeners;
   private String[] mBtnNames;
 
-  private int mCountryDownloadListenerSlot;
-
-  private final LocationListener mLocationListener = new LocationListener() {
-    @Override
-    public void onLocationUpdated(@NonNull Location location)
-    {
-      if (mCurrentCountry != null)
-        return;
-
-      final double lat = location.getLatitude();
-      final double lon = location.getLongitude();
-      mCurrentCountry = MapManager.nativeFindCountry(lat, lon);
-      if (TextUtils.isEmpty(mCurrentCountry))
-      {
-        mCurrentCountry = null;
-        mChbDownloadCountry.setChecked(false);
-        mChbDownloadCountry.setEnabled(false);
-        mChbDownloadCountry.setClickable(false);
-        return;
-      }
-
-      CountryItem item = CountryItem.fill(mCurrentCountry);
-      String fileSizeString = StringUtils.getFileSizeString(getApplicationContext(), item.totalSize);
-
-      if (item.status != CountryItem.STATUS_DONE)
-      {
-        String checkBoxText;
-        if (item.status == CountryItem.STATUS_UPDATABLE)
-          checkBoxText = String.format(getString(R.string.update_country_ask), item.name, fileSizeString);
-        else
-          checkBoxText = String.format(getString(R.string.download_country_ask), item.name, fileSizeString);
-
-        mChbDownloadCountry.setText(checkBoxText);
-        mChbDownloadCountry.setEnabled(true);
-        mChbDownloadCountry.setClickable(true);
-        mChbDownloadCountry.animate()
-                .alpha(1f)
-                .translationY(0f)
-                .setDuration(300)
-                .setInterpolator(new OvershootInterpolator())
-                .start();
-      }
-
-      MwmApplication.from(DownloadResourcesLegacyActivity.this).getLocationHelper().removeListener(this);
-    }
-  };
 
   private final app.organicmaps.sdk.DownloadResourcesLegacyActivity.Listener mResourcesDownloadListener =
       new app.organicmaps.sdk.DownloadResourcesLegacyActivity.Listener() {
@@ -154,36 +94,6 @@ public class DownloadResourcesLegacyActivity extends BaseMwmFragmentActivity
         }
       };
 
-  private final MapManager.StorageCallback mCountryDownloadListener = new MapManager.StorageCallback() {
-    @Override
-    public void onStatusChanged(List<MapManager.StorageCallbackData> data)
-    {
-      for (MapManager.StorageCallbackData item : data)
-      {
-        if (!item.isLeafNode)
-          continue;
-
-        switch (item.newStatus)
-        {
-        case CountryItem.STATUS_DONE:
-          mAreResourcesDownloaded = true;
-          showMap();
-          return;
-
-        case CountryItem.STATUS_FAILED:
-          MapManagerHelper.showError(DownloadResourcesLegacyActivity.this, item, null);
-          return;
-        }
-      }
-    }
-
-    @Override
-    public void onProgress(String countryId, long localSize, long remoteSize)
-    {
-      mProgress.setProgressCompat((int) localSize, true);
-    }
-  };
-
   @CallSuper
   @Override
   protected void onSafeCreate(@Nullable Bundle savedInstanceState)
@@ -198,13 +108,6 @@ public class DownloadResourcesLegacyActivity extends BaseMwmFragmentActivity
       setResult(result.getResultCode(), result.getData());
       finish();
     });
-
-    // Set download button hidden so it can be animated in
-    mChbDownloadCountry.setAlpha(0f);
-    mChbDownloadCountry.setTranslationY(20f);
-    mChbDownloadCountry.setChecked(false);
-    mChbDownloadCountry.setEnabled(false);
-    mChbDownloadCountry.setClickable(false);
 
     if (prepareFilesDownload(false))
     {
@@ -226,36 +129,12 @@ public class DownloadResourcesLegacyActivity extends BaseMwmFragmentActivity
     mApiRequest.unregister();
     mApiRequest = null;
     Utils.keepScreenOn(Config.isKeepScreenOnEnabled(), getWindow());
-    if (mCountryDownloadListenerSlot != 0)
-    {
-      MapManager.nativeUnsubscribe(mCountryDownloadListenerSlot);
-      mCountryDownloadListenerSlot = 0;
-    }
-  }
-
-  @CallSuper
-  @Override
-  protected void onResume()
-  {
-  super.onResume();
-  if (isFinishing())
-    return;
-
-  final LocationHelper helper = MwmApplication.from(this).getLocationHelper();
-  if (!helper.isActive() && LocationUtils.checkLocationPermission(this))
-  {
-    if (!helper.isInFirstRun())
-      helper.onEnteredIntoFirstRun();
-    helper.start();
-  }
-  helper.addListener(mLocationListener);
   }
 
   @Override
   protected void onPause()
   {
     super.onPause();
-    MwmApplication.from(this).getLocationHelper().removeListener(mLocationListener);
     if (mAlertDialog != null && mAlertDialog.isShowing())
       mAlertDialog.dismiss();
     mAlertDialog = null;
@@ -297,7 +176,6 @@ public class DownloadResourcesLegacyActivity extends BaseMwmFragmentActivity
     mTvMessage = findViewById(R.id.download_message);
     mProgress = findViewById(R.id.progressbar);
     mBtnDownload = findViewById(R.id.btn_download_resources);
-    mChbDownloadCountry = findViewById(R.id.chb_download_country);
     mBtnAdvanced = findViewById(R.id.btn_advanced);
 
     mBtnAdvanced.setOnClickListener(v -> CustomMapServerDialog.show(this, url -> prepareFilesDownload(false)));
@@ -317,9 +195,6 @@ public class DownloadResourcesLegacyActivity extends BaseMwmFragmentActivity
 
     mBtnListeners[TRY_AGAIN] = v -> onTryAgainClicked();
     mBtnNames[TRY_AGAIN] = getString(R.string.try_again);
-
-    mBtnListeners[PROCEED_TO_MAP] = v -> onProceedToMapClicked();
-    mBtnNames[PROCEED_TO_MAP] = getString(R.string.download_resources_continue);
   }
 
   private void setAction(int action)
@@ -366,12 +241,6 @@ public class DownloadResourcesLegacyActivity extends BaseMwmFragmentActivity
     }
   }
 
-  private void onProceedToMapClicked()
-  {
-    mAreResourcesDownloaded = true;
-    showMap();
-  }
-
   public void showMap()
   {
     if (!mAreResourcesDownloaded)
@@ -407,25 +276,8 @@ public class DownloadResourcesLegacyActivity extends BaseMwmFragmentActivity
       // World and WorldCoasts has been downloaded, we should register maps again to correctly add them to the model.
       Framework.nativeReloadWorldMaps();
 
-      if (mCurrentCountry != null && mChbDownloadCountry.isChecked())
-      {
-        UiUtils.hide(mChbDownloadCountry);
-        CountryItem item = CountryItem.fill(mCurrentCountry);
-        String fileSizeString = StringUtils.getFileSizeString(this, item.totalSize);
-        mTvMessage.setText(getString(R.string.downloading_country_can_proceed, item.name, fileSizeString));
-        mProgress.setMax((int) item.totalSize);
-        // Start progress at 1% according to M3 guidelines
-        mProgress.setProgressCompat((int) (item.totalSize / 100), true);
-
-        mCountryDownloadListenerSlot = MapManager.nativeSubscribe(mCountryDownloadListener);
-        MapManagerHelper.startDownload(mCurrentCountry);
-        setAction(PROCEED_TO_MAP);
-      }
-      else
-      {
-        mAreResourcesDownloaded = true;
-        showMap();
-      }
+      mAreResourcesDownloaded = true;
+      showMap();
     }
     else
     {

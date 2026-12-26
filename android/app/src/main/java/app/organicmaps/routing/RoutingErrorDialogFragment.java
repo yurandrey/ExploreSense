@@ -15,6 +15,8 @@ import androidx.fragment.app.FragmentFactory;
 import androidx.fragment.app.FragmentManager;
 import app.organicmaps.R;
 import app.organicmaps.downloader.MapManagerHelper;
+import app.organicmaps.workspace.WorkspaceMapDownloads;
+import app.organicmaps.workspace.WorkspaceDownloadControl;
 import app.organicmaps.sdk.downloader.CountryItem;
 import app.organicmaps.util.UiUtils;
 import com.google.android.material.textview.MaterialTextView;
@@ -108,14 +110,29 @@ public class RoutingErrorDialogFragment extends BaseRoutingErrorDialogFragment
       }
     }
 
+    String[] maps = mMapsArray.clone();
     MapManagerHelper.warnOn3g(requireActivity(), size, () -> {
-      final FragmentManager manager = requireActivity().getSupportFragmentManager();
-      RoutingMapsDownloadFragment downloader =
-          RoutingMapsDownloadFragment.create(manager.getFragmentFactory(), requireContext(), mMapsArray);
-      downloader.show(manager, downloader.getClass().getSimpleName());
-      mCancelled = false;
-      dismiss();
+      if (!canSubmit(maps)) return;
+      WorkspaceMapDownloads.requestRoute(requireActivity(), maps, () -> canSubmit(maps), () -> {
+        if (!canSubmit(maps)) return;
+        final FragmentManager manager = requireActivity().getSupportFragmentManager();
+        RoutingMapsDownloadFragment downloader =
+            RoutingMapsDownloadFragment.create(manager.getFragmentFactory(), requireContext(), maps);
+        // Route-specific explicit requests intentionally use ordinary downloader
+        // ownership, not a removable workspace-owned installation.
+        for (String id : maps) WorkspaceDownloadControl.resume(requireContext(), id);
+        MapManagerHelper.startDownload(maps);
+        downloader.show(manager, downloader.getClass().getSimpleName());
+        mCancelled = false;
+        dismiss();
+      });
     });
+  }
+
+  private boolean canSubmit(String[] maps)
+  {
+    return isAdded() && isResumed() && getDialog() != null && getDialog().isShowing() &&
+        !getParentFragmentManager().isStateSaved() && java.util.Arrays.equals(maps, mMapsArray);
   }
 
   @Override

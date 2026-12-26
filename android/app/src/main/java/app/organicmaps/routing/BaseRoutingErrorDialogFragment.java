@@ -88,6 +88,7 @@ abstract class BaseRoutingErrorDialogFragment extends DialogFragment
   {
     Bundle args = getArguments();
     mMapsArray = args.getStringArray(EXTRA_MISSING_MAPS);
+    mMissingMaps.clear();
     for (String map : mMapsArray)
       mMissingMaps.add(CountryItem.fill(map));
   }
