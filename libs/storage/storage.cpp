@@ -797,7 +797,7 @@ bool Storage::DownloadWorkspaceMap(CountryId const & countryId, std::string cons
     return false;
   // Attach pending provenance before the downloader can synchronously finish
   // or invoke callbacks. A subsequent ordinary request can revoke it.
-  DownloadCountry(countryId, MapFileType::Map, token);
+  DownloadCountryWithOwner(countryId, MapFileType::Map, token);
   if (m_failedCountries.count(countryId) != 0)
     return false;
   return GetLatestLocalFile(countryId) || IsCountryInQueue(countryId) ||
@@ -1010,7 +1010,12 @@ void Storage::RestoreDownloadQueue()
   });
 }
 
-void Storage::DownloadCountry(CountryId const & countryId, MapFileType type, std::string const & workspaceToken)
+void Storage::DownloadCountry(CountryId const & countryId, MapFileType type)
+{
+  DownloadCountryWithOwner(countryId, type, {});
+}
+
+void Storage::DownloadCountryWithOwner(CountryId const & countryId, MapFileType type, std::string const & workspaceToken)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
   RevokeWorkspaceOwnership(countryId);

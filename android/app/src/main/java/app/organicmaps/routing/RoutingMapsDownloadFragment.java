@@ -26,6 +26,7 @@ public class RoutingMapsDownloadFragment extends BaseRoutingErrorDialogFragment
   private final Set<String> mMaps = new HashSet<>();
 
   private int mSubscribeSlot;
+  private boolean mCompleted;
 
   @Override
   void beforeDialogCreated(AlertDialog.Builder builder)
@@ -34,6 +35,7 @@ public class RoutingMapsDownloadFragment extends BaseRoutingErrorDialogFragment
     builder.setTitle(R.string.downloading);
 
     mMaps.clear();
+    mCompleted = false;
     mMapsArray = new String[mMissingMaps.size()];
     for (int i = 0; i < mMissingMaps.size(); i++)
     {
@@ -102,9 +104,12 @@ public class RoutingMapsDownloadFragment extends BaseRoutingErrorDialogFragment
   @Override
   public void onDismiss(DialogInterface dialog)
   {
-    if (mCancelled)
+    if (mCancelled && getContext() != null)
+    {
+      mMaps.removeIf(id -> MapManager.nativeGetStatus(id) == CountryItem.STATUS_DONE);
       for (String item : mMaps)
         WorkspaceDownloadControl.cancel(requireContext(), item);
+    }
 
     super.onDismiss(dialog);
   }
@@ -136,22 +141,15 @@ public class RoutingMapsDownloadFragment extends BaseRoutingErrorDialogFragment
       @Override
       public void onStatusChanged(List<MapManager.StorageCallbackData> data)
       {
-        for (MapManager.StorageCallbackData item : data)
-          if (mMaps.contains(item.countryId))
-          {
-            if (item.newStatus == CountryItem.STATUS_DONE)
-            {
-              mMaps.remove(item.countryId);
-              if (mMaps.isEmpty())
-              {
-                finishRouteDownload();
-                return;
-              }
-            }
-
-            update();
-            return;
-          }
+        // A single native batch may contain completion of several regions.
+        // Query current root status, including group/descendant changes.
+        mMaps.removeIf(id -> MapManager.nativeGetStatus(id) == CountryItem.STATUS_DONE);
+        if (mMaps.isEmpty())
+        {
+          finishRouteDownload();
+          return;
+        }
+        update();
       }
 
       @Override
@@ -165,6 +163,8 @@ public class RoutingMapsDownloadFragment extends BaseRoutingErrorDialogFragment
 
   private void finishRouteDownload()
   {
+    if (mCompleted || !isAdded()) return;
+    mCompleted = true;
     mCancelled = false;
     RoutingController.get().checkAndBuildRoute();
     dismissAllowingStateLoss();

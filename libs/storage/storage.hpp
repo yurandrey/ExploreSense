@@ -249,6 +249,7 @@ private:
   std::map<CountryId, WorkspaceOwnedMap> m_workspaceOwnedMaps;
   void RevokeWorkspaceOwnership(CountryId const & countryId);
   void SaveWorkspaceOwnership(CountryId const & countryId, LocalFilePtr const & file);
+  void DownloadCountryWithOwner(CountryId const & countryId, MapFileType type, std::string const & workspaceToken);
 
   // World and WorldCoasts are fake countries, together with any custom mwm in data folder.
   // Together with "old" (outdated) countries, that were splitted with the new regions set.
@@ -608,7 +609,7 @@ public:
   /// Puts country denoted by countryId into the downloader's queue.
   /// During downloading process notifies observers about downloading
   /// progress and status changes.
-  void DownloadCountry(CountryId const & countryId, MapFileType type, std::string const & workspaceToken = {});
+  void DownloadCountry(CountryId const & countryId, MapFileType type);
 
   /// Removes country files (for all versions) from the device.
   /// Notifies observers about country status change.

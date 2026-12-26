@@ -18,6 +18,9 @@ import app.organicmaps.downloader.MapManagerHelper;
 import app.organicmaps.workspace.WorkspaceMapDownloads;
 import app.organicmaps.workspace.WorkspaceDownloadControl;
 import app.organicmaps.sdk.downloader.CountryItem;
+import app.organicmaps.sdk.downloader.MapManager;
+import app.organicmaps.sdk.util.ConnectionState;
+import app.organicmaps.sdk.util.ExploreNetworkPolicy;
 import app.organicmaps.util.UiUtils;
 import com.google.android.material.textview.MaterialTextView;
 
@@ -114,7 +117,7 @@ public class RoutingErrorDialogFragment extends BaseRoutingErrorDialogFragment
     MapManagerHelper.warnOn3g(requireActivity(), size, () -> {
       if (!canSubmit(maps)) return;
       WorkspaceMapDownloads.requestRoute(requireActivity(), maps, () -> canSubmit(maps), () -> {
-        if (!canSubmit(maps)) return;
+        if (!canSubmit(maps) || !canEnqueueNow(maps)) return;
         final FragmentManager manager = requireActivity().getSupportFragmentManager();
         RoutingMapsDownloadFragment downloader =
             RoutingMapsDownloadFragment.create(manager.getFragmentFactory(), requireContext(), maps);
@@ -127,6 +130,30 @@ public class RoutingErrorDialogFragment extends BaseRoutingErrorDialogFragment
         dismiss();
       });
     });
+  }
+
+  /** Scope publication is asynchronous. Do not silently use obsolete network
+   * consent or free-space assumptions when it finishes. */
+  private boolean canEnqueueNow(String[] maps)
+  {
+    long size = 0;
+    for (String id : maps)
+    {
+      CountryItem current = CountryItem.fill(id);
+      if (current.status != CountryItem.STATUS_DONE && current.status != CountryItem.STATUS_PROGRESS &&
+          current.status != CountryItem.STATUS_APPLYING && current.status != CountryItem.STATUS_ENQUEUED)
+        size = Math.addExact(size, current.totalSize);
+    }
+    int message = 0;
+    if (!ExploreNetworkPolicy.allowsDownloads())
+      message = R.string.es_offline_download_blocked;
+    else if (!MapManager.nativeHasSpaceToDownloadAmount(size))
+      message = R.string.downloader_no_space_message;
+    else if (ConnectionState.INSTANCE.isMobileConnected() && !MapManager.nativeIsDownloadOn3gEnabled())
+      message = R.string.download_over_mobile_message;
+    if (message == 0) return true;
+    android.widget.Toast.makeText(requireContext(), message, android.widget.Toast.LENGTH_LONG).show();
+    return false;
   }
 
   private boolean canSubmit(String[] maps)
