@@ -454,16 +454,25 @@ public final class NotesStore
     byte[] previous = readRaw(catalogFile(), MAX_LOCAL_BYTES);
     Catalog old = previous == null ? null : decodeLocal(previous);
     byte[] bytes = encodeLocal(data);
-    if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory())
-      throw new IOException("Cannot create notes directory");
-    AtomicFile target = catalogFile();
-    FileOutputStream out = target.startWrite();
-    try { out.write(bytes); target.finishWrite(out); }
-    catch (IOException | RuntimeException ex) { target.failWrite(out); throw ex; }
-    byte[] verified = readRaw(target,MAX_LOCAL_BYTES);
-    if (!Arrays.equals(bytes,verified))
-      throw new IOException("Notes write not verified");
-    decodeLocal(verified);
+    // Validate the complete candidate before making it current.
+    decodeLocal(bytes);
+    try
+    {
+      writeIndex(bytes);
+      decodeLocal(readRaw(catalogFile(), MAX_LOCAL_BYTES));
+    }
+    catch (IOException | RuntimeException ex)
+    {
+      // The old bodies have not been retired. Restore the original index
+      // if publication/readback failed; a failed legacy migration retains
+      // its original UUID.txt sources as well.
+      if (previous != null)
+      {
+        try { writeIndex(previous); }
+        catch (IOException | RuntimeException rollback) { ex.addSuppressed(rollback); }
+      }
+      throw ex;
+    }
     // Retire only old indexed bodies after the replacement is verified.
     // Unknown files and interrupted staging remnants are not deleted here.
     if (old != null && old.markdown)
@@ -475,6 +484,18 @@ public final class NotesStore
             MarkdownBodyStore.digest(note.text)); }
         catch (IOException ignored) { /* Durable index already committed. Keep remnant. */ }
       }
+  }
+
+  private void writeIndex(byte[] bytes) throws IOException
+  {
+    if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory())
+      throw new IOException("Cannot create notes directory");
+    AtomicFile target = catalogFile();
+    FileOutputStream out = target.startWrite();
+    try { out.write(bytes); target.finishWrite(out); }
+    catch (IOException | RuntimeException ex) { target.failWrite(out); throw ex; }
+    if (!Arrays.equals(bytes, readRaw(target, MAX_LOCAL_BYTES)))
+      throw new IOException("Notes write not verified");
   }
 
   private Catalog load() throws IOException
