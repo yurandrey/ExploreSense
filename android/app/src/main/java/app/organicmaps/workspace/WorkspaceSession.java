@@ -88,6 +88,47 @@ public final class WorkspaceSession
     return load(context, binding, device.name());
   }
 
+  public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
+  {
+    WorkspaceReplica.Snapshot fresh = binding.open(context).replica().refresh();
+    requireRegistered(fresh);
+    WorkspaceNoteCheckpoint checkpoint = new WorkspaceNoteCheckpoint(context, binding.id, device.id());
+    WorkspaceNoteSync.Plan plan = WorkspaceNoteSync.prepare(fresh, device.id(),
+        app.organicmaps.settings.NotesStore.workspaceNotes(context), checkpoint.read());
+    ActiveWorkspace.requireCurrent(context, binding);
+    return plan;
+  }
+
+  /** Reviewed live synchronization. Publish immutable revisions first, then
+   * verify current heads, compare-and-apply local catalog, then acknowledge.
+   * A crash between catalog and checkpoint is recovered by equality on the next
+   * review or reported as a conflict; never delete from either store. */
+  public WorkspaceSession synchronizeNotes(Context context, String reviewId) throws IOException
+  {
+    WorkspaceReplica replica = binding.open(context).replica();
+    WorkspaceReplica.Snapshot fresh = replica.refresh();
+    requireRegistered(fresh);
+    WorkspaceNoteCheckpoint checkpoint = new WorkspaceNoteCheckpoint(context, binding.id, device.id());
+    java.util.Map<UUID, String> baseline = checkpoint.read();
+    List<WorkspaceNote> local = app.organicmaps.settings.NotesStore.workspaceNotes(context);
+    WorkspaceNoteSync.Plan plan = WorkspaceNoteSync.prepare(fresh, device.id(), local, baseline);
+    if (!plan.reviewId.equals(reviewId)) throw new IOException("Notes changed since preview");
+    for (WorkspaceRevision revision : plan.publications)
+    {
+      ActiveWorkspace.requireCurrent(context, binding);
+      replica.publish(revision);
+    }
+    WorkspaceReplica.Snapshot verified = replica.refresh();
+    requireRegistered(verified);
+    if (!WorkspaceNoteSync.verified(verified, plan)) throw new IOException("Note heads changed");
+    ActiveWorkspace.withCurrent(context, binding, () -> {
+      if (!checkpoint.read().equals(baseline)) throw new IOException("Note baseline changed");
+      app.organicmaps.settings.NotesStore.applyWorkspaceImports(context, local, plan.imports);
+      checkpoint.write(baseline, plan.acknowledged);
+    });
+    return load(context, binding, device.name());
+  }
+
   public WorkspaceSession rename(Context context, String name) throws IOException
   {
     binding.open(context).renameDevice(name);

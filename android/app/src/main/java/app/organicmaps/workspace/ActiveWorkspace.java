@@ -158,6 +158,18 @@ public final class ActiveWorkspace
     }
   }
 
+  interface CheckedAction { void run() throws IOException; }
+
+  /** Keep binding changes out of a short local catalog/checkpoint commit. */
+  static void withCurrent(Context context, ActiveWorkspace expected, CheckedAction action) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      requireCurrent(context, expected);
+      action.run();
+    }
+  }
+
   public SafWorkspace open(Context context) throws IOException
   {
     requireCurrent(context, this);

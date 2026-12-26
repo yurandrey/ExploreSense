@@ -1869,4 +1869,9 @@
     <string name="es_ws_seed_notes_preview">New notes: %1$d\nIdentical notes: %2$d\nDifferent versions or deleted notes: %3$d\nOnly new notes will be published. Different versions stay in their respective stores. Empty folders and attachments are not included yet. A failed transfer may leave some records published.</string>
     <string name="es_ws_seed_notes_publish">Publish new notes</string>
     <string name="es_ws_seed_notes_done">Initial note publication verified. Local notes unchanged.</string>
+    <string name="es_ws_sync_notes">Synchronize notes</string>
+    <string name="es_ws_sync_notes_summary">Compare local and shared versions before applying changes.</string>
+    <string name="es_ws_sync_notes_preview">Publish: %1$d\nImport or update: %2$d\nConflicts: %3$d\nConflicting notes and deletions will not be applied. Interrupted synchronization may leave some revisions published.</string>
+    <string name="es_ws_sync_notes_apply">Apply non-conflicting changes</string>
+    <string name="es_ws_sync_notes_done">Non-conflicting note changes verified. Conflicts remain for review.</string>
 </resources>

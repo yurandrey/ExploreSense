@@ -13,6 +13,8 @@
   <Preference android:key="es_ws_resume_paused" android:persistent="false" android:title="@string/es_ws_resume_paused" />
   <Preference android:key="es_ws_seed_notes" android:persistent="false" android:title="@string/es_ws_seed_notes"
     android:summary="@string/es_ws_seed_notes_summary" />
+  <Preference android:key="es_ws_sync_notes" android:persistent="false" android:title="@string/es_ws_sync_notes"
+    android:summary="@string/es_ws_sync_notes_summary" />
   <PreferenceCategory android:key="es_ws_devices" android:title="@string/es_ws_devices" />
   <PreferenceCategory android:key="es_ws_resources" android:title="@string/es_ws_resources" />
   <PreferenceCategory android:key="es_ws_unregistered" android:title="@string/es_ws_unregistered" />

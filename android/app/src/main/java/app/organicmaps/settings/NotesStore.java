@@ -500,6 +500,43 @@ public final class NotesStore
     }
   }
 
+  /** Compare and apply the reviewed live imports in one atomic catalog write.
+   * Do not change empty folders, other notes or note identities. No deletions. */
+  public static void applyWorkspaceImports(Context context,
+      List<app.organicmaps.workspace.WorkspaceNote> expected,
+      List<app.organicmaps.workspace.WorkspaceNote> imports) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      NotesStore store = open(context);
+      Catalog catalog = store.load();
+      if (expected.size() != catalog.notes.size()) throw new IOException("Local notes changed");
+      Set<String> reviewed = new LinkedHashSet<>();
+      for (app.organicmaps.workspace.WorkspaceNote item : expected)
+      {
+        String id = item.id.toString();
+        Note old = catalog.notes.get(id);
+        if (!reviewed.add(id) || old == null || !old.folder.equals(item.folder) ||
+            !old.title.equals(item.title) || !old.text.equals(item.text))
+          throw new IOException("Local notes changed");
+      }
+      Set<String> seen = new LinkedHashSet<>();
+      for (app.organicmaps.workspace.WorkspaceNote item : imports)
+      {
+        String id = item.id.toString();
+        if (!seen.add(id)) throw new IOException("Duplicate note import");
+        String path = item.folder;
+        while (!path.isEmpty())
+        {
+          catalog.folders.add(path);
+          path = parent(path);
+        }
+        catalog.notes.put(id, new Note(id, item.folder, item.title, item.text, System.currentTimeMillis()));
+      }
+      if (!imports.isEmpty()) store.commit(catalog);
+    }
+  }
+
   public static void validateArchive(byte[] bytes) throws IOException { decode(bytes); }
 
   void merge(byte[] bytes) throws IOException
