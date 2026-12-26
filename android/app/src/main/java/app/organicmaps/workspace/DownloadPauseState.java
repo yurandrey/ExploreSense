@@ -28,6 +28,11 @@ public final class DownloadPauseState
   public boolean hasPauses() { return all || !ids.isEmpty(); }
   public boolean allPaused() { return all; }
 
+  public boolean sameState(DownloadPauseState other)
+  {
+    return other != null && all == other.all && ids.equals(other.ids);
+  }
+
   public DownloadPauseState pause(Collection<UUID> selection)
   {
     if (selection.isEmpty()) return pauseAll();

@@ -23,6 +23,9 @@ public final class WorkspaceDownloadControl
 {
   private static DownloadPauseState cached;
   private static boolean failed;
+  private static long cancelGeneration;
+
+  public static long cancelGeneration() { return cancelGeneration; }
   private WorkspaceDownloadControl() {}
 
   private static AtomicFile file(Context context)
@@ -66,7 +69,9 @@ public final class WorkspaceDownloadControl
       out.flush();
       file.finishWrite(stream);
       stream = null;
-      cached = read(context);
+      DownloadPauseState verified = read(context);
+      if (!value.sameState(verified)) throw new IOException("Pause write not verified");
+      cached = verified;
       failed = false;
       return true;
     }
@@ -111,6 +116,7 @@ public final class WorkspaceDownloadControl
 
   public static void cancel(Context context, String root)
   {
+    cancelGeneration++;
     try
     {
       DownloadPauseState value = state(context);

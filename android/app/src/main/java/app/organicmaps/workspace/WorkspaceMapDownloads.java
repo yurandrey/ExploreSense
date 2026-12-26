@@ -95,6 +95,7 @@ public final class WorkspaceMapDownloads
       List<ResourceIntent.Key> keys, boolean all, @Nullable Runnable onAccept)
   {
     if (!visible(activity) || !BUSY.add(activity)) return;
+    long cancelToken = WorkspaceDownloadControl.cancelGeneration();
     Context context = activity.getApplicationContext();
     ThreadPool.getStorage().execute(() -> {
       boolean ok = false;
@@ -109,20 +110,27 @@ public final class WorkspaceMapDownloads
       MAIN.post(() -> {
         BUSY.remove(activity);
         if (!visible(activity)) return;
-        if (!saved) { fallback(activity, root, onAccept); return; }
-        if (!ConnectionState.INSTANCE.isConnected())
+        // A later explicit cancellation wins over a delayed scope publication.
+        if (WorkspaceDownloadControl.cancelGeneration() != cancelToken)
         {
           notice(activity, R.string.es_ws_download_pending);
           return;
         }
+        if (!saved) { fallback(activity, root, onAccept); return; }
         if (!sameCatalogueSelection(root, keys))
+        {
+          notice(activity, R.string.es_ws_download_pending);
+          return;
+        }
+        WorkspaceDownloadControl.resume(activity, root);
+        if (!ConnectionState.INSTANCE.isConnected())
         {
           notice(activity, R.string.es_ws_download_pending);
           return;
         }
         // Keep the original aggregate space and mobile-data consent checks.
         // Re-read the workspace after the consent dialog, before any enqueue.
-        MapManagerHelper.warnOn3g(activity, root, () -> apply(activity, binding, root, keys, all, onAccept));
+        MapManagerHelper.warnOn3g(activity, root, () -> apply(activity, binding, root, keys, all, cancelToken, onAccept));
       });
     });
   }
@@ -137,9 +145,10 @@ public final class WorkspaceMapDownloads
   }
 
   private static void apply(Activity activity, ActiveWorkspace binding, String root,
-      List<ResourceIntent.Key> keys, boolean all, @Nullable Runnable onAccept)
+      List<ResourceIntent.Key> keys, boolean all, long cancelToken, @Nullable Runnable onAccept)
   {
-    if (!visible(activity) || !BUSY.add(activity)) return;
+    if (WorkspaceDownloadControl.cancelGeneration() != cancelToken ||
+        !visible(activity) || !BUSY.add(activity)) return;
     Context context = activity.getApplicationContext();
     ThreadPool.getStorage().execute(() -> {
       WorkspaceSession current = null;
@@ -149,7 +158,8 @@ public final class WorkspaceMapDownloads
       MAIN.post(() -> {
         BUSY.remove(activity);
         if (!visible(activity)) return;
-        if (ready == null || !sameCatalogueSelection(root, keys) ||
+        if (WorkspaceDownloadControl.cancelGeneration() != cancelToken || ready == null ||
+            !sameCatalogueSelection(root, keys) ||
             !WorkspaceDownloadBatch.approved(ready.inventory, ready.device.id(), keys, all))
         {
           notice(activity, R.string.es_ws_download_pending);
@@ -164,8 +174,6 @@ public final class WorkspaceMapDownloads
             if (wanted.contains(entry.key) &&
                 MapResourceAdapter.plan(ready.inventory, entry, ready.device.id(), false) == ResourceReconciler.Action.DOWNLOAD)
               downloads.add(entry.key.resource);
-          // The user explicitly requested this selection after scope and network consent.
-          WorkspaceDownloadControl.resume(activity, root);
           if (!downloads.isEmpty())
           {
             MapManagerHelper.startDownload(downloads.toArray(new String[0]));
