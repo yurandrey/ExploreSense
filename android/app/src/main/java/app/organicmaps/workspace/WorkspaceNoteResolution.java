@@ -37,7 +37,14 @@ public final class WorkspaceNoteResolution
       List<WorkspaceNote> local, Map<UUID, String> baseline, String reviewed,
       WorkspaceNote chosen, boolean keepAll) throws IOException
   {
-    WorkspaceNoteSync.Plan current = WorkspaceNoteSync.prepare(snapshot, author, local, baseline);
+    return prepare(snapshot, author, local, baseline, reviewed, chosen, keepAll, Map.of());
+  }
+
+  public static Plan prepare(WorkspaceReplica.Snapshot snapshot, UUID author,
+      List<WorkspaceNote> local, Map<UUID, String> baseline, String reviewed,
+      WorkspaceNote chosen, boolean keepAll, Map<UUID, String> deletionProofs) throws IOException
+  {
+    WorkspaceNoteSync.Plan current = WorkspaceNoteSync.prepare(snapshot, author, local, baseline, deletionProofs);
     if (!current.reviewId.equals(reviewed)) throw new IOException("Note conflict changed");
     WorkspaceNoteSync.Entry conflict = null;
     Map<UUID, WorkspaceNote> localById = new TreeMap<>();
