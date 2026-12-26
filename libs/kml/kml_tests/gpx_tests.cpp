@@ -588,4 +588,23 @@ UNIT_TEST(ExploreSense_TrackAnalysis)
   TEST_EQUAL(zero.m_recordedSeconds, 0, ());
 }
 
+UNIT_TEST(ExploreSense_ExplicitZeroAltitude)
+{
+  auto const data = LoadGpxFromString(
+      "<gpx><trk><trkseg><trkpt lat=\"1\" lon=\"2\"><ele>0</ele></trkpt>"
+      "<trkpt lat=\"2\" lon=\"3\"><ele>0</ele></trkpt></trkseg></trk></gpx>");
+  auto const & track = data.m_tracksData[0];
+  TEST(kml::HasExploreSenseExplicitZeroAltitude(track), ());
+  TEST(kml::ExploreSenseGeometryProfile(track.m_geometry).empty(), ());
+  TEST_EQUAL(kml::ExploreSenseGeometryProfile(track.m_geometry, true).size(), 2, ());
+  auto const copy = LoadGpxFromString(Serialize(data));
+  TEST(kml::HasExploreSenseExplicitZeroAltitude(copy.m_tracksData[0]), ());
+  TEST_EQUAL(copy.m_tracksData[0].m_geometry, track.m_geometry, ());
+  auto const missing = LoadGpxFromString(
+      "<gpx><trk><trkseg><trkpt lat=\"1\" lon=\"2\"/><trkpt lat=\"2\" lon=\"3\"><ele>99999</ele></trkpt>"
+      "</trkseg></trk></gpx>");
+  TEST(!kml::HasExploreSenseExplicitZeroAltitude(missing.m_tracksData[0]), ());
+  TEST(kml::ExploreSenseGeometryProfile(missing.m_tracksData[0].m_geometry).empty(), ());
+}
+
 }  // namespace gpx_tests

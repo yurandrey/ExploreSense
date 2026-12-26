@@ -1,5 +1,8 @@
 #include "kml/serdes_gpx.hpp"
 #include "kml/exploresense_measurements.hpp"
+#include "kml/exploresense_zero_altitude.hpp"
+
+#include <cmath>
 #include "kml/color_parser.hpp"
 #include "kml/serdes_common.hpp"
 
@@ -352,6 +355,8 @@ void GpxParser::Pop(std::string_view tag)
             LOG(LWARNING, ("Ignoring GPX measurements with invalid point association"));
         }
 
+        if (AllExploreSenseAltitudesZero(data.m_geometry))
+          data.m_properties[kExploreSenseExplicitZeroAltitude] = "1";
         m_data.m_tracksData.push_back(std::move(data));
       }
     }
@@ -445,8 +450,9 @@ void GpxParser::ParseName(std::string const & value, std::string const & prevTag
 void GpxParser::ParseAltitude(std::string const & value)
 {
   double rawAltitude;
-  if (strings::to_double(value, rawAltitude))
-    m_altitude = static_cast<geometry::Altitude>(round(rawAltitude));
+  if (strings::to_double(value, rawAltitude) && std::isfinite(rawAltitude) &&
+      std::round(rawAltitude) >= -32767 && std::round(rawAltitude) <= 32767)
+    m_altitude = static_cast<geometry::Altitude>(std::round(rawAltitude));
   else
     m_altitude = geometry::kInvalidAltitude;
 }
@@ -564,7 +570,7 @@ bool TrackHasAltitudes(TrackData const & trackData)
       }
     }
   // Preserve the legacy all-default-zero convention.
-  return hasKnown && hasMissing;
+  return hasKnown && (hasMissing || HasExploreSenseExplicitZeroAltitude(trackData));
 }
 
 uint32_t TrackColor(TrackData const & trackData)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "kml/exploresense_measurements.hpp"
+#include "kml/exploresense_zero_altitude.hpp"
 #include "geometry/mercator.hpp"
 
 #include <vector>
@@ -66,9 +67,12 @@ inline std::optional<std::vector<ExploreSenseGraphPoint>> ExploreSenseGraph(
 }
 // Geometry profile has no measurement-provider claim, and requires no timestamps.
 // Keep the original point indices, including skipped unknown altitudes.
-inline std::vector<ExploreSenseGraphPoint> ExploreSenseGeometryProfile(MultiGeometry const & geometry)
+inline std::vector<ExploreSenseGraphPoint> ExploreSenseGeometryProfile(MultiGeometry const & geometry,
+                                                                      bool explicitZero = false)
 {
   std::vector<ExploreSenseGraphPoint> result;
+  if (!explicitZero && AllExploreSenseAltitudesZero(geometry))
+    return result;
   double distance = 0;
   for (size_t s = 0; s < geometry.m_lines.size(); ++s)
   {

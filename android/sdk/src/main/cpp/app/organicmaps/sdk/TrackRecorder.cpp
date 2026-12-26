@@ -153,7 +153,9 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_n
 {
   auto const * track = frm()->GetBookmarkManager().GetTrack(static_cast<kml::TrackId>(id));
   if (!track) return nullptr;
-  return EncodeGraph(env, kml::ExploreSenseGeometryProfile(track->GetData().m_geometry));
+  auto const & data = track->GetData();
+  return EncodeGraph(env, kml::ExploreSenseGeometryProfile(data.m_geometry,
+      kml::HasExploreSenseExplicitZeroAltitude(data)));
 }
 
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSavedMeasurementGraph(

@@ -1,5 +1,6 @@
 #include "map/bookmark_manager.hpp"
 #include "map/gps_tracker.hpp"
+#include "kml/exploresense_zero_altitude.hpp"
 #include "map/search_api.hpp"
 #include "map/track_mark.hpp"
 #include "map/user_mark_id_storage.hpp"
@@ -1119,6 +1120,18 @@ kml::TrackId BookmarkManager::SaveTrackRecording(std::string trackName)
 
   kml::TrackData trackData;
   trackData.m_geometry = std::move(geometry);
+  if (kml::AllExploreSenseAltitudesZero(trackData.m_geometry))
+  {
+    bool allAndroid = true, seen = false;
+    tracker.ForEachTrackPoint([&](location::GpsInfo const & p, size_t)
+    {
+      seen = true;
+      allAndroid = p.m_source == location::EAndroidTrackSample || p.m_source == location::EAndroidTrackSegmentStart;
+      return allAndroid;
+    });
+    if (seen && allAndroid)
+      trackData.m_properties[kml::kExploreSenseExplicitZeroAltitude] = "1";
+  }
   auto const rests=tracker.GetRestInfo();
   if (!rests.empty())
     trackData.m_properties["exploresense_rest_stops_v1"]=rests;
