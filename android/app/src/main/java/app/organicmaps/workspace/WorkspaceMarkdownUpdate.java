@@ -125,7 +125,7 @@ public final class WorkspaceMarkdownUpdate
 
   /** Classify observations of the managed file plus the operation's private
    * staging/backup artifacts. Null means absent, never empty. */
-  public enum Phase { INITIAL, STAGED, BACKED_UP, PROMOTED, AMBIGUOUS }
+  public enum Phase { INITIAL, STAGED, BACKED_UP, PROMOTED, STAGE_INCOMPLETE, BACKUP_ONLY, AMBIGUOUS }
 
   public static Phase phase(byte[] original, byte[] staged, byte[] backup,
       WorkspaceNote previous, WorkspaceNote desired)
@@ -138,10 +138,12 @@ public final class WorkspaceMarkdownUpdate
     {
       if (staged == null) return Phase.INITIAL;
       if (Arrays.equals(staged, next)) return Phase.STAGED;
+      return Phase.STAGE_INCOMPLETE;
     }
     if (Arrays.equals(backup, old))
     {
-      if (original == null && Arrays.equals(staged, next)) return Phase.BACKED_UP;
+      if (original == null)
+        return Arrays.equals(staged, next) ? Phase.BACKED_UP : Phase.BACKUP_ONLY;
       if (Arrays.equals(original, next) && staged == null) return Phase.PROMOTED;
     }
     return Phase.AMBIGUOUS;
@@ -159,6 +161,9 @@ public final class WorkspaceMarkdownUpdate
       case STAGED:
       case BACKED_UP:
         return Set.of(RecoveryAction.RESUME, RecoveryAction.CANCEL);
+      case STAGE_INCOMPLETE:
+      case BACKUP_ONLY:
+        return Set.of(RecoveryAction.CANCEL);
       case PROMOTED:
         return Set.of(RecoveryAction.FINISH);
       default:
