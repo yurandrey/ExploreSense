@@ -150,7 +150,7 @@ class DownloaderAdapter extends RecyclerView.Adapter<DownloaderAdapter.ViewHolde
 
   private void onCancelActionSelected(CountryItem item)
   {
-    MapManager.nativeCancel(item.id);
+    app.organicmaps.workspace.WorkspaceDownloadControl.cancel(mActivity, item.id);
   }
 
   private void deleteNode(CountryItem item)
@@ -427,7 +427,7 @@ class DownloaderAdapter extends RecyclerView.Adapter<DownloaderAdapter.ViewHolde
           mIcon.setFocusable(country.isExpandable() && country.status != CountryItem.STATUS_DONE);
         }
       }.setOnIconClickListener(v -> processClick(true)).setOnCancelClickListener(v -> {
-        MapManager.nativeCancel(mItem.id);
+        app.organicmaps.workspace.WorkspaceDownloadControl.cancel(mActivity, mItem.id);
         refreshData();
       });
 

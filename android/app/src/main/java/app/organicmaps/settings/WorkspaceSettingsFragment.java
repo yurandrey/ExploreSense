@@ -29,6 +29,7 @@ import app.organicmaps.workspace.RemovalLedger;
 import java.util.function.Consumer;
 import app.organicmaps.workspace.WorkspaceDeviceRecord;
 import app.organicmaps.workspace.WorkspaceSession;
+import app.organicmaps.workspace.WorkspaceDownloadControl;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
@@ -73,6 +74,15 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     });
     getPreference("es_ws_refresh").setOnPreferenceClickListener(pref -> { refresh(false); return true; });
     getPreference("es_ws_apply").setOnPreferenceClickListener(pref -> { refresh(true); return true; });
+    getPreference("es_ws_resume_paused").setOnPreferenceClickListener(pref -> {
+      new PaletteAlertDialogBuilder(requireContext()).setMessage(R.string.es_ws_resume_paused_confirm)
+          .setNegativeButton(android.R.string.cancel, null)
+          .setPositiveButton(android.R.string.ok, (d,w) -> {
+            if (WorkspaceDownloadControl.resumeAll(requireContext())) refresh(true);
+            else message(R.string.es_ws_pause_error);
+          }).show();
+      return true;
+    });
     getPreference("es_ws_restore_known").setOnPreferenceClickListener(pref -> {
       WorkspaceSession current = session;
       if (current != null)
@@ -238,6 +248,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     getPreference("es_ws_disconnect").setEnabled(enabled && connected);
     getPreference("es_ws_refresh").setEnabled(enabled);
     getPreference("es_ws_apply").setEnabled(ready);
+    getPreference("es_ws_resume_paused").setEnabled(ready && WorkspaceDownloadControl.hasPauses(requireContext()));
     getPreference("es_ws_name").setEnabled(ready);
     getPreference("es_ws_name").setSummary(session == null ? "" : session.device.name());
     getPreference("es_ws_restore_known").setEnabled(enabled && session != null && !session.missingKnown.isEmpty());
@@ -328,7 +339,8 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     {
       case INSTALLED: case OUTDATED: return getString(R.string.es_ws_installed);
       case QUEUED: case ACTIVE: case APPLYING: return getString(R.string.es_ws_downloading);
-      case MISSING: return getString(R.string.es_ws_missing);
+      case MISSING: return getString(WorkspaceDownloadControl.paused(requireContext(), entry.key) ?
+          R.string.es_ws_download_paused : R.string.es_ws_missing);
       case FAILED: return getString(R.string.es_ws_download_failed);
       default: return getString(R.string.es_ws_unsupported);
     }
@@ -478,6 +490,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     for (ResourceInventory.Entry entry : current.inventory.entries())
     {
       if (submitted >= 16) break;
+      if (WorkspaceDownloadControl.paused(requireContext(), entry.key)) continue;
       try
       {
         ResourceReconciler.Action action =

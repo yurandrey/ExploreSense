@@ -73,6 +73,7 @@ public final class WorkspaceForegroundSync
           // One request at a time: use current aggregate free space on the next pass.
           for (ResourceInventory.Entry entry : ready.inventory.entries())
           {
+            if (WorkspaceDownloadControl.paused(context, entry.key)) continue;
             if (MapResourceAdapter.plan(ready.inventory, entry, ready.device.id(), false) !=
                 ResourceReconciler.Action.DOWNLOAD) continue;
             MapResourceAdapter.reconcileDownload(ready.inventory, entry, ready.device.id(), false);

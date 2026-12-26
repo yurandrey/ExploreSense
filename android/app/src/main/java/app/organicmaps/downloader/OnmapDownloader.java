@@ -193,7 +193,7 @@ public class OnmapDownloader implements MwmActivity.LeftAnimationTrackListener
       if (mCurrentCountry == null)
         return;
 
-      MapManager.nativeCancel(mCurrentCountry.id);
+      app.organicmaps.workspace.WorkspaceDownloadControl.cancel(mActivity, mCurrentCountry.id);
       mProgress.reset();
     });
     mButton.setOnClickListener(v -> {

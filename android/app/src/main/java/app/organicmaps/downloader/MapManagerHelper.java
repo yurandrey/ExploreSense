@@ -174,6 +174,7 @@ public class MapManagerHelper
     return warnOn3g(activity, countryId, () -> {
       if (onAcceptListener != null)
         onAcceptListener.run();
+      app.organicmaps.workspace.WorkspaceDownloadControl.resume(activity, countryId);
       startDownload(countryId);
     });
   }
@@ -184,6 +185,7 @@ public class MapManagerHelper
     return warnOn3g(activity, countryId, () -> {
       if (onAcceptListener != null)
         onAcceptListener.run();
+      app.organicmaps.workspace.WorkspaceDownloadControl.resume(activity, countryId);
       retryDownload(countryId);
     });
   }

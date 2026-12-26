@@ -1854,4 +1854,8 @@
     <string name="es_ws_remove_saved">Removal scope saved. Confirm local file removal in Shared storage.</string>
     <string name="es_ws_remove_partial">Removal request could not be fully verified. Some metadata may have been saved. Check Shared storage; no file deletion was started.</string>
     <string name="es_ws_retain_group_warning">The same selected device list will replace the scope of every region in this group.</string>
+    <string name="es_ws_resume_paused">Resume paused downloads</string>
+    <string name="es_ws_resume_paused_confirm">Clear local pauses and check required maps? Shared download scopes remain unchanged.</string>
+    <string name="es_ws_download_paused">Download paused on this device</string>
+    <string name="es_ws_pause_error">Local pause state unavailable. Automatic workspace downloads are blocked until the pause state is reset.</string>
 </resources>

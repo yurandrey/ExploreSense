@@ -164,6 +164,8 @@ public final class WorkspaceMapDownloads
             if (wanted.contains(entry.key) &&
                 MapResourceAdapter.plan(ready.inventory, entry, ready.device.id(), false) == ResourceReconciler.Action.DOWNLOAD)
               downloads.add(entry.key.resource);
+          // The user explicitly requested this selection after scope and network consent.
+          WorkspaceDownloadControl.resume(activity, root);
           if (!downloads.isEmpty())
           {
             MapManagerHelper.startDownload(downloads.toArray(new String[0]));
