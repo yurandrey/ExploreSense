@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.4 second CI attempt — native test include (2026-12-26)
+
+Run 51954173866 at 897540d: Lint passed; previous KML parser compile blocker cleared, native build reached gps_track_test.cpp:256 and failed because kDefaultTrackWidth and kDefaultTrackColor are declared in kml/serdes_common.hpp, not included directly. Added explicit include to test translation unit only. APK job still compiling when checked; this fix does not affect the APK. No new build trigger in this commit to avoid canceling the running ARM64 job; native regression retry on corrected commit remains required. Indoor acceptance pending.
+
 ## V0.4 CI retry — KML parser compile fix (2026-12-26)
 
 Initial run 51952518475 at bf46adb: Android Lint passed, Android WebBeta ARM64 and native Linux compilation failed with the same error at libs/kml/serdes.cpp:721: invalid use of non-static member m_measurementGeometryChanged in static ParseAndAddPoints. Changed ParseAndAddPoints to an instance method; both call sites are in instance methods. No features changed; no test disabled. Retry triggered with dedicated request file. Full native/Java tests and APK remain pending; indoor A/B acceptance and final deferred outdoor C unchanged.

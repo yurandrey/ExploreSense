@@ -8,6 +8,7 @@
 #include "coding/reader.hpp"
 #include "coding/writer.hpp"
 #include "kml/serdes.hpp"
+#include "kml/serdes_common.hpp"
 #include "kml/serdes_gpx.hpp"
 
 #include "geometry/latlon.hpp"
