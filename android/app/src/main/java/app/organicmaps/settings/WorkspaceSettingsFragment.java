@@ -113,7 +113,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
 
   private static String bindingToken(ActiveWorkspace value)
   {
-    return value == null ? "none" : value.id + "\n" + value.tree;
+    return value == null ? "none" : value.id + "\n" + value.tree + "\n" + value.epoch;
   }
 
   private void pick(boolean create)

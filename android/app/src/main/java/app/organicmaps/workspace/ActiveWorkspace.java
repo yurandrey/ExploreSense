@@ -17,15 +17,17 @@ import java.util.UUID;
 /** Device-local active binding, never included in the portable workspace or backup. */
 public final class ActiveWorkspace
 {
-  private static final int MAGIC = 0x45534131;
+  private static final int LEGACY_MAGIC = 0x45534131;
+  private static final int MAGIC = 0x45534132;
   private static final Object LOCK = new Object();
-  private static UUID ownershipEpoch = UUID.randomUUID();
   public final UUID id;
   public final Uri tree;
+  public final UUID epoch;
 
-  private ActiveWorkspace(UUID id, Uri tree)
+  private ActiveWorkspace(UUID id, Uri tree, UUID epoch)
   {
     this.id = Objects.requireNonNull(id);
+    this.epoch = Objects.requireNonNull(epoch);
     if (!LocalBackupDocuments.isLocal(tree) || !DocumentsContract.isTreeUri(tree) ||
         tree.toString().length() > 4096)
       throw new IllegalArgumentException("Invalid workspace folder");
@@ -43,14 +45,20 @@ public final class ActiveWorkspace
     synchronized (LOCK)
     {
       AtomicFile file = file(context);
+      ActiveWorkspace result = null;
+      int magic;
       try (DataInputStream in = new DataInputStream(file.openRead()))
       {
-        if (in.readInt() != MAGIC) throw new IOException("Unknown active workspace format");
-        ActiveWorkspace result = null;
+        magic = in.readInt();
+        if (magic != MAGIC && magic != LEGACY_MAGIC) throw new IOException("Unknown active workspace format");
         if (in.readBoolean())
-          result = new ActiveWorkspace(new UUID(in.readLong(), in.readLong()), Uri.parse(in.readUTF()));
+        {
+          UUID id = new UUID(in.readLong(), in.readLong());
+          Uri tree = Uri.parse(in.readUTF());
+          UUID epoch = magic == MAGIC ? new UUID(in.readLong(), in.readLong()) : UUID.randomUUID();
+          result = new ActiveWorkspace(id, tree, epoch);
+        }
         if (in.read() != -1) throw new IOException("Trailing active workspace data");
-        return result;
       }
       catch (FileNotFoundException ex)
       {
@@ -60,13 +68,15 @@ public final class ActiveWorkspace
         return null;
       }
       catch (IllegalArgumentException ex) { throw new IOException("Invalid active workspace", ex); }
+      // A legacy selection is migrated once, only after full validation.
+      // Failure blocks reconciliation instead of inventing an ephemeral epoch.
+      if (magic == LEGACY_MAGIC && result != null) write(context, result);
+      return result;
     }
   }
 
   private static void write(Context context, ActiveWorkspace selection) throws IOException
   {
-    // Invalidate all process-local removal grants even after a failed switch.
-    ownershipEpoch = UUID.randomUUID();
     AtomicFile file = file(context);
     FileOutputStream stream = file.startWrite();
     try
@@ -79,6 +89,8 @@ public final class ActiveWorkspace
         out.writeLong(selection.id.getMostSignificantBits());
         out.writeLong(selection.id.getLeastSignificantBits());
         out.writeUTF(selection.tree.toString());
+        out.writeLong(selection.epoch.getMostSignificantBits());
+        out.writeLong(selection.epoch.getLeastSignificantBits());
       }
       out.flush();
       file.finishWrite(stream);
@@ -102,7 +114,7 @@ public final class ActiveWorkspace
       // Re-selecting a folder must not silently switch to a different workspace.
       SafWorkspace workspace = create ? SafWorkspace.create(context, tree) :
           SafWorkspace.open(context, tree, previous == null ? null : previous.id);
-      ActiveWorkspace selection = new ActiveWorkspace(workspace.id(), workspace.tree());
+      ActiveWorkspace selection = new ActiveWorkspace(workspace.id(), workspace.tree(), UUID.randomUUID());
       write(context, selection);
       return selection;
     }
@@ -130,7 +142,8 @@ public final class ActiveWorkspace
     synchronized (LOCK)
     {
       requireCurrent(context, expected);
-      return ownershipEpoch;
+      if (expected == null) throw new IOException("No active workspace");
+      return expected.epoch;
     }
   }
 
@@ -141,7 +154,7 @@ public final class ActiveWorkspace
     synchronized (LOCK)
     {
       requireCurrent(context, expected);
-      return ownershipEpoch.equals(epoch) && action.getAsBoolean();
+      return expected != null && expected.epoch.equals(epoch) && action.getAsBoolean();
     }
   }
 
@@ -153,8 +166,9 @@ public final class ActiveWorkspace
 
   @Override public boolean equals(Object other)
   {
-    return other instanceof ActiveWorkspace binding && id.equals(binding.id) && tree.equals(binding.tree);
+    return other instanceof ActiveWorkspace binding && id.equals(binding.id) && tree.equals(binding.tree) &&
+        epoch.equals(binding.epoch);
   }
 
-  @Override public int hashCode() { return Objects.hash(id, tree); }
+  @Override public int hashCode() { return Objects.hash(id, tree, epoch); }
 }
