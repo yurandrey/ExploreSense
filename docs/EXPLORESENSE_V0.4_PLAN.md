@@ -80,3 +80,7 @@ Saved-track measurement statistics source implemented in existing track card; va
 Sensor graph data and source UI implemented with inherited controller; separate line datasets for gaps, source/derivation changes, heading wrap and recording segments. Exact recorded-point chart-to-map and nearest valid interval map-to-chart. Pending device testing and performance, gap-aware original elevation profile and altitude fusion, expanded time statistics. No APK trigger.
 
 Graph checkpoint: source through 0a66a91 includes gap-aware selection in both directions, millisecond marker times, source/derivation changes and heading wrap. Isolated graph tests passed; full integration pending. Next audit existing altitude fusion and extend recording analysis; original elevation gap handling and expanded time statistics remain. No APK trigger.
+
+## Elevation and analysis checkpoint
+
+Source 946a50b: gap-aware original geometry profile; selectable recorded altitude fields by distance/time; existing automatic GNSS-MSL barometer estimator reused, new automatic records TRACKING-only; distinct vertical datums, no replacement of geometry. Explicit zero GPX and new Android all-zero profiles preserved, legacy unmarked all-zero ambiguous. Extended saved-track statistics use valid stored UTC intervals and 0.5 m/s movement heuristic; explicit rest independent. Isolated C++ 46 checks and Java 6 methods/28 assertions passed. Full build/native integration/device acceptance pending; no APK trigger. Review integrated source before consolidated build when requested.
