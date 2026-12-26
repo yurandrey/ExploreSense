@@ -99,7 +99,9 @@ public final class WorkspaceForegroundSync
    * The normal manual button remains available. Without workspace retain old behavior. */
   public static void locationDownload(Activity activity, String id, BooleanSupplier stillRequested)
   {
-    if (!visible(activity)) return;
+    // onResume may run before Lifecycle reports RESUMED; only the deferred
+    // side effect requires the full foreground check.
+    if (owner.get() != activity || activity.isFinishing() || activity.isDestroyed()) return;
     long now = SystemClock.elapsedRealtime();
     Long previous = locationChecks.get(id);
     if (previous != null && now - previous < INTERVAL) return;
