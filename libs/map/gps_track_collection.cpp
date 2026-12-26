@@ -47,6 +47,7 @@ std::pair<size_t, size_t> GpsTrackCollection::Add(std::vector<TItem> const & ite
     m_statistics.AddGpsInfoPoint(item);
 
     m_items.emplace_back(item);
+    m_hasMissingAltitude |= item.m_altitude == geometry::kInvalidAltitude;
     ++added;
   }
 
@@ -84,6 +85,7 @@ std::pair<size_t, size_t> GpsTrackCollection::Clear(bool resetIds)
   m_items.shrink_to_fit();
   m_statistics = {};
   m_elevationInfo = {};
+  m_hasMissingAltitude = false;
 
   if (resetIds)
     m_lastId = 0;
@@ -98,6 +100,13 @@ size_t GpsTrackCollection::GetSize() const
 
 ElevationInfo const & GpsTrackCollection::UpdateAndGetElevationInfo()
 {
+  if (m_hasMissingAltitude)
+  {
+    // The inherited profile is continuous and cannot represent absent samples safely.
+    m_elevationInfo = {};
+    m_elevationInfoDirty = false;
+    return m_elevationInfo;
+  }
   if (!m_elevationInfoDirty)
     return m_elevationInfo;
 

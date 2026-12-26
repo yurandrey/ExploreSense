@@ -72,4 +72,5 @@ private:
   TrackStatistics m_statistics;
   ElevationInfo m_elevationInfo;
   bool m_elevationInfoDirty;
+  bool m_hasMissingAltitude = false;
 };

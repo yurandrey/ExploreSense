@@ -42,31 +42,50 @@ TrackStatistics::TrackStatistics(kml::MultiGeometry const & geometry) : TrackSta
   }
 }
 
+void TrackStatistics::AddAltitude(geometry::Altitude altitude)
+{
+  if (altitude == geometry::kInvalidAltitude)
+  {
+    if (!m_hasElevation)
+      m_minElevation = m_maxElevation = geometry::kInvalidAltitude;
+    return;
+  }
+  if (!m_hasElevation)
+    m_minElevation = m_maxElevation = altitude;
+  else
+  {
+    m_minElevation = std::min(m_minElevation, altitude);
+    m_maxElevation = std::max(m_maxElevation, altitude);
+  }
+  m_hasElevation = true;
+}
+
+void TrackStatistics::AddAltitudeDelta(geometry::Altitude previous, geometry::Altitude current)
+{
+  // Missing measurements never become a fictitious ascent/descent or a bridge over a gap.
+  if (previous == geometry::kInvalidAltitude || current == geometry::kInvalidAltitude)
+    return;
+  int const delta = static_cast<int>(current) - static_cast<int>(previous);
+  if (delta > 0)
+    m_ascent += delta;
+  else
+    m_descent -= delta;
+}
+
 void TrackStatistics::AddGpsInfoPoint(location::GpsInfo const & point)
 {
   auto const pointWithAltitude =
       geometry::PointWithAltitude(mercator::FromLatLon(point.m_latitude, point.m_longitude), point.m_altitude);
-  auto const altitude = geometry::Altitude(point.m_altitude);
-  if (HasNoPoints())
+  auto const altitude = pointWithAltitude.GetAltitude();
+  AddAltitude(altitude);
+  if (!HasNoPoints())
   {
-    m_minElevation = altitude;
-    m_maxElevation = altitude;
-    m_previousPoint = pointWithAltitude;
-    m_previousTimestamp = point.m_timestamp;
-    return;
+    AddAltitudeDelta(m_previousPoint.GetAltitude(), altitude);
+    m_length += mercator::DistanceOnEarth(m_previousPoint.GetPoint(), pointWithAltitude.GetPoint());
+    if (m_previousTimestamp != kInvalidTimestamp && point.m_timestamp >= m_previousTimestamp)
+      m_duration += point.m_timestamp - m_previousTimestamp;
   }
-
-  m_minElevation = std::min(m_minElevation, altitude);
-  m_maxElevation = std::max(m_maxElevation, altitude);
-
-  auto const deltaAltitude = altitude - m_previousPoint.GetAltitude();
-  if (deltaAltitude > 0)
-    m_ascent += deltaAltitude;
-  else
-    m_descent -= deltaAltitude;
-  m_length += mercator::DistanceOnEarth(m_previousPoint.GetPoint(), pointWithAltitude.GetPoint());
-  m_duration += point.m_timestamp - m_previousTimestamp;
-
+  m_hasPoints = true;
   m_previousPoint = pointWithAltitude;
   m_previousTimestamp = point.m_timestamp;
 }
@@ -76,29 +95,15 @@ void TrackStatistics::AddPoints(Points const & points)
   if (points.empty())
     return;
 
-  bool const hasNoPoints = HasNoPoints();
-  auto const & firstPoint = points[0];
-  auto const altitude = firstPoint.GetAltitude();
-
-  m_minElevation = hasNoPoints ? altitude : std::min(m_minElevation, altitude);
-  m_maxElevation = hasNoPoints ? altitude : std::max(m_maxElevation, altitude);
-  m_previousPoint = firstPoint;
-
+  m_previousPoint = points.front();
+  m_hasPoints = true;
+  AddAltitude(m_previousPoint.GetAltitude());
   for (size_t i = 1; i < points.size(); ++i)
   {
     auto const & point = points[i];
-    auto const pointAltitude = point.GetAltitude();
-
-    m_minElevation = std::min(m_minElevation, pointAltitude);
-    m_maxElevation = std::max(m_maxElevation, pointAltitude);
-
-    auto const deltaAltitude = pointAltitude - m_previousPoint.GetAltitude();
-    if (deltaAltitude > 0)
-      m_ascent += deltaAltitude;
-    else
-      m_descent -= deltaAltitude;
+    AddAltitude(point.GetAltitude());
+    AddAltitudeDelta(m_previousPoint.GetAltitude(), point.GetAltitude());
     m_length += mercator::DistanceOnEarth(m_previousPoint.GetPoint(), point.GetPoint());
-
     m_previousPoint = point;
   }
 }
@@ -113,7 +118,7 @@ void TrackStatistics::AddTimestamps(Timestamps const & timestamps)
 
 bool TrackStatistics::HasNoPoints() const
 {
-  return m_previousPoint == kInvalidPoint;
+  return !m_hasPoints;
 }
 
 std::string TrackStatistics::GetFormattedLength() const

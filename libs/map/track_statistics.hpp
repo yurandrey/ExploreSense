@@ -37,6 +37,10 @@ private:
   void AddPoints(Points const & points);
   void AddTimestamps(Timestamps const & timestamps);
   bool HasNoPoints() const;
+  void AddAltitude(geometry::Altitude altitude);
+  void AddAltitudeDelta(geometry::Altitude previous, geometry::Altitude current);
+  bool m_hasPoints = false;
+  bool m_hasElevation = false;
 
   geometry::PointWithAltitude m_previousPoint;
   double m_previousTimestamp;

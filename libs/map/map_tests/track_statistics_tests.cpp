@@ -105,6 +105,31 @@ UNIT_TEST(TrackStatistics_WithGpsPoints)
   TEST_EQUAL(ts.m_duration, 10, ());
 }
 
+UNIT_TEST(TrackStatistics_MissingAltitudeDoesNotCreateAscent)
+{
+  TrackStatistics ts;
+  ts.AddGpsInfoPoint(BuildGpsInfo(0,0,kInvalidAltitude,1));
+  ts.AddGpsInfoPoint(BuildGpsInfo(0,0.001,100,2));
+  ts.AddGpsInfoPoint(BuildGpsInfo(0,0.002,110,3));
+  ts.AddGpsInfoPoint(BuildGpsInfo(0,0.003,kInvalidAltitude,4));
+  ts.AddGpsInfoPoint(BuildGpsInfo(0,0.004,50,5));
+  TEST_EQUAL(ts.m_minElevation,50,());
+  TEST_EQUAL(ts.m_maxElevation,110,());
+  TEST_EQUAL(ts.m_ascent,10,());
+  TEST_EQUAL(ts.m_descent,0,());
+  TEST_EQUAL(ts.m_duration,4,());
+  TEST_GREATER(ts.m_length,0,());
+
+  kml::MultiGeometry geometry;
+  geometry.AddLine({PointWithAltitude({0,0},kInvalidAltitude),PointWithAltitude({1,1},100),
+                    PointWithAltitude({2,2},kInvalidAltitude),PointWithAltitude({3,3},80)});
+  auto saved = TrackStatistics(geometry);
+  TEST_EQUAL(saved.m_minElevation,80,());
+  TEST_EQUAL(saved.m_maxElevation,100,());
+  TEST_EQUAL(saved.m_ascent,0,());
+  TEST_EQUAL(saved.m_descent,0,());
+}
+
 UNIT_TEST(TrackStatistics_PositiveAndNegativeAltitudes)
 {
   kml::MultiGeometry geometry;
