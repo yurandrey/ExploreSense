@@ -187,11 +187,13 @@ public final class WorkspaceNoteSync
             action = Action.UNCHANGED;
             acknowledged.put(id, remote.id());
           }
-          else if (here != null && base != null && !base.deleted() && descendant &&
-              Arrays.equals(content, base.payload()))
+          else if (here != null && base != null && descendant &&
+              ((!base.deleted() && Arrays.equals(content, base.payload())) ||
+                  includesResolvedLocalVersion(revisions, remote, baseId, content)))
           {
-            // Local bytes are exactly an acknowledged live ancestor of a
-            // complete, single tombstone head. No independent local edit is lost.
+            // Local bytes equal the acknowledged live ancestor or a direct
+            // live parent explicitly included by a multi-parent resolution.
+            // Independent, subsequent local edits remain conflicts.
             // Do NOT acknowledge deletion until the native links and note
             // have actually been removed by the receiving device.
             action = Action.REMOVE;
