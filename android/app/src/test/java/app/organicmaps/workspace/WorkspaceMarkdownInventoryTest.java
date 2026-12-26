@@ -1,0 +1,127 @@
+package app.organicmaps.workspace;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class WorkspaceMarkdownInventoryTest
+{
+  private static final UUID A = new UUID(0, 1), B = new UUID(0, 2), N = new UUID(0, 3);
+
+  private static final class Memory implements RevisionStore
+  {
+    final Map<String, WorkspaceRevision> records = new HashMap<>();
+    public void publish(WorkspaceRevision revision) { records.putIfAbsent(revision.id(), revision); }
+    public WorkspaceRevision read(String id) throws IOException
+    {
+      WorkspaceRevision revision = records.get(id);
+      if (revision == null) throw new IOException("Missing revision");
+      return revision;
+    }
+    public List<String> listIds() { return new ArrayList<>(records.keySet()); }
+  }
+
+  private static byte[] bytes(String text) { return text.getBytes(StandardCharsets.UTF_8); }
+  private static WorkspaceNote note(String folder, String title, String text)
+  { return new WorkspaceNote(N, folder, title, text); }
+
+  private static WorkspaceMarkdownInventory.FileEntry file(WorkspaceNote note) throws IOException
+  {
+    return new WorkspaceMarkdownInventory.FileEntry(note.folder, WorkspaceMarkdownFile.filename(note),
+        bytes(note.text));
+  }
+
+  private static WorkspaceMarkdownInventory inventory(WorkspaceMarkdownInventory.FileEntry... files)
+      throws IOException
+  { return new WorkspaceMarkdownInventory(List.of(files)); }
+
+  private static WorkspaceMarkdownInventory.Action action(WorkspaceMarkdownInventory files,
+      WorkspaceReplica replica, Map<UUID, String> baseline) throws IOException
+  { return files.review(replica.refresh(), baseline).get(0).action; }
+
+  private static WorkspaceRevision live(WorkspaceNote note, UUID author, Set<String> parents)
+  { return new WorkspaceRevision(note.id, author, WorkspaceNote.KIND, parents, false, note.encode()); }
+
+  @Test public void stableFilenameAndExactUnicodeMarkdown() throws Exception
+  {
+    WorkspaceNote note = note("Поход/Day", "Тропа", "---\r\nkey: value\r\n---\n# Вода\n☀️\n");
+    String name = WorkspaceMarkdownFile.filename(note);
+    assertEquals("Тропа -- " + N + ".md", name);
+    assertEquals(N, WorkspaceMarkdownFile.identity(name));
+    assertArrayEquals(note.encode(), WorkspaceMarkdownFile.decode(note.folder, name, bytes(note.text)).encode());
+    assertEquals(N, WorkspaceMarkdownFile.identity(N + ".MD"));
+    assertNull(WorkspaceMarkdownFile.identity("ordinary.md"));
+    assertEquals(N + ".md", WorkspaceMarkdownFile.filename(note("", "", "")));
+    assertEquals("", WorkspaceMarkdownFile.decode("", N + ".md", new byte[0]).text);
+  }
+
+  @Test public void invalidPathsAndInvalidUtf8FailClosed() throws Exception
+  {
+    for (String folder : List.of("../outside", "Trip/.obsidian", "Trip//Day", "/root", "Trip\\Day"))
+    {
+      try { WorkspaceMarkdownFile.decode(folder, N + ".md", bytes("body")); fail(); }
+      catch (IOException expected) {}
+    }
+    try { WorkspaceMarkdownFile.decodeBody(new byte[] {(byte) 0xc3, 0x28}); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownFile.decodeBody(bytes("x".repeat(WorkspaceNote.MAX_CHARS + 1))); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownFile.filename(note("", "я".repeat(200), "body")); fail(); }
+    catch (IOException expected) {}
+  }
+
+  @Test public void inventoryDoesNotAdoptFilesOrInferDeletion() throws Exception
+  {
+    WorkspaceNote base = note("Trip", "Title", "body");
+    WorkspaceReplica replica = new WorkspaceReplica(new Memory(), new Memory());
+    WorkspaceRevision root = live(base, A, Set.of());
+    replica.publish(root);
+    var baseline = Map.of(N, root.id());
+    var original = file(base);
+    var ordinary = new WorkspaceMarkdownInventory.FileEntry("", "ordinary.md", bytes("untouched"));
+    assertEquals(1, inventory(original, ordinary).unmanaged.size());
+    assertTrue(inventory(original, ordinary).sameFiles(inventory(ordinary, original)));
+    assertFalse(inventory(original, ordinary).sameFiles(inventory(original)));
+    assertEquals(WorkspaceMarkdownInventory.Action.UNCHANGED, action(inventory(original), replica, baseline));
+    assertEquals(WorkspaceMarkdownInventory.Action.UNTRACKED, action(inventory(original), replica, Map.of()));
+    assertEquals(WorkspaceMarkdownInventory.Action.NEW_SHARED, action(inventory(), replica, Map.of()));
+    assertEquals(WorkspaceMarkdownInventory.Action.MISSING, action(inventory(), replica, baseline));
+    var moved = file(note("Moved", "Renamed", "body"));
+    assertEquals(WorkspaceMarkdownInventory.Action.EXTERNAL_CHANGE, action(inventory(moved), replica, baseline));
+    assertEquals(WorkspaceMarkdownInventory.Action.DUPLICATE, action(inventory(original, moved), replica, baseline));
+    try { inventory(original, original); fail(); }
+    catch (IOException expected) {}
+  }
+
+  @Test public void threeWayClassificationPreservesIndependentEditsAndForks() throws Exception
+  {
+    WorkspaceNote base = note("Trip", "Title", "base");
+    WorkspaceNote external = note("Moved", "Renamed", "local");
+    WorkspaceNote remote = note("Trip", "Title", "remote");
+    WorkspaceReplica replica = new WorkspaceReplica(new Memory(), new Memory());
+    var root = live(base, A, Set.of());
+    replica.publish(root);
+    var baseline = Map.of(N, root.id());
+    var edit = live(remote, B, Set.of(root.id()));
+    replica.publish(edit);
+    assertEquals(WorkspaceMarkdownInventory.Action.SHARED_CHANGE, action(inventory(file(base)), replica, baseline));
+    assertEquals(WorkspaceMarkdownInventory.Action.CONVERGED, action(inventory(file(remote)), replica, baseline));
+    assertEquals(WorkspaceMarkdownInventory.Action.CONFLICT, action(inventory(file(external)), replica, baseline));
+    var tomb = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(edit.id()), true, new byte[0]);
+    replica.publish(tomb);
+    assertEquals(WorkspaceMarkdownInventory.Action.SHARED_DELETED, action(inventory(file(base)), replica, baseline));
+    assertEquals(WorkspaceMarkdownInventory.Action.CONFLICT, action(inventory(file(external)), replica, baseline));
+    assertEquals(WorkspaceMarkdownInventory.Action.MISSING, action(inventory(), replica, baseline));
+    replica.publish(live(external, A, Set.of(root.id())));
+    assertEquals(WorkspaceMarkdownInventory.Action.CONFLICT, action(inventory(file(base)), replica, baseline));
+    try { action(inventory(file(base)), replica, Map.of(N, "a".repeat(64))); fail(); }
+    catch (IOException expected) {}
+  }
+}
