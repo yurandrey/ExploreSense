@@ -1686,4 +1686,18 @@
     <string name="es_track_graph_original_datum">Исходная высота · сохранённая система отсчёта</string>
     <string name="es_track_graph_distance_choice">%1$s · по расстоянию</string>
     <string name="es_track_graph_distance_title">%1$s · расстояние</string>
+    <string name="es_track_analysis">Статистика трека</string>
+    <string name="es_track_analysis_unknown">Нет данных</string>
+    <string name="es_track_analysis_kmh">%1$s км/ч</string>
+    <string name="es_track_analysis_geometry">Сегментов: %1$d · Точек: %2$d\nДлина: %3$s</string>
+    <string name="es_track_analysis_span">От первой до последней точки (UTC): %1$s</string>
+    <string name="es_track_analysis_gaps">Между сегментами (UTC): %1$s</string>
+    <string name="es_track_analysis_coverage">Интервалов с известным временем: %1$d / %2$d</string>
+    <string name="es_track_analysis_recorded">Время записанных интервалов: %1$s</string>
+    <string name="es_track_analysis_moving">Оценочное время движения: %1$s</string>
+    <string name="es_track_analysis_slow">Оценочное время малой скорости / неподвижности: %1$s</string>
+    <string name="es_track_analysis_avg">Средняя скорость по известным интервалам: %1$s</string>
+    <string name="es_track_analysis_moving_avg">Средняя скорость в движении: %1$s</string>
+    <string name="es_track_analysis_max">Максимальная средняя скорость на интервале: %1$s</string>
+    <string name="es_track_analysis_help">Скорость — перемещение за интервал UTC, а не мгновенная скорость GNSS. Движение — от 0,5 м/с (1,8 км/ч); шум GNSS, редкие точки и изменение часов влияют на оценку. Интервалы без времени или с нулевой длительностью исключены. Перерывы записи не обязательно означают стоянку; время явно отмеченных стоянок показано отдельно и не прибавляется к общему интервалу UTC.</string>
 </resources>

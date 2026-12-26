@@ -1773,4 +1773,18 @@
     <string name="es_track_graph_original_datum">Original elevation · stored height reference</string>
     <string name="es_track_graph_distance_choice">%1$s · by distance</string>
     <string name="es_track_graph_distance_title">%1$s · distance</string>
+    <string name="es_track_analysis">Track analysis</string>
+    <string name="es_track_analysis_unknown">Unavailable</string>
+    <string name="es_track_analysis_kmh">%1$s km/h</string>
+    <string name="es_track_analysis_geometry">Segments: %1$d · Points: %2$d\nLength: %3$s</string>
+    <string name="es_track_analysis_span">First to last fix (UTC): %1$s</string>
+    <string name="es_track_analysis_gaps">Between segments (UTC): %1$s</string>
+    <string name="es_track_analysis_coverage">Edges with valid time: %1$d / %2$d</string>
+    <string name="es_track_analysis_recorded">Recorded intervals: %1$s</string>
+    <string name="es_track_analysis_moving">Estimated moving time: %1$s</string>
+    <string name="es_track_analysis_slow">Estimated slow / stationary time: %1$s</string>
+    <string name="es_track_analysis_avg">Average over timed edges: %1$s</string>
+    <string name="es_track_analysis_moving_avg">Average while moving: %1$s</string>
+    <string name="es_track_analysis_max">Highest interval-average speed: %1$s</string>
+    <string name="es_track_analysis_help">Speed is displacement divided by UTC interval, not instantaneous GNSS speed. Moving means at least 0.5 m/s (1.8 km/h); GPS noise, sparse points and clock changes can affect estimates. Untimed or zero-duration edges are excluded. Recording gaps are not necessarily rests; explicit rest time is shown independently and must not be added to the UTC span.</string>
 </resources>

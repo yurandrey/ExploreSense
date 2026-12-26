@@ -5,6 +5,7 @@
 #include "kml/serdes_gpx.hpp"
 #include "kml/exploresense_measurements.hpp"
 #include "kml/exploresense_measurement_graph.hpp"
+#include "kml/exploresense_track_analysis.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -554,6 +555,37 @@ UNIT_TEST(ExploreSense_GeometryProfileWithoutTime)
   TEST_EQUAL(graph[2].m_segment, 1, ());
   TEST_EQUAL(graph[3].m_utc, 0, ());
   TEST_EQUAL(graph[3].m_source, 0, ());
+}
+
+UNIT_TEST(ExploreSense_TrackAnalysis)
+{
+  auto const data = LoadGpxFromString(
+      "<gpx><trk><trkseg><trkpt lat=\"1\" lon=\"2\"><time>2024-01-01T00:00:00Z</time></trkpt>"
+      "<trkpt lat=\"1\" lon=\"2.0001\"><time>2024-01-01T00:00:10Z</time></trkpt></trkseg>"
+      "<trkseg><trkpt lat=\"40\" lon=\"50\"><time>2024-01-01T00:01:00Z</time></trkpt>"
+      "<trkpt lat=\"40\" lon=\"50.000001\"><time>2024-01-01T00:01:10Z</time></trkpt></trkseg></trk></gpx>");
+  auto geom = data.m_tracksData[0].m_geometry;
+  auto const a = kml::AnalyzeExploreSenseTrack(geom);
+  TEST_EQUAL(a.m_segments, 2, ());
+  TEST_EQUAL(a.m_points, 4, ());
+  TEST_EQUAL(a.m_edges, 2, ());
+  TEST_EQUAL(a.m_timedEdges, 2, ());
+  TEST_EQUAL(a.m_recordedSeconds, 20, ());
+  TEST_EQUAL(a.m_spanSeconds, 70, ());
+  TEST_EQUAL(a.m_betweenSegmentsSeconds, 50, ());
+  TEST_EQUAL(a.m_movingSeconds, 10, ());
+  TEST(a.m_length < 20 && a.m_length > 10, ());
+  TEST(a.m_maxEdgeSpeed > 1 && a.m_maxEdgeSpeed < 2, ());
+  geom.m_timestamps[1].clear();
+  auto const partial = kml::AnalyzeExploreSenseTrack(geom);
+  TEST_EQUAL(partial.m_timedEdges, 1, ());
+  TEST_EQUAL(partial.m_recordedSeconds, 10, ());
+  TEST_EQUAL(partial.m_spanSeconds, -1, ());
+  TEST_EQUAL(partial.m_betweenSegmentsSeconds, -1, ());
+  geom.m_timestamps[0][1] = geom.m_timestamps[0][0];
+  auto const zero = kml::AnalyzeExploreSenseTrack(geom);
+  TEST_EQUAL(zero.m_timedEdges, 0, ());
+  TEST_EQUAL(zero.m_recordedSeconds, 0, ());
 }
 
 }  // namespace gpx_tests

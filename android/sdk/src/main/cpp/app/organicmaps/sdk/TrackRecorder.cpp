@@ -5,6 +5,7 @@
 #include "map/track.hpp"
 #include "kml/exploresense_measurements.hpp"
 #include "kml/exploresense_measurement_graph.hpp"
+#include "kml/exploresense_track_analysis.hpp"
 
 #include <limits>
 
@@ -130,6 +131,21 @@ jdoubleArray EncodeGraph(JNIEnv * env, std::vector<kml::ExploreSenseGraphPoint> 
     env->SetDoubleArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
   return result;
 }
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSavedTrackAnalysis(
+    JNIEnv * env, jclass, jlong id)
+{
+  auto const * track = frm()->GetBookmarkManager().GetTrack(static_cast<kml::TrackId>(id));
+  if (!track) return nullptr;
+  auto const a = kml::AnalyzeExploreSenseTrack(track->GetData().m_geometry);
+  std::array<jdouble, 12> const data = {static_cast<double>(a.m_segments), static_cast<double>(a.m_points),
+      static_cast<double>(a.m_edges), static_cast<double>(a.m_timedEdges), a.m_length, a.m_timedDistance,
+      a.m_recordedSeconds, a.m_movingSeconds, a.m_movingDistance, a.m_maxEdgeSpeed,
+      a.m_spanSeconds, a.m_betweenSegmentsSeconds};
+  auto const result = env->NewDoubleArray(static_cast<jsize>(data.size()));
+  if (result) env->SetDoubleArrayRegion(result, 0, static_cast<jsize>(data.size()), data.data());
+  return result;
 }
 
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSavedElevationGraph(

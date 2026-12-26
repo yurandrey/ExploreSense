@@ -310,7 +310,7 @@ public class ChartController implements OnChartValueSelectedListener
   {
     if (mMeasurementGraph != null)
     {
-      syncMeasurementFromMap();
+      if (mMeasurementGraph.distanceAxis) syncMeasurementFromMap();
       return;
     }
     if (mTrackId == Utils.INVALID_ID)

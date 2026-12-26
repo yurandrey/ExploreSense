@@ -7,6 +7,12 @@
   android:orientation="vertical">
   <include layout="@layout/place_page_shadow_gap" />
   <Button
+    android:id="@+id/es_saved_track_analysis"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="16dp"
+    android:text="@string/es_track_analysis" />
+  <Button
     android:id="@+id/es_saved_track_rests"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"

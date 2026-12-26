@@ -3,6 +3,7 @@ package app.organicmaps.widget.placepage.sections;
 import android.os.Bundle;
 import android.widget.Button;
 import app.organicmaps.location.TrackRestPresentation;
+import app.organicmaps.location.TrackAnalysisPresentation;
 import app.organicmaps.location.TrackMeasurementPresentation;
 import app.organicmaps.sdk.location.TrackRecorder;
 import app.organicmaps.sdk.location.TrackMeasurements;
@@ -38,6 +39,7 @@ public class PlacePageTrackFragment extends Fragment
   private View mFrame;
   private View mElevationProfileView;
   private Button mRestStops;
+  private Button mAnalysis;
   private Button mMeasurements;
   private Button mGraph;
   private boolean mShowingMeasurement;
@@ -62,6 +64,7 @@ public class PlacePageTrackFragment extends Fragment
     mElevationProfileView = mFrame.findViewById(R.id.elevation_profile);
     mElevationProfileViewRenderer.initialize(mElevationProfileView);
     mRestStops=mFrame.findViewById(R.id.es_saved_track_rests);
+    mAnalysis=mFrame.findViewById(R.id.es_saved_track_analysis);
     mMeasurements=mFrame.findViewById(R.id.es_saved_track_measurements);
     mGraph=mFrame.findViewById(R.id.es_saved_track_graph);
   }
@@ -106,6 +109,7 @@ public class PlacePageTrackFragment extends Fragment
     }
 
     Track track = (Track) mapObject;
+    mAnalysis.setOnClickListener(v->TrackAnalysisPresentation.show(requireContext(),track.getTrackId()));
     String rests=TrackRecorder.nativeSavedRestInfo(track.getTrackId());
     mRestStops.setVisibility(rests.isEmpty()?View.GONE:View.VISIBLE);
     mRestStops.setText(TrackRestPresentation.summary(requireContext(),rests,false));

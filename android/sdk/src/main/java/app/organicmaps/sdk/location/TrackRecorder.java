@@ -33,6 +33,7 @@ public class TrackRecorder
   public static native double[] nativeSavedMeasurementSummary(long trackId);
   public static native double[] nativeSavedMeasurementGraph(long trackId, int fieldId);
   public static native double[] nativeSavedElevationGraph(long trackId);
+  public static native double[] nativeSavedTrackAnalysis(long trackId);
   public static native boolean nativeIsTrackRecordingEmpty();
   public static native boolean nativeIsTrackRecordingEnabled();
 
