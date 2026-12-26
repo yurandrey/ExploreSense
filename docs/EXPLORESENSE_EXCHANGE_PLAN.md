@@ -1,6 +1,6 @@
 # ExploreSense — selective user data exchange (V0.4.3)
 
-Date: 2026-12-26. User requests import/export of built routes, recorded tracks and selected saved points for sharing with other people. Additional features below are implementation choices proposed under the user's permission to add useful items. This is a scope and design checkpoint; no application implementation in this commit.
+Date: 2026-12-26. User requests import/export of built routes, recorded tracks and selected saved points for sharing with other people. Additional features below were proposed under the user's permission to add useful items and explicitly approved by the user on 2026-12-26. This is a scope and design checkpoint; no application implementation in this commit.
 
 ## Goals and existing infrastructure
 
@@ -49,3 +49,5 @@ Separate exchange manifest from backup and sync protocol. Use bounded validated 
 ## Schedule
 
 V0.4.3 after the current ordinary downloader/resource removal integration, alongside user-data adapters and Markdown migration. Start by auditing existing native selective export primitives and route snapshot API, implement reusable selection/preview and portable exchange codec, then attach UI actions; test in next explicitly authorized build. No source changes in this planning checkpoint.
+
+Approval checkpoint: user explicitly agreed to the additional formats, selectable data, preview, duplicate detection, metadata privacy and offline file exchange, then requested continued development. All remain part of V0.4.3, after resource integration and with user-data/Markdown adapters. No exchange implementation in this checkpoint.

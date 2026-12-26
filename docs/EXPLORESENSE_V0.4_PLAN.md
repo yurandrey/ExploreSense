@@ -136,3 +136,7 @@ Source 3e9b84c: settings subsection, persistent private selection, explicit crea
 ## Selective object exchange added to V0.4.3 (2026-12-26)
 
 User requests importing/exporting built routes, recorded tracks and selected saved points for person-to-person exchange. Add interoperable GPX/KML/KMZ and versioned ExploreSense exchange package with explicit selection and privacy preview; extend existing sharing/import mechanisms, not full backup restore or new network service. Additional scope and tests in EXPLORESENSE_EXCHANGE_PLAN.md. Implementation in V0.4.3 alongside user-data migration; no build trigger.
+
+## Scoped manual downloader checkpoint (2026-12-26)
+
+Source f944a18: normal manual downloader and on-map button now offer global/current-device scope when a workspace is active, with leaf expansion (512 map temporary bound), metadata-first publication and fresh catalogue/scope checks before inherited enqueue. Existing automatic/retry/update paths unchanged. Explicit removal provenance from operation graph added, physical deletion disabled pending ledger and UI. Exact-source Java verification: 7/7 methods, 28 assertions plus 3 expected rejection paths; Android/JNI/native build untested. User approved all exchange additions, plan retained in V0.4.3. Build held.
