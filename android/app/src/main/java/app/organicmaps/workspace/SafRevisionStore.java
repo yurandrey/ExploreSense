@@ -1,0 +1,165 @@
+package app.organicmaps.workspace;
+
+import android.content.ContentResolver;
+import android.content.Context;
+import android.content.UriPermission;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.provider.DocumentsContract.Document;
+import app.organicmaps.backup.LocalBackupDocuments;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+
+/** Shared, local SAF revision directory. Requires a persisted read/write tree grant.
+ * Use a dedicated directory, not arbitrary user files. No provider rename atomicity
+ * is assumed; readers verify content hashes even after publication. */
+public final class SafRevisionStore implements RevisionStore
+{
+  private static final String[] COLUMNS = {
+      Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE
+  };
+  private static final String SUFFIX = ".esr";
+  private final ContentResolver resolver;
+  private final Uri tree;
+  private final Uri directory;
+
+  public SafRevisionStore(Context context, Uri tree) throws IOException
+  {
+    if (!LocalBackupDocuments.isLocal(tree) || !DocumentsContract.isTreeUri(tree))
+      throw new IOException("Select a local document tree");
+    this.resolver = context.getContentResolver();
+    this.tree = tree;
+    this.directory = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+    checkGrant();
+    try (Cursor cursor = resolver.query(directory, COLUMNS, null, null, null))
+    {
+      if (cursor == null || !cursor.moveToFirst() || !Document.MIME_TYPE_DIR.equals(cursor.getString(2)))
+        throw new IOException("Revision directory unavailable");
+    }
+    catch (RuntimeException ex) { throw new IOException("Cannot open revision directory", ex); }
+  }
+
+  private void checkGrant() throws IOException
+  {
+    for (UriPermission permission : resolver.getPersistedUriPermissions())
+      if (tree.equals(permission.getUri()) && permission.isReadPermission() && permission.isWritePermission())
+        return;
+    throw new IOException("Workspace access was not granted or has been revoked");
+  }
+
+  /** Each publication uses a random suffix so concurrent writers never overwrite
+   * one another. A valid duplicate represents the same immutable revision. */
+  private Map<String, List<Uri>> scan() throws IOException
+  {
+    checkGrant();
+    Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(directory));
+    Map<String, List<Uri>> result = new TreeMap<>();
+    int count = 0;
+    try (Cursor cursor = resolver.query(children, COLUMNS, null, null, null))
+    {
+      if (cursor == null) throw new IOException("Cannot list shared revisions");
+      while (cursor.moveToNext())
+      {
+        if (++count > 30000) throw new IOException("Directory entry limit");
+        String name = cursor.getString(1);
+        if (name == null) throw new IOException("Unnamed document");
+        if (!name.endsWith(SUFFIX)) continue;
+        if (Document.MIME_TYPE_DIR.equals(cursor.getString(2)) ||
+            !name.matches("[0-9a-f]{64}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.esr"))
+          throw new IOException("Unexpected shared revision filename");
+        String id = name.substring(0, 64);
+        Uri uri = DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0));
+        List<Uri> copies = result.computeIfAbsent(id, key -> new ArrayList<>());
+        if (copies.size() >= 16) throw new IOException("Too many revision copies");
+        copies.add(uri);
+        if (result.size() > 10000) throw new IOException("Revision count limit");
+      }
+    }
+    catch (RuntimeException ex) { throw new IOException("Shared revision listing failed", ex); }
+    return result;
+  }
+
+  private WorkspaceRevision readDocument(Uri uri, String id) throws IOException
+  {
+    try (InputStream in = resolver.openInputStream(uri))
+    {
+      if (in == null) throw new IOException("Cannot open revision");
+      ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+      byte[] buffer = new byte[8192];
+      int count;
+      while ((count = in.read(buffer)) != -1)
+      {
+        if (count > WorkspaceRevision.MAX_ENCODED - bytes.size()) throw new IOException("Revision size limit");
+        bytes.write(buffer, 0, count);
+      }
+      return WorkspaceRevision.decode(id, bytes.toByteArray());
+    }
+    catch (RuntimeException ex) { throw new IOException("Shared revision read failed", ex); }
+  }
+
+  private String displayName(Uri uri) throws IOException
+  {
+    try (Cursor cursor = resolver.query(uri, COLUMNS, null, null, null))
+    {
+      if (cursor == null || !cursor.moveToFirst()) throw new IOException("Document unavailable");
+      return cursor.getString(1);
+    }
+    catch (RuntimeException ex) { throw new IOException("Cannot inspect document", ex); }
+  }
+
+  @Override public List<String> listIds() throws IOException { return new ArrayList<>(scan().keySet()); }
+
+  @Override public WorkspaceRevision read(String id) throws IOException
+  {
+    if (!WorkspaceRevision.validHash(id)) throw new IOException("Invalid revision ID");
+    List<Uri> copies = scan().get(id);
+    if (copies == null) throw new IOException("Shared revision missing");
+    WorkspaceRevision revision = null;
+    // Do not ignore a corrupt duplicate. The user must be told the folder is
+    // incomplete; do not treat a partially synchronized file as valid.
+    for (Uri copy : copies) revision = readDocument(copy, id);
+    return revision;
+  }
+
+  @Override public synchronized void publish(WorkspaceRevision revision) throws IOException
+  {
+    if (scan().containsKey(revision.id()))
+    {
+      read(revision.id());
+      return;
+    }
+    String name = revision.id() + "-" + UUID.randomUUID() + SUFFIX;
+    String stageName = name + ".part";
+    Uri staged = null;
+    try
+    {
+      staged = DocumentsContract.createDocument(resolver, directory, "application/octet-stream", stageName);
+      if (staged == null || !stageName.equals(displayName(staged)))
+        throw new IOException("Provider changed staging filename");
+      try (OutputStream out = resolver.openOutputStream(staged, "wt"))
+      {
+        if (out == null) throw new IOException("Cannot open staging file");
+        out.write(revision.encode());
+        out.flush();
+      }
+      readDocument(staged, revision.id());
+      Uri published = DocumentsContract.renameDocument(resolver, staged, name);
+      if (published == null) throw new IOException("Provider could not publish revision");
+      // The old URI may now refer to the published file. Never delete it.
+      staged = null;
+      if (!name.equals(displayName(published))) throw new IOException("Provider changed published filename");
+      readDocument(published, revision.id());
+    }
+    catch (RuntimeException ex) { throw new IOException("Shared revision publication failed", ex); }
+    // Leave interrupted .part files untouched. They are never applied; the
+    // private replica retains the record and may retry. No broad deletion.
+  }
+}
