@@ -160,3 +160,7 @@ Source c0294f2: coarse per-device availability reports with timestamp, checksum 
 ## Non-expiring availability and bounded automatic removal (2026-12-26)
 
 Source e344a8e removes age-based report expiry, keeps observation time and last verified state. Process-local owned map download and causally later explicit removal wired into foreground scanner with exact native file registration check, one-shot ledger and active binding epoch. Other maps still require local confirmation; not durable across restart. Actual Java regression 17/17, 77 assertions, five changed source blobs verified; native/Android behavior not compiled/tested. No build trigger.
+
+## Durable local provenance evidence and route downloader integration (2026-12-26)
+
+Source 55fbea5: explicit route map scope and cancellation, no first-run location map offer, persistent connection epoch, native local file provenance records and physical identity recheck. 26/26 actual standalone Linux C++ checks (also sanitizer run), 17/17 existing Java tests and 77 assertions, exact blob hashes matched. Native automatic removal still requires current-process live registration; persisted evidence alone does not restore authority. Android/native integration and v2 binding Robolectric test not run. No APK trigger.
