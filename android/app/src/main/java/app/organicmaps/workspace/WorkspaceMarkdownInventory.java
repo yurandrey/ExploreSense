@@ -129,6 +129,27 @@ public final class WorkspaceMarkdownInventory
     return Collections.unmodifiableMap(next);
   }
 
+  /** Explicit first materialization of a new shared note. A missing
+   * previously projected file must never be recreated by this operation. */
+  public WorkspaceNote creationCandidate(WorkspaceReplica.Snapshot snapshot,
+      Map<UUID, String> projected, UUID target, String reviewedHead) throws IOException
+  {
+    if (target == null || !WorkspaceRevision.validHash(reviewedHead))
+      throw new IOException("Invalid Markdown creation request");
+    for (Review item : review(snapshot, projected))
+      if (item.id.equals(target) && item.action == Action.NEW_SHARED && item.head != null &&
+          !item.head.deleted() && item.head.id().equals(reviewedHead))
+      {
+        WorkspaceNote note = WorkspaceNote.decode(item.head);
+        String name = WorkspaceMarkdownFile.filename(note);
+        for (FileEntry file : files)
+          if (file.folder.equalsIgnoreCase(note.folder) && file.name.equalsIgnoreCase(name))
+            throw new IOException("Markdown path occupied");
+        return note;
+      }
+    throw new IOException("Markdown creation no longer eligible");
+  }
+
   public List<Review> review(WorkspaceReplica.Snapshot snapshot, Map<UUID, String> projected)
       throws IOException
   {
