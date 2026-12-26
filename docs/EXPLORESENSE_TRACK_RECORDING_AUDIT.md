@@ -81,3 +81,7 @@ Android: rest button in existing track menu pauses/stops existing service; resum
 ## Saved rest display and portable format
 
 Saved track card shows rest count and separate total, opens detail list and centers map on last recorded position. GPX track-level extension es:restStops in urn:exploresense:track:1 carries the same metadata as KML/KMZ properties; own writer/parser preserve it, third-party editors may strip extensions. Native serializer regression now includes rest metadata, Java parser tests registered. No tests run yet. Position is last recorded fix (time visible), not a newly requested fix; permanent map pin overlay remains pending. Rest timer is snapshot when menu opened, no separate timer service.
+
+## Sensor series format and native storage (source)
+
+Reuse the existing recording stream, adding one metadata type EAndroidTrackMeasurement. A batch contains accepted location then zero or more scalar measurements. Measurement metadata never enters geometry/rendering/statistics. Fixed source/quantity codes, value, uncertainty (-1 unknown), signed offset relative to fix in ms, derived flag; raw UTC identifies the parent fix. On save, property exploresense_measurements_v1 encodes version, timestamp and retained segment/point indices; singleton segment measurements are omitted with their points. No sidecar or dependency on track name/category/native ID. Native replay test added, not run. Android collection/settings and portable import association validation follow. External sensor API remains deferred.

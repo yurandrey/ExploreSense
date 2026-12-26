@@ -98,6 +98,17 @@ std::string GpsTracker::GetRestInfo() const
   return m_track.GetRestInfo();
 }
 
+std::string GpsTracker::GetMeasurementInfo() const
+{
+  return m_track.GetMeasurementInfo();
+}
+
+void GpsTracker::AddSampleBatch(std::vector<location::GpsInfo> const & points)
+{
+  if (m_enabled && !m_track.HasStorageError())
+    m_track.AddPoints(points);
+}
+
 double GpsTracker::GetOpenRestStart() const
 {
   return m_track.GetOpenRestStart();

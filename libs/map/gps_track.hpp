@@ -53,6 +53,7 @@ public:
   double GetLastTimestamp() const;
   kml::MultiGeometry GetSaveGeometry() const;
   std::string GetRestInfo() const;
+  std::string GetMeasurementInfo() const;
   double GetOpenRestStart() const;
 
   bool IsEmpty() const;

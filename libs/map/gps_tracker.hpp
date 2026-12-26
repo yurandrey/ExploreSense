@@ -27,6 +27,8 @@ public:
   double GetLastTimestamp();
   kml::MultiGeometry GetSaveGeometry() const;
   std::string GetRestInfo() const;
+  std::string GetMeasurementInfo() const;
+  void AddSampleBatch(std::vector<location::GpsInfo> const & points);
   double GetOpenRestStart() const;
   bool AddRestEvent(location::GpsInfo const & event);
 

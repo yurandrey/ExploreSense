@@ -46,6 +46,11 @@ std::pair<size_t, size_t> GpsTrackCollection::Add(std::vector<TItem> const & ite
 
   for (auto item : items)
   {
+    if (item.IsTrackMeasurement())
+    {
+      AddMeasurement(item);
+      continue;
+    }
     if (item.IsTrackRestEvent())
     {
       AddRestEvent(item);
@@ -89,6 +94,7 @@ std::pair<size_t, size_t> GpsTrackCollection::Add(std::vector<TItem> const & ite
 
 std::pair<size_t, size_t> GpsTrackCollection::Clear(bool resetIds)
 {
+  m_measurements.clear();
   m_rests.clear();
   m_breakAfterRest=false;
   if (m_items.empty())
@@ -229,4 +235,58 @@ std::string GpsTrackCollection::GetRestInfo() const
         << ',' << stop.lat << ',' << stop.lon;
   }
   return out.str();
+}
+
+void GpsTrackCollection::AddMeasurement(TItem const & item)
+{
+  // Metadata is accepted only immediately after its recorded point, never
+  // during a rest or against an orphaned timestamp.
+  if (m_items.empty() || GetOpenRestStart()>0 || m_breakAfterRest ||
+      item.m_timestamp!=m_items.back().m_timestamp ||
+      !(item.m_latitude>=1 && item.m_latitude<=12 && std::floor(item.m_latitude)==item.m_latitude) ||
+      !(item.m_longitude>=1 && item.m_longitude<=5 && std::floor(item.m_longitude)==item.m_longitude) ||
+      !std::isfinite(item.m_altitude) ||
+      !(item.m_speed==-1 || (std::isfinite(item.m_speed) && item.m_speed>=0)) ||
+      !(std::abs(item.m_bearing)<=60000) ||
+      !(item.m_horizontalAccuracy==0 || item.m_horizontalAccuracy==1))
+    return;
+  for (auto it=m_measurements.rbegin();it!=m_measurements.rend() && it->m_timestamp==item.m_timestamp;++it)
+    if (it->m_latitude==item.m_latitude) return;
+  m_measurements.emplace_back(item);
+}
+
+std::string GpsTrackCollection::GetMeasurementInfo() const
+{
+  if (m_measurements.empty()) return {};
+  std::ostringstream out;
+  out.imbue(std::locale::classic());
+  out << "1" << std::setprecision(17);
+  size_t segment=0, measurement=0, emitted=0;
+  // Indices refer to the exact geometry written by GetSaveGeometry, excluding
+  // singleton segments. No second coordinate track is stored.
+  for (size_t first=0; first<m_items.size();)
+  {
+    size_t end=first+1;
+    while (end<m_items.size() && !m_items[end].StartsTrackSegment()) ++end;
+    bool const retained=end-first>=2;
+    for (size_t i=first;i<end;++i)
+    {
+      auto const time=m_items[i].m_timestamp;
+      while (measurement<m_measurements.size() && m_measurements[measurement].m_timestamp<time)
+        ++measurement;
+      while (measurement<m_measurements.size() && m_measurements[measurement].m_timestamp==time)
+      {
+        auto const & m=m_measurements[measurement++];
+        if (!retained) continue;
+        out << ';' << std::llround(time*1000) << ',' << segment << ',' << i-first
+            << ',' << static_cast<int>(m.m_latitude) << ',' << m.m_altitude
+            << ',' << m.m_speed << ',' << m.m_bearing << ','
+            << static_cast<int>(m.m_longitude) << ',' << static_cast<int>(m.m_horizontalAccuracy);
+        ++emitted;
+      }
+    }
+    if (retained) ++segment;
+    first=end;
+  }
+  return emitted?out.str():std::string();
 }

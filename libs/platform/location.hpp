@@ -37,7 +37,8 @@ enum TLocationSource
   EAndroidTrackSample,  // Local recorder only: already selected by the Android sampling policy.
   EAndroidTrackSegmentStart,  // First accepted sample after an explicit resume or recovery.
   EAndroidTrackRestStart,     // Metadata event, not a location fix.
-  EAndroidTrackRestEnd        // m_speed=duration in seconds (-1 unknown), m_bearing=estimated flag.
+  EAndroidTrackRestEnd,       // m_speed=duration in seconds (-1 unknown), m_bearing=estimated flag.
+  EAndroidTrackMeasurement   // Metadata: quantity, source, value, uncertainty, offset ms, derived.
 };
 
 /// Our structure ALWAYS has valid lat, lon and horizontal accuracy.
@@ -61,6 +62,7 @@ public:
   double m_bearing = -1.0;              //!< positive degrees from the true North
   double m_speed = -1.0;                //!< metres per second
 
+  bool IsTrackMeasurement() const { return m_source==EAndroidTrackMeasurement; }
   bool IsTrackRestEvent() const
   { return m_source == EAndroidTrackRestStart || m_source == EAndroidTrackRestEnd; }
   bool StartsTrackSegment() const { return m_source == EAndroidTrackSegmentStart; }

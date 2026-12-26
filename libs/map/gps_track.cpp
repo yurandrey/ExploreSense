@@ -131,6 +131,12 @@ std::string GpsTrack::GetRestInfo() const
   return m_collection ? m_collection->GetRestInfo() : std::string();
 }
 
+std::string GpsTrack::GetMeasurementInfo() const
+{
+  lock_guard<mutex> lock(m_collectionGuard);
+  return m_collection ? m_collection->GetMeasurementInfo() : std::string();
+}
+
 double GpsTrack::GetOpenRestStart() const
 {
   lock_guard<mutex> lock(m_collectionGuard);

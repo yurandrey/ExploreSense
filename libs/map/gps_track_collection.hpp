@@ -40,6 +40,7 @@ public:
   size_t GetSize() const;
   kml::MultiGeometry GetSaveGeometry() const;
   std::string GetRestInfo() const;
+  std::string GetMeasurementInfo() const;
   double GetOpenRestStart() const;
   double GetLastTimestamp() const { return m_items.empty() ? 0.0 : m_items.back().m_timestamp; }
 
@@ -75,6 +76,8 @@ private:
     bool estimated=false;
   };
   void AddRestEvent(TItem const & item);
+  void AddMeasurement(TItem const & item);
+  std::vector<TItem> m_measurements;
   std::vector<RestStop> m_rests;
   bool m_breakAfterRest=false;
   std::deque<TItem> m_items;  // asc. sorted by timestamp
