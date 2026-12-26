@@ -124,4 +124,47 @@ public class WorkspaceMarkdownInventoryTest
     try { action(inventory(file(base)), replica, Map.of(N, "a".repeat(64))); fail(); }
     catch (IOException expected) {}
   }
+  @Test public void projectionAcknowledgementRequiresExplicitExactObservation() throws Exception
+  {
+    WorkspaceNote base = note("Trip", "Title", "body");
+    WorkspaceReplica replica = new WorkspaceReplica(new Memory(), new Memory());
+    var root = live(base, A, Set.of());
+    replica.publish(root);
+    var baseline = Map.of(N, root.id());
+    var original = inventory(file(base));
+    assertTrue(original.acknowledgeExact(replica.refresh(), Map.of(), Map.of()).isEmpty());
+    assertEquals(baseline, original.acknowledgeExact(replica.refresh(), Map.of(), baseline));
+    assertEquals(baseline, original.acknowledgeExact(replica.refresh(), baseline, baseline));
+    var moved = file(note("Moved", "Title", "body"));
+    for (var files : List.of(inventory(), inventory(moved), inventory(file(base), moved)))
+    {
+      try { files.acknowledgeExact(replica.refresh(), Map.of(), baseline); fail(); }
+      catch (IOException expected) {}
+    }
+  }
+
+  @Test public void projectionAdvancesOnlyAlongVerifiedLiveHistory() throws Exception
+  {
+    WorkspaceNote base = note("Trip", "Title", "body"), changed = note("Trip", "Title", "edit");
+    WorkspaceReplica replica = new WorkspaceReplica(new Memory(), new Memory());
+    var root = live(base, A, Set.of());
+    replica.publish(root);
+    var baseline = Map.of(N, root.id());
+    var edit = live(changed, B, Set.of(root.id()));
+    replica.publish(edit);
+    var next = Map.of(N, edit.id());
+    var files = inventory(file(changed));
+    assertEquals(next, files.acknowledgeExact(replica.refresh(), baseline, next));
+    try { inventory(file(base)).acknowledgeExact(replica.refresh(), baseline, next); fail(); }
+    catch (IOException expected) {}
+    try { files.acknowledgeExact(replica.refresh(), baseline, baseline); fail(); }
+    catch (IOException expected) {}
+    replica.publish(new WorkspaceRevision(N, A, WorkspaceNote.KIND, Set.of(edit.id()), true, new byte[0]));
+    try { files.acknowledgeExact(replica.refresh(), baseline, next); fail(); }
+    catch (IOException expected) {}
+    replica.publish(live(note("Moved", "Title", "fork"), A, Set.of(root.id())));
+    try { files.acknowledgeExact(replica.refresh(), baseline, next); fail(); }
+    catch (IOException expected) {}
+  }
+
 }
