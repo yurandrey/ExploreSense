@@ -168,3 +168,7 @@ Source 55fbea5: explicit route map scope and cancellation, no first-run location
 ## Initial note publication (2026-12-26)
 
 Source ad5f6ad: stable UUID, logical folder/title and exact UTF-8 Markdown revision payload, read-only snapshot of current NotesStore, reviewed initial publication of new UUIDs only through shared revision store; identical skipped, divergent/deleted preserved. 21/21 isolated Java regression methods, 95 assertions; changed blob hashes verified, Android integration not run. No reverse sync, real .md files, attachments or other user data migration yet. Automatic deletion restoration remains disabled pending safety validation. No APK trigger.
+
+## Reviewed two-way note synchronization (2026-12-26)
+
+Source 4d1451e: manual reviewed bidirectional note synchronization via last acknowledged revision and private per-workspace/device baseline. Publish/import one-sided live changes, preserve both conflicting versions, no implicit deletion. Atomic compare/apply on current NotesStore, verify remote heads and baseline. 25/25 isolated Java tests, 113 assertions, three new blob hashes verified. Android regression added but unrun, no full build or APK trigger. Full conflict resolution and real .md storage pending.
