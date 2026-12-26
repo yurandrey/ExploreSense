@@ -27,6 +27,7 @@
       android:layout_marginEnd="@dimen/margin_base" />
   </LinearLayout>
   <LinearLayout
+    android:id="@+id/es_elevation_statistics"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginStart="@dimen/margin_half"

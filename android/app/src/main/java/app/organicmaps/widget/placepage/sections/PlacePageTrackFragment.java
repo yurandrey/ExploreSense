@@ -5,6 +5,10 @@ import android.widget.Button;
 import app.organicmaps.location.TrackRestPresentation;
 import app.organicmaps.location.TrackMeasurementPresentation;
 import app.organicmaps.sdk.location.TrackRecorder;
+import app.organicmaps.sdk.location.TrackMeasurements;
+import app.organicmaps.sdk.location.TrackMeasurementGraph;
+import app.organicmaps.util.PaletteAlertDialogBuilder;
+import java.util.ArrayList;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -35,6 +39,8 @@ public class PlacePageTrackFragment extends Fragment
   private View mElevationProfileView;
   private Button mRestStops;
   private Button mMeasurements;
+  private Button mGraph;
+  private boolean mShowingMeasurement;
 
   @Nullable
   @Override
@@ -56,6 +62,7 @@ public class PlacePageTrackFragment extends Fragment
     mElevationProfileViewRenderer.initialize(mElevationProfileView);
     mRestStops=mFrame.findViewById(R.id.es_saved_track_rests);
     mMeasurements=mFrame.findViewById(R.id.es_saved_track_measurements);
+    mGraph=mFrame.findViewById(R.id.es_saved_track_graph);
   }
 
   @Override
@@ -89,26 +96,105 @@ public class PlacePageTrackFragment extends Fragment
     // opened and clicks on a non-Track POI.
     // This callback would be called before the fragment had time to be destroyed
     if (mapObject == null || !mapObject.isTrack())
+    {
+      mTrack = null;
+      mShowingMeasurement = false;
+      mElevationProfileViewRenderer.clear();
       return;
+    }
 
     Track track = (Track) mapObject;
     String rests=TrackRecorder.nativeSavedRestInfo(track.getTrackId());
     mRestStops.setVisibility(rests.isEmpty()?View.GONE:View.VISIBLE);
     mRestStops.setText(TrackRestPresentation.summary(requireContext(),rests,false));
     mRestStops.setOnClickListener(v->TrackRestPresentation.show(requireContext(),rests,false));
-    mMeasurements.setVisibility(TrackRecorder.nativeHasSavedMeasurements(track.getTrackId())?View.VISIBLE:View.GONE);
+    boolean hasMeasurements = TrackRecorder.nativeHasSavedMeasurements(track.getTrackId());
+    mMeasurements.setVisibility(hasMeasurements?View.VISIBLE:View.GONE);
     mMeasurements.setOnClickListener(v->TrackMeasurementPresentation.show(requireContext(),track.getTrackId()));
+    mGraph.setVisibility(hasMeasurements?View.VISIBLE:View.GONE);
+    mGraph.setOnClickListener(v->chooseGraph(track));
+    boolean changed = mTrack == null || mTrack.getTrackId() != track.getTrackId();
+    mTrack = track;
+    if (changed)
+    {
+      mElevationProfileViewRenderer.clear();
+      mShowingMeasurement = false;
+      showElevation(track);
+    }
+    else if (!mShowingMeasurement && track.getElevationInfo() == null)
+      UiUtils.hide(mElevationProfileView);
+  }
+
+  private void showElevation(Track track)
+  {
+    mShowingMeasurement = false;
+    mGraph.setText(R.string.es_track_graph_choose);
     if (track.getElevationInfo() != null)
     {
-      if (mTrack == null || mTrack.getTrackId() != track.getTrackId())
-      {
-        mElevationProfileViewRenderer.render(track);
-        UiUtils.show(mElevationProfileView);
-      }
+      mElevationProfileViewRenderer.render(track);
+      UiUtils.show(mElevationProfileView);
     }
     else
+    {
+      mElevationProfileViewRenderer.clear();
       UiUtils.hide(mElevationProfileView);
-    mTrack = track;
+    }
+  }
+
+  private void chooseGraph(Track track)
+  {
+    if (mTrack == null || mTrack.getTrackId() != track.getTrackId()) return;
+    double[] summary = TrackRecorder.nativeSavedMeasurementSummary(track.getTrackId());
+    var fields = TrackMeasurements.Field.values();
+    if (summary == null || summary.length != fields.length * 7)
+    {
+      new PaletteAlertDialogBuilder(requireContext()).setMessage(R.string.es_track_measurements_invalid)
+          .setPositiveButton(android.R.string.ok, null).show();
+      return;
+    }
+    ArrayList<CharSequence> labels = new ArrayList<>();
+    ArrayList<TrackMeasurements.Field> choices = new ArrayList<>();
+    if (track.getElevationInfo() != null)
+    {
+      labels.add(getString(R.string.es_track_graph_elevation));
+      choices.add(null);
+    }
+    for (var field : fields)
+      if (summary[(field.id-1)*7] > 0)
+      {
+        labels.add(getString(TrackMeasurementPresentation.label(field)));
+        choices.add(field);
+      }
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_track_graph_choose)
+        .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> {
+          if (mTrack == null || mTrack.getTrackId() != track.getTrackId() || !isAdded()) return;
+          var field = choices.get(which);
+          if (field == null) { showElevation(mTrack); return; }
+          try
+          {
+            var graph = new TrackMeasurementGraph(field,
+                TrackRecorder.nativeSavedMeasurementGraph(track.getTrackId(), field.id));
+            mShowingMeasurement = true;
+            String label = getString(TrackMeasurementPresentation.label(field));
+            mElevationProfileViewRenderer.renderMeasurements(track.getTrackId(), graph, label);
+            mGraph.setText(getString(R.string.es_track_graph_selected, label));
+            UiUtils.show(mElevationProfileView);
+          }
+          catch (IllegalArgumentException ex)
+          {
+            new PaletteAlertDialogBuilder(requireContext()).setMessage(R.string.es_track_measurements_invalid)
+                .setPositiveButton(android.R.string.ok, null).show();
+          }
+        }).setNegativeButton(android.R.string.cancel, null).show();
+  }
+
+  @Override
+  public void onDestroyView()
+  {
+    mElevationProfileViewRenderer.clear();
+    mTrack = null;
+    mShowingMeasurement = false;
+    super.onDestroyView();
   }
 
   @Override
@@ -118,8 +204,11 @@ public class PlacePageTrackFragment extends Fragment
       return;
     mElevationProfileViewRenderer.onChartElevationActivePointChanged();
     ElevationInfo.Point point = BookmarkManager.INSTANCE.getElevationActivePointCoordinates(mTrack.getTrackId());
-    mTrack.setLat(point.getLatitude());
-    mTrack.setLon(point.getLongitude());
+    if (point != null)
+    {
+      mTrack.setLat(point.getLatitude());
+      mTrack.setLon(point.getLongitude());
+    }
   }
 
   @Override

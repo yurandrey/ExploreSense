@@ -13,7 +13,7 @@ public final class TrackMeasurementPresentation
 {
   private static final int STRIDE = 7;
 
-  private static int label(TrackMeasurements.Field field)
+  public static int label(TrackMeasurements.Field field)
   {
     return switch (field)
     {

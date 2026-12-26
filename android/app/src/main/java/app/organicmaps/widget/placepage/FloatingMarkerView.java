@@ -46,6 +46,22 @@ public class FloatingMarkerView extends RelativeLayout implements IMarker
   private View mTextContentContainer;
 
   private float mOffset;
+  @Nullable private String mMeasurementUnit;
+
+  public void setMeasurementUnit(@Nullable String unit) { mMeasurementUnit = unit; }
+
+  public static String formatGraphTime(double seconds)
+  {
+    long s = Math.max(0, (long)seconds);
+    return String.format(java.util.Locale.ROOT, "%d:%02d:%02d", s/3600, s/60%60, s%60);
+  }
+
+  public static String formatMeasurement(double value, String unit)
+  {
+    var f = java.text.NumberFormat.getNumberInstance();
+    f.setMaximumFractionDigits(3);
+    return f.format(value) + " " + unit;
+  }
 
   public FloatingMarkerView(@NonNull Context context)
   {
@@ -180,6 +196,12 @@ public class FloatingMarkerView extends RelativeLayout implements IMarker
 
   private void updatePointValues(@NonNull Entry entry)
   {
+    if (mMeasurementUnit != null && entry.getData() instanceof app.organicmaps.sdk.location.TrackMeasurementGraph.Point p)
+    {
+      mDistanceValueView.setText(formatGraphTime(entry.getX()));
+      mAltitudeView.setText(formatMeasurement(p.value, mMeasurementUnit));
+      return;
+    }
     mDistanceValueView.setText(
         StringUtils.nativeFormatDistance(entry.getX()).toString(mDistanceValueView.getContext()));
     mAltitudeView.setText(Framework.nativeFormatAltitude(entry.getY()));

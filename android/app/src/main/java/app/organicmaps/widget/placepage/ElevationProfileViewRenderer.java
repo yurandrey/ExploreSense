@@ -57,12 +57,14 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
   @NonNull
   private View mTimeContainer;
   private View mTitleContainer;
+  private View mAltitudeStats;
 
   public void render(@NonNull Track track)
   {
     final Context context = mAscent.getContext();
     TrackStatistics stats = track.getTrackStatistics();
 
+    UiUtils.show(mAltitudeStats);
     mElevationInfo = track.getElevationInfo();
     mChartController.setData(track);
     UiUtils.hide(mTitleContainer);
@@ -78,6 +80,7 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
 
   public void renderRoute(app.organicmaps.sdk.measurements.RouteElevation profile)
   {
+    UiUtils.show(mAltitudeStats);
     mElevationInfo = null;
     mChartController.setRouteData(profile);
     UiUtils.hide(mTitleContainer,mDifficultyContainer,mTimeContainer);
@@ -85,6 +88,20 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
     mDescent.setText(Framework.nativeFormatAltitude(profile.descentM));
     mMaxAltitude.setText(Framework.nativeFormatAltitude(profile.maxM));
     mMinAltitude.setText(Framework.nativeFormatAltitude(profile.minM));
+  }
+
+  public void renderMeasurements(long trackId, app.organicmaps.sdk.location.TrackMeasurementGraph graph, String label)
+  {
+    mElevationInfo = null;
+    UiUtils.hide(mAltitudeStats, mDifficultyContainer, mTimeContainer);
+    UiUtils.show(mTitleContainer);
+    mTitle.setText(mTitle.getContext().getString(R.string.es_track_graph_title, label));
+    mChartController.setMeasurementData(trackId, graph);
+  }
+
+  public void clear()
+  {
+    mChartController.onHide();
   }
 
   @NonNull
@@ -101,6 +118,7 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
     mScrollView = (NestedScrollView) view;
     mTitle = view.findViewById(R.id.title);
     mTitleContainer = view.findViewById(R.id.title_container);
+    mAltitudeStats = view.findViewById(R.id.es_elevation_statistics);
     mAscent = view.findViewById(R.id.ascent);
     mDescent = view.findViewById(R.id.descent);
     mMaxAltitude = view.findViewById(R.id.max_altitude);

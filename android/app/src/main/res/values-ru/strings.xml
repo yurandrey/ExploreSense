@@ -1679,4 +1679,8 @@
     <string name="es_track_source_network">Сетевое позиционирование</string>
     <string name="es_track_source_fused">Комбинированное позиционирование</string>
     <string name="es_track_source_other">Другой источник позиционирования</string>
+    <string name="es_track_graph_choose">Выбрать график</string>
+    <string name="es_track_graph_elevation">Исходный профиль высот</string>
+    <string name="es_track_graph_title">%1$s · Время UTC от первого отсчёта</string>
+    <string name="es_track_graph_selected">График: %1$s</string>
 </resources>

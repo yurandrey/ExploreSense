@@ -7,6 +7,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import app.organicmaps.sdk.Framework;
+import app.organicmaps.sdk.location.TrackMeasurementGraph;
 import app.organicmaps.sdk.bookmarks.data.BookmarkManager;
 import app.organicmaps.sdk.bookmarks.data.ElevationInfo;
 import app.organicmaps.sdk.bookmarks.data.Track;
@@ -26,12 +27,14 @@ import com.github.mikephil.charting.data.LineData;
 import com.github.mikephil.charting.data.LineDataSet;
 import com.github.mikephil.charting.formatter.IAxisValueFormatter;
 import com.github.mikephil.charting.highlight.Highlight;
+import com.github.mikephil.charting.interfaces.datasets.ILineDataSet;
 import com.github.mikephil.charting.listener.OnChartValueSelectedListener;
 import com.google.android.material.textview.MaterialTextView;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.IdentityHashMap;
 
 public class ChartController implements OnChartValueSelectedListener
 {
@@ -64,6 +67,9 @@ public class ChartController implements OnChartValueSelectedListener
   private long mTrackId = Utils.INVALID_ID;
   private boolean mCurrentPositionOutOfTrack = true;
   private boolean mInformSelectedActivePointToCore = true;
+  private TrackMeasurementGraph mMeasurementGraph;
+  private boolean mSyncingMeasurement;
+  private final IdentityHashMap<TrackMeasurementGraph.Point, Highlight> mMeasurementHighlights = new IdentityHashMap<>();
 
   public ChartController(@NonNull Context context)
   {
@@ -137,6 +143,7 @@ public class ChartController implements OnChartValueSelectedListener
 
   public void setData(Track track)
   {
+    resetMeasurementMode();
     mTrackId = track.getTrackId();
     ElevationInfo info = track.getElevationInfo();
     TrackStatistics stats = track.getTrackStatistics();
@@ -151,6 +158,7 @@ public class ChartController implements OnChartValueSelectedListener
   /** Calculated route data uses the identical chart renderer, without a fake saved track. */
   public void setRouteData(app.organicmaps.sdk.measurements.RouteElevation profile)
   {
+    resetMeasurementMode();
     mTrackId = Utils.INVALID_ID;
     mCurrentPositionOutOfTrack = true;
     List<Entry> values = new ArrayList<>();
@@ -159,13 +167,58 @@ public class ChartController implements OnChartValueSelectedListener
     setProfile(values,profile.minM,profile.maxM);
   }
 
-  private void setProfile(List<Entry> values,double minimum,double maximum)
+  private void resetMeasurementMode()
   {
-    LineDataSet set = new LineDataSet(values, ELEVATION_PROFILE_POINTS);
-    set.setMode(LineDataSet.Mode.CUBIC_BEZIER);
+    if (mMeasurementGraph == null) return;
+    mMeasurementGraph = null;
+    mMeasurementHighlights.clear();
+    mFloatingMarkerView.setMeasurementUnit(null);
+    mChart.getXAxis().setValueFormatter(new AxisValueFormatter(mChart));
+    mChart.getXAxis().setGranularity(CHART_AXIS_GRANULARITY);
+    mChart.highlightValues(Collections.emptyList(), Collections.emptyList());
+    mChart.fitScreen();
+  }
+
+  public void setMeasurementData(long trackId, TrackMeasurementGraph graph)
+  {
+    mTrackId = trackId;
+    mMeasurementGraph = graph;
+    mMeasurementHighlights.clear();
+    mFloatingMarkerView.setMeasurementUnit(graph.field.unit);
+    mChart.getXAxis().setGranularity(1f);
+    mChart.getXAxis().setValueFormatter((value, axis) -> FloatingMarkerView.formatGraphTime(value));
+    mChart.highlightValues(Collections.emptyList(), Collections.emptyList());
+    List<ILineDataSet> sets = new ArrayList<>();
+    for (var run : graph.runs)
+    {
+      List<Entry> values = new ArrayList<>();
+      int dataSetIndex = sets.size();
+      for (var p : run)
+      {
+        float x = (float)graph.seconds(p), y = (float)p.value;
+        values.add(new Entry(x, y, p));
+        mMeasurementHighlights.put(p, new Highlight(x, y, dataSetIndex));
+      }
+      LineDataSet set = new LineDataSet(values, graph.field.name());
+      styleDataSet(set, true, run.size() == 1);
+      sets.add(set);
+    }
+    LineData data = new LineData(sets);
+    data.setDrawValues(false);
+    mChart.setData(data);
+    mChart.fitScreen();
+    mMinAltitude.setText(FloatingMarkerView.formatMeasurement(graph.minimum, graph.field.unit));
+    mMaxAltitude.setText(FloatingMarkerView.formatMeasurement(graph.maximum, graph.field.unit));
+    mChart.invalidate();
+    syncMeasurementFromMap();
+  }
+
+  private void styleDataSet(LineDataSet set, boolean measurement, boolean singleton)
+  {
+    set.setMode(measurement ? LineDataSet.Mode.LINEAR : LineDataSet.Mode.CUBIC_BEZIER);
     set.setCubicIntensity(CUBIC_INTENSITY);
-    set.setDrawFilled(true);
-    set.setDrawCircles(false);
+    set.setDrawFilled(!measurement);
+    set.setDrawCircles(singleton);
     int lineThickness = mContext.getResources().getDimensionPixelSize(R.dimen.divider_width);
     set.setLineWidth(lineThickness);
     int color = ThemeUtils.getColor(mContext, R.attr.elevationProfileColor);
@@ -177,6 +230,12 @@ public class ChartController implements OnChartValueSelectedListener
     set.setHighlightLineWidth(lineThickness);
     set.setHighLightColor(ContextCompat.getColor(mContext, R.color.base_accent_transparent));
 
+  }
+
+  private void setProfile(List<Entry> values,double minimum,double maximum)
+  {
+    LineDataSet set = new LineDataSet(values, ELEVATION_PROFILE_POINTS);
+    styleDataSet(set, false, false);
     LineData data = new LineData(set);
     data.setValueTextSize(mContext.getResources().getDimensionPixelSize(R.dimen.text_size_icon_title));
     data.setDrawValues(false);
@@ -192,6 +251,21 @@ public class ChartController implements OnChartValueSelectedListener
   public void onValueSelected(Entry e, Highlight h)
   {
     mFloatingMarkerView.updateOffsets(e, h);
+    if (mMeasurementGraph != null)
+    {
+      mChart.highlightValues(Collections.singletonList(h), Collections.singletonList(mFloatingMarkerView));
+      if (!mSyncingMeasurement && e.getData() instanceof TrackMeasurementGraph.Point p)
+      {
+        mSyncingMeasurement = true;
+        try
+        {
+          BookmarkManager.INSTANCE.setElevationActivePoint(mTrackId, p.distance,
+              new ElevationInfo.Point(p.distance, 0, p.lat, p.lon));
+        }
+        finally { mSyncingMeasurement = false; }
+      }
+      return;
+    }
     if (mTrackId == Utils.INVALID_ID || mCurrentPositionOutOfTrack)
       mChart.highlightValues(Collections.singletonList(h), Collections.singletonList(mFloatingMarkerView));
     else
@@ -214,6 +288,7 @@ public class ChartController implements OnChartValueSelectedListener
   @Override
   public void onNothingSelected()
   {
+    if (mMeasurementGraph != null) return;
     if (mTrackId == Utils.INVALID_ID || mCurrentPositionOutOfTrack)
       return;
 
@@ -222,6 +297,7 @@ public class ChartController implements OnChartValueSelectedListener
 
   public void onCurrentPositionChanged()
   {
+    if (mMeasurementGraph != null) return;
     if (mTrackId == Utils.INVALID_ID)
       return;
 
@@ -232,10 +308,31 @@ public class ChartController implements OnChartValueSelectedListener
 
   public void onElevationActivePointChanged()
   {
+    if (mMeasurementGraph != null)
+    {
+      syncMeasurementFromMap();
+      return;
+    }
     if (mTrackId == Utils.INVALID_ID)
       return;
 
     highlightActivePointManually();
+  }
+
+  private void syncMeasurementFromMap()
+  {
+    if (mSyncingMeasurement || mTrackId == Utils.INVALID_ID || mMeasurementGraph == null) return;
+    double distance = BookmarkManager.INSTANCE.getElevationActivePointDistance(mTrackId);
+    ElevationInfo.Point coords = BookmarkManager.INSTANCE.getElevationActivePointCoordinates(mTrackId);
+    if (coords == null) return;
+    var p = mMeasurementGraph.nearest(distance, coords.getLatitude(), coords.getLongitude());
+    mSyncingMeasurement = true;
+    try
+    {
+      if (p == null) mChart.highlightValues(Collections.emptyList(), Collections.emptyList());
+      else mChart.highlightValue(mMeasurementHighlights.get(p), true);
+    }
+    finally { mSyncingMeasurement = false; }
   }
 
   private void highlightActivePointManually()
@@ -254,6 +351,7 @@ public class ChartController implements OnChartValueSelectedListener
 
   public void onHide()
   {
+    resetMeasurementMode();
     mChart.fitScreen();
     mTrackId = Utils.INVALID_ID;
   }
