@@ -29,3 +29,7 @@ Record selected available sensor measurements linked to track timestamps: speed,
 ## 4. Checkpoint and acceptance
 
 Accumulate changes before requested ARM64 WebBeta CI. Test carryover items plus recording modes, pause/resume, background lifecycle, invalid/stale positions, selected measurements, source changes, graphs and statistics, import/export/backup, old track preservation, startup and essential V0.3 regression. Report actual test results, not inferred coverage. Raw copyable APK URL and copy-only device checklist. Do not begin V0.5 before V0.4 acceptance. Desktop portability remains later; no desktop build now.
+
+## 2026-12-26 additional user requirements and first source change
+
+Add sunrise and sunset time labels directly on astronomy graph; explicit insertion of intermediate waypoints between existing points both during planning and after build. Astronomy chart source now displays Sun/Moon only, existing computed solar horizon crossings in selected timezone with vertical markers and labels, no invented polar-day events. Touch/drag directly selects time and stops playback; ±1h and accessible scroll actions retained. Polaris numeric details and other astronomy tools unchanged. Tests/build pending. Route insertion next.

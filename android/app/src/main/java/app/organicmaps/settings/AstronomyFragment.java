@@ -20,7 +20,6 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.SeekBar;
 import android.view.animation.LinearInterpolator;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -61,10 +60,8 @@ public final class AstronomyFragment extends Fragment
   private SolarRose solarRose;
   private AstronomyDayChart dayChart;
   private LinearLayout timelinePanel;
-  private SeekBar timeline;
   private Button play;
   private ValueAnimator playback;
-  private boolean settingTimeline;
   private long timelineStart, timelineEnd, lastMomentUpdate;
   private String solarDetails, lunarDetails;
   private double chartLat, chartLon, chartRod;
@@ -120,10 +117,10 @@ public final class AstronomyFragment extends Fragment
     timelinePanel.addView(dayChart, new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, page.dp(270)));
     page.text(timelinePanel, 13, false).setText(R.string.es_astro_chart_legend);
-    timeline = new SeekBar(context);
-    timeline.setMax(1440);
-    timeline.setContentDescription(getString(R.string.es_astro_timeline));
-    timelinePanel.addView(timeline);
+    dayChart.setSelectionListener(fraction -> {
+      stopPlayback();
+      showTimelineFraction(fraction,true);
+    });
     LinearLayout playbackRow = page.row(timelinePanel);
     play = page.button(playbackRow, R.string.es_astro_play);
     play.setOnClickListener(v -> {
@@ -132,18 +129,6 @@ public final class AstronomyFragment extends Fragment
     });
     page.button(playbackRow, R.string.es_astro_previous_hour).setOnClickListener(v -> shiftHour(-1));
     page.button(playbackRow, R.string.es_astro_next_hour).setOnClickListener(v -> shiftHour(1));
-    timeline.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-      @Override public void onProgressChanged(SeekBar bar, int progress, boolean user)
-      {
-        if (user && !settingTimeline && timelineEnd > timelineStart)
-        {
-          stopPlayback();
-          showTimelineFraction(progress / 1440.0, true);
-        }
-      }
-      @Override public void onStartTrackingTouch(SeekBar bar) { stopPlayback(); }
-      @Override public void onStopTrackingTouch(SeekBar bar) {}
-    });
     page.text(page.body, 20, false).setText(R.string.es_astro_sun);
     sunText = page.text(page.body, 16, false);
     page.text(page.body, 20, false).setText(R.string.es_astro_moon);
@@ -373,7 +358,7 @@ public final class AstronomyFragment extends Fragment
       lunarDetails = crossings(R.string.es_astro_moon_horizon, lunar, duration);
       timelineStart = start; timelineEnd = end;
       chartLat = lat; chartLon = lon; chartRod = rod;
-      dayChart.setDay(lat, lon, start, end, zone());
+      dayChart.setDay(lat, lon, start, end, zone(),solar);
       timelinePanel.setVisibility(View.VISIBLE);
       showTimelineFraction((selected-start)/(double)duration,true);
     }
@@ -411,9 +396,6 @@ public final class AstronomyFragment extends Fragment
     fraction = Math.max(0,Math.min(1,fraction));
     selected = Math.min(timelineEnd-1,timelineStart+Math.round((timelineEnd-timelineStart)*fraction));
     dayChart.setMoment(selected);
-    settingTimeline = true;
-    timeline.setProgress((int)Math.round(fraction*1440));
-    settingTimeline = false;
     long now = SystemClock.elapsedRealtime();
     if (exact || now-lastMomentUpdate >= 100)
     {
@@ -538,7 +520,6 @@ public final class AstronomyFragment extends Fragment
     stopPlayback();
     dayChart = null;
     timelinePanel = null;
-    timeline = null;
     play = null;
     latitude = longitude = height = null;
     date = time = null;
