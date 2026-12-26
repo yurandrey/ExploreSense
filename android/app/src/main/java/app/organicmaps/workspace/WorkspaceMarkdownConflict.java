@@ -22,9 +22,11 @@ public final class WorkspaceMarkdownConflict
     public final List<WorkspaceRevision> publications;
     public final Set<String> initialHeads, finalHeads;
     public final WorkspaceNote external;
+    private final String localHead, localHash;
 
     private Plan(String reviewId, String base, WorkspaceMarkdownInventory.FileEntry file,
-        List<WorkspaceRevision> publications, Set<String> initialHeads, Set<String> finalHeads)
+        List<WorkspaceRevision> publications, Set<String> initialHeads, Set<String> finalHeads,
+        String localHead, String localHash)
     {
       this.reviewId = reviewId;
       this.base = base;
@@ -34,6 +36,8 @@ public final class WorkspaceMarkdownConflict
       this.publications = List.copyOf(publications);
       this.initialHeads = Set.copyOf(initialHeads);
       this.finalHeads = Set.copyOf(finalHeads);
+      this.localHead = localHead;
+      this.localHash = localHash;
     }
   }
 
@@ -118,7 +122,41 @@ public final class WorkspaceMarkdownConflict
         (localHead == null ? "-" : localHead) + "\n" +
         (localBytes == null ? "-" : WorkspaceRevision.sha256(localBytes)))
         .getBytes(StandardCharsets.UTF_8));
-    return new Plan(reviewId, base, file, publications, heads, finalHeads);
+    return new Plan(reviewId, base, file, publications, heads, finalHeads, localHead,
+        localBytes == null ? null : WorkspaceRevision.sha256(localBytes));
+  }
+
+  /** Revalidate reviewed mutable inputs without replanning after the first
+   * immutable branch has been published. A different file, duplicate UUID,
+   * local edit or changed baseline must stop the remaining publication. */
+  public static void verifySource(Plan plan, WorkspaceMarkdownInventory files,
+      Map<UUID, String> projected, Map<UUID, String> localBaseline, List<WorkspaceNote> local)
+      throws IOException
+  {
+    UUID target = plan.external.id;
+    if (!plan.base.equals(projected.get(target)) ||
+        !java.util.Objects.equals(plan.localHead, localBaseline.get(target)))
+      throw new IOException("Markdown conflict baseline changed");
+    WorkspaceMarkdownInventory.FileEntry observed = null;
+    for (var file : files.files)
+      if (file.note != null && target.equals(file.note.id))
+      {
+        if (observed != null) throw new IOException("Duplicate Markdown conflict file");
+        observed = file;
+      }
+    if (observed == null || !plan.path.equals(observed.path()) || !plan.hash.equals(observed.hash) ||
+        !Arrays.equals(plan.external.encode(), observed.note.encode()))
+      throw new IOException("Reviewed Markdown conflict file changed");
+    WorkspaceNote saved = null;
+    for (var note : local)
+      if (target.equals(note.id))
+      {
+        if (saved != null) throw new IOException("Duplicate local note");
+        saved = note;
+      }
+    String hash = saved == null ? null : WorkspaceRevision.sha256(saved.encode());
+    if (!java.util.Objects.equals(plan.localHash, hash))
+      throw new IOException("Reviewed local note changed");
   }
 
   /** Verify the exact expected intermediate or final shared head set.
