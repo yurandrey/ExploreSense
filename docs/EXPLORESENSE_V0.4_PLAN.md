@@ -108,3 +108,7 @@ User approves global/all-device and current-device-only download scope instead o
 ## Workspace resource action refinement (2026-12-26)
 
 Two buttons approved: Synchronize globally and Synchronize on this device only, adding current device to existing membership. See EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md. No source changes or build trigger.
+
+## Approved V0.4.3 scope (2026-12-26)
+
+User approved shared workspace, Markdown notes in both storage modes, metadata-only resource synchronization and manual conflict resolution preserving both versions, before V0.5. Resource removal: current device only (global exclusion or remove membership), all devices, or retain exact selected devices; no unintended auto-redownload. See EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md. Earlier open scope decisions superseded. Current build held; documentation only.

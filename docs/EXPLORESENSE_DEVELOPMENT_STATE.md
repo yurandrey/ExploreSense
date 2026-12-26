@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.4.3 approved — Markdown, shared workspace and resource synchronization (2026-12-26)
+
+User approved V0.4.3 before V0.5 and preserving both versions of conflicting user data for manual resolution. Downloadable resource removal offers three choices: delete only current device (explicit exclusion from global intent or remove membership; no auto-redownload), delete all devices (durable removal, confirmed), or retain only selected device UUIDs (exact finite set, future devices excluded). Global synchronization includes current/future devices; current-device synchronization restores just its membership/exclusion. Physical removal is reconciled on each device after the metadata arrives, with proposed safety checks for active resources/dependencies and concurrent destructive changes. User-owned data is never deleted by downloadable-resource scope operations. Shared storage abstraction first, then Markdown migration, resource inventory/reconciliation and integration. See EXPLORESENSE_MARKDOWN_WORKSPACE_PLAN.md. Earlier open scheduling/removal items superseded. No application source changes or build trigger; current V0.4 build hold remains.
+
 ## Portable workspace — two resource synchronization actions (2026-12-26)
 
 User explicitly approves two buttons for resources belonging to other devices: Синхронизировать (global intent, all present/future devices) and Синхронизировать на этом устройстве (add current device UUID to existing device-only membership, leave others unchanged). Both use original source and reuse existing compatible payloads. Scope and actual installation remain separate. Deletion/demotion and exact milestone still open. Documentation only; build held.
