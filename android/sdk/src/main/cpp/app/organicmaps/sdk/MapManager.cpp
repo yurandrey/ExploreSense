@@ -309,6 +309,23 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeGetA
   UpdateItem(env, item, attrs);
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeIsWorkspaceMapLeaf(
+    JNIEnv * env, jclass, jstring id)
+{
+  if (id == nullptr)
+    return false;
+  auto const countryId = jni::ToNativeString(env, id);
+  return !countryId.starts_with("World") && GetStorage().IsLeaf(countryId);
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeCanDeleteWorkspaceMap(
+    JNIEnv * env, jclass, jstring id)
+{
+  if (id == nullptr)
+    return false;
+  return GetStorage().CanDeleteWorkspaceMap(jni::ToNativeString(env, id));
+}
+
 // static void nativeGetStatus(String root);
 JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeGetStatus(JNIEnv * env, jclass clazz,
                                                                                       jstring root)

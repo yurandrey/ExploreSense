@@ -577,6 +577,9 @@ public:
   /// @return true iff \a countryId is a leaf of the tree.
   bool IsLeaf(CountryId const & countryId) const;
 
+  /// Workspace deletion must never follow old-map aliases or delete bundled maps.
+  bool CanDeleteWorkspaceMap(CountryId const & countryId) const;
+
   // Returns true iff |countryId| is an inner node of the tree.
   bool IsInnerNode(CountryId const & countryId) const;
 

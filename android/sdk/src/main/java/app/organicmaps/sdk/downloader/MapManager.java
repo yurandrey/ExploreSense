@@ -184,6 +184,13 @@ public final class MapManager
    */
   public static native int nativeGetStatus(String root);
 
+  /** Validate a workspace resource before any status or download JNI call.
+   * Only real leaf regions, never a group, World or an unknown ID. */
+  public static native boolean nativeIsWorkspaceMapLeaf(String countryId);
+
+  /** A direct, non-bundled registered map, not a deprecated shared fallback. */
+  public static native boolean nativeCanDeleteWorkspaceMap(String countryId);
+
   /**
    * Returns downloading error for given {@code root} node.
    */

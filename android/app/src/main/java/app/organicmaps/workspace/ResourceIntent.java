@@ -114,6 +114,23 @@ public final class ResourceIntent
     return bytes.toByteArray();
   }
 
+  /** Discover the key from a portable record, without trusting it as a URL or path. */
+  public static Key keyOf(WorkspaceRevision revision) throws IOException
+  {
+    if (!KIND.equals(revision.kind()) || revision.deleted())
+      throw new IOException("Wrong resource revision");
+    byte[] bytes = revision.payload();
+    if (bytes.length > 70000) throw new IOException("Resource metadata limit");
+    try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes)))
+    {
+      if (in.readInt() != MAGIC) throw new IOException("Unknown resource operation format");
+      Key key = new Key(in.readUTF(), in.readUTF(), in.readUTF());
+      decode(key, revision);
+      return key;
+    }
+    catch (IllegalArgumentException ex) { throw new IOException("Invalid resource key", ex); }
+  }
+
   private static ResourceIntent decode(Key expected, WorkspaceRevision revision) throws IOException
   {
     if (!expected.id().equals(revision.objectId()) || !KIND.equals(revision.kind()) || revision.deleted())

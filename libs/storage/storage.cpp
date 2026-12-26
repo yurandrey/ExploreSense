@@ -730,6 +730,20 @@ bool Storage::IsLeaf(CountryId const & countryId) const
   return node != nullptr && node->ChildrenCount() == 0;
 }
 
+bool Storage::CanDeleteWorkspaceMap(CountryId const & countryId) const
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (IsWorldCountryID(countryId) || !IsLeaf(countryId))
+    return false;
+  auto const it = m_localFiles.find(countryId);
+  if (it == m_localFiles.end() || it->second.empty())
+    return false;
+  for (auto const & file : it->second)
+    if (!file || file->IsInBundle())
+      return false;
+  return true;
+}
+
 bool Storage::IsInnerNode(CountryId const & countryId) const
 {
   if (!IsCountryIdValid(countryId))
