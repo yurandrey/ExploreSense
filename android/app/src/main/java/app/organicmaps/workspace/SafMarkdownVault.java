@@ -291,9 +291,11 @@ public final class SafMarkdownVault
     {
       case INITIAL:
       case STAGED:
+      case STAGE_INCOMPLETE:
         if (!plan.before.sameFiles(inventory)) throw new IOException("Markdown recovery inventory changed");
         break;
       case BACKED_UP:
+      case BACKUP_ONLY:
         if (!plan.withoutOriginal.sameFiles(inventory)) throw new IOException("Markdown recovery inventory changed");
         break;
       case PROMOTED:
@@ -402,7 +404,8 @@ public final class SafMarkdownVault
     Uri parent = folder(plan.previous.folder, false);
     guard.run();
     requirePhase(parent, plan, intent, reviewedPhase);
-    if (reviewedPhase == WorkspaceMarkdownUpdate.Phase.BACKED_UP)
+    if (reviewedPhase == WorkspaceMarkdownUpdate.Phase.BACKED_UP ||
+        reviewedPhase == WorkspaceMarkdownUpdate.Phase.BACKUP_ONLY)
       renameChild(parent, WorkspaceMarkdownUpdateJournal.backupName(intent), plan.name,
           plan.previous.text.getBytes(StandardCharsets.UTF_8));
     return verifyCancelled(plan, intent);
@@ -412,7 +415,8 @@ public final class SafMarkdownVault
       throws IOException
   {
     var phase = replacementPhase(plan, intent);
-    if (phase != WorkspaceMarkdownUpdate.Phase.INITIAL && phase != WorkspaceMarkdownUpdate.Phase.STAGED)
+    if (phase != WorkspaceMarkdownUpdate.Phase.INITIAL && phase != WorkspaceMarkdownUpdate.Phase.STAGED &&
+        phase != WorkspaceMarkdownUpdate.Phase.STAGE_INCOMPLETE)
       throw new IOException("Original Markdown file not restored");
     var files = scan();
     if (!plan.before.sameFiles(files) || replacementPhase(plan, intent) != phase)
