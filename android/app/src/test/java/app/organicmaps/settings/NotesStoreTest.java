@@ -395,4 +395,35 @@ public class NotesStoreTest
     assertTrue(store.deletionEvidence().isEmpty());
   }
 
+
+  @Test public void acknowledgedDeletionCleanupPreservesUnreviewedAndNewerEvidence() throws Exception
+  {
+    File directory = folder.newFolder();
+    NotesStore store = new NotesStore(directory);
+    String a = NotesStore.newId(), b = NotesStore.newId(), c = NotesStore.newId();
+    var workspace = java.util.UUID.randomUUID();
+    var epoch = java.util.UUID.randomUUID();
+    store.write(a, "first");
+    store.write(b, "second");
+    store.write(c, "third");
+    store.deleteReviewed(store.deletionCandidate(a), workspace, epoch);
+    store.deleteReviewed(store.deletionCandidate(b), workspace, epoch);
+    store.deleteReviewed(store.deletionCandidate(c), workspace, epoch);
+    var reviewed = store.deletionEvidence();
+    var first = reviewed.stream().filter(e -> e.noteId.toString().equals(a)).findFirst().orElseThrow();
+    var third = reviewed.stream().filter(e -> e.noteId.toString().equals(c)).findFirst().orElseThrow();
+    store.write(c, "new third");
+    store.deleteReviewed(store.deletionCandidate(c), workspace, epoch);
+    store.clearAcknowledgedDeletions(java.util.List.of(first, third));
+    var restored = new NotesStore(directory);
+    assertEquals(2, restored.deletionEvidence().size());
+    assertTrue(restored.deletionEvidence().stream().anyMatch(e -> e.noteId.toString().equals(b)));
+    assertTrue(restored.deletionEvidence().stream().anyMatch(e -> e.noteId.toString().equals(c) && !e.equals(third)));
+    assertNull(restored.read(a));
+    restored.write(a, "restored");
+    restored.clearAcknowledgedDeletions(java.util.List.of(first));
+    assertEquals("restored", restored.read(a));
+    assertEquals(2, restored.deletionEvidence().size());
+  }
+
 }
