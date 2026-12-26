@@ -131,6 +131,76 @@ public final class WorkspaceNoteResolution
     catch (IllegalArgumentException ex) { throw new IOException("Cannot resolve note conflict", ex); }
   }
 
+  /** Explicit deletion of an exactly reviewed conflict. If a local note
+   * remains, acknowledge its preserved live parent, not the tombstone.
+   * The ordinary incoming-removal pipeline will detach links and delete it. */
+  public static final class DeletionPlan
+  {
+    public final List<WorkspaceRevision> publications;
+    public final Map<UUID, String> acknowledged;
+    public final WorkspaceRevision tombstone;
+
+    private DeletionPlan(List<WorkspaceRevision> publications, Map<UUID, String> acknowledged,
+                         WorkspaceRevision tombstone)
+    {
+      this.publications = List.copyOf(publications);
+      this.acknowledged = Collections.unmodifiableMap(new TreeMap<>(acknowledged));
+      this.tombstone = tombstone;
+    }
+  }
+
+  public static DeletionPlan prepareDeletion(WorkspaceReplica.Snapshot snapshot, UUID author,
+      List<WorkspaceNote> local, Map<UUID, String> baseline, String reviewed,
+      UUID target, Map<UUID, String> deletionProofs) throws IOException
+  {
+    WorkspaceNoteSync.Plan current = WorkspaceNoteSync.prepare(snapshot, author, local, baseline, deletionProofs);
+    if (!current.reviewId.equals(reviewed)) throw new IOException("Note conflict changed");
+    WorkspaceNoteSync.Entry conflict = null;
+    for (WorkspaceNoteSync.Entry entry : current.entries)
+      if (entry.id.equals(target) && entry.action == WorkspaceNoteSync.Action.CONFLICT)
+        conflict = entry;
+    if (conflict == null || conflict.remote.isEmpty()) throw new IOException("No reviewed conflict");
+    Set<String> parents = new TreeSet<>();
+    List<WorkspaceRevision> publications = new ArrayList<>();
+    Map<UUID, String> acknowledged = new TreeMap<>(baseline);
+    WorkspaceRevision localParent = null;
+    byte[] content = conflict.local == null ? null : conflict.local.encode();
+    for (WorkspaceRevision remote : conflict.remote)
+    {
+      parents.add(remote.id());
+      if (content != null && !remote.deleted() && Arrays.equals(content, remote.payload()))
+        localParent = remote;
+    }
+    try
+    {
+      if (content != null && localParent == null)
+      {
+        // Preserve the exact local version as a direct live parent, even
+        // when equal bytes exist only in a superseded historical record.
+        String base = baseline.get(target);
+        localParent = new WorkspaceRevision(target, author, WorkspaceNote.KIND,
+            base == null ? Set.of() : Set.of(base), false, content);
+        publications.add(localParent);
+        parents.add(localParent.id());
+      }
+      WorkspaceRevision tombstone = new WorkspaceRevision(target, author, WorkspaceNote.KIND,
+          parents, true, new byte[0]);
+      publications.add(tombstone);
+      acknowledged.put(target, localParent == null ? tombstone.id() : localParent.id());
+      snapshot.requireCapacity(publications);
+      return new DeletionPlan(publications, acknowledged, tombstone);
+    }
+    catch (IllegalArgumentException ex) { throw new IOException("Cannot resolve deletion conflict", ex); }
+  }
+
+  public static boolean verifiedDeletion(WorkspaceReplica.Snapshot snapshot, DeletionPlan plan)
+  {
+    if (!snapshot.sharedComplete()) return false;
+    WorkspaceHistory history = snapshot.history(plan.tombstone.objectId(), WorkspaceNote.KIND);
+    return history.state() == WorkspaceHistory.State.DELETED &&
+        history.headIds().equals(Set.of(plan.tombstone.id()));
+  }
+
   public static boolean verified(WorkspaceReplica.Snapshot snapshot, Plan plan)
   {
     if (!snapshot.sharedComplete()) return false;
