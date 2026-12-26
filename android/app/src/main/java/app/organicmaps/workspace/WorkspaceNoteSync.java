@@ -13,7 +13,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 /** Three-way note synchronization. A baseline is the exact last acknowledged
- * live revision, not a timestamp. Missing local notes are never implicit deletes. */
+ * revision (live or tombstone), not a timestamp. Missing local notes are never implicit deletes. */
 public final class WorkspaceNoteSync
 {
   private WorkspaceNoteSync() {}
@@ -68,14 +68,28 @@ public final class WorkspaceNoteSync
   public static Plan prepare(WorkspaceReplica.Snapshot snapshot, UUID author, List<WorkspaceNote> local,
                              Map<UUID, String> baseline) throws IOException
   {
-    if (!snapshot.sharedComplete() || author == null || local.size() > 10000 || baseline.size() > 10000)
+    return prepare(snapshot, author, local, baseline, Map.of());
+  }
+
+  /** deletionProofs contains only local, binding-checked evidence for absent
+   * notes. An empty digest denotes a prior deletion with no current authority. */
+  public static Plan prepare(WorkspaceReplica.Snapshot snapshot, UUID author, List<WorkspaceNote> local,
+                             Map<UUID, String> baseline, Map<UUID, String> deletionProofs) throws IOException
+  {
+    if (!snapshot.sharedComplete() || author == null || local.size() > 10000 || baseline.size() > 10000 ||
+        deletionProofs.size() > 10000)
       throw new IOException("Incomplete or oversized note inventory");
     Map<UUID, WorkspaceNote> notes = new TreeMap<>();
     for (WorkspaceNote note : local)
       if (notes.put(note.id, note) != null) throw new IOException("Duplicate note UUID");
+    for (Map.Entry<UUID, String> proof : deletionProofs.entrySet())
+      if (proof.getKey() == null || notes.containsKey(proof.getKey()) ||
+          proof.getValue() == null || (!proof.getValue().isEmpty() && !WorkspaceRevision.validHash(proof.getValue())))
+        throw new IOException("Invalid note deletion proof");
     Set<UUID> ids = new TreeSet<>(snapshot.objectIds(WorkspaceNote.KIND));
     ids.addAll(notes.keySet());
     ids.addAll(baseline.keySet());
+    // Proof-only objects with no shared history need no remote operation.
     if (ids.size() > 10000) throw new IOException("Note count limit");
 
     List<Entry> entries = new ArrayList<>();
@@ -98,10 +112,12 @@ public final class WorkspaceNoteSync
           if (!revision.deleted()) WorkspaceNote.decode(revision);
           if (revision.id().equals(baseId)) base = revision;
         }
-        if (baseline.containsKey(id) && (!WorkspaceRevision.validHash(baseId) || base == null || base.deleted()))
+        if (baseline.containsKey(id) && (!WorkspaceRevision.validHash(baseId) || base == null))
           throw new IOException("Missing or invalid note baseline");
         review.append(id).append(':').append(content == null ? "-" : WorkspaceRevision.sha256(content))
             .append(':').append(baseId == null ? "-" : baseId).append(':');
+        String proof = deletionProofs.get(id);
+        review.append(proof == null ? "-" : proof).append(':');
         for (String head : history.headIds()) review.append(head).append(',');
         review.append('\n');
         Action action = Action.CONFLICT;
@@ -122,13 +138,21 @@ public final class WorkspaceNoteSync
             action = Action.UNCHANGED;
             acknowledged.put(id, remote.id());
           }
-          else if (descendant && base == null && here == null)
+          else if (here == null && base != null && !base.deleted() &&
+              remote.id().equals(baseId) && proof != null &&
+              proof.equals(WorkspaceRevision.sha256(remote.payload())))
+          {
+            action = Action.PUBLISH;
+            publish = history.edit(author, true, new byte[0]);
+          }
+          else if (descendant && here == null && (base == null && proof == null ||
+              base != null && base.deleted()))
           {
             action = Action.IMPORT;
             incoming = WorkspaceNote.decode(remote);
             acknowledged.put(id, remote.id());
           }
-          else if (descendant && base != null && here != null)
+          else if (descendant && base != null && !base.deleted() && here != null)
           {
             if (Arrays.equals(content, base.payload()) ||
                 includesResolvedLocalVersion(revisions, remote, baseId, content))
@@ -144,8 +168,16 @@ public final class WorkspaceNoteSync
             }
           }
         }
-        else if (history.state() == WorkspaceHistory.State.DELETED && here == null && base == null)
-          action = Action.UNCHANGED;
+        else if (history.state() == WorkspaceHistory.State.DELETED && here == null)
+        {
+          WorkspaceRevision remote = history.heads().get(0);
+          if (base == null || remote.id().equals(baseId) ||
+              WorkspaceMapOwnership.descendsFrom(revisions, remote.id(), baseId))
+          {
+            action = Action.UNCHANGED;
+            acknowledged.put(id, remote.id());
+          }
+        }
 
         if (publish != null)
         {
