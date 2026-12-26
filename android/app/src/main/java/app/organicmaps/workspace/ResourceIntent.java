@@ -275,6 +275,52 @@ public final class ResourceIntent
     return new Evaluation(State.CONFLICT, null, heads, mergeAdditions(heads, records, operations, scopes) != null);
   }
 
+  /** Identify an explicit destructive intent which still applies to this device.
+   * Mere exclusion from a finite scope, or absence of a local file, is not
+   * authorization. A directive is evidence only; a device-local execution ledger,
+   * fresh binding/history validation and provider safety checks are still required.
+   * A conflict resolution alone cannot authorize physical deletion. */
+  public static String removalDirective(Key key, Collection<WorkspaceRevision> input, UUID device) throws IOException
+  {
+    Objects.requireNonNull(device);
+    Evaluation evaluation = evaluate(key, input);
+    if (evaluation.state() != State.READY || evaluation.heads().isEmpty() || evaluation.scope().wants(device))
+      return null;
+    Map<String, WorkspaceRevision> records = new HashMap<>();
+    for (WorkspaceRevision revision : input) records.put(revision.id(), revision);
+    String id = evaluation.heads().iterator().next();
+    while (id != null)
+    {
+      WorkspaceRevision revision = records.get(id);
+      if (revision == null) throw new IOException("Missing removal ancestor");
+      ResourceIntent op = decode(key, revision);
+      switch (op.action)
+      {
+        case REMOVE_ALL:
+          return id;
+        case RETAIN_ONLY:
+          return op.replacement.wants(device) ? null : id;
+        case REMOVE_HERE:
+          if (revision.authorId().equals(device)) return id;
+          break;
+        case SYNC_ALL:
+        case RESOLVE:
+          return null;
+        case SYNC_HERE:
+          if (revision.authorId().equals(device)) return null;
+          break;
+        case MERGE_ADDITIONS:
+          // evaluate() already proved direct SYNC_HERE siblings on one base.
+          // An excluded device cannot have been re-added by those operations.
+          WorkspaceRevision branch = records.get(revision.parents().iterator().next());
+          id = branch.parents().isEmpty() ? null : branch.parents().iterator().next();
+          continue;
+      }
+      id = revision.parents().isEmpty() ? null : revision.parents().iterator().next();
+    }
+    return null;
+  }
+
   public WorkspaceRevision append(UUID author, Collection<WorkspaceRevision> input) throws IOException
   {
     if (MERGE_AUTHOR.equals(author)) throw new IOException("Reserved author");

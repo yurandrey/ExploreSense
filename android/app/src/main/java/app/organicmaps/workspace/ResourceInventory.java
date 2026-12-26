@@ -23,6 +23,12 @@ public final class ResourceInventory
       evaluation = ResourceIntent.evaluate(key, this.revisions);
     }
 
+    /** Evidence of a removal operation, not permission to execute it yet. */
+    public String removalDirective(UUID device) throws IOException
+    {
+      return ResourceIntent.removalDirective(key, revisions, device);
+    }
+
     public WorkspaceRevision automaticMerge() throws IOException
     {
       return ResourceIntent.merge(key, revisions);

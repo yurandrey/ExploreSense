@@ -115,14 +115,28 @@ public final class WorkspaceMapDownloads
           notice(activity, R.string.es_ws_download_pending);
           return;
         }
+        if (!sameCatalogueSelection(root, keys))
+        {
+          notice(activity, R.string.es_ws_download_pending);
+          return;
+        }
         // Keep the original aggregate space and mobile-data consent checks.
         // Re-read the workspace after the consent dialog, before any enqueue.
-        MapManagerHelper.warnOn3g(activity, root, () -> apply(activity, binding, keys, all, onAccept));
+        MapManagerHelper.warnOn3g(activity, root, () -> apply(activity, binding, root, keys, all, onAccept));
       });
     });
   }
 
-  private static void apply(Activity activity, ActiveWorkspace binding,
+  private static boolean sameCatalogueSelection(String root, List<ResourceIntent.Key> keys)
+  {
+    List<String> leaves = new ArrayList<>();
+    if (!MapManager.nativeListWorkspaceMapLeaves(root, leaves)) return false;
+    Set<String> expected = new HashSet<>();
+    for (ResourceIntent.Key key : keys) expected.add(key.resource);
+    return expected.size() == leaves.size() && expected.equals(new HashSet<>(leaves));
+  }
+
+  private static void apply(Activity activity, ActiveWorkspace binding, String root,
       List<ResourceIntent.Key> keys, boolean all, @Nullable Runnable onAccept)
   {
     if (!visible(activity) || !BUSY.add(activity)) return;
@@ -135,7 +149,8 @@ public final class WorkspaceMapDownloads
       MAIN.post(() -> {
         BUSY.remove(activity);
         if (!visible(activity)) return;
-        if (ready == null || !WorkspaceDownloadBatch.approved(ready.inventory, ready.device.id(), keys, all))
+        if (ready == null || !sameCatalogueSelection(root, keys) ||
+            !WorkspaceDownloadBatch.approved(ready.inventory, ready.device.id(), keys, all))
         {
           notice(activity, R.string.es_ws_download_pending);
           return;

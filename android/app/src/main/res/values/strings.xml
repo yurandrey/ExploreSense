@@ -1829,7 +1829,7 @@
     <string name="es_ws_unregistered">Installed maps outside the shared inventory</string>
     <string name="es_ws_unregistered_summary">Tap to register metadata without downloading again.</string>
     <string name="es_ws_download_scope">Map download scope</string>
-    <string name="es_ws_download_scope_count">Selected maps: %1$d. Only the list is synchronized; each device downloads its own files.</string>
+    <string name="es_ws_download_scope_count">Selected maps: %1$d. Only the list is synchronized; each device downloads its own files. Downloading here does not remove existing requests on other devices.</string>
     <string name="es_ws_download_all">Download on all devices</string>
     <string name="es_ws_download_here">Download only on this device</string>
     <string name="es_ws_download_unavailable">The shared request could not be verified or fully saved. Some metadata may already have been saved. Download without changing the shared list, or cancel and check Shared storage.</string>
