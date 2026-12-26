@@ -148,3 +148,7 @@ Source adc32d2: all three scope choices in shared-storage resource menu, confirm
 ## Ordinary downloader removal and foreground reconciliation (2026-12-26)
 
 Source 3eec57c: three removal scopes available in ordinary downloader including leaf batches, exact reviewed-head validation, foreground periodic desired-map reconciliation on main map activity; connected location autodownload no longer bypasses desired scope. 12/12 isolated Java tests, 49 assertions; new exact hashes and static hooks/localization checked. Physical removal still separately confirmed in shared storage, cancellation/route paths and auto-delete pending. No Android/native build or APK trigger.
+
+## Location autodownload removal and local pause checkpoint (2026-12-26)
+
+User requests permanent removal of map downloads by location. Source bc2679c removes active location-autodownload branch, settings switch and deferred request, keeps manual/route/shared inventory downloads; old backup field accepted and ignored, new false. Persistent local download pause prevents normal workspace scans restarting cancelled map, explicit resume action and generation checks. Exact Java tests 3/3, 10 assertions plus two expected errors, hashes checked; Android persistence/integration untested. Auto physical removal and remote availability pending. Build held.
