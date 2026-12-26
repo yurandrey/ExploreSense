@@ -19,8 +19,13 @@ final class WorkspaceNoteCheckpoint
 
   WorkspaceNoteCheckpoint(Context context, UUID workspace, UUID device)
   {
-    path = new File(new File(new File(context.getNoBackupFilesDir(), "exploresense-note-sync"),
-        workspace.toString()), device + ".baseline");
+    this(new File(new File(new File(context.getNoBackupFilesDir(), "exploresense-note-sync"),
+        workspace.toString()), device + ".baseline"));
+  }
+
+  WorkspaceNoteCheckpoint(File path)
+  {
+    this.path = path;
   }
 
   Map<UUID, String> read() throws IOException
