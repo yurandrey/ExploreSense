@@ -1713,6 +1713,9 @@
     <string name="es_track_sampling_help">Distance is measured from the last recorded position. The actual interval depends on available location fixes. Settings apply to this recording session.</string>
     <string name="es_track_sampling_invalid">Enter valid values within the indicated ranges.</string>
     <string name="es_track_recovered_title">Unfinished track recording</string>
-    <string name="es_track_recovered_help">Recording was interrupted. Save the recovered track or discard it. No new points are being recorded. Resuming a broken segment is not available yet.</string>
-    <string name="es_track_recovered_empty">Recording was interrupted before two valid points were recorded. There is not enough data to save a track. You can discard it or leave it unchanged.</string>
+    <string name="es_track_pause">Pause recording</string>
+    <string name="es_track_resume">Resume recording</string>
+    <string name="es_track_paused">Track recording paused</string>
+    <string name="es_track_discard_confirm">Discard the entire unfinished recording?</string>
+    <string name="es_track_singleton_warning">Save the recorded segments? Segments with only one point cannot be stored as KML or GPX track lines and will not be included.</string>
 </resources>

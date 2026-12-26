@@ -296,8 +296,8 @@ public class MwmApplication extends Application implements Application.ActivityL
       Logger.i(LOCATION_TAG, "Navigation is in progress, keeping location in the background");
     else if (!Map.isEngineCreated() || LocationState.getMode() == LocationState.PENDING_POSITION)
       Logger.i(LOCATION_TAG, "PENDING_POSITION mode, keeping location in the background");
-    else if (TrackRecorder.nativeIsTrackRecordingEnabled())
-      Logger.i(LOCATION_TAG, "Track Recordr is active, keeping location in the background");
+    else if (TrackRecorder.isActiveOrStarting())
+      Logger.i(LOCATION_TAG, "Track recorder is active, keeping location in the background");
     else
     {
       Logger.i(LOCATION_TAG, "Stopping location in the background");

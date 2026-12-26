@@ -10,7 +10,9 @@ import app.organicmaps.sdk.util.Config;
 public class TrackRecorder
 {
   private static TrackSamplingPolicy session;
-  private static boolean starting;
+  private static boolean starting, paused, firstSample;
+  private static long generation;
+  private static String sessionSettings;
 
   public static native void nativeStartTrackRecording();
   public static native void nativeStopTrackRecording();
@@ -21,7 +23,7 @@ public class TrackRecorder
 
   private static native long nativeLastRecordedUtcMs();
   private static native void nativeRecordSample(long time,double lat,double lon,float accuracy,
-      double altitude,float speed,float bearing,float verticalAccuracy);
+      double altitude,float speed,float bearing,float verticalAccuracy,boolean segmentStart);
 
   public static TrackSamplingPolicy settings()
   {
@@ -29,19 +31,54 @@ public class TrackRecorder
     catch (IllegalArgumentException ex) { return TrackSamplingPolicy.parse(TrackSamplingPolicy.DEFAULT_SETTINGS,0,0); }
   }
 
-  public static synchronized void markStarting() { starting=true; }
-
-  public static synchronized boolean isActiveOrStarting() { return starting || session != null; }
-
-  public static synchronized void beginSampling()
+  public static synchronized long markStarting()
   {
-    starting=false;
-    if (session != null || !nativeIsTrackRecordingEnabled()) return;
-    session=TrackSamplingPolicy.parse(settings().encode(),SystemClock.elapsedRealtimeNanos(),
-        nativeLastRecordedUtcMs());
+    starting=true;
+    return ++generation;
   }
 
-  public static synchronized void endSampling() { session=null; starting=false; }
+  public static synchronized boolean isActiveOrStarting() { return starting || session != null; }
+  public static synchronized boolean isStarting() { return starting; }
+  public static synchronized boolean isPaused() { return paused; }
+  public static synchronized boolean isCurrentStart(long token)
+  { return token==generation && (starting || session!=null); }
+
+  public static synchronized boolean beginSampling(long token)
+  {
+    if (!isCurrentStart(token) || !nativeIsTrackRecordingEnabled()) return false;
+    starting=false;
+    if (session != null) return true;
+    if (sessionSettings==null) sessionSettings=settings().encode();
+    session=TrackSamplingPolicy.parse(sessionSettings,SystemClock.elapsedRealtimeNanos(),
+        nativeLastRecordedUtcMs());
+    paused=false;
+    firstSample=true;
+    return true;
+  }
+
+  public static synchronized void pauseSampling()
+  {
+    ++generation;
+    session=null;
+    starting=false;
+    paused=true;
+    nativeLastRecordedUtcMs(); // Drain queued samples before suspending the service.
+  }
+
+  public static synchronized void serviceStopped(long token)
+  {
+    if (token!=generation) return;
+    session=null;
+    starting=false;
+  }
+
+  public static synchronized void endSampling()
+  {
+    ++generation;
+    session=null;
+    starting=paused=firstSample=false;
+    sessionSettings=null;
+  }
 
   public static synchronized void offerLocation(Location fix)
   {
@@ -52,6 +89,7 @@ public class TrackRecorder
         fix.getVerticalAccuracyMeters() : -1;
     nativeRecordSample(fix.getTime(),fix.getLatitude(),fix.getLongitude(),fix.getAccuracy(),
         fix.hasAltitude() ? fix.getAltitude() : Double.NaN,
-        fix.hasSpeed() ? fix.getSpeed() : -1,fix.hasBearing() ? fix.getBearing() : -1,vertical);
+        fix.hasSpeed() ? fix.getSpeed() : -1,fix.hasBearing() ? fix.getBearing() : -1,vertical,firstSample);
+    firstSample=false;
   }
 }

@@ -43,6 +43,8 @@ public class TrackRecordingService extends Service implements LocationListener
   private NotificationCompat.Builder mWarningBuilder;
   private PendingIntent mPendingIntent;
   private PendingIntent mExitPendingIntent;
+  private static final String START_TOKEN = "es_track_start_token";
+  private long mStartToken = -1;
 
   @Nullable
   @Override
@@ -54,18 +56,15 @@ public class TrackRecordingService extends Service implements LocationListener
   @RequiresPermission(value = ACCESS_FINE_LOCATION)
   public static void startForegroundService(@NonNull Context context)
   {
-    TrackRecorder.markStarting();
+    long token=TrackRecorder.markStarting();
     try
     {
-      // Do not clear the previous native recording if Android rejects the service start.
-      ContextCompat.startForegroundService(context,new Intent(context,TrackRecordingService.class));
-      if (!TrackRecorder.nativeIsTrackRecordingEnabled())
-        TrackRecorder.nativeStartTrackRecording();
-      MwmApplication.from(context).getLocationHelper().restartWithNewMode();
+      ContextCompat.startForegroundService(context,new Intent(context,TrackRecordingService.class)
+          .putExtra(START_TOKEN,token));
     }
     catch (RuntimeException ex)
     {
-      TrackRecorder.endSampling();
+      TrackRecorder.serviceStopped(token);
       throw ex;
     }
   }
@@ -141,17 +140,25 @@ public class TrackRecordingService extends Service implements LocationListener
   {
     mNotificationBuilder = null;
     mWarningBuilder = null;
-    TrackRecorder.endSampling();
+    TrackRecorder.serviceStopped(mStartToken);
     // Explicit save/discard already stops the native tracker. An unexpected service
     // shutdown must retain the unfinished session flag and file for recovery.
     if (MwmApplication.from(this).getOrganicMaps().arePlatformAndCoreInitialized())
       MwmApplication.from(this).getLocationHelper().removeListener(this);
     // The notification is cancelled automatically by the system.
+    super.onDestroy();
   }
 
   @Override
   public int onStartCommand(@NonNull Intent intent, int flags, int startId)
   {
+    long token=intent.getLongExtra(START_TOKEN,-1);
+    if (!TrackRecorder.isCurrentStart(token))
+    {
+      stopSelfResult(startId);
+      return START_NOT_STICKY;
+    }
+    mStartToken=token;
     if (!MwmApplication.from(this).getOrganicMaps().arePlatformAndCoreInitialized())
     {
       Logger.w(TAG, "Application is not initialized");
@@ -166,13 +173,6 @@ public class TrackRecordingService extends Service implements LocationListener
       Logger.w(TAG, "Permission ACCESS_FINE_LOCATION is not granted, skipping TrackRecordingService");
       stopSelf();
       return START_NOT_STICKY; // The service will be stopped by stopSelf().
-    }
-
-    if (!TrackRecorder.nativeIsTrackRecordingEnabled())
-    {
-      Logger.i(TAG, "Service can't be started because Track Recorder is turned off in settings");
-      stopSelf();
-      return START_NOT_STICKY;
     }
 
     Logger.i(TAG, "Starting Track Recording Foreground service");
@@ -194,12 +194,18 @@ public class TrackRecordingService extends Service implements LocationListener
       }
       else
         Logger.e(TAG, "Failed to promote the service to foreground", e);
-      TrackRecorder.endSampling();
+      TrackRecorder.serviceStopped(token);
       stopSelf();
       return START_NOT_STICKY;
     }
 
-    TrackRecorder.beginSampling();
+    // Only start/reattach the native tracker after successful foreground promotion.
+    if (TrackRecorder.isStarting()) TrackRecorder.nativeStartTrackRecording();
+    if (!TrackRecorder.beginSampling(token))
+    {
+      stopSelf();
+      return START_NOT_STICKY;
+    }
     final LocationHelper locationHelper = MwmApplication.from(this).getLocationHelper();
 
     // Subscribe to location updates. This call is idempotent.

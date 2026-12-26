@@ -21,13 +21,13 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeLa
 
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeRecordSample(
     JNIEnv *, jclass, jlong time, jdouble lat, jdouble lon, jfloat accuracy, jdouble altitude,
-    jfloat speed, jfloat bearing, jfloat verticalAccuracy)
+    jfloat speed, jfloat bearing, jfloat verticalAccuracy, jboolean segmentStart)
 {
   if (time <= 0 || !(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) ||
       !(accuracy > 0 && accuracy <= 250))
     return;
   location::GpsInfo info;
-  info.m_source = location::EAndroidTrackSample;
+  info.m_source = segmentStart ? location::EAndroidTrackSegmentStart : location::EAndroidTrackSample;
   info.m_timestamp = static_cast<double>(time) / 1000.0;
   info.m_latitude = lat;
   info.m_longitude = lon;

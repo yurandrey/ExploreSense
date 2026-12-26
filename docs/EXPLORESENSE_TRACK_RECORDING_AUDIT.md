@@ -49,3 +49,7 @@ Appended EAndroidTrackSegmentStart to the existing one-byte source enum (no bina
 ## Live renderer
 
 Native recording renderer receives segment-start flag. Replaced its single continuous spline with clipped per-edge dotted rendering: spacing maintained within each segment, no interpolation across pause/recovery, stationary duplicate samples no longer collapse a spline's point-index mapping. Missing speed uses unknown-distance color rather than assumed walking speed. Off-screen edges clipped before interpolation. Renderer compile/visual/performance tests pending.
+
+## Pause/resume and recovery UI
+
+Explicit pause stops sampling, flushes native points, stops existing location foreground service, retains native unfinished flag/file and map status control. Background application location guard now uses active/starting session, not unfinished native flag. Resume starts a fresh monotonic policy seeded with last UTC, first accepted fix tagged as segment start. In-process resume retains session settings; after process death the saved Config is reused. Generation token guards stale service starts/destroys; foreground promotion precedes native start, so rejected service starts do not clear old storage. Recovery permits explicit resume/save/discard; no automatic collection. Save warns singletons cannot be exported as track lines; discard separately confirmed. All-singleton or empty session cannot be saved as line. Device/service lifecycle and layout still need validation.

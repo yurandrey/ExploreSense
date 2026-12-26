@@ -1626,6 +1626,9 @@
     <string name="es_track_sampling_help">Расстояние отсчитывается от последней записанной точки. Фактический интервал зависит от доступных координат. Настройки применяются к текущему сеансу записи.</string>
     <string name="es_track_sampling_invalid">Введите значения в указанных пределах.</string>
     <string name="es_track_recovered_title">Незавершённая запись трека</string>
-    <string name="es_track_recovered_help">Запись была прервана. Сохраните восстановленный трек или удалите его. Новые точки не записываются. Продолжение прерванного участка пока недоступно.</string>
-    <string name="es_track_recovered_empty">Запись была прервана до получения двух пригодных точек. Данных недостаточно для сохранения трека. Их можно удалить или оставить без изменений.</string>
+    <string name="es_track_pause">Приостановить запись</string>
+    <string name="es_track_resume">Продолжить запись</string>
+    <string name="es_track_paused">Запись трека приостановлена</string>
+    <string name="es_track_discard_confirm">Удалить всю незавершённую запись?</string>
+    <string name="es_track_singleton_warning">Сохранить записанные участки? Участки из одной точки нельзя сохранить как линии трека KML или GPX, поэтому они не войдут в сохранённый трек.</string>
 </resources>

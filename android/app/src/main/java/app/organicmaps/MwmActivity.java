@@ -333,7 +333,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     else if (RoutingController.get().hasSavedRoute())
       RoutingController.get().restoreRoute();
 
-    if (TrackRecorder.nativeIsTrackRecordingEnabled() && !TrackRecorder.isActiveOrStarting())
+    if (TrackRecorder.nativeIsTrackRecordingEnabled() && !TrackRecorder.isActiveOrStarting() &&
+        !TrackRecorder.isPaused())
       showRecoveredTrackDialog();
 
     processIntent();
@@ -1896,7 +1897,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     super.onResumeFragments();
     RoutingController.get().restore();
     if (Map.isEngineCreated() && TrackRecorder.nativeIsTrackRecordingEnabled() &&
-        !TrackRecorder.isActiveOrStarting())
+        !TrackRecorder.isActiveOrStarting() && !TrackRecorder.isPaused())
       showRecoveredTrackDialog();
   }
 
@@ -3390,6 +3391,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   private boolean startTrackRecording()
   {
+    if (TrackRecorder.isActiveOrStarting()) return true;
     if (!LocationUtils.checkFineLocationPermission(this))
     {
       Logger.i(TAG, "Location permission not granted");
@@ -3411,7 +3413,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
     try { TrackRecordingService.startForegroundService(getApplicationContext()); }
     catch (RuntimeException ex)
     {
-      TrackRecorder.endSampling();
       TrackRecordingService.stopService(getApplicationContext());
       Toast.makeText(this,R.string.es_track_start_failed,Toast.LENGTH_LONG).show();
       return false;
@@ -3451,6 +3452,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   private void onTrackRecordingOptionSelected()
   {
+    if (TrackRecorder.isStarting()) return;
     if (TrackRecorder.nativeIsTrackRecordingEnabled())
     {
       if (TrackRecorder.isActiveOrStarting()) showTrackSaveDialog();
@@ -3476,7 +3478,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   private void showTrackRecordingSettings()
   {
-    if (TrackRecorder.nativeIsTrackRecordingEnabled()) return;
+    if (TrackRecorder.nativeIsTrackRecordingEnabled() || TrackRecorder.isActiveOrStarting()) return;
     var policy=TrackRecorder.settings();
     android.widget.ScrollView scroll=new android.widget.ScrollView(this);
     android.widget.LinearLayout body=new android.widget.LinearLayout(this);
@@ -3516,7 +3518,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
         .setPositiveButton(R.string.start_track_recording,null).create();
     dialog.show();
     dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-      if (TrackRecorder.nativeIsTrackRecordingEnabled()) { dialog.dismiss(); return; }
+      if (TrackRecorder.nativeIsTrackRecordingEnabled() || TrackRecorder.isActiveOrStarting()) { dialog.dismiss(); return; }
       try
       {
         int selected=0;
@@ -3543,57 +3545,76 @@ public class MwmActivity extends BaseMwmFragmentActivity
     stopTrackRecording();
   }
 
+  private void pauseTrackRecording()
+  {
+    if (!TrackRecorder.isActiveOrStarting() || TrackRecorder.isStarting()) return;
+    TrackRecorder.pauseSampling();
+    TrackRecordingService.stopService(getApplicationContext());
+    // Keep the status control visible so the paused recording can be resumed.
+    mMapButtonsViewModel.setTrackRecorderState(true);
+    Toast.makeText(this,R.string.es_track_paused,Toast.LENGTH_SHORT).show();
+  }
+
+  private void confirmDiscardTrack()
+  {
+    new PaletteAlertDialogBuilder(this).setTitle(R.string.stop_without_saving)
+        .setMessage(R.string.es_track_discard_confirm)
+        .setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(R.string.stop_without_saving,(d,w)->discardAndStopTrackRecording()).show();
+  }
+
+  private void confirmSaveTrack()
+  {
+    if (TrackRecorder.nativeIsTrackRecordingEmpty()) return;
+    new PaletteAlertDialogBuilder(this).setTitle(R.string.save)
+        .setMessage(R.string.es_track_singleton_warning)
+        .setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(R.string.save,(d,w)->saveAndStopTrackRecording()).show();
+  }
+
   private void showRecoveredTrackDialog()
   {
     if (isFinishing() || isDestroyed() || TrackRecorder.isActiveOrStarting() ||
         !TrackRecorder.nativeIsTrackRecordingEnabled()) return;
     if (mAlertDialog != null && mAlertDialog.isShowing()) return;
-    mMapButtonsViewModel.setTrackRecorderState(false);
-    boolean empty=TrackRecorder.nativeIsTrackRecordingEmpty();
-    var builder=new PaletteAlertDialogBuilder(this).setTitle(R.string.es_track_recovered_title)
-        .setMessage(empty ? R.string.es_track_recovered_empty : R.string.es_track_recovered_help)
-        .setNegativeButton(android.R.string.cancel,null)
-        .setNeutralButton(R.string.stop_without_saving,(d,w)->discardAndStopTrackRecording());
-    if (!empty) builder.setPositiveButton(R.string.save,(d,w)->saveAndStopTrackRecording());
-    mAlertDialog=builder.create();
-    mAlertDialog.show();
+    showTrackActions(false);
   }
 
   private void showTrackSaveDialog()
   {
-    if (TrackRecorder.nativeIsTrackRecordingEnabled() && !TrackRecorder.isActiveOrStarting())
+    if (TrackRecorder.isStarting()) return;
+    if (!TrackRecorder.nativeIsTrackRecordingEnabled()) return;
+    if (!TrackRecorder.isActiveOrStarting())
     {
       showRecoveredTrackDialog();
       return;
     }
-    if (TrackRecorder.nativeIsTrackRecordingEmpty())
-    {
-      Toast.makeText(this, R.string.track_recording_toast_nothing_to_save, Toast.LENGTH_SHORT).show();
-      // Keep recording; tapping the status before two fixes must not discard the first point.
-      new PaletteAlertDialogBuilder(this).setTitle(R.string.track_recording)
-          .setMessage(R.string.track_recording_toast_nothing_to_save)
-          .setNegativeButton(R.string.continue_recording,null)
-          .setPositiveButton(R.string.stop_without_saving,(d,w)->discardAndStopTrackRecording()).show();
-      return;
-    }
+    showTrackActions(true);
+  }
 
+  private void showTrackActions(boolean active)
+  {
     dismissAlertDialog();
-    mAlertDialog = new StackedButtonsDialog.Builder(this)
-                       .setTitle(R.string.track_recording_alert_title)
-                       .setCancelable(false)
-                       // Negative/Positive/Neutral do not have their usual meaning here.
-                       .setNegativeButton(R.string.continue_recording, (dialog, which) -> mAlertDialog = null)
-                       .setNeutralButton(R.string.stop_without_saving,
-                                         (dialog, which) -> {
-                                           discardAndStopTrackRecording();
-                                           mAlertDialog = null;
-                                         })
-                       .setPositiveButton(R.string.save,
-                                          (dialog, which) -> {
-                                            saveAndStopTrackRecording();
-                                            mAlertDialog = null;
-                                          })
-                       .build();
+    boolean empty=TrackRecorder.nativeIsTrackRecordingEmpty();
+    ArrayList<CharSequence> labels=new ArrayList<>();
+    ArrayList<Runnable> actions=new ArrayList<>();
+    labels.add(getText(active ? R.string.es_track_pause : R.string.es_track_resume));
+    actions.add(active ? this::pauseTrackRecording : () -> startTrackRecording());
+    if (!empty)
+    {
+      labels.add(getText(R.string.save));
+      actions.add(this::confirmSaveTrack);
+    }
+    labels.add(getText(R.string.stop_without_saving));
+    actions.add(this::confirmDiscardTrack);
+    int title=active ? R.string.track_recording :
+        TrackRecorder.isPaused() ? R.string.es_track_paused : R.string.es_track_recovered_title;
+    mMapButtonsViewModel.setTrackRecorderState(true);
+    mAlertDialog=new PaletteAlertDialogBuilder(this).setTitle(title)
+        .setItems(labels.toArray(new CharSequence[0]),(d,w)->{
+          mAlertDialog=null;
+          actions.get(w).run();
+        }).setNegativeButton(android.R.string.cancel,null).create();
     mAlertDialog.show();
   }
 
