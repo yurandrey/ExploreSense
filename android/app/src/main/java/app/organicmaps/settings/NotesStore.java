@@ -27,7 +27,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 
-/** One atomic catalog for local notes and nested folders. Folder paths are logical, never filesystem paths. */
+/** Atomic metadata catalog and verified immutable Markdown bodies. Folder paths remain logical. */
 public final class NotesStore
 {
   public static final int MAX_CHARS = 262_144;
@@ -123,6 +123,7 @@ public final class NotesStore
 
   private static final class Catalog
   {
+    boolean markdown;
     final Set<String> folders = new LinkedHashSet<>();
     final LinkedHashMap<String,Note> notes = new LinkedHashMap<>();
     final LinkedHashMap<String,DeletionEvidence> deletions = new LinkedHashMap<>();
@@ -316,19 +317,36 @@ public final class NotesStore
     catch (JSONException ex) { throw new IOException("Invalid notes archive",ex); }
   }
 
-  /** Private catalog extension. Backups continue using the original v1/v2
-   * portable encoding and never include device-local deletion evidence. */
-  private static byte[] encodeLocal(Catalog data) throws IOException
+  /** Private v2 index stores no note text. Portable backups still contain
+   * complete notes in v1/v2 format and exclude local deletion evidence. */
+  private byte[] encodeLocal(Catalog data) throws IOException
   {
-    byte[] portable = encode(data);
-    if (data.deletions.isEmpty()) return portable;
+    // Preserve the existing portable archive size limit.
+    encode(data);
     if (data.deletions.size() > MAX_ENTRIES) throw new IOException("Note deletion evidence limit");
     try
     {
       JSONObject root = new JSONObject();
       root.put("format", "ExploreSense-notes-local");
-      root.put("version", 1);
-      root.put("catalog", new JSONObject(utf8(portable)));
+      root.put("version", 2);
+      JSONObject index = new JSONObject();
+      JSONArray folders = new JSONArray();
+      for (String folder : data.folders) folders.put(folder);
+      index.put("folders", folders);
+      JSONArray notes = new JSONArray();
+      MarkdownBodyStore bodies = new MarkdownBodyStore(directory);
+      for (Note note : data.notes.values())
+      {
+        JSONObject item = new JSONObject();
+        item.put("id", note.id);
+        item.put("folder", note.folder);
+        item.put("title", note.title);
+        item.put("modified", note.modified);
+        item.put("body", bodies.stage(UUID.fromString(note.id), note.text));
+        notes.put(item);
+      }
+      index.put("notes", notes);
+      root.put("catalog", index);
       JSONArray deletions = new JSONArray();
       for (DeletionEvidence evidence : data.deletions.values())
       {
@@ -357,7 +375,7 @@ public final class NotesStore
     return UUID.fromString(text);
   }
 
-  private static Catalog decodeLocal(byte[] bytes) throws IOException
+  private Catalog decodeLocal(byte[] bytes) throws IOException
   {
     if (bytes == null || bytes.length == 0 || bytes.length > MAX_LOCAL_BYTES)
       throw new IOException("Invalid local notes catalog size");
@@ -368,10 +386,15 @@ public final class NotesStore
       if (!(value instanceof JSONObject root) || tokener.nextClean() != 0)
         throw new IOException("Invalid local notes catalog");
       if ("ExploreSense-notes".equals(root.get("format"))) return decode(bytes);
-      if (!"ExploreSense-notes-local".equals(root.get("format")) || root.length() != 4 ||
-          !Integer.valueOf(1).equals(root.get("version")))
+      if (!"ExploreSense-notes-local".equals(root.get("format")) || root.length() != 4)
         throw new IOException("Unknown local notes catalog format");
-      Catalog result = decode(root.getJSONObject("catalog").toString().getBytes(StandardCharsets.UTF_8));
+      Object version = root.get("version");
+      Catalog result;
+      if (Integer.valueOf(1).equals(version))
+        result = decode(root.getJSONObject("catalog").toString().getBytes(StandardCharsets.UTF_8));
+      else if (Integer.valueOf(2).equals(version))
+        result = decodeMarkdownIndex(root.getJSONObject("catalog"));
+      else throw new IOException("Unknown local notes catalog version");
       JSONArray deletions = root.getJSONArray("deletions");
       if (deletions.length() > MAX_ENTRIES) throw new IOException("Note deletion evidence limit");
       for (int i = 0; i < deletions.length(); i++)
@@ -391,8 +414,45 @@ public final class NotesStore
     catch (JSONException | IllegalArgumentException ex) { throw new IOException("Invalid local notes catalog", ex); }
   }
 
+  private Catalog decodeMarkdownIndex(JSONObject index) throws IOException, JSONException
+  {
+    if (index.length() != 2) throw new IOException("Invalid Markdown index");
+    JSONArray folders = index.getJSONArray("folders"), notes = index.getJSONArray("notes");
+    if (folders.length() > MAX_ENTRIES || notes.length() > MAX_ENTRIES)
+      throw new IOException("Notes entry limit");
+    Catalog result = new Catalog();
+    result.markdown = true;
+    for (int i = 0; i < folders.length(); i++)
+    {
+      if (!(folders.get(i) instanceof String folder) || !result.folders.add(folder))
+        throw new IOException("Invalid or duplicate folder");
+    }
+    MarkdownBodyStore bodies = new MarkdownBodyStore(directory);
+    long characters = 0;
+    for (int i = 0; i < notes.length(); i++)
+    {
+      JSONObject item = notes.getJSONObject(i);
+      if (item.length() != 5 || !(item.get("id") instanceof String id) || !validId(id) ||
+          !(item.get("folder") instanceof String folder) || !(item.get("title") instanceof String title) ||
+          !(item.get("body") instanceof String hash) || !WorkspaceRevision.validHash(hash) ||
+          result.notes.containsKey(id))
+        throw new IOException("Invalid Markdown note fields");
+      Object modified = item.get("modified");
+      if (!(modified instanceof Integer || modified instanceof Long))
+        throw new IOException("Invalid modification time");
+      String body = bodies.read(UUID.fromString(id), hash);
+      characters += body.length() + folder.length() + title.length() + id.length();
+      if (characters > MAX_ARCHIVE_BYTES) throw new IOException("Notes catalog too large");
+      result.notes.put(id, new Note(id, folder, title, body, ((Number) modified).longValue()));
+    }
+    validate(result);
+    return result;
+  }
+
   private void commit(Catalog data) throws IOException
   {
+    byte[] previous = readRaw(catalogFile(), MAX_LOCAL_BYTES);
+    Catalog old = previous == null ? null : decodeLocal(previous);
     byte[] bytes = encodeLocal(data);
     if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory())
       throw new IOException("Cannot create notes directory");
@@ -400,14 +460,32 @@ public final class NotesStore
     FileOutputStream out = target.startWrite();
     try { out.write(bytes); target.finishWrite(out); }
     catch (IOException | RuntimeException ex) { target.failWrite(out); throw ex; }
-    if (!Arrays.equals(bytes,readRaw(target,MAX_LOCAL_BYTES)))
+    byte[] verified = readRaw(target,MAX_LOCAL_BYTES);
+    if (!Arrays.equals(bytes,verified))
       throw new IOException("Notes write not verified");
+    decodeLocal(verified);
+    // Retire only old indexed bodies after the replacement is verified.
+    // Unknown files and interrupted staging remnants are not deleted here.
+    if (old != null && old.markdown)
+      for (Note note : old.notes.values())
+      {
+        Note replacement = data.notes.get(note.id);
+        if (replacement != null && replacement.text.equals(note.text)) continue;
+        try { new MarkdownBodyStore(directory).retire(UUID.fromString(note.id),
+            MarkdownBodyStore.digest(note.text)); }
+        catch (IOException ignored) { /* Durable index already committed. Keep remnant. */ }
+      }
   }
 
   private Catalog load() throws IOException
   {
     byte[] bytes = readRaw(catalogFile(),MAX_LOCAL_BYTES);
-    if (bytes != null) return decodeLocal(bytes);
+    if (bytes != null)
+    {
+      Catalog result = decodeLocal(bytes);
+      if (!result.markdown) commit(result);
+      return result;
+    }
     // Migrate the former UUID.txt format into root only after a verified catalog write.
     Catalog result = new Catalog();
     if (!directory.exists()) return result;
@@ -431,6 +509,8 @@ public final class NotesStore
       commit(result);
       for (String id : result.notes.keySet()) new AtomicFile(new File(directory,id+".txt")).delete();
     }
+    else if (new File(directory, "markdown").exists())
+      throw new IOException("Missing Markdown index");
     return result;
   }
 
