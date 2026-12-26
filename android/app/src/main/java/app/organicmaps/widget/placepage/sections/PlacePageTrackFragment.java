@@ -3,6 +3,7 @@ package app.organicmaps.widget.placepage.sections;
 import android.os.Bundle;
 import android.widget.Button;
 import app.organicmaps.location.TrackRestPresentation;
+import app.organicmaps.location.TrackMeasurementPresentation;
 import app.organicmaps.sdk.location.TrackRecorder;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -33,6 +34,7 @@ public class PlacePageTrackFragment extends Fragment
   private View mFrame;
   private View mElevationProfileView;
   private Button mRestStops;
+  private Button mMeasurements;
 
   @Nullable
   @Override
@@ -53,6 +55,7 @@ public class PlacePageTrackFragment extends Fragment
     mElevationProfileView = mFrame.findViewById(R.id.elevation_profile);
     mElevationProfileViewRenderer.initialize(mElevationProfileView);
     mRestStops=mFrame.findViewById(R.id.es_saved_track_rests);
+    mMeasurements=mFrame.findViewById(R.id.es_saved_track_measurements);
   }
 
   @Override
@@ -93,6 +96,8 @@ public class PlacePageTrackFragment extends Fragment
     mRestStops.setVisibility(rests.isEmpty()?View.GONE:View.VISIBLE);
     mRestStops.setText(TrackRestPresentation.summary(requireContext(),rests,false));
     mRestStops.setOnClickListener(v->TrackRestPresentation.show(requireContext(),rests,false));
+    mMeasurements.setVisibility(TrackRecorder.nativeHasSavedMeasurements(track.getTrackId())?View.VISIBLE:View.GONE);
+    mMeasurements.setOnClickListener(v->TrackMeasurementPresentation.show(requireContext(),track.getTrackId()));
     if (track.getElevationInfo() != null)
     {
       if (mTrack == null || mTrack.getTrackId() != track.getTrackId())

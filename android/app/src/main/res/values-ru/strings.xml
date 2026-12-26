@@ -1665,4 +1665,18 @@
     <string name="es_track_field_true_heading">Истинный азимут телефона</string>
     <string name="es_track_field_position_speed">Скорость по позиционированию</string>
     <string name="es_track_field_ellipsoid_altitude">Высота по позиционированию (эллипсоид)</string>
+    <string name="es_track_measurements_summary">Записанные измерения</string>
+    <string name="es_track_measurements_invalid">Не удалось сопоставить измерения с точками трека.</string>
+    <string name="es_track_measurements_empty">Дополнительные измерения не записаны.</string>
+    <string name="es_track_measurements_statistics_help">Учитываются только доступные записанные значения. Среднее рассчитывается по отсчётам, а не по времени. Для азимута как циклической величины обычные среднее и диапазон не показываются.</string>
+    <string name="es_track_measurement_count">Отсчётов: %1$d</string>
+    <string name="es_track_measurement_range">Минимум / максимум: %1$s / %2$s %3$s</string>
+    <string name="es_track_measurement_mean">Среднее: %1$s %2$s</string>
+    <string name="es_track_measurement_sources">Источники: %1$s</string>
+    <string name="es_track_measurement_quality">Расчётных: %1$d · С известной погрешностью: %2$d</string>
+    <string name="es_track_source_phone">Датчики телефона</string>
+    <string name="es_track_source_gnss">GNSS</string>
+    <string name="es_track_source_network">Сетевое позиционирование</string>
+    <string name="es_track_source_fused">Комбинированное позиционирование</string>
+    <string name="es_track_source_other">Другой источник позиционирования</string>
 </resources>

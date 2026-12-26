@@ -28,6 +28,9 @@ public class TrackRecorder
   private static native long nativeOpenRestStartMs();
   public static native String nativeRestInfo();
   public static native String nativeSavedRestInfo(long trackId);
+  public static native boolean nativeHasSavedMeasurements(long trackId);
+  // Null = invalid association or missing track, empty = no recorded measurements.
+  public static native double[] nativeSavedMeasurementSummary(long trackId);
   public static native boolean nativeIsTrackRecordingEmpty();
   public static native boolean nativeIsTrackRecordingEnabled();
 

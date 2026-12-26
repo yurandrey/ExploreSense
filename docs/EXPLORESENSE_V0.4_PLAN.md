@@ -74,3 +74,5 @@ See [inherited track subsystem audit](EXPLORESENSE_TRACK_RECORDING_AUDIT.md). Ex
 ## Recording and measurement source checkpoint (2026-12-26)
 
 Pedometer reset pauses and stops counting. Rest stops are a separate recording state, retained in saved track properties and shown in the track card; GPX rest metadata supported. Selected sensor recording (12 optional fields, default none) uses the existing foreground recorder and stores only fresh readings attached to accepted points. GPX measurement property round-trip and association validation now implemented in source; native tests added but not executed. Next: use the validator for saved-track analysis, then extend the inherited charts/statistics and altitude fusion. V0.4 is not accepted. No APK trigger.
+
+Saved-track measurement statistics source implemented in existing track card; validated aggregates and source/quality labels EN/RU. No new recorder or chart implementation. Next: sensor graph data and gaps in inherited chart controller, map synchronization, altitude source fusion. Full Android/native tests pending.

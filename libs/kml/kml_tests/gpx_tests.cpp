@@ -493,4 +493,26 @@ UNIT_TEST(ExploreSense_GpxMeasurementsRejectInterpolatedTime)
   TEST(Serialize(data).find("xmlns:es=") == std::string::npos, ());
 }
 
+UNIT_TEST(ExploreSense_MeasurementsSummary)
+{
+  auto const data = LoadGpxFromString(
+      "<gpx><trk><trkseg><trkpt lat=\"1\" lon=\"2\"><time>2024-01-01T00:00:00Z</time></trkpt>"
+      "<trkpt lat=\"2\" lon=\"3\"><time>2024-01-01T00:00:01Z</time></trkpt></trkseg></trk></gpx>");
+  auto const & geom = data.m_tracksData[0].m_geometry;
+  auto const stats = kml::SummarizeExploreSenseMeasurements(
+      "1;1704067200000,0,0,4,0,-1,0,1,0;1704067201000,0,1,4,20,1,0,1,0;"
+      "1704067201000,0,1,7,30,2,0,1,1", geom);
+  TEST(stats.has_value(), ());
+  TEST_EQUAL((*stats)[3].m_count, 2, ());
+  TEST_EQUAL((*stats)[3].m_min, 0, ());
+  TEST_EQUAL((*stats)[3].m_max, 20, ());
+  TEST_EQUAL((*stats)[3].m_mean, 10, ());
+  TEST_EQUAL((*stats)[3].m_withUncertainty, 1, ());
+  TEST_EQUAL((*stats)[3].m_sources, 1, ());
+  TEST_EQUAL((*stats)[6].m_derived, 1, ());
+  TEST_EQUAL((*stats)[0].m_count, 0, ());
+  TEST(!kml::SummarizeExploreSenseMeasurements(
+      "1;1704067200000,0,0,4,0,-1,0,1,0;1704067201000,0,2,4,20,1,0,1,0", geom), ());
+}
+
 }  // namespace gpx_tests

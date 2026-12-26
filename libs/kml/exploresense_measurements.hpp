@@ -2,7 +2,9 @@
 
 #include "kml/types.hpp"
 
+#include <array>
 #include <cmath>
+#include <optional>
 #include <cstdint>
 #include <locale>
 #include <sstream>
@@ -15,7 +17,8 @@ inline constexpr char kExploreSenseMeasurementsProperty[] = "exploresense_measur
 // The native recorder stores millisecond UTC and exact retained segment/point
 // indices. Legacy KML/GPX geometry serializes timestamps to whole seconds.
 // Accept that loss of precision, but never silently remap indices or fields.
-inline bool ValidateExploreSenseMeasurements(std::string_view encoded, MultiGeometry const & geometry)
+template <typename Visitor>
+bool VisitExploreSenseMeasurements(std::string_view encoded, MultiGeometry const & geometry, Visitor && visit)
 {
   if (encoded.size() < 3 || encoded.substr(0, 2) != "1;" ||
       geometry.m_lines.size() != geometry.m_timestamps.size())
@@ -73,6 +76,7 @@ inline bool ValidateExploreSenseMeasurements(std::string_view encoded, MultiGeom
     if ((fields & bit) != 0)
       return false;
     fields |= bit;
+    visit(segment, point, utc, field, value, uncertainty, offset, source, derived != 0);
     previousSegment = segment;
     previousPoint = point;
     first = false;
@@ -81,5 +85,48 @@ inline bool ValidateExploreSenseMeasurements(std::string_view encoded, MultiGeom
     start = end + 1;
   }
   return false; // Trailing delimiter or missing record.
+}
+inline bool ValidateExploreSenseMeasurements(std::string_view encoded, MultiGeometry const & geometry)
+{
+  return VisitExploreSenseMeasurements(encoded, geometry, [](auto...) {});
+}
+
+struct ExploreSenseFieldSummary
+{
+  size_t m_count = 0;
+  double m_min = 0;
+  double m_max = 0;
+  double m_mean = 0;
+  size_t m_derived = 0;
+  size_t m_withUncertainty = 0;
+  unsigned m_sources = 0;
+};
+
+// Sample-weighted statistics, not time-weighted. Headings are circular
+// quantities: callers must not present their linear min/max/mean as meaningful.
+inline std::optional<std::array<ExploreSenseFieldSummary, 12>> SummarizeExploreSenseMeasurements(
+    std::string_view encoded, MultiGeometry const & geometry)
+{
+  std::array<ExploreSenseFieldSummary, 12> result{};
+  if (!VisitExploreSenseMeasurements(encoded, geometry,
+      [&](size_t, size_t, int64_t, int field, double value, double uncertainty, double, int source, bool derived)
+      {
+        auto & s = result[field - 1];
+        ++s.m_count;
+        if (s.m_count == 1)
+          s.m_min = s.m_max = s.m_mean = value;
+        else
+        {
+          if (value < s.m_min) s.m_min = value;
+          if (value > s.m_max) s.m_max = value;
+          double const weight = 1.0 / static_cast<double>(s.m_count);
+          s.m_mean = s.m_mean * (1.0 - weight) + value * weight;
+        }
+        s.m_derived += derived ? 1 : 0;
+        s.m_withUncertainty += uncertainty >= 0 ? 1 : 0;
+        s.m_sources |= 1u << (source - 1);
+      }))
+    return std::nullopt;
+  return result;
 }
 }  // namespace kml

@@ -12,6 +12,13 @@
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="16dp"
     android:visibility="gone" />
+  <Button
+    android:id="@+id/es_saved_track_measurements"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="16dp"
+    android:text="@string/es_track_measurements_summary"
+    android:visibility="gone" />
   <include
     android:id="@+id/elevation_profile"
     layout="@layout/elevation_profile_bottom_sheet" />

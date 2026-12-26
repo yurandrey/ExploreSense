@@ -3,6 +3,7 @@
 #include "map/gps_tracker.hpp"
 #include "map/bookmark_manager.hpp"
 #include "map/track.hpp"
+#include "kml/exploresense_measurements.hpp"
 
 #include "app/organicmaps/sdk/core/jni_helper.hpp"
 
@@ -68,6 +69,45 @@ JNIEXPORT jstring JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_native
   auto const & properties=track->GetData().m_properties;
   auto const it=properties.find("exploresense_rest_stops_v1");
   return jni::ToJavaString(env,it==properties.end()?std::string():it->second);
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeHasSavedMeasurements(
+    JNIEnv *, jclass, jlong id)
+{
+  auto const * track = frm()->GetBookmarkManager().GetTrack(static_cast<kml::TrackId>(id));
+  if (!track) return false;
+  auto const & properties = track->GetData().m_properties;
+  return properties.find(kml::kExploreSenseMeasurementsProperty) != properties.end();
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSavedMeasurementSummary(
+    JNIEnv * env, jclass, jlong id)
+{
+  auto const * track = frm()->GetBookmarkManager().GetTrack(static_cast<kml::TrackId>(id));
+  if (!track) return nullptr;
+  auto const & data = track->GetData();
+  auto const it = data.m_properties.find(kml::kExploreSenseMeasurementsProperty);
+  if (it == data.m_properties.end()) return env->NewDoubleArray(0);
+  auto const summary = kml::SummarizeExploreSenseMeasurements(it->second, data.m_geometry);
+  if (!summary) return nullptr;
+  // Seven values per stable field id, in order; no full history copied via JNI.
+  std::array<jdouble, 12 * 7> values{};
+  for (size_t i = 0; i < summary->size(); ++i)
+  {
+    auto const & field = (*summary)[i];
+    size_t const offset = i * 7;
+    values[offset] = static_cast<double>(field.m_count);
+    values[offset + 1] = field.m_min;
+    values[offset + 2] = field.m_max;
+    values[offset + 3] = field.m_mean;
+    values[offset + 4] = static_cast<double>(field.m_derived);
+    values[offset + 5] = static_cast<double>(field.m_withUncertainty);
+    values[offset + 6] = field.m_sources;
+  }
+  auto const result = env->NewDoubleArray(static_cast<jsize>(values.size()));
+  if (result)
+    env->SetDoubleArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+  return result;
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeRecordSample(

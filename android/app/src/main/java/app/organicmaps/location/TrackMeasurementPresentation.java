@@ -1,0 +1,85 @@
+package app.organicmaps.location;
+
+import android.content.Context;
+import app.organicmaps.R;
+import app.organicmaps.sdk.location.TrackMeasurements;
+import app.organicmaps.sdk.location.TrackRecorder;
+import app.organicmaps.util.PaletteAlertDialogBuilder;
+import java.text.NumberFormat;
+import java.util.ArrayList;
+
+/** Saved-track statistics. Native code validates point associations before aggregation. */
+public final class TrackMeasurementPresentation
+{
+  private static final int STRIDE = 7;
+
+  private static int label(TrackMeasurements.Field field)
+  {
+    return switch (field)
+    {
+      case PRESSURE -> R.string.es_track_field_pressure;
+      case TEMPERATURE -> R.string.es_track_field_temperature;
+      case HUMIDITY -> R.string.es_track_field_humidity;
+      case LIGHT -> R.string.es_track_field_light;
+      case VERTICAL_SPEED -> R.string.es_track_field_vertical_speed;
+      case PRESSURE_ALTITUDE -> R.string.es_track_field_pressure_altitude;
+      case CALIBRATED_ALTITUDE -> R.string.es_track_field_calibrated_altitude;
+      case AUTO_ALTITUDE -> R.string.es_track_field_auto_altitude;
+      case MAGNETIC_HEADING -> R.string.es_track_field_magnetic_heading;
+      case TRUE_HEADING -> R.string.es_track_field_true_heading;
+      case POSITION_SPEED -> R.string.es_track_field_position_speed;
+      case ELLIPSOID_ALTITUDE -> R.string.es_track_field_ellipsoid_altitude;
+    };
+  }
+
+  private static String sources(Context context, int mask)
+  {
+    int[] labels = {R.string.es_track_source_phone, R.string.es_track_source_gnss,
+        R.string.es_track_source_network, R.string.es_track_source_fused, R.string.es_track_source_other};
+    ArrayList<String> names = new ArrayList<>();
+    for (int i = 0; i < labels.length; ++i)
+      if ((mask & (1 << i)) != 0) names.add(context.getString(labels[i]));
+    return String.join(", ", names);
+  }
+
+  public static void show(Context context, long trackId)
+  {
+    var fields = TrackMeasurements.Field.values();
+    double[] data = TrackRecorder.nativeSavedMeasurementSummary(trackId);
+    var builder = new PaletteAlertDialogBuilder(context).setTitle(R.string.es_track_measurements_summary)
+        .setPositiveButton(android.R.string.ok, null);
+    if (data == null || (data.length != 0 && data.length != fields.length * STRIDE))
+    {
+      builder.setMessage(R.string.es_track_measurements_invalid).show();
+      return;
+    }
+    if (data.length == 0)
+    {
+      builder.setMessage(R.string.es_track_measurements_empty).show();
+      return;
+    }
+    NumberFormat number = NumberFormat.getNumberInstance();
+    number.setMaximumFractionDigits(3);
+    StringBuilder body = new StringBuilder(context.getString(R.string.es_track_measurements_statistics_help));
+    for (var field : fields)
+    {
+      int i = (field.id - 1) * STRIDE;
+      long count = (long)data[i];
+      if (count == 0) continue;
+      body.append("\n\n").append(context.getString(label(field))).append("\n")
+          .append(context.getString(R.string.es_track_measurement_count, count));
+      if (field != TrackMeasurements.Field.MAGNETIC_HEADING && field != TrackMeasurements.Field.TRUE_HEADING)
+        body.append("\n").append(context.getString(R.string.es_track_measurement_range,
+            number.format(data[i+1]), number.format(data[i+2]), field.unit))
+            .append("\n").append(context.getString(R.string.es_track_measurement_mean,
+            number.format(data[i+3]), field.unit));
+      body.append("\n").append(context.getString(R.string.es_track_measurement_sources,
+          sources(context, (int)data[i+6])));
+      body.append("\n").append(context.getString(R.string.es_track_measurement_quality,
+          (long)data[i+4], (long)data[i+5]));
+    }
+    builder.setMessage(body.toString()).show();
+  }
+
+  private TrackMeasurementPresentation() {}
+}

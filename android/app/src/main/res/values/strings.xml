@@ -1752,4 +1752,18 @@
     <string name="es_track_field_true_heading">True heading</string>
     <string name="es_track_field_position_speed">Position speed</string>
     <string name="es_track_field_ellipsoid_altitude">Position altitude (ellipsoid)</string>
+    <string name="es_track_measurements_summary">Recorded measurements</string>
+    <string name="es_track_measurements_invalid">Measurement data could not be matched to the track.</string>
+    <string name="es_track_measurements_empty">No additional measurements recorded.</string>
+    <string name="es_track_measurements_statistics_help">Only available recorded values are counted. Means are per sample, not per unit of time. Heading values are circular, so linear averages and ranges are not shown.</string>
+    <string name="es_track_measurement_count">Samples: %1$d</string>
+    <string name="es_track_measurement_range">Minimum / maximum: %1$s / %2$s %3$s</string>
+    <string name="es_track_measurement_mean">Mean: %1$s %2$s</string>
+    <string name="es_track_measurement_sources">Sources: %1$s</string>
+    <string name="es_track_measurement_quality">Derived: %1$d · With known uncertainty: %2$d</string>
+    <string name="es_track_source_phone">Phone sensors</string>
+    <string name="es_track_source_gnss">GNSS</string>
+    <string name="es_track_source_network">Network positioning</string>
+    <string name="es_track_source_fused">Combined positioning</string>
+    <string name="es_track_source_other">Other positioning provider</string>
 </resources>
