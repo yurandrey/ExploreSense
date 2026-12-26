@@ -694,8 +694,12 @@ public class WorkspaceMarkdownInventoryTest
         WorkspaceMarkdownUpdate.phase(null, next, null, base, changed));
     assertEquals(WorkspaceMarkdownUpdate.Phase.AMBIGUOUS,
         WorkspaceMarkdownUpdate.phase(next, null, null, base, changed));
-    assertEquals(WorkspaceMarkdownUpdate.Phase.AMBIGUOUS,
+    assertEquals(WorkspaceMarkdownUpdate.Phase.STAGE_INCOMPLETE,
         WorkspaceMarkdownUpdate.phase(old, bytes("partial"), null, base, changed));
+    assertEquals(WorkspaceMarkdownUpdate.Phase.BACKUP_ONLY,
+        WorkspaceMarkdownUpdate.phase(null, null, old, base, changed));
+    assertEquals(WorkspaceMarkdownUpdate.Phase.BACKUP_ONLY,
+        WorkspaceMarkdownUpdate.phase(null, bytes("partial"), old, base, changed));
     assertEquals(WorkspaceMarkdownUpdate.Phase.AMBIGUOUS,
         WorkspaceMarkdownUpdate.phase(next, next, old, base, changed));
   }
@@ -757,6 +761,7 @@ public class WorkspaceMarkdownInventoryTest
       {
         case INITIAL, STAGED, BACKED_UP -> Set.of(WorkspaceMarkdownUpdate.RecoveryAction.RESUME,
             WorkspaceMarkdownUpdate.RecoveryAction.CANCEL);
+        case STAGE_INCOMPLETE, BACKUP_ONLY -> Set.of(WorkspaceMarkdownUpdate.RecoveryAction.CANCEL);
         case PROMOTED -> Set.of(WorkspaceMarkdownUpdate.RecoveryAction.FINISH);
         case AMBIGUOUS -> Set.<WorkspaceMarkdownUpdate.RecoveryAction>of();
       };
