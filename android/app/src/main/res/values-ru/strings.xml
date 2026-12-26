@@ -1798,7 +1798,9 @@
     <string name="es_ws_note_deleted_version">Удалённая версия — %1$s / %2$s</string>
     <string name="es_ws_note_shared_version">Общая версия — %1$s / %2$s</string>
     <string name="es_ws_note_versions">Версии заметки</string>
-    <string name="es_ws_note_delete_pending">Разрешение конфликта в пользу удаления пока недоступно. Для сохранения заметки выберите существующую версию.</string>
+    <string name="es_ws_note_choose_deletion">Удалить заметку на всех устройствах</string>
+    <string name="es_ws_note_delete_confirm">Разрешить конфликт удалением заметки на всех устройствах? Предыдущие версии сохранятся в общей истории. Ссылки на заметку будут удалены, сами объекты карты сохранятся.</string>
+    <string name="es_ws_note_delete_accepted">Решение об удалении сохранено. Вернитесь на карту для локального удаления; дальнейшая синхронизация автоматическая.</string>
     <string name="es_ws_note_use_version">Выбрать версию</string>
     <string name="es_ws_note_more_choices">Другие варианты</string>
     <string name="es_ws_note_keep_all">Сохранить все существующие версии</string>
