@@ -74,6 +74,13 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSto
   frm()->StopTrackRecording();
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeDiscardTrackRecording(JNIEnv *, jclass)
+{
+  auto & tracker=GpsTracker::Instance();
+  if (!tracker.IsEnabled())
+    tracker.Clear();
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSaveTrackRecordingWithName(JNIEnv * env,
                                                                                                         jclass clazz,
                                                                                                         jstring name)

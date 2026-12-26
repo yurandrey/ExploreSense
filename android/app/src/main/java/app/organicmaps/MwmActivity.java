@@ -3443,6 +3443,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   private void saveAndStopTrackRecording()
   {
+    TrackRecorder.endSampling();
     if (!TrackRecorder.nativeIsTrackRecordingEmpty())
       TrackRecorder.nativeSaveTrackRecordingWithName("");
     TrackRecorder.nativeStopTrackRecording();
@@ -3454,7 +3455,90 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (TrackRecorder.nativeIsTrackRecordingEnabled())
       showTrackSaveDialog();
     else
-      startTrackRecording();
+      showTrackRecordingSettings();
+  }
+
+  private android.widget.EditText trackNumber(android.widget.LinearLayout body,int label,int value)
+  {
+    android.widget.TextView caption=new android.widget.TextView(this);
+    caption.setText(label);
+    body.addView(caption);
+    android.widget.EditText number=new android.widget.EditText(this);
+    number.setSingleLine(true);
+    number.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+    number.setText(Integer.toString(value));
+    number.setContentDescription(getString(label));
+    body.addView(number);
+    return number;
+  }
+
+  private void showTrackRecordingSettings()
+  {
+    if (TrackRecorder.nativeIsTrackRecordingEnabled()) return;
+    var policy=TrackRecorder.settings();
+    android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+    android.widget.LinearLayout body=new android.widget.LinearLayout(this);
+    body.setOrientation(android.widget.LinearLayout.VERTICAL);
+    int pad=Math.round(16*getResources().getDisplayMetrics().density);
+    body.setPadding(pad,pad,pad,pad);
+    scroll.addView(body);
+    android.widget.RadioGroup modes=new android.widget.RadioGroup(this);
+    modes.setOrientation(android.widget.RadioGroup.VERTICAL);
+    int[] labels={R.string.es_track_mode_time,R.string.es_track_mode_distance,
+        R.string.es_track_mode_either,R.string.es_track_mode_both};
+    int[] ids=new int[labels.length];
+    for (int i=0;i<labels.length;i++)
+    {
+      android.widget.RadioButton button=new android.widget.RadioButton(this);
+      ids[i]=View.generateViewId();
+      button.setId(ids[i]);
+      button.setText(labels[i]);
+      modes.addView(button);
+    }
+    body.addView(modes);
+    modes.check(ids[policy.mode.ordinal()]);
+    var seconds=trackNumber(body,R.string.es_track_interval_seconds,policy.seconds);
+    var meters=trackNumber(body,R.string.es_track_interval_meters,policy.meters);
+    var accuracy=trackNumber(body,R.string.es_track_accuracy_limit,policy.accuracy);
+    android.widget.TextView help=new android.widget.TextView(this);
+    help.setText(R.string.es_track_sampling_help);
+    body.addView(help);
+    Runnable update=() -> {
+      seconds.setEnabled(modes.getCheckedRadioButtonId()!=ids[1]);
+      meters.setEnabled(modes.getCheckedRadioButtonId()!=ids[0]);
+    };
+    modes.setOnCheckedChangeListener((group,id)->update.run());
+    update.run();
+    var dialog=new PaletteAlertDialogBuilder(this).setTitle(R.string.es_track_sampling_settings)
+        .setView(scroll).setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(R.string.start_track_recording,null).create();
+    dialog.show();
+    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+      if (TrackRecorder.nativeIsTrackRecordingEnabled()) { dialog.dismiss(); return; }
+      try
+      {
+        int selected=0;
+        for (int i=0;i<ids.length;i++) if (ids[i]==modes.getCheckedRadioButtonId()) selected=i;
+        var chosen=new app.organicmaps.sdk.location.TrackSamplingPolicy(
+            app.organicmaps.sdk.location.TrackSamplingPolicy.Mode.values()[selected],
+            Integer.parseInt(seconds.getText().toString()),
+            Integer.parseInt(meters.getText().toString()),
+            Integer.parseInt(accuracy.getText().toString()),0);
+        app.organicmaps.sdk.util.Config.setTrackSampling(chosen.encode());
+        dialog.dismiss();
+        startTrackRecording();
+      }
+      catch (IllegalArgumentException ex)
+      { Toast.makeText(this,R.string.es_track_sampling_invalid,Toast.LENGTH_LONG).show(); }
+    });
+  }
+
+  private void discardAndStopTrackRecording()
+  {
+    TrackRecorder.endSampling();
+    TrackRecorder.nativeStopTrackRecording();
+    TrackRecorder.nativeDiscardTrackRecording();
+    stopTrackRecording();
   }
 
   private void showTrackSaveDialog()
@@ -3462,7 +3546,11 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (TrackRecorder.nativeIsTrackRecordingEmpty())
     {
       Toast.makeText(this, R.string.track_recording_toast_nothing_to_save, Toast.LENGTH_SHORT).show();
-      stopTrackRecording();
+      // Keep recording; tapping the status before two fixes must not discard the first point.
+      new PaletteAlertDialogBuilder(this).setTitle(R.string.track_recording)
+          .setMessage(R.string.track_recording_toast_nothing_to_save)
+          .setNegativeButton(R.string.continue_recording,null)
+          .setPositiveButton(R.string.stop_without_saving,(d,w)->discardAndStopTrackRecording()).show();
       return;
     }
 
@@ -3474,7 +3562,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
                        .setNegativeButton(R.string.continue_recording, (dialog, which) -> mAlertDialog = null)
                        .setNeutralButton(R.string.stop_without_saving,
                                          (dialog, which) -> {
-                                           stopTrackRecording();
+                                           discardAndStopTrackRecording();
                                            mAlertDialog = null;
                                          })
                        .setPositiveButton(R.string.save,

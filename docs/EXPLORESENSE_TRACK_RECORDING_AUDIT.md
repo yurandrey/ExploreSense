@@ -33,3 +33,7 @@ Android LocationHelper sends normal navigation fix to LocationState unchanged, t
 ## Missing altitude handling
 
 New recorder distinguishes real zero and missing altitude (native geometry invalid sentinel). TrackStatistics ignores missing heights for extrema and adjacent altitude deltas, preserving length/time. No climb/descent is invented across gaps. Inherited continuous live elevation graph is suppressed when any missing altitude is present; saved Track::HasAltitudes already rejects partial profiles. A gap-aware graph is deferred to analysis. Existing default-zero altitude convention for imported tracks is unchanged. Regression test added. Native storage and KML round-trip with missing heights remain unverified.
+
+## Recording settings UI and archive
+
+Before starting a new recording via existing button/menu, user chooses four modes and numeric thresholds, with irrelevant fields disabled and explicit validation. Existing configured values are retained. The session snapshots settings; the general location provider cadence remains independent. SettingsArchive v3 adds validated trackSampling; v1/v2 accepted without changing local sampling setting. Explicit discard stops native recording and clears its file; an early status tap with fewer than two points now offers continue/discard rather than silently stopping. No pause/segment handling or explicit recovery redesign yet. Tests registered for settings round trip and UTC boundary. No APK trigger.

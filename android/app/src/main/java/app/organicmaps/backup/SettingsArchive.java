@@ -42,7 +42,8 @@ public final class SettingsArchive
   {
     JSONObject json = new JSONObject();
     json.put("format", "ExploreSense-settings");
-    json.put("version", 2);
+    json.put("version", 3);
+    json.put("trackSampling", app.organicmaps.sdk.location.TrackRecorder.settings().encode());
     json.put("theme", Config.UiTheme.getUiThemeSettings());
     // Legacy archive field retained for older versions; user scaling was removed.
     json.put("interfaceScale", 100);
@@ -85,9 +86,17 @@ public final class SettingsArchive
   {
     int version = integer(json, "version");
     if (!"ExploreSense-settings".equals(json.get("format")) ||
-        !((version == 1 && json.length() == 15) || (version == 2 && json.length() == 16)))
+        !((version == 1 && json.length() == 15) || (version == 2 && json.length() == 16) ||
+          (version == 3 && json.length() == 17)))
       throw new JSONException("Unknown archive format");
-    if (version == 2)
+    if (version == 3)
+    {
+      Object raw=json.get("trackSampling");
+      if (!(raw instanceof String settings)) throw new JSONException("Invalid recording settings");
+      try { app.organicmaps.sdk.location.TrackSamplingPolicy.parse(settings,0,0); }
+      catch (IllegalArgumentException ex) { throw new JSONException("Invalid recording settings"); }
+    }
+    if (version >= 2)
     {
       int maxZoom = integer(json, "coverageMaxZoom");
       if (maxZoom < Config.COVERAGE_MIN_ZOOM || maxZoom > Config.COVERAGE_MAX_ZOOM)
@@ -226,8 +235,10 @@ public final class SettingsArchive
       Config.setVolumeZoomEnabled(json.getBoolean("volumeZoom"));
       Config.setMapCrosshairEnabled(json.getBoolean("crosshair"));
       Config.setDownloadedAreasEnabled(json.getBoolean("coverage"));
-      if (integer(json, "version") == 2)
+      if (integer(json, "version") >= 2)
         app.organicmaps.sdk.Framework.nativeSetDownloadedAreasMaxZoom(integer(json, "coverageMaxZoom"));
+      if (integer(json, "version") >= 3)
+        Config.setTrackSampling(json.getString("trackSampling"));
       Config.setKeepScreenOnEnabled(json.getBoolean("keepScreenOn"));
       Config.setAutodownloadEnabled(json.getBoolean("autoDownload"));
       SharedPreferences.Editor panel = PreferenceManager.getDefaultSharedPreferences(context).edit()

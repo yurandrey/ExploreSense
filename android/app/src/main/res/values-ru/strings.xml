@@ -1615,4 +1615,14 @@
     <string name="es_notes_delete_scan_pending">Удалить заметку без возможности восстановления? Связи с объектами будут удалены после успешной проверки. Сами объекты останутся.</string>
     <string name="es_notes_delete_incomplete">Не удалось завершить удаление. Заметка сохранена; часть связей могла быть снята. Повторите после загрузки сохранённых объектов.</string>
     <string name="es_track_start_failed">Не удалось начать запись трека</string>
+    <string name="es_track_sampling_settings">Настройки записи трека</string>
+    <string name="es_track_mode_time">По времени</string>
+    <string name="es_track_mode_distance">По расстоянию</string>
+    <string name="es_track_mode_either">Время или расстояние</string>
+    <string name="es_track_mode_both">Время и расстояние</string>
+    <string name="es_track_interval_seconds">Интервал времени (с, 1–3600)</string>
+    <string name="es_track_interval_meters">Интервал расстояния (м, 1–10000)</string>
+    <string name="es_track_accuracy_limit">Допустимая горизонтальная погрешность (м, 1–250)</string>
+    <string name="es_track_sampling_help">Расстояние отсчитывается от последней записанной точки. Фактический интервал зависит от доступных координат. Настройки применяются к текущему сеансу записи.</string>
+    <string name="es_track_sampling_invalid">Введите значения в указанных пределах.</string>
 </resources>

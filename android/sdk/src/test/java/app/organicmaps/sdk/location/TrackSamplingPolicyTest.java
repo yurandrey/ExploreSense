@@ -70,6 +70,18 @@ public class TrackSamplingPolicyTest
     assertTrue(fix(policy(TrackSamplingPolicy.Mode.DISTANCE),1,0));
   }
 
+  @Test public void settingsRoundTripAndRecoveredUtcBoundary()
+  {
+    var p=TrackSamplingPolicy.parse("BOTH,20,50,15",10*S,20000);
+    assertEquals("BOTH,20,50,15",p.encode());
+    assertFalse(p.accept(10*S,20000,10*S,0,0,5,false));
+    assertTrue(p.accept(11*S,21000,11*S,0,0,5,false));
+    assertFalse(p.accept(12*S,22000,12*S,0,0.01,5,false));
+    assertTrue(p.accept(31*S,41000,31*S,0,0.01,5,false));
+    try { TrackSamplingPolicy.parse("TIME,5,10,0",0,0); fail(); }
+    catch (IllegalArgumentException expected) {}
+  }
+
   @Test(expected=IllegalArgumentException.class) public void rejectsInvalidSettings()
   { new TrackSamplingPolicy(TrackSamplingPolicy.Mode.TIME,0,10,30,0); }
 }
