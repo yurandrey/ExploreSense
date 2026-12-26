@@ -167,6 +167,8 @@ public class BookmarkCategoriesFragment extends BaseMwmRecyclerFragment<Bookmark
   {
     inflater.inflate(R.menu.option_menu_bookmarks, menu);
     inflater.inflate(R.menu.option_menu_bookmark_categories, menu);
+    menu.add(Menu.NONE,R.id.es_favorites_notes,Menu.NONE,R.string.es_notes_title)
+        .setIcon(R.drawable.ic_es_notes).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
   }
 
   @Override
@@ -174,6 +176,8 @@ public class BookmarkCategoriesFragment extends BaseMwmRecyclerFragment<Bookmark
   {
     MenuItem itemSearch = menu.findItem(R.id.bookmarks_search);
     itemSearch.setVisible(!mSearchMode);
+    MenuItem notes = menu.findItem(R.id.es_favorites_notes);
+    if (notes != null) notes.setVisible(!mSearchMode);
     MenuItem itemMore = menu.findItem(R.id.bookmarks_more);
     itemMore.setVisible(false);
   }
@@ -181,6 +185,11 @@ public class BookmarkCategoriesFragment extends BaseMwmRecyclerFragment<Bookmark
   @Override
   public boolean onOptionsItemSelected(@NonNull MenuItem item)
   {
+    if (item.getItemId() == R.id.es_favorites_notes)
+    {
+      startActivity(new Intent(requireContext(),app.organicmaps.settings.NotesActivity.class));
+      return true;
+    }
     if (item.getItemId() == R.id.bookmarks_search)
     {
       activateSearch();

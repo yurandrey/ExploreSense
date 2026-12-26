@@ -1308,7 +1308,7 @@
     <string name="es_compass_west">З</string>
     <string name="es_inclinometer">Инклинометр</string>
     <string name="es_level">Электронный уровень</string>
-    <string name="es_inclinometer_help">Положите телефон на поверхность. X направлена вправо, Y — к верхнему краю, Z — из экрана. Углы отсчитываются от горизонта. У лежащего экраном вверх телефона X=0°, Y=0°, Z=90°.</string>
+    <string name="es_inclinometer_help">Прижмите неподвижный телефон к поверхности. Первые две схемы показывают, какой край приподнят над горизонтом; точка обозначает правый или верхний край. Стрелка нормали направлена из экрана. Измеряется наклон, а не азимут.</string>
     <string name="es_level_help">Положите телефон на поверхность. Пузырёк смещается к более высокому краю. Внешняя окружность соответствует наклону 10°; при большем наклоне пузырёк остаётся у края.</string>
     <string name="es_tilt_values">Правый край: %1$+.1f°\nВерхний край: %2$+.1f°\nНаклон поверхности: %3$.1f°</string>
     <string name="es_tilt_right">Правый край</string>
@@ -1597,4 +1597,17 @@
     <string name="es_route_append_end">Добавить в конец</string>
     <string name="es_route_insert_between">Вставить между точками</string>
     <string name="es_route_insert_leg">%1$d → %2$d: %3$s → %4$s</string>
+    <string name="es_tilt_slope_readout">Наклон поверхности: %1$.1f°\n%2$s</string>
+    <string name="es_tilt_face_up">Экран направлен вверх</string>
+    <string name="es_tilt_face_down">Экран направлен вниз</string>
+    <string name="es_tilt_face_vertical">Экран вертикален</string>
+    <string name="es_tilt_lateral">Поперечный наклон</string>
+    <string name="es_tilt_longitudinal">Продольный наклон</string>
+    <string name="es_tilt_screen_normal">Нормаль экрана к горизонту</string>
+    <string name="es_tilt_left_edge">Левый край</string>
+    <string name="es_tilt_right_edge">Правый край</string>
+    <string name="es_tilt_bottom_edge">Нижний край</string>
+    <string name="es_tilt_top_edge">Верхний край</string>
+    <string name="es_tilt_screen_plane">Экран</string>
+    <string name="es_tilt_screen_out">Наружу</string>
 </resources>

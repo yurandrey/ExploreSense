@@ -46,7 +46,9 @@ public final class TiltInstrumentFragment extends Fragment
       gauge.invalidate();
       String text = reading == null ? getString(R.string.es_diag_chart_wait) :
           level ? getString(R.string.es_tilt_values, reading.rightDeg, reading.topDeg, reading.slopeDeg) :
-          getString(R.string.es_tilt_three_values, reading.rightDeg, reading.topDeg, reading.normalDeg, reading.slopeDeg);
+          getString(R.string.es_tilt_slope_readout,reading.slopeDeg,
+              getString(reading.normalDeg > 0.1 ? R.string.es_tilt_face_up :
+                  reading.normalDeg < -0.1 ? R.string.es_tilt_face_down : R.string.es_tilt_face_vertical));
       if (!android.text.TextUtils.equals(values.getText(), text)) values.setText(text);
       int source = !sensor.available() ? R.string.es_sensor_unavailable :
           sensor.usesAccelerometer() ? R.string.es_tilt_accelerometer : R.string.es_tilt_gravity;
@@ -76,7 +78,7 @@ public final class TiltInstrumentFragment extends Fragment
     content.addView(help);
     gauge = new Gauge(context);
     content.addView(gauge, new LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, dp(context, level ? 240 : 360)));
+        ViewGroup.LayoutParams.MATCH_PARENT, dp(context, level ? 240 : 420)));
     values = new TextView(context);
     values.setTextSize(18);
     values.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -174,35 +176,62 @@ public final class TiltInstrumentFragment extends Fragment
       }
       else
       {
-        drawAxis(canvas, x, y / 3f, R.string.es_tilt_axis_x,
-            reading == null ? Double.NaN : reading.rightDeg);
-        drawAxis(canvas, x, y, R.string.es_tilt_axis_y,
-            reading == null ? Double.NaN : reading.topDeg);
-        drawAxis(canvas, x, y * 5f / 3f, R.string.es_tilt_axis_z,
-            reading == null ? Double.NaN : reading.normalDeg);
+        float row = getHeight()/3f;
+        drawPhoneEdge(canvas,x,row/2,R.string.es_tilt_lateral,
+            R.string.es_tilt_left_edge,R.string.es_tilt_right_edge,
+            reading == null ? Double.NaN : reading.rightDeg,false);
+        drawPhoneEdge(canvas,x,row*1.5f,R.string.es_tilt_longitudinal,
+            R.string.es_tilt_bottom_edge,R.string.es_tilt_top_edge,
+            reading == null ? Double.NaN : reading.topDeg,false);
+        drawPhoneEdge(canvas,x,row*2.5f,R.string.es_tilt_screen_normal,
+            R.string.es_tilt_screen_plane,R.string.es_tilt_screen_out,
+            reading == null ? Double.NaN : reading.normalDeg,true);
       }
     }
 
-    private void drawAxis(Canvas canvas, float x, float y, int label, double angle)
+    /** Side-view directed edge versus a fixed horizontal reference. */
+    private void drawPhoneEdge(Canvas canvas,float x,float y,int label,int negative,int positive,
+                               double angle,boolean normal)
     {
-      float r = Math.min(x - d(12), d(37));
-      style(100, 1, Paint.Style.STROKE);
-      canvas.drawCircle(x, y, r, paint);
-      canvas.drawLine(x - r, y, x + r, y, paint);
-      if (!Double.isNaN(angle))
+      float r=Math.min(x-d(22),d(44));
+      style(100,1,Paint.Style.STROKE);
+      canvas.drawLine(x-r-d(10),y,x+r+d(10),y,paint);
+      style(255,1,Paint.Style.FILL);
+      paint.setTextAlign(Paint.Align.CENTER);
+      paint.setTextSize(d(13));
+      canvas.drawText(getContext().getString(label),x,y-d(53),paint);
+      if (Double.isFinite(angle))
       {
         canvas.save();
-        canvas.rotate((float) -angle, x, y);
-        style(255, 3, Paint.Style.STROKE);
-        canvas.drawLine(x - r, y, x + r, y, paint);
+        canvas.rotate((float)-angle,x,y);
+        if (normal)
+        {
+          style(230,2,Paint.Style.STROKE);
+          canvas.drawLine(x,y-r*.55f,x,y+r*.55f,paint);
+          canvas.drawLine(x,y,x+r,y,paint);
+          canvas.drawLine(x+r,y,x+r-d(8),y-d(5),paint);
+          canvas.drawLine(x+r,y,x+r-d(8),y+d(5),paint);
+        }
+        else
+        {
+          style(255,2,Paint.Style.STROKE);
+          canvas.drawRoundRect(x-r,y-d(5),x+r,y+d(5),d(3),d(3),paint);
+          // Highlight the positive end (right edge or top edge).
+          style(255,1,Paint.Style.FILL);
+          canvas.drawCircle(x+r-d(5),y,d(2.5f),paint);
+        }
         canvas.restore();
       }
-      style(255, 1, Paint.Style.FILL);
+      style(255,1,Paint.Style.FILL);
+      paint.setTextAlign(Paint.Align.LEFT);
+      paint.setTextSize(d(11));
+      canvas.drawText(getContext().getString(negative),d(2),y+d(14),paint);
+      paint.setTextAlign(Paint.Align.RIGHT);
+      canvas.drawText(getContext().getString(positive),getWidth()-d(2),y+d(14),paint);
       paint.setTextAlign(Paint.Align.CENTER);
-      paint.setTextSize(d(12));
-      canvas.drawText(getContext().getString(label), x, y - r - d(7), paint);
-      if (!Double.isNaN(angle))
-        canvas.drawText(String.format(java.util.Locale.getDefault(), "%+.1f°", angle), x, y+r+d(13), paint);
+      paint.setTextSize(d(20));
+      canvas.drawText(Double.isFinite(angle) ?
+          String.format(java.util.Locale.getDefault(),"%+.1f°",angle) : "—",x,y+d(51),paint);
     }
   }
 }

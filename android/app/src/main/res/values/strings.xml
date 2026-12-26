@@ -1395,7 +1395,7 @@
     <string name="es_compass_west">W</string>
     <string name="es_inclinometer">Inclinometer</string>
     <string name="es_level">Spirit level</string>
-    <string name="es_inclinometer_help">Place the phone on the surface. X points right, Y points toward the top edge, Z points out of the screen. Each angle is relative to the horizontal plane. A flat face-up phone reads X=0°, Y=0°, Z=90°.</string>
+    <string name="es_inclinometer_help">Hold the phone still against the surface. The two edge diagrams show which edge rises above the horizontal; the dot marks the right or top edge. The screen-normal arrow points out of the display. This measures tilt, not compass heading.</string>
     <string name="es_level_help">Place the phone flat on the surface. The bubble moves toward the higher edge. The outer circle represents a 10° tilt; beyond it the bubble stays at the edge.</string>
     <string name="es_tilt_values">Right edge: %1$+.1f°\nTop edge: %2$+.1f°\nSurface slope: %3$.1f°</string>
     <string name="es_tilt_right">Right edge</string>
@@ -1684,4 +1684,17 @@
     <string name="es_route_append_end">Append at end</string>
     <string name="es_route_insert_between">Insert between points</string>
     <string name="es_route_insert_leg">%1$d → %2$d: %3$s → %4$s</string>
+    <string name="es_tilt_slope_readout">Surface slope: %1$.1f°\n%2$s</string>
+    <string name="es_tilt_face_up">Screen faces upward</string>
+    <string name="es_tilt_face_down">Screen faces downward</string>
+    <string name="es_tilt_face_vertical">Screen is vertical</string>
+    <string name="es_tilt_lateral">Side-to-side tilt</string>
+    <string name="es_tilt_longitudinal">Front-to-back tilt</string>
+    <string name="es_tilt_screen_normal">Screen normal to horizon</string>
+    <string name="es_tilt_left_edge">Left edge</string>
+    <string name="es_tilt_right_edge">Right edge</string>
+    <string name="es_tilt_bottom_edge">Bottom edge</string>
+    <string name="es_tilt_top_edge">Top edge</string>
+    <string name="es_tilt_screen_plane">Display</string>
+    <string name="es_tilt_screen_out">Outward</string>
 </resources>

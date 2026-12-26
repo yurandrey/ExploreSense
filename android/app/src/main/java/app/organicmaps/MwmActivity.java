@@ -3495,8 +3495,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
                                         this::onDownloadMapsOptionSelected));
 
       items.add(new MenuBottomSheetItem(R.string.settings, R.drawable.ic_settings, this::onSettingsOptionSelected));
-      items.add(new MenuBottomSheetItem(R.string.es_notes_title, R.drawable.ic_es_notes,
-          () -> startActivity(new Intent(this, app.organicmaps.settings.NotesActivity.class))));
 
       if (!BUTTON_RECORD_TRACK_CODE.equals(activeLeftButton))
         items.add(new MenuBottomSheetItem(R.string.start_track_recording, R.drawable.ic_track_recording_off, -1,
