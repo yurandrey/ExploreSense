@@ -94,6 +94,41 @@ public final class WorkspaceMarkdownInventory
     return true;
   }
 
+  /** Advance only specifically requested projection checkpoints after a
+   * verified file observation and a complete revision scan. Initial adoption
+   * must be explicitly requested by the caller; matching an unknown filename
+   * or a mere absence is never sufficient. No file is changed here. */
+  public Map<UUID, String> acknowledgeExact(WorkspaceReplica.Snapshot snapshot,
+      Map<UUID, String> projected, Map<UUID, String> requested) throws IOException
+  {
+    if (requested.size() > 10000) throw new IOException("Markdown checkpoint limit");
+    Map<UUID, Review> reviews = new TreeMap<>();
+    for (Review item : review(snapshot, projected)) reviews.put(item.id, item);
+    Map<UUID, String> next = new TreeMap<>(projected);
+    for (Map.Entry<UUID, String> request : requested.entrySet())
+    {
+      UUID id = request.getKey();
+      String revision = request.getValue();
+      if (id == null || !WorkspaceRevision.validHash(revision))
+        throw new IOException("Invalid Markdown checkpoint request");
+      Review item = reviews.get(id);
+      if (item == null || item.files.size() != 1 || item.head == null || item.head.deleted() ||
+          !item.head.id().equals(revision) ||
+          !Arrays.equals(item.files.get(0).note.encode(), item.head.payload()))
+        throw new IOException("Markdown projection not verified");
+      // A known baseline must advance only along an intact causal history.
+      // An unknown UUID can only be acknowledged by an explicit first
+      // projection/adoption request with exact bytes and a sole live head.
+      if (projected.containsKey(id) && item.action != Action.UNCHANGED && item.action != Action.CONVERGED)
+        throw new IOException("Markdown projection baseline diverged");
+      if (!projected.containsKey(id) && item.action != Action.UNTRACKED)
+        throw new IOException("Markdown projection not eligible");
+      next.put(id, revision);
+    }
+    if (next.size() > 10000) throw new IOException("Markdown checkpoint limit");
+    return Collections.unmodifiableMap(next);
+  }
+
   public List<Review> review(WorkspaceReplica.Snapshot snapshot, Map<UUID, String> projected)
       throws IOException
   {
