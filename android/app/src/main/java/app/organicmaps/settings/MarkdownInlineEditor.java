@@ -2,6 +2,7 @@ package app.organicmaps.settings;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Bitmap;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.Typeface;
@@ -20,6 +21,7 @@ import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.BaseInputConnection;
 import android.widget.EditText;
 import app.organicmaps.workspace.MarkdownInlineStyles;
+import app.organicmaps.workspace.MarkdownInlineBlocks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -36,9 +38,16 @@ final class MarkdownInlineEditor
   /** Selection changes do not require reparsing Markdown. */
   static final class SourceView extends EditText
   {
-    private Runnable selectionListener;
+    private Runnable selectionListener, widthListener;
     SourceView(Context context) { super(context); }
     void setSelectionListener(Runnable listener) { selectionListener = listener; }
+    void setWidthListener(Runnable listener) { widthListener = listener; }
+
+    @Override protected void onSizeChanged(int w,int h,int oldw,int oldh)
+    {
+      super.onSizeChanged(w,h,oldw,oldh);
+      if(w!=oldw && widthListener!=null) widthListener.run();
+    }
 
     @Override protected void onSelectionChanged(int start, int end)
     {
@@ -72,7 +81,10 @@ final class MarkdownInlineEditor
   private final List<CharacterStyle> applied = new ArrayList<>();
   private final Runnable tick = this::start;
   private final Runnable selectionTick = this::refreshMarkers;
-  private final List<HiddenMarker> markers = new ArrayList<>();
+  private final List<ReplacementSpan> markers = new ArrayList<>();
+  private List<MarkdownInlineBlocks.Block> verifiedBlocks=List.of();
+  private java.util.Map<String,Bitmap> bitmaps=java.util.Map.of();
+  private int renderedWidth=-1;
   private List<MarkdownInlineStyles.Range> verifiedRanges = List.of();
   private String verifiedSource;
   private int revealedStart = -1, revealedEnd = -1;
@@ -85,6 +97,7 @@ final class MarkdownInlineEditor
   {
     this.editor = editor;
     editor.setSelectionListener(this::refreshMarkers);
+    editor.setWidthListener(()->main.post(selectionTick));
   }
 
   void request()
@@ -114,23 +127,58 @@ final class MarkdownInlineEditor
   {
     verifiedSource = null;
     verifiedRanges = List.of();
+    verifiedBlocks=List.of();
+    bitmaps=java.util.Map.of();
     refreshMarkers();
   }
 
   private void clearMarkers()
   {
     Editable value = editor.getText();
-    for (HiddenMarker span : markers) value.removeSpan(span);
+    for (ReplacementSpan span : markers) value.removeSpan(span);
     markers.clear();
-    revealedStart = revealedEnd = -1;
+    revealedStart = revealedEnd = renderedWidth = -1;
   }
 
   private void addMarker(Editable value, int start, int end)
   {
     if (start >= end) return;
-    HiddenMarker span = new HiddenMarker();
+    addVisual(value,new HiddenMarker(),start,end);
+  }
+
+  private void addVisual(Editable value,ReplacementSpan span,int start,int end)
+  {
+    if(start<0 || end>value.length() || start>=end) return;
     value.setSpan(span,start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     markers.add(span);
+  }
+
+  private void addBlocks(Editable value,MarkdownInlineStyles.ActiveLines lines,int width)
+  {
+    if(width<32) return;
+    for(var block:verifiedBlocks)
+    {
+      if(!block.hidden(lines)) continue;
+      if(block.image())
+      {
+        Bitmap bitmap=bitmaps.get(block.reference());
+        if(bitmap!=null) addVisual(value,new MarkdownBlockSpans.Photo(bitmap,width),block.start(),block.end());
+      }
+      else
+      {
+        var align=block.rows().get(1).cells();
+        if(width/align.size()<24) continue;
+        for(var row:block.rows())
+          addVisual(value,new MarkdownBlockSpans.TableLine(row,align,width),row.start(),row.end());
+      }
+    }
+  }
+
+  private static boolean overlaps(MarkdownInlineStyles.Range range,List<MarkdownInlineBlocks.Block> blocks)
+  {
+    for(var block:blocks)
+      if(range.opening<block.end() && range.closing>block.start()) return true;
+    return false;
   }
 
   private void refreshMarkers()
@@ -152,7 +200,8 @@ final class MarkdownInlineEditor
       boolean reveal = composition || accessibility != null && accessibility.isEnabled();
       var lines = MarkdownInlineStyles.activeLines(verifiedSource,
           editor.getSelectionStart(),editor.getSelectionEnd(),editor.hasFocus() && !reveal);
-      if (revealedStart != lines.start || revealedEnd != lines.end)
+      int width=editor.getWidth()-editor.getCompoundPaddingLeft()-editor.getCompoundPaddingRight();
+      if (revealedStart != lines.start || revealedEnd != lines.end || renderedWidth!=width)
       {
         clearMarkers();
         Editable value = editor.getText();
@@ -162,6 +211,8 @@ final class MarkdownInlineEditor
             addMarker(value,range.opening,range.start);
             addMarker(value,range.end,range.closing);
           }
+        addBlocks(value,lines,width);
+        renderedWidth=width;
         revealedStart = lines.start;
         revealedEnd = lines.end;
       }
@@ -218,9 +269,28 @@ final class MarkdownInlineEditor
     running = true;
     worker.execute(() -> {
       List<MarkdownInlineStyles.Range> ranges;
-      try { ranges = MarkdownInlineStyles.prepare(source,parser::parse); }
-      catch (RuntimeException | StackOverflowError ignored) { ranges = List.of(); }
+      List<MarkdownInlineBlocks.Block> blocks;
+      java.util.Map<String,Bitmap> decoded=new java.util.HashMap<>();
+      try
+      {
+        blocks=MarkdownInlineBlocks.prepare(source,parser::parse);
+        // Keep image decode work bounded; table previews do not decode images.
+        int count=0;
+        var seen=new java.util.HashSet<String>();
+        for(var block:blocks)
+          if(block.image() && seen.add(block.reference()) && count++<4)
+          {
+            Bitmap bitmap=MarkdownImages.inlineBitmap(editor.getContext().getApplicationContext(),block.reference());
+            if(bitmap!=null) decoded.put(block.reference(),bitmap);
+          }
+        var exactBlocks=blocks;
+        ranges=MarkdownInlineStyles.prepare(source,parser::parse).stream()
+            .filter(r->!overlaps(r,exactBlocks)).toList();
+      }
+      catch (RuntimeException | StackOverflowError ignored) { ranges=List.of(); blocks=List.of(); decoded.clear(); }
       final var result = ranges;
+      final var blockResult=blocks;
+      final var bitmapResult=java.util.Map.copyOf(decoded);
       main.post(() -> {
         running = false;
         if (closed || !active) return;
@@ -233,6 +303,8 @@ final class MarkdownInlineEditor
             apply(result);
             verifiedSource = source;
             verifiedRanges = result;
+            verifiedBlocks=blockResult;
+            bitmaps=bitmapResult;
             refreshMarkers();
           }
         }
@@ -259,6 +331,7 @@ final class MarkdownInlineEditor
   {
     closed = true;
     editor.setSelectionListener(null);
+    editor.setWidthListener(null);
     hide();
     worker.shutdownNow();
   }
