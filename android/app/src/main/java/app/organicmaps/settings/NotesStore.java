@@ -841,7 +841,11 @@ public final class NotesStore
 
       java.util.TreeMap<String, String> knownFolders = new java.util.TreeMap<>();
       for (String folder : catalog.folders)
-        knownFolders.put(folder.toLowerCase(java.util.Locale.ROOT), folder);
+      {
+        String previous = knownFolders.putIfAbsent(folder.toLowerCase(java.util.Locale.ROOT), folder);
+        if (previous != null && !previous.equals(folder))
+          throw new IOException("Existing Markdown folders are case-ambiguous");
+      }
       List<String> folders = new ArrayList<>(plan.folders);
       folders.sort(Comparator.comparingInt((String value) -> value.split("/", -1).length)
           .thenComparing(Comparator.naturalOrder()));
