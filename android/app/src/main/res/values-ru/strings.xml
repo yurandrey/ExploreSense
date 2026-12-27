@@ -1908,7 +1908,7 @@
     <string name="es_notes_insert_numbered">Нумерованный список</string>
     <string name="es_notes_insert_rule">Разделитель</string>
     <string name="es_notes_insert_callout">Шаблон выноски</string>
-    <string name="es_notes_image_local_notice">Выберите локальный JPEG или PNG (до 12 МиБ). Оригинал будет скопирован во внутреннее хранилище вложений. Изображения включаются в резервные копии данных. Синхронизация рабочего пространства и отдельный экспорт Markdown пока не передают изображения; на других устройствах будет только ссылка, если изображение не восстановлено из резервной копии.</string>
+    <string name="es_notes_image_local_notice">Выберите локальный JPEG или PNG (до 12 МиБ). Оригинал будет скопирован во внутреннее хранилище вложений. Изображения включаются в резервные копии данных. При подключённом рабочем пространстве изображения сохранённых и согласованных заметок синхронизируются через выбранную локальную папку при открытом приложении. Отдельный экспорт Markdown с изображениями пока недоступен.</string>
     <string name="es_notes_image_failed">Не удалось вставить изображение. Возможно, файл недоступен, слишком велик, не поддерживается или заметка изменилась.</string>
     <string name="es_notes_image_unavailable">[Изображение недоступно]</string>
     <string name="es_notes_table_task_column">Чекбоксы в последнем столбце (из выбранного числа столбцов)</string>
@@ -1935,4 +1935,7 @@
     <string name="es_notes_callout_question">Вопрос</string>
     <string name="es_notes_callout_example">Пример</string>
     <string name="es_notes_callout_quote">Цитата</string>
+    <string name="es_ws_image_sync_failed">Синхронизация изображений отложена или не выполнена. Повтор произойдёт автоматически.</string>
+    <string name="es_ws_image_sync_batch">Изображения (последняя группа): проверено %1$d, отправлено %2$d, получено %3$d, недоступно %4$d</string>
+    <string name="es_ws_image_sync_more">Остальные изображения будут проверены при следующих сканированиях.</string>
 </resources>
