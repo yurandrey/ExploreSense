@@ -130,4 +130,28 @@ public final class MarkdownMapLinksTest
         MarkdownMapLinks.routeConflictId(A,hash,"a","b:c"));
   }
 
+  @Test public void rejectsDuplicateReorderedAndTrimActivatedMetadata()
+  {
+    for(String invalid:List.of(OBJECT+"\n"+OBJECT,NOTE+"\n"+NOTE,
+        NOTE+"\n"+OBJECT,OBJECT+"\n"+NOTE+"\n"+NOTE,OBJECT+"  ",
+        NOTE+"\r\n"))
+      assertTrue(invalid,MarkdownMapLinks.ambiguousMetadata(invalid));
+    for(String valid:List.of("",OBJECT,NOTE,OBJECT+"\n"+NOTE,"Text\n"+OBJECT+"\n"+NOTE,
+        "Text "+OBJECT,OBJECT+"\nordinary text"))
+      assertFalse(valid,MarkdownMapLinks.ambiguousMetadata(valid));
+  }
+
+  @Test public void editingNeverSilentlyStripsOrIntroducesReservedMarkers()
+  {
+    for(String text:List.of(OBJECT,NOTE,"Text\n"+NOTE+"  ",OBJECT+"\n"+NOTE))
+      try { MarkdownMapLinks.withEditedDescription("",text); fail(text); }
+      catch(IllegalArgumentException expected) {}
+    try { MarkdownMapLinks.withEditedDescription(OBJECT+"\n"+OBJECT,"Text"); fail(); }
+    catch(IllegalArgumentException expected) {}
+    String ordinary="Example "+OBJECT+"\nordinary text";
+    assertEquals(ordinary,MarkdownMapLinks.withEditedDescription("",ordinary));
+    assertEquals(ordinary+"\n"+OBJECT+"\n"+NOTE,
+        MarkdownMapLinks.withEditedDescription(OBJECT+"\n"+NOTE,ordinary));
+  }
+
 }
