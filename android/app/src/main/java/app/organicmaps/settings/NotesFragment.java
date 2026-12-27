@@ -249,23 +249,24 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     importExecutor.execute(() -> {
       try
       {
-        MarkdownImportPlan plan = MarkdownFolderImport.scan(context, source, destination);
+        var review = MarkdownFolderImport.scan(context, source, destination);
+        MarkdownImportPlan plan = review.notes;
         NotesStore.WorkspaceSnapshot expected = NotesStore.workspaceSnapshot(context);
         MarkdownImportSummary summary = reviewMarkdownImport(expected, plan);
         importHandler.post(() -> {
           importBusy = false;
-          if (!isAdded() || page == null || editor != null) return;
+          if (!isAdded() || page == null || editor != null || !folder.equals(destination)) return;
           if (plan.paths.isEmpty() && summary.newFolders == 0)
           {
             Toast.makeText(requireContext(), R.string.es_notes_import_empty, Toast.LENGTH_LONG).show();
             return;
           }
-          if (summary.newNotes == 0 && summary.newFolders == 0)
+          if (summary.newNotes == 0 && summary.newFolders == 0 && review.imageCount()==0)
           {
             Toast.makeText(requireContext(), R.string.es_notes_import_already, Toast.LENGTH_LONG).show();
             return;
           }
-          showMarkdownImportReview(source, destination, expected, plan, summary);
+          showMarkdownImportReview(source, destination, expected, review, summary);
         });
       }
       catch (Exception ex)
@@ -279,11 +280,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   }
 
   private void showMarkdownImportReview(Uri source, String destination,
-      NotesStore.WorkspaceSnapshot expected, MarkdownImportPlan plan, MarkdownImportSummary summary)
+      NotesStore.WorkspaceSnapshot expected, MarkdownFolderImport.Review review, MarkdownImportSummary summary)
   {
+    MarkdownImportPlan plan=review.notes;
     String message = getString(R.string.es_notes_import_message, plan.notes.size(),
         summary.newNotes, summary.unchangedNotes, summary.newFolders, (plan.totalBytes + 1023) / 1024);
     StringBuilder details = new StringBuilder(message);
+    details.append("\n\n").append(getString(R.string.es_notes_folder_image_review,
+        review.imageCount(),review.converted,review.unresolved));
     int shown = Math.min(8, plan.paths.size());
     for (int i = 0; i < shown; i++) details.append("\n\n").append(plan.paths.get(i));
     if (plan.paths.size() > shown)
@@ -293,12 +297,15 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         .setMessage(details.toString())
         .setNegativeButton(android.R.string.cancel, null)
         .setPositiveButton(R.string.es_notes_import_confirm,
-            (dialog, which) -> commitMarkdownImport(source, destination, expected, plan))
+            (dialog, which) -> {
+              if(page!=null && editor==null && folder.equals(destination))
+                commitMarkdownImport(source, destination, expected, review);
+            })
         .show();
   }
 
   private void commitMarkdownImport(Uri source, String destination,
-      NotesStore.WorkspaceSnapshot expected, MarkdownImportPlan reviewed)
+      NotesStore.WorkspaceSnapshot expected, MarkdownFolderImport.Review reviewed)
   {
     if (importBusy || importExecutor == null) return;
     importBusy = true;
@@ -306,9 +313,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     importExecutor.execute(() -> {
       try
       {
-        MarkdownImportPlan current = MarkdownFolderImport.scan(context, source, destination);
-        if (!reviewed.sameSource(current)) throw new IOException("Markdown source changed after review");
-        int added = NotesStore.applyMarkdownImport(context, expected, reviewed);
+        int added = MarkdownFolderImport.commit(context,source,reviewed,expected);
         importHandler.post(() -> {
           importBusy = false;
           if (!isAdded() || page == null) return;
