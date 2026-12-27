@@ -1995,7 +1995,7 @@
     <string name="es_notes_insert_numbered">Numbered list</string>
     <string name="es_notes_insert_rule">Horizontal rule</string>
     <string name="es_notes_insert_callout">Callout template</string>
-    <string name="es_notes_image_local_notice">Choose a local JPEG or PNG (up to 12 MiB). The original is copied into private note attachments. Images are not yet included in workspace synchronization, backups or export; other devices will see only the reference.</string>
+    <string name="es_notes_image_local_notice">Choose a local JPEG or PNG (up to 12 MiB). The original is copied into private note attachments. Images are included in user-data backups. Workspace synchronization and standalone Markdown export do not yet transfer images; other devices will see only the reference unless the image is restored from a backup.</string>
     <string name="es_notes_image_failed">Image could not be inserted. The file may be unsupported, oversized, unavailable, or the note may have changed.</string>
     <string name="es_notes_image_unavailable">[Image unavailable]</string>
     <string name="es_notes_table_task_column">Use last column for checkboxes (within the chosen column count)</string>
