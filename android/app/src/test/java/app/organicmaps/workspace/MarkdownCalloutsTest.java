@@ -55,4 +55,21 @@ public final class MarkdownCalloutsTest
   {
     assertTrue(plan("> [!NOTE]\n\n".repeat(513)).blocks.isEmpty());
   }
+  @Test public void allTypedInsertionTemplatesParseAsTheirSelectedType()
+  {
+    for(var type:MarkdownCallouts.Kind.values())
+    {
+      String source="before\r\nafter";
+      var edit=MarkdownQuickInsert.prepareCallout(source,0,6,type);
+      assertNotNull(edit);
+      assertEquals(6,edit.start);
+      assertEquals(6,edit.end);
+      String result=source.substring(0,edit.start)+edit.replacement+source.substring(edit.end);
+      assertTrue(result.startsWith("before\r\n\r\n> [!"+type.name()+"]"));
+      assertTrue(result.endsWith("\r\nafter"));
+      assertEquals(type,plan(result).blocks.values().iterator().next().kind);
+    }
+    assertNull(MarkdownQuickInsert.prepareCallout("",0,0,null));
+  }
+
 }
