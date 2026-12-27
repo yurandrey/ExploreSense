@@ -1939,4 +1939,18 @@
     <string name="es_md_finish">Verify and finish operation</string>
     <string name="es_md_move_warning">Relative links and attachments are not moved or rewritten. Their resolution may change.</string>
     <string name="es_md_cancel_warning">Cancelling this file operation does not undo changes or deletion already recorded in the shared note history.</string>
+    <string name="es_md_journal_blocked">No verified reconciliation is available. The file or history may have changed, a backup may be missing, an ordinary note conflict may need resolution, or this combination of operations may be unsupported. No reconciliation was published. Refresh and check the notes and other devices.</string>
+    <string name="es_md_settle_provenance">Reconcile file version journal</string>
+    <string name="es_md_settle_terminal">Reconcile completed file operations</string>
+    <string name="es_md_settle_pending">Reconcile competing pending operations</string>
+    <string name="es_md_settle_joint_terminal">Reconcile both journals</string>
+    <string name="es_md_settle_joint_pending">Reconcile both journals and pending operations</string>
+    <string name="es_md_settle_delete_finish">Confirm competing deletions are complete</string>
+    <string name="es_md_settle_delete_cancel">Cancel competing deletions</string>
+    <string name="es_md_journal_confirm">This action records the verified state in shared history. It does not write, move or delete files, discard backups or resolve ordinary note conflicts. Stop other writers and let external folder synchronization finish before confirming. A changed review requires a new confirmation.</string>
+    <string name="es_md_journal_branches">Current version journal branches: %1$d\nCurrent operation journal branches: %2$d</string>
+    <string name="es_md_journal_artifacts">Operations with inspected artifacts: %1$d\nExisting stages: %2$d\nExisting backups: %3$d</string>
+    <string name="es_md_journal_no_artifacts">This journal review does not inspect temporary files or backups.</string>
+    <string name="es_md_journal_backup_content">Verified retained content</string>
+    <string name="es_md_journal_file_content">Verified file content</string>
 </resources>
