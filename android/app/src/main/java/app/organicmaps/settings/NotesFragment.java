@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.text.Editable;
 import android.text.InputFilter;
@@ -39,6 +40,7 @@ import app.organicmaps.workspace.MarkdownImportPlan;
 import app.organicmaps.workspace.MarkdownSourceEdit;
 import app.organicmaps.workspace.MarkdownQuickInsert;
 import app.organicmaps.workspace.MarkdownTasks;
+import app.organicmaps.workspace.MarkdownEditHistory;
 import app.organicmaps.workspace.WorkspaceNote;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -59,7 +61,9 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private TextView renderedNote;
   private LinearLayout formatting;
   private MarkdownPreview markdownPreview;
-  private Button readMode, editMode, previewMode;
+  private Button readMode, editMode, previewMode, undoButton, redoButton;
+  private final MarkdownEditHistory history = new MarkdownEditHistory();
+  private boolean replayingEdit;
   private enum NoteMode { READ, SOURCE, PREVIEW }
   private NoteMode mode = NoteMode.SOURCE;
   private String editingId, savedText, savedTitle;
@@ -471,6 +475,12 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     editMode.setOnClickListener(v -> setNoteMode(NoteMode.SOURCE));
     previewMode.setOnClickListener(v -> setNoteMode(NoteMode.PREVIEW));
 
+    LinearLayout historyRow = page.row(page.body);
+    undoButton = page.button(historyRow,R.string.es_notes_undo);
+    redoButton = page.button(historyRow,R.string.es_notes_redo);
+    undoButton.setOnClickListener(v -> moveHistory(true));
+    redoButton.setOnClickListener(v -> moveHistory(false));
+
     formatting = new LinearLayout(requireContext());
     formatting.setOrientation(LinearLayout.VERTICAL);
     page.body.addView(formatting, new LinearLayout.LayoutParams(
@@ -505,16 +515,9 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     // Preview switches to precise checkbox movement only when needed.
     renderedNote.setTextIsSelectable(true);
     markdownPreview = new MarkdownPreview(requireContext(), renderedNote, this::toggleTask);
-    editor.addTextChangedListener(new TextWatcher()
-    {
-      @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-      @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
-      @Override public void afterTextChanged(Editable value)
-      {
-        if (markdownPreview != null && mode != NoteMode.SOURCE)
-          markdownPreview.request(value.toString());
-      }
-    });
+    watchHistory(editor, MarkdownEditHistory.Field.BODY);
+    watchHistory(titleEditor, MarkdownEditHistory.Field.TITLE);
+    updateHistoryButtons();
     setNoteMode(existing && !directEditor ? NoteMode.READ : NoteMode.SOURCE);
 
     LinearLayout actions = page.row(page.body);
@@ -547,11 +550,131 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         Toast.makeText(requireContext(), R.string.es_notes_format_unavailable, Toast.LENGTH_SHORT).show();
         return;
       }
-      value.replace(edit.start, edit.end, edit.replacement);
-      if (edit.selectionEnd <= value.length())
-        editor.setSelection(edit.selectionStart, edit.selectionEnd);
-      editor.requestFocus();
+      applyBodyEdit(edit.start,edit.end,edit.replacement,edit.selectionStart,edit.selectionEnd,false);
     });
+  }
+
+  private MarkdownEditHistory.State editState(MarkdownEditHistory.Field field, int start, int end)
+  {
+    return new MarkdownEditHistory.State(titleEditor.getText().toString(),
+        editor.getText().toString(),field,start,end);
+  }
+
+  private MarkdownEditHistory.State editState(MarkdownEditHistory.Field field)
+  {
+    EditText target = field == MarkdownEditHistory.Field.TITLE ? titleEditor : editor;
+    return editState(field,target.getSelectionStart(),target.getSelectionEnd());
+  }
+
+  private MarkdownEditHistory.State currentEditState()
+  {
+    return editState(titleEditor.hasFocus() ? MarkdownEditHistory.Field.TITLE :
+        MarkdownEditHistory.Field.BODY);
+  }
+
+  private void updateHistoryButtons()
+  {
+    if (undoButton == null || redoButton == null || editor == null || titleEditor == null) return;
+    var state = currentEditState();
+    undoButton.setEnabled(history.canUndo(state));
+    redoButton.setEnabled(history.canRedo(state));
+  }
+
+  private void refreshEditedSource()
+  {
+    updateHistoryButtons();
+    if (markdownPreview != null && mode != NoteMode.SOURCE)
+      markdownPreview.request(editor.getText().toString());
+  }
+
+  private void watchHistory(EditText target, MarkdownEditHistory.Field field)
+  {
+    target.addTextChangedListener(new TextWatcher()
+    {
+      private MarkdownEditHistory.State before;
+      private int changedEnd;
+      private MarkdownEditHistory.Kind kind;
+      @Override public void beforeTextChanged(CharSequence s, int start, int count, int after)
+      {
+        before = replayingEdit ? null : editState(field);
+        changedEnd = start+after;
+        kind = count == 0 && after == 1 ? MarkdownEditHistory.Kind.INSERT :
+            count == 1 && after == 0 ? MarkdownEditHistory.Kind.DELETE :
+            MarkdownEditHistory.Kind.SEPARATE;
+      }
+      @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+      @Override public void afterTextChanged(Editable value)
+      {
+        if (replayingEdit) return;
+        if (before != null)
+        {
+          history.record(before,editState(field,changedEnd,changedEnd),kind,SystemClock.uptimeMillis());
+          before = null;
+        }
+        if (field == MarkdownEditHistory.Field.BODY) refreshEditedSource();
+        else updateHistoryButtons();
+      }
+    });
+  }
+
+  private void restoreEditState(MarkdownEditHistory.State state)
+  {
+    if (!titleEditor.getText().toString().equals(state.title)) titleEditor.setText(state.title);
+    if (!editor.getText().toString().equals(state.body)) editor.setText(state.body);
+    EditText target = state.field == MarkdownEditHistory.Field.TITLE ? titleEditor : editor;
+    if (mode != NoteMode.READ) target.requestFocus();
+    target.setSelection(state.start,state.end);
+  }
+
+  /** Toolbar commands and task taps are one history step, not IME edits.
+   * If saving a task fails, neither the draft nor the history is changed. */
+  private void applyBodyEdit(int start, int end, String replacement,
+      int selectionStart, int selectionEnd, boolean persist)
+  {
+    var before = editState(MarkdownEditHistory.Field.BODY);
+    replayingEdit = true;
+    try
+    {
+      editor.getText().replace(start,end,replacement);
+      if (selectionStart >= 0 && selectionEnd >= 0 &&
+          selectionStart <= editor.length() && selectionEnd <= editor.length())
+        editor.setSelection(selectionStart,selectionEnd);
+      if (!persist && mode != NoteMode.READ) editor.requestFocus();
+      if (persist && !save()) restoreEditState(before);
+      else history.record(before,editState(MarkdownEditHistory.Field.BODY),
+          MarkdownEditHistory.Kind.SEPARATE,SystemClock.uptimeMillis());
+    }
+    finally
+    {
+      replayingEdit = false;
+      refreshEditedSource();
+    }
+  }
+
+  private void moveHistory(boolean backwards)
+  {
+    if (editor == null || titleEditor == null || replayingEdit) return;
+    var before = currentEditState();
+    var move = history.preview(before,backwards);
+    if (move == null) return;
+    // Reading-mode changes are saved immediately. Also persist undo of a
+    // previously saved checkbox change in Preview; unsaved drafts stay drafts.
+    boolean persist = mode == NoteMode.READ ||
+        before.body.equals(savedText) && before.title.trim().equals(savedTitle);
+    replayingEdit = true;
+    try
+    {
+      restoreEditState(move.target);
+      if (!move.target.sameContent(currentEditState()) || persist && !save())
+        restoreEditState(before);
+      else if (!history.accept(move,currentEditState()))
+        throw new IllegalStateException("Note history changed during replay");
+    }
+    finally
+    {
+      replayingEdit = false;
+      refreshEditedSource();
+    }
   }
 
   private void toggleTask(String reviewedSource, int offset)
@@ -567,12 +690,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     }
     // Same one-character edit in both reading and preview modes. Save
     // through the existing exact-version note update, not a second store.
-    editor.getText().replace(offset,offset+1,changed.substring(offset,offset+1));
-    if (!save())
-    {
-      editor.getText().replace(offset,offset+1,current.substring(offset,offset+1));
-      markdownPreview.request(editor.getText().toString());
-    }
+    applyBodyEdit(offset,offset+1,changed.substring(offset,offset+1),
+        editor.getSelectionStart(),editor.getSelectionEnd(),true);
   }
 
   private void applyQuickInsert(MarkdownQuickInsert.Kind kind, int columns, int rows)
@@ -590,10 +709,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       Toast.makeText(requireContext(), R.string.es_notes_format_unavailable, Toast.LENGTH_SHORT).show();
       return;
     }
-    editor.getText().replace(edit.start, edit.end, edit.replacement);
-    if (edit.selectionEnd <= editor.length())
-      editor.setSelection(edit.selectionStart, edit.selectionEnd);
-    editor.requestFocus();
+    applyBodyEdit(edit.start,edit.end,edit.replacement,edit.selectionStart,edit.selectionEnd,false);
   }
 
   private void chooseTable()
@@ -720,6 +836,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private void setNoteMode(NoteMode next)
   {
     if (editor == null || markdownPreview == null) return;
+    history.breakGroup();
     mode = next;
     boolean editing = next != NoteMode.READ;
     boolean showPreview = next != NoteMode.SOURCE;
@@ -749,7 +866,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     markdownPreview = null;
     renderedNote = null;
     formatting = null;
-    readMode = editMode = previewMode = null;
+    readMode = editMode = previewMode = undoButton = redoButton = null;
+    history.clear();
   }
 
   private boolean save()
