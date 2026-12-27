@@ -1954,11 +1954,11 @@
     <string name="es_md_journal_backup_content">Verified retained content</string>
     <string name="es_md_journal_file_content">Verified file content</string>
     <string name="es_md_auto">Automatic Markdown synchronization</string>
-    <string name="es_md_auto_summary">Configure automatic observation of previously confirmed files on this device</string>
-    <string name="es_md_auto_enabled">Enabled for this workspace connection. While the app is open and notes are not being edited, matching versions and unambiguous external body edits are synchronized. File creation, updates, moves, deletion and recovery still require manual review.</string>
-    <string name="es_md_auto_disabled">Disabled. Enable automatic observation of previously confirmed Markdown files while the app is open? This may publish unambiguous external body edits into shared note history. It never writes Markdown documents or resolves conflicts automatically. Create the notes folder first. Reconnecting requires renewed consent.</string>
+    <string name="es_md_auto_summary">Configure automatic two-way synchronization of previously confirmed Markdown files on this device</string>
+    <string name="es_md_auto_enabled">Enabled for this workspace connection. While the app is open and notes are not being edited, unambiguous external body edits are published to shared note history and unambiguous shared body changes are written to existing Markdown files using a temporary stage, read-back verification and a retained original backup. New files, moves, deletions, conflicts and interrupted-operation recovery still require manual review.</string>
+    <string name="es_md_auto_disabled">Disabled. Enable automatic two-way synchronization of previously confirmed Markdown files while the app is open? It may publish unambiguous external body edits to shared note history and replace existing files when a shared note changes. Replacement uses a temporary stage, verifies the bytes and retains the old file as a backup. It never creates, moves or deletes notes or resolves conflicts. An interrupted operation remains pending for manual recovery. Reconnecting requires renewed consent.</string>
     <string name="es_md_auto_on">Enable</string>
     <string name="es_md_auto_off">Disable</string>
-    <string name="es_md_auto_enabled_short">Automatic Markdown observation enabled.</string>
-    <string name="es_md_auto_disabled_short">Automatic Markdown observation disabled.</string>
+    <string name="es_md_auto_enabled_short">Automatic Markdown synchronization enabled.</string>
+    <string name="es_md_auto_disabled_short">Automatic Markdown synchronization disabled.</string>
 </resources>
