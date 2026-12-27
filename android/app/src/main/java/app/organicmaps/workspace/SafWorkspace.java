@@ -338,6 +338,46 @@ public final class SafWorkspace
     return new SafMarkdownVault(context, this, markdownDirectory());
   }
 
+  private Uri findImageDirectory(List<Entry> entries) throws IOException
+  {
+    Uri found=null;
+    for(Entry entry:entries)
+      if("note-images".equalsIgnoreCase(entry.name))
+      {
+        if(!"note-images".equals(entry.name) || found!=null ||
+            !Document.MIME_TYPE_DIR.equals(entry.mime) || entry.uri.equals(root) ||
+            entry.uri.equals(revisionDirectory))
+          throw new IOException("Ambiguous workspace image directory");
+        found=entry.uri;
+      }
+    return found;
+  }
+
+  /** Dedicated immutable image transport, separate from editable notes. */
+  Uri imageDirectory(boolean create) throws IOException
+  {
+    verify();
+    List<Entry> before=children();
+    Uri found=findImageDirectory(before);
+    if(found==null && create)
+    {
+      try
+      {
+        Uri created=DocumentsContract.createDocument(resolver,root,Document.MIME_TYPE_DIR,"note-images");
+        found=findImageDirectory(children());
+        if(created==null || !created.equals(found))
+          throw new IOException("Image directory creation not verified");
+        for(Entry entry:before)
+          if(entry.uri.equals(created)) throw new IOException("Provider reused existing document");
+      }
+      catch(RuntimeException ex) { throw new IOException("Cannot create image directory",ex); }
+    }
+    verify();
+    if(!java.util.Objects.equals(found,findImageDirectory(children())))
+      throw new IOException("Image directory changed");
+    return found;
+  }
+
   public WorkspaceReplica replica() throws IOException
   {
     verify();
