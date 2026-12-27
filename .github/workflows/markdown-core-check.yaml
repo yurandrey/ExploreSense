@@ -20,6 +20,8 @@ on:
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownQuickInsert.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownTasks.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownEditHistory.java'
+      - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownDraftStore.java'
+      - 'android/app/src/test/java/app/organicmaps/workspace/MarkdownDraftStoreTest.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownInlineStyles.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownInlineBlocks.java'
       - 'android/app/src/main/java/app/organicmaps/settings/MarkdownBlockSpans.java'
