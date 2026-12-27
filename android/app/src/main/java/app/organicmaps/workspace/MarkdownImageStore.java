@@ -39,6 +39,13 @@ public final class MarkdownImageStore
     throw new IOException("Unsupported image format");
   }
 
+  /** Canonical content identity, also used to verify portable backup members. */
+  public static String reference(byte[] data) throws IOException
+  {
+    String suffix=extension(data);
+    return "attachments/" + WorkspaceRevision.sha256(data) + "." + suffix;
+  }
+
   private File file(String reference) throws IOException
   {
     if (!validReference(reference)) throw new IOException("Invalid attachment reference");
@@ -70,7 +77,7 @@ public final class MarkdownImageStore
     synchronized (LOCK)
     {
       byte[] data = readBytes(file(reference));
-      if (!reference.equals("attachments/" + WorkspaceRevision.sha256(data) + "." + extension(data)))
+      if (!reference.equals(reference(data)))
         throw new IOException("Attachment digest mismatch");
       return data;
     }
@@ -81,7 +88,7 @@ public final class MarkdownImageStore
   {
     if (input == null || input.length > MAX_BYTES) throw new IOException("Image size limit");
     byte[] data = input.clone();
-    String reference = "attachments/" + WorkspaceRevision.sha256(data) + "." + extension(data);
+    String reference = reference(data);
     synchronized (LOCK)
     {
       File target = file(reference);
