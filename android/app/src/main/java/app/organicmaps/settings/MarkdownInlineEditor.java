@@ -1,15 +1,22 @@
 package app.organicmaps.settings;
 
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
+import android.text.NoCopySpan;
 import android.text.Spanned;
 import android.text.style.CharacterStyle;
 import android.text.style.RelativeSizeSpan;
+import android.text.style.ReplacementSpan;
 import android.text.style.StrikethroughSpan;
 import android.text.style.StyleSpan;
 import android.text.style.TypefaceSpan;
+import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.BaseInputConnection;
 import android.widget.EditText;
 import app.organicmaps.workspace.MarkdownInlineStyles;
@@ -26,18 +33,59 @@ import org.commonmark.parser.Parser;
  * No span updates during active input-method composition. */
 final class MarkdownInlineEditor
 {
-  private final EditText editor;
+  /** Selection changes do not require reparsing Markdown. */
+  static final class SourceView extends EditText
+  {
+    private Runnable selectionListener;
+    SourceView(Context context) { super(context); }
+    void setSelectionListener(Runnable listener) { selectionListener = listener; }
+
+    @Override protected void onSelectionChanged(int start, int end)
+    {
+      super.onSelectionChanged(start,end);
+      if (selectionListener != null) selectionListener.run();
+    }
+
+    @Override protected void onFocusChanged(boolean focused, int direction, Rect previous)
+    {
+      super.onFocusChanged(focused,direction,previous);
+      if (selectionListener != null) selectionListener.run();
+    }
+  }
+
+  /** Visual-only zero-width syntax. The original Editable characters and
+   * selection coordinates are retained; the span is not copied to clipboard. */
+  private static final class HiddenMarker extends ReplacementSpan implements NoCopySpan
+  {
+    @Override public int getSize(Paint paint, CharSequence text, int start, int end,
+        Paint.FontMetricsInt fm) { return 0; }
+
+    @Override public void draw(Canvas canvas, CharSequence text, int start, int end,
+        float x, int top, int y, int bottom, Paint paint) {}
+  }
+
+  private final SourceView editor;
   private final Handler main = new Handler(Looper.getMainLooper());
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
   private final Parser parser = Parser.builder().extensions(
       List.of(TablesExtension.create(),StrikethroughExtension.create())).build();
   private final List<CharacterStyle> applied = new ArrayList<>();
   private final Runnable tick = this::start;
+  private final Runnable selectionTick = this::refreshMarkers;
+  private final List<HiddenMarker> markers = new ArrayList<>();
+  private List<MarkdownInlineStyles.Range> verifiedRanges = List.of();
+  private String verifiedSource;
+  private int revealedStart = -1, revealedEnd = -1;
+  private boolean updatingMarkers;
   private String pending;
   private long generation;
   private boolean active, running, closed;
 
-  MarkdownInlineEditor(EditText editor) { this.editor = editor; }
+  MarkdownInlineEditor(SourceView editor)
+  {
+    this.editor = editor;
+    editor.setSelectionListener(this::refreshMarkers);
+  }
 
   void request()
   {
@@ -45,6 +93,12 @@ final class MarkdownInlineEditor
     active = true;
     generation++;
     pending = editor.getText().toString();
+    if (!pending.equals(verifiedSource)) invalidateMarkers();
+    else
+    {
+      pending = null;
+      refreshMarkers();
+    }
     main.removeCallbacks(tick);
     main.postDelayed(tick,250);
   }
@@ -54,6 +108,66 @@ final class MarkdownInlineEditor
     Editable value = editor.getText();
     return BaseInputConnection.getComposingSpanStart(value) >= 0 ||
         BaseInputConnection.getComposingSpanEnd(value) >= 0;
+  }
+
+  private void invalidateMarkers()
+  {
+    verifiedSource = null;
+    verifiedRanges = List.of();
+    refreshMarkers();
+  }
+
+  private void clearMarkers()
+  {
+    Editable value = editor.getText();
+    for (HiddenMarker span : markers) value.removeSpan(span);
+    markers.clear();
+    revealedStart = revealedEnd = -1;
+  }
+
+  private void addMarker(Editable value, int start, int end)
+  {
+    if (start >= end) return;
+    HiddenMarker span = new HiddenMarker();
+    value.setSpan(span,start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    markers.add(span);
+  }
+
+  private void refreshMarkers()
+  {
+    if (updatingMarkers) return;
+    updatingMarkers = true;
+    try
+    {
+      main.removeCallbacks(selectionTick);
+      if (!active || closed || verifiedSource == null ||
+          !verifiedSource.contentEquals(editor.getText()))
+      {
+        clearMarkers();
+        return;
+      }
+      AccessibilityManager accessibility = (AccessibilityManager) editor.getContext()
+          .getSystemService(Context.ACCESSIBILITY_SERVICE);
+      boolean composition = composing();
+      boolean reveal = composition || accessibility != null && accessibility.isEnabled();
+      var lines = MarkdownInlineStyles.activeLines(verifiedSource,
+          editor.getSelectionStart(),editor.getSelectionEnd(),editor.hasFocus() && !reveal);
+      if (revealedStart != lines.start || revealedEnd != lines.end)
+      {
+        clearMarkers();
+        Editable value = editor.getText();
+        for (var range : verifiedRanges)
+          if (lines.hides(range))
+          {
+            addMarker(value,range.opening,range.start);
+            addMarker(value,range.end,range.closing);
+          }
+        revealedStart = lines.start;
+        revealedEnd = lines.end;
+      }
+      if (composition) main.postDelayed(selectionTick,250);
+    }
+    finally { updatingMarkers = false; }
   }
 
   private void clearStyles()
@@ -113,7 +227,14 @@ final class MarkdownInlineEditor
         if (generation == token && source.contentEquals(editor.getText()))
         {
           if (composing()) pending = source;
-          else apply(result);
+          else
+          {
+            invalidateMarkers();
+            apply(result);
+            verifiedSource = source;
+            verifiedRanges = result;
+            refreshMarkers();
+          }
         }
         if (pending != null)
         {
@@ -130,12 +251,14 @@ final class MarkdownInlineEditor
     generation++;
     pending = null;
     main.removeCallbacks(tick);
+    invalidateMarkers();
     clearStyles();
   }
 
   void close()
   {
     closed = true;
+    editor.setSelectionListener(null);
     hide();
     worker.shutdownNow();
   }
