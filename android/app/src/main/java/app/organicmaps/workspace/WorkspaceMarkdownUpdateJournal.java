@@ -303,7 +303,8 @@ public final class WorkspaceMarkdownUpdateJournal
       // inspect() already validated the canonical payload and transitions.
       String[] parts = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1);
       if ("pending".equals(parts[3]) || "restore_pending".equals(parts[3]) || "move_pending".equals(parts[3]) || "delete_pending".equals(parts[3]) ||
-          !sameOrDescendant(revisions, head, parts[3].endsWith("cancelled") ? parts[1] : parts[2]))
+          !sameOrDescendant(revisions, head, (parts[3].endsWith("cancelled") || parts[3].startsWith("delete_aborted-"))
+              ? parts[1] : parts[2]))
         throw new IOException("Unresolved or divergent Markdown update artifacts");
     }
     var result = new WorkspaceRevision(objectId(note), author, KIND, reviewedHeads,
