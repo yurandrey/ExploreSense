@@ -1984,4 +1984,18 @@
     <string name="es_md_auto_off">Disable</string>
     <string name="es_md_auto_enabled_short">Automatic Markdown synchronization enabled.</string>
     <string name="es_md_auto_disabled_short">Automatic Markdown synchronization disabled.</string>
+    <string name="es_notes_insert_table">Table</string>
+    <string name="es_notes_insert_image">Image</string>
+    <string name="es_notes_insert_more">Insert</string>
+    <string name="es_notes_table_columns">Columns</string>
+    <string name="es_notes_table_rows">Data rows (excluding header)</string>
+    <string name="es_notes_insert_codeblock">Code block</string>
+    <string name="es_notes_insert_link">Link</string>
+    <string name="es_notes_insert_wikilink">WikiLink template</string>
+    <string name="es_notes_insert_numbered">Numbered list</string>
+    <string name="es_notes_insert_rule">Horizontal rule</string>
+    <string name="es_notes_insert_callout">Callout template</string>
+    <string name="es_notes_image_local_notice">Choose a local JPEG or PNG (up to 12 MiB). The original is copied into private note attachments. Images are not yet included in workspace synchronization, backups or export; other devices will see only the reference.</string>
+    <string name="es_notes_image_failed">Image could not be inserted. The file may be unsupported, oversized, unavailable, or the note may have changed.</string>
+    <string name="es_notes_image_unavailable">[Image unavailable]</string>
 </resources>
