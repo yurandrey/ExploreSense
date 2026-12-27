@@ -20,6 +20,9 @@ on:
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownQuickInsert.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownTasks.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownEditHistory.java'
+      - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownInlineStyles.java'
+      - 'android/app/src/main/java/app/organicmaps/settings/MarkdownInlineEditor.java'
+      - 'android/app/src/test/java/app/organicmaps/workspace/MarkdownInlineStylesTest.java'
       - 'android/app/src/test/java/app/organicmaps/workspace/MarkdownEditHistoryTest.java'
       - 'android/app/src/main/java/app/organicmaps/settings/MarkdownTaskMovement.java'
       - 'android/app/src/test/java/app/organicmaps/workspace/MarkdownTasksTest.java'
@@ -67,10 +70,12 @@ jobs:
           mvn -B -q dependency:get -Dartifact=org.hamcrest:hamcrest-core:1.3
           mvn -B -q dependency:get -Dartifact=com.atlassian.commonmark:commonmark:0.13.0
           mvn -B -q dependency:get -Dartifact=com.atlassian.commonmark:commonmark-ext-gfm-tables:0.13.0
+          mvn -B -q dependency:get -Dartifact=com.atlassian.commonmark:commonmark-ext-gfm-strikethrough:0.13.0
       - name: Compile and run standalone Markdown tests
         run: |
           export JUNIT_JAR="$HOME/.m2/repository/junit/junit/4.13.2/junit-4.13.2.jar"
           export HAMCREST_JAR="$HOME/.m2/repository/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar"
           export COMMONMARK_JAR="$HOME/.m2/repository/com/atlassian/commonmark/commonmark/0.13.0/commonmark-0.13.0.jar"
           export COMMONMARK_TABLES_JAR="$HOME/.m2/repository/com/atlassian/commonmark/commonmark-ext-gfm-tables/0.13.0/commonmark-ext-gfm-tables-0.13.0.jar"
+          export COMMONMARK_STRIKE_JAR="$HOME/.m2/repository/com/atlassian/commonmark/commonmark-ext-gfm-strikethrough/0.13.0/commonmark-ext-gfm-strikethrough-0.13.0.jar"
           bash tools/check-markdown-core.sh
