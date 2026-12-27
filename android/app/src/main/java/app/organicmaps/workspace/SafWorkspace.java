@@ -94,7 +94,7 @@ public final class SafWorkspace
 
   /** A provider may return a non-null cursor containing only a partial list.
    * Never infer absence or authorize a write from such a response. */
-  static void requireCompleteCursor(Cursor cursor) throws IOException
+  public static void requireCompleteCursor(Cursor cursor) throws IOException
   {
     if (cursor == null) throw new IOException("Missing provider result");
     Bundle extras = cursor.getExtras();
