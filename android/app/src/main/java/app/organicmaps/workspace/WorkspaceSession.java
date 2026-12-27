@@ -561,6 +561,16 @@ public final class WorkspaceSession
   public void replaceMarkdownBody(Context context, UUID target, String reviewedHead,
       String reviewed) throws IOException
   {
+    replaceMarkdownBody(context, target, reviewedHead, reviewed, null);
+  }
+
+  /** Automatic mode uses the same staged replacement and journal as manual
+   * review. Consent is checked immediately before the intent is published;
+   * once published, finish this one transaction rather than strand the file
+   * between backup and promotion when the foreground screen changes. */
+  private void replaceMarkdownBody(Context context, UUID target, String reviewedHead,
+      String reviewed, java.util.function.BooleanSupplier automatic) throws IOException
+  {
     var plan = previewMarkdownBodyUpdate(context, target, reviewedHead);
     if (!plan.reviewId.equals(reviewed)) throw new IOException("Markdown update review changed");
     SafWorkspace workspace = binding.open(context);
@@ -573,8 +583,20 @@ public final class WorkspaceSession
       throw new IOException("Markdown update source changed");
     var snapshot = replica.refresh();
     requireRegistered(snapshot);
+    if (automatic != null)
+    {
+      requireAutomaticMarkdownCandidate(context, snapshot, files, baseline, target,
+          reviewedHead, WorkspaceMarkdownInventory.Action.SHARED_CHANGE, automatic);
+      var checked = WorkspaceMarkdownUpdate.prepare(snapshot, files, baseline, target, reviewedHead);
+      if (!checked.reviewId.equals(reviewed) || !plan.before.sameFiles(vault.scan()) ||
+          !checkpoint.read().equals(baseline))
+        throw new IOException("Automatic Markdown projection changed");
+      plan = checked;
+    }
     var intent = WorkspaceMarkdownUpdateJournal.begin(snapshot, plan, device.id());
     requireProjectionSource(context, plan.desired, plan.head);
+    requireMarkdownActive(automatic);
+    ActiveWorkspace.requireCurrent(context, binding);
     replica.publish(intent);
     vault.replaceBody(plan, intent, () -> {
       ActiveWorkspace.requireCurrent(context, binding);
@@ -586,6 +608,14 @@ public final class WorkspaceSession
       requireProjectionSource(context, plan.desired, plan.head);
     });
     finishMarkdownBodyUpdate(context, target, intent.id());
+  }
+
+  private void replaceMarkdownBodyAutomatically(Context context, UUID target, String head,
+      java.util.function.BooleanSupplier active) throws IOException
+  {
+    requireMarkdownActive(active);
+    var plan = previewMarkdownBodyUpdate(context, target, head);
+    replaceMarkdownBody(context, target, head, plan.reviewId, active);
   }
 
   /** Complete a promoted replacement after an interruption. Only observes
@@ -1845,9 +1875,9 @@ public final class WorkspaceSession
     throw new IOException("Automatic Markdown candidate changed");
   }
 
-  /** At most one observation-only action per foreground pass. The
-   * selected binding must explicitly opt in; never create the vault,
-   * write mutable Markdown, or resolve conflicts automatically. */
+  /** At most one eligible action per foreground pass. The selected binding
+   * must explicitly opt in. Existing body-only shared changes use the
+   * journaled stage/backup replacement; creation, moves and conflicts stay manual. */
   public boolean synchronizeMarkdownAutomatically(Context context,
       java.util.function.BooleanSupplier foreground) throws IOException
   {
@@ -1876,6 +1906,7 @@ public final class WorkspaceSession
           var file = candidate.files.get(0);
           publishExternalMarkdown(context, candidate.id, head, file.path(), file.hash, active);
         }
+        case SHARED_CHANGE -> replaceMarkdownBodyAutomatically(context, candidate.id, head, active);
         default -> throw new IOException("Unexpected automatic Markdown action");
       }
       return true;
