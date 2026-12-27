@@ -389,9 +389,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     var actual = file.files.size() == 1 ? file.files.get(0).note : null;
     if (row.journal.conflict || row.provenance.conflict)
     {
-      // The overview exposes unresolved journal conflicts without offering
-      // any action that might bypass the explicit conflict planner.
-      message(R.string.es_md_blocked);
+      reviewMarkdownJournals(current, target);
       return;
     }
     if (row.journal.pending)
@@ -479,6 +477,72 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
         break;
       default: message(R.string.es_md_blocked);
     }
+  }
+
+  private void reviewMarkdownJournals(WorkspaceSession current, UUID target)
+  {
+    if (!isAdded() || !isResumed() || busy || session != current) return;
+    var result = new java.util.concurrent.atomic.AtomicReference<WorkspaceSession.MarkdownJournalReview>();
+    run(context -> {
+      try { result.set(current.reviewMarkdownJournals(context, target)); }
+      catch (java.io.IOException blocked) { /* No verified choice; no writes. */ }
+      return current;
+    }, false, ready -> {
+      var review = result.get();
+      if (review == null) { message(R.string.es_md_journal_blocked); return; }
+      confirmMarkdownJournals(ready, review);
+    });
+  }
+
+  private void confirmMarkdownJournals(WorkspaceSession current, WorkspaceSession.MarkdownJournalReview review)
+  {
+    if (!isAdded() || !isResumed() || busy || session != current) return;
+    int title = switch (review.kind)
+    {
+      case PROVENANCE -> R.string.es_md_settle_provenance;
+      case TERMINAL -> R.string.es_md_settle_terminal;
+      case PENDING -> R.string.es_md_settle_pending;
+      case JOINT_TERMINAL -> R.string.es_md_settle_joint_terminal;
+      case JOINT_PENDING -> R.string.es_md_settle_joint_pending;
+      case DELETE_FINISH -> R.string.es_md_settle_delete_finish;
+      case DELETE_CANCEL -> R.string.es_md_settle_delete_cancel;
+    };
+    StringBuilder body = new StringBuilder(getString(R.string.es_md_journal_confirm));
+    body.append("\n\n").append(getString(R.string.es_md_journal_branches,
+        review.versionBranches, review.operationBranches));
+    if (review.inspectedArtifacts > 0)
+      body.append("\n").append(getString(R.string.es_md_journal_artifacts,
+          review.inspectedArtifacts, review.stages, review.backups));
+    else body.append("\n").append(getString(R.string.es_md_journal_no_artifacts));
+    if (review.kind == WorkspaceSession.MarkdownJournalReview.Kind.DELETE_CANCEL)
+      body.append("\n\n").append(getString(R.string.es_md_cancel_warning));
+    if (review.materialized != null)
+    {
+      body.append("\n\n").append(getString(review.kind ==
+          WorkspaceSession.MarkdownJournalReview.Kind.DELETE_FINISH ?
+          R.string.es_md_journal_backup_content : R.string.es_md_journal_file_content));
+      body.append("\n").append(noteDisplayLabel(review.materialized))
+          .append("\n\n").append(review.materialized.text);
+    }
+    android.widget.ScrollView scroll = new android.widget.ScrollView(requireContext());
+    android.widget.TextView text = new android.widget.TextView(requireContext());
+    int pad = (int) (16 * getResources().getDisplayMetrics().density);
+    text.setPadding(pad, pad, pad, pad);
+    text.setTextIsSelectable(true);
+    text.setText(body.toString());
+    scroll.addView(text);
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(title).setView(scroll)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(android.R.string.ok, (d,w) -> {
+          if (!isAdded() || !isResumed() || busy || session != current) return;
+          run(context -> {
+            current.applyMarkdownJournalReview(context, review);
+            return current;
+          }, false, ready -> {
+            app.organicmaps.workspace.WorkspaceForegroundSync.requestSoon();
+            markdownOverview();
+          });
+        }).show();
   }
 
   private static int recoveryAction(WorkspaceMarkdownUpdate.RecoveryAction action)
