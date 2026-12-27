@@ -2012,4 +2012,14 @@
     <string name="es_notes_link_ambiguous">Several notes match this link. Use a folder-qualified name or insert a stable note link.</string>
     <string name="es_notes_link_changed">The selected note or link changed. Try again.</string>
     <string name="es_notes_link_depth">Note navigation history is full. Go back before opening another note.</string>
+    <string name="es_notes_callout_note">Note</string>
+    <string name="es_notes_callout_tip">Tip</string>
+    <string name="es_notes_callout_info">Information</string>
+    <string name="es_notes_callout_important">Important</string>
+    <string name="es_notes_callout_warning">Warning</string>
+    <string name="es_notes_callout_caution">Caution</string>
+    <string name="es_notes_callout_success">Success</string>
+    <string name="es_notes_callout_question">Question</string>
+    <string name="es_notes_callout_example">Example</string>
+    <string name="es_notes_callout_quote">Quote</string>
 </resources>
