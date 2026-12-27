@@ -1145,6 +1145,154 @@ public final class WorkspaceSession
     });
   }
 
+  /** Require ordinary note removal to have finished independently. Never
+   * remove an editable document while an unsynchronized local note survives. */
+  private void requireDeletedProjectionSource(Context context, UUID target, String head)
+      throws IOException
+  {
+    ActiveWorkspace.requireCurrent(context, binding);
+    if (app.organicmaps.settings.NotesStore.workspaceViewOpen())
+      throw new IOException("Note view is open");
+    var notes = new WorkspaceNoteCheckpoint(context, binding.id, device.id());
+    if (!head.equals(notes.read().get(target)))
+      throw new IOException("Local note deletion not acknowledged");
+    for (var saved : app.organicmaps.settings.NotesStore.workspaceSnapshot(context).notes)
+      if (target.equals(saved.id)) throw new IOException("Local note still exists");
+    ActiveWorkspace.requireCurrent(context, binding);
+  }
+
+  public WorkspaceMarkdownDelete.Plan previewMarkdownDeletion(Context context, UUID target,
+      String head) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var plan = WorkspaceMarkdownDelete.prepare(snapshot, workspace.openMarkdownVault().scan(),
+        baseline, target, head);
+    requireDeletedProjectionSource(context, target, head);
+    return plan;
+  }
+
+  /** Retire an exactly reviewed document only after a shared intent. */
+  public void deleteMarkdown(Context context, UUID target, String head, String reviewed)
+      throws IOException
+  {
+    var plan = previewMarkdownDeletion(context, target, head);
+    if (!plan.reviewId.equals(reviewed)) throw new IOException("Markdown deletion review changed");
+    SafWorkspace workspace = binding.open(context);
+    var replica = workspace.replica();
+    var vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var files = vault.scan();
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var checked = WorkspaceMarkdownDelete.prepare(snapshot, files, baseline, target, head);
+    if (!checked.reviewId.equals(reviewed) || !plan.before.sameFiles(files) ||
+        !files.sameFiles(vault.scan()) || !checkpoint.read().equals(baseline))
+      throw new IOException("Markdown deletion source changed");
+    var intent = WorkspaceMarkdownUpdateJournal.beginDelete(snapshot, checked, device.id());
+    requireDeletedProjectionSource(context, target, head);
+    replica.publish(intent);
+    executeMarkdownDeletion(context, checked, intent, WorkspaceMarkdownDelete.Phase.ORIGINAL, false, baseline);
+  }
+
+  public static final class MarkdownDeletionReview
+  {
+    public final WorkspaceMarkdownDelete.Plan plan;
+    public final WorkspaceRevision intent;
+    public final WorkspaceMarkdownDelete.Phase phase;
+    public final String reviewId;
+
+    private MarkdownDeletionReview(WorkspaceMarkdownDelete.Plan plan, WorkspaceRevision intent,
+        WorkspaceMarkdownDelete.Phase phase) throws IOException
+    {
+      this.plan = plan;
+      this.intent = intent;
+      this.phase = phase;
+      reviewId = WorkspaceMarkdownDelete.recoveryReview(plan, intent, phase);
+    }
+  }
+
+  public MarkdownDeletionReview previewMarkdownDeletionRecovery(Context context, UUID target,
+      String head, String reviewedIntent) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    var state = WorkspaceMarkdownUpdateJournal.inspect(snapshot, target);
+    if (state.record == null || !state.record.id().equals(reviewedIntent))
+      throw new IOException("Markdown deletion intent changed");
+    var vault = workspace.openMarkdownVault();
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var plan = WorkspaceMarkdownDelete.recover(snapshot, vault.scan(), baseline, target, state.record, head);
+    var phase = vault.deletePhase(plan, state.record);
+    requireDeletedProjectionSource(context, target, head);
+    return new MarkdownDeletionReview(plan, state.record, phase);
+  }
+
+  public void recoverMarkdownDeletion(Context context, UUID target, String head,
+      String reviewedIntent, String reviewed, boolean cancel) throws IOException
+  {
+    var review = previewMarkdownDeletionRecovery(context, target, head, reviewedIntent);
+    if (!review.reviewId.equals(reviewed) || review.phase == WorkspaceMarkdownDelete.Phase.AMBIGUOUS ||
+        cancel && review.phase != WorkspaceMarkdownDelete.Phase.ORIGINAL)
+      throw new IOException("Markdown deletion recovery needs review");
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    executeMarkdownDeletion(context, review.plan, review.intent, review.phase, cancel, baseline);
+  }
+
+  private void executeMarkdownDeletion(Context context, WorkspaceMarkdownDelete.Plan plan,
+      WorkspaceRevision intent, WorkspaceMarkdownDelete.Phase phase, boolean cancel,
+      java.util.Map<UUID, String> baseline) throws IOException
+  {
+    UUID target = plan.previous.id;
+    SafWorkspace workspace = binding.open(context);
+    var replica = workspace.replica();
+    var vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    ActiveWorkspace.CheckedAction guard = () -> {
+      var fresh = replica.refresh();
+      requireRegistered(fresh);
+      WorkspaceMarkdownDelete.recover(fresh, plan.before, baseline, target, intent, plan.head);
+      if (!checkpoint.read().equals(baseline)) throw new IOException("Markdown deletion checkpoint changed");
+      requireDeletedProjectionSource(context, target, plan.head);
+    };
+    guard.run();
+    if (vault.deletePhase(plan, intent) != phase) throw new IOException("Markdown deletion phase changed");
+    if (!cancel && phase == WorkspaceMarkdownDelete.Phase.ORIGINAL)
+      vault.retireMarkdown(plan, intent, guard);
+    var files = cancel ? vault.verifyDeleteCancelled(plan, intent) : vault.verifyRetiredMarkdown(plan, intent);
+    guard.run();
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var receipt = cancel ? WorkspaceMarkdownUpdateJournal.cancelDelete(snapshot, files, baseline,
+        target, intent, device.id(), plan.head) :
+        WorkspaceMarkdownUpdateJournal.finishDelete(snapshot, files, baseline, target, intent, device.id(), plan.head);
+    if (!files.sameFiles(cancel ? vault.verifyDeleteCancelled(plan, intent) :
+        vault.verifyRetiredMarkdown(plan, intent)))
+      throw new IOException("Markdown deletion artifacts changed");
+    guard.run();
+    replica.publish(receipt);
+    var verified = replica.refresh();
+    requireRegistered(verified);
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
+    var state = WorkspaceMarkdownUpdateJournal.inspect(verified, target);
+    if (!state.deleting || state.cancelled != cancel || !plan.head.equals(state.head) ||
+        !verified.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+            WorkspaceMarkdownUpdateJournal.KIND).headIds().contains(receipt.id()) ||
+        !verified.history(target, WorkspaceNote.KIND).headIds().equals(Set.of(plan.head)))
+      throw new IOException("Markdown deletion receipt changed");
+    WorkspaceMarkdownProvenance.requireConfirmed(verified, target, plan.base);
+    if (!files.sameFiles(cancel ? vault.verifyDeleteCancelled(plan, intent) :
+        vault.verifyRetiredMarkdown(plan, intent)) || !checkpoint.read().equals(baseline))
+      throw new IOException("Markdown deletion source changed");
+    requireDeletedProjectionSource(context, target, plan.head);
+    // Retain the last live projection checkpoint and provenance for review.
+    // The shared receipt, not mere absence, records successful retirement.
+  }
+
   public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
   {
     WorkspaceReplica.Snapshot fresh = binding.open(context).replica().refresh();
