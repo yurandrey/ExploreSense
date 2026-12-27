@@ -96,6 +96,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private int imageStart, imageEnd;
   private long imageGeneration, imageRevision;
   private boolean imageBusy;
+  private Runnable pendingImageResult;
   private ExecutorService importExecutor;
   private final Handler importHandler = new Handler(Looper.getMainLooper());
   private boolean importBusy;
@@ -1539,15 +1540,27 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       final MarkdownQuickInsert.Edit prepared = result;
       importHandler.post(() -> {
         if(token!=imageGeneration) return;
-        imageBusy = false;
-        if (!isAdded() || !isResumed() || page == null || editor != expected || editorRevision!=revision) return;
-        if (prepared == null || mode == NoteMode.READ || !editor.getText().toString().equals(source))
+        if(!isAdded() || page==null || editor!=expected || editorRevision!=revision)
         {
-          Toast.makeText(requireContext(), R.string.es_notes_image_failed, Toast.LENGTH_LONG).show();
+          imageBusy=false;
           return;
         }
-        applyQuickEdit(prepared);
-        setNoteMode(NoteMode.PREVIEW);
+        Runnable apply=()->{
+          if(token!=imageGeneration) return;
+          imageBusy=false;
+          if(!isAdded() || !isResumed() || page==null || editor!=expected || editorRevision!=revision) return;
+          if(prepared==null || mode==NoteMode.READ || !editor.getText().toString().equals(source))
+          {
+            linkMessage(R.string.es_notes_image_failed);
+            return;
+          }
+          applyQuickEdit(prepared);
+          setNoteMode(NoteMode.PREVIEW);
+        };
+        // ActivityResult may be delivered while STARTED, before RESUMED.
+        // Keep only this verified insertion, never a reference to a replacement editor.
+        if(isResumed()) apply.run();
+        else pendingImageResult=apply;
       });
     });
   }
@@ -1590,6 +1603,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     editorRevision++;
     invalidateLinks();
     imageGeneration++;
+    pendingImageResult=null;
     imageBusy=false;
     clearImageSelection();
     if (inlineEditor != null) inlineEditor.close();
@@ -1874,6 +1888,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       return true;
     }
     return false;
+  }
+
+  @Override public void onResume()
+  {
+    super.onResume();
+    Runnable pending=pendingImageResult;
+    pendingImageResult=null;
+    if(pending!=null) importHandler.post(pending);
   }
 
   @Override public void onPause()
