@@ -559,4 +559,96 @@ public class NotesStoreTest
     assertTrue(markdownBody(directory, id, "staged but not committed").isFile());
   }
 
+
+  @Test public void explicitMarkdownImportIsAdditiveIdempotentAndPreservesManagedIdentity() throws Exception
+  {
+    android.content.Context context = org.robolectric.RuntimeEnvironment.getApplication();
+    NotesStore store = NotesStore.open(context);
+    String existingId = NotesStore.newId();
+    store.createFolder("", "Existing");
+    store.write(existingId, "Existing", "Keep", "unchanged");
+    java.util.UUID managedId = java.util.UUID.fromString("12345678-1234-1234-1234-123456789abc");
+    var plan = app.organicmaps.workspace.MarkdownImportPlan.prepare("content://local/tree/import", "",
+        java.util.List.of("Trips", "Trips/Day 1"),
+        java.util.List.of(
+            new app.organicmaps.workspace.MarkdownImportPlan.SourceFile("Trips/Day 1",
+                "Route -- " + managedId + ".md", "doc-1",
+                "# Route\r\n[[Camp]]\r\n".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+            new app.organicmaps.workspace.MarkdownImportPlan.SourceFile("Trips", "Ordinary.md", "doc-2",
+                "---\ntags: [hike]\n---\n# Ordinary\n".getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+    var before = NotesStore.workspaceSnapshot(context);
+    assertTrue(before.folders.contains("Existing"));
+    assertEquals(1, NotesStore.applyMarkdownImport(context, before, plan) == 2 ? 1 : 0);
+    NotesStore restored = NotesStore.open(context);
+    assertEquals("unchanged", restored.read(existingId));
+    assertEquals("Route", restored.titleOf(managedId.toString()));
+    assertEquals("# Route\r\n[[Camp]]\r\n", restored.read(managedId.toString()));
+    assertEquals("Trips/Day 1", restored.folderOf(managedId.toString()));
+    assertTrue(restored.folders().containsAll(java.util.List.of("Trips", "Trips/Day 1")));
+    var after = NotesStore.workspaceSnapshot(context);
+    assertEquals(0, NotesStore.applyMarkdownImport(context, after, plan));
+    assertEquals(3, restored.workspaceSnapshot().notes.size());
+  }
+
+  @Test public void markdownImportRejectsStaleSnapshotIdentityConflictAndDeletionEvidence() throws Exception
+  {
+    android.content.Context context = org.robolectric.RuntimeEnvironment.getApplication();
+    NotesStore store = NotesStore.open(context);
+    String existingId = NotesStore.newId();
+    store.write(existingId, "original");
+    var stale = NotesStore.workspaceSnapshot(context);
+    var freshPlan = app.organicmaps.workspace.MarkdownImportPlan.prepare("content://local/tree/stale", "",
+        java.util.List.of(), java.util.List.of(
+            new app.organicmaps.workspace.MarkdownImportPlan.SourceFile("", "New.md", "doc-new",
+                "new".getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+    store.write(NotesStore.newId(), "concurrent");
+    try { NotesStore.applyMarkdownImport(context, stale, freshPlan); fail(); }
+    catch (IOException expected) {}
+    assertNull(store.read(freshPlan.notes.get(0).id.toString()));
+
+    java.util.UUID conflictId = java.util.UUID.fromString(existingId);
+    var conflict = app.organicmaps.workspace.MarkdownImportPlan.prepare("content://local/tree/conflict", "",
+        java.util.List.of(), java.util.List.of(
+            new app.organicmaps.workspace.MarkdownImportPlan.SourceFile("", "Other -- " + conflictId + ".md",
+                "doc-conflict", "different".getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+    var current = NotesStore.workspaceSnapshot(context);
+    byte[] before = store.snapshot();
+    try { NotesStore.applyMarkdownImport(context, current, conflict); fail(); }
+    catch (IOException expected) {}
+    assertArrayEquals(before, store.snapshot());
+
+    String deletedId = NotesStore.newId();
+    store.write(deletedId, "", "Deleted", "exact");
+    var deleted = store.deletionCandidate(deletedId);
+    store.deleteReviewed(deleted, java.util.UUID.randomUUID(), java.util.UUID.randomUUID());
+    var resurrection = app.organicmaps.workspace.MarkdownImportPlan.prepare("content://local/tree/deleted", "",
+        java.util.List.of(), java.util.List.of(
+            new app.organicmaps.workspace.MarkdownImportPlan.SourceFile("", "Deleted -- " + deletedId + ".md",
+                "doc-deleted", "exact".getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+    current = NotesStore.workspaceSnapshot(context);
+    before = store.snapshot();
+    try { NotesStore.applyMarkdownImport(context, current, resurrection); fail(); }
+    catch (IOException expected) {}
+    assertArrayEquals(before, store.snapshot());
+    assertNull(store.read(deletedId));
+  }
+
+  @Test public void markdownImportDoesNotPartiallyAddFoldersWhenAnyIdentityConflicts() throws Exception
+  {
+    android.content.Context context = org.robolectric.RuntimeEnvironment.getApplication();
+    NotesStore store = NotesStore.open(context);
+    String id = NotesStore.newId();
+    store.write(id, "existing");
+    var plan = app.organicmaps.workspace.MarkdownImportPlan.prepare("content://local/tree/partial", "",
+        java.util.List.of("New folder"), java.util.List.of(
+            new app.organicmaps.workspace.MarkdownImportPlan.SourceFile("New folder",
+                "Conflict -- " + id + ".md", "doc-conflict",
+                "different".getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+    byte[] before = store.snapshot();
+    try { NotesStore.applyMarkdownImport(context, NotesStore.workspaceSnapshot(context), plan); fail(); }
+    catch (IOException expected) {}
+    assertArrayEquals(before, store.snapshot());
+    assertTrue(!store.folders().contains("New folder"));
+  }
+
 }
