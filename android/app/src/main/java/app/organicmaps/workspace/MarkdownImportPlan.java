@@ -36,7 +36,7 @@ public final class MarkdownImportPlan
       this.data = data == null ? null : data.clone();
     }
 
-    byte[] data() { return data == null ? null : data.clone(); }
+    public byte[] data() { return data == null ? null : data.clone(); }
   }
 
   public final String sourceRoot, destinationFolder, sourceFingerprint;
