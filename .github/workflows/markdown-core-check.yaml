@@ -21,6 +21,8 @@ on:
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownTasks.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownEditHistory.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownInlineStyles.java'
+      - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownNoteLinks.java'
+      - 'android/app/src/test/java/app/organicmaps/workspace/MarkdownNoteLinksTest.java'
       - 'android/app/src/main/java/app/organicmaps/settings/MarkdownInlineEditor.java'
       - 'android/app/src/test/java/app/organicmaps/workspace/MarkdownInlineStylesTest.java'
       - 'android/app/src/test/java/app/organicmaps/workspace/MarkdownEditHistoryTest.java'
