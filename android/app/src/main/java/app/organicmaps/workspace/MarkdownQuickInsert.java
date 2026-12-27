@@ -35,17 +35,22 @@ public final class MarkdownQuickInsert
 
   public static Edit prepare(String source, int a, int b, Kind kind, int columns, int rows, String imagePath)
   {
-    return prepare(source,a,b,kind,columns,rows,imagePath,MarkdownCallouts.Kind.NOTE);
+    return prepare(source,a,b,kind,columns,rows,imagePath,MarkdownCallouts.Kind.NOTE,MarkdownCallouts.Fold.NONE);
   }
 
   public static Edit prepareCallout(String source,int a,int b,MarkdownCallouts.Kind type)
   {
-    if(type==null) return null;
-    return prepare(source,a,b,Kind.CALLOUT,0,0,null,type);
+    return prepareCallout(source,a,b,type,MarkdownCallouts.Fold.NONE);
+  }
+
+  public static Edit prepareCallout(String source,int a,int b,MarkdownCallouts.Kind type,MarkdownCallouts.Fold fold)
+  {
+    if(type==null || fold==null) return null;
+    return prepare(source,a,b,Kind.CALLOUT,0,0,null,type,fold);
   }
 
   private static Edit prepare(String source,int a,int b,Kind kind,int columns,int rows,
-      String imagePath,MarkdownCallouts.Kind callout)
+      String imagePath,MarkdownCallouts.Kind callout,MarkdownCallouts.Fold fold)
   {
     if (source == null || kind == null || a < 0 || b < 0 || a > source.length() ||
         b > source.length() || source.length() > WorkspaceNote.MAX_CHARS) return null;
@@ -98,7 +103,16 @@ public final class MarkdownQuickInsert
       }
       case NUMBERED_LIST -> { body = "1. "; cursor = body.length(); start = end; }
       case RULE -> { body = "---"; cursor = body.length(); start = end; }
-      case CALLOUT -> { body = "> [!" + callout.name() + "]" + nl + "> "; cursor = body.length(); start = end; }
+      case CALLOUT -> {
+        String suffix=switch(fold)
+        {
+          case NONE -> "";
+          case EXPANDED -> "+";
+          case COLLAPSED -> "-";
+        };
+        body = "> [!" + callout.name() + "]" + suffix + nl + "> ";
+        cursor = body.length(); start = end;
+      }
       case CHECKBOX -> {
         // Insert at the start of the selection without discarding it.
         body = "[ ] "; cursor = body.length(); end = start; block = false;
