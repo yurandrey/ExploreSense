@@ -22,6 +22,7 @@ refs.update(re.findall(r"R\.string\.(es_notes?_\w*)", notes_fragment))
 refs.update(re.findall(r"R\.string\.(es_notes?_\w*)", (root / "java/app/organicmaps/settings/MarkdownImages.java").read_text(encoding="utf-8")))
 refs.update(re.findall(r"R\.string\.(es_notes?_\w*)", (root / "java/app/organicmaps/settings/MarkdownPreview.java").read_text(encoding="utf-8")))
 refs.update(re.findall(r"R\.string\.(es_notes_map_\w*)", (root / "java/app/organicmaps/MwmActivity.java").read_text(encoding="utf-8")))
+refs.update(re.findall(r"R\.string\.(es_notes_map_\w*)", (root / "java/app/organicmaps/widget/placepage/EditBookmarkFragment.java").read_text(encoding="utf-8")))
 for locale in ("values", "values-ru"):
     strings = ET.parse(root / "res" / locale / "strings.xml").getroot()
     counts = collections.Counter(e.get("name") for e in strings.findall("string"))
