@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Standalone Java/JUnit check: no Android SDK, Gradle or APK.
-# Checkpoint: scoped foreground note image exchange.
+# Checkpoint: portable Markdown ZIP with images.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # Validate the localized workspace UI references without an Android build.
@@ -41,7 +41,7 @@ src=android/app/src/main/java/app/organicmaps/workspace
 testsrc=android/app/src/test/java/app/organicmaps/workspace
 names=(WorkspaceNote WorkspaceRevision WorkspaceHistory WorkspaceMapOwnership
   RevisionStore WorkspaceReplica WorkspaceNoteSync WorkspaceNoteResolution WorkspaceDeviceRecord
-  WorkspaceMarkdownFile MarkdownImportPlan MarkdownSourceEdit MarkdownQuickInsert MarkdownImageStore MarkdownAttachmentArchive WorkspaceImageSync MarkdownTasks MarkdownEditHistory MarkdownInlineStyles MarkdownNoteLinks MarkdownCallouts MarkdownCodeHighlight WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
+  WorkspaceMarkdownFile MarkdownImportPlan MarkdownSourceEdit MarkdownQuickInsert MarkdownImageStore MarkdownAttachmentArchive MarkdownPortableZip WorkspaceImageSync MarkdownTasks MarkdownEditHistory MarkdownInlineStyles MarkdownNoteLinks MarkdownCallouts MarkdownCodeHighlight WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
   WorkspaceMarkdownConflict WorkspaceMarkdownUpdate WorkspaceMarkdownUpdateJournal
   WorkspaceMarkdownPendingRecovery WorkspaceMarkdownRestore WorkspaceMarkdownMove WorkspaceMarkdownDelete)
 printf 'Checking commit %s\n' "$(git rev-parse HEAD)"
@@ -64,7 +64,8 @@ javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$
   "$testsrc/MarkdownCalloutsTest.java" \
   "$testsrc/MarkdownCodeHighlightTest.java" \
   "$testsrc/MarkdownAttachmentArchiveTest.java" \
-  "$testsrc/WorkspaceImageSyncTest.java"
+  "$testsrc/WorkspaceImageSyncTest.java" \
+  "$testsrc/MarkdownPortableZipTest.java"
 java -cp "$cp" org.junit.runner.JUnitCore \
   app.organicmaps.workspace.WorkspaceMarkdownInventoryTest \
   app.organicmaps.workspace.MarkdownImportPlanTest \
@@ -78,4 +79,5 @@ java -cp "$cp" org.junit.runner.JUnitCore \
   app.organicmaps.workspace.MarkdownCalloutsTest \
   app.organicmaps.workspace.MarkdownCodeHighlightTest \
   app.organicmaps.workspace.MarkdownAttachmentArchiveTest \
-  app.organicmaps.workspace.WorkspaceImageSyncTest
+  app.organicmaps.workspace.WorkspaceImageSyncTest \
+  app.organicmaps.workspace.MarkdownPortableZipTest
