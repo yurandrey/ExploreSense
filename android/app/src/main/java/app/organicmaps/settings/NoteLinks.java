@@ -9,39 +9,24 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 import org.json.JSONException;
 
 /** Portable UUID reference in the native description or itinerary, not copied text. */
 public final class NoteLinks
 {
-  private static final String PREFIX = "[ExploreSense-note:";
-  private static final String UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-  private static final Pattern MARKER = Pattern.compile("(?:^|\\n)\\[ExploreSense-note:("+UUID+")\\]\\z");
-
   private NoteLinks() {}
 
   @Nullable public static String id(@Nullable String description)
-  {
-    if (description == null) return null;
-    var match = MARKER.matcher(description);
-    return match.find() ? match.group(1) : null;
-  }
+  { return app.organicmaps.workspace.MarkdownMapLinks.noteId(description); }
 
   public static String description(@Nullable String value)
-  {
-    if (value == null) return "";
-    var match = MARKER.matcher(value);
-    return match.find() ? value.substring(0,match.start()) : value;
-  }
+  { return app.organicmaps.workspace.MarkdownMapLinks.description(value); }
 
   public static String withLink(@Nullable String value,@Nullable String id)
-  {
-    String body = description(value);
-    if (id == null) return body;
-    if (!id.matches(UUID)) throw new IllegalArgumentException("Invalid note reference");
-    return (body.isEmpty() ? "" : body+"\n")+PREFIX+id+"]";
-  }
+  { return app.organicmaps.workspace.MarkdownMapLinks.withNote(value,id); }
+
+  public static String withEditedDescription(String original,String edited)
+  { return app.organicmaps.workspace.MarkdownMapLinks.withEditedDescription(original,edited); }
 
   /** Remove links only; retain native objects, descriptions and canonical note until verified. */
   public static void detachAll(Context context,String noteId) throws IOException,JSONException
@@ -62,7 +47,7 @@ public final class NoteLinks
         if (!noteId.equals(id(old))) continue;
         var info=manager.getBookmarkInfo(objectId);
         if (info == null) throw new IOException("Missing bookmark");
-        String clean=description(old);
+        String clean=withLink(old,null);
         manager.notifyParametersUpdating(info,info.getName(),info.getIcon(),clean);
         if (!clean.equals(manager.getBookmarkDescription(objectId))) throw new IOException("Bookmark unlink failed");
       }
@@ -72,7 +57,7 @@ public final class NoteLinks
         String old=manager.getTrackDescription(objectId);
         if (!noteId.equals(id(old))) continue;
         var track=manager.getTrack(objectId);
-        String clean=description(old);
+        String clean=withLink(old,null);
         manager.notifyParametersUpdating(track,track.getName(),track.getColor(),clean);
         if (!clean.equals(manager.getTrackDescription(objectId))) throw new IOException("Track unlink failed");
       }
