@@ -1058,7 +1058,17 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_callout)
         .setItems(labels,(d,w)->{
           if(editor==expected && mode!=NoteMode.READ && source.contentEquals(editor.getText()))
-            applyQuickEdit(MarkdownQuickInsert.prepareCallout(source,a,b,kinds[w]));
+          {
+            CharSequence[] modes={getText(R.string.es_notes_callout_fixed),
+                getText(R.string.es_notes_callout_initial_expanded),getText(R.string.es_notes_callout_initial_collapsed)};
+            new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_callout)
+                .setItems(modes,(choice,which)->{
+                  if(isAdded() && isResumed() && editor==expected && mode!=NoteMode.READ &&
+                      source.contentEquals(editor.getText()))
+                    applyQuickEdit(MarkdownQuickInsert.prepareCallout(source,a,b,kinds[w],
+                        MarkdownCallouts.Fold.values()[which]));
+                }).setNegativeButton(android.R.string.cancel,null).show();
+          }
         }).setNegativeButton(android.R.string.cancel,null).show();
   }
 
