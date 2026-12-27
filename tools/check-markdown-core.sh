@@ -29,6 +29,8 @@ print(f"Verified {len(refs)} workspace and Notes string references in English an
 PY
 : "${JUNIT_JAR:?Set JUNIT_JAR to JUnit 4.13.2}"
 : "${HAMCREST_JAR:?Set HAMCREST_JAR to Hamcrest Core 1.3}"
+: "${COMMONMARK_JAR:?Set COMMONMARK_JAR to CommonMark 0.13.0}"
+: "${COMMONMARK_TABLES_JAR:?Set COMMONMARK_TABLES_JAR to CommonMark GFM Tables 0.13.0}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes" "$work/empty-source"
@@ -36,7 +38,7 @@ src=android/app/src/main/java/app/organicmaps/workspace
 testsrc=android/app/src/test/java/app/organicmaps/workspace
 names=(WorkspaceNote WorkspaceRevision WorkspaceHistory WorkspaceMapOwnership
   RevisionStore WorkspaceReplica WorkspaceNoteSync WorkspaceNoteResolution WorkspaceDeviceRecord
-  WorkspaceMarkdownFile MarkdownImportPlan MarkdownSourceEdit MarkdownQuickInsert MarkdownImageStore WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
+  WorkspaceMarkdownFile MarkdownImportPlan MarkdownSourceEdit MarkdownQuickInsert MarkdownImageStore MarkdownTasks WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
   WorkspaceMarkdownConflict WorkspaceMarkdownUpdate WorkspaceMarkdownUpdateJournal
   WorkspaceMarkdownPendingRecovery WorkspaceMarkdownRestore WorkspaceMarkdownMove WorkspaceMarkdownDelete)
 printf 'Checking commit %s\n' "$(git rev-parse HEAD)"
@@ -44,17 +46,19 @@ javac -version
 printf 'Compiling %s pure Java production classes\n' "${#names[@]}"
 sources=()
 for name in "${names[@]}"; do sources+=("$src/$name.java"); done
-javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -d "$work/classes" "${sources[@]}"
-cp="$work/classes:$JUNIT_JAR:$HAMCREST_JAR"
+javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$COMMONMARK_JAR:$COMMONMARK_TABLES_JAR" -d "$work/classes" "${sources[@]}"
+cp="$work/classes:$JUNIT_JAR:$HAMCREST_JAR:$COMMONMARK_JAR:$COMMONMARK_TABLES_JAR"
 javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$cp" -d "$work/classes" \
   "$testsrc/WorkspaceMarkdownInventoryTest.java" \
   "$testsrc/MarkdownImportPlanTest.java" \
   "$testsrc/MarkdownSourceEditTest.java" \
   "$testsrc/MarkdownQuickInsertTest.java" \
-  "$testsrc/MarkdownImageStoreTest.java"
+  "$testsrc/MarkdownImageStoreTest.java" \
+  "$testsrc/MarkdownTasksTest.java"
 java -cp "$cp" org.junit.runner.JUnitCore \
   app.organicmaps.workspace.WorkspaceMarkdownInventoryTest \
   app.organicmaps.workspace.MarkdownImportPlanTest \
   app.organicmaps.workspace.MarkdownSourceEditTest \
   app.organicmaps.workspace.MarkdownQuickInsertTest \
-  app.organicmaps.workspace.MarkdownImageStoreTest
+  app.organicmaps.workspace.MarkdownImageStoreTest \
+  app.organicmaps.workspace.MarkdownTasksTest
