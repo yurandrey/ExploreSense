@@ -2000,4 +2000,6 @@
     <string name="es_notes_image_unavailable">[Image unavailable]</string>
     <string name="es_notes_table_task_column">Use last column for checkboxes (within the chosen column count)</string>
     <string name="es_notes_insert_checkbox">Checkbox in a table cell</string>
+    <string name="es_notes_undo">Undo</string>
+    <string name="es_notes_redo">Redo</string>
 </resources>
