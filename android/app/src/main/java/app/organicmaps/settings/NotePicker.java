@@ -53,9 +53,11 @@ public final class NotePicker
       CharSequence[] labels = notes.values().toArray(new CharSequence[0]);
       for (int i = 0; i < labels.length; ++i)
         if (labels[i].length() == 0) labels[i] = context.getString(R.string.es_notes_untitled);
+      boolean[] live={true};
       var dialog=new PaletteAlertDialogBuilder(context).setTitle(R.string.es_note_pick_title)
           .setItems(labels,(d,which) -> {
-            if(!current(activity,owner)) return;
+            if(!live[0] || !current(activity,owner)) return;
+            live[0]=false;
             try
             {
               String id=ids.get(which);
@@ -67,9 +69,13 @@ public final class NotePicker
             catch (IOException ex) { Toast.makeText(context,R.string.es_notes_error,Toast.LENGTH_LONG).show(); }
           }).setNegativeButton(android.R.string.cancel,null).create();
       LifecycleEventObserver observer=(source,event)->{
-        if(event==Lifecycle.Event.ON_PAUSE || event==Lifecycle.Event.ON_DESTROY) dialog.dismiss();
+        if(event==Lifecycle.Event.ON_PAUSE || event==Lifecycle.Event.ON_DESTROY)
+        {
+          live[0]=false;
+          dialog.dismiss();
+        }
       };
-      dialog.setOnDismissListener(d->owner.getLifecycle().removeObserver(observer));
+      dialog.setOnDismissListener(d->{ live[0]=false; owner.getLifecycle().removeObserver(observer); });
       owner.getLifecycle().addObserver(observer);
       if(current(activity,owner)) dialog.show();
       else owner.getLifecycle().removeObserver(observer);
