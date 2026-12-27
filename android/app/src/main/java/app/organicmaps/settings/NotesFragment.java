@@ -20,6 +20,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.NumberPicker;
@@ -37,6 +38,7 @@ import app.organicmaps.util.PaletteAlertDialogBuilder;
 import app.organicmaps.workspace.MarkdownImportPlan;
 import app.organicmaps.workspace.MarkdownSourceEdit;
 import app.organicmaps.workspace.MarkdownQuickInsert;
+import app.organicmaps.workspace.MarkdownTasks;
 import app.organicmaps.workspace.WorkspaceNote;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -500,8 +502,10 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     page.body.addView(editor,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     renderedNote = page.text(page.body, 16, false);
-    renderedNote.setTextIsSelectable(true);
-    markdownPreview = new MarkdownPreview(requireContext(), renderedNote);
+    // Touch interaction is reserved for checkbox spans. The existing Copy
+    // action still copies the exact original Markdown.
+    renderedNote.setTextIsSelectable(false);
+    markdownPreview = new MarkdownPreview(requireContext(), renderedNote, this::toggleTask);
     editor.addTextChangedListener(new TextWatcher()
     {
       @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -551,6 +555,27 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     });
   }
 
+  private void toggleTask(String reviewedSource, int offset)
+  {
+    if (!isAdded() || !isResumed() || editor == null || markdownPreview == null ||
+        mode == NoteMode.SOURCE || editingId == null) return;
+    String current = editor.getText().toString();
+    String changed = MarkdownTasks.toggle(current,reviewedSource,offset);
+    if (changed == null)
+    {
+      markdownPreview.request(current);
+      return;
+    }
+    // Same one-character edit in both reading and preview modes. Save
+    // through the existing exact-version note update, not a second store.
+    editor.getText().replace(offset,offset+1,changed.substring(offset,offset+1));
+    if (!save())
+    {
+      editor.getText().replace(offset,offset+1,current.substring(offset,offset+1));
+      markdownPreview.request(editor.getText().toString());
+    }
+  }
+
   private void applyQuickInsert(MarkdownQuickInsert.Kind kind, int columns, int rows)
   {
     if (editor == null || mode == NoteMode.READ) return;
@@ -592,12 +617,16 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     NumberPicker rows = new NumberPicker(requireContext());
     rows.setMinValue(1); rows.setMaxValue(30); rows.setValue(3);
     panel.addView(rows);
+    CheckBox taskColumn = new CheckBox(requireContext());
+    taskColumn.setText(R.string.es_notes_table_task_column);
+    panel.addView(taskColumn);
     new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_table)
         .setView(panel).setNegativeButton(android.R.string.cancel,null)
         .setPositiveButton(android.R.string.ok,(d,w) -> {
           if (editor != expected) return;
           columns.clearFocus(); rows.clearFocus();
-          applyQuickInsert(MarkdownQuickInsert.Kind.TABLE, columns.getValue(), rows.getValue());
+          applyQuickInsert(taskColumn.isChecked() ? MarkdownQuickInsert.Kind.TASK_TABLE :
+              MarkdownQuickInsert.Kind.TABLE, columns.getValue(), rows.getValue());
         }).show();
   }
 
@@ -607,11 +636,12 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     EditText expected = editor;
     int[] labels = {R.string.es_notes_insert_codeblock, R.string.es_notes_insert_link,
         R.string.es_notes_insert_wikilink, R.string.es_notes_insert_numbered,
-        R.string.es_notes_insert_rule, R.string.es_notes_insert_callout};
+        R.string.es_notes_insert_rule, R.string.es_notes_insert_callout,
+        R.string.es_notes_insert_checkbox};
     MarkdownQuickInsert.Kind[] kinds = {MarkdownQuickInsert.Kind.CODE_BLOCK,
         MarkdownQuickInsert.Kind.LINK, MarkdownQuickInsert.Kind.WIKI_LINK,
         MarkdownQuickInsert.Kind.NUMBERED_LIST, MarkdownQuickInsert.Kind.RULE,
-        MarkdownQuickInsert.Kind.CALLOUT};
+        MarkdownQuickInsert.Kind.CALLOUT, MarkdownQuickInsert.Kind.CHECKBOX};
     CharSequence[] choices = new CharSequence[labels.length];
     for (int i = 0; i < labels.length; i++) choices[i] = getString(labels[i]);
     new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_more)
