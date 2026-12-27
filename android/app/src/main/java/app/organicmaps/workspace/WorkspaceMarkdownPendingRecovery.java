@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 
-/** Non-mutating reconciliation of competing pending replacements. The
+/** Non-mutating reconciliation of competing pending live-file operations. The
  * actual file must already equal a confirmed version. All known pending
  * artifacts are inspected and retained; unknown bytes block recovery. */
 public final class WorkspaceMarkdownPendingRecovery
@@ -20,20 +20,26 @@ public final class WorkspaceMarkdownPendingRecovery
   public static final class Artifact
   {
     public final WorkspaceRevision intent;
-    public final String folder, stage, backup;
+    public final String folder, stageFolder, stage, backup, oldName, newName;
+    public final boolean oldPathAbsent, newPathAbsent;
     private final String oldHash, newHash;
-    private final boolean beforePromotion;
+    private final boolean backupAllowed;
 
     private Artifact(WorkspaceRevision intent, WorkspaceNote old, WorkspaceNote next,
-        boolean beforePromotion)
+        boolean beforePromotion, boolean restoring, boolean moving) throws IOException
     {
       this.intent = intent;
       folder = old.folder;
+      stageFolder = next.folder;
       stage = WorkspaceMarkdownUpdateJournal.stageName(intent);
       backup = WorkspaceMarkdownUpdateJournal.backupName(intent);
+      oldName = WorkspaceMarkdownFile.filename(old);
+      newName = WorkspaceMarkdownFile.filename(next);
       oldHash = hash(old.text);
       newHash = hash(next.text);
-      this.beforePromotion = beforePromotion;
+      backupAllowed = !beforePromotion && !restoring;
+      oldPathAbsent = moving && !beforePromotion;
+      newPathAbsent = moving && beforePromotion;
     }
   }
 
@@ -132,9 +138,11 @@ public final class WorkspaceMarkdownPendingRecovery
     for (var record : journal.heads())
     {
       String[] parts = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1);
-      if ("restore_pending".equals(parts[3]) || "move_pending".equals(parts[3]) || "delete_pending".equals(parts[3]))
-        throw new IOException("Restore or relocation needs separate review");
-      boolean pending = "pending".equals(parts[3]);
+      if ("delete_pending".equals(parts[3]))
+        throw new IOException("Tombstone retirement needs separate review");
+      boolean restoring = "restore_pending".equals(parts[3]);
+      boolean moving = "move_pending".equals(parts[3]);
+      boolean pending = "pending".equals(parts[3]) || restoring || moving;
       String base = pending || parts[3].endsWith("cancelled") ? parts[1] : parts[2];
       if (!includes(revisions, anchor, base)) throw new IOException("Recovery would regress journal");
       if (!pending) continue;
@@ -143,10 +151,27 @@ public final class WorkspaceMarkdownPendingRecovery
       var old = WorkspaceNote.decode(versions.get(parts[1]));
       var next = WorkspaceNote.decode(versions.get(parts[2]));
       boolean before = !includes(revisions, anchor, parts[2]);
-      if ((before && !anchor.equals(parts[1])) || !old.folder.equals(source.folder) ||
+      if (restoring || moving)
+      {
+        // Only reconcile path-changing or restoration intents at their
+        // exact reviewed endpoints, never guess about later relocations.
+        if (!anchor.equals(parts[1]) && !anchor.equals(parts[2]))
+          throw new IOException("Pending path recovery endpoint changed");
+      }
+      else if ((before && !anchor.equals(parts[1])) || !old.folder.equals(source.folder) ||
           !old.title.equals(source.title))
         throw new IOException("Pending recovery requires unchanged canonical location");
-      artifacts.add(new Artifact(record, old, next, before));
+      var artifact = new Artifact(record, old, next, before, restoring, moving);
+      for (var file : files.files)
+      {
+        if (file == actual) continue;
+        if ((artifact.oldPathAbsent && file.folder.equalsIgnoreCase(old.folder) &&
+             file.name.equalsIgnoreCase(artifact.oldName)) ||
+            (artifact.newPathAbsent && file.folder.equalsIgnoreCase(next.folder) &&
+             file.name.equalsIgnoreCase(artifact.newName)))
+          throw new IOException("Pending relocation path occupied");
+      }
+      artifacts.add(artifact);
     }
     if (artifacts.isEmpty()) throw new IOException("No pending branch to recover");
     return new Plan(note, anchor, current, reviewedHeads, source, artifacts);
@@ -166,7 +191,7 @@ public final class WorkspaceMarkdownPendingRecovery
     {
       Observation value = observed.get(artifact.intent.id());
       if (value == null || (value.stageHash != null && !artifact.newHash.equals(value.stageHash)) ||
-          (value.backupHash != null && (artifact.beforePromotion || !artifact.oldHash.equals(value.backupHash))))
+          (value.backupHash != null && (!artifact.backupAllowed || !artifact.oldHash.equals(value.backupHash))))
         throw new IOException("Unverified pending recovery artifact");
       evidence.append(artifact.intent.id()).append(':')
           .append(value.stageHash == null ? "-" : value.stageHash).append(':')
