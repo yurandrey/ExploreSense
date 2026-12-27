@@ -100,7 +100,9 @@ public final class MarkdownFolderImages
       last=end;
     }
     tagged.append(source,last,source.length());
-    List<Image> mapped=images(parser.parse(tagged.toString()));
+    Node taggedTree=parser.parse(tagged.toString());
+    if(!sameTree(original,taggedTree,false)) return new Result(source,0,images.size());
+    List<Image> mapped=images(taggedTree);
     if(mapped.size()!=images.size()) return new Result(source,0,images.size());
     var byToken=new java.util.HashMap<String,Candidate>();
     for(var c:candidates) byToken.put(c.token,c);
@@ -115,16 +117,18 @@ public final class MarkdownFolderImages
         return new Result(source,0,images.size());
     }
     int unresolved=0,converted=0;
+    List<String> expected=new ArrayList<>();
     for(int i=0;i<images.size();i++)
     {
       String before=images.get(i).getDestination(),after=mapped.get(i).getDestination();
       Candidate candidate=byToken.get(after);
-      if(candidate==null) { unresolved++; continue; }
+      if(candidate==null) { expected.add(before); unresolved++; continue; }
       String path=relativePath(folder,before);
       String ref=path==null?null:lookup.reference(path);
-      if(ref==null) { unresolved++; continue; }
+      if(ref==null) { expected.add(before); unresolved++; continue; }
       if(!MarkdownImageStore.validReference(ref)) throw new IOException("Invalid imported image identity");
       changes.add(new Change(candidate.start,candidate.end,ref));
+      expected.add(ref);
       converted++;
     }
     changes.sort(java.util.Comparator.comparingInt(Change::start));
@@ -138,11 +142,10 @@ public final class MarkdownFolderImages
     }
     result.append(source,last,source.length());
     if(result.length()>WorkspaceNote.MAX_CHARS) throw new IOException("Converted note size limit");
-    var finalImages=images(parser.parse(result.toString()));
-    if(finalImages.size()!=images.size()) throw new IOException("Image conversion changed Markdown structure");
-    // All non-image destinations must be identical after conversion.
-    if(!links(original).equals(links(parser.parse(result.toString()))))
-      throw new IOException("Image conversion changed ordinary links");
+    Node finalTree=parser.parse(result.toString());
+    if(!sameTree(original,finalTree,true) ||
+        !images(finalTree).stream().map(Image::getDestination).toList().equals(expected))
+      throw new IOException("Image conversion changed Markdown structure");
     return new Result(result.toString(),converted,unresolved);
   }
 
@@ -154,12 +157,43 @@ public final class MarkdownFolderImages
     return result;
   }
 
-  private static List<String> links(Node root)
+  private static boolean sameTree(Node a,Node b,boolean exact)
   {
-    List<String> result=new ArrayList<>();
-    for(Node n=root;n!=null;n=next(n))
-      if(n instanceof org.commonmark.node.Link link) result.add(link.getDestination());
-    return result;
+    return sameTree(a,b,exact,0);
+  }
+
+  private static boolean sameTree(Node a,Node b,boolean exact,int depth)
+  {
+    if(depth>256 || !a.getClass().equals(b.getClass())) return false;
+    if(exact)
+    {
+      if(a instanceof org.commonmark.node.Text x &&
+          !x.getLiteral().equals(((org.commonmark.node.Text)b).getLiteral())) return false;
+      if(a instanceof org.commonmark.node.Code x &&
+          !x.getLiteral().equals(((org.commonmark.node.Code)b).getLiteral())) return false;
+      if(a instanceof org.commonmark.node.FencedCodeBlock x &&
+          !x.getLiteral().equals(((org.commonmark.node.FencedCodeBlock)b).getLiteral())) return false;
+      if(a instanceof org.commonmark.node.IndentedCodeBlock x &&
+          !x.getLiteral().equals(((org.commonmark.node.IndentedCodeBlock)b).getLiteral())) return false;
+      if(a instanceof org.commonmark.node.HtmlInline x &&
+          !x.getLiteral().equals(((org.commonmark.node.HtmlInline)b).getLiteral())) return false;
+      if(a instanceof org.commonmark.node.HtmlBlock x &&
+          !x.getLiteral().equals(((org.commonmark.node.HtmlBlock)b).getLiteral())) return false;
+      if(a instanceof org.commonmark.node.Link x)
+      {
+        var y=(org.commonmark.node.Link)b;
+        if(!x.getDestination().equals(y.getDestination()) ||
+            !java.util.Objects.equals(x.getTitle(),y.getTitle())) return false;
+      }
+      if(a instanceof Image x && !java.util.Objects.equals(x.getTitle(),((Image)b).getTitle())) return false;
+    }
+    Node x=a.getFirstChild(),y=b.getFirstChild();
+    while(x!=null && y!=null)
+    {
+      if(!sameTree(x,y,exact,depth+1)) return false;
+      x=x.getNext(); y=y.getNext();
+    }
+    return x==null && y==null;
   }
 
   private static Node next(Node node)
