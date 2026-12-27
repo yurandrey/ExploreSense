@@ -16,8 +16,21 @@ public final class PrivateRevisionStore implements RevisionStore
   private static final String SUFFIX = ".esr";
   private static final Object LOCK = new Object();
   private final File directory;
+  private final StageWriter writer;
 
-  public PrivateRevisionStore(File directory) { this.directory = directory; }
+  @FunctionalInterface interface StageWriter
+  {
+    void write(FileOutputStream out, byte[] bytes) throws IOException;
+  }
+
+  public PrivateRevisionStore(File directory) { this(directory, FileOutputStream::write); }
+
+  // Package-local fault injection for the same publication path used on device.
+  PrivateRevisionStore(File directory, StageWriter writer)
+  {
+    this.directory = directory;
+    this.writer = java.util.Objects.requireNonNull(writer);
+  }
 
   private File target(String id) throws IOException
   {
@@ -64,7 +77,7 @@ public final class PrivateRevisionStore implements RevisionStore
       {
         try (FileOutputStream out = new FileOutputStream(stage))
         {
-          out.write(revision.encode());
+          writer.write(out, revision.encode());
           out.getFD().sync();
         }
         // A short write or damaged staging file must not become canonical.
@@ -79,7 +92,7 @@ public final class PrivateRevisionStore implements RevisionStore
       }
       finally
       {
-        if (stage.exists() && !stage.delete()) stage.deleteOnExit();
+        if (stage.exists()) stage.delete();
       }
     }
   }
