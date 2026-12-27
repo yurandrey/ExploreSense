@@ -132,4 +132,20 @@ public final class MarkdownNoteLinksTest
     try { new MarkdownNoteLinks.Index(List.of(note(A,"","One",""),note(A,"","Two",""))); fail(); }
     catch (java.io.IOException expected) {}
   }
+  @Test public void escapedAliasInTableIsOneLinkNotTwoCells()
+  {
+    var result=plan("| Note | Status |\n| --- | --- |\n| [[Trips/Camp\\|Camp]] | [ ] |\n");
+    assertEquals(1,result.references().size());
+    assertEquals("Trips/Camp",result.references().get(0).target);
+    assertEquals("Camp",result.references().get(0).label);
+  }
+
+  @Test public void slashInTitleIsNotAQualifiedPath() throws Exception
+  {
+    var index=new MarkdownNoteLinks.Index(List.of(note(A,"","Trips/Camp","")));
+    assertEquals(MISSING,index.resolve("",ref("[[Trips/Camp]]")).status);
+    assertEquals(MISSING,index.resolve("",ref("[camp](Trips/Camp.md)")).status);
+    assertEquals(A,index.resolve("",ref("[camp](note:"+A+")")).note.id);
+  }
+
 }
