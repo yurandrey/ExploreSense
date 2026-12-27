@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Standalone Java/JUnit check: no Android SDK, Gradle or APK.
-# Checkpoint: full length emergency Markdown draft recovery.
+# Checkpoint: private revision publication fault recovery.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # Validate the localized workspace UI references without an Android build.
@@ -41,7 +41,7 @@ mkdir -p "$work/classes" "$work/empty-source"
 src=android/app/src/main/java/app/organicmaps/workspace
 testsrc=android/app/src/test/java/app/organicmaps/workspace
 names=(WorkspaceNote WorkspaceRevision WorkspaceHistory WorkspaceMapOwnership
-  RevisionStore WorkspaceReplica WorkspaceNoteSync WorkspaceNoteResolution WorkspaceDeviceRecord
+  RevisionStore PrivateRevisionStore WorkspaceReplica WorkspaceNoteSync WorkspaceNoteResolution WorkspaceDeviceRecord
   WorkspaceMarkdownFile MarkdownImportPlan MarkdownSourceEdit MarkdownQuickInsert MarkdownImageStore MarkdownAttachmentArchive MarkdownPortableZip MarkdownFolderImages WorkspaceImageSync MarkdownTasks MarkdownDraftStore MarkdownEditHistory MarkdownInlineStyles MarkdownInlineBlocks MarkdownNoteLinks MarkdownMapLinks MarkdownNoteSearch MarkdownCallouts MarkdownCodeHighlight WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
   WorkspaceMarkdownConflict WorkspaceMarkdownUpdate WorkspaceMarkdownUpdateJournal
   WorkspaceMarkdownPendingRecovery WorkspaceMarkdownRestore WorkspaceMarkdownMove WorkspaceMarkdownDelete)
@@ -71,6 +71,7 @@ javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$
   "$testsrc/MarkdownNoteSearchTest.java" \
   "$testsrc/MarkdownMapLinksTest.java" \
   "$testsrc/MarkdownInlineBlocksTest.java" \
+  "$testsrc/PrivateRevisionStoreTest.java" \
   "$testsrc/MarkdownDraftStoreTest.java"
 java -cp "$cp" org.junit.runner.JUnitCore \
   app.organicmaps.workspace.WorkspaceMarkdownInventoryTest \
@@ -91,4 +92,5 @@ java -cp "$cp" org.junit.runner.JUnitCore \
   app.organicmaps.workspace.MarkdownNoteSearchTest \
   app.organicmaps.workspace.MarkdownMapLinksTest \
   app.organicmaps.workspace.MarkdownInlineBlocksTest \
+  app.organicmaps.workspace.PrivateRevisionStoreTest \
   app.organicmaps.workspace.MarkdownDraftStoreTest
