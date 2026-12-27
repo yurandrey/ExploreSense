@@ -1,12 +1,12 @@
 # ExploreSense V0.4.3 — acceptance checklist
 
-Status: **prepared, not executed**. Use disposable test data and a dedicated local SAF tree; never inject errors into real user data. APK build requires explicit user authorization. Record exact APK/source SHA, device/Android version, provider, result and evidence for each group. A skipped group is not a pass. Existing V0.4.2 outdoor acceptance remains deferred to final application acceptance, not waived. Use an emulator or second Android device for synchronization and fault scenarios where the primary device is unsuitable. No external online service is required.
+Status: **prepared; standalone Java gate passed, Android/native/device acceptance not executed**. Use disposable test data and a dedicated local SAF tree; never inject errors into real user data. APK build requires explicit user authorization. Record exact APK/source SHA, device/Android version, provider, result and evidence for each group. A skipped group is not a pass. Existing V0.4.2 outdoor acceptance remains deferred to final application acceptance, not waived. Use an emulator or second Android device for synchronization and fault scenarios where the primary device is unsuitable. No external online service is required.
 
 ## A. Compilation and automated regression gates
 
 | ID | Check | Required result | Status |
 |---|---|---|---|
-| A01 | Standalone Markdown Core Check | Exact checkout; all pure Java tests and EN/RU references pass | Pending final checkpoint |
+| A01 | Standalone Markdown Core Check | Exact checkout; all pure Java tests and EN/RU references pass | Passed: run 52189674158, exact source 39139246661da9df823c83ed28ee2b72ab745e26, 201 tests / 201 EN-RU references |
 | A02 | Authorized Android Check | Android lint, compilation, Java/Robolectric tests (including SAF cursors and route merge), native build/test jobs pass | Not run |
 | A03 | Native serialization | ExploreSense_KmlMapNoteIdentityRoundTrip and ExploreSense_GpxMapNoteIdentityRoundTrip pass in kml_tests; existing GPX/KML/KMB and track measurement tests pass | Not run |
 | A04 | Install/launch/offline | APK installs on Pixel 9a, starts without crash, usable without network; no unexpected permissions or unrelated network requests | Not run |
