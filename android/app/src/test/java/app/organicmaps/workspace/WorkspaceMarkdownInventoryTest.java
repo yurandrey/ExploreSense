@@ -1854,4 +1854,135 @@ public class WorkspaceMarkdownInventoryTest
     catch (IOException expected) {}
   }
 
+  @Test public void jointPendingReviewVerifiesArtifactsWithoutPublishingAndCanResumeAfterFirstRecord() throws Exception
+  {
+    var base = note("Trip", "Title", "old");
+    var desired = note("Trip", "Title", "new");
+    var root = live(base, A, Set.of());
+    var replica = new WorkspaceReplica(new Memory(), new Memory());
+    replica.publish(root);
+    var initial = replica.refresh();
+    var reservation = WorkspaceMarkdownProvenance.reserve(initial, inventory(), Map.of(), A, N, root.id());
+    var otherReservation = WorkspaceMarkdownProvenance.reserve(initial, inventory(), Map.of(), B, N, root.id());
+    replica.publish(reservation);
+    var confirmed = WorkspaceMarkdownProvenance.confirm(replica.refresh(), inventory(file(base)), Map.of(), A, N, root.id());
+    replica.publish(confirmed);
+    var baseline = Map.of(N, root.id());
+    var edit = live(desired, B, Set.of(root.id()));
+    replica.publish(edit);
+    var update = WorkspaceMarkdownUpdate.prepare(replica.refresh(), inventory(file(base)), baseline, N, edit.id());
+    var first = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), update, A);
+    var second = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), update, B);
+    var late = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), update, new UUID(0, 42));
+    replica.publish(first);
+    replica.publish(second);
+    replica.publish(otherReservation);
+    var conflict = replica.refresh();
+    var proofs = Set.of(confirmed.id(), otherReservation.id());
+    var operations = Set.of(first.id(), second.id());
+    assertTrue(WorkspaceMarkdownProvenance.inspect(conflict, N).conflict);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(conflict, N).conflict);
+    try { WorkspaceMarkdownPendingRecovery.prepare(conflict, update.after, baseline, N, edit.id(), operations); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownProvenance.reviewJointSettlement(conflict, update.after, baseline, A, N,
+        edit.id(), proofs, operations); fail(); }
+    catch (IOException expected) {}
+    for (var wrong : List.of(update.before, update.withoutOriginal))
+    {
+      try { WorkspaceMarkdownProvenance.prepareJointPending(conflict, wrong, baseline, A, N,
+          edit.id(), proofs, operations); fail(); }
+      catch (IOException expected) {}
+    }
+    try { WorkspaceMarkdownProvenance.prepareJointPending(conflict, update.after, baseline, A, N,
+        edit.id(), proofs, Set.of(first.id())); fail(); }
+    catch (IOException expected) {}
+    var draft = WorkspaceMarkdownProvenance.prepareJointPending(conflict, update.after, baseline, A, N,
+        edit.id(), proofs, operations);
+    assertEquals(2, draft.pending.artifacts.size());
+    var absent = new WorkspaceMarkdownPendingRecovery.Observation(null, null);
+    var exact = new WorkspaceMarkdownPendingRecovery.Observation(null, bytes(base.text));
+    var artifacts = Map.of(first.id(), exact, second.id(), absent);
+    try { draft.review(Map.of(first.id(), exact), A); fail(); }
+    catch (IOException expected) {}
+    try { draft.review(Map.of(first.id(), new WorkspaceMarkdownPendingRecovery.Observation(null, bytes("wrong")),
+        second.id(), absent), A); fail(); }
+    catch (IOException expected) {}
+    try { draft.review(artifacts, B); fail(); }
+    catch (IOException expected) {}
+    var review = draft.review(artifacts, A);
+    assertEquals(proofs, review.provenance.parents());
+    assertEquals(operations, review.journal.parents());
+    assertNotEquals(review.reviewId, draft.review(Map.of(first.id(), absent, second.id(), absent), A).reviewId);
+    assertEquals(proofs, replica.refresh().history(WorkspaceMarkdownProvenance.objectId(N),
+        WorkspaceMarkdownProvenance.KIND).headIds());
+    assertEquals(operations, replica.refresh().history(WorkspaceMarkdownUpdateJournal.objectId(N),
+        WorkspaceMarkdownUpdateJournal.KIND).headIds());
+
+    replica.publish(review.provenance);
+    var interrupted = replica.refresh();
+    WorkspaceMarkdownProvenance.requireConfirmed(interrupted, N, edit.id());
+    try { WorkspaceMarkdownUpdateJournal.requireIdle(interrupted, N); fail(); }
+    catch (IOException expected) {}
+    var actual = WorkspaceMarkdownPendingRecovery.prepare(interrupted, update.after, baseline, N, edit.id(), operations);
+    var receipt = WorkspaceMarkdownPendingRecovery.receipt(interrupted, actual, artifacts, A);
+    assertEquals(review.journal.id(), receipt.id());
+    replica.publish(receipt);
+    var verified = replica.refresh();
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, N);
+    WorkspaceMarkdownProvenance.requireConfirmed(verified, N, edit.id());
+    assertEquals(root.id(), baseline.get(N));
+    assertEquals(Set.of(edit.id()), verified.history(N, WorkspaceNote.KIND).headIds());
+    assertEquals(Map.of(N, edit.id()), update.after.acknowledgeExact(verified, baseline, Map.of(N, edit.id())));
+    replica.publish(late);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(replica.refresh(), N).conflict);
+  }
+
+  @Test public void jointPendingReviewRejectsSinglePendingIntentAndDoesNotConfirmFile() throws Exception
+  {
+    var base = note("Trip", "Title", "old");
+    var desired = note("Other", "Renamed", "new");
+    var root = live(base, A, Set.of());
+    var replica = new WorkspaceReplica(new Memory(), new Memory());
+    replica.publish(root);
+    var initial = replica.refresh();
+    var reservation = WorkspaceMarkdownProvenance.reserve(initial, inventory(), Map.of(), A, N, root.id());
+    var other = WorkspaceMarkdownProvenance.reserve(initial, inventory(), Map.of(), B, N, root.id());
+    replica.publish(reservation);
+    var proof = WorkspaceMarkdownProvenance.confirm(replica.refresh(), inventory(file(base)), Map.of(), A, N, root.id());
+    replica.publish(proof);
+    var baseline = Map.of(N, root.id());
+    var edit = live(desired, B, Set.of(root.id()));
+    replica.publish(edit);
+    var move = WorkspaceMarkdownMove.prepare(replica.refresh(), inventory(file(base)), baseline, N, edit.id());
+    var first = WorkspaceMarkdownUpdateJournal.beginMove(replica.refresh(), move, A);
+    var second = WorkspaceMarkdownUpdateJournal.beginMove(replica.refresh(), move, B);
+    replica.publish(first);
+    replica.publish(other);
+    var pending = replica.refresh();
+    var proofs = Set.of(proof.id(), other.id());
+    try { WorkspaceMarkdownProvenance.prepareJointPending(pending, move.after, baseline, A, N,
+        edit.id(), proofs, Set.of(first.id())); fail(); }
+    catch (IOException expected) {}
+    replica.publish(second);
+    var conflict = replica.refresh();
+    var operations = Set.of(first.id(), second.id());
+    var draft = WorkspaceMarkdownProvenance.prepareJointPending(conflict, move.after, baseline, A, N,
+        edit.id(), proofs, operations);
+    assertTrue(draft.pending.artifacts.get(0).oldPathAbsent);
+    assertEquals(base.folder, draft.pending.artifacts.get(0).folder);
+    assertEquals(desired.folder, draft.pending.artifacts.get(0).stageFolder);
+    var absent = new WorkspaceMarkdownPendingRecovery.Observation(null, null);
+    var exact = new WorkspaceMarkdownPendingRecovery.Observation(null, bytes(base.text));
+    var reviewed = draft.review(Map.of(first.id(), exact, second.id(), absent), A);
+    assertTrue(WorkspaceMarkdownProvenance.inspect(replica.refresh(), N).conflict);
+    replica.publish(reviewed.provenance);
+    var actual = replica.refresh();
+    var prepared = WorkspaceMarkdownPendingRecovery.prepare(actual, move.after, baseline, N, edit.id(), operations);
+    var receipt = WorkspaceMarkdownPendingRecovery.receipt(actual, prepared,
+        Map.of(first.id(), exact, second.id(), absent), A);
+    assertEquals(reviewed.journal.id(), receipt.id());
+    replica.publish(receipt);
+    WorkspaceMarkdownUpdateJournal.requireIdle(replica.refresh(), N);
+  }
+
 }
