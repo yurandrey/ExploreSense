@@ -69,6 +69,33 @@ public final class MarkdownMapLinks
     return WorkspaceRevision.sha256(canonical.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
   }
 
+  /** Stable identity for an imported conflicting itinerary. Distinct original
+   * UUIDs must remain distinct even if their contents happen to match.
+   * Length-prefixed UTF-16 fields prevent concatenation ambiguity. */
+  public static UUID routeConflictId(UUID original,String fingerprint,String name,String note)
+  {
+    java.util.Objects.requireNonNull(original);
+    java.util.Objects.requireNonNull(name);
+    java.util.Objects.requireNonNull(note);
+    if(fingerprint==null || !HASH.matcher(fingerprint).matches())
+      throw new IllegalArgumentException("Invalid route fingerprint");
+    String key="ES-route-conflict-1:"+original+":"+fingerprint+":"+
+        name.length()+":"+name+":"+note.length()+":"+note;
+    byte[] data=new byte[key.length()*2];
+    for(int i=0;i<key.length();i++)
+    {
+      char unit=key.charAt(i);
+      data[2*i]=(byte)(unit>>>8);
+      data[2*i+1]=(byte)unit;
+    }
+    String hash=WorkspaceRevision.sha256(data);
+    // RFC 9562 custom UUID version 8, RFC variant.
+    long msb=Long.parseUnsignedLong(hash.substring(0,16),16);
+    long lsb=Long.parseUnsignedLong(hash.substring(16,32),16);
+    return new UUID((msb&0xffffffffffff0fffL)|0x8000L,
+        (lsb&0x3fffffffffffffffL)|0x8000000000000000L);
+  }
+
   public static boolean matchesRoute(Ref ref,UUID id,String fingerprint)
   {
     return ref.kind()==Kind.ROUTE && ref.id().equals(id) && ref.fingerprint().equals(fingerprint);
