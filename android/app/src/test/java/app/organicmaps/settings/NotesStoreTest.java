@@ -578,7 +578,7 @@ public class NotesStoreTest
                 "---\ntags: [hike]\n---\n# Ordinary\n".getBytes(java.nio.charset.StandardCharsets.UTF_8))));
     var before = NotesStore.workspaceSnapshot(context);
     assertTrue(before.folders.contains("Existing"));
-    assertEquals(1, NotesStore.applyMarkdownImport(context, before, plan) == 2 ? 1 : 0);
+    assertEquals(2, NotesStore.applyMarkdownImport(context, before, plan));
     NotesStore restored = NotesStore.open(context);
     assertEquals("unchanged", restored.read(existingId));
     assertEquals("Route", restored.titleOf(managedId.toString()));
