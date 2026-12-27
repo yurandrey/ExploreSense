@@ -1945,6 +1945,46 @@ public final class WorkspaceSession
     return synchronizeNotes(context, null, active);
   }
 
+  /** Separate additive payload pass after ordinary note acknowledgement.
+   * No editor is held open during exchange; note sync remains independent. */
+  public WorkspaceImageSync.Result synchronizeImagesAutomatically(Context context,
+      java.util.function.BooleanSupplier active,String cursor) throws IOException
+  {
+    WorkspaceImageSync.Guard guard=()->{
+      requireActive(active);
+      ActiveWorkspace.requireCurrent(context,binding);
+      if(app.organicmaps.settings.NotesStore.workspaceViewOpen())
+        throw new IOException("Note view is open");
+    };
+    guard.check();
+    SafWorkspace workspace=binding.open(context);
+    var snapshot=workspace.replica().refresh();
+    requireRegistered(snapshot);
+    var checkpoint=new WorkspaceNoteCheckpoint(context,binding.id,device.id());
+    var acknowledged=checkpoint.read();
+    var local=app.organicmaps.settings.NotesStore.workspaceSnapshot(context).notes;
+    Set<String> refs=WorkspaceImageSync.references(snapshot,acknowledged,local);
+    guard.check();
+    if(refs.isEmpty()) return new WorkspaceImageSync.Result(0,0,0,0,null,false);
+    var store=new MarkdownImageStore(new java.io.File(context.getNoBackupFilesDir(),"exploresense-notes"));
+    var shared=new SafWorkspaceImages(context,workspace,guard);
+    WorkspaceImageSync.Store localStore=new WorkspaceImageSync.Store()
+    {
+      @Override public byte[] read(String ref) throws IOException { return store.readIfPresent(ref); }
+      @Override public void put(String ref,byte[] bytes) throws IOException
+      {
+        guard.check();
+        if(!ref.equals(MarkdownImageStore.reference(bytes))) throw new IOException("Image identity mismatch");
+        if(!ref.equals(store.put(bytes))) throw new IOException("Local image installation failed");
+      }
+    };
+    var result=WorkspaceImageSync.reconcile(refs,localStore,shared,guard,cursor,8);
+    shared.verifyInventory();
+    if(!checkpoint.read().equals(acknowledged)) throw new IOException("Note acknowledgement changed");
+    guard.check();
+    return result;
+  }
+
   private static void requireActive(java.util.function.BooleanSupplier active) throws IOException
   {
     if (!active.getAsBoolean()) throw new IOException("Synchronization deferred");
