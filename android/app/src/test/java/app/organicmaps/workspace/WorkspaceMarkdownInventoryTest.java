@@ -1985,4 +1985,80 @@ public class WorkspaceMarkdownInventoryTest
     WorkspaceMarkdownUpdateJournal.requireIdle(replica.refresh(), N);
   }
 
+  @Test public void automaticMarkdownObservationRequiresExactLocalAcknowledgementAndConfirmedProvenance() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var edited = note("Trip", "Title", "external edit");
+    var root = live(base, A, Set.of());
+    var replica = new WorkspaceReplica(new Memory(), new Memory());
+    replica.publish(root);
+    var baseline = Map.of(N, root.id());
+    var changed = inventory(file(edited));
+    assertTrue(changed.automaticCandidates(replica.refresh(), baseline, baseline, List.of(base)).isEmpty());
+    var reservation = WorkspaceMarkdownProvenance.reserve(replica.refresh(), inventory(), Map.of(), A, N, root.id());
+    replica.publish(reservation);
+    assertTrue(changed.automaticCandidates(replica.refresh(), baseline, baseline, List.of(base)).isEmpty());
+    replica.publish(WorkspaceMarkdownProvenance.confirm(replica.refresh(), inventory(file(base)), Map.of(), A, N, root.id()));
+    var snapshot = replica.refresh();
+    var candidate = changed.automaticCandidates(snapshot, baseline, baseline, List.of(base));
+    assertEquals(1, candidate.size());
+    assertEquals(WorkspaceMarkdownInventory.Action.EXTERNAL_CHANGE, candidate.get(0).action);
+    assertEquals(root.id(), candidate.get(0).head.id());
+    assertEquals(file(edited).hash, candidate.get(0).files.get(0).hash);
+    assertTrue(changed.automaticCandidates(snapshot, baseline, Map.of(), List.of(base)).isEmpty());
+    assertTrue(changed.automaticCandidates(snapshot, baseline, baseline, List.of()).isEmpty());
+    assertTrue(changed.automaticCandidates(snapshot, baseline, baseline, List.of(edited)).isEmpty());
+    assertTrue(changed.automaticCandidates(snapshot, baseline, baseline,
+        List.of(note("Trip", "Title", "local independent edit"))).isEmpty());
+    assertTrue(inventory(file(note("Other", "Title", edited.text))).automaticCandidates(
+        snapshot, baseline, baseline, List.of(base)).isEmpty());
+    assertTrue(inventory(file(note("Trip", "Renamed", edited.text))).automaticCandidates(
+        snapshot, baseline, baseline, List.of(base)).isEmpty());
+    assertTrue(inventory(new WorkspaceMarkdownInventory.FileEntry(base.folder,
+        WorkspaceMarkdownFile.filename(base).replace(".md", ".MD"), bytes(edited.text)))
+        .automaticCandidates(snapshot, baseline, baseline, List.of(base)).isEmpty());
+    assertTrue(inventory(file(edited), file(note("Other", "Title", edited.text)))
+        .automaticCandidates(snapshot, baseline, baseline, List.of(base)).isEmpty());
+    assertTrue(inventory().automaticCandidates(snapshot, baseline, baseline, List.of(base)).isEmpty());
+    assertTrue(inventory(file(base)).automaticCandidates(snapshot, baseline, baseline, List.of(base)).isEmpty());
+    assertEquals(WorkspaceMarkdownInventory.Action.RECOVERABLE, inventory(file(base))
+        .automaticCandidates(snapshot, Map.of(), baseline, List.of(base)).get(0).action);
+    assertTrue(inventory(file(base)).automaticCandidates(snapshot, Map.of(), Map.of(), List.of(base)).isEmpty());
+    try { changed.automaticCandidates(snapshot, baseline, baseline, List.of(base, base)); fail(); }
+    catch (IOException expected) {}
+    assertEquals(Set.of(root.id()), replica.refresh().history(N, WorkspaceNote.KIND).headIds());
+  }
+
+  @Test public void automaticMarkdownConvergenceNeverResumesAnOutstandingOperation() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var desired = note("Trip", "Title", "new body");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var edit = live(desired, B, Set.of(root.id()));
+    replica.publish(edit);
+    var current = Map.of(N, edit.id());
+    var snapshot = replica.refresh();
+    var newFiles = inventory(file(desired));
+    assertTrue(inventory(file(base)).automaticCandidates(snapshot, baseline, current, List.of(desired)).isEmpty());
+    assertTrue(newFiles.automaticCandidates(snapshot, baseline, baseline, List.of(base)).isEmpty());
+    var converged = newFiles.automaticCandidates(snapshot, baseline, current, List.of(desired));
+    assertEquals(1, converged.size());
+    assertEquals(WorkspaceMarkdownInventory.Action.CONVERGED, converged.get(0).action);
+    var plan = WorkspaceMarkdownUpdate.prepare(snapshot, inventory(file(base)), baseline, N, edit.id());
+    var intent = WorkspaceMarkdownUpdateJournal.begin(snapshot, plan, A);
+    var competing = WorkspaceMarkdownUpdateJournal.begin(snapshot, plan, B);
+    replica.publish(intent);
+    assertTrue(newFiles.automaticCandidates(replica.refresh(), baseline, current, List.of(desired)).isEmpty());
+    replica.publish(WorkspaceMarkdownProvenance.advance(replica.refresh(), newFiles, baseline, A, N, edit.id()));
+    assertTrue(newFiles.automaticCandidates(replica.refresh(), Map.of(), current, List.of(desired)).isEmpty());
+    var receipt = WorkspaceMarkdownUpdateJournal.complete(replica.refresh(), newFiles, baseline, N, intent, A);
+    replica.publish(receipt);
+    assertEquals(WorkspaceMarkdownInventory.Action.CONVERGED,
+        newFiles.automaticCandidates(replica.refresh(), baseline, current, List.of(desired)).get(0).action);
+    replica.publish(competing);
+    assertTrue(newFiles.automaticCandidates(replica.refresh(), baseline, current, List.of(desired)).isEmpty());
+  }
+
 }
