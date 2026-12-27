@@ -1937,4 +1937,6 @@
     <string name="es_md_resume">Resume interrupted operation</string>
     <string name="es_md_cancel_operation">Cancel file operation</string>
     <string name="es_md_finish">Verify and finish operation</string>
+    <string name="es_md_move_warning">Relative links and attachments are not moved or rewritten. Their resolution may change.</string>
+    <string name="es_md_cancel_warning">Cancelling this file operation does not undo changes or deletion already recorded in the shared note history.</string>
 </resources>
