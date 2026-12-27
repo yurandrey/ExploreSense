@@ -53,6 +53,10 @@ public final class MapNoteTargets
             category.getName(),track.getName(),manager.getTrackDescription(id),track.getLength().toString()));
       }
     }
+    if(manager.isAsyncBookmarksLoadingInProgress()) throw new IOException("Bookmarks loading");
+    for(Item item:items)
+      if(MarkdownMapLinks.ambiguousMetadata(item.description()))
+        throw new IOException("Ambiguous map object metadata");
     return List.copyOf(items);
   }
 
