@@ -34,6 +34,8 @@ on:
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownNoteLinks.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownMapLinks.java'
       - 'android/app/src/main/java/app/organicmaps/settings/MapNoteTargets.java'
+      - 'android/app/src/main/java/app/organicmaps/routing/MixedRouteLibrary.java'
+      - 'android/app/src/test/java/app/organicmaps/routing/MixedRouteLibraryTest.java'
       - 'android/app/src/main/java/app/organicmaps/settings/NoteLinks.java'
       - 'android/app/src/main/java/app/organicmaps/widget/placepage/EditBookmarkFragment.java'
       - 'android/app/src/main/java/app/organicmaps/MwmActivity.java'
