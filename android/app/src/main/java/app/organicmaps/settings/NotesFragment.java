@@ -42,6 +42,7 @@ import app.organicmaps.workspace.MarkdownQuickInsert;
 import app.organicmaps.workspace.MarkdownTasks;
 import app.organicmaps.workspace.MarkdownEditHistory;
 import app.organicmaps.workspace.MarkdownNoteLinks;
+import app.organicmaps.workspace.MarkdownCallouts;
 import app.organicmaps.workspace.WorkspaceNote;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -783,7 +784,24 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         .setItems(choices,(d,w) -> {
           if (editor != expected) return;
           if (w==kinds.length) chooseNoteLink();
+          else if(kinds[w]==MarkdownQuickInsert.Kind.CALLOUT) chooseCallout();
           else applyQuickInsert(kinds[w],0,0);
+        }).setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private void chooseCallout()
+  {
+    if(editor==null || mode==NoteMode.READ) return;
+    EditText expected=editor;
+    String source=editor.getText().toString();
+    int a=editor.getSelectionStart(),b=editor.getSelectionEnd();
+    var kinds=MarkdownCallouts.Kind.values();
+    CharSequence[] labels=new CharSequence[kinds.length];
+    for(int i=0;i<kinds.length;i++) labels[i]=MarkdownPreview.calloutLabel(requireContext(),kinds[i]);
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_callout)
+        .setItems(labels,(d,w)->{
+          if(editor==expected && mode!=NoteMode.READ && source.contentEquals(editor.getText()))
+            applyQuickEdit(MarkdownQuickInsert.prepareCallout(source,a,b,kinds[w]));
         }).setNegativeButton(android.R.string.cancel,null).show();
   }
 
