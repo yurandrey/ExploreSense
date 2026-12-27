@@ -16,7 +16,7 @@ import org.commonmark.node.Text;
 
 /** Conservative source-position styling for the inline editor. CommonMark
  * 0.13 lacks source spans: a second tagged parse proves candidate ranges.
- * No source characters are changed, hidden or serialized. Unsupported
+ * No source characters are changed or serialized. Unsupported
  * and ambiguous constructs stay plain and editable. */
 public final class MarkdownInlineStyles
 {
@@ -27,10 +27,11 @@ public final class MarkdownInlineStyles
   public static final class Range
   {
     public final Kind kind;
-    public final int start, end, level;
-    private Range(Kind kind, int start, int end, int level)
+    public final int start, end, level, opening, closing;
+    private Range(Kind kind, int start, int end, int level, int opening, int closing)
     {
       this.kind = kind; this.start = start; this.end = end; this.level = level;
+      this.opening = opening; this.closing = closing;
     }
   }
 
@@ -61,13 +62,14 @@ public final class MarkdownInlineStyles
         default -> Kind.CODE;
       };
       if (candidates.size() == MAX_RANGES) return List.of();
-      candidates.add(new Range(kind,inline.start(2),inline.end(2),0));
+      candidates.add(new Range(kind,inline.start(2),inline.end(2),0,inline.start(),inline.end()));
     }
     Matcher headings = HEAD.matcher(source);
     while (headings.find())
     {
       if (candidates.size() == MAX_RANGES) return List.of();
-      candidates.add(new Range(Kind.HEADING,headings.start(2),headings.end(2),headings.group(1).length()));
+      candidates.add(new Range(Kind.HEADING,headings.start(2),headings.end(2),headings.group(1).length(),
+          headings.start(1),headings.end(2)));
     }
     if (candidates.isEmpty()) return List.of();
     candidates.sort(Comparator.comparingInt(r -> r.start));
@@ -94,6 +96,38 @@ public final class MarkdownInlineStyles
         Pattern.compile(Pattern.quote(prefix)+"([0-9]+)Z"),result,0)) return List.of();
     result.sort(Comparator.comparingInt(r -> r.start));
     return List.copyOf(result);
+  }
+
+  public static final class ActiveLines
+  {
+    public final int start, end;
+    private ActiveLines(int start, int end) { this.start = start; this.end = end; }
+
+    /** Reveal every delimiter on a source line intersecting the selection.
+     * Inclusive boundaries also reveal a marker touched by the cursor. */
+    public boolean hides(Range range)
+    {
+      return range.closing < start || range.opening > end;
+    }
+  }
+
+  private static boolean newline(char c) { return c == '\r' || c == '\n'; }
+
+  public static ActiveLines activeLines(String source, int a, int b, boolean focused)
+  {
+    int length = source.length();
+    // With no valid caret, reveal all syntax; never trap an invisible selection.
+    if (!focused || a < 0 || b < 0 || a > length || b > length)
+      return new ActiveLines(0,length);
+    int start = Math.min(a,b), end = Math.max(a,b);
+    // A caret between CR and LF is treated as touching both adjacent lines.
+    if (start > 0 && start < length && source.charAt(start-1)=='\r' &&
+        source.charAt(start)=='\n') start--;
+    if (end > 0 && end < length && source.charAt(end-1)=='\r' &&
+        source.charAt(end)=='\n') end++;
+    while (start > 0 && !newline(source.charAt(start-1))) start--;
+    while (end < length && !newline(source.charAt(end))) end++;
+    return new ActiveLines(start,end);
   }
 
   private static String literal(Node node)
