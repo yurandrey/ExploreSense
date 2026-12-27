@@ -707,6 +707,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   private void showEditor(String id, @Nullable String stored, String draft)
   {
+    invalidateSearch();
     closeMarkdownPreview();
     editingId = id;
     existing = stored != null;
