@@ -1427,6 +1427,88 @@ public final class WorkspaceSession
     // Neither checkpoint was advanced. Existing exact convergence handles it.
   }
 
+  /** Joint review including exact artifacts of competing pending live-file
+   * operations. No filesystem write or shared publication during preview. */
+  public WorkspaceMarkdownProvenance.JointSettlement previewJointPendingMarkdownSettlement(
+      Context context, UUID target, String head) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var vault = workspace.openMarkdownVault();
+    var files = vault.scan();
+    var provenanceHeads = snapshot.history(WorkspaceMarkdownProvenance.objectId(target),
+        WorkspaceMarkdownProvenance.KIND).headIds();
+    var journalHeads = snapshot.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+        WorkspaceMarkdownUpdateJournal.KIND).headIds();
+    var draft = WorkspaceMarkdownProvenance.prepareJointPending(snapshot, files, baseline,
+        device.id(), target, head, provenanceHeads, journalHeads);
+    var artifacts = vault.observePendingArtifacts(draft.pending);
+    var review = draft.review(artifacts, device.id());
+    if (!files.sameFiles(vault.scan()) || !artifacts.equals(vault.observePendingArtifacts(draft.pending)) ||
+        !checkpoint.read().equals(baseline))
+      throw new IOException("Joint pending settlement source changed");
+    requireProjectionSource(context, draft.pending.materialized, head);
+    return review;
+  }
+
+  /** Explicit review authorizes only the two immutable records. After
+   * publication of provenance, all pending-operation checks are repeated
+   * against actual shared history before publishing the second receipt. */
+  public void settleJointPendingMarkdownJournals(Context context, UUID target, String head,
+      String reviewed) throws IOException
+  {
+    var proposed = previewJointPendingMarkdownSettlement(context, target, head);
+    if (!proposed.reviewId.equals(reviewed))
+      throw new IOException("Joint pending settlement review changed");
+    SafWorkspace workspace = binding.open(context);
+    var replica = workspace.replica();
+    var vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var files = vault.scan();
+    var draft = WorkspaceMarkdownProvenance.prepareJointPending(snapshot, files, baseline,
+        device.id(), target, head, proposed.provenance.parents(), proposed.journal.parents());
+    var artifacts = vault.observePendingArtifacts(draft.pending);
+    if (!draft.review(artifacts, device.id()).reviewId.equals(reviewed) ||
+        !files.sameFiles(vault.scan()) || !artifacts.equals(vault.observePendingArtifacts(draft.pending)) ||
+        !checkpoint.read().equals(baseline))
+      throw new IOException("Joint pending settlement source changed");
+    var fresh = replica.refresh();
+    requireRegistered(fresh);
+    var latestDraft = WorkspaceMarkdownProvenance.prepareJointPending(fresh, files, baseline,
+        device.id(), target, head, proposed.provenance.parents(), proposed.journal.parents());
+    var latest = latestDraft.review(artifacts, device.id());
+    if (!latest.reviewId.equals(reviewed) || !files.sameFiles(vault.scan()) ||
+        !artifacts.equals(vault.observePendingArtifacts(latestDraft.pending)) ||
+        !checkpoint.read().equals(baseline))
+      throw new IOException("Joint pending settlement review changed");
+    requireProjectionSource(context, latestDraft.pending.materialized, head);
+    replica.publish(latest.provenance);
+    var observed = replica.refresh();
+    requireRegistered(observed);
+    WorkspaceMarkdownProvenance.requireConfirmed(observed, target, head);
+    if (!observed.history(WorkspaceMarkdownProvenance.objectId(target),
+        WorkspaceMarkdownProvenance.KIND).headIds().contains(latest.provenance.id()))
+      throw new IOException("Joint pending provenance observation changed");
+    var actualPlan = WorkspaceMarkdownPendingRecovery.prepare(observed, files, baseline,
+        target, head, latest.journal.parents());
+    if (!files.sameFiles(vault.scan()) || !artifacts.equals(vault.observePendingArtifacts(actualPlan)) ||
+        !checkpoint.read().equals(baseline))
+      throw new IOException("Joint pending settlement artifacts changed");
+    var receipt = WorkspaceMarkdownPendingRecovery.receipt(observed, actualPlan, artifacts, device.id());
+    if (!receipt.id().equals(latest.journal.id()))
+      throw new IOException("Joint pending receipt changed");
+    requireProjectionSource(context, actualPlan.materialized, head);
+    // If interrupted, the actual confirmed provenance remains and the
+    // ordinary pending-recovery review can finish without a file write.
+    recoverCompetingMarkdownUpdates(context, target, head, receipt.id());
+  }
+
   public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
   {
     WorkspaceReplica.Snapshot fresh = binding.open(context).replica().refresh();
