@@ -104,6 +104,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     });
     getPreference("es_ws_sync_notes").setOnPreferenceClickListener(pref -> { noteSyncDetails(); return true; });
     getPreference("es_ws_markdown").setOnPreferenceClickListener(pref -> { markdownOverview(); return true; });
+    getPreference("es_md_auto").setOnPreferenceClickListener(pref -> { markdownAutomaticMode(); return true; });
     getPreference("es_ws_name").setOnPreferenceClickListener(pref -> { rename(); return true; });
     render();
   }
@@ -234,6 +235,37 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
           else if (apply) applyDownloads(session);
         }
       });
+    });
+  }
+
+  private void markdownAutomaticMode()
+  {
+    WorkspaceSession current = session;
+    if (current == null || busy || !isResumed()) return;
+    var enabled = new java.util.concurrent.atomic.AtomicBoolean();
+    run(context -> {
+      ActiveWorkspace.requireCurrent(context, current.binding);
+      enabled.set(current.binding.automaticMarkdownEnabled(context));
+      return current;
+    }, false, ready -> {
+      boolean wasEnabled = enabled.get();
+      new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_md_auto)
+          .setMessage(wasEnabled ? R.string.es_md_auto_enabled : R.string.es_md_auto_disabled)
+          .setNegativeButton(android.R.string.cancel, null)
+          .setPositiveButton(wasEnabled ? R.string.es_md_auto_off : R.string.es_md_auto_on, (d,w) -> {
+            if (!isAdded() || !isResumed() || busy || session != ready) return;
+            run(context -> {
+              if (ready.binding.automaticMarkdownEnabled(context) != wasEnabled)
+                throw new java.io.IOException("Markdown automatic mode changed");
+              if (!wasEnabled && !ready.binding.open(context).hasMarkdownVault())
+                throw new java.io.IOException("Create Markdown vault first");
+              ready.binding.setAutomaticMarkdownEnabled(context, !wasEnabled);
+              return ready;
+            }, false, updated -> {
+              app.organicmaps.workspace.WorkspaceForegroundSync.requestSoon();
+              message(wasEnabled ? R.string.es_md_auto_disabled_short : R.string.es_md_auto_enabled_short);
+            });
+          }).show();
     });
   }
 
@@ -861,6 +893,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     getPreference("es_ws_name").setEnabled(ready);
     getPreference("es_ws_sync_notes").setEnabled(ready);
     getPreference("es_ws_markdown").setEnabled(ready);
+    getPreference("es_md_auto").setEnabled(ready);
     renderNoteStatus();
     getPreference("es_ws_name").setSummary(session == null ? "" : session.device.name());
     getPreference("es_ws_restore_known").setEnabled(enabled && session != null && !session.missingKnown.isEmpty());
