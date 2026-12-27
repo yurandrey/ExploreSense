@@ -257,7 +257,12 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
         return;
       }
       var rows = new ArrayList<>(overview.rows);
-      rows.sort((a,b) -> String.CASE_INSENSITIVE_ORDER.compare(noteDisplayLabel(a.display), noteDisplayLabel(b.display)));
+      // Sorting must not normalize or copy an entire untitled Markdown
+      // body repeatedly on the main thread.
+      rows.sort(java.util.Comparator
+          .comparing((WorkspaceSession.MarkdownVaultRow r) -> r.display == null ? "" : r.display.folder,
+              String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(r -> r.display == null ? "" : r.display.title, String.CASE_INSENSITIVE_ORDER));
       markdownPage(ready, overview, rows, 0);
     });
   }
@@ -407,8 +412,24 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
       case EXTERNAL_CHANGE:
         if (actual == null || revision == null) { message(R.string.es_md_blocked); break; }
         var entry = file.files.get(0);
-        confirmMarkdown(current, new MarkdownChoice(R.string.es_md_publish, row.current, actual,
-            context -> current.publishExternalMarkdown(context, target, revision, entry.path(), entry.hash)));
+        // Prefer preserving both branches when a divergent saved local
+        // edit already exists. The ordinary publication still verifies
+        // its exact checkpoint and file hash if no conflict plan applies.
+        reviewMarkdown(current, context -> {
+          try
+          {
+            var plan = current.previewMarkdownConflict(context, target);
+            if (!entry.path().equals(plan.path) || !entry.hash.equals(plan.hash))
+              throw new java.io.IOException("External Markdown review changed");
+            return List.of(new MarkdownChoice(R.string.es_md_preserve, row.current, plan.external,
+                c -> current.preserveMarkdownConflict(c, target, plan.reviewId)));
+          }
+          catch (java.io.IOException ignored)
+          {
+            return List.of(new MarkdownChoice(R.string.es_md_publish, row.current, actual,
+                c -> current.publishExternalMarkdown(c, target, revision, entry.path(), entry.hash)));
+          }
+        });
         break;
       case SHARED_CHANGE:
         if (actual == null || row.current == null) { message(R.string.es_md_blocked); break; }
