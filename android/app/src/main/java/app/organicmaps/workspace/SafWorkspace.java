@@ -161,14 +161,48 @@ public final class SafWorkspace
   {
     Uri found = null;
     for (Entry entry : entries)
-      if (REVISIONS.equals(entry.name))
+      if (REVISIONS.equalsIgnoreCase(entry.name))
       {
-        if (found != null || !Document.MIME_TYPE_DIR.equals(entry.mime))
+        if (!REVISIONS.equals(entry.name) || found != null || !Document.MIME_TYPE_DIR.equals(entry.mime))
           throw new IOException("Ambiguous revision directory");
         found = entry.uri;
       }
     if (found == null) throw new IOException("Workspace revision directory missing");
     return found;
+  }
+
+  private static Entry exactEntry(List<Entry> entries, String name) throws IOException
+  {
+    Entry found = null;
+    for (Entry entry : entries)
+      if (name.equalsIgnoreCase(entry.name))
+      {
+        if (found != null || !name.equals(entry.name))
+          throw new IOException("Ambiguous workspace path");
+        found = entry;
+      }
+    return found;
+  }
+
+  private static Entry requireNew(List<Entry> before, List<Entry> after,
+      String name, Uri created, boolean directory) throws IOException
+  {
+    Entry entry = exactEntry(after, name);
+    if (created == null || exactEntry(before, name) != null || entry == null ||
+        !created.equals(entry.uri) || directory != Document.MIME_TYPE_DIR.equals(entry.mime))
+      throw new IOException("Workspace creation identity mismatch");
+    for (Entry old : before)
+      if (created.equals(old.uri)) throw new IOException("Provider reused existing workspace document");
+    return entry;
+  }
+
+  private void requireEmpty(Uri uri) throws IOException
+  {
+    try (InputStream in = resolver.openInputStream(uri))
+    {
+      if (in == null || in.read() != -1) throw new IOException("New workspace file is not empty");
+    }
+    catch (RuntimeException ex) { throw new IOException("Cannot inspect new workspace file", ex); }
   }
 
   private UUID initializeEmpty() throws IOException
@@ -177,18 +211,33 @@ public final class SafWorkspace
     WorkspaceManifest manifest = new WorkspaceManifest(UUID.randomUUID());
     try
     {
+      List<Entry> empty = children();
+      if (!empty.isEmpty()) throw new IOException("Workspace folder changed");
       Uri directory = DocumentsContract.createDocument(resolver, root, Document.MIME_TYPE_DIR, REVISIONS);
-      if (directory == null || !directory.equals(revisionDirectory(children())))
-        throw new IOException("Cannot create revision directory");
+      List<Entry> before = children();
+      requireNew(empty, before, REVISIONS, directory, true);
+      if (before.size() != 1) throw new IOException("Workspace folder changed");
       Uri file = DocumentsContract.createDocument(resolver, root, "application/octet-stream", manifest.filename());
-      if (file == null) throw new IOException("Cannot create workspace identity");
+      List<Entry> after = children();
+      requireNew(before, after, manifest.filename(), file, false);
+      if (after.size() != 2 || !directory.equals(revisionDirectory(after)))
+        throw new IOException("Workspace folder changed");
+      requireEmpty(file);
+      after = children();
+      requireNew(before, after, manifest.filename(), file, false);
+      if (after.size() != 2 || !directory.equals(revisionDirectory(after)))
+        throw new IOException("Workspace folder changed");
+      requireEmpty(file);
       try (OutputStream out = resolver.openOutputStream(file, "wt"))
       {
         if (out == null) throw new IOException("Cannot write workspace identity");
         out.write(manifest.encode());
         out.flush();
       }
-      if (!manifest.id().equals(marker(children()).id())) throw new IOException("Workspace creation not verified");
+      after = children();
+      requireNew(before, after, manifest.filename(), file, false);
+      if (after.size() != 2 || !directory.equals(revisionDirectory(after)) ||
+          !manifest.id().equals(marker(after).id())) throw new IOException("Workspace creation not verified");
     }
     catch (RuntimeException ex) { throw new IOException("Workspace creation failed", ex); }
     // Never delete files on failure; interrupted creation requires explicit recovery.
@@ -273,7 +322,8 @@ public final class SafWorkspace
     verify();
     if (!id.equals(report.workspace) || !device("Device").id().equals(report.device))
       throw new IOException("Wrong availability owner");
-    Entry entry = availabilityFile(children(), report.device);
+    List<Entry> before = children();
+    Entry entry = availabilityFile(before, report.device);
     AvailabilityReport previous = null;
     try { previous = readAvailabilityFile(entry, report.device); }
     catch (IOException ignored) {}
@@ -284,11 +334,13 @@ public final class SafWorkspace
       {
         Uri created = DocumentsContract.createDocument(resolver, root, "application/octet-stream",
             AvailabilityReport.filename(report.device));
-        entry = availabilityFile(children(), report.device);
-        if (created == null || entry == null || !created.equals(entry.uri))
-          throw new IOException("Availability creation not verified");
+        entry = requireNew(before, children(), AvailabilityReport.filename(report.device), created, false);
+        requireEmpty(entry.uri);
       }
       verify();
+      Entry current = availabilityFile(children(), report.device);
+      if (current == null || !entry.uri.equals(current.uri))
+        throw new IOException("Availability document changed");
       byte[] encoded = report.encode();
       try (OutputStream out = resolver.openOutputStream(entry.uri, "wt"))
       {
@@ -296,7 +348,10 @@ public final class SafWorkspace
         out.write(encoded);
         out.flush();
       }
-      AvailabilityReport checked = readAvailabilityFile(availabilityFile(children(), report.device), report.device);
+      current = availabilityFile(children(), report.device);
+      if (current == null || !entry.uri.equals(current.uri))
+        throw new IOException("Availability document changed");
+      AvailabilityReport checked = readAvailabilityFile(current, report.device);
       if (checked == null || !java.util.Arrays.equals(encoded, checked.encode()))
         throw new IOException("Availability publication not verified");
       verify();
@@ -340,12 +395,14 @@ public final class SafWorkspace
   public SafMarkdownVault createMarkdownVault() throws IOException
   {
     verify();
-    if (findMarkdownDirectory(children()) == null)
+    List<Entry> before = children();
+    if (findMarkdownDirectory(before) == null)
     {
       try
       {
         Uri created = DocumentsContract.createDocument(resolver, root, Document.MIME_TYPE_DIR, "notes");
-        if (created == null || !created.equals(markdownDirectory()))
+        requireNew(before, children(), "notes", created, true);
+        if (!created.equals(markdownDirectory()))
           throw new IOException("Markdown directory creation not verified");
       }
       catch (RuntimeException ex) { throw new IOException("Cannot create Markdown directory", ex); }
