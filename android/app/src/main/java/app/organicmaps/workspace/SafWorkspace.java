@@ -350,6 +350,10 @@ public final class SafWorkspace
           throw new IOException("Ambiguous workspace image directory");
         found=entry.uri;
       }
+    if(found!=null)
+      for(Entry entry:entries)
+        if(found.equals(entry.uri) && !"note-images".equals(entry.name))
+          throw new IOException("Image directory aliases another document");
     return found;
   }
 
