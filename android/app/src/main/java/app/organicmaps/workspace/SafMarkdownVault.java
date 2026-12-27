@@ -86,7 +86,7 @@ public final class SafMarkdownVault
     Set<String> names = new HashSet<>();
     try (Cursor cursor = resolver.query(children, COLUMNS, null, null, null))
     {
-      if (cursor == null) throw new IOException("Cannot list Markdown folder");
+      SafWorkspace.requireCompleteCursor(cursor);
       while (cursor.moveToNext())
       {
         if (++scan.entries > MAX_ENTRIES) throw new IOException("Markdown tree entry limit");
@@ -95,6 +95,7 @@ public final class SafMarkdownVault
           throw new IOException("Ambiguous Markdown tree");
         entries.add(new Child(id, name, mime));
       }
+      SafWorkspace.requireCompleteCursor(cursor);
     }
     catch (RuntimeException ex) { throw new IOException("Markdown listing failed", ex); }
     // Close the parent cursor before recursive provider calls.
@@ -127,7 +128,7 @@ public final class SafMarkdownVault
     Set<String> names = new HashSet<>(), ids = new HashSet<>();
     try (Cursor cursor = resolver.query(children, COLUMNS, null, null, null))
     {
-      if (cursor == null) throw new IOException("Cannot list Markdown folder");
+      SafWorkspace.requireCompleteCursor(cursor);
       while (cursor.moveToNext())
       {
         if (result.size() >= MAX_ENTRIES) throw new IOException("Markdown directory limit");
@@ -136,6 +137,7 @@ public final class SafMarkdownVault
           throw new IOException("Ambiguous Markdown directory");
         result.add(new Child(id, name, mime));
       }
+      SafWorkspace.requireCompleteCursor(cursor);
     }
     catch (RuntimeException ex) { throw new IOException("Markdown listing failed", ex); }
     return result;
