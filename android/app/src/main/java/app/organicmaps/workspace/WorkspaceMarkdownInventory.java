@@ -44,7 +44,7 @@ public final class WorkspaceMarkdownInventory
   public enum Action
   {
     UNCHANGED, EXTERNAL_CHANGE, SHARED_CHANGE, CONVERGED, CONFLICT,
-    MISSING, UNTRACKED, DUPLICATE, SHARED_DELETED, NEW_SHARED, RESERVED, RECOVERABLE
+    MISSING, UNTRACKED, DUPLICATE, SHARED_DELETED, NEW_SHARED, RESERVED, RECOVERABLE, RETIRED
   }
 
   public static final class Review
@@ -192,9 +192,19 @@ public final class WorkspaceMarkdownInventory
         throw new IOException("Invalid Markdown projection baseline");
       WorkspaceMarkdownProvenance.State provenance = WorkspaceMarkdownProvenance.inspect(snapshot, id);
       Action action;
+      boolean retired = false;
+      if (head != null && head.deleted() && provenance.verified && !provenance.conflict)
+      {
+        var journal = WorkspaceMarkdownUpdateJournal.inspect(snapshot, id);
+        retired = journal.deleting && !journal.pending && !journal.conflict && !journal.cancelled &&
+            head.id().equals(journal.head) && provenance.head.equals(journal.base) &&
+            (baseId == null || journal.base.equals(baseId) ||
+             WorkspaceMapOwnership.descendsFrom(revisions, journal.base, baseId));
+      }
       if (found.size() > 1) action = Action.DUPLICATE;
       else if (provenance.conflict || history.state() == WorkspaceHistory.State.CONFLICT ||
           history.state() == WorkspaceHistory.State.INCOMPLETE) action = Action.CONFLICT;
+      else if (retired) action = found.isEmpty() ? Action.RETIRED : Action.CONFLICT;
       else if (found.isEmpty())
         action = base != null ? Action.MISSING :
             head != null && !head.deleted() ?
