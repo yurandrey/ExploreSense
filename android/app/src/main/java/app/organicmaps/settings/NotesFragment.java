@@ -43,6 +43,7 @@ import app.organicmaps.workspace.MarkdownQuickInsert;
 import app.organicmaps.workspace.MarkdownTasks;
 import app.organicmaps.workspace.MarkdownEditHistory;
 import app.organicmaps.workspace.MarkdownNoteLinks;
+import app.organicmaps.workspace.MarkdownMapLinks;
 import app.organicmaps.workspace.MarkdownNoteSearch;
 import app.organicmaps.workspace.MarkdownCallouts;
 import app.organicmaps.workspace.WorkspaceNote;
@@ -1027,7 +1028,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     int[] labels = {R.string.es_notes_insert_codeblock, R.string.es_notes_insert_link,
         R.string.es_notes_insert_wikilink, R.string.es_notes_insert_numbered,
         R.string.es_notes_insert_rule, R.string.es_notes_insert_callout,
-        R.string.es_notes_insert_checkbox, R.string.es_notes_insert_note_link};
+        R.string.es_notes_insert_checkbox, R.string.es_notes_insert_note_link,
+        R.string.es_notes_insert_map_link};
     MarkdownQuickInsert.Kind[] kinds = {MarkdownQuickInsert.Kind.CODE_BLOCK,
         MarkdownQuickInsert.Kind.LINK, MarkdownQuickInsert.Kind.WIKI_LINK,
         MarkdownQuickInsert.Kind.NUMBERED_LIST, MarkdownQuickInsert.Kind.RULE,
@@ -1038,6 +1040,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         .setItems(choices,(d,w) -> {
           if (editor != expected) return;
           if (w==kinds.length) chooseNoteLink();
+          else if(w==kinds.length+1) chooseMapLink();
           else if(kinds[w]==MarkdownQuickInsert.Kind.CALLOUT) chooseCallout();
           else applyQuickInsert(kinds[w],0,0);
         }).setNegativeButton(android.R.string.cancel,null).show();
@@ -1142,11 +1145,152 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     }).setNegativeButton(android.R.string.cancel,null).show();
   }
 
+  private void chooseMapLink()
+  {
+    if(editor==null || mode==NoteMode.READ || linkBusy || importExecutor==null) return;
+    EditText expected=editor;
+    String source=editor.getText().toString();
+    int a=editor.getSelectionStart(),b=editor.getSelectionEnd();
+    if(a<0 || b<0) return;
+    CharSequence[] choices={getText(R.string.es_notes_map_bookmark),
+        getText(R.string.es_notes_map_track),getText(R.string.es_notes_map_route)};
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_map_link)
+        .setItems(choices,(d,w)->{
+          if(!validMapInsertion(expected,source)) return;
+          if(w==2) chooseRouteMapLink(expected,source,Math.max(a,b));
+          else chooseNativeMapLink(expected,source,Math.max(a,b),
+              w==0?MarkdownMapLinks.Kind.BOOKMARK:MarkdownMapLinks.Kind.TRACK);
+        }).setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private boolean validMapInsertion(EditText expected,String source)
+  {
+    return isAdded() && isResumed() && editor==expected && mode!=NoteMode.READ &&
+        source.contentEquals(editor.getText());
+  }
+
+  private boolean canInsertMapLink(String source,int at,String link)
+  {
+    return at>=0 && at<=source.length() && source.length()+link.length()<=NotesStore.MAX_CHARS &&
+        !(at>0 && at<source.length() &&
+          (Character.isHighSurrogate(source.charAt(at-1)) && Character.isLowSurrogate(source.charAt(at)) ||
+           source.charAt(at-1)=='\r' && source.charAt(at)=='\n'));
+  }
+
+  private void chooseNativeMapLink(EditText expected,String source,int at,MarkdownMapLinks.Kind kind)
+  {
+    try
+    {
+      var items=new ArrayList<>(MapNoteTargets.list().stream().filter(n->n.kind()==kind).toList());
+      items.sort(Comparator.comparing(MapNoteTargets.Item::category)
+          .thenComparing(MapNoteTargets.Item::name).thenComparingLong(MapNoteTargets.Item::nativeId));
+      if(items.isEmpty()) { linkMessage(R.string.es_notes_map_empty); return; }
+      CharSequence[] labels=new CharSequence[items.size()];
+      Map<String,Integer> counts=new LinkedHashMap<>();
+      for(var item:items) counts.merge(item.category()+" / "+item.name(),1,Integer::sum);
+      for(int i=0;i<items.size();i++)
+      {
+        var item=items.get(i);
+        String label=item.category()+" / "+item.name();
+        labels[i]=counts.get(label)>1?label+" ("+(i+1)+")":label;
+      }
+      new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_map_link)
+          .setItems(labels,(d,w)->{
+            if(!validMapInsertion(expected,source)) return;
+            var selected=items.get(w);
+            String label=selected.name().isEmpty()?getString(R.string.es_notes_untitled):selected.name();
+            try
+            {
+              // Check source size and caret before assigning any object UUID.
+              String sample=MarkdownMapLinks.link(new MarkdownMapLinks.Ref(kind,new UUID(0,0)),label);
+              if(!canInsertMapLink(source,at,sample))
+              { linkMessage(R.string.es_notes_format_unavailable); return; }
+              new PaletteAlertDialogBuilder(requireContext())
+                  .setTitle(R.string.es_notes_insert_map_link)
+                  .setMessage(R.string.es_notes_map_identity_notice)
+                  .setNegativeButton(android.R.string.cancel,null)
+                  .setPositiveButton(android.R.string.ok,(confirm,which)->{
+                    if(!validMapInsertion(expected,source)) return;
+                    try
+                    {
+                      var ref=MapNoteTargets.identify(selected);
+                      String link=MarkdownMapLinks.link(ref,label);
+                      applyBodyEdit(at,at,link,at+link.length(),at+link.length(),false);
+                    }
+                    catch(IOException | RuntimeException ex) { linkMessage(R.string.es_notes_map_unavailable); }
+                  }).show();
+            }
+            catch(IllegalArgumentException ex) { linkMessage(R.string.es_notes_format_unavailable); }
+          }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+    catch(IOException | RuntimeException ex) { linkMessage(R.string.es_notes_map_unavailable); }
+  }
+
+  private void chooseRouteMapLink(EditText expected,String source,int at)
+  {
+    Context context=requireContext().getApplicationContext();
+    linkBusy=true;
+    importExecutor.execute(()->{
+      try
+      {
+        var routes=app.organicmaps.routing.MixedRouteLibrary.list(context);
+        importHandler.post(()->{
+          linkBusy=false;
+          if(!validMapInsertion(expected,source)) return;
+          if(routes.isEmpty()) { linkMessage(R.string.es_notes_map_empty); return; }
+          CharSequence[] labels=new CharSequence[routes.size()];
+          for(int i=0;i<routes.size();i++)
+            labels[i]=getString(R.string.es_mixed_saved_item,routes.get(i).name,routes.get(i).legCount());
+          new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_map_link)
+              .setItems(labels,(d,w)->{
+                if(!validMapInsertion(expected,source) || linkBusy || importExecutor==null) return;
+                var selected=routes.get(w);
+                linkBusy=true;
+                importExecutor.execute(()->{
+                  boolean found=false;
+                  try
+                  {
+                    for(var current:app.organicmaps.routing.MixedRouteLibrary.list(context))
+                      if(current.id.equals(selected.id) && current.name.equals(selected.name))
+                      { found=true; break; }
+                  }
+                  catch(Exception ignored) {}
+                  boolean valid=found;
+                  importHandler.post(()->{
+                    linkBusy=false;
+                    if(!validMapInsertion(expected,source)) return;
+                    if(!valid) { linkMessage(R.string.es_notes_map_unavailable); return; }
+                    String link=MarkdownMapLinks.link(new MarkdownMapLinks.Ref(
+                        MarkdownMapLinks.Kind.ROUTE,UUID.fromString(selected.id)),selected.name);
+                    if(!canInsertMapLink(source,at,link))
+                    { linkMessage(R.string.es_notes_format_unavailable); return; }
+                    applyBodyEdit(at,at,link,at+link.length(),at+link.length(),false);
+                  });
+                });
+              }).setNegativeButton(android.R.string.cancel,null).show();
+        });
+      }
+      catch(Exception ex)
+      { importHandler.post(()->{ linkBusy=false; if(validMapInsertion(expected,source))
+          linkMessage(R.string.es_notes_map_unavailable); }); }
+    });
+  }
+
   private void openNoteLink(String reviewed, MarkdownNoteLinks.Ref ref)
   {
     if (!isAdded() || !isResumed() || editor==null || editingId==null ||
         (mode!=NoteMode.READ && mode!=NoteMode.PREVIEW) ||
         !reviewed.contentEquals(editor.getText())) return;
+    var map=ref.wiki?null:MarkdownMapLinks.parse(ref.target);
+    if(map!=null)
+    {
+      if(!save()) return;
+      Intent intent=new Intent(requireContext(),app.organicmaps.MwmActivity.class)
+          .putExtra(app.organicmaps.MwmActivity.EXTRA_NOTE_MAP_LINK,MarkdownMapLinks.destination(map))
+          .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+      startActivity(intent);
+      return;
+    }
     try
     {
       var index=new MarkdownNoteLinks.Index(NotesStore.workspaceSnapshot(requireContext()).notes);
