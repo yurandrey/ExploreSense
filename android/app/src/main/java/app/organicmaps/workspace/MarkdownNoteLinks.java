@@ -27,7 +27,7 @@ public final class MarkdownNoteLinks
   private static final long MAX_SCAN_CHARS = 16L * 1024 * 1024;
   private static final Pattern UUID_TEXT = Pattern.compile(
       "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
-  private static final Pattern WIKI = Pattern.compile("(?<![!\\\\])\\[\\[([^\\[\\]\\\\\\r\\n]{1,2048})\\]\\]");
+  private static final Pattern WIKI = Pattern.compile("(?<![!\\\\])\\[\\[((?:[^\\[\\]\\\\\\r\\n]|\\\\\\|){1,2048})\\]\\]");
 
   public static final class Ref
   {
@@ -144,12 +144,12 @@ public final class MarkdownNoteLinks
     int last=0;
     while (matches.find())
     {
-      Ref ref=wiki(matches.group(1));
+      Ref ref=wiki(matches.group(1).replace("\\|","|"));
       if (ref==null) continue;
       if (refs.size()+normal.size()>=MAX_LINKS) throw new IllegalArgumentException("Note link limit");
       tagged.append(source,last,matches.start()).append(prefix).append(refs.size()).append('Z');
       last=matches.end();
-      refs.add(ref); literals.add(matches.group());
+      refs.add(ref); literals.add(matches.group().replace("\\|","|"));
     }
     if (refs.isEmpty()) return new Plan(Map.of(),normal);
     tagged.append(source,last,source.length());
@@ -218,8 +218,13 @@ public final class MarkdownNoteLinks
         if (!note.title.isEmpty())
         {
           add(names,note.title,note);
-          add(paths,path(note.folder,note.title),note);
-          add(markdownPaths,path(note.folder,note.title+".md"),note);
+          // A title containing a slash is not a folder-qualified path.
+          // Such notes remain reachable through their stable UUID.
+          if (note.title.indexOf('/')<0)
+          {
+            add(paths,path(note.folder,note.title),note);
+            add(markdownPaths,path(note.folder,note.title+".md"),note);
+          }
         }
         try { add(markdownPaths,path(note.folder,WorkspaceMarkdownFile.filename(note)),note); }
         catch (IOException ignored) { /* Not a portable filename; UUID still works. */ }
