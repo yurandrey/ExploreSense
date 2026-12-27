@@ -21,6 +21,7 @@ public final class WorkspaceImageSync
     void put(String reference,byte[] bytes) throws IOException;
   }
   @FunctionalInterface public interface Guard { void check() throws IOException; }
+  @FunctionalInterface public interface ReferenceGuard { void check(String reference) throws IOException; }
   public record Result(int uploaded,int downloaded,int missing,int inspected,String cursor,boolean more) {}
 
   public static Set<String> references(WorkspaceReplica.Snapshot snapshot,
@@ -53,6 +54,14 @@ public final class WorkspaceImageSync
   public static Result reconcile(Set<String> refs,Store local,Store shared,Guard guard,
       String cursor,int limit) throws IOException
   {
+    return reconcile(refs,local,shared,guard,ref->{},cursor,limit);
+  }
+
+  /** Revalidate the individual reference immediately before a transfer.
+   * The original batch scope never expands during reconciliation. */
+  public static Result reconcile(Set<String> refs,Store local,Store shared,Guard guard,
+      ReferenceGuard authorization,String cursor,int limit) throws IOException
+  {
     if(refs.size()>1024 || limit<1 || limit>16 ||
         (cursor!=null && !MarkdownImageStore.validReference(cursor)))
       throw new IOException("Image sync limit");
@@ -82,6 +91,8 @@ public final class WorkspaceImageSync
       Store target=a==null?local:shared;
       byte[] data=a==null?b:a;
       // The store must never overwrite any existing bytes.
+      authorization.check(ref);
+      guard.check();
       target.put(ref,data);
       guard.check();
       if(!Arrays.equals(data,target.read(ref))) throw new IOException("Image transfer not verified");
