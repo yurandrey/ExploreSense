@@ -253,9 +253,9 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
     if (movedFromCategory)
       BookmarkManager.INSTANCE.notifyCategoryChanging(mBookmark, mBookmarkCategory.getId());
     BookmarkManager.INSTANCE.notifyParametersUpdating(mBookmark, mEtName.getText().toString(), mIcon,
-                                                      app.organicmaps.settings.NoteLinks.withLink(
-                                                          mEtDescription.getText().toString(),
-                                                          app.organicmaps.settings.NoteLinks.id(BookmarkManager.INSTANCE.getBookmarkDescription(mBookmark.getBookmarkId()))));
+                                                      app.organicmaps.settings.NoteLinks.withEditedDescription(
+                                                          BookmarkManager.INSTANCE.getBookmarkDescription(mBookmark.getBookmarkId()),
+                                                          mEtDescription.getText().toString()));
 
     if (mListener != null)
       mListener.onBookmarkSaved(mBookmark.getBookmarkId(), movedFromCategory);
@@ -273,9 +273,9 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
     if (movedFromCategory)
       BookmarkManager.INSTANCE.notifyCategoryChanging(mTrack, mBookmarkCategory.getId());
     BookmarkManager.INSTANCE.notifyParametersUpdating(mTrack, mEtName.getText().toString(), mColor,
-                                                      app.organicmaps.settings.NoteLinks.withLink(
-                                                          mEtDescription.getText().toString(),
-                                                          app.organicmaps.settings.NoteLinks.id(BookmarkManager.INSTANCE.getTrackDescription(mTrack.getTrackId()))));
+                                                      app.organicmaps.settings.NoteLinks.withEditedDescription(
+                                                          BookmarkManager.INSTANCE.getTrackDescription(mTrack.getTrackId()),
+                                                          mEtDescription.getText().toString()));
     if (mListener != null)
       mListener.onBookmarkSaved(mTrack.getTrackId(), movedFromCategory);
     dismiss();
