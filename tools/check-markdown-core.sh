@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Standalone Java/JUnit check: no Android SDK, Gradle or APK.
-# Checkpoint: inline Markdown delimiter visibility and caret reveal.
+# Checkpoint: internal note links and backlinks.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # Validate the localized workspace UI references without an Android build.
@@ -39,7 +39,7 @@ src=android/app/src/main/java/app/organicmaps/workspace
 testsrc=android/app/src/test/java/app/organicmaps/workspace
 names=(WorkspaceNote WorkspaceRevision WorkspaceHistory WorkspaceMapOwnership
   RevisionStore WorkspaceReplica WorkspaceNoteSync WorkspaceNoteResolution WorkspaceDeviceRecord
-  WorkspaceMarkdownFile MarkdownImportPlan MarkdownSourceEdit MarkdownQuickInsert MarkdownImageStore MarkdownTasks MarkdownEditHistory MarkdownInlineStyles WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
+  WorkspaceMarkdownFile MarkdownImportPlan MarkdownSourceEdit MarkdownQuickInsert MarkdownImageStore MarkdownTasks MarkdownEditHistory MarkdownInlineStyles MarkdownNoteLinks WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
   WorkspaceMarkdownConflict WorkspaceMarkdownUpdate WorkspaceMarkdownUpdateJournal
   WorkspaceMarkdownPendingRecovery WorkspaceMarkdownRestore WorkspaceMarkdownMove WorkspaceMarkdownDelete)
 printf 'Checking commit %s\n' "$(git rev-parse HEAD)"
@@ -57,7 +57,8 @@ javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$
   "$testsrc/MarkdownImageStoreTest.java" \
   "$testsrc/MarkdownTasksTest.java" \
   "$testsrc/MarkdownEditHistoryTest.java" \
-  "$testsrc/MarkdownInlineStylesTest.java"
+  "$testsrc/MarkdownInlineStylesTest.java" \
+  "$testsrc/MarkdownNoteLinksTest.java"
 java -cp "$cp" org.junit.runner.JUnitCore \
   app.organicmaps.workspace.WorkspaceMarkdownInventoryTest \
   app.organicmaps.workspace.MarkdownImportPlanTest \
@@ -66,4 +67,5 @@ java -cp "$cp" org.junit.runner.JUnitCore \
   app.organicmaps.workspace.MarkdownImageStoreTest \
   app.organicmaps.workspace.MarkdownTasksTest \
   app.organicmaps.workspace.MarkdownEditHistoryTest \
-  app.organicmaps.workspace.MarkdownInlineStylesTest
+  app.organicmaps.workspace.MarkdownInlineStylesTest \
+  app.organicmaps.workspace.MarkdownNoteLinksTest
