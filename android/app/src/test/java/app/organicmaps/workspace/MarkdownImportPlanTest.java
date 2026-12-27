@@ -171,4 +171,35 @@ public final class MarkdownImportPlanTest
     catch (UnsupportedOperationException expected) {}
     assertArrayEquals(bytes("before"), source.data());
   }
+  @Test public void managedUnicodeLineSeparatorsDoNotLoseIdentity() throws Exception
+  {
+    String title="A\u2028B\u2029C";
+    var note=new WorkspaceNote(ID,"Trips",title,"exact\r\ntext");
+    String filename=WorkspaceMarkdownFile.filename(note);
+    assertEquals(ID,WorkspaceMarkdownFile.identity(filename));
+    assertArrayEquals(note.encode(),WorkspaceMarkdownFile.decode("Trips",filename,bytes(note.text)).encode());
+    var plan=MarkdownImportPlan.prepare("local", "",List.of("Trips"),
+        List.of(file("Trips",filename,"doc-1",note.text)));
+    assertEquals(ID,plan.notes.get(0).id);
+    assertEquals(title,plan.notes.get(0).title);
+  }
+
+  @Test public void repeatedDocumentIdentityAndInvalidOrdinaryTitleFailAsIoErrors() throws Exception
+  {
+    try
+    {
+      MarkdownImportPlan.prepare("local","",List.of(),
+          List.of(file("","A.md","same","one"),file("","B.md","same","two")));
+      fail();
+    }
+    catch(java.io.IOException expected) {}
+    for(String name:List.of("Title .md","x".repeat(201)+".md"))
+      try
+      {
+        MarkdownImportPlan.prepare("local","",List.of(),List.of(file("",name,"doc", "body")));
+        fail();
+      }
+      catch(java.io.IOException expected) {}
+  }
+
 }
