@@ -1192,7 +1192,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       {
         var item=items.get(i);
         String label=item.category()+" / "+item.name();
-        labels[i]=counts.get(label)>1?label+" ("+(i+1)+")":label;
+        labels[i]=(counts.get(label)>1?label+" ("+(i+1)+")":label)+
+            (item.detail().isEmpty()?"":"\n"+item.detail());
       }
       new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_map_link)
           .setItems(labels,(d,w)->{
