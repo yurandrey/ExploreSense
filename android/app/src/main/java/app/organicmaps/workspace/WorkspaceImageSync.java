@@ -21,7 +21,7 @@ public final class WorkspaceImageSync
     void put(String reference,byte[] bytes) throws IOException;
   }
   @FunctionalInterface public interface Guard { void check() throws IOException; }
-  public record Result(int uploaded,int downloaded,int missing,boolean more) {}
+  public record Result(int uploaded,int downloaded,int missing,int inspected,String cursor,boolean more) {}
 
   public static Set<String> references(WorkspaceReplica.Snapshot snapshot,
       Map<UUID,String> acknowledged,List<WorkspaceNote> local) throws IOException
@@ -48,27 +48,36 @@ public final class WorkspaceImageSync
       throw new IOException("Image content mismatch");
   }
 
-  /** Scan the exact scoped inventory, but limit new writes per pass.
-   * Each pass reports missing bytes separately from an interrupted operation. */
-  public static Result reconcile(Set<String> refs,Store local,Store shared,Guard guard,int limit)
-      throws IOException
+  /** Bounded batch in sorted order. The cursor is advisory, never a durable
+   * acknowledgement; the next complete cycle checks earlier references again. */
+  public static Result reconcile(Set<String> refs,Store local,Store shared,Guard guard,
+      String cursor,int limit) throws IOException
   {
-    if(refs.size()>1024 || limit<1 || limit>1024) throw new IOException("Image sync limit");
-    int uploaded=0,downloaded=0,missing=0;
+    if(refs.size()>1024 || limit<1 || limit>16 ||
+        (cursor!=null && !MarkdownImageStore.validReference(cursor)))
+      throw new IOException("Image sync limit");
+    for(String ref:refs)
+      if(!MarkdownImageStore.validReference(ref)) throw new IOException("Invalid image reference");
+    int uploaded=0,downloaded=0,missing=0,inspected=0;
     boolean more=false;
-    for(String ref:new java.util.TreeSet<>(refs))
+    String last=cursor;
+    var ordered=new java.util.TreeSet<>(refs);
+    if(cursor!=null) ordered=new java.util.TreeSet<>(ordered.tailSet(cursor,false));
+    for(String ref:ordered)
     {
+      if(inspected>=limit) { more=true; break; }
       guard.check();
       if(!MarkdownImageStore.validReference(ref)) throw new IOException("Invalid image reference");
       byte[] a=local.read(ref),b=shared.read(ref);
       verify(ref,a); verify(ref,b);
+      inspected++;
+      last=ref;
       if(a==null && b==null) { missing++; continue; }
       if(a!=null && b!=null)
       {
         if(!Arrays.equals(a,b)) throw new IOException("Image collision");
         continue;
       }
-      if(uploaded+downloaded>=limit) { more=true; continue; }
       guard.check();
       Store target=a==null?local:shared;
       byte[] data=a==null?b:a;
@@ -78,6 +87,7 @@ public final class WorkspaceImageSync
       if(!Arrays.equals(data,target.read(ref))) throw new IOException("Image transfer not verified");
       if(a==null) downloaded++; else uploaded++;
     }
-    return new Result(uploaded,downloaded,missing,more);
+    guard.check();
+    return new Result(uploaded,downloaded,missing,inspected,more?last:null,more);
   }
 }
