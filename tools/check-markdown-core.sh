@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Standalone Java/JUnit check: no Android SDK, Gradle or APK.
-# Checkpoint: bounded note undo and redo.
+# Checkpoint: bounded note history and inline source styling.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # Validate the localized workspace UI references without an Android build.
@@ -31,6 +31,7 @@ PY
 : "${HAMCREST_JAR:?Set HAMCREST_JAR to Hamcrest Core 1.3}"
 : "${COMMONMARK_JAR:?Set COMMONMARK_JAR to CommonMark 0.13.0}"
 : "${COMMONMARK_TABLES_JAR:?Set COMMONMARK_TABLES_JAR to CommonMark GFM Tables 0.13.0}"
+: "${COMMONMARK_STRIKE_JAR:?Set COMMONMARK_STRIKE_JAR to CommonMark GFM Strikethrough 0.13.0}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes" "$work/empty-source"
@@ -38,7 +39,7 @@ src=android/app/src/main/java/app/organicmaps/workspace
 testsrc=android/app/src/test/java/app/organicmaps/workspace
 names=(WorkspaceNote WorkspaceRevision WorkspaceHistory WorkspaceMapOwnership
   RevisionStore WorkspaceReplica WorkspaceNoteSync WorkspaceNoteResolution WorkspaceDeviceRecord
-  WorkspaceMarkdownFile MarkdownImportPlan MarkdownSourceEdit MarkdownQuickInsert MarkdownImageStore MarkdownTasks MarkdownEditHistory WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
+  WorkspaceMarkdownFile MarkdownImportPlan MarkdownSourceEdit MarkdownQuickInsert MarkdownImageStore MarkdownTasks MarkdownEditHistory MarkdownInlineStyles WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
   WorkspaceMarkdownConflict WorkspaceMarkdownUpdate WorkspaceMarkdownUpdateJournal
   WorkspaceMarkdownPendingRecovery WorkspaceMarkdownRestore WorkspaceMarkdownMove WorkspaceMarkdownDelete)
 printf 'Checking commit %s\n' "$(git rev-parse HEAD)"
@@ -46,8 +47,8 @@ javac -version
 printf 'Compiling %s pure Java production classes\n' "${#names[@]}"
 sources=()
 for name in "${names[@]}"; do sources+=("$src/$name.java"); done
-javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$COMMONMARK_JAR:$COMMONMARK_TABLES_JAR" -d "$work/classes" "${sources[@]}"
-cp="$work/classes:$JUNIT_JAR:$HAMCREST_JAR:$COMMONMARK_JAR:$COMMONMARK_TABLES_JAR"
+javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$COMMONMARK_JAR:$COMMONMARK_TABLES_JAR:$COMMONMARK_STRIKE_JAR" -d "$work/classes" "${sources[@]}"
+cp="$work/classes:$JUNIT_JAR:$HAMCREST_JAR:$COMMONMARK_JAR:$COMMONMARK_TABLES_JAR:$COMMONMARK_STRIKE_JAR"
 javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$cp" -d "$work/classes" \
   "$testsrc/WorkspaceMarkdownInventoryTest.java" \
   "$testsrc/MarkdownImportPlanTest.java" \
@@ -55,7 +56,8 @@ javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$
   "$testsrc/MarkdownQuickInsertTest.java" \
   "$testsrc/MarkdownImageStoreTest.java" \
   "$testsrc/MarkdownTasksTest.java" \
-  "$testsrc/MarkdownEditHistoryTest.java"
+  "$testsrc/MarkdownEditHistoryTest.java" \
+  "$testsrc/MarkdownInlineStylesTest.java"
 java -cp "$cp" org.junit.runner.JUnitCore \
   app.organicmaps.workspace.WorkspaceMarkdownInventoryTest \
   app.organicmaps.workspace.MarkdownImportPlanTest \
@@ -63,4 +65,5 @@ java -cp "$cp" org.junit.runner.JUnitCore \
   app.organicmaps.workspace.MarkdownQuickInsertTest \
   app.organicmaps.workspace.MarkdownImageStoreTest \
   app.organicmaps.workspace.MarkdownTasksTest \
-  app.organicmaps.workspace.MarkdownEditHistoryTest
+  app.organicmaps.workspace.MarkdownEditHistoryTest \
+  app.organicmaps.workspace.MarkdownInlineStylesTest
