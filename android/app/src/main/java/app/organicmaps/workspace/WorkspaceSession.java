@@ -1978,7 +1978,20 @@ public final class WorkspaceSession
         if(!ref.equals(store.put(bytes))) throw new IOException("Local image installation failed");
       }
     };
-    var result=WorkspaceImageSync.reconcile(refs,localStore,shared,guard,cursor,8);
+    WorkspaceImageSync.ReferenceGuard authorization=ref->{
+      guard.check();
+      var fresh=workspace.replica().refresh();
+      requireRegistered(fresh);
+      if(!checkpoint.read().equals(acknowledged))
+        throw new IOException("Note acknowledgement changed");
+      var current=app.organicmaps.settings.NotesStore.workspaceSnapshot(context).notes;
+      if(!WorkspaceImageSync.references(fresh,acknowledged,current).contains(ref))
+        throw new IOException("Image reference no longer authorized");
+      guard.check();
+      if(!checkpoint.read().equals(acknowledged))
+        throw new IOException("Note acknowledgement changed");
+    };
+    var result=WorkspaceImageSync.reconcile(refs,localStore,shared,guard,authorization,cursor,8);
     shared.verifyInventory();
     if(!checkpoint.read().equals(acknowledged)) throw new IOException("Note acknowledgement changed");
     guard.check();
