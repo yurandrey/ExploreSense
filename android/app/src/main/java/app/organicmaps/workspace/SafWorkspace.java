@@ -6,6 +6,9 @@ import android.content.Intent;
 import android.content.UriPermission;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Bundle;
+import java.util.HashSet;
+import java.util.Set;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import app.organicmaps.backup.LocalBackupDocuments;
@@ -89,21 +92,38 @@ public final class SafWorkspace
     throw new IOException("Workspace folder permission missing");
   }
 
+  /** A provider may return a non-null cursor containing only a partial list.
+   * Never infer absence or authorize a write from such a response. */
+  static void requireCompleteCursor(Cursor cursor) throws IOException
+  {
+    if (cursor == null) throw new IOException("Missing provider result");
+    Bundle extras = cursor.getExtras();
+    if (extras != null &&
+        (extras.getBoolean(DocumentsContract.EXTRA_LOADING, false) ||
+         extras.containsKey(DocumentsContract.EXTRA_ERROR)))
+      throw new IOException("Incomplete provider result");
+  }
+
   private List<Entry> children() throws IOException
   {
     checkGrant();
     Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(root));
     List<Entry> result = new ArrayList<>();
+    Set<String> names = new HashSet<>(), ids = new HashSet<>();
     try (Cursor cursor = resolver.query(children, COLUMNS, null, null, null))
     {
-      if (cursor == null) throw new IOException("Cannot list workspace");
+      requireCompleteCursor(cursor);
       while (cursor.moveToNext())
       {
         if (result.size() >= 30000) throw new IOException("Workspace directory limit");
         String name = cursor.getString(1), document = cursor.getString(0), mime = cursor.getString(2);
-        if (name == null || document == null || mime == null) throw new IOException("Invalid workspace entry");
+        if (name == null || document == null || mime == null ||
+            document.equals(DocumentsContract.getDocumentId(root)) ||
+            !names.add(name) || !ids.add(document))
+          throw new IOException("Ambiguous workspace entry");
         result.add(new Entry(DocumentsContract.buildDocumentUriUsingTree(tree, document), name, mime));
       }
+      requireCompleteCursor(cursor);
     }
     catch (RuntimeException ex) { throw new IOException("Cannot access workspace folder", ex); }
     return result;
