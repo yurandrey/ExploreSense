@@ -19,6 +19,16 @@ public final class WorkspaceNoteSyncStatus
     }
   }
 
+  public static final class ImageResult
+  {
+    private final ActiveWorkspace binding;
+    public final WorkspaceImageSync.Result batch;
+    public final boolean failed;
+    private ImageResult(ActiveWorkspace binding,WorkspaceImageSync.Result batch,boolean failed)
+    { this.binding=binding; this.batch=batch; this.failed=failed; }
+  }
+
+  private static volatile ImageResult images;
   private static volatile Result last;
   private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
   private static final java.util.Set<Runnable> listeners = new java.util.HashSet<>();
@@ -53,6 +63,25 @@ public final class WorkspaceNoteSyncStatus
     Result previous = get(binding);
     last = new Result(binding, previous == null ? 0 : previous.conflicts, false, true);
     notifyListeners();
+  }
+
+  static void imagesSucceeded(ActiveWorkspace binding,WorkspaceImageSync.Result batch)
+  {
+    images=new ImageResult(binding,batch,false);
+    notifyListeners();
+  }
+
+  static void imagesFailed(ActiveWorkspace binding)
+  {
+    ImageResult previous=getImages(binding);
+    images=new ImageResult(binding,previous==null?null:previous.batch,true);
+    notifyListeners();
+  }
+
+  public static ImageResult getImages(ActiveWorkspace binding)
+  {
+    ImageResult result=images;
+    return result!=null && result.binding.equals(binding)?result:null;
   }
 
   public static Result get(ActiveWorkspace binding)
