@@ -173,10 +173,17 @@ public final class WorkspaceMarkdownProvenance
       WorkspaceMarkdownInventory files, Map<UUID, String> projected, UUID author,
       UUID note, String head, Set<String> reviewedHeads) throws IOException
   {
+    WorkspaceMarkdownUpdateJournal.requireIdle(snapshot, note);
+    return settlementRecord(snapshot, files, projected, author, note, head, reviewedHeads);
+  }
+
+  private static WorkspaceRevision settlementRecord(WorkspaceReplica.Snapshot snapshot,
+      WorkspaceMarkdownInventory files, Map<UUID, String> projected, UUID author,
+      UUID note, String head, Set<String> reviewedHeads) throws IOException
+  {
     if (author == null || note == null || !WorkspaceRevision.validHash(head) ||
         reviewedHeads == null || !inspect(snapshot, note).conflict)
       throw new IOException("No reviewed Markdown provenance conflict");
-    WorkspaceMarkdownUpdateJournal.requireIdle(snapshot, note);
     var history = snapshot.history(objectId(note), KIND);
     if (!history.headIds().equals(reviewedHeads) || reviewedHeads.size() < 2 ||
         reviewedHeads.size() > WorkspaceRevision.MAX_PARENTS)
@@ -218,6 +225,45 @@ public final class WorkspaceMarkdownProvenance
         false, payload(note, head, "settled"));
     snapshot.requireCapacity(List.of(result));
     return result;
+  }
+
+  /** A joint review breaks the dependency cycle between two conflicting
+   * journals only when every file operation has already terminated.
+   * Publish provenance first; the still-conflicting update journal blocks
+   * ordinary mutation until its own reviewed settlement is published. */
+  public static final class JointSettlement
+  {
+    public final WorkspaceRevision provenance, journal;
+    public final String reviewId;
+
+    private JointSettlement(WorkspaceRevision provenance, WorkspaceRevision journal,
+        String base, String path, String hash)
+    {
+      this.provenance = provenance;
+      this.journal = journal;
+      reviewId = WorkspaceRevision.sha256((provenance.id() + "\n" + journal.id() + "\n" +
+          (base == null ? "-" : base) + "\n" + path + "\n" + hash).getBytes(StandardCharsets.UTF_8));
+    }
+  }
+
+  public static JointSettlement reviewJointSettlement(WorkspaceReplica.Snapshot snapshot,
+      WorkspaceMarkdownInventory files, Map<UUID, String> projected, UUID author,
+      UUID note, String head, Set<String> provenanceHeads, Set<String> journalHeads)
+      throws IOException
+  {
+    var journal = WorkspaceMarkdownUpdateJournal.terminalSettlement(snapshot, note, author, head, journalHeads);
+    var provenance = settlementRecord(snapshot, files, projected, author, note, head, provenanceHeads);
+    // settlementRecord verified the unique exact managed file; require
+    // canonical physical name as well before closing both journals.
+    for (var file : files.files)
+      if (file.note != null && note.equals(file.note.id))
+      {
+        if (!file.name.equals(WorkspaceMarkdownFile.filename(file.note)))
+          throw new IOException("Noncanonical joint settlement file");
+        snapshot.requireCapacity(List.of(provenance, journal));
+        return new JointSettlement(provenance, journal, projected.get(note), file.path(), file.hash);
+      }
+    throw new IOException("Missing joint settlement file");
   }
 
   public static WorkspaceRevision reserve(WorkspaceReplica.Snapshot snapshot,
