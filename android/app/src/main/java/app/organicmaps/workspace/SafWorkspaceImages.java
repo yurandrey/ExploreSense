@@ -138,6 +138,11 @@ final class SafWorkspaceImages implements WorkspaceImageSync.Store
     return data;
   }
 
+  void verifyInventory() throws IOException
+  {
+    if(!entries.equals(scan())) throw new IOException("Shared image inventory changed");
+  }
+
   private Entry exactNew(Map<String,Entry> before,Map<String,Entry> after,String name,Uri uri)
       throws IOException
   {
