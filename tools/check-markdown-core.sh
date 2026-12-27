@@ -11,18 +11,20 @@ import re
 import xml.etree.ElementTree as ET
 root = Path("android/app/src/main")
 fragment = (root / "java/app/organicmaps/settings/WorkspaceSettingsFragment.java").read_text(encoding="utf-8")
+notes_fragment = (root / "java/app/organicmaps/settings/NotesFragment.java").read_text(encoding="utf-8")
 prefs = root / "res/xml/prefs_workspace.xml"
 xml = prefs.read_text(encoding="utf-8")
 ET.parse(prefs)
 refs = set(re.findall(r"R\.string\.(es_(?:md_|ws_markdown)\w*)", fragment))
 refs.update(re.findall(r"@string/(es_(?:md_|ws_markdown)\w*)", xml))
+refs.update(re.findall(r"R\.string\.(es_notes?_\w*)", notes_fragment))
 for locale in ("values", "values-ru"):
     strings = ET.parse(root / "res" / locale / "strings.xml").getroot()
     counts = collections.Counter(e.get("name") for e in strings.findall("string"))
     for name in sorted(refs):
         if counts[name] != 1:
             raise SystemExit(f"{locale}: expected exactly one string {name}")
-print(f"Verified {len(refs)} Markdown string references in English and Russian")
+print(f"Verified {len(refs)} workspace and Notes string references in English and Russian")
 PY
 : "${JUNIT_JAR:?Set JUNIT_JAR to JUnit 4.13.2}"
 : "${HAMCREST_JAR:?Set HAMCREST_JAR to Hamcrest Core 1.3}"
