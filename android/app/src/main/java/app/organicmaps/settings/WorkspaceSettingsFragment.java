@@ -866,11 +866,24 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
   {
     if (!isAdded()) return;
     WorkspaceNoteSyncStatus.Result noteStatus = WorkspaceNoteSyncStatus.get(binding);
-    getPreference("es_ws_sync_notes").setSummary(noteStatus == null ?
+    String summary=noteStatus == null ?
         getString(R.string.es_ws_note_auto_wait) : noteStatus.failed ?
         getString(R.string.es_ws_note_auto_error) : noteStatus.deferred ?
         getString(R.string.es_ws_note_auto_deferred) :
-        getString(R.string.es_ws_note_auto_conflicts, noteStatus.conflicts));
+        getString(R.string.es_ws_note_auto_conflicts, noteStatus.conflicts);
+    var images=WorkspaceNoteSyncStatus.getImages(binding);
+    if(images!=null)
+    {
+      if(images.failed) summary+="\n"+getString(R.string.es_ws_image_sync_failed);
+      else if(images.batch!=null)
+      {
+        var batch=images.batch;
+        summary+="\n"+getString(R.string.es_ws_image_sync_batch,batch.inspected(),
+            batch.uploaded(),batch.downloaded(),batch.missing());
+        if(batch.more()) summary+="\n"+getString(R.string.es_ws_image_sync_more);
+      }
+    }
+    getPreference("es_ws_sync_notes").setSummary(summary);
   }
 
   private void render()
