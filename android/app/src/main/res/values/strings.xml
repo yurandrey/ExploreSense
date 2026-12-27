@@ -1998,4 +1998,6 @@
     <string name="es_notes_image_local_notice">Choose a local JPEG or PNG (up to 12 MiB). The original is copied into private note attachments. Images are not yet included in workspace synchronization, backups or export; other devices will see only the reference.</string>
     <string name="es_notes_image_failed">Image could not be inserted. The file may be unsupported, oversized, unavailable, or the note may have changed.</string>
     <string name="es_notes_image_unavailable">[Image unavailable]</string>
+    <string name="es_notes_table_task_column">Use last column for checkboxes (within the chosen column count)</string>
+    <string name="es_notes_insert_checkbox">Checkbox in a table cell</string>
 </resources>
