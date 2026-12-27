@@ -1967,4 +1967,15 @@
     <string name="es_notes_callout_initial_expanded">Сворачиваемый, изначально раскрыт</string>
     <string name="es_notes_callout_initial_collapsed">Сворачиваемый, изначально свёрнут</string>
     <string name="es_notes_draft_recovered_copy">Исходная заметка изменилась. Восстановленный черновик открыт как отдельная новая заметка.</string>
+    <string name="es_notes_drafts">Восстановление несохранённых черновиков</string>
+    <string name="es_notes_draft_error">Не удалось открыть проверенный аварийный черновик.</string>
+    <string name="es_notes_draft_corrupt">Некоторые аварийные черновики не читаются. Их файлы сохранены.</string>
+    <string name="es_notes_draft_empty">На этом устройстве нет аварийных черновиков.</string>
+    <string name="es_notes_draft_review">Откройте восстановленный текст для редактирования или удалите только эту аварийную копию. Сохранённые заметки не удаляются.</string>
+    <string name="es_notes_draft_open">Открыть черновик</string>
+    <string name="es_notes_draft_discard">Удалить аварийную копию</string>
+    <string name="es_notes_draft_discard_confirm">Удалить выбранную аварийную копию без возможности восстановления? Сохранённые заметки не изменятся.</string>
+    <string name="es_notes_draft_preserved">Не удалось сохранить заметку. Аварийный черновик сохранён локально; его можно восстановить из списка заметок.</string>
+    <string name="es_notes_draft_write_failed">Не удалось сохранить заметку и аварийный черновик. Не закрывайте редактор и скопируйте текст перед выходом.</string>
+    <string name="es_notes_draft_catalog_unavailable">Каталог заметок недоступен. Восстановленный текст можно прочитать и скопировать; аварийный файл сохранён.</string>
 </resources>
