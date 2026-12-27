@@ -113,6 +113,19 @@ public final class WorkspaceForegroundSync
               // must not use a snapshot captured before a failed publication.
               session = WorkspaceSession.load(context, binding, context.getString(R.string.es_ws_default_device));
             }
+            if(notesSucceeded && generation==token && session.inventory.complete() &&
+                !session.hasIncomingNoteRemoval() && !app.organicmaps.settings.NotesStore.workspaceViewOpen())
+              try
+              {
+                var previous=WorkspaceNoteSyncStatus.getImages(binding);
+                String cursor=previous==null || previous.batch==null?null:previous.batch.cursor();
+                var images=session.synchronizeImagesAutomatically(context,()->generation==token,cursor);
+                if(generation==token) WorkspaceNoteSyncStatus.imagesSucceeded(binding,images);
+              }
+              catch(Exception ignored)
+              {
+                if(generation==token) WorkspaceNoteSyncStatus.imagesFailed(binding);
+              }
             // The ordinary note pass comes first: its acknowledgement is
             // required for any automatic editable-file observation.
             if (notesSucceeded && generation == token && session.inventory.complete() && !session.hasIncomingNoteRemoval())
