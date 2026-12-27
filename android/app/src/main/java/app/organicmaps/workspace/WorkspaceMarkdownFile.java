@@ -14,7 +14,7 @@ public final class WorkspaceMarkdownFile
 {
   public static final int MAX_BYTES = WorkspaceNote.MAX_CHARS * 4;
   private static final Pattern MANAGED = Pattern.compile(
-      "(?:(.+) -- )?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\\.(?i:md)");
+      "(?:(?s:(.+)) -- )?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\\.(?i:md)");
 
   private WorkspaceMarkdownFile() {}
 
