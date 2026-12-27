@@ -22,6 +22,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.NumberPicker;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
@@ -35,6 +36,7 @@ import app.organicmaps.backup.LocalBackupDocuments;
 import app.organicmaps.util.PaletteAlertDialogBuilder;
 import app.organicmaps.workspace.MarkdownImportPlan;
 import app.organicmaps.workspace.MarkdownSourceEdit;
+import app.organicmaps.workspace.MarkdownQuickInsert;
 import app.organicmaps.workspace.WorkspaceNote;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -63,7 +65,11 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private String folder = "";
   private boolean directEditor;
   private boolean workspaceViewRegistered;
-  private ActivityResultLauncher<Intent> markdownImportLauncher;
+  private ActivityResultLauncher<Intent> markdownImportLauncher, imageLauncher;
+  private EditText imageEditor;
+  private String imageSource;
+  private int imageStart, imageEnd;
+  private boolean imageBusy;
   private ExecutorService importExecutor;
   private final Handler importHandler = new Handler(Looper.getMainLooper());
   private boolean importBusy;
@@ -85,6 +91,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
           }
           startMarkdownImport(selected, importDestinationFolder);
         });
+    imageLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+      if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null)
+      {
+        clearImageSelection();
+        return;
+      }
+      receiveImage(result.getData().getData());
+    });
   }
 
   @Nullable @Override public View onCreateView(@NonNull LayoutInflater inflater,
@@ -469,6 +483,10 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     formatButton(secondRow, R.string.es_notes_format_quote, MarkdownSourceEdit.Command.QUOTE);
     formatButton(secondRow, R.string.es_notes_format_list, MarkdownSourceEdit.Command.BULLET);
     formatButton(secondRow, R.string.es_notes_format_task, MarkdownSourceEdit.Command.TASK);
+    LinearLayout inserts = page.row(formatting);
+    page.button(inserts, R.string.es_notes_insert_table).setOnClickListener(v -> chooseTable());
+    page.button(inserts, R.string.es_notes_insert_image).setOnClickListener(v -> chooseImage());
+    page.button(inserts, R.string.es_notes_insert_more).setOnClickListener(v -> chooseQuickInsert());
 
     editor = new EditText(requireContext());
     editor.setGravity(Gravity.TOP | Gravity.START);
@@ -533,6 +551,143 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     });
   }
 
+  private void applyQuickInsert(MarkdownQuickInsert.Kind kind, int columns, int rows)
+  {
+    if (editor == null || mode == NoteMode.READ) return;
+    var edit = MarkdownQuickInsert.prepare(editor.getText().toString(),
+        editor.getSelectionStart(), editor.getSelectionEnd(), kind, columns, rows, null);
+    applyQuickEdit(edit);
+  }
+
+  private void applyQuickEdit(MarkdownQuickInsert.Edit edit)
+  {
+    if (edit == null)
+    {
+      Toast.makeText(requireContext(), R.string.es_notes_format_unavailable, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    editor.getText().replace(edit.start, edit.end, edit.replacement);
+    if (edit.selectionEnd <= editor.length())
+      editor.setSelection(edit.selectionStart, edit.selectionEnd);
+    editor.requestFocus();
+  }
+
+  private void chooseTable()
+  {
+    if (editor == null || mode == NoteMode.READ) return;
+    EditText expected = editor;
+    LinearLayout panel = new LinearLayout(requireContext());
+    panel.setOrientation(LinearLayout.VERTICAL);
+    int pad = page.dp(16);
+    panel.setPadding(pad, pad, pad, pad);
+    TextView columnsLabel = new TextView(requireContext());
+    columnsLabel.setText(R.string.es_notes_table_columns);
+    panel.addView(columnsLabel);
+    NumberPicker columns = new NumberPicker(requireContext());
+    columns.setMinValue(1); columns.setMaxValue(12); columns.setValue(3);
+    panel.addView(columns);
+    TextView rowsLabel = new TextView(requireContext());
+    rowsLabel.setText(R.string.es_notes_table_rows);
+    panel.addView(rowsLabel);
+    NumberPicker rows = new NumberPicker(requireContext());
+    rows.setMinValue(1); rows.setMaxValue(30); rows.setValue(3);
+    panel.addView(rows);
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_table)
+        .setView(panel).setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(android.R.string.ok,(d,w) -> {
+          if (editor != expected) return;
+          columns.clearFocus(); rows.clearFocus();
+          applyQuickInsert(MarkdownQuickInsert.Kind.TABLE, columns.getValue(), rows.getValue());
+        }).show();
+  }
+
+  private void chooseQuickInsert()
+  {
+    if (editor == null || mode == NoteMode.READ) return;
+    EditText expected = editor;
+    int[] labels = {R.string.es_notes_insert_codeblock, R.string.es_notes_insert_link,
+        R.string.es_notes_insert_wikilink, R.string.es_notes_insert_numbered,
+        R.string.es_notes_insert_rule, R.string.es_notes_insert_callout};
+    MarkdownQuickInsert.Kind[] kinds = {MarkdownQuickInsert.Kind.CODE_BLOCK,
+        MarkdownQuickInsert.Kind.LINK, MarkdownQuickInsert.Kind.WIKI_LINK,
+        MarkdownQuickInsert.Kind.NUMBERED_LIST, MarkdownQuickInsert.Kind.RULE,
+        MarkdownQuickInsert.Kind.CALLOUT};
+    CharSequence[] choices = new CharSequence[labels.length];
+    for (int i = 0; i < labels.length; i++) choices[i] = getString(labels[i]);
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_more)
+        .setItems(choices,(d,w) -> {
+          if (editor == expected) applyQuickInsert(kinds[w],0,0);
+        }).setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private void chooseImage()
+  {
+    if (editor == null || mode == NoteMode.READ || imageBusy || imageEditor != null) return;
+    EditText expected = editor;
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_image)
+        .setMessage(R.string.es_notes_image_local_notice)
+        .setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(android.R.string.ok,(d,w) -> {
+          if (editor != expected || mode == NoteMode.READ || imageBusy || imageEditor != null) return;
+          imageEditor = editor;
+          imageSource = editor.getText().toString();
+          imageStart = editor.getSelectionStart();
+          imageEnd = editor.getSelectionEnd();
+          Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+          intent.addCategory(Intent.CATEGORY_OPENABLE);
+          intent.setType("image/*");
+          intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/jpeg","image/png"});
+          intent.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
+          intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+          try { imageLauncher.launch(intent); }
+          catch (RuntimeException ex) { clearImageSelection(); error(); }
+        }).show();
+  }
+
+  private void clearImageSelection()
+  {
+    imageEditor = null;
+    imageSource = null;
+  }
+
+  private void receiveImage(Uri uri)
+  {
+    if (imageEditor == null) return; // A recreated or replaced editor never gets a stale insertion.
+    EditText expected = imageEditor;
+    String source = imageSource;
+    int start = imageStart, end = imageEnd;
+    clearImageSelection();
+    if (editor != expected || mode == NoteMode.READ || imageBusy || importExecutor == null ||
+        !editor.getText().toString().equals(source) || !MarkdownImages.local(uri))
+    {
+      if (isAdded()) Toast.makeText(requireContext(), R.string.es_notes_image_failed, Toast.LENGTH_LONG).show();
+      return;
+    }
+    Context context = requireContext().getApplicationContext();
+    imageBusy = true;
+    importExecutor.execute(() -> {
+      MarkdownQuickInsert.Edit result = null;
+      try
+      {
+        String reference = MarkdownImages.importImage(context, uri);
+        result = MarkdownQuickInsert.prepare(source,start,end,MarkdownQuickInsert.Kind.IMAGE,0,0,reference);
+      }
+      catch (IOException | RuntimeException ignored) {}
+      final MarkdownQuickInsert.Edit prepared = result;
+      importHandler.post(() -> {
+        imageBusy = false;
+        if (!isAdded() || page == null || editor != expected) return;
+        if (prepared == null || mode == NoteMode.READ || !editor.getText().toString().equals(source))
+        {
+          Toast.makeText(requireContext(), R.string.es_notes_image_failed, Toast.LENGTH_LONG).show();
+          return;
+        }
+        applyQuickEdit(prepared);
+        setNoteMode(NoteMode.PREVIEW);
+      });
+    });
+  }
+
   private void setNoteMode(NoteMode next)
   {
     if (editor == null || markdownPreview == null) return;
@@ -560,6 +715,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   private void closeMarkdownPreview()
   {
+    clearImageSelection();
     if (markdownPreview != null) markdownPreview.close();
     markdownPreview = null;
     renderedNote = null;
