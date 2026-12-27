@@ -61,10 +61,11 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private TextView renderedNote;
   private LinearLayout formatting;
   private MarkdownPreview markdownPreview;
-  private Button readMode, editMode, previewMode, undoButton, redoButton;
+  private MarkdownInlineEditor inlineEditor;
+  private Button readMode, editMode, previewMode, inlineMode, undoButton, redoButton;
   private final MarkdownEditHistory history = new MarkdownEditHistory();
   private boolean replayingEdit;
-  private enum NoteMode { READ, SOURCE, PREVIEW }
+  private enum NoteMode { READ, SOURCE, INLINE, PREVIEW }
   private NoteMode mode = NoteMode.SOURCE;
   private String editingId, savedText, savedTitle;
   private boolean existing;
@@ -476,6 +477,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     previewMode.setOnClickListener(v -> setNoteMode(NoteMode.PREVIEW));
 
     LinearLayout historyRow = page.row(page.body);
+    inlineMode = page.button(historyRow,R.string.es_notes_inline_mode);
+    inlineMode.setOnClickListener(v -> setNoteMode(NoteMode.INLINE));
     undoButton = page.button(historyRow,R.string.es_notes_undo);
     redoButton = page.button(historyRow,R.string.es_notes_redo);
     undoButton.setOnClickListener(v -> moveHistory(true));
@@ -509,6 +512,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     editor.setMinLines(8);
     editor.setHint(R.string.es_notes_hint);
     editor.setText(draft);
+    inlineEditor = new MarkdownInlineEditor(editor);
     page.body.addView(editor,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     renderedNote = page.text(page.body, 16, false);
@@ -583,8 +587,9 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private void refreshEditedSource()
   {
     updateHistoryButtons();
-    if (markdownPreview != null && mode != NoteMode.SOURCE)
+    if (markdownPreview != null && (mode == NoteMode.READ || mode == NoteMode.PREVIEW))
       markdownPreview.request(editor.getText().toString());
+    if (inlineEditor != null && mode == NoteMode.INLINE) inlineEditor.request();
   }
 
   private void watchHistory(EditText target, MarkdownEditHistory.Field field)
@@ -680,7 +685,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private void toggleTask(String reviewedSource, int offset)
   {
     if (!isAdded() || !isResumed() || editor == null || markdownPreview == null ||
-        mode == NoteMode.SOURCE || editingId == null) return;
+        (mode != NoteMode.READ && mode != NoteMode.PREVIEW) || editingId == null) return;
     String current = editor.getText().toString();
     String changed = MarkdownTasks.toggle(current,reviewedSource,offset);
     if (changed == null)
@@ -839,7 +844,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     history.breakGroup();
     mode = next;
     boolean editing = next != NoteMode.READ;
-    boolean showPreview = next != NoteMode.SOURCE;
+    boolean showPreview = next == NoteMode.READ || next == NoteMode.PREVIEW;
     if (!editing)
     {
       InputMethodManager keyboard = (InputMethodManager) requireContext()
@@ -855,6 +860,12 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     readMode.setEnabled(next != NoteMode.READ);
     editMode.setEnabled(next != NoteMode.SOURCE);
     previewMode.setEnabled(next != NoteMode.PREVIEW);
+    inlineMode.setEnabled(next != NoteMode.INLINE);
+    if (inlineEditor != null)
+    {
+      if (next == NoteMode.INLINE) inlineEditor.request();
+      else inlineEditor.hide();
+    }
     if (showPreview) markdownPreview.request(editor.getText().toString());
     else markdownPreview.hide();
   }
@@ -862,11 +873,13 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private void closeMarkdownPreview()
   {
     clearImageSelection();
+    if (inlineEditor != null) inlineEditor.close();
+    inlineEditor = null;
     if (markdownPreview != null) markdownPreview.close();
     markdownPreview = null;
     renderedNote = null;
     formatting = null;
-    readMode = editMode = previewMode = undoButton = redoButton = null;
+    readMode = editMode = previewMode = inlineMode = undoButton = redoButton = null;
     history.clear();
   }
 
