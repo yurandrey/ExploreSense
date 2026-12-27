@@ -165,6 +165,54 @@ public final class WorkspaceMarkdownInventory
     throw new IOException("Markdown creation no longer eligible");
   }
 
+  /** Conservative candidates for foreground observation only. The caller
+   * must revalidate before publishing or acknowledging; no document write
+   * or initial adoption is authorized by this list. */
+  public List<Review> automaticCandidates(WorkspaceReplica.Snapshot snapshot,
+      Map<UUID, String> projected, Map<UUID, String> localBaseline, List<WorkspaceNote> local)
+      throws IOException
+  {
+    if (local.size() > 10000) throw new IOException("Local note count limit");
+    Map<UUID, WorkspaceNote> saved = new TreeMap<>();
+    for (WorkspaceNote note : local)
+      if (saved.put(note.id, note) != null) throw new IOException("Duplicate local note");
+    Map<String, Integer> pathCounts = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    for (FileEntry file : files) pathCounts.merge(file.path(), 1, Integer::sum);
+    List<Review> result = new ArrayList<>();
+    for (Review row : review(snapshot, projected))
+    {
+      if (row.action != Action.CONVERGED && row.action != Action.RECOVERABLE &&
+          row.action != Action.EXTERNAL_CHANGE) continue;
+      if (row.head == null || row.head.deleted() || row.files.size() != 1 ||
+          !row.head.id().equals(localBaseline.get(row.id))) continue;
+      var note = saved.get(row.id);
+      if (note == null || !Arrays.equals(note.encode(), row.head.payload())) continue;
+      var file = row.files.get(0);
+      if (!file.name.equals(WorkspaceMarkdownFile.filename(file.note)) ||
+          pathCounts.get(file.path()) != 1) continue;
+      var journal = WorkspaceMarkdownUpdateJournal.inspect(snapshot, row.id);
+      if (journal.pending || journal.conflict) continue;
+      var provenance = WorkspaceMarkdownProvenance.inspect(snapshot, row.id);
+      if (!provenance.verified || provenance.conflict) continue;
+      if (row.action == Action.EXTERNAL_CHANGE)
+      {
+        // Only a body edit at the known path is automatic. A local edit
+        // or external rename/move must be reviewed independently.
+        if (!row.head.id().equals(provenance.head) ||
+            !file.note.folder.equals(note.folder) || !file.note.title.equals(note.title)) continue;
+      }
+      else if (row.action == Action.RECOVERABLE)
+      {
+        if (!row.head.id().equals(provenance.head)) continue;
+      }
+      else if (!row.head.id().equals(provenance.head) &&
+          !WorkspaceMapOwnership.descendsFrom(snapshot.revisionsFor(row.id, WorkspaceNote.KIND),
+              row.head.id(), provenance.head)) continue;
+      result.add(row);
+    }
+    return List.copyOf(result);
+  }
+
   public List<Review> review(WorkspaceReplica.Snapshot snapshot, Map<UUID, String> projected)
       throws IOException
   {
