@@ -77,6 +77,7 @@ public final class WorkspaceForegroundSync
     ThreadPool.getStorage().execute(() -> {
       WorkspaceSession session = null;
       ActiveWorkspace binding = null;
+      boolean markdownProgress = false;
       try
       {
         binding = ActiveWorkspace.read(context);
@@ -110,6 +111,19 @@ public final class WorkspaceForegroundSync
               // must not use a snapshot captured before a failed publication.
               session = WorkspaceSession.load(context, binding, context.getString(R.string.es_ws_default_device));
             }
+            // The ordinary note pass comes first: its acknowledgement is
+            // required for any automatic editable-file observation.
+            if (generation == token && session.inventory.complete() && !session.hasIncomingNoteRemoval())
+              try
+              {
+                markdownProgress = session.synchronizeMarkdownAutomatically(context, () -> generation == token);
+              }
+              catch (Exception ignored)
+              {
+                // A failed observation can leave a published immutable
+                // record. The next ordinary scan revalidates that history.
+                // Do not mark the independent ordinary note pass failed.
+              }
           }
         }
       }
@@ -119,6 +133,7 @@ public final class WorkspaceForegroundSync
         session = null;
       }
       final WorkspaceSession ready = session;
+      final boolean markdownChanged = markdownProgress;
       MAIN.post(() -> {
         running = false;
         if (generation != token)
@@ -134,6 +149,7 @@ public final class WorkspaceForegroundSync
         try
         {
           ActiveWorkspace.requireCurrent(context, ready.binding);
+          if (markdownChanged) requestSoon();
           // Keep the native unlink on a resumed map activity until the
           // broader Android lifecycle has been validated. Do not retain a
           // candidate across an activity or binding change.
