@@ -1911,4 +1911,6 @@
     <string name="es_notes_image_local_notice">Выберите локальный JPEG или PNG (до 12 МиБ). Оригинал будет скопирован во внутреннее хранилище вложений. Изображения пока не входят в синхронизацию, резервное копирование и экспорт; на других устройствах будет только ссылка.</string>
     <string name="es_notes_image_failed">Не удалось вставить изображение. Возможно, файл недоступен, слишком велик, не поддерживается или заметка изменилась.</string>
     <string name="es_notes_image_unavailable">[Изображение недоступно]</string>
+    <string name="es_notes_table_task_column">Чекбоксы в последнем столбце (из выбранного числа столбцов)</string>
+    <string name="es_notes_insert_checkbox">Чекбокс в ячейке таблицы</string>
 </resources>
