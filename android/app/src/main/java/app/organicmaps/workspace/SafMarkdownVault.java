@@ -283,6 +283,86 @@ public final class SafMarkdownVault
     return java.util.Collections.unmodifiableMap(result);
   }
 
+  private WorkspaceMarkdownRestore.Phase readRestorePhase(Uri parent,
+      WorkspaceMarkdownRestore.Plan plan, WorkspaceRevision intent) throws IOException
+  {
+    for (Child child : directChildren(parent))
+      if (child.name.toLowerCase(java.util.Locale.ROOT).contains(intent.id()) &&
+          !child.name.equals(WorkspaceMarkdownUpdateJournal.stageName(intent)) &&
+          !child.name.equals(WorkspaceMarkdownUpdateJournal.backupName(intent)))
+        throw new IOException("Unexpected Markdown restore artifact name");
+    return WorkspaceMarkdownRestore.phase(readNamed(parent, plan.name),
+        readNamed(parent, WorkspaceMarkdownUpdateJournal.stageName(intent)),
+        readNamed(parent, WorkspaceMarkdownUpdateJournal.backupName(intent)), plan.note);
+  }
+
+  WorkspaceMarkdownRestore.Phase restorePhase(WorkspaceMarkdownRestore.Plan plan,
+      WorkspaceRevision intent) throws IOException
+  {
+    verify();
+    Uri parent = folder(plan.note.folder, false);
+    var phase = readRestorePhase(parent, plan, intent);
+    var files = scan();
+    if (!parent.equals(folder(plan.note.folder, false)) || phase != readRestorePhase(parent, plan, intent))
+      throw new IOException("Markdown restore artifacts changed");
+    if (phase == WorkspaceMarkdownRestore.Phase.RESTORED && !plan.after.sameFiles(files) ||
+        (phase == WorkspaceMarkdownRestore.Phase.ABSENT || phase == WorkspaceMarkdownRestore.Phase.STAGED) &&
+        !plan.before.sameFiles(files))
+      throw new IOException("Markdown restore inventory changed");
+    verify();
+    return phase;
+  }
+
+  /** Stage first and promote only to an observed empty destination.
+   * Recovery never truncates an existing stage or managed document. */
+  WorkspaceMarkdownInventory restoreMissing(WorkspaceMarkdownRestore.Plan plan, WorkspaceRevision intent,
+      WorkspaceMarkdownRestore.Phase reviewedPhase, ActiveWorkspace.CheckedAction guard) throws IOException
+  {
+    if (reviewedPhase != WorkspaceMarkdownRestore.Phase.ABSENT &&
+        reviewedPhase != WorkspaceMarkdownRestore.Phase.STAGED)
+      throw new IOException("Markdown restore phase cannot be resumed");
+    guard.run();
+    Uri parent = folder(plan.note.folder, reviewedPhase == WorkspaceMarkdownRestore.Phase.ABSENT);
+    if (restorePhase(plan, intent) != reviewedPhase) throw new IOException("Markdown restore review changed");
+    String stage = WorkspaceMarkdownUpdateJournal.stageName(intent);
+    byte[] expected = plan.note.text.getBytes(StandardCharsets.UTF_8);
+    if (reviewedPhase == WorkspaceMarkdownRestore.Phase.ABSENT)
+    {
+      guard.run();
+      if (restorePhase(plan, intent) != reviewedPhase) throw new IOException("Markdown restore source changed");
+      Uri created = createChild(parent, stage, "application/octet-stream");
+      guard.run();
+      Child current = named(directChildren(parent), stage);
+      if (!parent.equals(folder(plan.note.folder, false)) || current == null ||
+          !created.equals(uri(current)) || read(created, WorkspaceMarkdownFile.MAX_BYTES).length != 0)
+        throw new IOException("Markdown restore stage changed");
+      try (OutputStream out = resolver.openOutputStream(created, "wt"))
+      {
+        if (out == null) throw new IOException("Cannot write Markdown restore stage");
+        out.write(expected);
+        out.flush();
+      }
+      catch (RuntimeException ex) { throw new IOException("Markdown restore write failed", ex); }
+    }
+    guard.run();
+    if (restorePhase(plan, intent) != WorkspaceMarkdownRestore.Phase.STAGED ||
+        !parent.equals(folder(plan.note.folder, false)))
+      throw new IOException("Markdown restore stage not verified");
+    renameChild(parent, stage, plan.name, expected);
+    return verifyRestored(plan, intent);
+  }
+
+  WorkspaceMarkdownInventory verifyRestored(WorkspaceMarkdownRestore.Plan plan,
+      WorkspaceRevision intent) throws IOException
+  {
+    if (restorePhase(plan, intent) != WorkspaceMarkdownRestore.Phase.RESTORED)
+      throw new IOException("Markdown restore not verified");
+    var files = scan();
+    if (!plan.after.sameFiles(files) || restorePhase(plan, intent) != WorkspaceMarkdownRestore.Phase.RESTORED)
+      throw new IOException("Markdown restored file changed");
+    return files;
+  }
+
   private void requirePhase(Uri parent, WorkspaceMarkdownUpdate.Plan plan,
       WorkspaceRevision intent, WorkspaceMarkdownUpdate.Phase required) throws IOException
   {
