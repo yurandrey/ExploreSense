@@ -1361,6 +1361,72 @@ public final class WorkspaceSession
     requireDeletedProjectionSource(context, target, head);
   }
 
+  /** Joint terminal-only review. Both records and the exact physical file
+   * are bound into one token; no mutable file or checkpoint changes. */
+  public WorkspaceMarkdownProvenance.JointSettlement previewJointMarkdownSettlement(
+      Context context, UUID target, String head) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    var projected = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var files = workspace.openMarkdownVault().scan();
+    var provenanceHeads = snapshot.history(WorkspaceMarkdownProvenance.objectId(target),
+        WorkspaceMarkdownProvenance.KIND).headIds();
+    var journalHeads = snapshot.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+        WorkspaceMarkdownUpdateJournal.KIND).headIds();
+    var review = WorkspaceMarkdownProvenance.reviewJointSettlement(snapshot, files, projected,
+        device.id(), target, head, provenanceHeads, journalHeads);
+    requireProjectionSource(context, WorkspaceNote.decode(snapshot.history(target,
+        WorkspaceNote.KIND).heads().get(0)), head);
+    return review;
+  }
+
+  /** Publish the exact reviewed provenance before settling the terminal
+   * update journal. Interruption leaves that journal conflicting, so the
+   * existing terminal settlement path can finish after a fresh review. */
+  public void settleJointMarkdownJournals(Context context, UUID target, String head,
+      String reviewed) throws IOException
+  {
+    var plan = previewJointMarkdownSettlement(context, target, head);
+    if (!plan.reviewId.equals(reviewed)) throw new IOException("Joint Markdown settlement review changed");
+    SafWorkspace workspace = binding.open(context);
+    var replica = workspace.replica();
+    var vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var files = vault.scan();
+    var checked = WorkspaceMarkdownProvenance.reviewJointSettlement(snapshot, files, baseline,
+        device.id(), target, head, plan.provenance.parents(), plan.journal.parents());
+    if (!checked.reviewId.equals(reviewed) || !files.sameFiles(vault.scan()) ||
+        !checkpoint.read().equals(baseline))
+      throw new IOException("Joint Markdown settlement source changed");
+    var fresh = replica.refresh();
+    requireRegistered(fresh);
+    var latest = WorkspaceMarkdownProvenance.reviewJointSettlement(fresh, files, baseline,
+        device.id(), target, head, plan.provenance.parents(), plan.journal.parents());
+    if (!latest.reviewId.equals(reviewed)) throw new IOException("Joint Markdown settlement heads changed");
+    var source = WorkspaceNote.decode(fresh.history(target, WorkspaceNote.KIND).heads().get(0));
+    requireProjectionSource(context, source, head);
+    replica.publish(latest.provenance);
+    var observed = replica.refresh();
+    requireRegistered(observed);
+    WorkspaceMarkdownProvenance.requireConfirmed(observed, target, head);
+    if (!observed.history(WorkspaceMarkdownProvenance.objectId(target),
+        WorkspaceMarkdownProvenance.KIND).headIds().contains(latest.provenance.id()) ||
+        !files.sameFiles(vault.scan()) || !checkpoint.read().equals(baseline))
+      throw new IOException("Joint Markdown provenance observation changed");
+    var journal = WorkspaceMarkdownUpdateJournal.settle(observed, files, baseline, target,
+        device.id(), head, latest.journal.parents());
+    if (!journal.id().equals(latest.journal.id()))
+      throw new IOException("Joint Markdown journal review changed");
+    requireProjectionSource(context, source, head);
+    settleMarkdownJournal(context, target, head, journal.id());
+    // Neither checkpoint was advanced. Existing exact convergence handles it.
+  }
+
   public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
   {
     WorkspaceReplica.Snapshot fresh = binding.open(context).replica().refresh();
