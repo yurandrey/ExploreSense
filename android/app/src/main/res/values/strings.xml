@@ -2031,4 +2031,5 @@
     <string name="es_notes_export_package_success">Markdown package saved and verified.</string>
     <string name="es_notes_export_package_failed">Could not complete the Markdown export. Check available storage, note names and referenced images. The destination may contain an incomplete file.</string>
     <string name="es_notes_package_images">Unique images to verify and restore: %1$d</string>
+    <string name="es_notes_folder_image_review">Unique local images: %1$d; image references converted: %2$d; unchanged or unsupported image references: %3$d. Only verified inline JPEG/PNG references are converted. Source files are not changed.</string>
 </resources>
