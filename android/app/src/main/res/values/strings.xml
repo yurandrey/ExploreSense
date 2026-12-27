@@ -2003,4 +2003,13 @@
     <string name="es_notes_undo">Undo</string>
     <string name="es_notes_redo">Redo</string>
     <string name="es_notes_inline_mode">Inline style</string>
+    <string name="es_notes_insert_note_link">Link to a note</string>
+    <string name="es_notes_links_empty">No saved notes to link.</string>
+    <string name="es_notes_backlinks">Backlinks</string>
+    <string name="es_notes_backlinks_empty">No links to this note were found in saved notes.</string>
+    <string name="es_notes_backlinks_failed">Could not complete the backlink scan.</string>
+    <string name="es_notes_link_missing">The linked note could not be found.</string>
+    <string name="es_notes_link_ambiguous">Several notes match this link. Use a folder-qualified name or insert a stable note link.</string>
+    <string name="es_notes_link_changed">The selected note or link changed. Try again.</string>
+    <string name="es_notes_link_depth">Note navigation history is full. Go back before opening another note.</string>
 </resources>
