@@ -374,6 +374,155 @@ public final class SafMarkdownVault
     return files;
   }
 
+  private WorkspaceMarkdownUpdate.Phase readMovePhase(Uri source, Uri destination,
+      WorkspaceMarkdownMove.Plan plan, WorkspaceRevision intent) throws IOException
+  {
+    String stage = WorkspaceMarkdownUpdateJournal.stageName(intent);
+    String backup = WorkspaceMarkdownUpdateJournal.backupName(intent);
+    for (Uri parent : new Uri[] {source, destination})
+      if (parent != null)
+        for (Child child : directChildren(parent))
+          if (child.name.toLowerCase(java.util.Locale.ROOT).contains(intent.id()) &&
+              !(parent.equals(source) && child.name.equals(backup)) &&
+              !(parent.equals(destination) && child.name.equals(stage)))
+            throw new IOException("Unexpected Markdown move artifact");
+    return WorkspaceMarkdownMove.phase(readNamed(source, plan.oldName),
+        destination == null ? null : readNamed(destination, plan.newName),
+        destination == null ? null : readNamed(destination, stage), readNamed(source, backup), plan);
+  }
+
+  WorkspaceMarkdownUpdate.Phase movePhase(WorkspaceMarkdownMove.Plan plan,
+      WorkspaceRevision intent) throws IOException
+  {
+    verify();
+    Uri source = folder(plan.previous.folder, false);
+    Uri destination = folder(plan.desired.folder, false, true);
+    var phase = readMovePhase(source, destination, plan, intent);
+    var files = scan();
+    if (!source.equals(folder(plan.previous.folder, false)) ||
+        !java.util.Objects.equals(destination, folder(plan.desired.folder, false, true)) ||
+        phase != readMovePhase(source, destination, plan, intent))
+      throw new IOException("Markdown move artifacts changed");
+    switch (phase)
+    {
+      case INITIAL:
+      case STAGED:
+      case STAGE_INCOMPLETE:
+        if (!plan.before.sameFiles(files)) throw new IOException("Markdown move inventory changed");
+        break;
+      case BACKED_UP:
+      case BACKUP_ONLY:
+        if (!plan.withoutOriginal.sameFiles(files)) throw new IOException("Markdown move inventory changed");
+        break;
+      case PROMOTED:
+        if (!plan.after.sameFiles(files)) throw new IOException("Markdown move inventory changed");
+        break;
+      default: break;
+    }
+    verify();
+    return phase;
+  }
+
+  /** Stage in the destination folder; retain the old document in its
+   * original folder. No provider cross-folder move or document deletion. */
+  WorkspaceMarkdownInventory resumeMove(WorkspaceMarkdownMove.Plan plan, WorkspaceRevision intent,
+      WorkspaceMarkdownUpdate.Phase reviewedPhase, ActiveWorkspace.CheckedAction guard) throws IOException
+  {
+    if (!WorkspaceMarkdownUpdate.recoveryActions(reviewedPhase).contains(
+        WorkspaceMarkdownUpdate.RecoveryAction.RESUME))
+      throw new IOException("Markdown move cannot be resumed");
+    guard.run();
+    if (movePhase(plan, intent) != reviewedPhase) throw new IOException("Markdown move review changed");
+    Uri source = folder(plan.previous.folder, false);
+    Uri destination = folder(plan.desired.folder, reviewedPhase == WorkspaceMarkdownUpdate.Phase.INITIAL);
+    if (movePhase(plan, intent) != reviewedPhase) throw new IOException("Markdown move paths changed");
+    String stage = WorkspaceMarkdownUpdateJournal.stageName(intent);
+    String backup = WorkspaceMarkdownUpdateJournal.backupName(intent);
+    byte[] old = plan.previous.text.getBytes(StandardCharsets.UTF_8);
+    byte[] next = plan.desired.text.getBytes(StandardCharsets.UTF_8);
+    if (reviewedPhase == WorkspaceMarkdownUpdate.Phase.INITIAL)
+    {
+      guard.run();
+      if (movePhase(plan, intent) != reviewedPhase ||
+          !destination.equals(folder(plan.desired.folder, false)))
+        throw new IOException("Markdown move staging changed");
+      Uri staged = createChild(destination, stage, "application/octet-stream");
+      guard.run();
+      Child current = named(directChildren(destination), stage);
+      if (!destination.equals(folder(plan.desired.folder, false)) || current == null ||
+          !staged.equals(uri(current)) || read(staged, WorkspaceMarkdownFile.MAX_BYTES).length != 0)
+        throw new IOException("Markdown move stage identity changed");
+      try (OutputStream out = resolver.openOutputStream(staged, "wt"))
+      {
+        if (out == null) throw new IOException("Cannot write Markdown move stage");
+        out.write(next);
+        out.flush();
+      }
+      catch (RuntimeException ex) { throw new IOException("Markdown move write failed", ex); }
+    }
+    if (reviewedPhase != WorkspaceMarkdownUpdate.Phase.BACKED_UP)
+    {
+      guard.run();
+      if (movePhase(plan, intent) != WorkspaceMarkdownUpdate.Phase.STAGED ||
+          !source.equals(folder(plan.previous.folder, false)) ||
+          !destination.equals(folder(plan.desired.folder, false)))
+        throw new IOException("Markdown move backup source changed");
+      renameChild(source, plan.oldName, backup, old);
+    }
+    guard.run();
+    if (movePhase(plan, intent) != WorkspaceMarkdownUpdate.Phase.BACKED_UP ||
+        !source.equals(folder(plan.previous.folder, false)) ||
+        !destination.equals(folder(plan.desired.folder, false)))
+      throw new IOException("Markdown move promotion source changed");
+    renameChild(destination, stage, plan.newName, next);
+    return verifyMoved(plan, intent);
+  }
+
+  WorkspaceMarkdownInventory verifyMoved(WorkspaceMarkdownMove.Plan plan, WorkspaceRevision intent)
+      throws IOException
+  {
+    if (movePhase(plan, intent) != WorkspaceMarkdownUpdate.Phase.PROMOTED)
+      throw new IOException("Markdown move not verified");
+    var files = scan();
+    if (!plan.after.sameFiles(files) || movePhase(plan, intent) != WorkspaceMarkdownUpdate.Phase.PROMOTED)
+      throw new IOException("Markdown moved file changed");
+    return files;
+  }
+
+  WorkspaceMarkdownInventory cancelMove(WorkspaceMarkdownMove.Plan plan, WorkspaceRevision intent,
+      WorkspaceMarkdownUpdate.Phase reviewedPhase, ActiveWorkspace.CheckedAction guard) throws IOException
+  {
+    if (!WorkspaceMarkdownUpdate.recoveryActions(reviewedPhase).contains(
+        WorkspaceMarkdownUpdate.RecoveryAction.CANCEL))
+      throw new IOException("Markdown move cannot be cancelled");
+    guard.run();
+    if (movePhase(plan, intent) != reviewedPhase) throw new IOException("Markdown move review changed");
+    Uri source = folder(plan.previous.folder, false);
+    if (reviewedPhase == WorkspaceMarkdownUpdate.Phase.BACKED_UP ||
+        reviewedPhase == WorkspaceMarkdownUpdate.Phase.BACKUP_ONLY)
+    {
+      guard.run();
+      if (movePhase(plan, intent) != reviewedPhase || !source.equals(folder(plan.previous.folder, false)))
+        throw new IOException("Markdown move backup changed");
+      renameChild(source, WorkspaceMarkdownUpdateJournal.backupName(intent), plan.oldName,
+          plan.previous.text.getBytes(StandardCharsets.UTF_8));
+    }
+    return verifyMoveCancelled(plan, intent);
+  }
+
+  WorkspaceMarkdownInventory verifyMoveCancelled(WorkspaceMarkdownMove.Plan plan, WorkspaceRevision intent)
+      throws IOException
+  {
+    var phase = movePhase(plan, intent);
+    if (phase != WorkspaceMarkdownUpdate.Phase.INITIAL && phase != WorkspaceMarkdownUpdate.Phase.STAGED &&
+        phase != WorkspaceMarkdownUpdate.Phase.STAGE_INCOMPLETE)
+      throw new IOException("Markdown move original not restored");
+    var files = scan();
+    if (!plan.before.sameFiles(files) || movePhase(plan, intent) != phase)
+      throw new IOException("Markdown move cancellation changed");
+    return files;
+  }
+
   private void requirePhase(Uri parent, WorkspaceMarkdownUpdate.Plan plan,
       WorkspaceRevision intent, WorkspaceMarkdownUpdate.Phase required) throws IOException
   {
