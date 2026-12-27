@@ -91,7 +91,8 @@ public final class SafMarkdownVault
       {
         if (++scan.entries > MAX_ENTRIES) throw new IOException("Markdown tree entry limit");
         String id = cursor.getString(0), name = cursor.getString(1), mime = cursor.getString(2);
-        if (id == null || name == null || mime == null || !scan.documents.add(id) || !names.add(name))
+        if (id == null || name == null || mime == null ||
+            id.equals(DocumentsContract.getDocumentId(parent)) || !scan.documents.add(id) || !names.add(name))
           throw new IOException("Ambiguous Markdown tree");
         entries.add(new Child(id, name, mime));
       }
@@ -133,7 +134,8 @@ public final class SafMarkdownVault
       {
         if (result.size() >= MAX_ENTRIES) throw new IOException("Markdown directory limit");
         String id = cursor.getString(0), name = cursor.getString(1), mime = cursor.getString(2);
-        if (id == null || name == null || mime == null || !ids.add(id) || !names.add(name))
+        if (id == null || name == null || mime == null ||
+            id.equals(DocumentsContract.getDocumentId(parent)) || !ids.add(id) || !names.add(name))
           throw new IOException("Ambiguous Markdown directory");
         result.add(new Child(id, name, mime));
       }
@@ -195,6 +197,8 @@ public final class SafMarkdownVault
   {
     WorkspaceMarkdownFile.requireFolder(path);
     Uri parent = directory;
+    Set<Uri> visited = new HashSet<>();
+    visited.add(parent);
     if (path.isEmpty()) return parent;
     for (String part : path.split("/", -1))
     {
@@ -213,6 +217,7 @@ public final class SafMarkdownVault
         if (!Document.MIME_TYPE_DIR.equals(child.mime)) throw new IOException("Markdown folder occupied");
         parent = uri(child);
       }
+      if (!visited.add(parent)) throw new IOException("Markdown folder cycle");
     }
     return parent;
   }
@@ -709,6 +714,9 @@ public final class SafMarkdownVault
           Document.MIME_TYPE_DIR.equals(result.mime) ||
           !Arrays.equals(expected, read(uri(result), WorkspaceMarkdownFile.MAX_BYTES)))
         throw new IOException("Markdown rename not verified");
+      for (Child old : entries)
+        if (!old.id.equals(source.id) && old.id.equals(result.id))
+          throw new IOException("Provider reused an existing Markdown document");
       verify();
     }
     catch (RuntimeException ex) { throw new IOException("Markdown rename failed", ex); }
