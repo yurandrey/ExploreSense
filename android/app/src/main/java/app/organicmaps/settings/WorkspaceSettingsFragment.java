@@ -32,6 +32,9 @@ import java.util.function.Consumer;
 import app.organicmaps.workspace.WorkspaceDeviceRecord;
 import app.organicmaps.workspace.WorkspaceSession;
 import app.organicmaps.workspace.WorkspaceNoteSync;
+import app.organicmaps.workspace.WorkspaceMarkdownUpdate;
+import app.organicmaps.workspace.WorkspaceMarkdownRestore;
+import app.organicmaps.workspace.WorkspaceMarkdownDelete;
 import app.organicmaps.workspace.WorkspaceNote;
 import app.organicmaps.workspace.WorkspaceRevision;
 import app.organicmaps.workspace.WorkspaceNoteSyncStatus;
@@ -100,6 +103,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
       return true;
     });
     getPreference("es_ws_sync_notes").setOnPreferenceClickListener(pref -> { noteSyncDetails(); return true; });
+    getPreference("es_ws_markdown").setOnPreferenceClickListener(pref -> { markdownOverview(); return true; });
     getPreference("es_ws_name").setOnPreferenceClickListener(pref -> { rename(); return true; });
     render();
   }
@@ -231,6 +235,288 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
         }
       });
     });
+  }
+
+  private void markdownOverview()
+  {
+    WorkspaceSession current = session;
+    if (current == null || busy || !isResumed()) return;
+    var result = new java.util.concurrent.atomic.AtomicReference<WorkspaceSession.MarkdownVaultOverview>();
+    run(context -> { result.set(current.markdownVaultOverview(context)); return current; }, false, ready -> {
+      var overview = result.get();
+      if (overview == null) return;
+      if (!overview.exists)
+      {
+        new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_markdown)
+            .setMessage(R.string.es_md_setup_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.es_md_setup, (d,w) -> run(context -> {
+              ready.setupMarkdownVault(context);
+              return ready;
+            }, false, unused -> markdownOverview())).show();
+        return;
+      }
+      var rows = new ArrayList<>(overview.rows);
+      rows.sort((a,b) -> String.CASE_INSENSITIVE_ORDER.compare(noteDisplayLabel(a.display), noteDisplayLabel(b.display)));
+      markdownPage(ready, overview, rows, 0);
+    });
+  }
+
+  private int markdownState(WorkspaceSession.MarkdownVaultRow row)
+  {
+    if (row.journal.conflict && row.provenance.conflict) return R.string.es_md_joint_conflict;
+    if (row.journal.conflict) return R.string.es_md_journal_conflict;
+    if (row.provenance.conflict) return R.string.es_md_provenance_conflict;
+    if (row.journal.pending) return R.string.es_md_pending;
+    return switch (row.file.action)
+    {
+      case UNCHANGED -> R.string.es_md_unchanged;
+      case EXTERNAL_CHANGE -> R.string.es_md_external_change;
+      case SHARED_CHANGE -> R.string.es_md_shared_change;
+      case CONVERGED -> R.string.es_md_converged;
+      case CONFLICT -> R.string.es_md_conflict;
+      case MISSING -> R.string.es_md_missing;
+      case UNTRACKED -> R.string.es_md_untracked;
+      case DUPLICATE -> R.string.es_md_duplicate;
+      case SHARED_DELETED -> R.string.es_md_shared_deleted;
+      case NEW_SHARED -> R.string.es_md_new_shared;
+      case RESERVED -> R.string.es_md_reserved;
+      case RECOVERABLE -> R.string.es_md_recoverable;
+      case RETIRED -> R.string.es_md_retired;
+    };
+  }
+
+  private void markdownPage(WorkspaceSession current, WorkspaceSession.MarkdownVaultOverview overview,
+      List<WorkspaceSession.MarkdownVaultRow> rows, int start)
+  {
+    if (!isAdded() || !isResumed() || busy || session != current) return;
+    final int end = Math.min(rows.size(), start + 50);
+    List<CharSequence> labels = new ArrayList<>();
+    for (int i = start; i < end; i++)
+    {
+      var row = rows.get(i);
+      labels.add(noteDisplayLabel(row.display) + "\n" + getString(markdownState(row)));
+    }
+    String title = getString(R.string.es_md_overview, rows.size(), overview.unmanaged);
+    var dialog = new PaletteAlertDialogBuilder(requireContext()).setTitle(title)
+        .setNegativeButton(android.R.string.cancel, null);
+    if (rows.isEmpty()) dialog.setMessage(R.string.es_md_empty);
+    else dialog.setItems(labels.toArray(new CharSequence[0]), (d,w) -> markdownRow(current, rows.get(start + w)));
+    if (start > 0) dialog.setNeutralButton(R.string.es_md_previous, (d,w) ->
+        markdownPage(current, overview, rows, Math.max(0, start - 50)));
+    if (end < rows.size()) dialog.setPositiveButton(R.string.es_md_next, (d,w) ->
+        markdownPage(current, overview, rows, end));
+    dialog.show();
+  }
+
+  @FunctionalInterface
+  private interface MarkdownWork { void execute(Context context) throws Exception; }
+  @FunctionalInterface
+  private interface MarkdownReviewTask { List<MarkdownChoice> execute(Context context) throws Exception; }
+
+  private static final class MarkdownChoice
+  {
+    final int action;
+    final WorkspaceNote before, after;
+    final MarkdownWork work;
+    MarkdownChoice(int action, WorkspaceNote before, WorkspaceNote after, MarkdownWork work)
+    {
+      this.action = action;
+      this.before = before;
+      this.after = after;
+      this.work = work;
+    }
+  }
+
+  private void reviewMarkdown(WorkspaceSession current, MarkdownReviewTask task)
+  {
+    if (!isAdded() || !isResumed() || busy || session != current) return;
+    var result = new java.util.concurrent.atomic.AtomicReference<List<MarkdownChoice>>();
+    run(context -> { result.set(task.execute(context)); return current; }, false, ready -> {
+      var choices = result.get();
+      if (choices == null || choices.isEmpty()) { message(R.string.es_md_blocked); return; }
+      if (choices.size() == 1) { confirmMarkdown(ready, choices.get(0)); return; }
+      CharSequence[] labels = new CharSequence[choices.size()];
+      for (int i = 0; i < choices.size(); i++) labels[i] = getString(choices.get(i).action);
+      new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_md_review)
+          .setItems(labels, (d,w) -> confirmMarkdown(ready, choices.get(w)))
+          .setNegativeButton(android.R.string.cancel, null).show();
+    });
+  }
+
+  private void confirmMarkdown(WorkspaceSession current, MarkdownChoice choice)
+  {
+    if (!isAdded() || !isResumed() || busy || session != current) return;
+    android.widget.ScrollView scroll = new android.widget.ScrollView(requireContext());
+    android.widget.TextView text = new android.widget.TextView(requireContext());
+    text.setTextIsSelectable(true);
+    int pad = (int) (16 * getResources().getDisplayMetrics().density);
+    text.setPadding(pad, pad, pad, pad);
+    StringBuilder body = new StringBuilder(getString(R.string.es_md_action_confirm));
+    if (choice.before != null) body.append("\n\n").append(getString(R.string.es_md_before))
+        .append("\n").append(noteDisplayLabel(choice.before)).append("\n\n").append(choice.before.text);
+    if (choice.after != null) body.append("\n\n").append(getString(R.string.es_md_after))
+        .append("\n").append(noteDisplayLabel(choice.after)).append("\n\n").append(choice.after.text);
+    text.setText(body.toString());
+    scroll.addView(text);
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(choice.action).setView(scroll)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(android.R.string.ok, (d,w) -> {
+          if (session != current || busy || !isResumed()) return;
+          run(context -> { choice.work.execute(context); return current; }, false, ready -> {
+            app.organicmaps.workspace.WorkspaceForegroundSync.requestSoon();
+            markdownOverview();
+          });
+        }).show();
+  }
+
+  private void markdownRow(WorkspaceSession current, WorkspaceSession.MarkdownVaultRow row)
+  {
+    if (!isAdded() || !isResumed() || busy || session != current) return;
+    var file = row.file;
+    var head = file.head;
+    var target = file.id;
+    var actual = file.files.size() == 1 ? file.files.get(0).note : null;
+    if (row.journal.conflict || row.provenance.conflict)
+    {
+      // The overview exposes unresolved journal conflicts without offering
+      // any action that might bypass the explicit conflict planner.
+      message(R.string.es_md_blocked);
+      return;
+    }
+    if (row.journal.pending)
+    {
+      reviewMarkdown(current, context -> pendingMarkdownChoices(context, current, row));
+      return;
+    }
+    String revision = head == null ? null : head.id();
+    switch (file.action)
+    {
+      case NEW_SHARED:
+        confirmMarkdown(current, new MarkdownChoice(R.string.es_md_create, null, row.current,
+            context -> current.projectNewMarkdown(context, target, revision)));
+        break;
+      case RECOVERABLE:
+        confirmMarkdown(current, new MarkdownChoice(R.string.es_md_acknowledge, actual, null,
+            context -> current.recoverFirstMarkdown(context, target, revision)));
+        break;
+      case CONVERGED:
+        confirmMarkdown(current, new MarkdownChoice(R.string.es_md_acknowledge, actual, null,
+            context -> current.acknowledgeConvergedMarkdown(context, target, revision)));
+        break;
+      case EXTERNAL_CHANGE:
+        if (actual == null || revision == null) { message(R.string.es_md_blocked); break; }
+        var entry = file.files.get(0);
+        confirmMarkdown(current, new MarkdownChoice(R.string.es_md_publish, row.current, actual,
+            context -> current.publishExternalMarkdown(context, target, revision, entry.path(), entry.hash)));
+        break;
+      case SHARED_CHANGE:
+        if (actual == null || row.current == null) { message(R.string.es_md_blocked); break; }
+        reviewMarkdown(current, context -> {
+          if (!actual.title.equals(row.current.title) || !actual.folder.equals(row.current.folder))
+          {
+            var plan = current.previewMarkdownMove(context, target, revision);
+            return List.of(new MarkdownChoice(R.string.es_md_move, plan.previous, plan.desired,
+                c -> current.moveMarkdown(c, target, revision, plan.reviewId)));
+          }
+          var plan = current.previewMarkdownBodyUpdate(context, target, revision);
+          return List.of(new MarkdownChoice(R.string.es_md_update, plan.previous, plan.desired,
+              c -> current.replaceMarkdownBody(c, target, revision, plan.reviewId)));
+        });
+        break;
+      case MISSING: case RESERVED:
+        if (row.current == null || !row.provenance.verified || !revision.equals(row.provenance.head))
+        { message(R.string.es_md_blocked); break; }
+        reviewMarkdown(current, context -> {
+          var plan = current.previewMissingMarkdown(context, target, revision);
+          return List.of(new MarkdownChoice(R.string.es_md_restore, null, plan.note,
+              c -> current.restoreMissingMarkdown(c, target, revision, plan.reviewId)));
+        });
+        break;
+      case SHARED_DELETED:
+        reviewMarkdown(current, context -> {
+          var plan = current.previewMarkdownDeletion(context, target, revision);
+          return List.of(new MarkdownChoice(R.string.es_md_delete, plan.previous, null,
+              c -> current.deleteMarkdown(c, target, revision, plan.reviewId)));
+        });
+        break;
+      case CONFLICT:
+        reviewMarkdown(current, context -> {
+          var plan = current.previewMarkdownConflict(context, target);
+          return List.of(new MarkdownChoice(R.string.es_md_preserve, row.current, plan.external,
+              c -> current.preserveMarkdownConflict(c, target, plan.reviewId)));
+        });
+        break;
+      case UNCHANGED: case RETIRED:
+        new PaletteAlertDialogBuilder(requireContext()).setTitle(noteDisplayLabel(row.display))
+            .setMessage(markdownState(row)).setPositiveButton(android.R.string.ok, null).show();
+        break;
+      default: message(R.string.es_md_blocked);
+    }
+  }
+
+  private static int recoveryAction(WorkspaceMarkdownUpdate.RecoveryAction action)
+  {
+    return switch (action)
+    {
+      case RESUME -> R.string.es_md_resume;
+      case CANCEL -> R.string.es_md_cancel_operation;
+      case FINISH -> R.string.es_md_finish;
+    };
+  }
+
+  private List<MarkdownChoice> pendingMarkdownChoices(Context context, WorkspaceSession current,
+      WorkspaceSession.MarkdownVaultRow row) throws Exception
+  {
+    var state = row.journal;
+    var target = row.file.id;
+    var intent = state.record.id();
+    var head = state.head;
+    List<MarkdownChoice> choices = new ArrayList<>();
+    if (state.deleting)
+    {
+      var review = current.previewMarkdownDeletionRecovery(context, target, head, intent);
+      if (review.phase == WorkspaceMarkdownDelete.Phase.ORIGINAL)
+      {
+        choices.add(new MarkdownChoice(R.string.es_md_resume, review.plan.previous, null,
+            c -> current.recoverMarkdownDeletion(c, target, head, intent, review.reviewId, false)));
+        choices.add(new MarkdownChoice(R.string.es_md_cancel_operation, review.plan.previous, review.plan.previous,
+            c -> current.recoverMarkdownDeletion(c, target, head, intent, review.reviewId, true)));
+      }
+      else if (review.phase == WorkspaceMarkdownDelete.Phase.RETIRED)
+        choices.add(new MarkdownChoice(R.string.es_md_finish, review.plan.previous, null,
+            c -> current.recoverMarkdownDeletion(c, target, head, intent, review.reviewId, false)));
+    }
+    else if (state.restoring)
+    {
+      var review = current.previewMarkdownRestoreRecovery(context, target, head, intent);
+      if (WorkspaceMarkdownRestore.canResume(review.phase))
+        choices.add(new MarkdownChoice(review.phase == WorkspaceMarkdownRestore.Phase.RESTORED ?
+            R.string.es_md_finish : R.string.es_md_resume, null, review.plan.note,
+            c -> current.recoverMissingMarkdown(c, target, head, intent, review.reviewId)));
+      if (WorkspaceMarkdownRestore.canCancel(review.phase))
+        choices.add(new MarkdownChoice(R.string.es_md_cancel_operation, null, null,
+            c -> current.cancelMissingMarkdownRestore(c, target, head, intent, review.reviewId)));
+    }
+    else if (state.moving)
+    {
+      var review = current.previewMarkdownMoveRecovery(context, target, head, intent);
+      for (var action : WorkspaceMarkdownUpdate.RecoveryAction.values())
+        if (review.actions().contains(action))
+          choices.add(new MarkdownChoice(recoveryAction(action), review.plan.previous,
+              action == WorkspaceMarkdownUpdate.RecoveryAction.CANCEL ? review.plan.previous : review.plan.desired,
+              c -> current.recoverMarkdownMove(c, target, head, intent, review.reviewId, action)));
+    }
+    else
+    {
+      var review = current.previewMarkdownBodyRecovery(context, target, intent);
+      for (var action : WorkspaceMarkdownUpdate.RecoveryAction.values())
+        if (review.actions().contains(action))
+          choices.add(new MarkdownChoice(recoveryAction(action), review.plan.previous,
+              action == WorkspaceMarkdownUpdate.RecoveryAction.CANCEL ? review.plan.previous : review.plan.desired,
+              c -> current.recoverMarkdownBodyUpdate(c, target, intent, review.reviewId, action)));
+    }
+    return choices;
   }
 
   private void noteSyncDetails()
@@ -484,6 +770,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     getPreference("es_ws_resume_paused").setEnabled(ready && WorkspaceDownloadControl.hasPauses(requireContext()));
     getPreference("es_ws_name").setEnabled(ready);
     getPreference("es_ws_sync_notes").setEnabled(ready);
+    getPreference("es_ws_markdown").setEnabled(ready);
     renderNoteStatus();
     getPreference("es_ws_name").setSummary(session == null ? "" : session.device.name());
     getPreference("es_ws_restore_known").setEnabled(enabled && session != null && !session.missingKnown.isEmpty());
