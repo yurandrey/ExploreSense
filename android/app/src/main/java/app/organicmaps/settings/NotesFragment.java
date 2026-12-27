@@ -2,8 +2,14 @@ package app.organicmaps.settings;
 
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.DocumentsContract;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.Gravity;
@@ -15,13 +21,25 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 import android.widget.TextView;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import app.organicmaps.R;
+import app.organicmaps.backup.LocalBackupDocuments;
 import app.organicmaps.util.PaletteAlertDialogBuilder;
+import app.organicmaps.workspace.MarkdownImportPlan;
+import app.organicmaps.workspace.WorkspaceNote;
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Explicitly opened local notes. Saves on Done or when leaving the editor. */
 @Keep
@@ -35,6 +53,29 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private String folder = "";
   private boolean directEditor;
   private boolean workspaceViewRegistered;
+  private ActivityResultLauncher<Intent> markdownImportLauncher;
+  private ExecutorService importExecutor;
+  private final Handler importHandler = new Handler(Looper.getMainLooper());
+  private boolean importBusy;
+  private String importDestinationFolder = "";
+
+  @Override public void onCreate(@Nullable Bundle state)
+  {
+    super.onCreate(state);
+    importExecutor = Executors.newSingleThreadExecutor();
+    markdownImportLauncher = registerForActivityResult(
+        new ActivityResultContracts.StartActivityForResult(), result -> {
+          if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) return;
+          Uri selected = result.getData().getData();
+          if (selected == null) return;
+          if (!LocalBackupDocuments.isLocal(selected) || !DocumentsContract.isTreeUri(selected))
+          {
+            Toast.makeText(requireContext(), R.string.es_notes_import_local_only, Toast.LENGTH_LONG).show();
+            return;
+          }
+          startMarkdownImport(selected, importDestinationFolder);
+        });
+  }
 
   @Nullable @Override public View onCreateView(@NonNull LayoutInflater inflater,
       @Nullable ViewGroup parent, @Nullable Bundle state)
@@ -71,6 +112,153 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     if (isAdded()) Toast.makeText(requireContext(),R.string.es_notes_error,Toast.LENGTH_LONG).show();
   }
 
+  private static final class MarkdownImportSummary
+  {
+    final int newNotes, unchangedNotes, newFolders;
+    MarkdownImportSummary(int newNotes, int unchangedNotes, int newFolders)
+    {
+      this.newNotes = newNotes;
+      this.unchangedNotes = unchangedNotes;
+      this.newFolders = newFolders;
+    }
+  }
+
+  private static MarkdownImportSummary reviewMarkdownImport(NotesStore.WorkspaceSnapshot expected,
+      MarkdownImportPlan plan) throws IOException
+  {
+    Map<java.util.UUID, WorkspaceNote> existing = new LinkedHashMap<>();
+    for (WorkspaceNote note : expected.notes)
+      if (existing.put(note.id, note) != null) throw new IOException("Duplicate local note identity");
+    Set<java.util.UUID> deleted = new LinkedHashSet<>();
+    for (NotesStore.DeletionEvidence evidence : expected.deletions) deleted.add(evidence.noteId);
+    int added = 0, unchanged = 0;
+    for (WorkspaceNote note : plan.notes)
+    {
+      WorkspaceNote old = existing.get(note.id);
+      if (old == null)
+      {
+        if (deleted.contains(note.id)) throw new IOException("Imported note has deletion evidence");
+        added++;
+      }
+      else if (old.folder.equals(note.folder) && old.title.equals(note.title) && old.text.equals(note.text))
+        unchanged++;
+      else throw new IOException("Imported note identity conflicts with local note");
+    }
+
+    Map<String, String> folders = new java.util.TreeMap<>();
+    for (String folder : expected.folders)
+    {
+      String old = folders.putIfAbsent(folder.toLowerCase(Locale.ROOT), folder);
+      if (old != null && !old.equals(folder)) throw new IOException("Ambiguous local folder names");
+    }
+    if (!plan.destinationFolder.isEmpty() && !expected.folders.contains(plan.destinationFolder))
+      throw new IOException("Import destination no longer exists");
+    int newFolders = 0;
+    for (String folder : plan.folders)
+    {
+      String old = folders.putIfAbsent(folder.toLowerCase(Locale.ROOT), folder);
+      if (old != null && !old.equals(folder)) throw new IOException("Imported folder conflicts with local folder");
+      if (old == null) newFolders++;
+    }
+    return new MarkdownImportSummary(added, unchanged, newFolders);
+  }
+
+  private void chooseMarkdownImport()
+  {
+    if (importBusy || markdownImportLauncher == null) return;
+    importDestinationFolder = folder;
+    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+    markdownImportLauncher.launch(intent);
+  }
+
+  private void startMarkdownImport(Uri source, String destination)
+  {
+    if (importBusy || importExecutor == null) return;
+    importBusy = true;
+    Toast.makeText(requireContext(), R.string.es_notes_import_scanning, Toast.LENGTH_SHORT).show();
+    Context context = requireContext().getApplicationContext();
+    importExecutor.execute(() -> {
+      try
+      {
+        MarkdownImportPlan plan = MarkdownFolderImport.scan(context, source, destination);
+        NotesStore.WorkspaceSnapshot expected = NotesStore.workspaceSnapshot(context);
+        MarkdownImportSummary summary = reviewMarkdownImport(expected, plan);
+        importHandler.post(() -> {
+          importBusy = false;
+          if (!isAdded() || page == null) return;
+          if (plan.notes.isEmpty() && plan.folders.isEmpty())
+          {
+            Toast.makeText(requireContext(), R.string.es_notes_import_empty, Toast.LENGTH_LONG).show();
+            return;
+          }
+          if (summary.newNotes == 0 && summary.newFolders == 0)
+          {
+            Toast.makeText(requireContext(), R.string.es_notes_import_already, Toast.LENGTH_LONG).show();
+            return;
+          }
+          showMarkdownImportReview(source, destination, expected, plan, summary);
+        });
+      }
+      catch (Exception ex)
+      {
+        importHandler.post(() -> {
+          importBusy = false;
+          if (isAdded()) Toast.makeText(requireContext(), R.string.es_notes_import_failed, Toast.LENGTH_LONG).show();
+        });
+      }
+    });
+  }
+
+  private void showMarkdownImportReview(Uri source, String destination,
+      NotesStore.WorkspaceSnapshot expected, MarkdownImportPlan plan, MarkdownImportSummary summary)
+  {
+    String message = getString(R.string.es_notes_import_message, plan.notes.size(),
+        summary.newNotes, summary.unchangedNotes, summary.newFolders, (plan.totalBytes + 1023) / 1024);
+    StringBuilder details = new StringBuilder(message);
+    int shown = Math.min(8, plan.paths.size());
+    for (int i = 0; i < shown; i++) details.append("\n\n").append(plan.paths.get(i));
+    if (plan.paths.size() > shown)
+      details.append("\n\n").append(getString(R.string.es_notes_import_more, plan.paths.size() - shown));
+    new PaletteAlertDialogBuilder(requireContext())
+        .setTitle(R.string.es_notes_import_title)
+        .setMessage(details.toString())
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(R.string.es_notes_import_confirm,
+            (dialog, which) -> commitMarkdownImport(source, destination, expected, plan))
+        .show();
+  }
+
+  private void commitMarkdownImport(Uri source, String destination,
+      NotesStore.WorkspaceSnapshot expected, MarkdownImportPlan reviewed)
+  {
+    if (importBusy || importExecutor == null) return;
+    importBusy = true;
+    Context context = requireContext().getApplicationContext();
+    importExecutor.execute(() -> {
+      try
+      {
+        MarkdownImportPlan current = MarkdownFolderImport.scan(context, source, destination);
+        if (!reviewed.sameSource(current)) throw new IOException("Markdown source changed after review");
+        int added = NotesStore.applyMarkdownImport(context, expected, reviewed);
+        importHandler.post(() -> {
+          importBusy = false;
+          if (!isAdded() || page == null) return;
+          Toast.makeText(requireContext(), getString(R.string.es_notes_import_success, added),
+              Toast.LENGTH_LONG).show();
+          renderList();
+        });
+      }
+      catch (Exception ex)
+      {
+        importHandler.post(() -> {
+          importBusy = false;
+          if (isAdded()) Toast.makeText(requireContext(), R.string.es_notes_import_failed, Toast.LENGTH_LONG).show();
+        });
+      }
+    });
+  }
+
   private void renderList()
   {
     editingId = savedText = savedTitle = null;
@@ -97,6 +285,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       LinearLayout actions = page.row(page.body);
       page.button(actions,R.string.es_notes_new).setOnClickListener(v -> showEditor(NotesStore.newId(),null,""));
       page.button(actions,R.string.es_notes_new_folder).setOnClickListener(v -> editFolder(false));
+      page.button(page.body,R.string.es_notes_import_markdown).setOnClickListener(v -> chooseMarkdownImport());
       boolean any = false;
       for (String path : folders)
       {
@@ -370,6 +559,16 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         out.putString("note_title",titleEditor.getText().toString());
       }
     }
+  }
+
+  @Override public void onDestroy()
+  {
+    if (importExecutor != null)
+    {
+      importExecutor.shutdown();
+      importExecutor = null;
+    }
+    super.onDestroy();
   }
 
   @Override public void onDestroyView()
