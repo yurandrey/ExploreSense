@@ -10,12 +10,15 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
+import android.text.Editable;
 import android.text.InputFilter;
+import android.text.TextWatcher;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -31,6 +34,7 @@ import app.organicmaps.R;
 import app.organicmaps.backup.LocalBackupDocuments;
 import app.organicmaps.util.PaletteAlertDialogBuilder;
 import app.organicmaps.workspace.MarkdownImportPlan;
+import app.organicmaps.workspace.MarkdownSourceEdit;
 import app.organicmaps.workspace.WorkspaceNote;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -48,6 +52,12 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private InstrumentPage page;
   private NotesStore store;
   private EditText editor, titleEditor;
+  private TextView renderedNote;
+  private LinearLayout formatting;
+  private MarkdownPreview markdownPreview;
+  private Button readMode, editMode, previewMode;
+  private enum NoteMode { READ, SOURCE, PREVIEW }
+  private NoteMode mode = NoteMode.SOURCE;
   private String editingId, savedText, savedTitle;
   private boolean existing;
   private String folder = "";
@@ -101,8 +111,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         if (stored != null) folder = store.folderOf(id);
         showEditor(id,stored,state == null ? (stored == null ? "" : stored) :
             state.getString("note_text",stored == null ? "" : stored));
-        if (state != null && state.containsKey("note_title"))
-          titleEditor.setText(state.getString("note_title",""));
+        if (state != null && titleEditor != null)
+        {
+          if (state.containsKey("note_title"))
+            titleEditor.setText(state.getString("note_title",""));
+          String savedMode = state.getString("note_mode", mode.name());
+          try { setNoteMode(NoteMode.valueOf(savedMode)); }
+          catch (IllegalArgumentException ignored) {}
+        }
       }
       catch (IOException | IllegalArgumentException ex) { error(); }
     }
@@ -188,7 +204,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         MarkdownImportSummary summary = reviewMarkdownImport(expected, plan);
         importHandler.post(() -> {
           importBusy = false;
-          if (!isAdded() || page == null) return;
+          if (!isAdded() || page == null || editor != null) return;
           if (plan.paths.isEmpty() && summary.newFolders == 0)
           {
             Toast.makeText(requireContext(), R.string.es_notes_import_empty, Toast.LENGTH_LONG).show();
@@ -248,7 +264,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
           if (!isAdded() || page == null) return;
           Toast.makeText(requireContext(), getString(R.string.es_notes_import_success, added),
               Toast.LENGTH_LONG).show();
-          renderList();
+          if (editor == null) renderList();
         });
       }
       catch (Exception ex)
@@ -263,6 +279,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   private void renderList()
   {
+    closeMarkdownPreview();
     editingId = savedText = savedTitle = null;
     editor = titleEditor = null;
     existing = false;
@@ -402,6 +419,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   private void showEditor(String id, @Nullable String stored, String draft)
   {
+    closeMarkdownPreview();
     editingId = id;
     existing = stored != null;
     savedText = stored;
@@ -429,6 +447,29 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     titleEditor.setText(savedTitle);
     page.body.addView(titleEditor,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+    LinearLayout modes = page.row(page.body);
+    readMode = page.button(modes, R.string.es_notes_read_mode);
+    editMode = page.button(modes, R.string.es_notes_source_mode);
+    previewMode = page.button(modes, R.string.es_notes_preview_mode);
+    readMode.setOnClickListener(v -> setNoteMode(NoteMode.READ));
+    editMode.setOnClickListener(v -> setNoteMode(NoteMode.SOURCE));
+    previewMode.setOnClickListener(v -> setNoteMode(NoteMode.PREVIEW));
+
+    formatting = new LinearLayout(requireContext());
+    formatting.setOrientation(LinearLayout.VERTICAL);
+    page.body.addView(formatting, new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    LinearLayout firstRow = page.row(formatting);
+    formatButton(firstRow, R.string.es_notes_format_bold, MarkdownSourceEdit.Command.BOLD);
+    formatButton(firstRow, R.string.es_notes_format_italic, MarkdownSourceEdit.Command.ITALIC);
+    formatButton(firstRow, R.string.es_notes_format_strike, MarkdownSourceEdit.Command.STRIKE);
+    formatButton(firstRow, R.string.es_notes_format_code, MarkdownSourceEdit.Command.CODE);
+    LinearLayout secondRow = page.row(formatting);
+    formatButton(secondRow, R.string.es_notes_format_heading, MarkdownSourceEdit.Command.HEADING);
+    formatButton(secondRow, R.string.es_notes_format_quote, MarkdownSourceEdit.Command.QUOTE);
+    formatButton(secondRow, R.string.es_notes_format_list, MarkdownSourceEdit.Command.BULLET);
+    formatButton(secondRow, R.string.es_notes_format_task, MarkdownSourceEdit.Command.TASK);
+
     editor = new EditText(requireContext());
     editor.setGravity(Gravity.TOP | Gravity.START);
     editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE |
@@ -440,6 +481,21 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     editor.setText(draft);
     page.body.addView(editor,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+    renderedNote = page.text(page.body, 16, false);
+    renderedNote.setTextIsSelectable(true);
+    markdownPreview = new MarkdownPreview(requireContext(), renderedNote);
+    editor.addTextChangedListener(new TextWatcher()
+    {
+      @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+      @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+      @Override public void afterTextChanged(Editable value)
+      {
+        if (markdownPreview != null && mode != NoteMode.SOURCE)
+          markdownPreview.request(value.toString());
+      }
+    });
+    setNoteMode(existing && !directEditor ? NoteMode.READ : NoteMode.SOURCE);
+
     LinearLayout actions = page.row(page.body);
     page.button(actions,R.string.es_notes_done).setOnClickListener(v -> {
       if (save()) leaveEditor();
@@ -454,6 +510,61 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     });
     page.button(page.body,R.string.es_notes_move).setOnClickListener(v -> chooseMove());
     page.button(page.body,R.string.es_notes_delete).setOnClickListener(v -> confirmDelete(id));
+  }
+
+  private void formatButton(LinearLayout row, int label, MarkdownSourceEdit.Command command)
+  {
+    Button button = page.button(row, label);
+    button.setAllCaps(false);
+    button.setOnClickListener(v -> {
+      if (editor == null || mode == NoteMode.READ) return;
+      Editable value = editor.getText();
+      var edit = MarkdownSourceEdit.prepare(value.toString(), editor.getSelectionStart(),
+          editor.getSelectionEnd(), command);
+      if (edit == null)
+      {
+        Toast.makeText(requireContext(), R.string.es_notes_format_unavailable, Toast.LENGTH_SHORT).show();
+        return;
+      }
+      value.replace(edit.start, edit.end, edit.replacement);
+      if (edit.selectionEnd <= value.length())
+        editor.setSelection(edit.selectionStart, edit.selectionEnd);
+      editor.requestFocus();
+    });
+  }
+
+  private void setNoteMode(NoteMode next)
+  {
+    if (editor == null || markdownPreview == null) return;
+    mode = next;
+    boolean editing = next != NoteMode.READ;
+    boolean showPreview = next != NoteMode.SOURCE;
+    if (!editing)
+    {
+      InputMethodManager keyboard = (InputMethodManager) requireContext()
+          .getSystemService(Context.INPUT_METHOD_SERVICE);
+      if (keyboard != null) keyboard.hideSoftInputFromWindow(editor.getWindowToken(), 0);
+      editor.clearFocus();
+      titleEditor.clearFocus();
+    }
+    titleEditor.setEnabled(editing);
+    editor.setVisibility(editing ? View.VISIBLE : View.GONE);
+    formatting.setVisibility(editing ? View.VISIBLE : View.GONE);
+    renderedNote.setVisibility(showPreview ? View.VISIBLE : View.GONE);
+    readMode.setEnabled(next != NoteMode.READ);
+    editMode.setEnabled(next != NoteMode.SOURCE);
+    previewMode.setEnabled(next != NoteMode.PREVIEW);
+    if (showPreview) markdownPreview.request(editor.getText().toString());
+    else markdownPreview.hide();
+  }
+
+  private void closeMarkdownPreview()
+  {
+    if (markdownPreview != null) markdownPreview.close();
+    markdownPreview = null;
+    renderedNote = null;
+    formatting = null;
+    readMode = editMode = previewMode = null;
   }
 
   private boolean save()
@@ -555,6 +666,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     if (editor != null && editingId != null)
     {
       out.putString("note_id",editingId);
+      out.putString("note_mode",mode.name());
       // Persist large drafts to the catalog instead of the Activity's Binder state.
       if (!save() && editor.length() <= 32768)
       {
@@ -576,6 +688,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   @Override public void onDestroyView()
   {
+    closeMarkdownPreview();
     editor = titleEditor = null;
     page = null;
     if (workspaceViewRegistered)
