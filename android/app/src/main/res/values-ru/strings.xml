@@ -1850,4 +1850,6 @@
     <string name="es_md_resume">Продолжить прерванную операцию</string>
     <string name="es_md_cancel_operation">Отменить файловую операцию</string>
     <string name="es_md_finish">Проверить и завершить операцию</string>
+    <string name="es_md_move_warning">Относительные ссылки и вложения не перемещаются и не переписываются. Их доступность может измениться.</string>
+    <string name="es_md_cancel_warning">Отмена файловой операции не отменяет изменения или удаление, уже записанные в общей истории заметки.</string>
 </resources>
