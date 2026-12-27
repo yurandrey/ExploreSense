@@ -1674,4 +1674,98 @@ public class WorkspaceMarkdownInventoryTest
     assertEquals(Map.of(N, edit.id()), move.after.acknowledgeExact(replica.refresh(), baseline, Map.of(N, edit.id())));
   }
 
+  @Test public void competingDeletionsRequireActualOriginalOrExactRetainedBackup() throws Exception
+  {
+    var base = note("Trip", "Title", "body");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var tomb = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(root.id()), true, new byte[0]);
+    replica.publish(tomb);
+    var plan = WorkspaceMarkdownDelete.prepare(replica.refresh(), inventory(file(base)), baseline, N, tomb.id());
+    var first = WorkspaceMarkdownUpdateJournal.beginDelete(replica.refresh(), plan, A);
+    var second = WorkspaceMarkdownUpdateJournal.beginDelete(replica.refresh(), plan, B);
+    var late = WorkspaceMarkdownUpdateJournal.beginDelete(replica.refresh(), plan, new UUID(0, 42));
+    replica.publish(first);
+    replica.publish(second);
+    var conflict = replica.refresh();
+    var heads = Set.of(first.id(), second.id());
+    var absent = new WorkspaceMarkdownPendingRecovery.Observation(null, null);
+    var backup = new WorkspaceMarkdownPendingRecovery.Observation(null, bytes(base.text));
+    var allAbsent = Map.of(first.id(), absent, second.id(), absent);
+    var original = WorkspaceMarkdownDelete.reviewConflict(conflict, plan.before, baseline, N, tomb.id(), heads);
+    assertFalse(original.retired);
+    try { WorkspaceMarkdownDelete.conflictReceipt(conflict, original, Map.of(first.id(), backup, second.id(), absent), A); fail(); }
+    catch (IOException expected) {}
+    var cancelled = WorkspaceMarkdownDelete.conflictReceipt(conflict, original, allAbsent, A);
+    var retired = WorkspaceMarkdownDelete.reviewConflict(conflict, plan.after, baseline, N, tomb.id(), heads);
+    assertTrue(retired.retired);
+    try { WorkspaceMarkdownDelete.conflictReceipt(conflict, retired, allAbsent, A); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownDelete.conflictReceipt(conflict, retired, Map.of(first.id(), backup), A); fail(); }
+    catch (IOException expected) {}
+    for (var wrong : List.of(new WorkspaceMarkdownPendingRecovery.Observation(null, bytes("wrong")),
+        new WorkspaceMarkdownPendingRecovery.Observation(bytes("stage"), null)))
+    {
+      try { WorkspaceMarkdownDelete.conflictReceipt(conflict, retired, Map.of(first.id(), backup, second.id(), wrong), A); fail(); }
+      catch (IOException expected) {}
+    }
+    var done = WorkspaceMarkdownDelete.conflictReceipt(conflict, retired, Map.of(first.id(), backup, second.id(), absent), A);
+    assertNotEquals(cancelled.id(), done.id());
+    assertEquals(heads, done.parents());
+    replica.publish(done);
+    WorkspaceMarkdownUpdateJournal.requireIdle(replica.refresh(), N);
+    assertEquals(WorkspaceMarkdownInventory.Action.RETIRED, action(plan.after, replica, baseline));
+    assertEquals(WorkspaceMarkdownInventory.Action.CONFLICT, action(plan.before, replica, baseline));
+    replica.publish(late);
+    var again = replica.refresh();
+    var reviewed = WorkspaceMarkdownDelete.reviewConflict(again, plan.after, baseline, N, tomb.id(), Set.of(done.id(), late.id()));
+    assertEquals(3, reviewed.intents.size());
+    assertTrue(reviewed.completionRecorded);
+    try { WorkspaceMarkdownDelete.reviewConflict(again, plan.before, baseline, N, tomb.id(), Set.of(done.id(), late.id())); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownDelete.conflictReceipt(again, retired, Map.of(first.id(), backup, second.id(), absent), A); fail(); }
+    catch (IOException expected) {}
+    var resolved = WorkspaceMarkdownDelete.conflictReceipt(again, reviewed,
+        Map.of(first.id(), backup, second.id(), absent, late.id(), absent), A);
+    replica.publish(resolved);
+    WorkspaceMarkdownUpdateJournal.requireIdle(replica.refresh(), N);
+    assertEquals(Set.of(tomb.id()), replica.refresh().history(N, WorkspaceNote.KIND).headIds());
+    assertEquals(root.id(), WorkspaceMarkdownProvenance.inspect(replica.refresh(), N).head);
+  }
+
+  @Test public void competingDeletionCancellationAllowsDistinctRetryAndRetainsTombstone() throws Exception
+  {
+    var base = note("Trip", "Title", "");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var tomb = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(root.id()), true, new byte[0]);
+    replica.publish(tomb);
+    var plan = WorkspaceMarkdownDelete.prepare(replica.refresh(), inventory(file(base)), baseline, N, tomb.id());
+    var first = WorkspaceMarkdownUpdateJournal.beginDelete(replica.refresh(), plan, A);
+    var second = WorkspaceMarkdownUpdateJournal.beginDelete(replica.refresh(), plan, B);
+    replica.publish(first);
+    replica.publish(second);
+    var conflict = replica.refresh();
+    var heads = Set.of(first.id(), second.id());
+    var review = WorkspaceMarkdownDelete.reviewConflict(conflict, plan.before, baseline, N, tomb.id(), heads);
+    var absent = new WorkspaceMarkdownPendingRecovery.Observation(null, null);
+    var observed = Map.of(first.id(), absent, second.id(), absent);
+    var cancelled = WorkspaceMarkdownDelete.conflictReceipt(conflict, review, observed, A);
+    var equivalent = WorkspaceMarkdownDelete.conflictReceipt(conflict, review, observed, B);
+    replica.publish(cancelled);
+    replica.publish(equivalent);
+    var verified = replica.refresh();
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, N);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(verified, N).cancelled);
+    assertEquals(WorkspaceMarkdownInventory.Action.SHARED_DELETED, action(plan.before, replica, baseline));
+    var retry = WorkspaceMarkdownUpdateJournal.beginDelete(verified, plan, A);
+    assertEquals(Set.of(cancelled.id(), equivalent.id()), retry.parents());
+    assertNotEquals(WorkspaceMarkdownUpdateJournal.backupName(first), WorkspaceMarkdownUpdateJournal.backupName(retry));
+    replica.publish(retry);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(replica.refresh(), N).pending);
+    assertEquals(Set.of(tomb.id()), replica.refresh().history(N, WorkspaceNote.KIND).headIds());
+  }
+
 }
