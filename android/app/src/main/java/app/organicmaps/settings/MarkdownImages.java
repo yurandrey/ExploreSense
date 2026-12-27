@@ -102,6 +102,15 @@ final class MarkdownImages
     return store(context).put(data);
   }
 
+  /** Worker-only bounded decode for inline source preview. Missing or
+   * invalid images retain visible source rather than hiding their link. */
+  static Bitmap inlineBitmap(Context context,String reference)
+  {
+    if(!MarkdownImageStore.validReference(reference)) return null;
+    try { return decode(store(context).read(reference)); }
+    catch(IOException | RuntimeException ignored) { return null; }
+  }
+
   void beginRender() { rendered = 0; }
 
   Object span(String reference)
