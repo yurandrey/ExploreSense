@@ -160,11 +160,32 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     {
       try
       {
-        String stored = store.read(id);
-        if (directEditor && stored == null) throw new IOException("Missing linked note");
-        if (stored != null) folder = store.folderOf(id);
-        showEditor(id,stored,state == null ? (stored == null ? "" : stored) :
-            state.getString("note_text",stored == null ? "" : stored));
+        WorkspaceNote current=store.readNote(id);
+        boolean hasDraft=state!=null && state.containsKey("note_text");
+        // A failed save must not silently adopt a newer catalog version as
+        // the base of an older draft after Activity recreation.
+        String reviewed=hasDraft?state.getString("note_base"):null;
+        String actual=current==null?"new":app.organicmaps.workspace.WorkspaceRevision.sha256(current.encode());
+        boolean recoverCopy=hasDraft && !actual.equals(reviewed);
+        if(recoverCopy)
+        {
+          id=NotesStore.newId();
+          current=null;
+          directEditor=false;
+          noteTrail.clear();
+          if(!folder.isEmpty() && !store.folders().contains(folder)) folder="";
+        }
+        else if(current!=null) folder=current.folder;
+        else if(directEditor && !hasDraft) throw new IOException("Missing linked note");
+        String stored=current==null?null:current.text;
+        showEditor(id,stored,hasDraft?state.getString("note_text",""):(stored==null?"":stored));
+        if(current!=null && titleEditor!=null)
+        {
+          // Keep the exact reviewed title/body as the optimistic save base.
+          savedTitle=current.title;
+          titleEditor.setText(current.title);
+        }
+        if(recoverCopy) linkMessage(R.string.es_notes_draft_recovered_copy);
         if (state != null && titleEditor != null)
         {
           if (state.containsKey("note_title"))
@@ -1496,7 +1517,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     try
     {
       if (existing) store.updateNote(editingId,savedTitle,savedText,title,value);
-      else store.write(editingId,folder,title,value);
+      else store.createNote(editingId,folder,title,value);
       savedText = value;
       savedTitle = title;
       existing = true;
@@ -1607,6 +1628,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       {
         out.putString("note_text",editor.getText().toString());
         out.putString("note_title",titleEditor.getText().toString());
+        if(!existing) out.putString("note_base","new");
+        else
+          try
+          {
+            var base=new WorkspaceNote(UUID.fromString(editingId),folder,savedTitle,savedText);
+            out.putString("note_base",app.organicmaps.workspace.WorkspaceRevision.sha256(base.encode()));
+          }
+          catch(IllegalArgumentException ignored) { /* Restore as a separate draft. */ }
       }
     }
   }
