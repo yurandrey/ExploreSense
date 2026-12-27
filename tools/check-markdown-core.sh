@@ -14,6 +14,9 @@ names=(WorkspaceNote WorkspaceRevision WorkspaceHistory WorkspaceMapOwnership
   WorkspaceMarkdownFile WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
   WorkspaceMarkdownConflict WorkspaceMarkdownUpdate WorkspaceMarkdownUpdateJournal
   WorkspaceMarkdownPendingRecovery WorkspaceMarkdownRestore WorkspaceMarkdownMove WorkspaceMarkdownDelete)
+printf 'Checking commit %s\n' "$(git rev-parse HEAD)"
+javac -version
+printf 'Compiling %s pure Java production classes\n' "${#names[@]}"
 sources=()
 for name in "${names[@]}"; do sources+=("$src/$name.java"); done
 javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -d "$work/classes" "${sources[@]}"
