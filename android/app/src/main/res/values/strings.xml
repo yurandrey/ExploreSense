@@ -1995,7 +1995,7 @@
     <string name="es_notes_insert_numbered">Numbered list</string>
     <string name="es_notes_insert_rule">Horizontal rule</string>
     <string name="es_notes_insert_callout">Callout template</string>
-    <string name="es_notes_image_local_notice">Choose a local JPEG or PNG (up to 12 MiB). The original is copied into private note attachments. Images are included in user-data backups. When a workspace is connected, saved and acknowledged note images synchronize through the selected local workspace while the app is open. Standalone Markdown export with images is not yet available.</string>
+    <string name="es_notes_image_local_notice">Choose a local JPEG or PNG (up to 12 MiB). The original is copied into private note attachments. Images are included in user-data backups. When a workspace is connected, saved and acknowledged note images synchronize through the selected local workspace while the app is open. Use Export all Markdown notes to create a portable ZIP with referenced images.</string>
     <string name="es_notes_image_failed">Image could not be inserted. The file may be unsupported, oversized, unavailable, or the note may have changed.</string>
     <string name="es_notes_image_unavailable">[Image unavailable]</string>
     <string name="es_notes_table_task_column">Use last column for checkboxes (within the chosen column count)</string>
@@ -2025,4 +2025,10 @@
     <string name="es_ws_image_sync_failed">Image synchronization deferred or failed. It will retry automatically.</string>
     <string name="es_ws_image_sync_batch">Images (last batch): checked %1$d, sent %2$d, received %3$d, unavailable %4$d</string>
     <string name="es_ws_image_sync_more">More images will be checked in subsequent scans.</string>
+    <string name="es_notes_export_package">Export all Markdown notes (ZIP)</string>
+    <string name="es_notes_import_package">Import Markdown package (ZIP)</string>
+    <string name="es_notes_export_package_notice">Export all saved notes, folders and referenced local images as ordinary Markdown files in a ZIP. Extract the notes folder to use it in another editor. Stable ExploreSense links and special syntax may not work in other editors. Missing images or nonportable names prevent export.</string>
+    <string name="es_notes_export_package_success">Markdown package saved and verified.</string>
+    <string name="es_notes_export_package_failed">Could not complete the Markdown export. Check available storage, note names and referenced images. The destination may contain an incomplete file.</string>
+    <string name="es_notes_package_images">Unique images to verify and restore: %1$d</string>
 </resources>
