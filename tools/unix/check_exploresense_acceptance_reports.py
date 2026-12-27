@@ -40,8 +40,41 @@ def verify(reports, required):
     return len(seen)
 
 
+def self_test():
+    from tempfile import TemporaryDirectory
+    with TemporaryDirectory() as directory:
+        reports = Path(directory)
+        required = {"example.A", "example.B"}
+        def write(name, cases):
+            (reports / f"TEST-{name}.xml").write_text(
+                "<testsuite>" + cases + "</testsuite>", encoding="utf-8")
+        def rejected():
+            try:
+                verify(reports, required)
+            except ValueError:
+                return
+            raise AssertionError("Incomplete or unsuccessful tests accepted")
+
+        rejected()
+        write("A", '<testcase classname="example.A" name="one"/>')
+        rejected()
+        write("B", '<testcase classname="example.B" name="two"><skipped/></testcase>')
+        rejected()
+        write("B", '<testcase classname="example.B" name="two"><failure/></testcase>')
+        rejected()
+        write("B", '<testcase classname="example.B" name="two"/>')
+        if verify(reports, required) != 2:
+            raise AssertionError("Complete successful reports rejected")
+    print("Acceptance report verifier: 5 self-checks passed")
+
+
 if __name__ == "__main__":
     try:
+        if sys.argv[1:] == ["--self-test"]:
+            self_test()
+            sys.exit(0)
+        if sys.argv[1:]:
+            sys.exit("Usage: check_exploresense_acceptance_reports.py [--self-test]")
         count = verify(REPORTS, expected_classes())
         print(f"Verified executed Android regression reports for {count} required classes")
     except (OSError, ValueError, ET.ParseError) as exc:
