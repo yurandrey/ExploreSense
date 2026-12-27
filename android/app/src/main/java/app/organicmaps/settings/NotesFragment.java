@@ -43,6 +43,7 @@ import app.organicmaps.workspace.MarkdownQuickInsert;
 import app.organicmaps.workspace.MarkdownTasks;
 import app.organicmaps.workspace.MarkdownEditHistory;
 import app.organicmaps.workspace.MarkdownNoteLinks;
+import app.organicmaps.workspace.MarkdownNoteSearch;
 import app.organicmaps.workspace.MarkdownCallouts;
 import app.organicmaps.workspace.WorkspaceNote;
 import java.io.IOException;
@@ -80,7 +81,9 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private String folder = "";
   private boolean directEditor;
   private final ArrayDeque<String> noteTrail = new ArrayDeque<>();
-  private boolean linkBusy;
+  private boolean linkBusy, searchBusy;
+  private long searchGeneration;
+  private androidx.appcompat.app.AlertDialog searchDialog;
   private boolean workspaceViewRegistered;
   private ActivityResultLauncher<Intent> markdownImportLauncher, imageLauncher, packageImportLauncher, packageExportLauncher;
   private EditText imageEditor;
@@ -443,6 +446,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   private void renderList()
   {
+    invalidateSearch();
     closeMarkdownPreview();
     editingId = savedText = savedTitle = null;
     editor = titleEditor = null;
@@ -468,6 +472,9 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       LinearLayout actions = page.row(page.body);
       page.button(actions,R.string.es_notes_new).setOnClickListener(v -> showEditor(NotesStore.newId(),null,""));
       page.button(actions,R.string.es_notes_new_folder).setOnClickListener(v -> editFolder(false));
+      LinearLayout searchActions=page.row(page.body);
+      page.button(searchActions,R.string.es_notes_search).setOnClickListener(v -> chooseSearch(""));
+      page.button(searchActions,R.string.es_notes_tags).setOnClickListener(v -> runNoteSearch("",true));
       page.button(page.body,R.string.es_notes_import_markdown).setOnClickListener(v -> chooseMarkdownImport());
       page.button(page.body,R.string.es_notes_import_package).setOnClickListener(v -> choosePortablePackage(false));
       page.button(page.body,R.string.es_notes_export_package).setOnClickListener(v -> choosePortablePackage(true));
@@ -498,6 +505,121 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       }
     }
     catch (IOException ex) { error(); }
+  }
+
+  private void invalidateSearch()
+  {
+    searchGeneration++;
+    searchBusy=false;
+    if(searchDialog!=null)
+    {
+      searchDialog.dismiss();
+      searchDialog=null;
+    }
+  }
+
+  private void chooseSearch(String query)
+  {
+    if(page==null || editor!=null || searchBusy || importExecutor==null || !isResumed()) return;
+    if(searchDialog!=null) searchDialog.dismiss();
+    EditText input=new EditText(requireContext());
+    input.setSingleLine(true);
+    input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(MarkdownNoteSearch.MAX_QUERY)});
+    input.setHint(R.string.es_notes_search_hint);
+    input.setText(query);
+    input.setSelection(input.length());
+    searchDialog=new PaletteAlertDialogBuilder(requireContext())
+        .setTitle(R.string.es_notes_search).setView(input)
+        .setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(R.string.es_notes_search,(d,w)->runNoteSearch(input.getText().toString(),false))
+        .create();
+    searchDialog.show();
+  }
+
+  private void runNoteSearch(String query,boolean browseTags)
+  {
+    if(page==null || editor!=null || searchBusy || importExecutor==null || !isResumed()) return;
+    InstrumentPage expectedPage=page;
+    long token=++searchGeneration;
+    searchBusy=true;
+    Context context=requireContext().getApplicationContext();
+    importExecutor.execute(()->{
+      try
+      {
+        var index=new MarkdownNoteSearch.Index(NotesStore.workspaceSnapshot(context).notes);
+        var result=index.search(query);
+        importHandler.post(()->{
+          if(token!=searchGeneration) return;
+          searchBusy=false;
+          if(page!=expectedPage || editor!=null || !isAdded() || !isResumed()) return;
+          if(browseTags) showSearchTags(result.tags());
+          else showSearchResults(query,result);
+        });
+      }
+      catch(Exception ex)
+      {
+        importHandler.post(()->{
+          if(token!=searchGeneration) return;
+          searchBusy=false;
+          if(page==expectedPage && editor==null && isAdded() && isResumed())
+            linkMessage(R.string.es_notes_search_failed);
+        });
+      }
+    });
+  }
+
+  private void showSearchTags(List<String> tags)
+  {
+    if(tags.isEmpty())
+    {
+      linkMessage(R.string.es_notes_tags_empty);
+      return;
+    }
+    CharSequence[] labels=new CharSequence[tags.size()];
+    for(int i=0;i<tags.size();i++) labels[i]="#"+tags.get(i);
+    searchDialog=new PaletteAlertDialogBuilder(requireContext())
+        .setTitle(R.string.es_notes_tags).setItems(labels,(d,w)->{
+          if(page!=null && editor==null && isResumed()) runNoteSearch("#"+tags.get(w),false);
+        }).setNegativeButton(android.R.string.cancel,null).create();
+    searchDialog.show();
+  }
+
+  private void showSearchResults(String query,MarkdownNoteSearch.Result result)
+  {
+    CharSequence[] labels=new CharSequence[result.hits().size()];
+    Map<String,Integer> counts=new LinkedHashMap<>();
+    for(var hit:result.hits()) counts.merge(noteLinkLabel(hit.note()),1,Integer::sum);
+    for(int i=0;i<labels.length;i++)
+    {
+      var hit=result.hits().get(i);
+      String label=noteLinkLabel(hit.note());
+      if(counts.get(label)>1) label+=" ("+(i+1)+")";
+      labels[i]=label+(hit.preview().isEmpty()?"":"\n"+hit.preview());
+    }
+    String title=getString(R.string.es_notes_search_results,result.hits().size(),result.total());
+    var builder=new PaletteAlertDialogBuilder(requireContext()).setTitle(title)
+        .setNegativeButton(android.R.string.cancel,null)
+        .setNeutralButton(R.string.es_notes_search_refine,(d,w)->chooseSearch(query));
+    if(labels.length==0) builder.setMessage(R.string.es_notes_search_empty);
+    else builder.setItems(labels,(d,w)->openSearchHit(result.hits().get(w).note()));
+    searchDialog=builder.create();
+    searchDialog.show();
+  }
+
+  private void openSearchHit(WorkspaceNote note)
+  {
+    if(page==null || editor!=null || !isResumed()) return;
+    try
+    {
+      String id=note.id.toString(), current=store.read(id);
+      if(current==null || !current.equals(note.text) ||
+          !store.titleOf(id).equals(note.title) || !store.folderOf(id).equals(note.folder))
+      { linkMessage(R.string.es_notes_link_changed); return; }
+      folder=note.folder;
+      showEditor(id,current,current);
+      setNoteMode(NoteMode.READ);
+    }
+    catch(IOException ex) { error(); }
   }
 
   private Button listButton(String label)
@@ -1344,6 +1466,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   @Override public void onDestroyView()
   {
+    invalidateSearch();
     closeMarkdownPreview();
     editor = titleEditor = null;
     page = null;
