@@ -503,7 +503,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     page.button(inserts, R.string.es_notes_insert_image).setOnClickListener(v -> chooseImage());
     page.button(inserts, R.string.es_notes_insert_more).setOnClickListener(v -> chooseQuickInsert());
 
-    editor = new EditText(requireContext());
+    MarkdownInlineEditor.SourceView sourceEditor = new MarkdownInlineEditor.SourceView(requireContext());
+    editor = sourceEditor;
     editor.setGravity(Gravity.TOP | Gravity.START);
     editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE |
         InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
@@ -512,7 +513,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     editor.setMinLines(8);
     editor.setHint(R.string.es_notes_hint);
     editor.setText(draft);
-    inlineEditor = new MarkdownInlineEditor(editor);
+    inlineEditor = new MarkdownInlineEditor(sourceEditor);
     page.body.addView(editor,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     renderedNote = page.text(page.body, 16, false);
