@@ -8,6 +8,7 @@
 #include "kml/exploresense_track_analysis.hpp"
 
 #include "geometry/mercator.hpp"
+#include "i18n/localisation.hpp"
 
 #include "coding/file_reader.hpp"
 #include "coding/writer.hpp"
@@ -647,6 +648,30 @@ UNIT_TEST(ExploreSense_GpxPreserveSamplesScope)
   auto const copy = LoadGpxFromString(output);
   TEST_EQUAL(copy.m_tracksData[0].m_geometry, data.m_tracksData[0].m_geometry, ());
   TEST_EQUAL(copy.m_tracksData[1].m_geometry, data.m_tracksData[1].m_geometry, ());
+}
+
+UNIT_TEST(ExploreSense_GpxMapNoteIdentityRoundTrip)
+{
+  auto data = LoadGpxFromString(
+      "<gpx><wpt lat=\"60\" lon=\"25\"/><trk><trkseg>"
+      "<trkpt lat=\"60\" lon=\"25\"/><trkpt lat=\"61\" lon=\"25\"/>"
+      "</trkseg></trk></gpx>");
+  TEST_EQUAL(data.m_bookmarksData.size(), 1, ());
+  TEST_EQUAL(data.m_tracksData.size(), 1, ());
+  auto const lang = localisation::kDefaultNameIndex;
+  std::string const point = "Waypoint & <description>\n"
+      "[ExploreSense-object:00000000-0000-0000-0000-000000000001]\n"
+      "[ExploreSense-note:00000000-0000-0000-0000-000000000003]";
+  std::string const track = "Track & <description>\n"
+      "[ExploreSense-object:00000000-0000-0000-0000-000000000002]\n"
+      "[ExploreSense-note:00000000-0000-0000-0000-000000000003]";
+  data.m_bookmarksData[0].m_description[lang] = point;
+  data.m_tracksData[0].m_description[lang] = track;
+  auto const restored = LoadGpxFromString(Serialize(data));
+  TEST_EQUAL(restored.m_bookmarksData.size(), 1, ());
+  TEST_EQUAL(restored.m_tracksData.size(), 1, ());
+  TEST_EQUAL(restored.m_bookmarksData[0].m_description.at(lang), point, ());
+  TEST_EQUAL(restored.m_tracksData[0].m_description.at(lang), track, ());
 }
 
 }  // namespace gpx_tests
