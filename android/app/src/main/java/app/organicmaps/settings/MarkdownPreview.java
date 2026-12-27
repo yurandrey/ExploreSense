@@ -72,12 +72,9 @@ final class MarkdownPreview
     this.open = open;
     int textColor=view.getCurrentTextColor();
     darkBackground=(Color.red(textColor)*299+Color.green(textColor)*587+Color.blue(textColor)*114)>128000;
-    calloutLabels=new String[]{context.getString(R.string.es_notes_callout_note),
-        context.getString(R.string.es_notes_callout_tip), context.getString(R.string.es_notes_callout_info),
-        context.getString(R.string.es_notes_callout_important), context.getString(R.string.es_notes_callout_warning),
-        context.getString(R.string.es_notes_callout_caution), context.getString(R.string.es_notes_callout_success),
-        context.getString(R.string.es_notes_callout_question), context.getString(R.string.es_notes_callout_example),
-        context.getString(R.string.es_notes_callout_quote)};
+    calloutLabels=new String[MarkdownCallouts.Kind.values().length];
+    for(var type:MarkdownCallouts.Kind.values())
+      calloutLabels[type.ordinal()]=calloutLabel(context,type);
     TablePlugin tables = TablePlugin.create(context);
     movement = new MarkdownTaskMovement(view, tables.theme().tableCellPadding());
     MarkdownImages images = new MarkdownImages(context);
@@ -192,6 +189,23 @@ final class MarkdownPreview
           }
         })
         .build();
+  }
+
+  static String calloutLabel(Context context,MarkdownCallouts.Kind kind)
+  {
+    return context.getString(switch(kind)
+    {
+      case NOTE -> R.string.es_notes_callout_note;
+      case TIP -> R.string.es_notes_callout_tip;
+      case INFO -> R.string.es_notes_callout_info;
+      case IMPORTANT -> R.string.es_notes_callout_important;
+      case WARNING -> R.string.es_notes_callout_warning;
+      case CAUTION -> R.string.es_notes_callout_caution;
+      case SUCCESS -> R.string.es_notes_callout_success;
+      case QUESTION -> R.string.es_notes_callout_question;
+      case EXAMPLE -> R.string.es_notes_callout_example;
+      case QUOTE -> R.string.es_notes_callout_quote;
+    });
   }
 
   private int calloutColor(MarkdownCallouts.Kind kind)
