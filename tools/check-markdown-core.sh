@@ -3,6 +3,7 @@
 # Checkpoint: private revision publication fault recovery.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
+python3 tools/unix/check_exploresense_acceptance_reports.py --self-test
 # Validate the localized workspace UI references without an Android build.
 python3 - <<'PY'
 from pathlib import Path
