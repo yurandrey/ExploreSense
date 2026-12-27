@@ -143,7 +143,8 @@ public final class WorkspaceMarkdownPendingRecovery
       boolean restoring = "restore_pending".equals(parts[3]);
       boolean moving = "move_pending".equals(parts[3]);
       boolean pending = "pending".equals(parts[3]) || restoring || moving;
-      String base = pending || parts[3].endsWith("cancelled") ? parts[1] : parts[2];
+      String base = pending || parts[3].endsWith("cancelled") || parts[3].startsWith("delete_aborted-")
+          ? parts[1] : parts[2];
       if (!includes(revisions, anchor, base)) throw new IOException("Recovery would regress journal");
       if (!pending) continue;
       if (!includes(revisions, current, parts[2]))
