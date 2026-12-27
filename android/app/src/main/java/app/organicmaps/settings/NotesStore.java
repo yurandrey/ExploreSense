@@ -522,6 +522,9 @@ public final class NotesStore
       commit(result);
       return result;
     }
+    // Without an index, existing Markdown bodies may belong to a newer catalog.
+    // Never resurrect legacy .txt remnants or infer a catalog from orphan bodies.
+    if (new File(directory, "markdown").exists()) throw new IOException("Missing Markdown index");
     File[] entries = directory.listFiles();
     if (entries == null) throw new IOException("Cannot list notes");
     Set<String> seen = new LinkedHashSet<>();
@@ -539,11 +542,12 @@ public final class NotesStore
     }
     if (!result.notes.isEmpty())
     {
+      // Commit the complete inline legacy snapshot before staging Markdown bodies.
+      // A retry can recover this index even if migration stops midway.
+      writeIndex(encode(result));
       commit(result);
       for (String id : result.notes.keySet()) new AtomicFile(new File(directory,id+".txt")).delete();
     }
-    else if (new File(directory, "markdown").exists())
-      throw new IOException("Missing Markdown index");
     else commit(result);
     return result;
   }
