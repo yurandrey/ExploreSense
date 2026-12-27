@@ -47,7 +47,7 @@ public final class MarkdownTasks
 
   private static boolean marker(String source, int p)
   {
-    return p >= 0 && p + 2 < source.length() && source.charAt(p) == '[' &&
+    return p >= 0 && p <= source.length()-3 && source.charAt(p) == '[' &&
         source.charAt(p + 2) == ']' &&
         (source.charAt(p + 1) == ' ' || source.charAt(p + 1) == 'x' || source.charAt(p + 1) == 'X');
   }
@@ -76,7 +76,8 @@ public final class MarkdownTasks
     if (source.length() > WorkspaceNote.MAX_CHARS) return new Plan(original, empty);
     List<Integer> positions = new ArrayList<>();
     for (int p = 0; p + 2 < source.length(); p++)
-      if (marker(source,p))
+      if (marker(source,p) && (p == 0 || source.charAt(p-1) != '\\') &&
+          (p+3 == source.length() || source.charAt(p+3) != ':'))
       {
         if (positions.size() >= MAX_MARKERS) return new Plan(original, empty);
         positions.add(p);
