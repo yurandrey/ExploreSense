@@ -62,12 +62,14 @@ public final class SafRevisionStore implements RevisionStore
 
   /** Each publication uses a random suffix so concurrent writers never overwrite
    * one another. A valid duplicate represents the same immutable revision. */
-  private Map<String, List<Uri>> scan() throws IOException
+  private record Entry(Uri uri, String mime) {}
+
+  private Map<String, Entry> directoryEntries() throws IOException
   {
     workspace.verify();
     checkGrant();
     Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(directory));
-    Map<String, List<Uri>> result = new TreeMap<>();
+    Map<String, Entry> result = new TreeMap<>();
     int count = 0;
     Set<String> names = new HashSet<>(), ids = new HashSet<>();
     try (Cursor cursor = resolver.query(children, COLUMNS, null, null, null))
@@ -80,20 +82,30 @@ public final class SafRevisionStore implements RevisionStore
         if (name == null || document == null || mime == null ||
             document.equals(DocumentsContract.getDocumentId(directory)) ||
             !names.add(name) || !ids.add(document)) throw new IOException("Ambiguous shared revision entry");
-        if (!name.endsWith(SUFFIX)) continue;
-        if (Document.MIME_TYPE_DIR.equals(cursor.getString(2)) ||
-            !name.matches("[0-9a-f]{64}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.esr"))
-          throw new IOException("Unexpected shared revision filename");
-        String id = name.substring(0, 64);
-        Uri uri = DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0));
-        List<Uri> copies = result.computeIfAbsent(id, key -> new ArrayList<>());
-        if (copies.size() >= 16) throw new IOException("Too many revision copies");
-        copies.add(uri);
-        if (result.size() > 10000) throw new IOException("Revision count limit");
+        result.put(name, new Entry(DocumentsContract.buildDocumentUriUsingTree(tree, document), mime));
       }
       SafWorkspace.requireCompleteCursor(cursor);
     }
     catch (RuntimeException ex) { throw new IOException("Shared revision listing failed", ex); }
+    return result;
+  }
+
+  private Map<String, List<Uri>> scan() throws IOException
+  {
+    Map<String, List<Uri>> result = new TreeMap<>();
+    for (var item : directoryEntries().entrySet())
+    {
+      String name = item.getKey();
+      if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(SUFFIX)) continue;
+      if (Document.MIME_TYPE_DIR.equals(item.getValue().mime()) ||
+          !name.matches("[0-9a-f]{64}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.esr"))
+        throw new IOException("Unexpected shared revision filename");
+      String id = name.substring(0, 64);
+      List<Uri> copies = result.computeIfAbsent(id, key -> new ArrayList<>());
+      if (copies.size() >= 16) throw new IOException("Too many revision copies");
+      copies.add(item.getValue().uri());
+      if (result.size() > 10000) throw new IOException("Revision count limit");
+    }
     return result;
   }
 
@@ -115,20 +127,37 @@ public final class SafRevisionStore implements RevisionStore
     catch (RuntimeException ex) { throw new IOException("Shared revision read failed", ex); }
   }
 
-  private String displayName(Uri uri) throws IOException
+  private static Entry named(Map<String, Entry> entries, String name) throws IOException
   {
-    try (Cursor cursor = resolver.query(uri, COLUMNS, null, null, null))
+    Entry found = null;
+    for (var item : entries.entrySet())
+      if (item.getKey().equalsIgnoreCase(name))
+      {
+        if (found != null || !item.getKey().equals(name))
+          throw new IOException("Ambiguous revision path");
+        found = item.getValue();
+      }
+    return found;
+  }
+
+  private static void requireNew(Map<String, Entry> before, Map<String, Entry> after,
+      String name, Uri uri) throws IOException
+  {
+    Entry entry = named(after, name);
+    if (uri == null || named(before, name) != null || entry == null ||
+        !uri.equals(entry.uri()) || Document.MIME_TYPE_DIR.equals(entry.mime()))
+      throw new IOException("Revision creation identity mismatch");
+    for (Entry old : before.values())
+      if (uri.equals(old.uri())) throw new IOException("Provider reused existing revision document");
+  }
+
+  private void requireEmpty(Uri uri) throws IOException
+  {
+    try (InputStream in = resolver.openInputStream(uri))
     {
-      SafWorkspace.requireCompleteCursor(cursor);
-      if (!cursor.moveToFirst() || !DocumentsContract.getDocumentId(uri).equals(cursor.getString(0)))
-        throw new IOException("Document unavailable");
-      String name = cursor.getString(1), mime = cursor.getString(2);
-      if (name == null || mime == null || Document.MIME_TYPE_DIR.equals(mime) || cursor.moveToNext())
-        throw new IOException("Invalid document identity");
-      SafWorkspace.requireCompleteCursor(cursor);
-      return name;
+      if (in == null || in.read() != -1) throw new IOException("New revision stage is not empty");
     }
-    catch (RuntimeException ex) { throw new IOException("Cannot inspect document", ex); }
+    catch (RuntimeException ex) { throw new IOException("Cannot inspect revision stage", ex); }
   }
 
   @Override public List<String> listIds() throws IOException { return new ArrayList<>(scan().keySet()); }
@@ -168,9 +197,14 @@ public final class SafRevisionStore implements RevisionStore
     String stageName = name + ".part";
     try
     {
+      Map<String, Entry> before = directoryEntries();
+      if (named(before, stageName) != null || named(before, name) != null)
+        throw new IOException("Revision destination occupied");
       Uri staged = DocumentsContract.createDocument(resolver, directory, "application/octet-stream", stageName);
-      if (staged == null || !stageName.equals(displayName(staged)))
-        throw new IOException("Provider changed staging filename");
+      requireNew(before, directoryEntries(), stageName, staged);
+      requireEmpty(staged);
+      requireNew(before, directoryEntries(), stageName, staged);
+      requireEmpty(staged);
       try (OutputStream out = resolver.openOutputStream(staged, "wt"))
       {
         if (out == null) throw new IOException("Cannot open staging file");
@@ -178,12 +212,21 @@ public final class SafRevisionStore implements RevisionStore
         out.flush();
       }
       readDocument(staged, revision.id());
-      workspace.verify();
+      Map<String, Entry> preRename = directoryEntries();
+      requireNew(before, preRename, stageName, staged);
+      if (named(preRename, name) != null) throw new IOException("Revision destination occupied");
       Uri published = DocumentsContract.renameDocument(resolver, staged, name);
-      if (published == null) throw new IOException("Provider could not publish revision");
+      Map<String, Entry> after = directoryEntries();
+      Entry entry = named(after, name);
+      if (published == null || entry == null || !published.equals(entry.uri()) ||
+          Document.MIME_TYPE_DIR.equals(entry.mime()) || named(after, stageName) != null)
+        throw new IOException("Revision publication identity mismatch");
+      for (var old : preRename.entrySet())
+        if (!old.getKey().equals(stageName) && old.getValue().uri().equals(published))
+          throw new IOException("Provider reused existing revision document");
       // The old URI may now refer to the published file. Never delete it.
-      if (!name.equals(displayName(published))) throw new IOException("Provider changed published filename");
       readDocument(published, revision.id());
+      read(revision.id());
       workspace.verify();
     }
     catch (RuntimeException ex) { throw new IOException("Shared revision publication failed", ex); }
