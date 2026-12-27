@@ -950,3 +950,36 @@ UNIT_TEST(ExploreSense_KmlMeasurementAssociation)
   TEST(bad.m_tracksData[0].m_properties.find(kml::kExploreSenseMeasurementsProperty) ==
        bad.m_tracksData[0].m_properties.end(), ());
 }
+
+UNIT_TEST(ExploreSense_KmlMapNoteIdentityRoundTrip)
+{
+  auto data = GenerateKmlFileData();
+  std::string const point = "Waypoint & <description>\n"
+      "[ExploreSense-object:00000000-0000-0000-0000-000000000001]\n"
+      "[ExploreSense-note:00000000-0000-0000-0000-000000000003]";
+  std::string const track = "Track & <description>\n"
+      "[ExploreSense-object:00000000-0000-0000-0000-000000000002]\n"
+      "[ExploreSense-note:00000000-0000-0000-0000-000000000003]";
+  TEST_EQUAL(data.m_bookmarksData.size(), 1, ());
+  TEST(!data.m_tracksData.empty(), ());
+  data.m_bookmarksData[0].m_description[kDefaultLang] = point;
+  data.m_tracksData[0].m_description[kDefaultLang] = track;
+
+  std::string xml;
+  MemWriter<decltype(xml)> sink(xml);
+  kml::SerializerKml(data).Serialize(sink);
+  kml::FileData copy;
+  kml::DeserializerKml(copy).Deserialize(MemReader(xml.data(), xml.size()));
+  TEST_EQUAL(copy.m_bookmarksData.size(), data.m_bookmarksData.size(), ());
+  TEST_EQUAL(copy.m_tracksData.size(), data.m_tracksData.size(), ());
+  TEST_EQUAL(copy.m_bookmarksData[0].m_description.at(kDefaultLang), point, ());
+  TEST_EQUAL(copy.m_tracksData[0].m_description.at(kDefaultLang), track, ());
+
+  std::vector<uint8_t> buffer;
+  MemWriter<decltype(buffer)> binarySink(buffer);
+  kml::binary::SerializerKml(data).Serialize(binarySink);
+  kml::FileData binaryCopy;
+  kml::binary::DeserializerKml(binaryCopy).Deserialize(MemReader(buffer.data(), buffer.size()));
+  TEST_EQUAL(binaryCopy.m_bookmarksData[0].m_description.at(kDefaultLang), point, ());
+  TEST_EQUAL(binaryCopy.m_tracksData[0].m_description.at(kDefaultLang), track, ());
+}
