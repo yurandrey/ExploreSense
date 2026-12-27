@@ -75,13 +75,14 @@ public final class WorkspaceMarkdownUpdateJournal
         String[] parts = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1);
         boolean recovered = parts.length == 4 && parts[3].matches("recovered-[0-9a-f]{64}");
         boolean restore = parts.length == 4 &&
-            ("restore_pending".equals(parts[3]) || "restore_done".equals(parts[3]));
+            ("restore_pending".equals(parts[3]) || "restore_done".equals(parts[3]) ||
+             "restore_cancelled".equals(parts[3]));
         if (parts.length != 4 || !"ESMU1".equals(parts[0]) ||
             !WorkspaceRevision.validHash(parts[1]) || !WorkspaceRevision.validHash(parts[2]) ||
             !("pending".equals(parts[3]) || "done".equals(parts[3]) || "cancelled".equals(parts[3]) || "settled".equals(parts[3]) || recovered || restore))
           throw new IOException("Invalid Markdown update payload");
         boolean pending = "pending".equals(parts[3]) || "restore_pending".equals(parts[3]);
-        boolean cancelled = "cancelled".equals(parts[3]);
+        boolean cancelled = "cancelled".equals(parts[3]) || "restore_cancelled".equals(parts[3]);
         boolean settled = "settled".equals(parts[3]) || recovered;
         if (!Arrays.equals(record.payload(), payload(parts[1], parts[2], parts[3])))
           throw new IOException("Noncanonical Markdown update record");
@@ -343,6 +344,21 @@ public final class WorkspaceMarkdownUpdateJournal
     files.acknowledgeExact(snapshot, projected, Map.of(note, head));
     var receipt = new WorkspaceRevision(objectId(note), author, KIND, Set.of(intent.id()), false,
         payload(head, head, "restore_done"));
+    snapshot.requireCapacity(List.of(receipt));
+    return receipt;
+  }
+
+  /** Close a reviewed restore intent without touching a still absent file
+   * or its retained stage. The caller must separately verify its phase. */
+  static WorkspaceRevision cancelRestore(WorkspaceReplica.Snapshot snapshot,
+      WorkspaceMarkdownInventory files, Map<UUID, String> projected, UUID note,
+      WorkspaceRevision intent, UUID author, String head) throws IOException
+  {
+    if (author == null) throw new IOException("Missing Markdown restore author");
+    var plan = WorkspaceMarkdownRestore.recover(snapshot, files, projected, note, intent, head);
+    if (!plan.before.sameFiles(files)) throw new IOException("Markdown restored document already exists");
+    var receipt = new WorkspaceRevision(objectId(note), author, KIND, Set.of(intent.id()), false,
+        payload(head, head, "restore_cancelled"));
     snapshot.requireCapacity(List.of(receipt));
     return receipt;
   }
