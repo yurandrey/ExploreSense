@@ -14,9 +14,11 @@ import io.noties.markwon.MarkwonSpansFactory;
 import io.noties.markwon.MarkwonVisitor;
 import io.noties.markwon.core.CoreProps;
 import app.organicmaps.workspace.MarkdownTasks;
+import app.organicmaps.workspace.MarkdownNoteLinks;
 import io.noties.markwon.image.ImageProps;
 import org.commonmark.node.Image;
 import org.commonmark.node.ListItem;
+import org.commonmark.node.Link;
 import org.commonmark.node.Node;
 import org.commonmark.node.OrderedList;
 import org.commonmark.node.Text;
@@ -35,8 +37,10 @@ final class MarkdownPreview
   private final TextView view;
   private final MarkdownTaskMovement movement;
   private final TaskToggle toggle;
+  private final NoteOpen open;
   // Accessed only by the serialized rendering worker.
   private MarkdownTasks.Plan taskPlan;
+  private MarkdownNoteLinks.Plan linkPlan;
   private String renderSource;
   private long renderGeneration;
   private final Runnable tick = this::start;
@@ -46,10 +50,13 @@ final class MarkdownPreview
 
   @FunctionalInterface interface TaskToggle { void toggle(String reviewedSource, int offset); }
 
-  MarkdownPreview(Context context, TextView view, TaskToggle toggle)
+  @FunctionalInterface interface NoteOpen { void open(String source, MarkdownNoteLinks.Ref ref); }
+
+  MarkdownPreview(Context context, TextView view, TaskToggle toggle, NoteOpen open)
   {
     this.view = view;
     this.toggle = toggle;
+    this.open = open;
     TablePlugin tables = TablePlugin.create(context);
     movement = new MarkdownTaskMovement(view, tables.theme().tableCellPadding());
     MarkdownImages images = new MarkdownImages(context);
@@ -76,7 +83,7 @@ final class MarkdownPreview
               var task = taskPlan == null ? null : taskPlan.tasks.get(text);
               if (task == null)
               {
-                visitor.builder().append(text.getLiteral());
+                appendText(visitor,text,0);
                 return;
               }
               String literal = text.getLiteral();
@@ -89,7 +96,20 @@ final class MarkdownPreview
                 if (!closed && generation == token && view.isShown())
                   toggle.toggle(source,task.offset);
               }));
-              visitor.builder().append(literal.substring(task.textOffset+3));
+              appendText(visitor,text,task.textOffset+3);
+            });
+
+            builder.on(Link.class, (visitor, link) -> {
+              int start=visitor.length();
+              visitor.visitChildren(link);
+              var ref=linkPlan==null?null:linkPlan.links.get(link);
+              if (ref!=null) visitor.setSpans(start,linkSpan(ref));
+              else
+              {
+                // All other links remain inert, even if formatted by Markwon.
+                CoreProps.LINK_DESTINATION.set(visitor.renderProps(),link.getDestination());
+                visitor.setSpansForNodeOptional(link,start);
+              }
             });
 
             // Preserve list indentation and normal numbering. A mapped task
@@ -131,6 +151,32 @@ final class MarkdownPreview
         .build();
   }
 
+  private MarkdownTaskMovement.TaskSpan linkSpan(MarkdownNoteLinks.Ref ref)
+  {
+    String source=renderSource;
+    long token=renderGeneration;
+    return new MarkdownTaskMovement.TaskSpan(() -> {
+      if (!closed && generation==token && view.isShown()) open.open(source,ref);
+    },false);
+  }
+
+  private void appendText(MarkwonVisitor visitor, Text text, int from)
+  {
+    String literal=text.getLiteral();
+    var pieces=linkPlan==null?null:linkPlan.wiki.get(text);
+    if (pieces!=null)
+      for (var piece:pieces)
+      {
+        if (piece.start<from) continue;
+        visitor.builder().append(literal.substring(from,piece.start));
+        int start=visitor.length();
+        visitor.builder().append(piece.ref.label);
+        visitor.setSpans(start,linkSpan(piece.ref));
+        from=piece.end;
+      }
+    visitor.builder().append(literal.substring(from));
+  }
+
   void request(String text)
   {
     if (closed) return;
@@ -160,14 +206,15 @@ final class MarkdownPreview
       try
       {
         taskPlan = MarkdownTasks.prepare(source,markwon::parse);
+        linkPlan = MarkdownNoteLinks.prepare(source,taskPlan.document,markwon::parse);
         renderSource = source;
         renderGeneration = token;
         rendered = markwon.render(taskPlan.document);
-        interactive = !taskPlan.tasks.isEmpty();
+        interactive = !taskPlan.tasks.isEmpty() || !linkPlan.wiki.isEmpty() || !linkPlan.links.isEmpty();
         if (rendered.length() == 0 && !source.isEmpty()) rendered = null;
       }
       catch (RuntimeException | StackOverflowError ex) { rendered = null; }
-      finally { taskPlan = null; renderSource = null; }
+      finally { taskPlan = null; linkPlan = null; renderSource = null; }
       final Spanned result = rendered;
       final boolean clickable = result != null && interactive;
       main.post(() -> {
