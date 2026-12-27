@@ -14,7 +14,7 @@ public final class MapNoteTargets
 {
   private MapNoteTargets() {}
   public record Item(MarkdownMapLinks.Kind kind,long nativeId,long categoryId,
-      String category,String name,String description) {}
+      String category,String name,String description,String detail) {}
 
   public static List<Item> list() throws IOException
   {
@@ -40,7 +40,8 @@ public final class MapNoteTargets
         if(info==null || !bookmarks.add(id) || items.size()>=10000)
           throw new IOException("Ambiguous or oversized bookmark inventory");
         items.add(new Item(MarkdownMapLinks.Kind.BOOKMARK,id,category.getId(),
-            category.getName(),info.getName(),manager.getBookmarkDescription(id)));
+            category.getName(),info.getName(),manager.getBookmarkDescription(id),
+            String.format(java.util.Locale.ROOT,"%.7f, %.7f",info.getLat(),info.getLon())));
       }
       for(int i=0;i<category.getTracksCount();i++)
       {
@@ -49,7 +50,7 @@ public final class MapNoteTargets
         if(track==null || !tracks.add(id) || items.size()>=10000)
           throw new IOException("Ambiguous or oversized track inventory");
         items.add(new Item(MarkdownMapLinks.Kind.TRACK,id,category.getId(),
-            category.getName(),track.getName(),manager.getTrackDescription(id)));
+            category.getName(),track.getName(),manager.getTrackDescription(id),track.getLength().toString()));
       }
     }
     return List.copyOf(items);
