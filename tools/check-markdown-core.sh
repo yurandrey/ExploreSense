@@ -18,6 +18,7 @@ ET.parse(prefs)
 refs = set(re.findall(r"R\.string\.(es_(?:md_|ws_markdown)\w*)", fragment))
 refs.update(re.findall(r"@string/(es_(?:md_|ws_markdown)\w*)", xml))
 refs.update(re.findall(r"R\.string\.(es_notes?_\w*)", notes_fragment))
+refs.update(re.findall(r"R\.string\.(es_notes?_\w*)", (root / "java/app/organicmaps/settings/MarkdownImages.java").read_text(encoding="utf-8")))
 for locale in ("values", "values-ru"):
     strings = ET.parse(root / "res" / locale / "strings.xml").getroot()
     counts = collections.Counter(e.get("name") for e in strings.findall("string"))
@@ -35,7 +36,7 @@ src=android/app/src/main/java/app/organicmaps/workspace
 testsrc=android/app/src/test/java/app/organicmaps/workspace
 names=(WorkspaceNote WorkspaceRevision WorkspaceHistory WorkspaceMapOwnership
   RevisionStore WorkspaceReplica WorkspaceNoteSync WorkspaceNoteResolution WorkspaceDeviceRecord
-  WorkspaceMarkdownFile MarkdownImportPlan MarkdownSourceEdit WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
+  WorkspaceMarkdownFile MarkdownImportPlan MarkdownSourceEdit MarkdownQuickInsert MarkdownImageStore WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
   WorkspaceMarkdownConflict WorkspaceMarkdownUpdate WorkspaceMarkdownUpdateJournal
   WorkspaceMarkdownPendingRecovery WorkspaceMarkdownRestore WorkspaceMarkdownMove WorkspaceMarkdownDelete)
 printf 'Checking commit %s\n' "$(git rev-parse HEAD)"
@@ -48,8 +49,12 @@ cp="$work/classes:$JUNIT_JAR:$HAMCREST_JAR"
 javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$cp" -d "$work/classes" \
   "$testsrc/WorkspaceMarkdownInventoryTest.java" \
   "$testsrc/MarkdownImportPlanTest.java" \
-  "$testsrc/MarkdownSourceEditTest.java"
+  "$testsrc/MarkdownSourceEditTest.java" \
+  "$testsrc/MarkdownQuickInsertTest.java" \
+  "$testsrc/MarkdownImageStoreTest.java"
 java -cp "$cp" org.junit.runner.JUnitCore \
   app.organicmaps.workspace.WorkspaceMarkdownInventoryTest \
   app.organicmaps.workspace.MarkdownImportPlanTest \
-  app.organicmaps.workspace.MarkdownSourceEditTest
+  app.organicmaps.workspace.MarkdownSourceEditTest \
+  app.organicmaps.workspace.MarkdownQuickInsertTest \
+  app.organicmaps.workspace.MarkdownImageStoreTest
