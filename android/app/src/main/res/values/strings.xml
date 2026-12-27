@@ -1657,6 +1657,17 @@
     <string name="es_notes_delete_folder_confirm">Delete this empty folder?</string>
     <string name="es_notes_folder_not_empty">Move or delete its contents before deleting the folder.</string>
     <string name="es_notes_move">Move note to folder</string>
+    <string name="es_notes_import_markdown">Import Markdown folder</string>
+    <string name="es_notes_import_title">Import Markdown notes?</string>
+    <string name="es_notes_import_message">%1$d Markdown files found. New notes: %2$d. Already present: %3$d. New folders: %4$d. Total size: %5$d KiB.\n\nOnly .md files are imported. Existing notes are never overwritten. Unmanaged files receive stable local IDs; UUIDs in managed filenames are preserved. The selected folder is read only.</string>
+    <string name="es_notes_import_confirm">Import</string>
+    <string name="es_notes_import_scanning">Scanning selected folder…</string>
+    <string name="es_notes_import_local_only">Choose a local folder on this device or SD card. Cloud providers are not supported.</string>
+    <string name="es_notes_import_empty">No Markdown files or new folders were found.</string>
+    <string name="es_notes_import_already">These Markdown files are already imported. No changes were made.</string>
+    <string name="es_notes_import_failed">Markdown import could not be completed. No files in the selected folder were changed.</string>
+    <string name="es_notes_import_success">Imported %1$d Markdown notes. Existing notes were not overwritten.</string>
+    <string name="es_notes_import_more">And %1$d more files.</string>
     <string name="es_data_restore_notes_ok">Notes and folders imported; saved routes, if included, merged. Settings will apply on the next full launch.</string>
     <string name="es_data_restore_notes_queued">Notes and folders imported; saved routes, if included, merged. Bookmark and track import submitted; settings will apply on the next full launch.</string>
     <string name="es_data_restore_notes_kmz_failed">Settings staged and notes imported, but bookmark and track import could not start. Saved routes, if included, were merged.</string>
