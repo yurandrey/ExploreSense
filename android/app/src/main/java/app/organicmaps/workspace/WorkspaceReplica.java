@@ -81,6 +81,22 @@ public final class WorkspaceReplica
         throw new IOException("Workspace publication exceeds snapshot limit");
     }
 
+    /** In-memory hypothetical snapshot for joint review only. Never
+     * publishes, caches or claims that the proposed record exists on disk. */
+    Snapshot previewAddition(WorkspaceRevision proposed) throws IOException
+    {
+      if (!sharedComplete() || proposed == null) throw new IOException("Incomplete review snapshot");
+      requireCapacity(List.of(proposed));
+      var records = new ArrayList<WorkspaceRevision>();
+      for (var history : byObject.values()) records.addAll(history);
+      for (var record : records)
+        if (record.id().equals(proposed.id())) throw new IOException("Review addition already present");
+      records.add(proposed);
+      var preview = new Snapshot(records, Set.of());
+      if (!preview.sharedComplete()) throw new IOException("Incomplete review addition ancestry");
+      return preview;
+    }
+
     public Set<String> missingFromShared() { return missingFromShared; }
     public Set<String> missingAncestors() { return missingAncestors; }
     public boolean sharedComplete() { return missingFromShared.isEmpty() && missingAncestors.isEmpty(); }
