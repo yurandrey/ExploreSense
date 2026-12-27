@@ -165,6 +165,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   public static final String EXTRA_NOTE_MAP_LINK = "es_note_map_link";
   private String pendingNoteMapLink;
   private long noteMapRequest;
+  @Nullable private androidx.appcompat.app.AlertDialog noteMapDialog;
   public static final String EXTRA_UPDATE_THEME = "update_theme";
   private static final String EXTRA_CONSUMED = "mwm.extra.intent.processed";
   private boolean mPreciseLocationDialogShown = false;
@@ -340,6 +341,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       showRecoveredTrackDialog();
 
     processIntent();
+    mMixedPreviewHandler.post(this::consumeNoteMapLink);
   }
 
   /**
@@ -355,7 +357,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       return;
     intent.putExtra(EXTRA_CONSUMED, true);
     pendingNoteMapLink=null;
-    noteMapRequest++;
+    invalidateNoteMapReview();
     String mapLink=intent.getStringExtra(EXTRA_NOTE_MAP_LINK);
     if(mapLink!=null)
     {
@@ -406,6 +408,16 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private void noteMapUnavailable()
   {
     Toast.makeText(this,R.string.es_notes_map_unavailable,Toast.LENGTH_LONG).show();
+  }
+
+  private void invalidateNoteMapReview()
+  {
+    noteMapRequest++;
+    if(noteMapDialog!=null)
+    {
+      noteMapDialog.dismiss();
+      noteMapDialog=null;
+    }
   }
 
   private boolean noteMapReady()
@@ -494,7 +506,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
           dialog.setPositiveButton(R.string.es_mixed_load,(d,w)->{
             if(request==noteMapRequest && linkedRouteLoadAllowed()) findLinkedRoute(ref,exact);
           });
-        dialog.show();
+        noteMapDialog=dialog.show();
       });
     });
   }
@@ -643,6 +655,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     super.onSafeCreate(savedInstanceState);
     mQrCenterSelection = savedInstanceState != null && savedInstanceState.getBoolean("es_qr_center_selection");
     routeForNoteEditor = savedInstanceState == null ? null : savedInstanceState.getString("es_route_note_editor");
+    pendingNoteMapLink = savedInstanceState == null ? null : savedInstanceState.getString("es_pending_note_map_link");
 
     mIsTabletLayout = getResources().getBoolean(R.bool.tabletLayout);
 
@@ -1895,6 +1908,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     outState.putBoolean(POWER_SAVE_DISCLAIMER_SHOWN, mPowerSaveDisclaimerShown);
     outState.putBoolean("es_qr_center_selection", mQrCenterSelection);
     outState.putString("es_route_note_editor",routeForNoteEditor);
+    outState.putString("es_pending_note_map_link",pendingNoteMapLink);
     super.onSaveInstanceState(outState);
   }
 
@@ -1962,7 +1976,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   protected void onNewIntent(Intent intent)
   {
     pendingNoteMapLink=null;
-    noteMapRequest++;
+    invalidateNoteMapReview();
     setIntent(intent);
     super.onNewIntent(intent);
     if (mMapController.isRenderingActive())
@@ -2016,6 +2030,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   protected void onPause()
   {
+    invalidateNoteMapReview();
     mMixedLibraryRequest++;
     closeMixedMapPreview();
     if (mMixedPlanningDialog != null)
