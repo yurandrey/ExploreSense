@@ -1237,7 +1237,7 @@ public class WorkspaceMarkdownInventoryTest
     assertEquals(WorkspaceMarkdownRestore.Phase.ABSENT, WorkspaceMarkdownRestore.phase(null, null, null, base));
     assertEquals(WorkspaceMarkdownRestore.Phase.STAGED, WorkspaceMarkdownRestore.phase(null, data, null, base));
     assertEquals(WorkspaceMarkdownRestore.Phase.RESTORED, WorkspaceMarkdownRestore.phase(data, null, null, base));
-    assertEquals(WorkspaceMarkdownRestore.Phase.AMBIGUOUS, WorkspaceMarkdownRestore.phase(null, new byte[0], null, base));
+    assertEquals(WorkspaceMarkdownRestore.Phase.INCOMPLETE, WorkspaceMarkdownRestore.phase(null, new byte[0], null, base));
     assertEquals(WorkspaceMarkdownRestore.Phase.AMBIGUOUS, WorkspaceMarkdownRestore.phase(data, data, null, base));
     assertEquals(WorkspaceMarkdownRestore.Phase.AMBIGUOUS, WorkspaceMarkdownRestore.phase(null, null, data, base));
     var blank = note("Trip", "Title", "");
@@ -1294,6 +1294,37 @@ public class WorkspaceMarkdownInventoryTest
     try { WorkspaceMarkdownPendingRecovery.prepare(conflict, recovered.after, baseline, N, root.id(),
         conflict.history(WorkspaceMarkdownUpdateJournal.objectId(N), WorkspaceMarkdownUpdateJournal.KIND).headIds()); fail(); }
     catch (IOException expected) {}
+  }
+
+  @Test public void cancelMissingRestoreRetainsStageAndAllowsDistinctNewAttempt() throws Exception
+  {
+    var base = note("Trip", "Title", "body");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var first = WorkspaceMarkdownUpdateJournal.beginRestore(replica.refresh(), N, A, root.id());
+    replica.publish(first);
+    var pending = replica.refresh();
+    assertFalse(WorkspaceMarkdownRestore.canResume(WorkspaceMarkdownRestore.Phase.INCOMPLETE));
+    assertTrue(WorkspaceMarkdownRestore.canCancel(WorkspaceMarkdownRestore.Phase.INCOMPLETE));
+    assertFalse(WorkspaceMarkdownRestore.canCancel(WorkspaceMarkdownRestore.Phase.RESTORED));
+    assertFalse(WorkspaceMarkdownRestore.canCancel(WorkspaceMarkdownRestore.Phase.AMBIGUOUS));
+    try { WorkspaceMarkdownUpdateJournal.cancelRestore(pending, inventory(file(base)),
+        baseline, N, first, A, root.id()); fail(); }
+    catch (IOException expected) {}
+    var cancelled = WorkspaceMarkdownUpdateJournal.cancelRestore(pending, inventory(),
+        baseline, N, first, A, root.id());
+    var equivalent = WorkspaceMarkdownUpdateJournal.cancelRestore(pending, inventory(),
+        baseline, N, first, B, root.id());
+    replica.publish(cancelled);
+    replica.publish(equivalent);
+    var verified = replica.refresh();
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, N);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(verified, N).cancelled);
+    assertEquals(root.id(), WorkspaceMarkdownProvenance.inspect(verified, N).head);
+    var retry = WorkspaceMarkdownUpdateJournal.beginRestore(verified, N, A, root.id());
+    assertEquals(Set.of(cancelled.id(), equivalent.id()), retry.parents());
+    assertNotEquals(WorkspaceMarkdownUpdateJournal.stageName(first), WorkspaceMarkdownUpdateJournal.stageName(retry));
   }
 
 }
