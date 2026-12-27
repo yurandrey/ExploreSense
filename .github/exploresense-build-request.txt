@@ -1,3 +1,4 @@
-V0.4 ARM64 installability retry (2026-12-26).
-Parent: a888863cb8a6928fd2ed881f9987e89e3abbd5b3
-Previous APK 26122647 lower than accepted V0.3 code 261225119. Fix fixed-width Android version code and run configured checks. No change to package ID or signing config.
+V0.4.3 ARM64 control checkpoint (2026-12-28).
+Parent: 797bebd58e16b6fbf2b6d20c9e200b3c413c1efb
+Explicit user authorization: launch WebBeta ARM64 control build, Android Lint, Java/Robolectric regression and native routing/track/KML/GPX tests.
+Require acceptance report coverage for 24 app test classes. Preserve package ID and signing config. No release build.
