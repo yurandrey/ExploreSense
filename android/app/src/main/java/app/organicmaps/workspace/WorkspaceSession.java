@@ -1591,6 +1591,179 @@ public final class WorkspaceSession
     recoverCompetingMarkdownUpdates(context, target, head, receipt.id());
   }
 
+  /** Presentation-only summary of a validated journal reconciliation.
+   * Tokens and physical artifact names stay internal to the workspace. */
+  public static final class MarkdownJournalReview
+  {
+    public enum Kind { PROVENANCE, TERMINAL, PENDING, JOINT_TERMINAL, JOINT_PENDING,
+      DELETE_FINISH, DELETE_CANCEL }
+
+    public final Kind kind;
+    public final UUID target;
+    public final WorkspaceNote materialized;
+    public final int versionBranches, operationBranches, inspectedArtifacts, stages, backups;
+    private final String head, token;
+
+    private MarkdownJournalReview(Kind kind, UUID target, String head, String token,
+        WorkspaceNote materialized, int versionBranches, int operationBranches,
+        java.util.Map<String, WorkspaceMarkdownPendingRecovery.Observation> artifacts)
+    {
+      this.kind = kind;
+      this.target = target;
+      this.head = head;
+      this.token = token;
+      this.materialized = materialized;
+      this.versionBranches = versionBranches;
+      this.operationBranches = operationBranches;
+      inspectedArtifacts = artifacts.size();
+      int stageCount = 0, backupCount = 0;
+      for (var observation : artifacts.values())
+      {
+        if (observation.stageHash != null) stageCount++;
+        if (observation.backupHash != null) backupCount++;
+      }
+      stages = stageCount;
+      backups = backupCount;
+    }
+  }
+
+  /** Select a supported planner from one fresh, complete snapshot.
+   * A unique pending intent with conflicting provenance, mixed deletion
+   * branches or unresolved ordinary notes cannot be forced through. */
+  public MarkdownJournalReview reviewMarkdownJournals(Context context, UUID target) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var replica = workspace.replica();
+    var vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var files = vault.scan();
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var journal = WorkspaceMarkdownUpdateJournal.inspect(snapshot, target);
+    var provenance = WorkspaceMarkdownProvenance.inspect(snapshot, target);
+    var versionHeads = snapshot.history(WorkspaceMarkdownProvenance.objectId(target),
+        WorkspaceMarkdownProvenance.KIND).headIds();
+    var operationHistory = snapshot.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+        WorkspaceMarkdownUpdateJournal.KIND);
+    var operationHeads = operationHistory.headIds();
+    var noteHistory = snapshot.history(target, WorkspaceNote.KIND);
+    if ((!journal.conflict && !provenance.conflict) || noteHistory.heads().size() != 1)
+      throw new IOException("No reviewable Markdown journal conflict");
+    var current = noteHistory.heads().get(0);
+    String head = current.id();
+    UUID author = device.id();
+    MarkdownJournalReview.Kind kind;
+    WorkspaceNote materialized;
+    String token;
+    java.util.Map<String, WorkspaceMarkdownPendingRecovery.Observation> artifacts = java.util.Map.of();
+    WorkspaceMarkdownPendingRecovery.Plan pending = null;
+    WorkspaceMarkdownDelete.ConflictPlan deletion = null;
+
+    if (current.deleted())
+    {
+      if (!journal.conflict || provenance.conflict)
+        throw new IOException("Unsupported mixed deletion conflict");
+      deletion = WorkspaceMarkdownDelete.reviewConflict(snapshot, files, baseline, target, head, operationHeads);
+      artifacts = vault.observeDeletionConflict(deletion);
+      token = WorkspaceMarkdownDelete.conflictReceipt(snapshot, deletion, artifacts, author).id();
+      materialized = deletion.plan.previous;
+      kind = deletion.retired ? MarkdownJournalReview.Kind.DELETE_FINISH : MarkdownJournalReview.Kind.DELETE_CANCEL;
+      requireDeletedProjectionSource(context, target, head);
+    }
+    else
+    {
+      var source = WorkspaceNote.decode(current);
+      materialized = source;
+      boolean pendingBranch = false;
+      for (var record : operationHistory.heads())
+      {
+        String status = new String(record.payload(), java.nio.charset.StandardCharsets.US_ASCII).split(":", -1)[3];
+        pendingBranch |= status.equals("pending") || status.endsWith("_pending");
+      }
+      if (journal.conflict && provenance.conflict)
+      {
+        if (pendingBranch)
+        {
+          var draft = WorkspaceMarkdownProvenance.prepareJointPending(snapshot, files, baseline,
+              author, target, head, versionHeads, operationHeads);
+          pending = draft.pending;
+          artifacts = vault.observePendingArtifacts(pending);
+          token = draft.review(artifacts, author).reviewId;
+          kind = MarkdownJournalReview.Kind.JOINT_PENDING;
+        }
+        else
+        {
+          token = WorkspaceMarkdownProvenance.reviewJointSettlement(snapshot, files, baseline,
+              author, target, head, versionHeads, operationHeads).reviewId;
+          kind = MarkdownJournalReview.Kind.JOINT_TERMINAL;
+        }
+      }
+      else if (journal.conflict)
+      {
+        if (pendingBranch)
+        {
+          head = provenance.head;
+          pending = WorkspaceMarkdownPendingRecovery.prepare(snapshot, files, baseline,
+              target, head, operationHeads);
+          materialized = pending.materialized;
+          artifacts = vault.observePendingArtifacts(pending);
+          token = WorkspaceMarkdownPendingRecovery.receipt(snapshot, pending, artifacts, author).id();
+          kind = MarkdownJournalReview.Kind.PENDING;
+        }
+        else
+        {
+          token = WorkspaceMarkdownUpdateJournal.settle(snapshot, files, baseline,
+              target, author, head, operationHeads).id();
+          kind = MarkdownJournalReview.Kind.TERMINAL;
+        }
+      }
+      else
+      {
+        token = WorkspaceMarkdownProvenance.settle(snapshot, files, baseline,
+            author, target, head, versionHeads).id();
+        kind = MarkdownJournalReview.Kind.PROVENANCE;
+      }
+      requireProjectionSource(context, source, current.id());
+    }
+
+    if (!files.sameFiles(vault.scan()) || !checkpoint.read().equals(baseline) ||
+        (pending != null && !artifacts.equals(vault.observePendingArtifacts(pending))) ||
+        (deletion != null && !artifacts.equals(vault.observeDeletionConflict(deletion))))
+      throw new IOException("Markdown journal review source changed");
+    var fresh = replica.refresh();
+    requireRegistered(fresh);
+    if (!fresh.history(target, WorkspaceNote.KIND).headIds().equals(Set.of(current.id())) ||
+        !fresh.history(WorkspaceMarkdownProvenance.objectId(target),
+            WorkspaceMarkdownProvenance.KIND).headIds().equals(versionHeads) ||
+        !fresh.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+            WorkspaceMarkdownUpdateJournal.KIND).headIds().equals(operationHeads))
+      throw new IOException("Markdown journal review history changed");
+    ActiveWorkspace.requireCurrent(context, binding);
+    return new MarkdownJournalReview(kind, target, head, token, materialized,
+        versionHeads.size(), operationHeads.size(), artifacts);
+  }
+
+  /** No direct publications here: every action retains its existing
+   * exact reviewed-token, inventory and registered-history guards. */
+  public void applyMarkdownJournalReview(Context context, MarkdownJournalReview reviewed) throws IOException
+  {
+    if (reviewed == null) throw new IOException("Missing Markdown journal review");
+    var fresh = reviewMarkdownJournals(context, reviewed.target);
+    if (fresh.kind != reviewed.kind || !fresh.head.equals(reviewed.head) ||
+        !fresh.token.equals(reviewed.token))
+      throw new IOException("Markdown journal review changed");
+    switch (reviewed.kind)
+    {
+      case PROVENANCE -> settleMarkdownProvenance(context, reviewed.target, reviewed.head, reviewed.token);
+      case TERMINAL -> settleMarkdownJournal(context, reviewed.target, reviewed.head, reviewed.token);
+      case PENDING -> recoverCompetingMarkdownUpdates(context, reviewed.target, reviewed.head, reviewed.token);
+      case JOINT_TERMINAL -> settleJointMarkdownJournals(context, reviewed.target, reviewed.head, reviewed.token);
+      case JOINT_PENDING -> settleJointPendingMarkdownJournals(context, reviewed.target, reviewed.head, reviewed.token);
+      case DELETE_FINISH, DELETE_CANCEL -> reconcileMarkdownDeletion(context, reviewed.target, reviewed.head, reviewed.token);
+    }
+  }
+
   public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
   {
     WorkspaceReplica.Snapshot fresh = binding.open(context).replica().refresh();
