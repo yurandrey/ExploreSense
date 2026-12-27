@@ -1944,4 +1944,5 @@
     <string name="es_notes_export_package_success">Пакет Markdown сохранён и проверен.</string>
     <string name="es_notes_export_package_failed">Не удалось завершить экспорт Markdown. Проверьте свободное место, имена заметок и используемые изображения. В месте назначения может остаться неполный файл.</string>
     <string name="es_notes_package_images">Уникальных изображений для проверки и восстановления: %1$d</string>
+    <string name="es_notes_folder_image_review">Уникальных локальных изображений: %1$d; преобразовано ссылок: %2$d; оставлено без изменения или не поддерживается: %3$d. Преобразуются только проверенные встроенные ссылки JPEG/PNG. Исходные файлы не изменяются.</string>
 </resources>
