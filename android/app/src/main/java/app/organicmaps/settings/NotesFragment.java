@@ -735,10 +735,16 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       for (int i = 0; i < labels.length; i++)
         labels[i] = choices.get(i).isEmpty() ? getString(R.string.es_notes_root) : choices.get(i);
       String id = editingId;
-      new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_move)
+      EditText expected=editor;
+      String source=editor.getText().toString();
+      String reviewedFolder=folder;
+      long token=beginLinkReview();
+      linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_move)
           .setItems(labels,(d,which) -> {
+            if(!currentLink(token,expected,source) || !id.equals(editingId) || !folder.equals(reviewedFolder)) return;
             try
             {
+              if(!save() || !reviewedFolder.equals(store.folderOf(id))) return;
               store.move(id,choices.get(which));
               folder = choices.get(which);
               leaveEditor();
@@ -1040,6 +1046,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   {
     if (editor == null || mode == NoteMode.READ) return;
     EditText expected = editor;
+    String source=editor.getText().toString();
+    long token=beginLinkReview();
     LinearLayout panel = new LinearLayout(requireContext());
     panel.setOrientation(LinearLayout.VERTICAL);
     int pad = page.dp(16);
@@ -1059,10 +1067,10 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     CheckBox taskColumn = new CheckBox(requireContext());
     taskColumn.setText(R.string.es_notes_table_task_column);
     panel.addView(taskColumn);
-    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_table)
+    linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_table)
         .setView(panel).setNegativeButton(android.R.string.cancel,null)
         .setPositiveButton(android.R.string.ok,(d,w) -> {
-          if (editor != expected) return;
+          if (!validMapInsertion(token,expected,source)) return;
           columns.clearFocus(); rows.clearFocus();
           applyQuickInsert(taskColumn.isChecked() ? MarkdownQuickInsert.Kind.TASK_TABLE :
               MarkdownQuickInsert.Kind.TABLE, columns.getValue(), rows.getValue());
@@ -1073,6 +1081,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   {
     if (editor == null || mode == NoteMode.READ) return;
     EditText expected = editor;
+    String source=editor.getText().toString();
+    long token=beginLinkReview();
     int[] labels = {R.string.es_notes_insert_codeblock, R.string.es_notes_insert_link,
         R.string.es_notes_insert_wikilink, R.string.es_notes_insert_numbered,
         R.string.es_notes_insert_rule, R.string.es_notes_insert_callout,
@@ -1084,9 +1094,9 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         MarkdownQuickInsert.Kind.CALLOUT, MarkdownQuickInsert.Kind.CHECKBOX};
     CharSequence[] choices = new CharSequence[labels.length];
     for (int i = 0; i < labels.length; i++) choices[i] = getString(labels[i]);
-    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_more)
+    linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_more)
         .setItems(choices,(d,w) -> {
-          if (editor != expected) return;
+          if (!validMapInsertion(token,expected,source)) return;
           if (w==kinds.length) chooseNoteLink();
           else if(w==kinds.length+1) chooseMapLink();
           else if(kinds[w]==MarkdownQuickInsert.Kind.CALLOUT) chooseCallout();
@@ -1100,19 +1110,19 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     EditText expected=editor;
     String source=editor.getText().toString();
     int a=editor.getSelectionStart(),b=editor.getSelectionEnd();
+    long token=beginLinkReview();
     var kinds=MarkdownCallouts.Kind.values();
     CharSequence[] labels=new CharSequence[kinds.length];
     for(int i=0;i<kinds.length;i++) labels[i]=MarkdownPreview.calloutLabel(requireContext(),kinds[i]);
-    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_callout)
+    linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_callout)
         .setItems(labels,(d,w)->{
-          if(editor==expected && mode!=NoteMode.READ && source.contentEquals(editor.getText()))
+          if(validMapInsertion(token,expected,source))
           {
             CharSequence[] modes={getText(R.string.es_notes_callout_fixed),
                 getText(R.string.es_notes_callout_initial_expanded),getText(R.string.es_notes_callout_initial_collapsed)};
-            new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_callout)
+            linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_callout)
                 .setItems(modes,(choice,which)->{
-                  if(isAdded() && isResumed() && editor==expected && mode!=NoteMode.READ &&
-                      source.contentEquals(editor.getText()))
+                  if(validMapInsertion(token,expected,source))
                     applyQuickEdit(MarkdownQuickInsert.prepareCallout(source,a,b,kinds[w],
                         MarkdownCallouts.Fold.values()[which]));
                 }).setNegativeButton(android.R.string.cancel,null).show();
@@ -1801,9 +1811,15 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       // Still allow confirmation; retry the safe unlink scan when confirmed.
       message=getString(R.string.es_notes_delete_scan_pending);
     }
-    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_delete)
+    InstrumentPage expectedPage=page;
+    EditText expectedEditor=editor;
+    String expectedId=editingId, expectedFolder=folder;
+    long token=beginLinkReview();
+    linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_delete)
         .setMessage(message).setNegativeButton(android.R.string.cancel,null)
         .setPositiveButton(R.string.es_notes_delete,(d,w) -> {
+          if(token!=linkGeneration || !isResumed() || page!=expectedPage || editor!=expectedEditor ||
+              !java.util.Objects.equals(editingId,expectedId) || !folder.equals(expectedFolder)) return;
           try
           {
             app.organicmaps.workspace.ActiveWorkspace.requireCurrent(requireContext(), binding);
@@ -1813,9 +1829,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
             app.organicmaps.workspace.ActiveWorkspace.requireCurrent(requireContext(), binding);
             store.deleteReviewed(reviewed, binding == null ? null : binding.id,
                 binding == null ? null : binding.epoch);
-            editor = titleEditor = null;
-            editingId = null;
-            leaveEditor();
+            // A list deletion must not navigate away from an unrelated editor.
+            if(expectedEditor==null) renderList();
+            else
+            {
+              editor = titleEditor = null;
+              editingId = null;
+              leaveEditor();
+            }
           }
           catch (Exception ex)
           {
