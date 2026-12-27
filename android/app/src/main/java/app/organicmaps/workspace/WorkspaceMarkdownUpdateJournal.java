@@ -69,16 +69,17 @@ public final class WorkspaceMarkdownUpdateJournal
       Map<String, State> events = new HashMap<>();
       for (var record : records)
       {
-        if (record.deleted() || record.payload().length > 160)
+        if (record.deleted() || record.payload().length > 224)
           throw new IOException("Invalid Markdown update record");
         String[] parts = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1);
+        boolean recovered = parts.length == 4 && parts[3].matches("recovered-[0-9a-f]{64}");
         if (parts.length != 4 || !"ESMU1".equals(parts[0]) ||
             !WorkspaceRevision.validHash(parts[1]) || !WorkspaceRevision.validHash(parts[2]) ||
-            !("pending".equals(parts[3]) || "done".equals(parts[3]) || "cancelled".equals(parts[3]) || "settled".equals(parts[3])))
+            !("pending".equals(parts[3]) || "done".equals(parts[3]) || "cancelled".equals(parts[3]) || "settled".equals(parts[3]) || recovered))
           throw new IOException("Invalid Markdown update payload");
         boolean pending = "pending".equals(parts[3]);
         boolean cancelled = "cancelled".equals(parts[3]);
-        boolean settled = "settled".equals(parts[3]);
+        boolean settled = "settled".equals(parts[3]) || recovered;
         if (!Arrays.equals(record.payload(), payload(parts[1], parts[2], parts[3])))
           throw new IOException("Noncanonical Markdown update record");
         var old = versions.get(parts[1]);
@@ -105,13 +106,19 @@ public final class WorkspaceMarkdownUpdateJournal
         {
           if (event.record.parents().size() < 2)
             throw new IOException("Markdown settlement requires competing terminal records");
+          boolean recovered = new String(event.record.payload(), StandardCharsets.US_ASCII)
+              .split(":", -1)[3].startsWith("recovered-");
+          boolean pendingParent = false;
           for (String id : event.record.parents())
           {
             State parent = events.get(id);
-            if (parent == null || parent.pending ||
-                !sameOrDescendant(revisions, event.head, parent.cancelled ? parent.base : parent.head))
+            if (parent == null || (parent.pending && !recovered) ||
+                !sameOrDescendant(revisions, event.head,
+                    parent.pending || parent.cancelled ? parent.base : parent.head))
               throw new IOException("Invalid Markdown settlement parent");
+            pendingParent |= parent.pending;
           }
+          if (recovered && !pendingParent) throw new IOException("Recovery without pending intent");
           continue;
         }
         State parent = events.get(event.record.parents().iterator().next());
@@ -267,6 +274,21 @@ public final class WorkspaceMarkdownUpdateJournal
         false, payload(head, head, "settled"));
     snapshot.requireCapacity(List.of(result));
     return result;
+  }
+
+  /** Only the artifact-reviewed recovery planner can create this receipt.
+   * Validation on subsequent reads distinguishes it from terminal-only settlement. */
+  static WorkspaceRevision recovered(WorkspaceReplica.Snapshot snapshot, UUID note, UUID author,
+      String anchor, Set<String> reviewedHeads, String evidence) throws IOException
+  {
+    if (author == null || !WorkspaceRevision.validHash(anchor) || !WorkspaceRevision.validHash(evidence) ||
+        !inspect(snapshot, note).conflict || reviewedHeads.size() > WorkspaceRevision.MAX_PARENTS ||
+        !snapshot.history(objectId(note), KIND).headIds().equals(reviewedHeads))
+      throw new IOException("Invalid Markdown pending recovery");
+    var record = new WorkspaceRevision(objectId(note), author, KIND, reviewedHeads, false,
+        payload(anchor, anchor, "recovered-" + evidence));
+    snapshot.requireCapacity(List.of(record));
+    return record;
   }
 
   public static String stageName(WorkspaceRevision intent) { return ".es-update-" + intent.id() + ".stage"; }
