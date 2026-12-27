@@ -10,15 +10,26 @@ public final class MarkdownMapLinks
 {
   private MarkdownMapLinks() {}
   public enum Kind { BOOKMARK, TRACK, ROUTE }
-  public record Ref(Kind kind,UUID id) {}
+  public record Ref(Kind kind,UUID id,String fingerprint)
+  {
+    public Ref
+    {
+      java.util.Objects.requireNonNull(kind);
+      java.util.Objects.requireNonNull(id);
+      if(kind==Kind.ROUTE ? fingerprint==null || !HASH.matcher(fingerprint).matches() :
+          fingerprint!=null) throw new IllegalArgumentException("Invalid route fingerprint");
+    }
+    public Ref(Kind kind,UUID id) { this(kind,id,null); }
+  }
   private static final String UUID_TEXT="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-  private static final Pattern LINK=Pattern.compile("es-map:(bookmark|track|route):("+UUID_TEXT+")");
+  private static final Pattern HASH=Pattern.compile("[0-9a-f]{64}");
+  private static final Pattern LINK=Pattern.compile("es-map:(bookmark|track|route):("+UUID_TEXT+")(?::([0-9a-f]{64}))?");
   private static final Pattern NOTE=Pattern.compile("(?:^|\\n)\\[ExploreSense-note:("+UUID_TEXT+")\\]\\z");
   private static final Pattern OBJECT=Pattern.compile("(?:^|\\n)\\[ExploreSense-object:("+UUID_TEXT+")\\]\\z");
 
   public static Ref parse(String destination)
   {
-    if(destination==null || destination.length()>80) return null;
+    if(destination==null || destination.length()>150) return null;
     var m=LINK.matcher(destination);
     if(!m.matches()) return null;
     Kind kind=switch(m.group(1))
@@ -27,11 +38,41 @@ public final class MarkdownMapLinks
       case "track" -> Kind.TRACK;
       default -> Kind.ROUTE;
     };
-    return new Ref(kind,UUID.fromString(m.group(2)));
+    if((kind==Kind.ROUTE)!=(m.group(3)!=null)) return null;
+    return new Ref(kind,UUID.fromString(m.group(2)),m.group(3));
   }
 
   public static String destination(Ref ref)
-  { return "es-map:"+ref.kind().name().toLowerCase(java.util.Locale.ROOT)+":"+ref.id(); }
+  {
+    return "es-map:"+ref.kind().name().toLowerCase(java.util.Locale.ROOT)+":"+ref.id()+
+        (ref.fingerprint()==null?"":":"+ref.fingerprint());
+  }
+
+  /** Route identity is additionally tied to exact saved coordinates and modes.
+   * Renaming or editing the attached note does not alter this fingerprint. */
+  public static String routeFingerprint(double[] coordinates,String[] modes)
+  {
+    if(coordinates.length<4 || coordinates.length%2!=0 || modes.length!=coordinates.length/2-1)
+      throw new IllegalArgumentException("Invalid route geometry");
+    StringBuilder canonical=new StringBuilder("ES-route-link-1\n");
+    for(double value:coordinates)
+    {
+      if(!Double.isFinite(value)) throw new IllegalArgumentException("Invalid route coordinate");
+      canonical.append(Double.toHexString(value==0?0:value)).append('\n');
+    }
+    canonical.append("--\n");
+    for(String mode:modes)
+    {
+      if(mode==null || !mode.matches("[A-Z_0-9]+")) throw new IllegalArgumentException("Invalid route mode");
+      canonical.append(mode).append('\n');
+    }
+    return WorkspaceRevision.sha256(canonical.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+  }
+
+  public static boolean matchesRoute(Ref ref,UUID id,String fingerprint)
+  {
+    return ref.kind()==Kind.ROUTE && ref.id().equals(id) && ref.fingerprint().equals(fingerprint);
+  }
 
   public static String link(Ref ref,String label)
   {
@@ -105,6 +146,7 @@ public final class MarkdownMapLinks
    * Routes have an independent existing UUID namespace. */
   public static Target resolve(Ref ref,List<Target> targets)
   {
+    if(ref.kind()==Kind.ROUTE) return null;
     Target result=null;
     for(Target target:targets)
     {
