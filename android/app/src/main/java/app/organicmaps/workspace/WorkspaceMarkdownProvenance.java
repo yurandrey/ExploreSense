@@ -266,6 +266,53 @@ public final class WorkspaceMarkdownProvenance
     throw new IOException("Missing joint settlement file");
   }
 
+  /** Joint review with competing pending live-file operations. The
+   * hypothetical snapshot is private to the review and never persisted. */
+  public static final class JointPendingPlan
+  {
+    public final WorkspaceRevision provenance;
+    public final WorkspaceMarkdownPendingRecovery.Plan pending;
+    private final WorkspaceReplica.Snapshot preview;
+    private final String base, path, hash;
+
+    private JointPendingPlan(WorkspaceRevision provenance, WorkspaceMarkdownPendingRecovery.Plan pending,
+        WorkspaceReplica.Snapshot preview, String base, String path, String hash)
+    {
+      this.provenance = provenance;
+      this.pending = pending;
+      this.preview = preview;
+      this.base = base;
+      this.path = path;
+      this.hash = hash;
+    }
+
+    /** Bind all exact artifact observations into the proposed second
+     * receipt before either record may be published. */
+    public JointSettlement review(Map<String, WorkspaceMarkdownPendingRecovery.Observation> observed,
+        UUID author) throws IOException
+    {
+      if (!provenance.authorId().equals(author)) throw new IOException("Joint pending review author changed");
+      var journal = WorkspaceMarkdownPendingRecovery.receipt(preview, pending, observed, author);
+      return new JointSettlement(provenance, journal, base, path, hash);
+    }
+  }
+
+  public static JointPendingPlan prepareJointPending(WorkspaceReplica.Snapshot snapshot,
+      WorkspaceMarkdownInventory files, Map<UUID, String> projected, UUID author,
+      UUID note, String head, Set<String> provenanceHeads, Set<String> journalHeads)
+      throws IOException
+  {
+    var provenance = settlementRecord(snapshot, files, projected, author, note, head, provenanceHeads);
+    var preview = snapshot.previewAddition(provenance);
+    // Reuse the normal pending planner with a hypothetical, fully
+    // validated provenance receipt. No new mutation permissions.
+    var pending = WorkspaceMarkdownPendingRecovery.prepare(preview, files, projected, note, head, journalHeads);
+    for (var file : files.files)
+      if (file.note != null && note.equals(file.note.id))
+        return new JointPendingPlan(provenance, pending, preview, projected.get(note), file.path(), file.hash);
+    throw new IOException("Missing joint pending settlement file");
+  }
+
   public static WorkspaceRevision reserve(WorkspaceReplica.Snapshot snapshot,
       WorkspaceMarkdownInventory files, Map<UUID, String> projected,
       UUID author, UUID note, String head) throws IOException
