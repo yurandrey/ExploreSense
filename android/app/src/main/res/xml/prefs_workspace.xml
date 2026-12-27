@@ -15,6 +15,8 @@
     android:summary="@string/es_ws_sync_notes_summary" />
   <Preference android:key="es_ws_markdown" android:persistent="false" android:title="@string/es_ws_markdown"
     android:summary="@string/es_ws_markdown_summary" />
+  <Preference android:key="es_md_auto" android:persistent="false" android:title="@string/es_md_auto"
+    android:summary="@string/es_md_auto_summary" />
   <PreferenceCategory android:key="es_ws_devices" android:title="@string/es_ws_devices" />
   <PreferenceCategory android:key="es_ws_resources" android:title="@string/es_ws_resources" />
   <PreferenceCategory android:key="es_ws_unregistered" android:title="@string/es_ws_unregistered" />
