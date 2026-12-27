@@ -20,13 +20,16 @@ final class MarkdownTaskMovement extends LinkMovementMethod
   static final class TaskSpan extends ClickableSpan
   {
     private final Runnable toggle;
-    TaskSpan(Runnable toggle) { this.toggle = toggle; }
+    final boolean checkbox;
+    TaskSpan(Runnable toggle) { this(toggle,true); }
+    TaskSpan(Runnable toggle, boolean checkbox) { this.toggle=toggle; this.checkbox=checkbox; }
 
     @Override public void onClick(@NonNull View widget) { toggle.run(); }
 
     @Override public void updateDrawState(@NonNull TextPaint paint)
     {
-      paint.setUnderlineText(false);
+      if (!checkbox) paint.setColor(paint.linkColor);
+      paint.setUnderlineText(!checkbox);
     }
   }
 
@@ -50,10 +53,16 @@ final class MarkdownTaskMovement extends LinkMovementMethod
     for (TaskSpan task : text.getSpans(lineStart,lineEnd,TaskSpan.class))
     {
       int start = text.getSpanStart(task), end = text.getSpanEnd(task);
-      if (start < lineStart || end <= start || end > lineEnd) continue;
+      if (task.checkbox && (start < lineStart || end > lineEnd)) continue;
+      start=Math.max(start,lineStart); end=Math.min(end,lineEnd);
+      if (end<=start) continue;
+      // Do not infer a single rectangle for mixed-direction spans.
+      boolean rtl=layout.isRtlCharAt(start), mixed=false;
+      for (int p=start+1;p<end;p++)
+        if (layout.isRtlCharAt(p)!=rtl) { mixed=true; break; }
+      if (mixed) continue;
       float left = layout.getPrimaryHorizontal(start), right = layout.getPrimaryHorizontal(end);
-      // A wrapped or bidi-ambiguous glyph must not use a whole-line hit box.
-      if (Math.abs(right-left) > layout.getPaint().getTextSize()*3) continue;
+      if (task.checkbox && Math.abs(right-left) > layout.getPaint().getTextSize()*3) continue;
       if (x >= Math.min(left,right) && x < Math.max(left,right) &&
           y >= layout.getLineTop(line) && y < layout.getLineBottom(line))
         return task;
