@@ -802,6 +802,135 @@ public final class WorkspaceSession
     requireProjectionSource(context, source, plan.current);
   }
 
+  /** Read-only review of an absent previously confirmed document. */
+  public WorkspaceMarkdownRestore.Plan previewMissingMarkdown(Context context, UUID target,
+      String head) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var files = workspace.openMarkdownVault().scan();
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var plan = WorkspaceMarkdownRestore.prepare(snapshot, files, baseline, target, head);
+    requireProjectionSource(context, plan.note, head);
+    return plan;
+  }
+
+  /** Register the explicit repair before touching the selected vault. */
+  public void restoreMissingMarkdown(Context context, UUID target, String head, String reviewed)
+      throws IOException
+  {
+    var plan = previewMissingMarkdown(context, target, head);
+    if (!plan.reviewId.equals(reviewed)) throw new IOException("Missing Markdown review changed");
+    SafWorkspace workspace = binding.open(context);
+    var replica = workspace.replica();
+    var vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var files = vault.scan();
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var checked = WorkspaceMarkdownRestore.prepare(snapshot, files, baseline, target, head);
+    if (!checked.reviewId.equals(reviewed) || !plan.before.sameFiles(files) ||
+        !files.sameFiles(vault.scan()) || !checkpoint.read().equals(baseline))
+      throw new IOException("Missing Markdown source changed");
+    var intent = WorkspaceMarkdownUpdateJournal.beginRestore(snapshot, target, device.id(), head);
+    requireProjectionSource(context, checked.note, head);
+    replica.publish(intent);
+    executeMarkdownRestore(context, target, head, intent, checked,
+        WorkspaceMarkdownRestore.Phase.ABSENT, baseline);
+  }
+
+  public static final class MarkdownRestoreReview
+  {
+    public final WorkspaceMarkdownRestore.Plan plan;
+    public final WorkspaceRevision intent;
+    public final WorkspaceMarkdownRestore.Phase phase;
+    public final String reviewId;
+
+    private MarkdownRestoreReview(WorkspaceMarkdownRestore.Plan plan, WorkspaceRevision intent,
+        WorkspaceMarkdownRestore.Phase phase) throws IOException
+    {
+      this.plan = plan;
+      this.intent = intent;
+      this.phase = phase;
+      reviewId = WorkspaceMarkdownRestore.recoveryReview(plan, intent, phase);
+    }
+  }
+
+  /** Review the exact pending repair; a partial stage is never replayed. */
+  public MarkdownRestoreReview previewMarkdownRestoreRecovery(Context context, UUID target,
+      String head, String reviewedIntent) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    var state = WorkspaceMarkdownUpdateJournal.inspect(snapshot, target);
+    if (state.record == null || !state.record.id().equals(reviewedIntent))
+      throw new IOException("Missing Markdown restore intent changed");
+    var vault = workspace.openMarkdownVault();
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var plan = WorkspaceMarkdownRestore.recover(snapshot, vault.scan(), baseline, target, state.record, head);
+    var phase = vault.restorePhase(plan, state.record);
+    requireProjectionSource(context, plan.note, head);
+    return new MarkdownRestoreReview(plan, state.record, phase);
+  }
+
+  public void recoverMissingMarkdown(Context context, UUID target, String head,
+      String reviewedIntent, String reviewed) throws IOException
+  {
+    var review = previewMarkdownRestoreRecovery(context, target, head, reviewedIntent);
+    if (!review.reviewId.equals(reviewed) || review.phase == WorkspaceMarkdownRestore.Phase.AMBIGUOUS)
+      throw new IOException("Missing Markdown recovery needs review");
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    executeMarkdownRestore(context, target, head, review.intent, review.plan, review.phase, baseline);
+  }
+
+  /** Complete or resume only the exact reviewed phase. */
+  private void executeMarkdownRestore(Context context, UUID target, String head,
+      WorkspaceRevision intent, WorkspaceMarkdownRestore.Plan plan,
+      WorkspaceMarkdownRestore.Phase phase, java.util.Map<UUID, String> baseline) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var replica = workspace.replica();
+    var vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    ActiveWorkspace.CheckedAction guard = () -> {
+      var fresh = replica.refresh();
+      requireRegistered(fresh);
+      WorkspaceMarkdownUpdateJournal.requireRestore(fresh, target, intent, head);
+      if (!checkpoint.read().equals(baseline)) throw new IOException("Markdown restore checkpoint changed");
+      requireProjectionSource(context, plan.note, head);
+    };
+    guard.run();
+    if (phase != WorkspaceMarkdownRestore.Phase.RESTORED)
+      vault.restoreMissing(plan, intent, phase, guard);
+    var files = vault.verifyRestored(plan, intent);
+    guard.run();
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var receipt = WorkspaceMarkdownUpdateJournal.finishRestore(snapshot, files, baseline,
+        target, intent, device.id(), head);
+    if (!files.sameFiles(vault.verifyRestored(plan, intent)))
+      throw new IOException("Markdown restored source changed");
+    guard.run();
+    replica.publish(receipt);
+    var verified = replica.refresh();
+    requireRegistered(verified);
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
+    var state = WorkspaceMarkdownUpdateJournal.inspect(verified, target);
+    if (!state.restoring || !head.equals(state.head) ||
+        !verified.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+            WorkspaceMarkdownUpdateJournal.KIND).headIds().contains(receipt.id()))
+      throw new IOException("Markdown restore receipt changed");
+    WorkspaceMarkdownProvenance.requireConfirmed(verified, target, head);
+    var observed = vault.verifyRestored(plan, intent);
+    ActiveWorkspace.withCurrent(context, binding, () -> {
+      requireProjectionSource(context, plan.note, head);
+      checkpoint.acknowledge(baseline, java.util.Map.of(target, head), observed, verified);
+    });
+  }
+
   public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
   {
     WorkspaceReplica.Snapshot fresh = binding.open(context).replica().refresh();
