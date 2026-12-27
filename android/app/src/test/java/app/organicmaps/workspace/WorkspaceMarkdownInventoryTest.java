@@ -2041,7 +2041,9 @@ public class WorkspaceMarkdownInventoryTest
     var current = Map.of(N, edit.id());
     var snapshot = replica.refresh();
     var newFiles = inventory(file(desired));
-    assertTrue(inventory(file(base)).automaticCandidates(snapshot, baseline, current, List.of(desired)).isEmpty());
+    var outgoing = inventory(file(base)).automaticCandidates(snapshot, baseline, current, List.of(desired));
+    assertEquals(1, outgoing.size());
+    assertEquals(WorkspaceMarkdownInventory.Action.SHARED_CHANGE, outgoing.get(0).action);
     assertTrue(newFiles.automaticCandidates(snapshot, baseline, baseline, List.of(base)).isEmpty());
     var converged = newFiles.automaticCandidates(snapshot, baseline, current, List.of(desired));
     assertEquals(1, converged.size());
