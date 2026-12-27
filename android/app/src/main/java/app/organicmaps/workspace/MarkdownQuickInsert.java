@@ -4,7 +4,7 @@ package app.organicmaps.workspace;
 public final class MarkdownQuickInsert
 {
   private MarkdownQuickInsert() {}
-  public enum Kind { TABLE, CODE_BLOCK, LINK, WIKI_LINK, NUMBERED_LIST, RULE, CALLOUT, IMAGE }
+  public enum Kind { TABLE, TASK_TABLE, CODE_BLOCK, LINK, WIKI_LINK, NUMBERED_LIST, RULE, CALLOUT, IMAGE, CHECKBOX }
 
   public static final class Edit
   {
@@ -45,7 +45,7 @@ public final class MarkdownQuickInsert
     boolean block = true;
     switch (kind)
     {
-      case TABLE -> {
+      case TABLE, TASK_TABLE -> {
         if (columns < 1 || columns > 12 || rows < 1 || rows > 30) return null;
         StringBuilder table = new StringBuilder("|");
         for (int i = 0; i < columns; i++) table.append("   |");
@@ -54,7 +54,8 @@ public final class MarkdownQuickInsert
         for (int r = 0; r < rows; r++)
         {
           table.append(nl).append("|");
-          for (int c = 0; c < columns; c++) table.append("   |");
+          for (int c = 0; c < columns; c++)
+            table.append(kind == Kind.TASK_TABLE && c == columns-1 ? " [ ] |" : "   |");
         }
         body = table.toString(); cursor = 2; start = end;
       }
@@ -86,6 +87,10 @@ public final class MarkdownQuickInsert
       case NUMBERED_LIST -> { body = "1. "; cursor = body.length(); start = end; }
       case RULE -> { body = "---"; cursor = body.length(); start = end; }
       case CALLOUT -> { body = "> [!NOTE]" + nl + "> "; cursor = body.length(); start = end; }
+      case CHECKBOX -> {
+        // Insert at the start of the selection without discarding it.
+        body = "[ ] "; cursor = body.length(); end = start; block = false;
+      }
       case IMAGE -> {
         if (!MarkdownImageStore.validReference(imagePath)) return null;
         body = "![](" + imagePath + ")"; cursor = 2; start = end; block = false;
