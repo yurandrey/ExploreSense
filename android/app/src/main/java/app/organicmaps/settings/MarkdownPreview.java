@@ -9,6 +9,9 @@ import androidx.annotation.NonNull;
 import io.noties.markwon.AbstractMarkwonPlugin;
 import io.noties.markwon.Markwon;
 import io.noties.markwon.MarkwonConfiguration;
+import io.noties.markwon.MarkwonSpansFactory;
+import io.noties.markwon.image.ImageProps;
+import org.commonmark.node.Image;
 import io.noties.markwon.ext.strikethrough.StrikethroughPlugin;
 import io.noties.markwon.ext.tables.TablePlugin;
 import io.noties.markwon.ext.tasklist.TaskListPlugin;
@@ -31,6 +34,7 @@ final class MarkdownPreview
   MarkdownPreview(Context context, TextView view)
   {
     this.view = view;
+    MarkdownImages images = new MarkdownImages(context);
     markwon = Markwon.builder(context)
         .usePlugin(StrikethroughPlugin.create())
         .usePlugin(TablePlugin.create(context))
@@ -40,8 +44,19 @@ final class MarkdownPreview
           @Override public void configureConfiguration(@NonNull MarkwonConfiguration.Builder builder)
           {
             // No implicit intents or navigation, including file/content/custom schemes.
-            // No image loader or HTML plugin is installed.
+            // No generic image loader or HTML plugin is installed.
             builder.linkResolver((target, link) -> {});
+          }
+
+          @Override public void beforeRender(@NonNull org.commonmark.node.Node node)
+          {
+            images.beginRender();
+          }
+
+          @Override public void configureSpansFactory(@NonNull MarkwonSpansFactory.Builder builder)
+          {
+            builder.setFactory(Image.class, (configuration, props) ->
+                images.span(ImageProps.DESTINATION.get(props)));
           }
         })
         .build();
