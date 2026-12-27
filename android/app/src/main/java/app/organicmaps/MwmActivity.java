@@ -463,7 +463,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
       try
       {
         for(var entry:app.organicmaps.routing.MixedRouteLibrary.list(context))
-          if(entry.id.equals(ref.id().toString()))
+          if(app.organicmaps.workspace.MarkdownMapLinks.matchesRoute(ref,
+              java.util.UUID.fromString(entry.id),entry.linkFingerprint()))
           {
             found=entry;
             bytes=app.organicmaps.routing.MixedRouteLibrary.encode(java.util.List.of(entry));
