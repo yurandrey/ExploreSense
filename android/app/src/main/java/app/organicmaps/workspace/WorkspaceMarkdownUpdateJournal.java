@@ -288,15 +288,28 @@ public final class WorkspaceMarkdownUpdateJournal
       WorkspaceMarkdownInventory files, Map<UUID, String> projected, UUID note,
       UUID author, String head, Set<String> reviewedHeads) throws IOException
   {
-    if (author == null || reviewedHeads == null || !WorkspaceRevision.validHash(head))
+    var record = terminalSettlement(snapshot, note, author, head, reviewedHeads);
+    WorkspaceMarkdownProvenance.requireConfirmed(snapshot, note, head);
+    files.acknowledgeExact(snapshot, projected, Map.of(note, head));
+    return record;
+  }
+
+  /** Immutable half of a joint review. Publication is allowed only after
+   * the corresponding exact file observation is confirmed. */
+  static WorkspaceRevision terminalSettlement(WorkspaceReplica.Snapshot snapshot,
+      UUID note, UUID author, String head, Set<String> reviewedHeads) throws IOException
+  {
+    if (author == null || note == null || reviewedHeads == null || !WorkspaceRevision.validHash(head))
       throw new IOException("Invalid Markdown settlement review");
+    var noteHistory = snapshot.history(note, WorkspaceNote.KIND);
+    if (noteHistory.state() != WorkspaceHistory.State.LIVE || !noteHistory.headIds().equals(Set.of(head)))
+      throw new IOException("Markdown settlement needs a sole live note head");
     if (!inspect(snapshot, note).conflict)
       throw new IOException("No divergent Markdown journal");
     var history = snapshot.history(objectId(note), KIND);
-    if (!history.headIds().equals(reviewedHeads) || reviewedHeads.size() > WorkspaceRevision.MAX_PARENTS)
+    if (!history.headIds().equals(reviewedHeads) || reviewedHeads.size() < 2 ||
+        reviewedHeads.size() > WorkspaceRevision.MAX_PARENTS)
       throw new IOException("Markdown settlement review changed");
-    WorkspaceMarkdownProvenance.requireConfirmed(snapshot, note, head);
-    files.acknowledgeExact(snapshot, projected, Map.of(note, head));
     var revisions = snapshot.revisionsFor(note, WorkspaceNote.KIND);
     for (var record : history.heads())
     {
