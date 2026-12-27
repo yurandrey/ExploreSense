@@ -1768,4 +1768,90 @@ public class WorkspaceMarkdownInventoryTest
     assertEquals(Set.of(tomb.id()), replica.refresh().history(N, WorkspaceNote.KIND).headIds());
   }
 
+  @Test public void jointSettlementReconcilesTerminalJournalsInRecoverableOrder() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var root = live(base, A, Set.of());
+    var replica = new WorkspaceReplica(new Memory(), new Memory());
+    replica.publish(root);
+    var initial = replica.refresh();
+    var first = WorkspaceMarkdownProvenance.reserve(initial, inventory(), Map.of(), A, N, root.id());
+    var second = WorkspaceMarkdownProvenance.reserve(initial, inventory(), Map.of(), B, N, root.id());
+    var late = WorkspaceMarkdownProvenance.reserve(initial, inventory(), Map.of(), new UUID(0, 42), N, root.id());
+    replica.publish(first);
+    replica.publish(WorkspaceMarkdownProvenance.confirm(replica.refresh(), inventory(file(base)), Map.of(), A, N, root.id()));
+    var baseline = Map.of(N, root.id());
+    var edit = live(note("Trip", "Title", "new body"), B, Set.of(root.id()));
+    replica.publish(edit);
+    var update = WorkspaceMarkdownUpdate.prepare(replica.refresh(), inventory(file(base)), baseline, N, edit.id());
+    var intent = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), update, A);
+    var competing = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), update, B);
+    replica.publish(intent);
+    var pending = replica.refresh();
+    var cancel = WorkspaceMarkdownUpdateJournal.cancel(pending, update.before, baseline, N, intent, B);
+    var observation = WorkspaceMarkdownProvenance.advance(pending, update.after, baseline, A, N, edit.id());
+    replica.publish(observation);
+    var done = WorkspaceMarkdownUpdateJournal.complete(replica.refresh(), update.after, baseline, N, intent, A);
+    replica.publish(done);
+    replica.publish(cancel);
+    replica.publish(second);
+    var conflict = replica.refresh();
+    var proofs = Set.of(observation.id(), second.id());
+    var operations = Set.of(done.id(), cancel.id());
+    assertTrue(WorkspaceMarkdownProvenance.inspect(conflict, N).conflict);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(conflict, N).conflict);
+    try { WorkspaceMarkdownProvenance.settle(conflict, update.after, baseline, A, N, edit.id(), proofs); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownUpdateJournal.settle(conflict, update.after, baseline, N, A, edit.id(), operations); fail(); }
+    catch (IOException expected) {}
+    for (var wrong : List.of(update.before, update.withoutOriginal))
+    {
+      try { WorkspaceMarkdownProvenance.reviewJointSettlement(conflict, wrong, baseline, A, N,
+          edit.id(), proofs, operations); fail(); }
+      catch (IOException expected) {}
+    }
+    try { WorkspaceMarkdownProvenance.reviewJointSettlement(conflict, update.after, baseline, A, N,
+        edit.id(), Set.of(observation.id()), operations); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownProvenance.reviewJointSettlement(conflict, update.after, baseline, A, N,
+        edit.id(), proofs, Set.of(done.id())); fail(); }
+    catch (IOException expected) {}
+    var review = WorkspaceMarkdownProvenance.reviewJointSettlement(conflict, update.after, baseline, A, N,
+        edit.id(), proofs, operations);
+    assertEquals(proofs, review.provenance.parents());
+    assertEquals(operations, review.journal.parents());
+    var other = WorkspaceMarkdownProvenance.reviewJointSettlement(conflict, update.after, Map.of(), A, N,
+        edit.id(), proofs, operations);
+    assertNotEquals(review.reviewId, other.reviewId);
+
+    // Interrupted after the first publication: ordinary mutation stays blocked,
+    // but exact terminal-only settlement can complete without recreating a file.
+    replica.publish(review.provenance);
+    var interrupted = replica.refresh();
+    WorkspaceMarkdownProvenance.requireConfirmed(interrupted, N, edit.id());
+    try { WorkspaceMarkdownUpdateJournal.requireIdle(interrupted, N); fail(); }
+    catch (IOException expected) {}
+    var finish = WorkspaceMarkdownUpdateJournal.settle(interrupted, update.after, baseline, N, A,
+        edit.id(), operations);
+    assertEquals(review.journal.id(), finish.id());
+    replica.publish(finish);
+    var verified = replica.refresh();
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, N);
+    WorkspaceMarkdownProvenance.requireConfirmed(verified, N, edit.id());
+    assertEquals(Set.of(edit.id()), verified.history(N, WorkspaceNote.KIND).headIds());
+    assertEquals(root.id(), baseline.get(N));
+    assertEquals(Map.of(N, edit.id()), update.after.acknowledgeExact(verified, baseline, Map.of(N, edit.id())));
+
+    // A subsequently received branch cannot be silently incorporated.
+    replica.publish(late);
+    replica.publish(competing);
+    var reopened = replica.refresh();
+    assertTrue(WorkspaceMarkdownProvenance.inspect(reopened, N).conflict);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(reopened, N).conflict);
+    try { WorkspaceMarkdownProvenance.reviewJointSettlement(reopened, update.after, baseline, A, N, edit.id(),
+        reopened.history(WorkspaceMarkdownProvenance.objectId(N), WorkspaceMarkdownProvenance.KIND).headIds(),
+        reopened.history(WorkspaceMarkdownUpdateJournal.objectId(N), WorkspaceMarkdownUpdateJournal.KIND).headIds()); fail(); }
+    catch (IOException expected) {}
+  }
+
 }
