@@ -51,7 +51,7 @@ public final class MarkdownInlineBlocks
 
   private static List<String> cells(String text,boolean separator)
   {
-    if(text.length()>4096 || !text.startsWith("|") || !text.endsWith("|")) return null;
+    if(text.length()<2 || text.length()>4096 || !text.startsWith("|") || !text.endsWith("|")) return null;
     String[] raw=text.substring(1,text.length()-1).split("\\|",-1);
     if(raw.length<1 || raw.length>MAX_COLUMNS) return null;
     List<String> result=new ArrayList<>();
