@@ -1251,7 +1251,7 @@
     <string name="es_data_export_summary">Supported settings, saved bookmarks, tracks, mixed routes and notes with folders in a local ZIP. Maps and empty bookmark collections are not included.</string>
     <string name="es_data_import">Import data</string>
     <string name="es_data_archive_busy">Another bookmark operation is in progress. Try again after it completes.</string>
-    <string name="es_data_restore_confirm">Import this backup? Supported settings will be staged for next full launch. Bookmarks and tracks are added to existing collections; repeat imports may create duplicates. Saved mixed routes and notes are merged without overwriting existing ones.</string>
+    <string name="es_data_restore_confirm">Import this backup? Supported settings will be staged for next full launch. Bookmarks and tracks are added to existing collections; repeat imports may create duplicates. Saved mixed routes and notes are merged without overwriting existing ones. Included note images are restored without replacing existing image bytes.</string>
     <string name="es_data_restore_queued">Archive verified. Bookmark import submitted; settings will apply on the next full launch. Check imported collections afterward.</string>
     <string name="es_data_restore_partial">Settings staged, but bookmark import could not start.</string>
     <string name="es_data_export_ok">User data archive saved.</string>
@@ -1277,7 +1277,7 @@
     <string name="es_category_appearance">Appearance and language</string>
     <string name="es_category_map_controls">Map controls</string>
     <string name="es_periodic_backup_title">Automatic user data backup</string>
-    <string name="es_periodic_backup_summary">Save local ZIP copies of settings, bookmarks, tracks, routes, notes and folders; restore through Import data.</string>
+    <string name="es_periodic_backup_summary">Save local ZIP copies of settings, bookmarks, tracks, routes, notes, folders and referenced local note images; restore through Import data. A backup fails if a referenced local image is missing or damaged.</string>
     <string name="es_map_locked">Map locked</string>
     <string name="es_map_unlocked">Map unlocked</string>
     <string name="es_backup_downloads">Downloads (local storage)</string>
