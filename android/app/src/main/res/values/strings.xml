@@ -1659,7 +1659,7 @@
     <string name="es_notes_move">Move note to folder</string>
     <string name="es_notes_import_markdown">Import Markdown folder</string>
     <string name="es_notes_import_title">Import Markdown notes?</string>
-    <string name="es_notes_import_message">%1$d Markdown files found. New notes: %2$d. Already present: %3$d. New folders: %4$d. Total size: %5$d KiB.\n\nOnly .md files are imported. Existing notes are never overwritten. Unmanaged files receive stable local IDs; UUIDs in managed filenames are preserved. The selected folder is read only.</string>
+    <string name="es_notes_import_message">%1$d Markdown files found. New notes: %2$d. Already present: %3$d. New folders: %4$d. Total size: %5$d KiB.\n\nOnly .md files are imported. Markdown links and front matter remain unchanged; linked images and other attachments are not copied yet. Existing notes are never overwritten. Unmanaged files receive stable local IDs; UUIDs in managed filenames are preserved. The selected folder is read only. If a workspace is connected, normal foreground note sync may share imported notes after you close Notes.</string>
     <string name="es_notes_import_confirm">Import</string>
     <string name="es_notes_import_scanning">Scanning selected folder…</string>
     <string name="es_notes_import_local_only">Choose a local folder on this device or SD card. Cloud providers are not supported.</string>
