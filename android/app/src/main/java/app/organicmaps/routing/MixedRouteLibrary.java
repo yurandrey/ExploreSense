@@ -289,22 +289,38 @@ public final class MixedRouteLibrary
     return entries.isEmpty() ? null : encode(entries);
   }
 
-  /** Additive import, idempotent on identical content. Conflicting IDs get fresh IDs.
+  private static Entry findId(List<Entry> entries,String id)
+  {
+    for (Entry entry : entries) if (entry.id.equals(id)) return entry;
+    return null;
+  }
+
+  /** Additive import, idempotent by identity and content. Conflicting IDs get stable copy IDs.
    * Validation/size limits are checked before the atomic file replacement. */
   public static synchronized void merge(Context context, byte[] bytes) throws IOException, JSONException
   {
     List<Entry> incoming = decode(bytes), entries = list(context);
     int originalSize = entries.size();
+    Set<String> incomingIds = new HashSet<>();
+    for (Entry item : incoming) incomingIds.add(item.id);
     for (Entry item : incoming)
     {
-      boolean duplicate = false, collision = false;
-      for (Entry existing : entries)
+      Entry existing = findId(entries, item.id);
+      if (existing == null)
       {
-        duplicate |= existing.sameContent(item);
-        collision |= existing.id.equals(item.id);
+        entries.add(item);
+        continue;
       }
-      if (!duplicate)
-        entries.add(collision ? new Entry(UUID.randomUUID().toString(), item.name, item.coordinates, item.modes,item.note) : item);
+      if (existing.sameContent(item)) continue;
+      String conflictId = app.organicmaps.workspace.MarkdownMapLinks.routeConflictId(
+          UUID.fromString(item.id), item.linkFingerprint(), item.name, item.note).toString();
+      if (incomingIds.contains(conflictId))
+        throw new IOException("Conflicting route identity reserved by import");
+      Entry conflict = findId(entries, conflictId);
+      if (conflict == null)
+        entries.add(new Entry(conflictId, item.name, item.coordinates, item.modes,item.note));
+      else if (!conflict.sameContent(item))
+        throw new IOException("Conflicting route copy changed");
     }
     if (entries.size() != originalSize)
       write(context, entries);
