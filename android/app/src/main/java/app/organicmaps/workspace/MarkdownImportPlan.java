@@ -98,7 +98,7 @@ public final class MarkdownImportPlan
   public static MarkdownImportPlan prepare(String sourceRoot, String destinationFolder,
       List<String> sourceFolders, List<SourceFile> sourceFiles) throws IOException
   {
-    if (sourceRoot == null || sourceRoot.isBlank() || sourceRoot.length() > 8192 ||
+    if (sourceRoot == null || sourceRoot.trim().isEmpty() || sourceRoot.length() > 8192 ||
         sourceFolders == null || sourceFiles == null ||
         sourceFolders.size() + sourceFiles.size() > MAX_ENTRIES ||
         sourceFiles.size() > MAX_FILES)
@@ -136,7 +136,6 @@ public final class MarkdownImportPlan
       WorkspaceMarkdownFile.requireFolder(relative);
       if (relative.isEmpty() || !seenFolders.add(relative.toLowerCase(Locale.ROOT)))
         throw new IOException("Duplicate or invalid imported folder");
-      if (relative.isEmpty()) throw new IOException("Invalid imported folder");
       String target = targetFolder(destinationFolder, relative);
       addFolder(folderPaths, target);
       targetFolders.add(target);
