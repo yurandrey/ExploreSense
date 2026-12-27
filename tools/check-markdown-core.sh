@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Standalone Java/JUnit check: no Android SDK, Gradle or APK.
-# Checkpoint: portable note image backup members.
+# Checkpoint: scoped foreground note image exchange.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # Validate the localized workspace UI references without an Android build.
@@ -17,6 +17,7 @@ xml = prefs.read_text(encoding="utf-8")
 ET.parse(prefs)
 refs = set(re.findall(r"R\.string\.(es_(?:md_|ws_markdown)\w*)", fragment))
 refs.update(re.findall(r"@string/(es_(?:md_|ws_markdown)\w*)", xml))
+refs.update(re.findall(r"R\.string\.(es_ws_image_sync_\w*)", fragment))
 refs.update(re.findall(r"R\.string\.(es_notes?_\w*)", notes_fragment))
 refs.update(re.findall(r"R\.string\.(es_notes?_\w*)", (root / "java/app/organicmaps/settings/MarkdownImages.java").read_text(encoding="utf-8")))
 refs.update(re.findall(r"R\.string\.(es_notes?_\w*)", (root / "java/app/organicmaps/settings/MarkdownPreview.java").read_text(encoding="utf-8")))
@@ -40,7 +41,7 @@ src=android/app/src/main/java/app/organicmaps/workspace
 testsrc=android/app/src/test/java/app/organicmaps/workspace
 names=(WorkspaceNote WorkspaceRevision WorkspaceHistory WorkspaceMapOwnership
   RevisionStore WorkspaceReplica WorkspaceNoteSync WorkspaceNoteResolution WorkspaceDeviceRecord
-  WorkspaceMarkdownFile MarkdownImportPlan MarkdownSourceEdit MarkdownQuickInsert MarkdownImageStore MarkdownAttachmentArchive MarkdownTasks MarkdownEditHistory MarkdownInlineStyles MarkdownNoteLinks MarkdownCallouts MarkdownCodeHighlight WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
+  WorkspaceMarkdownFile MarkdownImportPlan MarkdownSourceEdit MarkdownQuickInsert MarkdownImageStore MarkdownAttachmentArchive WorkspaceImageSync MarkdownTasks MarkdownEditHistory MarkdownInlineStyles MarkdownNoteLinks MarkdownCallouts MarkdownCodeHighlight WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
   WorkspaceMarkdownConflict WorkspaceMarkdownUpdate WorkspaceMarkdownUpdateJournal
   WorkspaceMarkdownPendingRecovery WorkspaceMarkdownRestore WorkspaceMarkdownMove WorkspaceMarkdownDelete)
 printf 'Checking commit %s\n' "$(git rev-parse HEAD)"
@@ -62,7 +63,8 @@ javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$
   "$testsrc/MarkdownNoteLinksTest.java" \
   "$testsrc/MarkdownCalloutsTest.java" \
   "$testsrc/MarkdownCodeHighlightTest.java" \
-  "$testsrc/MarkdownAttachmentArchiveTest.java"
+  "$testsrc/MarkdownAttachmentArchiveTest.java" \
+  "$testsrc/WorkspaceImageSyncTest.java"
 java -cp "$cp" org.junit.runner.JUnitCore \
   app.organicmaps.workspace.WorkspaceMarkdownInventoryTest \
   app.organicmaps.workspace.MarkdownImportPlanTest \
@@ -75,4 +77,5 @@ java -cp "$cp" org.junit.runner.JUnitCore \
   app.organicmaps.workspace.MarkdownNoteLinksTest \
   app.organicmaps.workspace.MarkdownCalloutsTest \
   app.organicmaps.workspace.MarkdownCodeHighlightTest \
-  app.organicmaps.workspace.MarkdownAttachmentArchiveTest
+  app.organicmaps.workspace.MarkdownAttachmentArchiveTest \
+  app.organicmaps.workspace.WorkspaceImageSyncTest
