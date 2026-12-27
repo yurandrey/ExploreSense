@@ -186,6 +186,11 @@ public final class SafMarkdownVault
 
   private Uri folder(String path, boolean create) throws IOException
   {
+    return folder(path, create, false);
+  }
+
+  private Uri folder(String path, boolean create, boolean allowAbsent) throws IOException
+  {
     WorkspaceMarkdownFile.requireFolder(path);
     Uri parent = directory;
     if (path.isEmpty()) return parent;
@@ -194,7 +199,11 @@ public final class SafMarkdownVault
       Child child = named(directChildren(parent), part);
       if (child == null)
       {
-        if (!create) throw new IOException("Markdown folder missing");
+        if (!create)
+        {
+          if (allowAbsent) return null;
+          throw new IOException("Markdown folder missing");
+        }
         parent = createChild(parent, part, Document.MIME_TYPE_DIR);
       }
       else
@@ -300,10 +309,12 @@ public final class SafMarkdownVault
       WorkspaceRevision intent) throws IOException
   {
     verify();
-    Uri parent = folder(plan.note.folder, false);
-    var phase = readRestorePhase(parent, plan, intent);
+    Uri parent = folder(plan.note.folder, false, true);
+    var phase = parent == null ? WorkspaceMarkdownRestore.Phase.ABSENT : readRestorePhase(parent, plan, intent);
     var files = scan();
-    if (!parent.equals(folder(plan.note.folder, false)) || phase != readRestorePhase(parent, plan, intent))
+    Uri after = folder(plan.note.folder, false, true);
+    if (!java.util.Objects.equals(parent, after) ||
+        (after != null && phase != readRestorePhase(after, plan, intent)))
       throw new IOException("Markdown restore artifacts changed");
     if (phase == WorkspaceMarkdownRestore.Phase.RESTORED && !plan.after.sameFiles(files) ||
         (phase == WorkspaceMarkdownRestore.Phase.ABSENT || phase == WorkspaceMarkdownRestore.Phase.STAGED) &&
@@ -322,6 +333,7 @@ public final class SafMarkdownVault
         reviewedPhase != WorkspaceMarkdownRestore.Phase.STAGED)
       throw new IOException("Markdown restore phase cannot be resumed");
     guard.run();
+    if (restorePhase(plan, intent) != reviewedPhase) throw new IOException("Markdown restore review changed");
     Uri parent = folder(plan.note.folder, reviewedPhase == WorkspaceMarkdownRestore.Phase.ABSENT);
     if (restorePhase(plan, intent) != reviewedPhase) throw new IOException("Markdown restore review changed");
     String stage = WorkspaceMarkdownUpdateJournal.stageName(intent);
