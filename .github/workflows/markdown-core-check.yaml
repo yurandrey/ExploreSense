@@ -1,0 +1,29 @@
+name: Markdown Core Check
+on:
+  push:
+    branches: [v0.0-baseline]
+    paths:
+      - '.github/workflows/markdown-core-check.yaml'
+      - 'tools/check-markdown-core.sh'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  java-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Resolve pinned JUnit dependencies
+        run: |
+          mvn -B -q dependency:get -Dartifact=junit:junit:4.13.2
+          mvn -B -q dependency:get -Dartifact=org.hamcrest:hamcrest-core:1.3
+      - name: Compile and run standalone Markdown tests
+        run: |
+          export JUNIT_JAR="$HOME/.m2/repository/junit/junit/4.13.2/junit-4.13.2.jar"
+          export HAMCREST_JAR="$HOME/.m2/repository/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar"
+          bash tools/check-markdown-core.sh
