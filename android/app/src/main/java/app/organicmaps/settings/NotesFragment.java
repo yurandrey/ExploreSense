@@ -41,8 +41,14 @@ import app.organicmaps.workspace.MarkdownSourceEdit;
 import app.organicmaps.workspace.MarkdownQuickInsert;
 import app.organicmaps.workspace.MarkdownTasks;
 import app.organicmaps.workspace.MarkdownEditHistory;
+import app.organicmaps.workspace.MarkdownNoteLinks;
 import app.organicmaps.workspace.WorkspaceNote;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -71,6 +77,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private boolean existing;
   private String folder = "";
   private boolean directEditor;
+  private final ArrayDeque<String> noteTrail = new ArrayDeque<>();
+  private boolean linkBusy;
   private boolean workspaceViewRegistered;
   private ActivityResultLauncher<Intent> markdownImportLauncher, imageLauncher;
   private EditText imageEditor;
@@ -122,6 +130,11 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     renderList();
     String requested = getArguments() == null ? null : getArguments().getString(NotesActivity.EXTRA_OPEN_ID);
     directEditor = requested != null;
+    if (state != null)
+    {
+      var trail=state.getStringArrayList("note_trail");
+      if (trail!=null && trail.size()<=32) noteTrail.addAll(trail);
+    }
     String id = state == null ? requested : state.getString("note_id",requested);
     if (id != null)
     {
@@ -519,7 +532,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     renderedNote = page.text(page.body, 16, false);
     // Preview switches to precise checkbox movement only when needed.
     renderedNote.setTextIsSelectable(true);
-    markdownPreview = new MarkdownPreview(requireContext(), renderedNote, this::toggleTask);
+    markdownPreview = new MarkdownPreview(requireContext(), renderedNote, this::toggleTask, this::openNoteLink);
     watchHistory(editor, MarkdownEditHistory.Field.BODY);
     watchHistory(titleEditor, MarkdownEditHistory.Field.TITLE);
     updateHistoryButtons();
@@ -537,6 +550,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         Toast.makeText(requireContext(),R.string.es_notes_copied,Toast.LENGTH_SHORT).show();
       }
     });
+    page.button(page.body,R.string.es_notes_backlinks).setOnClickListener(v -> showBacklinks());
     page.button(page.body,R.string.es_notes_move).setOnClickListener(v -> chooseMove());
     page.button(page.body,R.string.es_notes_delete).setOnClickListener(v -> confirmDelete(id));
   }
@@ -758,7 +772,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     int[] labels = {R.string.es_notes_insert_codeblock, R.string.es_notes_insert_link,
         R.string.es_notes_insert_wikilink, R.string.es_notes_insert_numbered,
         R.string.es_notes_insert_rule, R.string.es_notes_insert_callout,
-        R.string.es_notes_insert_checkbox};
+        R.string.es_notes_insert_checkbox, R.string.es_notes_insert_note_link};
     MarkdownQuickInsert.Kind[] kinds = {MarkdownQuickInsert.Kind.CODE_BLOCK,
         MarkdownQuickInsert.Kind.LINK, MarkdownQuickInsert.Kind.WIKI_LINK,
         MarkdownQuickInsert.Kind.NUMBERED_LIST, MarkdownQuickInsert.Kind.RULE,
@@ -767,8 +781,169 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     for (int i = 0; i < labels.length; i++) choices[i] = getString(labels[i]);
     new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_more)
         .setItems(choices,(d,w) -> {
-          if (editor == expected) applyQuickInsert(kinds[w],0,0);
+          if (editor != expected) return;
+          if (w==kinds.length) chooseNoteLink();
+          else applyQuickInsert(kinds[w],0,0);
         }).setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private String noteLinkLabel(WorkspaceNote note)
+  {
+    String title=note.title.isEmpty()?getString(R.string.es_notes_untitled):note.title;
+    return note.folder.isEmpty()?title:note.folder+" / "+title;
+  }
+
+  private void linkMessage(int label)
+  {
+    if (isAdded()) Toast.makeText(requireContext(),label,Toast.LENGTH_LONG).show();
+  }
+
+  private void chooseNoteLink()
+  {
+    if (editor==null || mode==NoteMode.READ || linkBusy || importExecutor==null) return;
+    EditText expected=editor;
+    String source=editor.getText().toString();
+    int start=editor.getSelectionStart(),end=editor.getSelectionEnd();
+    if (start<0 || end<0) return;
+    Context context=requireContext().getApplicationContext();
+    linkBusy=true;
+    importExecutor.execute(() -> {
+      try
+      {
+        var snapshot=NotesStore.workspaceSnapshot(context);
+        var notes=new ArrayList<>(snapshot.notes);
+        notes.sort(Comparator.comparing((WorkspaceNote n)->n.folder)
+            .thenComparing(n->n.title).thenComparing(n->n.id.toString()));
+        importHandler.post(() -> {
+          linkBusy=false;
+          if (!isAdded() || !isResumed() || editor!=expected || mode==NoteMode.READ ||
+              !source.contentEquals(editor.getText())) return;
+          if (notes.isEmpty()) { linkMessage(R.string.es_notes_links_empty); return; }
+          chooseLinkedNote(notes,R.string.es_notes_insert_note_link,note -> {
+            if (editor!=expected || mode==NoteMode.READ || !source.contentEquals(editor.getText())) return;
+            try
+            {
+              var current=NotesStore.workspaceSnapshot(requireContext());
+              WorkspaceNote found=null;
+              for (WorkspaceNote item:current.notes)
+                if (item.id.equals(note.id)) { found=item; break; }
+              if (found==null || !found.title.equals(note.title) || !found.folder.equals(note.folder))
+              { linkMessage(R.string.es_notes_link_changed); return; }
+              String label=found.title.isEmpty()?getString(R.string.es_notes_untitled):found.title;
+              String link=MarkdownNoteLinks.stableLink(found.id,label);
+              int at=Math.max(start,end);
+              if (at>source.length() || source.length()+link.length()>NotesStore.MAX_CHARS ||
+                  (at>0 && at<source.length() &&
+                   (Character.isHighSurrogate(source.charAt(at-1)) && Character.isLowSurrogate(source.charAt(at)) ||
+                    source.charAt(at-1)=='\r' && source.charAt(at)=='\n')))
+              { linkMessage(R.string.es_notes_format_unavailable); return; }
+              applyBodyEdit(at,at,link,at+link.length(),at+link.length(),false);
+            }
+            catch (IOException | IllegalArgumentException ex) { error(); }
+          });
+        });
+      }
+      catch (Exception ex) { importHandler.post(() -> { linkBusy=false; error(); }); }
+    });
+  }
+
+  private void chooseLinkedNote(List<WorkspaceNote> notes,int title,
+      java.util.function.Consumer<WorkspaceNote> selected)
+  {
+    CharSequence[] labels=new CharSequence[notes.size()];
+    Map<String,Integer> counts=new LinkedHashMap<>();
+    for (WorkspaceNote note:notes) counts.merge(noteLinkLabel(note),1,Integer::sum);
+    for (int i=0;i<notes.size();i++)
+    {
+      WorkspaceNote note=notes.get(i);
+      String label=noteLinkLabel(note);
+      if (counts.get(label)>1)
+      {
+        String body=note.text.replace('\r',' ').replace('\n',' ').trim();
+        if (body.length()>80) body=body.substring(0,80)+"…";
+        label=label+" ("+(i+1)+")"+(body.isEmpty()?"":"\n"+body);
+      }
+      labels[i]=label;
+    }
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(title).setItems(labels,(d,w)->{
+      if (isAdded() && isResumed()) selected.accept(notes.get(w));
+    }).setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private void openNoteLink(String reviewed, MarkdownNoteLinks.Ref ref)
+  {
+    if (!isAdded() || !isResumed() || editor==null || editingId==null ||
+        (mode!=NoteMode.READ && mode!=NoteMode.PREVIEW) ||
+        !reviewed.contentEquals(editor.getText())) return;
+    try
+    {
+      var index=new MarkdownNoteLinks.Index(NotesStore.workspaceSnapshot(requireContext()).notes);
+      var resolution=index.resolve(folder,ref);
+      if (resolution.status!=MarkdownNoteLinks.Status.FOUND)
+      {
+        linkMessage(resolution.status==MarkdownNoteLinks.Status.AMBIGUOUS?
+            R.string.es_notes_link_ambiguous:R.string.es_notes_link_missing);
+        return;
+      }
+      if (resolution.note.id.toString().equals(editingId)) return;
+      if (!save()) return;
+      var fresh=new MarkdownNoteLinks.Index(NotesStore.workspaceSnapshot(requireContext()).notes)
+          .resolve(folder,ref);
+      if (fresh.status!=MarkdownNoteLinks.Status.FOUND || !fresh.note.id.equals(resolution.note.id))
+      { linkMessage(R.string.es_notes_link_changed); return; }
+      navigateToNote(fresh.note);
+    }
+    catch (IOException | IllegalArgumentException ex) { error(); }
+  }
+
+  private void navigateToNote(WorkspaceNote note) throws IOException
+  {
+    if (editingId==null || note.id.toString().equals(editingId)) return;
+    if (noteTrail.size()>=32) { linkMessage(R.string.es_notes_link_depth); return; }
+    String id=note.id.toString(), current=store.read(id);
+    if (current==null || !current.equals(note.text) || !store.titleOf(id).equals(note.title) ||
+        !store.folderOf(id).equals(note.folder))
+    { linkMessage(R.string.es_notes_link_changed); return; }
+    noteTrail.addLast(editingId);
+    folder=note.folder;
+    showEditor(id,current,current);
+    setNoteMode(NoteMode.READ);
+  }
+
+  private void showBacklinks()
+  {
+    if (editor==null || editingId==null || linkBusy || importExecutor==null || !save() || !existing) return;
+    EditText expected=editor;
+    String reviewed=editingId, source=editor.getText().toString();
+    Context context=requireContext().getApplicationContext();
+    linkBusy=true;
+    importExecutor.execute(() -> {
+      try
+      {
+        var snapshot=NotesStore.workspaceSnapshot(context);
+        var parser=org.commonmark.parser.Parser.builder().extensions(List.of(
+            org.commonmark.ext.gfm.tables.TablesExtension.create(),
+            org.commonmark.ext.gfm.strikethrough.StrikethroughExtension.create())).build();
+        var index=new MarkdownNoteLinks.Index(snapshot.notes);
+        var notes=new ArrayList<>(index.backlinks(UUID.fromString(reviewed),parser::parse));
+        notes.sort(Comparator.comparing((WorkspaceNote n)->n.folder)
+            .thenComparing(n->n.title).thenComparing(n->n.id.toString()));
+        importHandler.post(() -> {
+          linkBusy=false;
+          if (!isAdded() || !isResumed() || editor!=expected || !reviewed.equals(editingId) ||
+              !source.contentEquals(editor.getText())) return;
+          if (notes.isEmpty()) { linkMessage(R.string.es_notes_backlinks_empty); return; }
+          chooseLinkedNote(notes,R.string.es_notes_backlinks,note -> {
+            if (editor!=expected || !reviewed.equals(editingId) ||
+                !source.contentEquals(editor.getText()) || !save()) return;
+            try { navigateToNote(note); }
+            catch (IOException ex) { error(); }
+          });
+        });
+      }
+      catch (Exception | StackOverflowError ex)
+      { importHandler.post(() -> { linkBusy=false; linkMessage(R.string.es_notes_backlinks_failed); }); }
+    });
   }
 
   private void chooseImage()
@@ -904,6 +1079,20 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   private void leaveEditor()
   {
+    while (!noteTrail.isEmpty())
+    {
+      String id=noteTrail.removeLast();
+      try
+      {
+        String value=store.read(id);
+        if (value==null) continue;
+        folder=store.folderOf(id);
+        showEditor(id,value,value);
+        setNoteMode(NoteMode.READ);
+        return;
+      }
+      catch (IOException ex) { error(); break; }
+    }
     if (directEditor) requireActivity().finish();
     else renderList();
   }
@@ -979,6 +1168,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   {
     super.onSaveInstanceState(out);
     out.putString("notes_folder",folder);
+    out.putStringArrayList("note_trail",new ArrayList<>(noteTrail));
     out.putString("notes_import_destination",importDestinationFolder);
     if (editor != null && editingId != null)
     {
