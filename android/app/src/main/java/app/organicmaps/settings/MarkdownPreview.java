@@ -52,6 +52,9 @@ final class MarkdownPreview
   private MarkdownTasks.Plan taskPlan;
   private MarkdownNoteLinks.Plan linkPlan;
   private MarkdownCallouts.Plan calloutPlan;
+  private java.util.Map<Integer,Boolean> renderFolds=java.util.Map.of();
+  private final MarkdownCallouts.FoldState folds=new MarkdownCallouts.FoldState();
+  private final String expandLabel,collapseLabel;
   private final boolean darkBackground;
   private final String[] calloutLabels;
   private String renderSource;
@@ -70,6 +73,8 @@ final class MarkdownPreview
     this.view = view;
     this.toggle = toggle;
     this.open = open;
+    expandLabel=context.getString(R.string.es_notes_callout_expand);
+    collapseLabel=context.getString(R.string.es_notes_callout_collapse);
     int textColor=view.getCurrentTextColor();
     darkBackground=(Color.red(textColor)*299+Color.green(textColor)*587+Color.blue(textColor)*114)>128000;
     calloutLabels=new String[MarkdownCallouts.Kind.values().length];
@@ -106,6 +111,18 @@ final class MarkdownPreview
                 if (callout==null) appendText(visitor,text,0);
                 else
                 {
+                  if(callout.fold!=MarkdownCallouts.Fold.NONE)
+                  {
+                    int actionStart=visitor.length();
+                    visitor.builder().append(callout.collapsed(renderFolds)?expandLabel:collapseLabel);
+                    final String source=renderSource;
+                    final long token=renderGeneration;
+                    visitor.setSpans(actionStart,new MarkdownTaskMovement.TaskSpan(()->{
+                      if(!closed && generation==token && view.isShown() && folds.toggle(source,callout))
+                        request(source);
+                    },false));
+                    visitor.builder().append("  ");
+                  }
                   int start=visitor.length();
                   visitor.builder().append(calloutLabels[callout.kind.ordinal()]);
                   visitor.setSpans(start,new StyleSpan(Typeface.BOLD));
@@ -130,9 +147,13 @@ final class MarkdownPreview
             builder.on(BlockQuote.class, (visitor, quote) -> {
               visitor.blockStart(quote);
               int start=visitor.length();
-              visitor.visitChildren(quote);
-              visitor.setSpansForNodeOptional(quote,start);
               var callout=calloutPlan==null?null:calloutPlan.blocks.get(quote);
+              if(callout!=null && callout.collapsed(renderFolds))
+              {
+                for(Node node:callout.title) node.accept(visitor);
+              }
+              else visitor.visitChildren(quote);
+              visitor.setSpansForNodeOptional(quote,start);
               if (callout!=null && visitor.length()>start)
                 visitor.setSpans(start,new BackgroundColorSpan(
                     (calloutColor(callout.kind)&0x00ffffff)|0x18000000));
@@ -269,6 +290,7 @@ final class MarkdownPreview
   {
     if (closed) return;
     generation++;
+    folds.select(text);
     pending = text;
     main.removeCallbacks(tick);
     main.postDelayed(tick, 250);
@@ -287,6 +309,7 @@ final class MarkdownPreview
     String source = pending;
     pending = null;
     long token = generation;
+    var foldSnapshot=folds.snapshot();
     running = true;
     worker.execute(() -> {
       Spanned rendered;
@@ -296,14 +319,16 @@ final class MarkdownPreview
         taskPlan = MarkdownTasks.prepare(source,markwon::parse);
         linkPlan = MarkdownNoteLinks.prepare(source,taskPlan.document,markwon::parse);
         calloutPlan = MarkdownCallouts.prepare(source,taskPlan.document,markwon::parse);
+        renderFolds=foldSnapshot;
         renderSource = source;
         renderGeneration = token;
         rendered = markwon.render(taskPlan.document);
-        interactive = !taskPlan.tasks.isEmpty() || !linkPlan.wiki.isEmpty() || !linkPlan.links.isEmpty();
+        interactive = !taskPlan.tasks.isEmpty() || !linkPlan.wiki.isEmpty() || !linkPlan.links.isEmpty() ||
+            calloutPlan.blocks.values().stream().anyMatch(c->c.fold!=MarkdownCallouts.Fold.NONE);
         if (rendered.length() == 0 && !source.isEmpty()) rendered = null;
       }
       catch (RuntimeException | StackOverflowError ex) { rendered = null; }
-      finally { taskPlan = null; linkPlan = null; calloutPlan = null; renderSource = null; }
+      finally { taskPlan = null; linkPlan = null; calloutPlan = null; renderFolds=java.util.Map.of(); renderSource = null; }
       final Spanned result = rendered;
       final boolean clickable = result != null && interactive;
       main.post(() -> {
