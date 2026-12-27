@@ -3,6 +3,8 @@ package app.organicmaps.settings;
 import android.content.Context;
 import android.util.AtomicFile;
 import androidx.annotation.Nullable;
+import app.organicmaps.workspace.MarkdownImportPlan;
+import app.organicmaps.workspace.WorkspaceMarkdownFile;
 import app.organicmaps.workspace.WorkspaceNote;
 import app.organicmaps.workspace.WorkspaceRevision;
 import java.io.ByteArrayOutputStream;
@@ -174,11 +176,14 @@ public final class NotesStore
   {
     public final List<WorkspaceNote> notes;
     public final List<DeletionEvidence> deletions;
+    public final List<String> folders;
 
-    private WorkspaceSnapshot(List<WorkspaceNote> notes, List<DeletionEvidence> deletions)
+    private WorkspaceSnapshot(List<WorkspaceNote> notes, List<DeletionEvidence> deletions,
+        List<String> folders)
     {
       this.notes = List.copyOf(notes);
       this.deletions = List.copyOf(deletions);
+      this.folders = List.copyOf(folders);
     }
   }
 
@@ -794,13 +799,92 @@ public final class NotesStore
       List<WorkspaceNote> notes = new ArrayList<>();
       for (Note note : catalog.notes.values())
         notes.add(new WorkspaceNote(UUID.fromString(note.id), note.folder, note.title, note.text));
-      return new WorkspaceSnapshot(notes, new ArrayList<>(catalog.deletions.values()));
+      return new WorkspaceSnapshot(notes, new ArrayList<>(catalog.deletions.values()),
+          new ArrayList<>(catalog.folders));
     }
   }
 
   public static WorkspaceSnapshot workspaceSnapshot(Context context) throws IOException
   {
     return open(context).workspaceSnapshot();
+  }
+
+  /** Add an explicitly reviewed Markdown tree without replacing local notes.
+   * The complete local catalog snapshot and all source bytes are revalidated
+   * before one atomic metadata commit. Re-importing the same source is idempotent. */
+  public static int applyMarkdownImport(Context context, WorkspaceSnapshot expected,
+      MarkdownImportPlan plan) throws IOException
+  {
+    if (expected == null || plan == null) throw new IllegalArgumentException("Missing Markdown import review");
+    synchronized (LOCK)
+    {
+      NotesStore store = open(context);
+      Catalog catalog = store.load();
+      if (expected.notes.size() != catalog.notes.size() ||
+          expected.deletions.size() != catalog.deletions.size() ||
+          expected.folders.size() != catalog.folders.size() ||
+          !new LinkedHashSet<>(expected.folders).equals(catalog.folders) ||
+          !new LinkedHashSet<>(expected.deletions).equals(
+              new LinkedHashSet<>(catalog.deletions.values())))
+        throw new IOException("Local notes changed during Markdown import");
+      Set<String> reviewed = new LinkedHashSet<>();
+      for (WorkspaceNote item : expected.notes)
+      {
+        String id = item.id.toString();
+        Note old = catalog.notes.get(id);
+        if (!reviewed.add(id) || old == null || !old.folder.equals(item.folder) ||
+            !old.title.equals(item.title) || !old.text.equals(item.text))
+          throw new IOException("Local notes changed during Markdown import");
+      }
+      if (!plan.destinationFolder.isEmpty() && !catalog.hasFolder(plan.destinationFolder))
+        throw new IOException("Markdown import destination changed");
+
+      java.util.TreeMap<String, String> knownFolders = new java.util.TreeMap<>();
+      for (String folder : catalog.folders)
+        knownFolders.put(folder.toLowerCase(java.util.Locale.ROOT), folder);
+      List<String> folders = new ArrayList<>(plan.folders);
+      folders.sort(Comparator.comparingInt((String value) -> value.split("/", -1).length)
+          .thenComparing(Comparator.naturalOrder()));
+      boolean changed = false;
+      for (String folder : folders)
+      {
+        WorkspaceMarkdownFile.requireFolder(folder);
+        String key = folder.toLowerCase(java.util.Locale.ROOT);
+        String existing = knownFolders.putIfAbsent(key, folder);
+        if (existing != null && !existing.equals(folder))
+          throw new IOException("Markdown import folder conflicts with local storage");
+        if (catalog.folders.contains(folder)) continue;
+        String parent = parent(folder);
+        if (!catalog.hasFolder(parent))
+          throw new IOException("Markdown import folder parent is missing");
+        catalog.folders.add(folder);
+        changed = true;
+      }
+
+      Set<String> imported = new LinkedHashSet<>();
+      int added = 0;
+      for (WorkspaceNote item : plan.notes)
+      {
+        String id = item.id.toString();
+        if (!imported.add(id)) throw new IOException("Duplicate Markdown import identity");
+        if (!catalog.hasFolder(item.folder))
+          throw new IOException("Markdown import folder is missing");
+        Note incoming = new Note(id, item.folder, item.title, item.text, System.currentTimeMillis());
+        Note old = catalog.notes.get(id);
+        if (old != null)
+        {
+          if (old.same(incoming)) continue;
+          throw new IOException("Markdown import identity conflicts with an existing note");
+        }
+        if (catalog.deletions.containsKey(id))
+          throw new IOException("Markdown import identity has local deletion evidence");
+        catalog.notes.put(id, incoming);
+        added++;
+        changed = true;
+      }
+      if (changed) store.commit(catalog);
+      return added;
+    }
   }
 
   String createFolder(String parent,String name) throws IOException
