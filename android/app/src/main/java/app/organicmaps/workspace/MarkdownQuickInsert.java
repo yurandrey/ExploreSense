@@ -35,6 +35,18 @@ public final class MarkdownQuickInsert
 
   public static Edit prepare(String source, int a, int b, Kind kind, int columns, int rows, String imagePath)
   {
+    return prepare(source,a,b,kind,columns,rows,imagePath,MarkdownCallouts.Kind.NOTE);
+  }
+
+  public static Edit prepareCallout(String source,int a,int b,MarkdownCallouts.Kind type)
+  {
+    if(type==null) return null;
+    return prepare(source,a,b,Kind.CALLOUT,0,0,null,type);
+  }
+
+  private static Edit prepare(String source,int a,int b,Kind kind,int columns,int rows,
+      String imagePath,MarkdownCallouts.Kind callout)
+  {
     if (source == null || kind == null || a < 0 || b < 0 || a > source.length() ||
         b > source.length() || source.length() > WorkspaceNote.MAX_CHARS) return null;
     int start = Math.min(a,b), end = Math.max(a,b);
@@ -86,7 +98,7 @@ public final class MarkdownQuickInsert
       }
       case NUMBERED_LIST -> { body = "1. "; cursor = body.length(); start = end; }
       case RULE -> { body = "---"; cursor = body.length(); start = end; }
-      case CALLOUT -> { body = "> [!NOTE]" + nl + "> "; cursor = body.length(); start = end; }
+      case CALLOUT -> { body = "> [!" + callout.name() + "]" + nl + "> "; cursor = body.length(); start = end; }
       case CHECKBOX -> {
         // Insert at the start of the selection without discarding it.
         body = "[ ] "; cursor = body.length(); end = start; block = false;
