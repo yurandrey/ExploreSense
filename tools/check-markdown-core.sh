@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Standalone Java/JUnit check: no Android SDK, Gradle or APK.
-# Checkpoint: quick Markdown insertion and local image attachments.
+# Checkpoint: interactive Markdown task lists and table cells.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # Validate the localized workspace UI references without an Android build.
