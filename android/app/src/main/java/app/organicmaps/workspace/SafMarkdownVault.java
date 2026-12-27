@@ -259,6 +259,30 @@ public final class SafMarkdownVault
     return read(uri(child), WorkspaceMarkdownFile.MAX_BYTES);
   }
 
+  /** Read every known outstanding intent's artifacts without modifying any.
+   * Unexpected provider-renamed siblings in the expected folder block review. */
+  java.util.Map<String, WorkspaceMarkdownPendingRecovery.Observation> observePendingArtifacts(
+      WorkspaceMarkdownPendingRecovery.Plan plan) throws IOException
+  {
+    verify();
+    var result = new java.util.TreeMap<String, WorkspaceMarkdownPendingRecovery.Observation>();
+    for (var artifact : plan.artifacts)
+    {
+      Uri parent = folder(artifact.folder, false);
+      for (Child child : directChildren(parent))
+        if (child.name.toLowerCase(java.util.Locale.ROOT).contains(artifact.intent.id()) &&
+            !child.name.equals(artifact.stage) && !child.name.equals(artifact.backup))
+          throw new IOException("Unexpected pending Markdown artifact name");
+      byte[] stage = readNamed(parent, artifact.stage);
+      byte[] backup = readNamed(parent, artifact.backup);
+      if (!parent.equals(folder(artifact.folder, false)))
+        throw new IOException("Pending Markdown artifact folder changed");
+      result.put(artifact.intent.id(), new WorkspaceMarkdownPendingRecovery.Observation(stage, backup));
+    }
+    verify();
+    return java.util.Collections.unmodifiableMap(result);
+  }
+
   private void requirePhase(Uri parent, WorkspaceMarkdownUpdate.Plan plan,
       WorkspaceRevision intent, WorkspaceMarkdownUpdate.Phase required) throws IOException
   {
