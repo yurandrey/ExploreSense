@@ -287,7 +287,9 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   private void startMarkdownImport(Uri source, String destination)
   {
-    if (importBusy || importExecutor == null) return;
+    if (importBusy || importExecutor == null || page==null || editor!=null || !folder.equals(destination)) return;
+    long review=linkGeneration;
+    InstrumentPage expectedPage=page;
     importBusy = true;
     Toast.makeText(requireContext(), R.string.es_notes_import_scanning, Toast.LENGTH_SHORT).show();
     Context context = requireContext().getApplicationContext();
@@ -300,7 +302,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         MarkdownImportSummary summary = reviewMarkdownImport(expected, plan);
         importHandler.post(() -> {
           importBusy = false;
-          if (!isAdded() || page == null || editor != null || !folder.equals(destination)) return;
+          if (!isAdded() || !isResumed() || page!=expectedPage || review!=linkGeneration || editor != null || !folder.equals(destination)) return;
           if (plan.paths.isEmpty() && summary.newFolders == 0)
           {
             Toast.makeText(requireContext(), R.string.es_notes_import_empty, Toast.LENGTH_LONG).show();
@@ -337,13 +339,15 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     for (int i = 0; i < shown; i++) details.append("\n\n").append(plan.paths.get(i));
     if (plan.paths.size() > shown)
       details.append("\n\n").append(getString(R.string.es_notes_import_more, plan.paths.size() - shown));
-    new PaletteAlertDialogBuilder(requireContext())
+    long token=beginLinkReview();
+    InstrumentPage expectedPage=page;
+    linkDialog=new PaletteAlertDialogBuilder(requireContext())
         .setTitle(R.string.es_notes_import_title)
         .setMessage(details.toString())
         .setNegativeButton(android.R.string.cancel, null)
         .setPositiveButton(R.string.es_notes_import_confirm,
             (dialog, which) -> {
-              if(page!=null && editor==null && folder.equals(destination))
+              if(token==linkGeneration && isResumed() && page==expectedPage && editor==null && folder.equals(destination))
                 commitMarkdownImport(source, destination, expected, review);
             })
         .show();
@@ -382,11 +386,12 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     if(importBusy || importExecutor==null || editor!=null) return;
     if(export)
     {
-      new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_export_package)
+      long token=beginLinkReview();
+      linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_export_package)
           .setMessage(R.string.es_notes_export_package_notice)
           .setNegativeButton(android.R.string.cancel,null)
           .setPositiveButton(android.R.string.ok,(d,w)->{
-            if(importBusy || editor!=null || page==null) return;
+            if(token!=linkGeneration || !isResumed() || importBusy || editor!=null || page==null) return;
             Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip")
                 .addCategory(Intent.CATEGORY_OPENABLE)
                 .putExtra(Intent.EXTRA_TITLE,"ExploreSense-Markdown.zip")
@@ -425,7 +430,9 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   private void previewPortablePackage(Uri source,String destination)
   {
-    if(importBusy || importExecutor==null || editor!=null) return;
+    if(importBusy || importExecutor==null || page==null || editor!=null || !folder.equals(destination)) return;
+    long review=linkGeneration;
+    InstrumentPage expectedPage=page;
     importBusy=true;
     Context context=requireContext().getApplicationContext();
     importExecutor.execute(()->{
@@ -436,15 +443,16 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         var summary=reviewMarkdownImport(expected,plan.notes());
         importHandler.post(()->{
           importBusy=false;
-          if(page==null || !isAdded() || !isResumed() || editor!=null || !folder.equals(destination)) return;
+          if(page!=expectedPage || review!=linkGeneration || !isAdded() || !isResumed() || editor!=null || !folder.equals(destination)) return;
           String details=getString(R.string.es_notes_import_message,plan.notes().notes.size(),
               summary.newNotes,summary.unchangedNotes,summary.newFolders,(plan.notes().totalBytes+1023)/1024);
           details+="\n\n"+getString(R.string.es_notes_package_images,
               new java.util.HashSet<>(plan.images().values()).size());
-          new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_import_package)
+          long token=beginLinkReview();
+          linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_import_package)
               .setMessage(details).setNegativeButton(android.R.string.cancel,null)
               .setPositiveButton(R.string.es_notes_import_confirm,(d,w)->{
-                if(page!=null && editor==null && folder.equals(destination))
+                if(token==linkGeneration && isResumed() && page==expectedPage && editor==null && folder.equals(destination))
                   commitPortablePackage(source,expected,plan);
               }).show();
         });
@@ -686,12 +694,16 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(120)});
     input.setHint(R.string.es_notes_folder_name);
     if (rename) input.setText(NotesStore.name(folder));
+    String expected=folder;
+    long token=beginLinkReview();
     var dialog = new PaletteAlertDialogBuilder(requireContext())
         .setTitle(rename ? R.string.es_notes_rename_folder : R.string.es_notes_new_folder)
         .setView(input).setNegativeButton(android.R.string.cancel,null)
         .setPositiveButton(android.R.string.ok,null).create();
+    linkDialog=dialog;
     dialog.show();
     dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+      if(token!=linkGeneration || !isResumed() || editor!=null || !expected.equals(folder)) return;
       try
       {
         folder = rename ? store.renameFolder(folder,input.getText().toString()) :
@@ -706,12 +718,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private void confirmDeleteFolder()
   {
     String expected = folder;
-    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_delete_folder)
+    long token=beginLinkReview();
+    linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_delete_folder)
         .setMessage(R.string.es_notes_delete_folder_confirm)
         .setNegativeButton(android.R.string.cancel,null)
         .setPositiveButton(R.string.es_notes_delete,(d,w) -> {
           try
           {
+            if(token!=linkGeneration || !isResumed() || editor!=null || !expected.equals(folder)) return;
             if (!store.deleteEmptyFolder(expected))
             {
               Toast.makeText(requireContext(),R.string.es_notes_folder_not_empty,Toast.LENGTH_LONG).show();
@@ -1653,6 +1667,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   {
     if(page==null || editor!=null || importBusy || draftBusy || importExecutor==null) return;
     var expectedPage=page;
+    long token=beginLinkReview();
     Context context=requireContext().getApplicationContext();
     draftBusy=true;
     importExecutor.execute(()->{
@@ -1668,7 +1683,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       }
       importHandler.post(()->{
         draftBusy=false;
-        if(page!=expectedPage || editor!=null || !isAdded() || !isResumed()) return;
+        if(token!=linkGeneration || page!=expectedPage || editor!=null || !isAdded() || !isResumed()) return;
         if(inventory.unreadable()>0) linkMessage(R.string.es_notes_draft_corrupt);
         if(inventory.drafts().isEmpty())
         {
@@ -1684,24 +1699,24 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
           labels[i]=(i+1)+". "+(title.isEmpty()?getString(R.string.es_notes_untitled):title)+
               (draft.folder().isEmpty()?"":" — "+draft.folder())+"\n"+preview;
         }
-        new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_drafts)
+        linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_drafts)
             .setItems(labels,(d,w)->{
-              if(page!=expectedPage || editor!=null || !isResumed()) return;
+              if(token!=linkGeneration || page!=expectedPage || editor!=null || !isResumed()) return;
               var reviewed=inventory.drafts().get(w);
-              new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_drafts)
+              linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_drafts)
                   .setMessage(R.string.es_notes_draft_review)
                   .setPositiveButton(R.string.es_notes_draft_open,(dialog,which)->{
-                    if(page!=expectedPage || editor!=null || !isResumed()) return;
+                    if(token!=linkGeneration || page!=expectedPage || editor!=null || !isResumed()) return;
                     try { restoreEmergencyDraft(reviewed); }
                     catch(IOException | IllegalArgumentException ex) { linkMessage(R.string.es_notes_draft_error); }
                   })
                   .setNeutralButton(R.string.es_notes_draft_discard,(dialog,which)->{
-                    if(page!=expectedPage || editor!=null || !isResumed()) return;
-                    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_draft_discard)
+                    if(token!=linkGeneration || page!=expectedPage || editor!=null || !isResumed()) return;
+                    linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_draft_discard)
                         .setMessage(R.string.es_notes_draft_discard_confirm)
                         .setNegativeButton(android.R.string.cancel,null)
                         .setPositiveButton(R.string.es_notes_draft_discard,(confirm,button)->{
-                          if(page!=expectedPage || editor!=null || !isResumed()) return;
+                          if(token!=linkGeneration || page!=expectedPage || editor!=null || !isResumed()) return;
                           try { draftStore().remove(reviewed); }
                           catch(IOException ex) { linkMessage(R.string.es_notes_draft_error); }
                         }).show();
