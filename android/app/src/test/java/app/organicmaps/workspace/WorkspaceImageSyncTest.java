@@ -155,4 +155,50 @@ public final class WorkspaceImageSyncTest
     catch(IOException expected) {}
     assertNotNull(a.read(ref));
   }
+  @Test public void changedSharedNoteRevokesTransferAfterInitialPlanning() throws Exception
+  {
+    var replica=new WorkspaceReplica(new Records(),new Records());
+    var a=new Images(); var b=new Images();
+    String ref=a.add(1);
+    var original=note("![]("+ref+")");
+    var root=live(original,A,Set.of());
+    replica.publish(root);
+    var ack=Map.of(N,root.id());
+    var refs=WorkspaceImageSync.references(replica.refresh(),ack,List.of(original));
+    assertEquals(Set.of(ref),refs);
+    replica.publish(live(note("removed image"),B,Set.of(root.id())));
+    try
+    {
+      WorkspaceImageSync.reconcile(refs,a,b,()->{},key->{
+        if(!WorkspaceImageSync.references(replica.refresh(),ack,List.of(original)).contains(key))
+          throw new IOException("Authorization revoked");
+      },null,8);
+      fail();
+    }
+    catch(IOException expected) { assertEquals("Authorization revoked",expected.getMessage()); }
+    assertEquals(0,b.writes);
+    assertNotNull(a.read(ref));
+  }
+
+  @Test public void checksEachTransferAndDoesNotAdvanceOnRevocation() throws Exception
+  {
+    var a=new Images(); var b=new Images();
+    String first=a.add(1),second=a.add(2);
+    var ordered=new java.util.TreeSet<>(Set.of(first,second));
+    var checked=new ArrayList<String>();
+    try
+    {
+      WorkspaceImageSync.reconcile(ordered,a,b,()->{},key->{
+        checked.add(key);
+        if(key.equals(ordered.last())) throw new IOException("Revoked");
+      },null,8);
+      fail();
+    }
+    catch(IOException expected) { assertEquals("Revoked",expected.getMessage()); }
+    assertEquals(new ArrayList<>(ordered),checked);
+    assertNotNull(b.read(ordered.first()));
+    assertNull(b.read(ordered.last()));
+    assertEquals(1,b.writes);
+  }
+
 }
