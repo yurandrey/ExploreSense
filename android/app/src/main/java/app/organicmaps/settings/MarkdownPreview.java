@@ -1,9 +1,15 @@
 package app.organicmaps.settings;
 
 import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Spanned;
+import android.text.SpannableString;
+import android.text.style.BackgroundColorSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.text.style.LeadingMarginSpan;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
@@ -15,8 +21,12 @@ import io.noties.markwon.MarkwonVisitor;
 import io.noties.markwon.core.CoreProps;
 import app.organicmaps.workspace.MarkdownTasks;
 import app.organicmaps.workspace.MarkdownNoteLinks;
+import app.organicmaps.workspace.MarkdownCallouts;
+import app.organicmaps.workspace.MarkdownCodeHighlight;
+import app.organicmaps.R;
 import io.noties.markwon.image.ImageProps;
 import org.commonmark.node.Image;
+import org.commonmark.node.BlockQuote;
 import org.commonmark.node.ListItem;
 import org.commonmark.node.Link;
 import org.commonmark.node.Node;
@@ -41,6 +51,9 @@ final class MarkdownPreview
   // Accessed only by the serialized rendering worker.
   private MarkdownTasks.Plan taskPlan;
   private MarkdownNoteLinks.Plan linkPlan;
+  private MarkdownCallouts.Plan calloutPlan;
+  private final boolean darkBackground;
+  private final String[] calloutLabels;
   private String renderSource;
   private long renderGeneration;
   private final Runnable tick = this::start;
@@ -57,6 +70,14 @@ final class MarkdownPreview
     this.view = view;
     this.toggle = toggle;
     this.open = open;
+    int textColor=view.getCurrentTextColor();
+    darkBackground=(Color.red(textColor)*299+Color.green(textColor)*587+Color.blue(textColor)*114)>128000;
+    calloutLabels=new String[]{context.getString(R.string.es_notes_callout_note),
+        context.getString(R.string.es_notes_callout_tip), context.getString(R.string.es_notes_callout_info),
+        context.getString(R.string.es_notes_callout_important), context.getString(R.string.es_notes_callout_warning),
+        context.getString(R.string.es_notes_callout_caution), context.getString(R.string.es_notes_callout_success),
+        context.getString(R.string.es_notes_callout_question), context.getString(R.string.es_notes_callout_example),
+        context.getString(R.string.es_notes_callout_quote)};
     TablePlugin tables = TablePlugin.create(context);
     movement = new MarkdownTaskMovement(view, tables.theme().tableCellPadding());
     MarkdownImages images = new MarkdownImages(context);
@@ -70,6 +91,7 @@ final class MarkdownPreview
             // No implicit intents or navigation, including file/content/custom schemes.
             // No generic image loader or HTML plugin is installed.
             builder.linkResolver((target, link) -> {});
+            builder.syntaxHighlight((info,code)->highlightCode(info,code));
           }
 
           @Override public void beforeRender(@NonNull org.commonmark.node.Node node)
@@ -83,7 +105,16 @@ final class MarkdownPreview
               var task = taskPlan == null ? null : taskPlan.tasks.get(text);
               if (task == null)
               {
-                appendText(visitor,text,0);
+                var callout=calloutPlan==null?null:calloutPlan.headers.get(text);
+                if (callout==null) appendText(visitor,text,0);
+                else
+                {
+                  int start=visitor.length();
+                  visitor.builder().append(calloutLabels[callout.kind.ordinal()]);
+                  visitor.setSpans(start,new StyleSpan(Typeface.BOLD));
+                  visitor.setSpans(start,new ForegroundColorSpan(calloutColor(callout.kind)));
+                  appendText(visitor,text,callout.markerLength);
+                }
                 return;
               }
               String literal = text.getLiteral();
@@ -97,6 +128,18 @@ final class MarkdownPreview
                   toggle.toggle(source,task.offset);
               }));
               appendText(visitor,text,task.textOffset+3);
+            });
+
+            builder.on(BlockQuote.class, (visitor, quote) -> {
+              visitor.blockStart(quote);
+              int start=visitor.length();
+              visitor.visitChildren(quote);
+              visitor.setSpansForNodeOptional(quote,start);
+              var callout=calloutPlan==null?null:calloutPlan.blocks.get(quote);
+              if (callout!=null && visitor.length()>start)
+                visitor.setSpans(start,new BackgroundColorSpan(
+                    (calloutColor(callout.kind)&0x00ffffff)|0x18000000));
+              visitor.blockEnd(quote);
             });
 
             builder.on(Link.class, (visitor, link) -> {
@@ -149,6 +192,37 @@ final class MarkdownPreview
           }
         })
         .build();
+  }
+
+  private int calloutColor(MarkdownCallouts.Kind kind)
+  {
+    return switch(kind)
+    {
+      case TIP,SUCCESS -> darkBackground?0xff86d7a4:0xff176c38;
+      case WARNING -> darkBackground?0xffffcc80:0xff925500;
+      case CAUTION -> darkBackground?0xffff9a9a:0xffa12626;
+      case IMPORTANT,EXAMPLE -> darkBackground?0xffd0b4ff:0xff6542a0;
+      default -> darkBackground?0xff9ecbff:0xff245b9b;
+    };
+  }
+
+  private CharSequence highlightCode(String info,String code)
+  {
+    var tokens=MarkdownCodeHighlight.tokens(info,code);
+    if(tokens.isEmpty()) return code;
+    SpannableString styled=new SpannableString(code);
+    for(var token:tokens)
+    {
+      int color=switch(token.kind())
+      {
+        case KEYWORD -> darkBackground?0xffd0b4ff:0xff6542a0;
+        case STRING -> darkBackground?0xff86d7a4:0xff176c38;
+        case COMMENT -> darkBackground?0xffb0b8c2:0xff5d6670;
+        case NUMBER -> darkBackground?0xffffcc80:0xff925500;
+      };
+      styled.setSpan(new ForegroundColorSpan(color),token.start(),token.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+    return styled;
   }
 
   private MarkdownTaskMovement.TaskSpan linkSpan(MarkdownNoteLinks.Ref ref)
@@ -207,6 +281,7 @@ final class MarkdownPreview
       {
         taskPlan = MarkdownTasks.prepare(source,markwon::parse);
         linkPlan = MarkdownNoteLinks.prepare(source,taskPlan.document,markwon::parse);
+        calloutPlan = MarkdownCallouts.prepare(source,taskPlan.document,markwon::parse);
         renderSource = source;
         renderGeneration = token;
         rendered = markwon.render(taskPlan.document);
@@ -214,7 +289,7 @@ final class MarkdownPreview
         if (rendered.length() == 0 && !source.isEmpty()) rendered = null;
       }
       catch (RuntimeException | StackOverflowError ex) { rendered = null; }
-      finally { taskPlan = null; linkPlan = null; renderSource = null; }
+      finally { taskPlan = null; linkPlan = null; calloutPlan = null; renderSource = null; }
       final Spanned result = rendered;
       final boolean clickable = result != null && interactive;
       main.post(() -> {
