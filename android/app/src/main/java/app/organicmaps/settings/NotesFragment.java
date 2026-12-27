@@ -94,6 +94,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private EditText imageEditor;
   private String imageSource;
   private int imageStart, imageEnd;
+  private long imageGeneration, imageRevision;
   private boolean imageBusy;
   private ExecutorService importExecutor;
   private final Handler importHandler = new Handler(Looper.getMainLooper());
@@ -153,7 +154,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         state.getString("notes_import_destination", folder);
     renderList();
     String requested = getArguments() == null ? null : getArguments().getString(NotesActivity.EXTRA_OPEN_ID);
-    directEditor = requested != null;
+    directEditor = state==null ? requested!=null : state.getBoolean("note_direct_editor",requested!=null);
+    noteTrail.clear();
     if (state != null)
     {
       var trail=state.getStringArrayList("note_trail");
@@ -208,6 +210,9 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
           String savedMode = state.getString("note_mode", mode.name());
           try { setNoteMode(NoteMode.valueOf(savedMode)); }
           catch (IllegalArgumentException ignored) {}
+          int start=state.getInt("note_selection_start",-1), end=state.getInt("note_selection_end",-1);
+          if(start>=0 && end>=0 && start<=editor.length() && end<=editor.length())
+            editor.setSelection(start,end);
         }
       }
       catch (IOException | IllegalArgumentException ex) { error(); }
@@ -911,6 +916,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       private MarkdownEditHistory.Kind kind;
       @Override public void beforeTextChanged(CharSequence s, int start, int count, int after)
       {
+        if(target!=(field==MarkdownEditHistory.Field.BODY?editor:titleEditor)) { before=null; return; }
         before = replayingEdit ? null : editState(field);
         changedEnd = start+after;
         kind = count == 0 && after == 1 ? MarkdownEditHistory.Kind.INSERT :
@@ -920,6 +926,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
       @Override public void afterTextChanged(Editable value)
       {
+        if(target!=(field==MarkdownEditHistory.Field.BODY?editor:titleEditor)) return;
         editorRevision++;
         invalidateLinks();
         if (replayingEdit) return;
@@ -1450,12 +1457,16 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   {
     if (editor == null || mode == NoteMode.READ || imageBusy || imageEditor != null) return;
     EditText expected = editor;
-    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_image)
+    long revision=editorRevision;
+    long token=beginLinkReview();
+    linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_image)
         .setMessage(R.string.es_notes_image_local_notice)
         .setNegativeButton(android.R.string.cancel,null)
         .setPositiveButton(android.R.string.ok,(d,w) -> {
-          if (editor != expected || mode == NoteMode.READ || imageBusy || imageEditor != null) return;
+          if (token!=linkGeneration || !isResumed() || editor!=expected || editorRevision!=revision ||
+              mode == NoteMode.READ || imageBusy || imageEditor != null) return;
           imageEditor = editor;
+          imageRevision=editorRevision;
           imageSource = editor.getText().toString();
           imageStart = editor.getSelectionStart();
           imageEnd = editor.getSelectionEnd();
@@ -1482,14 +1493,16 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     EditText expected = imageEditor;
     String source = imageSource;
     int start = imageStart, end = imageEnd;
+    long revision=imageRevision;
     clearImageSelection();
-    if (editor != expected || mode == NoteMode.READ || imageBusy || importExecutor == null ||
+    if (editor != expected || editorRevision!=revision || mode == NoteMode.READ || imageBusy || importExecutor == null ||
         !editor.getText().toString().equals(source) || !MarkdownImages.local(uri))
     {
       if (isAdded()) Toast.makeText(requireContext(), R.string.es_notes_image_failed, Toast.LENGTH_LONG).show();
       return;
     }
     Context context = requireContext().getApplicationContext();
+    long token=++imageGeneration;
     imageBusy = true;
     importExecutor.execute(() -> {
       MarkdownQuickInsert.Edit result = null;
@@ -1501,8 +1514,9 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       catch (IOException | RuntimeException ignored) {}
       final MarkdownQuickInsert.Edit prepared = result;
       importHandler.post(() -> {
+        if(token!=imageGeneration) return;
         imageBusy = false;
-        if (!isAdded() || page == null || editor != expected) return;
+        if (!isAdded() || !isResumed() || page == null || editor != expected || editorRevision!=revision) return;
         if (prepared == null || mode == NoteMode.READ || !editor.getText().toString().equals(source))
         {
           Toast.makeText(requireContext(), R.string.es_notes_image_failed, Toast.LENGTH_LONG).show();
@@ -1551,6 +1565,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   {
     editorRevision++;
     invalidateLinks();
+    imageGeneration++;
+    imageBusy=false;
     clearImageSelection();
     if (inlineEditor != null) inlineEditor.close();
     inlineEditor = null;
@@ -1836,10 +1852,13 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   {
     super.onSaveInstanceState(out);
     out.putString("notes_folder",folder);
+    out.putBoolean("note_direct_editor",directEditor);
     out.putStringArrayList("note_trail",new ArrayList<>(noteTrail));
     out.putString("notes_import_destination",importDestinationFolder);
     if (editor != null && editingId != null)
     {
+      out.putInt("note_selection_start",editor.getSelectionStart());
+      out.putInt("note_selection_end",editor.getSelectionEnd());
       out.putString("note_id",editingId);
       out.putString("note_mode",mode.name());
       out.putBoolean("note_existing",existing);
