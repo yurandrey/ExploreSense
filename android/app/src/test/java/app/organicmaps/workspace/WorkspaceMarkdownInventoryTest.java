@@ -2061,4 +2061,65 @@ public class WorkspaceMarkdownInventoryTest
     assertTrue(newFiles.automaticCandidates(replica.refresh(), baseline, current, List.of(desired)).isEmpty());
   }
 
+
+  @Test public void automaticMarkdownProjectionRequiresExactConfirmedBaseAndAcknowledgedSharedHead() throws Exception
+  {
+    var base = note("Trip", "Title", "base\r\n");
+    var desired = note("Trip", "Title", "# Shared update\r\n");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var edit = live(desired, B, Set.of(root.id()));
+    replica.publish(edit);
+    var snapshot = replica.refresh();
+    var files = inventory(file(base));
+    var candidates = files.automaticCandidates(snapshot, baseline, Map.of(N, edit.id()), List.of(desired));
+    assertEquals(1, candidates.size());
+    assertEquals(WorkspaceMarkdownInventory.Action.SHARED_CHANGE, candidates.get(0).action);
+    assertEquals(edit.id(), candidates.get(0).head.id());
+    var plan = WorkspaceMarkdownUpdate.prepare(snapshot, files, baseline, N, edit.id());
+    assertEquals(root.id(), plan.base);
+    assertEquals(edit.id(), plan.head);
+    assertArrayEquals(desired.encode(), plan.desired.encode());
+
+    // A shared revision is not projected until ordinary local note sync
+    // has acknowledged and stored that exact revision.
+    assertTrue(files.automaticCandidates(snapshot, baseline, baseline, List.of(desired)).isEmpty());
+    assertTrue(files.automaticCandidates(snapshot, baseline, Map.of(N, edit.id()), List.of(base)).isEmpty());
+    assertTrue(files.automaticCandidates(snapshot, baseline, Map.of(N, edit.id()),
+        List.of(note("Trip", "Title", "independent local edit"))).isEmpty());
+
+    // Body-only updates at the confirmed path are the only automatic writes.
+    assertTrue(inventory(file(note("Moved", "Title", base.text))).automaticCandidates(
+        snapshot, baseline, Map.of(N, edit.id()), List.of(desired)).isEmpty());
+    assertTrue(inventory(file(note("Trip", "Renamed", base.text))).automaticCandidates(
+        snapshot, baseline, Map.of(N, edit.id()), List.of(desired)).isEmpty());
+    assertTrue(inventory(file(note("Trip", "Title", "external edit"))).automaticCandidates(
+        snapshot, baseline, Map.of(N, edit.id()), List.of(desired)).isEmpty());
+    assertTrue(inventory(file(base), file(note("Other", "Title", base.text))).automaticCandidates(
+        snapshot, baseline, Map.of(N, edit.id()), List.of(desired)).isEmpty());
+    assertTrue(inventory().automaticCandidates(snapshot, baseline, Map.of(N, edit.id()), List.of(desired)).isEmpty());
+
+    // A stale or conflicting projection proof and an outstanding operation
+    // are blockers, not permission to overwrite the previous file.
+    var advanced = WorkspaceMarkdownProvenance.advance(snapshot, inventory(file(desired)),
+        baseline, A, N, edit.id());
+    var staleProof = new WorkspaceReplica(new Memory(), new Memory());
+    staleProof.publish(root);
+    staleProof.publish(WorkspaceMarkdownProvenance.reserve(staleProof.refresh(), inventory(),
+        Map.of(), A, N, root.id()));
+    staleProof.publish(WorkspaceMarkdownProvenance.confirm(staleProof.refresh(), inventory(file(base)),
+        Map.of(), A, N, root.id()));
+    staleProof.publish(edit);
+    staleProof.publish(advanced);
+    assertTrue(files.automaticCandidates(staleProof.refresh(), baseline, Map.of(N, edit.id()),
+        List.of(desired)).isEmpty());
+
+    var intent = WorkspaceMarkdownUpdateJournal.begin(snapshot, plan, A);
+    replica.publish(intent);
+    assertTrue(files.automaticCandidates(replica.refresh(), baseline, Map.of(N, edit.id()),
+        List.of(desired)).isEmpty());
+    assertEquals(Set.of(edit.id()), replica.refresh().history(N, WorkspaceNote.KIND).headIds());
+  }
+
 }
