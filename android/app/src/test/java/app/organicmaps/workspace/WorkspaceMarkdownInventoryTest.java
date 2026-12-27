@@ -1464,4 +1464,102 @@ public class WorkspaceMarkdownInventoryTest
     catch (IOException expected) {}
   }
 
+  @Test public void reviewedMarkdownDeletionNeedsAnExactFileAndSoleDescendantTombstone() throws Exception
+  {
+    var base = note("Trip/Day", "Title", "# Вода\r\n");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var ordinary = new WorkspaceMarkdownInventory.FileEntry("Trip", "ordinary.md", bytes("unchanged"));
+    var files = inventory(file(base), ordinary);
+    try { WorkspaceMarkdownDelete.prepare(replica.refresh(), files, baseline, N, root.id()); fail(); }
+    catch (IOException expected) {}
+    var tomb = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(root.id()), true, new byte[0]);
+    replica.publish(tomb);
+    var snapshot = replica.refresh();
+    var plan = WorkspaceMarkdownDelete.prepare(snapshot, files, baseline, N, tomb.id());
+    assertArrayEquals(base.encode(), plan.previous.encode());
+    assertTrue(plan.before.sameFiles(files));
+    assertTrue(plan.after.sameFiles(inventory(ordinary)));
+    for (var wrong : List.of(inventory(ordinary), inventory(file(base), file(note("Elsewhere", base.title, base.text))),
+        inventory(file(note(base.folder, base.title, "independent edit"))),
+        inventory(file(note("Elsewhere", base.title, base.text)))))
+    {
+      try { WorkspaceMarkdownDelete.prepare(snapshot, wrong, baseline, N, tomb.id()); fail(); }
+      catch (IOException expected) {}
+    }
+    try { WorkspaceMarkdownDelete.prepare(snapshot, files, Map.of(), N, tomb.id()); fail(); }
+    catch (IOException expected) {}
+    replica.publish(live(note(base.folder, base.title, "competing"), A, Set.of(root.id())));
+    try { WorkspaceMarkdownDelete.prepare(replica.refresh(), files, baseline, N, tomb.id()); fail(); }
+    catch (IOException expected) {}
+  }
+
+  @Test public void markdownDeletionPhasesRequireExactRetainedBackupAndNeverTreatAbsenceAsSuccess() throws Exception
+  {
+    var base = note("Trip", "Title", "body");
+    byte[] data = bytes(base.text);
+    assertEquals(WorkspaceMarkdownDelete.Phase.ORIGINAL, WorkspaceMarkdownDelete.phase(data, null, null, base));
+    assertEquals(WorkspaceMarkdownDelete.Phase.RETIRED, WorkspaceMarkdownDelete.phase(null, data, null, base));
+    assertEquals(WorkspaceMarkdownDelete.Phase.AMBIGUOUS, WorkspaceMarkdownDelete.phase(null, null, null, base));
+    assertEquals(WorkspaceMarkdownDelete.Phase.AMBIGUOUS, WorkspaceMarkdownDelete.phase(data, data, null, base));
+    assertEquals(WorkspaceMarkdownDelete.Phase.AMBIGUOUS, WorkspaceMarkdownDelete.phase(null, bytes("wrong"), null, base));
+    assertEquals(WorkspaceMarkdownDelete.Phase.AMBIGUOUS, WorkspaceMarkdownDelete.phase(data, null, new byte[0], base));
+    var blank = note("Trip", "Title", "");
+    assertEquals(WorkspaceMarkdownDelete.Phase.ORIGINAL, WorkspaceMarkdownDelete.phase(new byte[0], null, null, blank));
+    assertEquals(WorkspaceMarkdownDelete.Phase.RETIRED, WorkspaceMarkdownDelete.phase(null, new byte[0], null, blank));
+    assertEquals(WorkspaceMarkdownDelete.Phase.AMBIGUOUS, WorkspaceMarkdownDelete.phase(null, null, null, blank));
+  }
+
+  @Test public void markdownDeletionReceiptDistinguishesRetirementFromMissingFileAndPreservesHistory() throws Exception
+  {
+    var base = note("Trip", "Title", "body");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var tomb = new WorkspaceRevision(N, B, WorkspaceNote.KIND, Set.of(root.id()), true, new byte[0]);
+    replica.publish(tomb);
+    var snapshot = replica.refresh();
+    var plan = WorkspaceMarkdownDelete.prepare(snapshot, inventory(file(base)), baseline, N, tomb.id());
+    assertEquals(WorkspaceMarkdownInventory.Action.MISSING, action(plan.after, replica, baseline));
+    var first = WorkspaceMarkdownUpdateJournal.beginDelete(snapshot, plan, A);
+    var competing = WorkspaceMarkdownUpdateJournal.beginDelete(snapshot, plan, B);
+    replica.publish(first);
+    var pending = replica.refresh();
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(pending, N).deleting);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(pending, N).pending);
+    try { WorkspaceMarkdownUpdateJournal.requireIdle(pending, N); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownUpdateJournal.finishDelete(pending, plan.before, baseline, N, first, A, tomb.id()); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownUpdateJournal.cancelDelete(pending, plan.after, baseline, N, first, A, tomb.id()); fail(); }
+    catch (IOException expected) {}
+    var cancel = WorkspaceMarkdownUpdateJournal.cancelDelete(pending, plan.before, baseline, N, first, A, tomb.id());
+    replica.publish(cancel);
+    var retry = WorkspaceMarkdownUpdateJournal.beginDelete(replica.refresh(), plan, A);
+    assertEquals(Set.of(cancel.id()), retry.parents());
+    assertNotEquals(WorkspaceMarkdownUpdateJournal.backupName(first), WorkspaceMarkdownUpdateJournal.backupName(retry));
+    replica.publish(retry);
+    var recovered = WorkspaceMarkdownDelete.recover(replica.refresh(), plan.after, baseline, N, retry, tomb.id());
+    assertTrue(recovered.before.sameFiles(plan.before));
+    assertTrue(recovered.after.sameFiles(plan.after));
+    var ready = replica.refresh();
+    var done = WorkspaceMarkdownUpdateJournal.finishDelete(ready, plan.after, baseline, N, retry, A, tomb.id());
+    var equivalent = WorkspaceMarkdownUpdateJournal.finishDelete(ready, plan.after, baseline, N, retry, B, tomb.id());
+    replica.publish(done);
+    replica.publish(equivalent);
+    var verified = replica.refresh();
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, N);
+    assertEquals(WorkspaceMarkdownInventory.Action.RETIRED, action(plan.after, replica, baseline));
+    assertEquals(WorkspaceMarkdownInventory.Action.RETIRED, action(plan.after, replica, Map.of()));
+    assertEquals(WorkspaceMarkdownInventory.Action.CONFLICT, action(plan.before, replica, baseline));
+    assertEquals(root.id(), WorkspaceMarkdownProvenance.inspect(verified, N).head);
+    assertEquals(Set.of(tomb.id()), verified.history(N, WorkspaceNote.KIND).headIds());
+    try { WorkspaceMarkdownDelete.prepare(verified, plan.before, baseline, N, tomb.id()); fail(); }
+    catch (IOException expected) {}
+    replica.publish(competing);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(replica.refresh(), N).conflict);
+    assertNotEquals(WorkspaceMarkdownInventory.Action.RETIRED, action(plan.after, replica, baseline));
+  }
+
 }
