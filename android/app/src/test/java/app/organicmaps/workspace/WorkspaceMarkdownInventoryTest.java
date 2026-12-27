@@ -1187,4 +1187,113 @@ public class WorkspaceMarkdownInventoryTest
     assertEquals(Set.of(edit.id()), replica.refresh().history(N, WorkspaceNote.KIND).headIds());
   }
 
+  @Test public void missingFileRestoreRequiresPreviouslyConfirmedSoleLiveVersion() throws Exception
+  {
+    var base = note("Trip/Day", "Title", "# Вода\r\n");
+    var root = live(base, A, Set.of());
+    var replica = new WorkspaceReplica(new Memory(), new Memory());
+    replica.publish(root);
+    var baseline = Map.of(N, root.id());
+    try { WorkspaceMarkdownRestore.prepare(replica.refresh(), inventory(), baseline, N, root.id()); fail(); }
+    catch (IOException expected) {}
+    var reserved = WorkspaceMarkdownProvenance.reserve(replica.refresh(), inventory(), Map.of(), A, N, root.id());
+    replica.publish(reserved);
+    try { WorkspaceMarkdownRestore.prepare(replica.refresh(), inventory(), baseline, N, root.id()); fail(); }
+    catch (IOException expected) {}
+    replica.publish(WorkspaceMarkdownProvenance.confirm(replica.refresh(), inventory(file(base)), Map.of(), A, N, root.id()));
+    var snapshot = replica.refresh();
+    var ordinary = new WorkspaceMarkdownInventory.FileEntry("Trip", "ordinary.md", bytes("unchanged"));
+    var missing = inventory(ordinary);
+    var plan = WorkspaceMarkdownRestore.prepare(snapshot, missing, baseline, N, root.id());
+    assertArrayEquals(base.encode(), plan.note.encode());
+    assertTrue(plan.before.sameFiles(missing));
+    assertTrue(plan.after.sameFiles(inventory(ordinary, file(base))));
+    assertEquals(plan.reviewId, WorkspaceMarkdownRestore.prepare(snapshot, missing, Map.of(), N, root.id()).reviewId);
+    for (var wrong : List.of(inventory(file(base)), inventory(file(note("Elsewhere", "Moved", base.text)))))
+    {
+      try { WorkspaceMarkdownRestore.prepare(snapshot, wrong, baseline, N, root.id()); fail(); }
+      catch (IOException expected) {}
+    }
+    try { WorkspaceMarkdownRestore.prepare(snapshot, missing, Map.of(N, "a".repeat(64)), N, root.id()); fail(); }
+    catch (IOException expected) {}
+    var newer = live(note(base.folder, base.title, "newer"), B, Set.of(root.id()));
+    replica.publish(newer);
+    try { WorkspaceMarkdownRestore.prepare(replica.refresh(), missing, baseline, N, root.id()); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownRestore.prepare(replica.refresh(), missing, baseline, N, newer.id()); fail(); }
+    catch (IOException expected) {}
+  }
+
+  @Test public void missingFileRestorePhasesDistinguishEmptyAbsentAndPartial() throws Exception
+  {
+    var base = note("Trip", "Title", "body");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var snapshot = replica.refresh();
+    var plan = WorkspaceMarkdownRestore.prepare(snapshot, inventory(), Map.of(), N, root.id());
+    var first = WorkspaceMarkdownUpdateJournal.beginRestore(snapshot, N, A, root.id());
+    var second = WorkspaceMarkdownUpdateJournal.beginRestore(snapshot, N, B, root.id());
+    byte[] data = bytes(base.text);
+    assertEquals(WorkspaceMarkdownRestore.Phase.ABSENT, WorkspaceMarkdownRestore.phase(null, null, null, base));
+    assertEquals(WorkspaceMarkdownRestore.Phase.STAGED, WorkspaceMarkdownRestore.phase(null, data, null, base));
+    assertEquals(WorkspaceMarkdownRestore.Phase.RESTORED, WorkspaceMarkdownRestore.phase(data, null, null, base));
+    assertEquals(WorkspaceMarkdownRestore.Phase.AMBIGUOUS, WorkspaceMarkdownRestore.phase(null, new byte[0], null, base));
+    assertEquals(WorkspaceMarkdownRestore.Phase.AMBIGUOUS, WorkspaceMarkdownRestore.phase(data, data, null, base));
+    assertEquals(WorkspaceMarkdownRestore.Phase.AMBIGUOUS, WorkspaceMarkdownRestore.phase(null, null, data, base));
+    var blank = note("Trip", "Title", "");
+    assertEquals(WorkspaceMarkdownRestore.Phase.STAGED, WorkspaceMarkdownRestore.phase(null, new byte[0], null, blank));
+    assertEquals(WorkspaceMarkdownRestore.Phase.RESTORED, WorkspaceMarkdownRestore.phase(new byte[0], null, null, blank));
+    var tokens = new java.util.HashSet<String>();
+    for (var phase : WorkspaceMarkdownRestore.Phase.values())
+    {
+      assertTrue(tokens.add(WorkspaceMarkdownRestore.recoveryReview(plan, first, phase)));
+      assertNotEquals(WorkspaceMarkdownRestore.recoveryReview(plan, first, phase),
+          WorkspaceMarkdownRestore.recoveryReview(plan, second, phase));
+    }
+  }
+
+  @Test public void missingFileRestoreJournalBlocksOtherOperationsAndRetainsHistory() throws Exception
+  {
+    var base = note("Trip", "Title", "body");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var initial = replica.refresh();
+    var baseline = Map.of(N, root.id());
+    var first = WorkspaceMarkdownUpdateJournal.beginRestore(initial, N, A, root.id());
+    var second = WorkspaceMarkdownUpdateJournal.beginRestore(initial, N, B, root.id());
+    replica.publish(first);
+    var pending = replica.refresh();
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(pending, N).restoring);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(pending, N).pending);
+    try { WorkspaceMarkdownUpdateJournal.requireIdle(pending, N); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownUpdateJournal.beginRestore(pending, N, B, root.id()); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownUpdate.recoveryPlan(pending, inventory(), baseline, N, first.id()); fail(); }
+    catch (IOException expected) {}
+    try { WorkspaceMarkdownUpdateJournal.cancel(pending, inventory(file(base)), baseline, N, first, A); fail(); }
+    catch (IOException expected) {}
+    var recovered = WorkspaceMarkdownRestore.recover(pending, inventory(file(base)), baseline, N, first, root.id());
+    assertTrue(recovered.before.sameFiles(inventory()));
+    try { WorkspaceMarkdownUpdateJournal.finishRestore(pending, inventory(), baseline, N, first, A, root.id()); fail(); }
+    catch (IOException expected) {}
+    var done = WorkspaceMarkdownUpdateJournal.finishRestore(pending, recovered.after, baseline, N, first, A, root.id());
+    var equivalent = WorkspaceMarkdownUpdateJournal.finishRestore(pending, recovered.after, Map.of(), N, first, B, root.id());
+    replica.publish(done);
+    replica.publish(equivalent);
+    var verified = replica.refresh();
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, N);
+    assertEquals(Set.of(root.id()), verified.history(N, WorkspaceNote.KIND).headIds());
+    assertEquals(baseline, recovered.after.acknowledgeExact(verified, Map.of(), baseline));
+    var retry = WorkspaceMarkdownUpdateJournal.beginRestore(verified, N, A, root.id());
+    assertEquals(Set.of(done.id(), equivalent.id()), retry.parents());
+    assertNotEquals(WorkspaceMarkdownUpdateJournal.stageName(first), WorkspaceMarkdownUpdateJournal.stageName(retry));
+    replica.publish(second);
+    var conflict = replica.refresh();
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(conflict, N).conflict);
+    try { WorkspaceMarkdownPendingRecovery.prepare(conflict, recovered.after, baseline, N, root.id(),
+        conflict.history(WorkspaceMarkdownUpdateJournal.objectId(N), WorkspaceMarkdownUpdateJournal.KIND).headIds()); fail(); }
+    catch (IOException expected) {}
+  }
+
 }
