@@ -1925,4 +1925,14 @@
     <string name="es_notes_link_ambiguous">Ссылке соответствует несколько заметок. Укажите папку или вставьте постоянную ссылку на заметку.</string>
     <string name="es_notes_link_changed">Выбранная заметка или ссылка изменилась. Повторите действие.</string>
     <string name="es_notes_link_depth">История переходов заполнена. Вернитесь назад перед открытием другой заметки.</string>
+    <string name="es_notes_callout_note">Заметка</string>
+    <string name="es_notes_callout_tip">Совет</string>
+    <string name="es_notes_callout_info">Информация</string>
+    <string name="es_notes_callout_important">Важно</string>
+    <string name="es_notes_callout_warning">Предупреждение</string>
+    <string name="es_notes_callout_caution">Внимание</string>
+    <string name="es_notes_callout_success">Выполнено</string>
+    <string name="es_notes_callout_question">Вопрос</string>
+    <string name="es_notes_callout_example">Пример</string>
+    <string name="es_notes_callout_quote">Цитата</string>
 </resources>
