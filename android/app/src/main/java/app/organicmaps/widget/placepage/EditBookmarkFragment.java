@@ -249,13 +249,23 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
       dismiss();
       return;
     }
+    final String description;
+    try
+    {
+      description = app.organicmaps.settings.NoteLinks.withEditedDescription(
+          BookmarkManager.INSTANCE.getBookmarkDescription(mBookmark.getBookmarkId()),
+          mEtDescription.getText().toString());
+    }
+    catch (IllegalArgumentException ex)
+    {
+      mEtDescription.setError(getString(R.string.es_notes_map_reserved_description));
+      return;
+    }
     boolean movedFromCategory = mBookmark.getCategoryId() != mBookmarkCategory.getId();
     if (movedFromCategory)
       BookmarkManager.INSTANCE.notifyCategoryChanging(mBookmark, mBookmarkCategory.getId());
     BookmarkManager.INSTANCE.notifyParametersUpdating(mBookmark, mEtName.getText().toString(), mIcon,
-                                                      app.organicmaps.settings.NoteLinks.withEditedDescription(
-                                                          BookmarkManager.INSTANCE.getBookmarkDescription(mBookmark.getBookmarkId()),
-                                                          mEtDescription.getText().toString()));
+                                                      description);
 
     if (mListener != null)
       mListener.onBookmarkSaved(mBookmark.getBookmarkId(), movedFromCategory);
@@ -269,13 +279,23 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
       dismiss();
       return;
     }
+    final String description;
+    try
+    {
+      description = app.organicmaps.settings.NoteLinks.withEditedDescription(
+          BookmarkManager.INSTANCE.getTrackDescription(mTrack.getTrackId()),
+          mEtDescription.getText().toString());
+    }
+    catch (IllegalArgumentException ex)
+    {
+      mEtDescription.setError(getString(R.string.es_notes_map_reserved_description));
+      return;
+    }
     boolean movedFromCategory = mTrack.getCategoryId() != mBookmarkCategory.getId();
     if (movedFromCategory)
       BookmarkManager.INSTANCE.notifyCategoryChanging(mTrack, mBookmarkCategory.getId());
     BookmarkManager.INSTANCE.notifyParametersUpdating(mTrack, mEtName.getText().toString(), mColor,
-                                                      app.organicmaps.settings.NoteLinks.withEditedDescription(
-                                                          BookmarkManager.INSTANCE.getTrackDescription(mTrack.getTrackId()),
-                                                          mEtDescription.getText().toString()));
+                                                      description);
     if (mListener != null)
       mListener.onBookmarkSaved(mTrack.getTrackId(), movedFromCategory);
     dismiss();
