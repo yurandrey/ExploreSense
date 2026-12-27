@@ -535,6 +535,39 @@ public final class SafMarkdownVault
     return files;
   }
 
+  /** Observe every deletion intent referenced by the reviewed branches.
+   * The original path must agree with the reviewed state, including
+   * directory-name collisions not represented in the Markdown scan. */
+  java.util.Map<String, WorkspaceMarkdownPendingRecovery.Observation> observeDeletionConflict(
+      WorkspaceMarkdownDelete.ConflictPlan review) throws IOException
+  {
+    verify();
+    var plan = review.plan;
+    Uri parent = folder(plan.previous.folder, false);
+    byte[] original = readNamed(parent, plan.name);
+    byte[] expected = plan.previous.text.getBytes(StandardCharsets.UTF_8);
+    if (review.retired ? original != null : !Arrays.equals(original, expected))
+      throw new IOException("Deletion conflict original changed");
+    var result = new java.util.TreeMap<String, WorkspaceMarkdownPendingRecovery.Observation>();
+    var children = directChildren(parent);
+    for (var intent : review.intents)
+    {
+      String stage = WorkspaceMarkdownUpdateJournal.stageName(intent);
+      String backup = WorkspaceMarkdownUpdateJournal.backupName(intent);
+      for (Child child : children)
+        if (child.name.toLowerCase(java.util.Locale.ROOT).contains(intent.id()) &&
+            !child.name.equals(stage) && !child.name.equals(backup))
+          throw new IOException("Unexpected deletion artifact name");
+      result.put(intent.id(), new WorkspaceMarkdownPendingRecovery.Observation(
+          readNamed(parent, stage), readNamed(parent, backup)));
+    }
+    if (!parent.equals(folder(plan.previous.folder, false)) ||
+        !Arrays.equals(original, readNamed(parent, plan.name)))
+      throw new IOException("Deletion conflict folder or original changed");
+    verify();
+    return java.util.Collections.unmodifiableMap(result);
+  }
+
   private WorkspaceMarkdownDelete.Phase readDeletePhase(Uri parent,
       WorkspaceMarkdownDelete.Plan plan, WorkspaceRevision intent) throws IOException
   {
