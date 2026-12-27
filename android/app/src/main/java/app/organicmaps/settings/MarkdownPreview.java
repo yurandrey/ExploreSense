@@ -156,16 +156,20 @@ final class MarkdownPreview
     running = true;
     worker.execute(() -> {
       Spanned rendered;
+      boolean interactive = false;
       try
       {
         taskPlan = MarkdownTasks.prepare(source,markwon::parse);
         renderSource = source;
         renderGeneration = token;
         rendered = markwon.render(taskPlan.document);
+        interactive = !taskPlan.tasks.isEmpty();
+        if (rendered.length() == 0 && !source.isEmpty()) rendered = null;
       }
       catch (RuntimeException | StackOverflowError ex) { rendered = null; }
       finally { taskPlan = null; renderSource = null; }
       final Spanned result = rendered;
+      final boolean clickable = result != null && interactive;
       main.post(() -> {
         running = false;
         if (closed) return;
@@ -173,11 +177,19 @@ final class MarkdownPreview
         {
           try
           {
+            // Retain the reader's existing text selection for documents
+            // without interactive tasks. Checkbox documents use exact tap
+            // handling; the existing Copy action still exposes raw text.
+            if (view.isTextSelectable() == clickable) view.setTextIsSelectable(!clickable);
             if (result == null) view.setText(source);
             else markwon.setParsedMarkdown(view, result);
-            view.setMovementMethod(movement);
+            if (clickable) view.setMovementMethod(movement);
           }
-          catch (RuntimeException | StackOverflowError ex) { view.setText(source); }
+          catch (RuntimeException | StackOverflowError ex)
+          {
+            view.setTextIsSelectable(true);
+            view.setText(source);
+          }
         }
         if (pending != null)
         {
