@@ -732,6 +732,76 @@ public final class WorkspaceSession
     requireProjectionSource(context, source, head);
   }
 
+  /** Read-only pending recovery. The review token binds all current journal
+   * heads, current note version and each known pending artifact observation. */
+  public WorkspaceRevision previewMarkdownPendingRecovery(Context context, UUID target,
+      String anchor) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var vault = workspace.openMarkdownVault();
+    var files = vault.scan();
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var heads = snapshot.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+        WorkspaceMarkdownUpdateJournal.KIND).headIds();
+    var plan = WorkspaceMarkdownPendingRecovery.prepare(snapshot, files, baseline, target, anchor, heads);
+    var artifacts = vault.observePendingArtifacts(plan);
+    if (!files.sameFiles(vault.scan()) || !artifacts.equals(vault.observePendingArtifacts(plan)))
+      throw new IOException("Pending Markdown recovery changed");
+    requireProjectionSource(context, WorkspaceNote.decode(snapshot.history(target,
+        WorkspaceNote.KIND).heads().get(0)), plan.current);
+    return WorkspaceMarkdownPendingRecovery.receipt(snapshot, plan, artifacts, device.id());
+  }
+
+  /** Explicit non-mutating recovery of competing pending operations.
+   * Keep all artifacts, note revisions and local checkpoints. The user
+   * must stop other writers before reviewing this distributed operation. */
+  public void recoverCompetingMarkdownUpdates(Context context, UUID target, String anchor,
+      String reviewed) throws IOException
+  {
+    var proposed = previewMarkdownPendingRecovery(context, target, anchor);
+    if (!proposed.id().equals(reviewed)) throw new IOException("Pending Markdown recovery review changed");
+    SafWorkspace workspace = binding.open(context);
+    var replica = workspace.replica();
+    var vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var files = vault.scan();
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var plan = WorkspaceMarkdownPendingRecovery.prepare(snapshot, files, baseline,
+        target, anchor, proposed.parents());
+    var artifacts = vault.observePendingArtifacts(plan);
+    var checked = WorkspaceMarkdownPendingRecovery.receipt(snapshot, plan, artifacts, device.id());
+    if (!checked.id().equals(reviewed) || !files.sameFiles(vault.scan()) ||
+        !artifacts.equals(vault.observePendingArtifacts(plan)) || !checkpoint.read().equals(baseline))
+      throw new IOException("Pending Markdown recovery source changed");
+    var fresh = replica.refresh();
+    requireRegistered(fresh);
+    var latestPlan = WorkspaceMarkdownPendingRecovery.prepare(fresh, files, baseline,
+        target, anchor, proposed.parents());
+    var latest = WorkspaceMarkdownPendingRecovery.receipt(fresh, latestPlan, artifacts, device.id());
+    if (!latest.id().equals(reviewed)) throw new IOException("Pending Markdown recovery history changed");
+    var source = WorkspaceNote.decode(fresh.history(target, WorkspaceNote.KIND).heads().get(0));
+    requireProjectionSource(context, source, plan.current);
+    replica.publish(latest);
+    var verified = replica.refresh();
+    requireRegistered(verified);
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
+    var state = WorkspaceMarkdownUpdateJournal.inspect(verified, target);
+    if (!state.settled || !anchor.equals(state.head) ||
+        !verified.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+            WorkspaceMarkdownUpdateJournal.KIND).headIds().contains(latest.id()) ||
+        !verified.history(target, WorkspaceNote.KIND).headIds().equals(java.util.Set.of(plan.current)))
+      throw new IOException("Pending Markdown recovery receipt changed");
+    WorkspaceMarkdownProvenance.requireConfirmed(verified, target, anchor);
+    if (!files.sameFiles(vault.scan()) || !artifacts.equals(vault.observePendingArtifacts(plan)) ||
+        !checkpoint.read().equals(baseline))
+      throw new IOException("Pending Markdown recovery source changed");
+    requireProjectionSource(context, source, plan.current);
+  }
+
   public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
   {
     WorkspaceReplica.Snapshot fresh = binding.open(context).replica().refresh();
