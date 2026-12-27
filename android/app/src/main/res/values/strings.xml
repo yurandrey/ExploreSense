@@ -2040,4 +2040,12 @@
     <string name="es_notes_search_refine">Refine</string>
     <string name="es_notes_search_failed">Could not complete note search. Check query or catalog limits.</string>
     <string name="es_notes_tags_empty">No inline Markdown tags found in saved notes.</string>
+    <string name="es_notes_insert_map_link">Link to a map object</string>
+    <string name="es_notes_map_bookmark">Saved point</string>
+    <string name="es_notes_map_track">Recorded track</string>
+    <string name="es_notes_map_route">Saved route</string>
+    <string name="es_notes_map_empty">No objects of this type are saved.</string>
+    <string name="es_notes_map_identity_notice">To keep this link stable, ExploreSense saves an internal identifier in the selected object if needed. The object and its existing note association are retained. The identifier remains even if the inserted link is undone.</string>
+    <string name="es_notes_map_unavailable">The map object is missing, ambiguous, changed or not available in the current map mode.</string>
+    <string name="es_notes_map_route_confirm">Saved route: %1$d legs. Loading replaces the current planning draft if one exists. Navigation will not start automatically.</string>
 </resources>
