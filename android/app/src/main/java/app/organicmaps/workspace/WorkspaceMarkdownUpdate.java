@@ -77,7 +77,7 @@ public final class WorkspaceMarkdownUpdate
       Map<UUID, String> projected, UUID target, String reviewedIntent) throws IOException
   {
     var state = WorkspaceMarkdownUpdateJournal.inspect(snapshot, target);
-    if (!state.pending || state.restoring || state.moving || state.conflict || state.record == null ||
+    if (!state.pending || state.restoring || state.moving || state.deleting || state.conflict || state.record == null ||
         !state.record.id().equals(reviewedIntent) || !state.base.equals(projected.get(target)))
       throw new IOException("Markdown recovery intent or checkpoint changed");
     var provenance = WorkspaceMarkdownProvenance.inspect(snapshot, target);
