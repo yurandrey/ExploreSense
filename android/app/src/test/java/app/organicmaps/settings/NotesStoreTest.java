@@ -651,4 +651,37 @@ public class NotesStoreTest
     assertTrue(!store.folders().contains("New folder"));
   }
 
+  @Test public void missingIndexNeverResurrectsStaleLegacyText() throws Exception
+  {
+    File directory=folder.newFolder();
+    NotesStore store=new NotesStore(directory);
+    String id=NotesStore.newId();
+    store.write(id,"current");
+    File legacy=new File(directory,id+".txt");
+    java.nio.file.Files.write(legacy.toPath(),"old".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    assertTrue(new File(directory,"catalog.json").delete());
+    try { store.read(id); fail(); }
+    catch(IOException expected) {}
+    assertTrue(legacy.isFile());
+    assertTrue(new File(directory,"markdown").isDirectory());
+    assertFalse(new File(directory,"catalog.json").exists());
+  }
+
+  @Test public void newDraftCannotOverwriteLiveOrDeletedIdentity() throws Exception
+  {
+    NotesStore store=new NotesStore(folder.newFolder());
+    String id=NotesStore.newId();
+    store.createNote(id,"","Title","original");
+    var reviewed=store.readNote(id);
+    assertNotNull(reviewed);
+    assertEquals("original",reviewed.text);
+    try { store.createNote(id,"","Other","replacement"); fail(); }
+    catch(IOException expected) {}
+    assertEquals("original",store.read(id));
+    store.deleteReviewed(reviewed,java.util.UUID.randomUUID(),java.util.UUID.randomUUID());
+    try { store.createNote(id,"","Other","replacement"); fail(); }
+    catch(IOException expected) {}
+    assertNull(store.readNote(id));
+  }
+
 }
