@@ -113,6 +113,88 @@ public final class WorkspaceSession
   }
 
   /** Read-only review of an explicitly created/opened Markdown vault. */
+  /** Read-only presentation snapshot. Storage IDs remain internal; callers
+   * display the logical note metadata, never a managed filename. */
+  public static final class MarkdownVaultRow
+  {
+    public final WorkspaceMarkdownInventory.Review file;
+    public final WorkspaceMarkdownUpdateJournal.State journal;
+    public final WorkspaceMarkdownProvenance.State provenance;
+    public final WorkspaceNote display, current;
+
+    private MarkdownVaultRow(WorkspaceMarkdownInventory.Review file,
+        WorkspaceMarkdownUpdateJournal.State journal, WorkspaceMarkdownProvenance.State provenance,
+        WorkspaceNote display, WorkspaceNote current)
+    {
+      this.file = file;
+      this.journal = journal;
+      this.provenance = provenance;
+      this.display = display;
+      this.current = current;
+    }
+  }
+
+  public static final class MarkdownVaultOverview
+  {
+    public final boolean exists;
+    public final int unmanaged;
+    public final List<MarkdownVaultRow> rows;
+
+    private MarkdownVaultOverview(boolean exists, int unmanaged, List<MarkdownVaultRow> rows)
+    {
+      this.exists = exists;
+      this.unmanaged = unmanaged;
+      this.rows = List.copyOf(rows);
+    }
+  }
+
+  public MarkdownVaultOverview markdownVaultOverview(Context context) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    if (!workspace.hasMarkdownVault())
+    {
+      ActiveWorkspace.requireCurrent(context, binding);
+      return new MarkdownVaultOverview(false, 0, List.of());
+    }
+    var files = workspace.openMarkdownVault().scan();
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var rows = new java.util.ArrayList<MarkdownVaultRow>();
+    for (var item : files.review(snapshot, baseline))
+    {
+      var journal = WorkspaceMarkdownUpdateJournal.inspect(snapshot, item.id);
+      var provenance = WorkspaceMarkdownProvenance.inspect(snapshot, item.id);
+      WorkspaceNote current = item.head != null && !item.head.deleted() ? WorkspaceNote.decode(item.head) : null;
+      WorkspaceNote display = current;
+      if (display == null && !item.files.isEmpty()) display = item.files.get(0).note;
+      if (display == null)
+      {
+        // Use the last known live revision for a deleted/missing note label.
+        // Never select a competing version as the canonical live note.
+        String base = baseline.get(item.id);
+        if (base == null) base = provenance.head;
+        if (base != null)
+          for (var revision : snapshot.revisionsFor(item.id, WorkspaceNote.KIND))
+            if (!revision.deleted() && base.equals(revision.id())) { display = WorkspaceNote.decode(revision); break; }
+      }
+      rows.add(new MarkdownVaultRow(item, journal, provenance, display, current));
+    }
+    ActiveWorkspace.requireCurrent(context, binding);
+    return new MarkdownVaultOverview(true, files.unmanaged.size(), rows);
+  }
+
+  /** Explicit setup; do not adopt any existing Markdown content. */
+  public void setupMarkdownVault(Context context) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    requireRegistered(workspace.replica().refresh());
+    ActiveWorkspace.requireCurrent(context, binding);
+    if (workspace.hasMarkdownVault()) throw new IOException("Markdown vault already exists");
+    workspace.createMarkdownVault();
+    ActiveWorkspace.requireCurrent(context, binding);
+  }
+
   public List<WorkspaceMarkdownInventory.Review> previewMarkdownVault(Context context) throws IOException
   {
     SafWorkspace workspace = binding.open(context);
