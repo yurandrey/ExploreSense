@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Standalone Java/JUnit check: no Android SDK, Gradle or APK.
-# Checkpoint: caret-aware single-line table and image block presentation.
+# Checkpoint: V0.4.3 source audit, managed filenames and import identity.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # Validate the localized workspace UI references without an Android build.
