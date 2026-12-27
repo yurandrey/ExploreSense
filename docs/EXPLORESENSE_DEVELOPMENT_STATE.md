@@ -772,6 +772,7 @@ Offline-first Android outdoor navigator; no telemetry, analytics, accounts, remo
 - V0.8: design and approve simple functional device-independent sensor API immediately before this stage, then generic source/device manager, Bluetooth SPP/BLE, USB serial, configured LAN TCP/UDP, GNSS and environmental/external measurement devices, explicit source selection, navigation/track integration, LoRa and agreed data exchange, QR routes. No API design or transport expansion in earlier stages; existing diagnostic prototype may remain.
 - V0.9: performance, battery, memory, graphics and background tasks, Android compatibility, network capture, long field tests, bug fixes.
 - V1.0: final regression and privacy validation, documentation, release signing and stable release.
+  - User-approved requirement (2026-12-27): implement a detailed offline user guide inside the application UI at the final stage, after feature scope is stable. Provide a discoverable Help / User guide entry, structured contents and local search, step-by-step instructions and illustrations where useful, covering all released functions, permissions, offline/network behavior, data storage, synchronization, import/export, troubleshooting and recovery. Localize in English and Russian; verify the guide against the actual final UI and include it in V1.0 acceptance. No remote documentation dependency.
 
 ## Deferred verification / limitations
 
