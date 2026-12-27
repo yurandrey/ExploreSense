@@ -277,14 +277,26 @@ public final class SafMarkdownVault
     var result = new java.util.TreeMap<String, WorkspaceMarkdownPendingRecovery.Observation>();
     for (var artifact : plan.artifacts)
     {
-      Uri parent = folder(artifact.folder, false);
-      for (Child child : directChildren(parent))
-        if (child.name.toLowerCase(java.util.Locale.ROOT).contains(artifact.intent.id()) &&
-            !child.name.equals(artifact.stage) && !child.name.equals(artifact.backup))
-          throw new IOException("Unexpected pending Markdown artifact name");
-      byte[] stage = readNamed(parent, artifact.stage);
-      byte[] backup = readNamed(parent, artifact.backup);
-      if (!parent.equals(folder(artifact.folder, false)))
+      Uri source = folder(artifact.folder, false, true);
+      Uri destination = folder(artifact.stageFolder, false, true);
+      for (Uri parent : new Uri[] {source, destination})
+        if (parent != null)
+          for (Child child : directChildren(parent))
+            if (child.name.toLowerCase(java.util.Locale.ROOT).contains(artifact.intent.id()) &&
+                !(parent.equals(destination) && child.name.equals(artifact.stage)) &&
+                !(parent.equals(source) && child.name.equals(artifact.backup)))
+              throw new IOException("Unexpected pending Markdown artifact name");
+      // A non-Markdown directory with a managed filename is also occupied;
+      // the Markdown inventory alone cannot exclude that collision.
+      if ((artifact.oldPathAbsent && source != null &&
+           named(directChildren(source), artifact.oldName) != null) ||
+          (artifact.newPathAbsent && destination != null &&
+           named(directChildren(destination), artifact.newName) != null))
+        throw new IOException("Pending relocation path occupied");
+      byte[] stage = destination == null ? null : readNamed(destination, artifact.stage);
+      byte[] backup = source == null ? null : readNamed(source, artifact.backup);
+      if (!java.util.Objects.equals(source, folder(artifact.folder, false, true)) ||
+          !java.util.Objects.equals(destination, folder(artifact.stageFolder, false, true)))
         throw new IOException("Pending Markdown artifact folder changed");
       result.put(artifact.intent.id(), new WorkspaceMarkdownPendingRecovery.Observation(stage, backup));
     }
