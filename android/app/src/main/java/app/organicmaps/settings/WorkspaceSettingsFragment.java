@@ -300,7 +300,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     for (int i = start; i < end; i++)
     {
       var row = rows.get(i);
-      labels.add(noteDisplayLabel(row.display) + "\n" + getString(markdownState(row)));
+      labels.add((i + 1) + ". " + noteDisplayLabel(row.display) + "\n" + getString(markdownState(row)));
     }
     String title = getString(R.string.es_md_overview, rows.size(), overview.unmanaged);
     var dialog = new PaletteAlertDialogBuilder(requireContext()).setTitle(title)
@@ -358,6 +358,11 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     int pad = (int) (16 * getResources().getDisplayMetrics().density);
     text.setPadding(pad, pad, pad, pad);
     StringBuilder body = new StringBuilder(getString(R.string.es_md_action_confirm));
+    if (choice.before != null && choice.after != null &&
+        !choice.before.folder.equals(choice.after.folder))
+      body.append("\n\n").append(getString(R.string.es_md_move_warning));
+    if (choice.action == R.string.es_md_cancel_operation)
+      body.append("\n\n").append(getString(R.string.es_md_cancel_warning));
     if (choice.before != null) body.append("\n\n").append(getString(R.string.es_md_before))
         .append("\n").append(noteDisplayLabel(choice.before)).append("\n\n").append(choice.before.text);
     if (choice.after != null) body.append("\n\n").append(getString(R.string.es_md_after))
