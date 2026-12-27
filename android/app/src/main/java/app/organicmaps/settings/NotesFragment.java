@@ -1652,14 +1652,20 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   {
     if(!reviewed.equals(draftStore().read(reviewed.token()))) throw new IOException("Draft changed");
     var draft=reviewed.draft();
-    var current=store.readNote(draft.note().toString());
+    WorkspaceNote current=null;
+    boolean catalogAvailable=true;
+    try { current=store.readNote(draft.note().toString()); }
+    catch(IOException ex) { catalogAvailable=false; }
     // An unsaved new draft has no canonical association; use a new UUID
     // rather than risk reusing a deleted identity. Preserve a matching
     // existing note only when its reviewed base or exact final bytes agree.
     boolean resume=current!=null && (draft.matches(current) || draft.alreadySaved(current));
     String id=resume?current.id.toString():NotesStore.newId();
     folder=resume?current.folder:draft.folder();
-    if(!folder.isEmpty() && !store.folders().contains(folder)) folder="";
+    if(!catalogAvailable) folder="";
+    else if(!folder.isEmpty())
+      try { if(!store.folders().contains(folder)) folder=""; }
+      catch(IOException ex) { folder=""; catalogAvailable=false; }
     directEditor=false;
     noteTrail.clear();
     showEditor(id,resume?current.text:null,draft.text());
@@ -1668,7 +1674,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     emergencyDraft=reviewed;
     titleEditor.setText(draft.title());
     setNoteMode(NoteMode.SOURCE);
-    if(!resume && (!draft.base().equals("new") || current!=null))
+    if(!catalogAvailable) linkMessage(R.string.es_notes_draft_catalog_unavailable);
+    else if(!resume && (!draft.base().equals("new") || current!=null))
       linkMessage(R.string.es_notes_draft_recovered_copy);
   }
 
@@ -1801,7 +1808,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       // previous bounded fallback if independent storage is also unavailable.
       if (!save())
       {
-        if(emergencyDraft!=null && emergencyDraft.draft().equals(currentDraft()) && preserveFailedDraft())
+        if(preserveFailedDraft())
         {
           out.putString("note_emergency_draft",emergencyDraft.token().toString());
           return;
