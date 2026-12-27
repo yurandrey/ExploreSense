@@ -1252,7 +1252,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
                   try
                   {
                     for(var current:app.organicmaps.routing.MixedRouteLibrary.list(context))
-                      if(current.id.equals(selected.id) && current.name.equals(selected.name))
+                      if(current.id.equals(selected.id) && current.name.equals(selected.name) &&
+                          current.linkFingerprint().equals(selected.linkFingerprint()))
                       { found=true; break; }
                   }
                   catch(Exception ignored) {}
@@ -1262,7 +1263,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
                     if(!validMapInsertion(expected,source)) return;
                     if(!valid) { linkMessage(R.string.es_notes_map_unavailable); return; }
                     String link=MarkdownMapLinks.link(new MarkdownMapLinks.Ref(
-                        MarkdownMapLinks.Kind.ROUTE,UUID.fromString(selected.id)),selected.name);
+                        MarkdownMapLinks.Kind.ROUTE,UUID.fromString(selected.id),selected.linkFingerprint()),selected.name);
                     if(!canInsertMapLink(source,at,link))
                     { linkMessage(R.string.es_notes_format_unavailable); return; }
                     applyBodyEdit(at,at,link,at+link.length(),at+link.length(),false);
