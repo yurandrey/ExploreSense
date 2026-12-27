@@ -2002,4 +2002,5 @@
     <string name="es_notes_insert_checkbox">Checkbox in a table cell</string>
     <string name="es_notes_undo">Undo</string>
     <string name="es_notes_redo">Redo</string>
+    <string name="es_notes_inline_mode">Inline style</string>
 </resources>
