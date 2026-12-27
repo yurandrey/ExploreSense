@@ -187,7 +187,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         importHandler.post(() -> {
           importBusy = false;
           if (!isAdded() || page == null) return;
-          if (plan.notes.isEmpty() && plan.folders.isEmpty())
+          if (plan.paths.isEmpty() && summary.newFolders == 0)
           {
             Toast.makeText(requireContext(), R.string.es_notes_import_empty, Toast.LENGTH_LONG).show();
             return;
