@@ -1966,4 +1966,5 @@
     <string name="es_notes_callout_fixed">Всегда раскрыт</string>
     <string name="es_notes_callout_initial_expanded">Сворачиваемый, изначально раскрыт</string>
     <string name="es_notes_callout_initial_collapsed">Сворачиваемый, изначально свёрнут</string>
+    <string name="es_notes_draft_recovered_copy">Исходная заметка изменилась. Восстановленный черновик открыт как отдельная новая заметка.</string>
 </resources>
