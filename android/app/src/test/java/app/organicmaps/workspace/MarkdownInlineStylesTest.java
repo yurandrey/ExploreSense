@@ -83,4 +83,84 @@ public final class MarkdownInlineStylesTest
       return parser.parse(text.contains("ESInlineStyleSourceQ") ? "# different" : text);
     }).isEmpty());
   }
+  @Test public void verifiedDelimitersAreExactAndNeverIncludeNeighboringText()
+  {
+    String source = "  ## Heading\r\n\r\n**bold** and _italic_ ~~strike~~ \u0060code\u0060";
+    var result = ranges(source);
+    assertEquals(5,result.size());
+    var heading = result.get(0);
+    assertEquals("## ",source.substring(heading.opening,heading.start));
+    assertEquals(heading.end,heading.closing);
+    assertEquals(2,heading.opening);
+    for (int i=1;i<result.size();i++)
+    {
+      var range=result.get(i);
+      String open=source.substring(range.opening,range.start);
+      String close=source.substring(range.end,range.closing);
+      assertEquals(open,close);
+      assertTrue(range.opening<range.start && range.end<range.closing);
+      assertTrue(!open.contains("\r") && !open.contains("\n"));
+    }
+  }
+
+  @Test public void caretRevealsAllMarkersOnItsLogicalLine()
+  {
+    String source="**one** and *two*\n~~three~~\n# Four";
+    var result=ranges(source);
+    assertEquals(4,result.size());
+    var active=MarkdownInlineStyles.activeLines(source,3,3,true);
+    assertFalse(active.hides(result.get(0)));
+    assertFalse(active.hides(result.get(1)));
+    assertTrue(active.hides(result.get(2)));
+    assertTrue(active.hides(result.get(3)));
+    int p=source.indexOf("three");
+    active=MarkdownInlineStyles.activeLines(source,p,p,true);
+    assertTrue(active.hides(result.get(0)));
+    assertTrue(active.hides(result.get(1)));
+    assertFalse(active.hides(result.get(2)));
+    assertTrue(active.hides(result.get(3)));
+  }
+
+  @Test public void selectionAndReversedSelectionRevealEveryTouchedLine()
+  {
+    String source="**one**\n*two*\n~~three~~\n# Four";
+    var result=ranges(source);
+    int a=source.indexOf("two"), b=source.indexOf("three");
+    var forward=MarkdownInlineStyles.activeLines(source,a,b,true);
+    var reverse=MarkdownInlineStyles.activeLines(source,b,a,true);
+    assertEquals(forward.start,reverse.start);
+    assertEquals(forward.end,reverse.end);
+    assertTrue(forward.hides(result.get(0)));
+    assertFalse(forward.hides(result.get(1)));
+    assertFalse(forward.hides(result.get(2)));
+    assertTrue(forward.hides(result.get(3)));
+  }
+
+  @Test public void splitCrLfCaretAndMixedLineEndingsAreConservative()
+  {
+    String source="**a**\r\n*b*\n~~c~~";
+    var result=ranges(source);
+    assertEquals(3,result.size());
+    var split=MarkdownInlineStyles.activeLines(source,6,6,true);
+    assertFalse(split.hides(result.get(0)));
+    assertFalse(split.hides(result.get(1)));
+    assertTrue(split.hides(result.get(2)));
+    var end=MarkdownInlineStyles.activeLines(source,source.length(),source.length(),true);
+    assertTrue(end.hides(result.get(0)));
+    assertFalse(end.hides(result.get(2)));
+  }
+
+  @Test public void invalidSelectionAndUnfocusedEditorRevealAllSyntax()
+  {
+    String source="**a**\n# B";
+    var result=ranges(source);
+    for (var range:result)
+    {
+      assertFalse(MarkdownInlineStyles.activeLines(source,2,2,false).hides(range));
+      assertFalse(MarkdownInlineStyles.activeLines(source,-1,0,true).hides(range));
+      assertFalse(MarkdownInlineStyles.activeLines(source,0,source.length()+1,true).hides(range));
+      assertFalse(MarkdownInlineStyles.activeLines(source,0,source.length(),true).hides(range));
+    }
+  }
+
 }
