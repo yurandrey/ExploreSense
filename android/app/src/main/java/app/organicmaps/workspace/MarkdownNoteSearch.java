@@ -46,13 +46,6 @@ public final class MarkdownNoteSearch
     return Normalizer.normalize(value,Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
   }
 
-  private static Node next(Node node,boolean descend)
-  {
-    if(descend && node.getFirstChild()!=null) return node.getFirstChild();
-    while(node!=null && node.getNext()==null) node=node.getParent();
-    return node==null?null:node.getNext();
-  }
-
   private static boolean excluded(Node node)
   {
     return node instanceof Code || node instanceof FencedCodeBlock || node instanceof IndentedCodeBlock ||
