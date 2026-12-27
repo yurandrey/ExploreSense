@@ -265,6 +265,13 @@ public final class WorkspaceSession
    * May also establish an independent checkpoint on another device. */
   public void recoverFirstMarkdown(Context context, UUID target, String reviewedHead) throws IOException
   {
+    recoverFirstMarkdown(context, target, reviewedHead, null);
+  }
+
+  private void recoverFirstMarkdown(Context context, UUID target, String reviewedHead,
+      java.util.function.BooleanSupplier active) throws IOException
+  {
+    requireMarkdownActive(active);
     SafWorkspace workspace = binding.open(context);
     WorkspaceReplica replica = workspace.replica();
     SafMarkdownVault vault = workspace.openMarkdownVault();
@@ -288,6 +295,9 @@ public final class WorkspaceSession
     if (confirmation != null && checked != null && !confirmation.id().equals(checked.id()))
       throw new IOException("Markdown confirmation changed");
     requireProjectionSource(context, note, reviewedHead);
+    requireAutomaticMarkdownCandidate(context, before, files, baseline, target, reviewedHead,
+        WorkspaceMarkdownInventory.Action.RECOVERABLE, active);
+    requireMarkdownActive(active);
     if (checked != null) replica.publish(checked);
     var verified = replica.refresh();
     requireRegistered(verified);
@@ -297,6 +307,7 @@ public final class WorkspaceSession
     if (!files.sameFiles(verifiedFiles)) throw new IOException("Markdown inventory changed");
     ActiveWorkspace.withCurrent(context, binding, () -> {
       requireProjectionSource(context, note, reviewedHead);
+      requireMarkdownActive(active);
       checkpoint.acknowledge(baseline, java.util.Map.of(target, reviewedHead), verifiedFiles, verified);
     });
   }
@@ -324,6 +335,13 @@ public final class WorkspaceSession
   public void publishExternalMarkdown(Context context, UUID target, String reviewedHead,
       String reviewedPath, String reviewedHash) throws IOException
   {
+    publishExternalMarkdown(context, target, reviewedHead, reviewedPath, reviewedHash, null);
+  }
+
+  private void publishExternalMarkdown(Context context, UUID target, String reviewedHead,
+      String reviewedPath, String reviewedHash, java.util.function.BooleanSupplier active) throws IOException
+  {
+    requireMarkdownActive(active);
     SafWorkspace workspace = binding.open(context);
     WorkspaceReplica replica = workspace.replica();
     SafMarkdownVault vault = workspace.openMarkdownVault();
@@ -344,13 +362,16 @@ public final class WorkspaceSession
         reviewedHead, reviewedPath, reviewedHash);
     if (!plan.publication.id().equals(checked.publication.id()))
       throw new IOException("Markdown publication changed");
+    requireAutomaticMarkdownCandidate(context, before, beforeFiles, baseline, target, reviewedHead,
+        WorkspaceMarkdownInventory.Action.EXTERNAL_CHANGE, active);
+    requireMarkdownActive(active);
     replica.publish(checked.publication);
     var verifiedHistory = replica.refresh();
     requireRegistered(verifiedHistory);
     var verifiedFiles = vault.scan();
     WorkspaceMarkdownEdit.verify(verifiedHistory, verifiedFiles, baseline, checked);
     var checkedHistory = recordMarkdownObservation(context, replica, vault, checkpoint,
-        baseline, verifiedHistory, verifiedFiles, target, checked.publication.id(), null);
+        baseline, verifiedHistory, verifiedFiles, target, checked.publication.id(), null, active);
     WorkspaceMarkdownEdit.verify(checkedHistory, verifiedFiles, baseline, checked);
     ActiveWorkspace.withCurrent(context, binding, () -> {
       // Validate the local source against the prepublication state again.
@@ -359,6 +380,7 @@ public final class WorkspaceSession
           reviewedHead, reviewedPath, reviewedHash);
       if (!localCheck.publication.id().equals(checked.publication.id()))
         throw new IOException("Local Markdown source changed");
+      requireMarkdownActive(active);
       checkpoint.acknowledge(baseline, java.util.Map.of(target, checked.publication.id()),
           verifiedFiles, checkedHistory);
     });
@@ -371,6 +393,17 @@ public final class WorkspaceSession
       java.util.Map<UUID, String> baseline, WorkspaceReplica.Snapshot history,
       WorkspaceMarkdownInventory files, UUID target, String head, WorkspaceRevision intent) throws IOException
   {
+    return recordMarkdownObservation(context, replica, vault, checkpoint, baseline, history,
+        files, target, head, intent, null);
+  }
+
+  private WorkspaceReplica.Snapshot recordMarkdownObservation(Context context,
+      WorkspaceReplica replica, SafMarkdownVault vault, WorkspaceMarkdownCheckpoint checkpoint,
+      java.util.Map<UUID, String> baseline, WorkspaceReplica.Snapshot history,
+      WorkspaceMarkdownInventory files, UUID target, String head, WorkspaceRevision intent,
+      java.util.function.BooleanSupplier active) throws IOException
+  {
+    requireMarkdownActive(active);
     requireRegistered(history);
     requireMarkdownObservationJournal(history, target, baseline.get(target), head, intent);
     ActiveWorkspace.requireCurrent(context, binding);
@@ -386,6 +419,7 @@ public final class WorkspaceSession
     if (planned != null && checked != null && !planned.id().equals(checked.id()))
       throw new IOException("Markdown observation history changed");
     ActiveWorkspace.requireCurrent(context, binding);
+    requireMarkdownActive(active);
     if (checked != null) replica.publish(checked);
     var verified = replica.refresh();
     requireRegistered(verified);
@@ -410,6 +444,13 @@ public final class WorkspaceSession
   public void acknowledgeConvergedMarkdown(Context context, UUID target, String reviewedHead)
       throws IOException
   {
+    acknowledgeConvergedMarkdown(context, target, reviewedHead, null);
+  }
+
+  private void acknowledgeConvergedMarkdown(Context context, UUID target, String reviewedHead,
+      java.util.function.BooleanSupplier active) throws IOException
+  {
+    requireMarkdownActive(active);
     SafWorkspace workspace = binding.open(context);
     WorkspaceReplica replica = workspace.replica();
     SafMarkdownVault vault = workspace.openMarkdownVault();
@@ -433,10 +474,13 @@ public final class WorkspaceSession
     requireRegistered(verified);
     requireProjectionSource(context, source, reviewedHead);
     WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
+    requireAutomaticMarkdownCandidate(context, verified, files, baseline, target, reviewedHead,
+        WorkspaceMarkdownInventory.Action.CONVERGED, active);
     var observed = recordMarkdownObservation(context, replica, vault, checkpoint,
-        baseline, verified, files, target, reviewedHead, null);
+        baseline, verified, files, target, reviewedHead, null, active);
     ActiveWorkspace.withCurrent(context, binding, () -> {
       requireProjectionSource(context, source, reviewedHead);
+      requireMarkdownActive(active);
       checkpoint.acknowledge(baseline, java.util.Map.of(target, reviewedHead), files, observed);
     });
   }
@@ -1774,6 +1818,69 @@ public final class WorkspaceSession
       case JOINT_PENDING -> settleJointPendingMarkdownJournals(context, reviewed.target, reviewed.head, reviewed.token);
       case DELETE_FINISH, DELETE_CANCEL -> reconcileMarkdownDeletion(context, reviewed.target, reviewed.head, reviewed.token);
     }
+  }
+
+  private static void requireMarkdownActive(java.util.function.BooleanSupplier active) throws IOException
+  {
+    if (active != null) requireActive(active);
+  }
+
+  private void requireAutomaticMarkdownCandidate(Context context, WorkspaceReplica.Snapshot snapshot,
+      WorkspaceMarkdownInventory files, java.util.Map<UUID, String> projected, UUID target,
+      String head, WorkspaceMarkdownInventory.Action action, java.util.function.BooleanSupplier active)
+      throws IOException
+  {
+    if (active == null) return; // manual review retains its existing rules
+    requireActive(active);
+    if (app.organicmaps.settings.NotesStore.workspaceViewOpen())
+      throw new IOException("Note view is open");
+    var local = app.organicmaps.settings.NotesStore.workspaceSnapshot(context);
+    var localBaseline = new WorkspaceNoteCheckpoint(context, binding.id, device.id()).read();
+    for (var candidate : files.automaticCandidates(snapshot, projected, localBaseline, local.notes))
+      if (candidate.id.equals(target) && candidate.action == action && candidate.head.id().equals(head))
+      {
+        requireActive(active);
+        return;
+      }
+    throw new IOException("Automatic Markdown candidate changed");
+  }
+
+  /** At most one observation-only action per foreground pass. The
+   * selected binding must explicitly opt in; never create the vault,
+   * write mutable Markdown, or resolve conflicts automatically. */
+  public boolean synchronizeMarkdownAutomatically(Context context,
+      java.util.function.BooleanSupplier foreground) throws IOException
+  {
+    java.util.function.BooleanSupplier active = () -> foreground.getAsBoolean() &&
+        binding.automaticMarkdownEnabled(context) &&
+        !app.organicmaps.settings.NotesStore.workspaceViewOpen();
+    if (!active.getAsBoolean() || hasIncomingNoteRemoval()) return false;
+    SafWorkspace workspace = binding.open(context);
+    if (!workspace.hasMarkdownVault()) return false;
+    var vault = workspace.openMarkdownVault();
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    var files = vault.scan();
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var localBaseline = new WorkspaceNoteCheckpoint(context, binding.id, device.id()).read();
+    var local = app.organicmaps.settings.NotesStore.workspaceSnapshot(context);
+    for (var candidate : files.automaticCandidates(snapshot, baseline, localBaseline, local.notes))
+    {
+      requireActive(active);
+      String head = candidate.head.id();
+      switch (candidate.action)
+      {
+        case CONVERGED -> acknowledgeConvergedMarkdown(context, candidate.id, head, active);
+        case RECOVERABLE -> recoverFirstMarkdown(context, candidate.id, head, active);
+        case EXTERNAL_CHANGE -> {
+          var file = candidate.files.get(0);
+          publishExternalMarkdown(context, candidate.id, head, file.path(), file.hash, active);
+        }
+        default -> throw new IOException("Unexpected automatic Markdown action");
+      }
+      return true;
+    }
+    return false;
   }
 
   public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
