@@ -86,6 +86,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     page = new InstrumentPage(context);
     store = NotesStore.open(context);
     folder = state == null ? "" : state.getString("notes_folder","");
+    importDestinationFolder = state == null ? folder :
+        state.getString("notes_import_destination", folder);
     renderList();
     String requested = getArguments() == null ? null : getArguments().getString(NotesActivity.EXTRA_OPEN_ID);
     directEditor = requested != null;
@@ -549,6 +551,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   {
     super.onSaveInstanceState(out);
     out.putString("notes_folder",folder);
+    out.putString("notes_import_destination",importDestinationFolder);
     if (editor != null && editingId != null)
     {
       out.putString("note_id",editingId);
