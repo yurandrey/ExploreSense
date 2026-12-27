@@ -317,8 +317,7 @@ public final class SafMarkdownVault
         (after != null && phase != readRestorePhase(after, plan, intent)))
       throw new IOException("Markdown restore artifacts changed");
     if (phase == WorkspaceMarkdownRestore.Phase.RESTORED && !plan.after.sameFiles(files) ||
-        (phase == WorkspaceMarkdownRestore.Phase.ABSENT || phase == WorkspaceMarkdownRestore.Phase.STAGED) &&
-        !plan.before.sameFiles(files))
+        WorkspaceMarkdownRestore.canCancel(phase) && !plan.before.sameFiles(files))
       throw new IOException("Markdown restore inventory changed");
     verify();
     return phase;
