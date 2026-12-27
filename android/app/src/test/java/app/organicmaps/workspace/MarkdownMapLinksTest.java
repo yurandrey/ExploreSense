@@ -1,0 +1,96 @@
+package app.organicmaps.workspace;
+
+import static org.junit.Assert.*;
+import static app.organicmaps.workspace.MarkdownMapLinks.Kind.*;
+import java.util.List;
+import java.util.UUID;
+import org.commonmark.parser.Parser;
+import org.junit.Test;
+
+public final class MarkdownMapLinksTest
+{
+  private static final UUID A=new UUID(0,1),B=new UUID(0,2);
+  private static final String NOTE="[ExploreSense-note:"+B+"]";
+  private static final String OBJECT="[ExploreSense-object:"+A+"]";
+
+  @Test public void strictTypedDestinationsRoundTrip()
+  {
+    for(var kind:MarkdownMapLinks.Kind.values())
+    {
+      var ref=new MarkdownMapLinks.Ref(kind,A);
+      assertEquals(ref,MarkdownMapLinks.parse(MarkdownMapLinks.destination(ref)));
+    }
+    for(String invalid:List.of("es-map:point:"+A,"es-map:track:1","es-map:track:"+A+"?x=1",
+        "es-map:route:"+A+"#x","https://example.com/"+A,"es-map://track/"+A,
+        "es-map:bookmark:"+A+" ","ES-MAP:bookmark:"+A))
+      assertNull(MarkdownMapLinks.parse(invalid));
+  }
+
+  @Test public void objectIdentityPreservesExactOriginalDescriptionAndNoteAssociation()
+  {
+    String original="User description\r\n\n"+NOTE;
+    String result=MarkdownMapLinks.withObject(original,A);
+    assertEquals("User description\r\n\n"+OBJECT+"\n"+NOTE,result);
+    assertEquals("User description\r\n",MarkdownMapLinks.description(result));
+    assertEquals(B.toString(),MarkdownMapLinks.noteId(result));
+    assertEquals(A,MarkdownMapLinks.objectId(result));
+    assertEquals(result,MarkdownMapLinks.withObject(result,A));
+    try { MarkdownMapLinks.withObject(result,B); fail(); }
+    catch(IllegalArgumentException expected) {}
+  }
+
+  @Test public void editingAttachingAndDetachingDoNotRemoveObjectIdentity()
+  {
+    String value=MarkdownMapLinks.withObject("Text",A);
+    value=MarkdownMapLinks.withNote(value,B.toString());
+    value=MarkdownMapLinks.withEditedDescription(value,"Renamed description");
+    assertEquals("Renamed description\n"+OBJECT+"\n"+NOTE,value);
+    value=MarkdownMapLinks.withNote(value,null);
+    assertEquals("Renamed description\n"+OBJECT,value);
+    assertNull(MarkdownMapLinks.noteId(value));
+    assertEquals(A,MarkdownMapLinks.objectId(value));
+    assertEquals("Renamed description",MarkdownMapLinks.description(value));
+  }
+
+  @Test public void oldNoteOnlyMarkersAndOrdinaryTextRemainCompatible()
+  {
+    assertEquals("Text",MarkdownMapLinks.description("Text\n"+NOTE));
+    assertEquals(B.toString(),MarkdownMapLinks.noteId(NOTE));
+    assertNull(MarkdownMapLinks.objectId("Text\n"+NOTE));
+    assertEquals("Text",MarkdownMapLinks.withNote("Text\n"+NOTE,null));
+    assertEquals("Text\n"+NOTE,MarkdownMapLinks.withEditedDescription(NOTE,"Text"));
+    assertEquals("Text "+OBJECT,MarkdownMapLinks.description("Text "+OBJECT));
+    assertNull(MarkdownMapLinks.objectId(OBJECT+"\nmore"));
+    assertEquals("",MarkdownMapLinks.description(null));
+  }
+
+  @Test public void duplicateAndWrongTypeIdentitiesNeverResolveByGuessing()
+  {
+    var ref=new MarkdownMapLinks.Ref(BOOKMARK,A);
+    var point=new MarkdownMapLinks.Target(BOOKMARK,A,4);
+    var track=new MarkdownMapLinks.Target(TRACK,A,5);
+    var route=new MarkdownMapLinks.Target(ROUTE,A,0);
+    assertEquals(point,MarkdownMapLinks.resolve(ref,List.of(point,route)));
+    assertNull(MarkdownMapLinks.resolve(ref,List.of(track)));
+    assertNull(MarkdownMapLinks.resolve(ref,List.of(point,track)));
+    assertNull(MarkdownMapLinks.resolve(ref,List.of(point,
+        new MarkdownMapLinks.Target(BOOKMARK,A,6))));
+    assertEquals(route,MarkdownMapLinks.resolve(new MarkdownMapLinks.Ref(ROUTE,A),List.of(point,route)));
+  }
+
+  @Test public void actualMarkdownLinksAreInteractiveButCodeAndExternalSchemesAreNot()
+      throws Exception
+  {
+    var parser=Parser.builder().build();
+    var ref=new MarkdownMapLinks.Ref(TRACK,A);
+    String link=MarkdownMapLinks.link(ref,"Track [north] | *literal*");
+    String source=link+"\n\n\u0060"+link+"\u0060\n\n[external](https://example.com/)\n"+
+        "[bad](es-map:track:1)";
+    var plan=MarkdownNoteLinks.prepare(source,parser.parse(source),parser::parse);
+    assertEquals(1,plan.links.size());
+    assertEquals(ref,MarkdownMapLinks.parse(plan.references().get(0).target));
+    var note=new WorkspaceNote(A,"","Note","");
+    assertEquals(MarkdownNoteLinks.Status.MISSING,
+        new MarkdownNoteLinks.Index(List.of(note)).resolve("",plan.references().get(0)).status);
+  }
+}
