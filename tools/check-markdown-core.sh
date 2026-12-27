@@ -35,7 +35,7 @@ src=android/app/src/main/java/app/organicmaps/workspace
 testsrc=android/app/src/test/java/app/organicmaps/workspace
 names=(WorkspaceNote WorkspaceRevision WorkspaceHistory WorkspaceMapOwnership
   RevisionStore WorkspaceReplica WorkspaceNoteSync WorkspaceNoteResolution WorkspaceDeviceRecord
-  WorkspaceMarkdownFile MarkdownImportPlan WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
+  WorkspaceMarkdownFile MarkdownImportPlan MarkdownSourceEdit WorkspaceMarkdownInventory WorkspaceMarkdownProvenance WorkspaceMarkdownEdit
   WorkspaceMarkdownConflict WorkspaceMarkdownUpdate WorkspaceMarkdownUpdateJournal
   WorkspaceMarkdownPendingRecovery WorkspaceMarkdownRestore WorkspaceMarkdownMove WorkspaceMarkdownDelete)
 printf 'Checking commit %s\n' "$(git rev-parse HEAD)"
@@ -47,7 +47,9 @@ javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -d "$w
 cp="$work/classes:$JUNIT_JAR:$HAMCREST_JAR"
 javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$cp" -d "$work/classes" \
   "$testsrc/WorkspaceMarkdownInventoryTest.java" \
-  "$testsrc/MarkdownImportPlanTest.java"
+  "$testsrc/MarkdownImportPlanTest.java" \
+  "$testsrc/MarkdownSourceEditTest.java"
 java -cp "$cp" org.junit.runner.JUnitCore \
   app.organicmaps.workspace.WorkspaceMarkdownInventoryTest \
-  app.organicmaps.workspace.MarkdownImportPlanTest
+  app.organicmaps.workspace.MarkdownImportPlanTest \
+  app.organicmaps.workspace.MarkdownSourceEditTest
