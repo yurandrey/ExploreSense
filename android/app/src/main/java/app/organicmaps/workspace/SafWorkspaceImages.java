@@ -60,7 +60,7 @@ final class SafWorkspaceImages implements WorkspaceImageSync.Store
         DocumentsContract.getDocumentId(directory));
     try(Cursor cursor=resolver.query(children,COLUMNS,null,null,null))
     {
-      if(cursor==null) throw new IOException("Cannot list shared images");
+      SafWorkspace.requireCompleteCursor(cursor);
       while(cursor.moveToNext())
       {
         if(result.size()>=4096) throw new IOException("Shared image directory limit");
@@ -70,6 +70,7 @@ final class SafWorkspaceImages implements WorkspaceImageSync.Store
         if(uri.equals(directory) || !ids.add(uri) || result.put(name,new Entry(uri,mime))!=null)
           throw new IOException("Ambiguous shared image entry");
       }
+      SafWorkspace.requireCompleteCursor(cursor);
     }
     catch(RuntimeException ex) { throw new IOException("Cannot list shared images",ex); }
     return result;
