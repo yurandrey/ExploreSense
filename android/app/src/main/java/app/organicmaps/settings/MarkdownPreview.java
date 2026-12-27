@@ -4,21 +4,28 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Spanned;
+import android.text.style.LeadingMarginSpan;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import io.noties.markwon.AbstractMarkwonPlugin;
 import io.noties.markwon.Markwon;
 import io.noties.markwon.MarkwonConfiguration;
 import io.noties.markwon.MarkwonSpansFactory;
+import io.noties.markwon.MarkwonVisitor;
+import io.noties.markwon.core.CoreProps;
+import app.organicmaps.workspace.MarkdownTasks;
 import io.noties.markwon.image.ImageProps;
 import org.commonmark.node.Image;
+import org.commonmark.node.ListItem;
+import org.commonmark.node.Node;
+import org.commonmark.node.OrderedList;
+import org.commonmark.node.Text;
 import io.noties.markwon.ext.strikethrough.StrikethroughPlugin;
 import io.noties.markwon.ext.tables.TablePlugin;
-import io.noties.markwon.ext.tasklist.TaskListPlugin;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Native, read-only rendering. All calls except parsing/rendering are on the UI thread.
+/** Native rendering with source-verified checkbox actions. All calls except parsing/rendering are on the UI thread.
  * At most one render is running; newer input replaces the pending request. */
 final class MarkdownPreview
 {
@@ -26,19 +33,29 @@ final class MarkdownPreview
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
   private final Markwon markwon;
   private final TextView view;
+  private final MarkdownTaskMovement movement;
+  private final TaskToggle toggle;
+  // Accessed only by the serialized rendering worker.
+  private MarkdownTasks.Plan taskPlan;
+  private String renderSource;
+  private long renderGeneration;
   private final Runnable tick = this::start;
   private String pending;
   private long generation;
   private boolean running, closed;
 
-  MarkdownPreview(Context context, TextView view)
+  @FunctionalInterface interface TaskToggle { void toggle(String reviewedSource, int offset); }
+
+  MarkdownPreview(Context context, TextView view, TaskToggle toggle)
   {
     this.view = view;
+    this.toggle = toggle;
+    TablePlugin tables = TablePlugin.create(context);
+    movement = new MarkdownTaskMovement(view, tables.theme().tableCellPadding());
     MarkdownImages images = new MarkdownImages(context);
     markwon = Markwon.builder(context)
         .usePlugin(StrikethroughPlugin.create())
-        .usePlugin(TablePlugin.create(context))
-        .usePlugin(TaskListPlugin.create(context))
+        .usePlugin(tables)
         .usePlugin(new AbstractMarkwonPlugin()
         {
           @Override public void configureConfiguration(@NonNull MarkwonConfiguration.Builder builder)
@@ -51,6 +68,58 @@ final class MarkdownPreview
           @Override public void beforeRender(@NonNull org.commonmark.node.Node node)
           {
             images.beginRender();
+          }
+
+          @Override public void configureVisitor(@NonNull MarkwonVisitor.Builder builder)
+          {
+            builder.on(Text.class, (visitor, text) -> {
+              var task = taskPlan == null ? null : taskPlan.tasks.get(text);
+              if (task == null)
+              {
+                visitor.builder().append(text.getLiteral());
+                return;
+              }
+              String literal = text.getLiteral();
+              // For the optional "- [ ]" table spelling, omit the dash visually.
+              int start = visitor.length();
+              visitor.builder().append(task.checked ? "\u2611" : "\u2610");
+              final String source = renderSource;
+              final long token = renderGeneration;
+              visitor.setSpans(start,new MarkdownTaskMovement.TaskSpan(() -> {
+                if (!closed && generation == token && view.isShown())
+                  toggle.toggle(source,task.offset);
+              }));
+              visitor.builder().append(literal.substring(task.textOffset+3));
+            });
+
+            // Preserve list indentation and normal numbering. A mapped task
+            // has its own inline checkbox instead of a duplicate bullet.
+            builder.on(ListItem.class, (visitor, item) -> {
+              int start = visitor.length();
+              Node first = item.getFirstChild();
+              boolean task = taskPlan != null && first != null &&
+                  first.getFirstChild() instanceof Text text && taskPlan.tasks.containsKey(text);
+              visitor.visitChildren(item);
+              if (item.getParent() instanceof OrderedList ordered)
+              {
+                int number = ordered.getStartNumber();
+                ordered.setStartNumber(number+1);
+                CoreProps.LIST_ITEM_TYPE.set(visitor.renderProps(),CoreProps.ListItemType.ORDERED);
+                CoreProps.ORDERED_LIST_ITEM_NUMBER.set(visitor.renderProps(),number);
+              }
+              else
+              {
+                int level = 0;
+                for (Node p = item.getParent(); p != null; p = p.getParent())
+                  if (p instanceof ListItem) level++;
+                CoreProps.LIST_ITEM_TYPE.set(visitor.renderProps(),CoreProps.ListItemType.BULLET);
+                CoreProps.BULLET_LIST_ITEM_LEVEL.set(visitor.renderProps(),level);
+              }
+              if (task)
+                visitor.setSpans(start,new LeadingMarginSpan.Standard(visitor.configuration().theme().getBlockMargin()));
+              else visitor.setSpansForNodeOptional(item,start);
+              if (visitor.hasNext(item)) visitor.ensureNewLine();
+            });
           }
 
           @Override public void configureSpansFactory(@NonNull MarkwonSpansFactory.Builder builder)
@@ -87,8 +156,15 @@ final class MarkdownPreview
     running = true;
     worker.execute(() -> {
       Spanned rendered;
-      try { rendered = markwon.toMarkdown(source); }
+      try
+      {
+        taskPlan = MarkdownTasks.prepare(source,markwon::parse);
+        renderSource = source;
+        renderGeneration = token;
+        rendered = markwon.render(taskPlan.document);
+      }
       catch (RuntimeException | StackOverflowError ex) { rendered = null; }
+      finally { taskPlan = null; renderSource = null; }
       final Spanned result = rendered;
       main.post(() -> {
         running = false;
@@ -99,6 +175,7 @@ final class MarkdownPreview
           {
             if (result == null) view.setText(source);
             else markwon.setParsedMarkdown(view, result);
+            view.setMovementMethod(movement);
           }
           catch (RuntimeException | StackOverflowError ex) { view.setText(source); }
         }
