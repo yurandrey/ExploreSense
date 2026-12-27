@@ -1913,4 +1913,6 @@
     <string name="es_notes_image_unavailable">[Изображение недоступно]</string>
     <string name="es_notes_table_task_column">Чекбоксы в последнем столбце (из выбранного числа столбцов)</string>
     <string name="es_notes_insert_checkbox">Чекбокс в ячейке таблицы</string>
+    <string name="es_notes_undo">Отменить</string>
+    <string name="es_notes_redo">Повторить</string>
 </resources>
