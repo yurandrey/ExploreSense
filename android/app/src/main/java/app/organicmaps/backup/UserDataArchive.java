@@ -4,6 +4,8 @@ import android.content.Context;
 import android.net.Uri;
 import app.organicmaps.routing.MixedRouteLibrary;
 import app.organicmaps.settings.NotesStore;
+import app.organicmaps.workspace.MarkdownAttachmentArchive;
+import app.organicmaps.workspace.MarkdownImageStore;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -23,7 +25,7 @@ import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 import org.json.JSONException;
 
-/** Portable v1/v2/v3 backup: settings JSON, optional KMZ, named mixed itineraries and notes.
+/** Portable v1/v2/v3/v4 backup: settings JSON, optional KMZ, named mixed itineraries and notes.
  * All I/O is on the storage worker. No arbitrary extraction paths. */
 public final class UserDataArchive
 {
@@ -35,7 +37,13 @@ public final class UserDataArchive
   private static final byte[] FORMAT = "ExploreSense-user-data-v1\n".getBytes(StandardCharsets.US_ASCII);
   private static final byte[] FORMAT_V2 = "ExploreSense-user-data-v2\n".getBytes(StandardCharsets.US_ASCII);
   private static final byte[] FORMAT_V3 = "ExploreSense-user-data-v3\n".getBytes(StandardCharsets.US_ASCII);
+  private static final byte[] FORMAT_V4 = "ExploreSense-user-data-v4\n".getBytes(StandardCharsets.US_ASCII);
   private UserDataArchive() {}
+
+  private static MarkdownImageStore images(Context context) throws IOException
+  {
+    return new MarkdownImageStore(new File(context.getNoBackupFilesDir(),"exploresense-notes"));
+  }
 
   private static long transfer(InputStream input, OutputStream output, long limit, CRC32 crc)
       throws IOException
@@ -131,6 +139,7 @@ public final class UserDataArchive
     SettingsArchive.validateBytes(settings);
     byte[] routes = MixedRouteLibrary.snapshot(context);
     byte[] notes = NotesStore.snapshot(context);
+    Set<String> attachments=NotesStore.archiveImageReferences(notes);
     File normalized = null;
     File staged = File.createTempFile("es-export-", ".zip", context.getCacheDir());
     boolean success = false;
@@ -148,10 +157,12 @@ public final class UserDataArchive
       }
       try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(staged)))
       {
-        writeEntry(zip, "format.txt", notes != null ? FORMAT_V3 : routes == null ? FORMAT : FORMAT_V2);
+        writeEntry(zip, "format.txt", !attachments.isEmpty() ? FORMAT_V4 :
+            notes != null ? FORMAT_V3 : routes == null ? FORMAT : FORMAT_V2);
         writeEntry(zip, "settings.json", settings);
         if (routes != null) writeEntry(zip, "mixed_routes.json", routes);
         if (notes != null) writeEntry(zip, "notes.json", notes);
+        if (!attachments.isEmpty()) MarkdownAttachmentArchive.write(zip,images(context),attachments);
         if (normalized != null)
         {
           zip.putNextEntry(new ZipEntry("bookmarks.kmz"));
@@ -225,13 +236,16 @@ public final class UserDataArchive
       try (ZipFile zip = new ZipFile(staged))
       {
         Set<String> names = new HashSet<>();
+        boolean hasAttachments=false;
         Enumeration<? extends ZipEntry> entries = zip.entries();
         while (entries.hasMoreElements())
         {
           ZipEntry entry = entries.nextElement();
           String name = entry.getName();
-          if (entry.isDirectory() || !names.add(name) ||
-              !("format.txt".equals(name) || "settings.json".equals(name) || "bookmarks.kmz".equals(name) ||
+          boolean attachment=MarkdownImageStore.validReference(name);
+          hasAttachments|=attachment;
+          if (entry.isDirectory() || !names.add(name) || names.size()>1029 ||
+              !(attachment || "format.txt".equals(name) || "settings.json".equals(name) || "bookmarks.kmz".equals(name) ||
                 "mixed_routes.json".equals(name) || "notes.json".equals(name)))
             throw new IOException("Unknown or duplicate archive entry");
         }
@@ -239,15 +253,19 @@ public final class UserDataArchive
           throw new IOException("Missing archive metadata");
         byte[] version = readEntry(zip, zip.getEntry("format.txt"), 128);
         boolean hasRoutes = names.contains("mixed_routes.json"), hasNotes = names.contains("notes.json");
-        if (!(Arrays.equals(FORMAT, version) && !hasRoutes && !hasNotes) &&
-            !(Arrays.equals(FORMAT_V2, version) && hasRoutes && !hasNotes) &&
-            !(Arrays.equals(FORMAT_V3, version) && hasNotes))
+        boolean v4=Arrays.equals(FORMAT_V4,version);
+        if (!(Arrays.equals(FORMAT, version) && !hasRoutes && !hasNotes && !hasAttachments) &&
+            !(Arrays.equals(FORMAT_V2, version) && hasRoutes && !hasNotes && !hasAttachments) &&
+            !(Arrays.equals(FORMAT_V3, version) && hasNotes && !hasAttachments) &&
+            !(v4 && hasNotes && hasAttachments))
           throw new IOException("Unsupported archive version");
         if (hasNotes)
         {
           notes = readEntry(zip,zip.getEntry("notes.json"),NotesStore.MAX_ARCHIVE_BYTES);
           NotesStore.validateArchive(notes);
         }
+        Set<String> refs=v4?NotesStore.archiveImageReferences(notes):Set.of();
+        if(v4) MarkdownAttachmentArchive.verify(zip,refs);
         if (hasRoutes)
         {
           routes = readEntry(zip, zip.getEntry("mixed_routes.json"), MixedRouteLibrary.MAX_BYTES);
@@ -265,6 +283,9 @@ public final class UserDataArchive
           result = File.createTempFile("es-import-", ".kmz", context.getCacheDir());
           normalizeKmz(nested, result);
         }
+        // All archive payloads validated. Publish immutable image bytes before
+        // any settings or note merge can expose restored references.
+        if(v4) MarkdownAttachmentArchive.install(zip,images(context),refs);
       }
       SettingsArchive.stageBytes(context, settings);
       if (routes != null)
