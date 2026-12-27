@@ -1602,9 +1602,9 @@ public final class WorkspaceSession
     public final UUID target;
     public final WorkspaceNote materialized;
     public final int versionBranches, operationBranches, inspectedArtifacts, stages, backups;
-    private final String head, token;
+    private final String head, token, reviewId;
 
-    private MarkdownJournalReview(Kind kind, UUID target, String head, String token,
+    private MarkdownJournalReview(Kind kind, UUID target, String head, String token, String reviewId,
         WorkspaceNote materialized, int versionBranches, int operationBranches,
         java.util.Map<String, WorkspaceMarkdownPendingRecovery.Observation> artifacts)
     {
@@ -1612,6 +1612,7 @@ public final class WorkspaceSession
       this.target = target;
       this.head = head;
       this.token = token;
+      this.reviewId = reviewId;
       this.materialized = materialized;
       this.versionBranches = versionBranches;
       this.operationBranches = operationBranches;
@@ -1740,7 +1741,18 @@ public final class WorkspaceSession
             WorkspaceMarkdownUpdateJournal.KIND).headIds().equals(operationHeads))
       throw new IOException("Markdown journal review history changed");
     ActiveWorkspace.requireCurrent(context, binding);
-    return new MarkdownJournalReview(kind, target, head, token, materialized,
+    // Individual legacy settlement tokens need not include the other
+    // journal or the private baseline. The UI review binds those too,
+    // together with the actual managed path and exact file hash.
+    StringBuilder evidence = new StringBuilder(kind.name()).append('\n').append(token)
+        .append('\n').append(current.id()).append('\n').append(baseline.get(target))
+        .append('\n').append(new java.util.TreeSet<>(versionHeads))
+        .append('\n').append(new java.util.TreeSet<>(operationHeads));
+    for (var entry : files.files)
+      if (entry.note != null && target.equals(entry.note.id))
+        evidence.append('\n').append(entry.path()).append('\n').append(entry.hash);
+    String reviewId = WorkspaceRevision.sha256(evidence.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    return new MarkdownJournalReview(kind, target, head, token, reviewId, materialized,
         versionHeads.size(), operationHeads.size(), artifacts);
   }
 
@@ -1751,7 +1763,7 @@ public final class WorkspaceSession
     if (reviewed == null) throw new IOException("Missing Markdown journal review");
     var fresh = reviewMarkdownJournals(context, reviewed.target);
     if (fresh.kind != reviewed.kind || !fresh.head.equals(reviewed.head) ||
-        !fresh.token.equals(reviewed.token))
+        !fresh.token.equals(reviewed.token) || !fresh.reviewId.equals(reviewed.reviewId))
       throw new IOException("Markdown journal review changed");
     switch (reviewed.kind)
     {
