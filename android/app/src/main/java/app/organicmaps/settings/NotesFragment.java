@@ -86,7 +86,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private boolean directEditor;
   private final ArrayDeque<String> noteTrail = new ArrayDeque<>();
   private boolean linkBusy, searchBusy;
-  private long searchGeneration;
+  private long searchGeneration, linkGeneration, editorRevision;
+  private androidx.appcompat.app.AlertDialog linkDialog;
   private androidx.appcompat.app.AlertDialog searchDialog;
   private boolean workspaceViewRegistered;
   private ActivityResultLauncher<Intent> markdownImportLauncher, imageLauncher, packageImportLauncher, packageExportLauncher;
@@ -919,6 +920,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
       @Override public void afterTextChanged(Editable value)
       {
+        editorRevision++;
+        invalidateLinks();
         if (replayingEdit) return;
         if (before != null)
         {
@@ -1121,6 +1124,29 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     if (isAdded()) Toast.makeText(requireContext(),label,Toast.LENGTH_LONG).show();
   }
 
+  private void invalidateLinks()
+  {
+    linkGeneration++;
+    linkBusy=false;
+    if(linkDialog!=null)
+    {
+      linkDialog.dismiss();
+      linkDialog=null;
+    }
+  }
+
+  private long beginLinkReview()
+  {
+    invalidateLinks();
+    return linkGeneration;
+  }
+
+  private boolean currentLink(long token,EditText expected,String source)
+  {
+    return token==linkGeneration && isAdded() && isResumed() && page!=null &&
+        editor==expected && editor!=null && source.contentEquals(editor.getText());
+  }
+
   private void chooseNoteLink()
   {
     if (editor==null || mode==NoteMode.READ || linkBusy || importExecutor==null) return;
@@ -1129,6 +1155,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     int start=editor.getSelectionStart(),end=editor.getSelectionEnd();
     if (start<0 || end<0) return;
     Context context=requireContext().getApplicationContext();
+    long token=beginLinkReview();
     linkBusy=true;
     importExecutor.execute(() -> {
       try
@@ -1138,12 +1165,12 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         notes.sort(Comparator.comparing((WorkspaceNote n)->n.folder)
             .thenComparing(n->n.title).thenComparing(n->n.id.toString()));
         importHandler.post(() -> {
+          if(token!=linkGeneration) return;
           linkBusy=false;
-          if (!isAdded() || !isResumed() || editor!=expected || mode==NoteMode.READ ||
-              !source.contentEquals(editor.getText())) return;
+          if (!currentLink(token,expected,source) || mode==NoteMode.READ) return;
           if (notes.isEmpty()) { linkMessage(R.string.es_notes_links_empty); return; }
           chooseLinkedNote(notes,R.string.es_notes_insert_note_link,note -> {
-            if (editor!=expected || mode==NoteMode.READ || !source.contentEquals(editor.getText())) return;
+            if (!currentLink(token,expected,source) || mode==NoteMode.READ) return;
             try
             {
               var current=NotesStore.workspaceSnapshot(requireContext());
@@ -1166,7 +1193,11 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
           });
         });
       }
-      catch (Exception ex) { importHandler.post(() -> { linkBusy=false; error(); }); }
+      catch (Exception ex) { importHandler.post(() -> {
+        if(token!=linkGeneration) return;
+        linkBusy=false;
+        if(currentLink(token,expected,source)) error();
+      }); }
     });
   }
 
@@ -1188,7 +1219,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       }
       labels[i]=label;
     }
-    new PaletteAlertDialogBuilder(requireContext()).setTitle(title).setItems(labels,(d,w)->{
+    linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(title).setItems(labels,(d,w)->{
       if (isAdded() && isResumed()) selected.accept(notes.get(w));
     }).setNegativeButton(android.R.string.cancel,null).show();
   }
@@ -1202,19 +1233,19 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     if(a<0 || b<0) return;
     CharSequence[] choices={getText(R.string.es_notes_map_bookmark),
         getText(R.string.es_notes_map_track),getText(R.string.es_notes_map_route)};
-    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_map_link)
+    long token=beginLinkReview();
+    linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_map_link)
         .setItems(choices,(d,w)->{
-          if(!validMapInsertion(expected,source)) return;
-          if(w==2) chooseRouteMapLink(expected,source,Math.max(a,b));
-          else chooseNativeMapLink(expected,source,Math.max(a,b),
+          if(!validMapInsertion(token,expected,source)) return;
+          if(w==2) chooseRouteMapLink(token,expected,source,Math.max(a,b));
+          else chooseNativeMapLink(token,expected,source,Math.max(a,b),
               w==0?MarkdownMapLinks.Kind.BOOKMARK:MarkdownMapLinks.Kind.TRACK);
         }).setNegativeButton(android.R.string.cancel,null).show();
   }
 
-  private boolean validMapInsertion(EditText expected,String source)
+  private boolean validMapInsertion(long token,EditText expected,String source)
   {
-    return isAdded() && isResumed() && editor==expected && mode!=NoteMode.READ &&
-        source.contentEquals(editor.getText());
+    return currentLink(token,expected,source) && mode!=NoteMode.READ;
   }
 
   private boolean canInsertMapLink(String source,int at,String link)
@@ -1225,7 +1256,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
            source.charAt(at-1)=='\r' && source.charAt(at)=='\n'));
   }
 
-  private void chooseNativeMapLink(EditText expected,String source,int at,MarkdownMapLinks.Kind kind)
+  private void chooseNativeMapLink(long token,EditText expected,String source,int at,MarkdownMapLinks.Kind kind)
   {
     try
     {
@@ -1243,9 +1274,9 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         labels[i]=(counts.get(label)>1?label+" ("+(i+1)+")":label)+
             (item.detail().isEmpty()?"":"\n"+item.detail());
       }
-      new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_map_link)
+      linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_map_link)
           .setItems(labels,(d,w)->{
-            if(!validMapInsertion(expected,source)) return;
+            if(!validMapInsertion(token,expected,source)) return;
             var selected=items.get(w);
             String label=selected.name().isEmpty()?getString(R.string.es_notes_untitled):selected.name();
             try
@@ -1254,12 +1285,12 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
               String sample=MarkdownMapLinks.link(new MarkdownMapLinks.Ref(kind,new UUID(0,0)),label);
               if(!canInsertMapLink(source,at,sample))
               { linkMessage(R.string.es_notes_format_unavailable); return; }
-              new PaletteAlertDialogBuilder(requireContext())
+              linkDialog=new PaletteAlertDialogBuilder(requireContext())
                   .setTitle(R.string.es_notes_insert_map_link)
                   .setMessage(R.string.es_notes_map_identity_notice)
                   .setNegativeButton(android.R.string.cancel,null)
                   .setPositiveButton(android.R.string.ok,(confirm,which)->{
-                    if(!validMapInsertion(expected,source)) return;
+                    if(!validMapInsertion(token,expected,source)) return;
                     try
                     {
                       var ref=MapNoteTargets.identify(selected);
@@ -1275,7 +1306,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     catch(IOException | RuntimeException ex) { linkMessage(R.string.es_notes_map_unavailable); }
   }
 
-  private void chooseRouteMapLink(EditText expected,String source,int at)
+  private void chooseRouteMapLink(long token,EditText expected,String source,int at)
   {
     Context context=requireContext().getApplicationContext();
     linkBusy=true;
@@ -1284,15 +1315,16 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       {
         var routes=app.organicmaps.routing.MixedRouteLibrary.list(context);
         importHandler.post(()->{
+          if(token!=linkGeneration) return;
           linkBusy=false;
-          if(!validMapInsertion(expected,source)) return;
+          if(!validMapInsertion(token,expected,source)) return;
           if(routes.isEmpty()) { linkMessage(R.string.es_notes_map_empty); return; }
           CharSequence[] labels=new CharSequence[routes.size()];
           for(int i=0;i<routes.size();i++)
             labels[i]=getString(R.string.es_mixed_saved_item,routes.get(i).name,routes.get(i).legCount());
-          new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_map_link)
+          linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_insert_map_link)
               .setItems(labels,(d,w)->{
-                if(!validMapInsertion(expected,source) || linkBusy || importExecutor==null) return;
+                if(!validMapInsertion(token,expected,source) || linkBusy || importExecutor==null) return;
                 var selected=routes.get(w);
                 linkBusy=true;
                 importExecutor.execute(()->{
@@ -1307,8 +1339,9 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
                   catch(Exception ignored) {}
                   boolean valid=found;
                   importHandler.post(()->{
+                    if(token!=linkGeneration) return;
                     linkBusy=false;
-                    if(!validMapInsertion(expected,source)) return;
+                    if(!validMapInsertion(token,expected,source)) return;
                     if(!valid) { linkMessage(R.string.es_notes_map_unavailable); return; }
                     String link=MarkdownMapLinks.link(new MarkdownMapLinks.Ref(
                         MarkdownMapLinks.Kind.ROUTE,UUID.fromString(selected.id),selected.linkFingerprint()),selected.name);
@@ -1321,7 +1354,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         });
       }
       catch(Exception ex)
-      { importHandler.post(()->{ linkBusy=false; if(validMapInsertion(expected,source))
+      { importHandler.post(()->{ if(token!=linkGeneration) return; linkBusy=false; if(validMapInsertion(token,expected,source))
           linkMessage(R.string.es_notes_map_unavailable); }); }
     });
   }
@@ -1382,6 +1415,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     EditText expected=editor;
     String reviewed=editingId, source=editor.getText().toString();
     Context context=requireContext().getApplicationContext();
+    long token=beginLinkReview();
     linkBusy=true;
     importExecutor.execute(() -> {
       try
@@ -1395,20 +1429,20 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         notes.sort(Comparator.comparing((WorkspaceNote n)->n.folder)
             .thenComparing(n->n.title).thenComparing(n->n.id.toString()));
         importHandler.post(() -> {
+          if(token!=linkGeneration) return;
           linkBusy=false;
-          if (!isAdded() || !isResumed() || editor!=expected || !reviewed.equals(editingId) ||
-              !source.contentEquals(editor.getText())) return;
+          if (!currentLink(token,expected,source) || !reviewed.equals(editingId)) return;
           if (notes.isEmpty()) { linkMessage(R.string.es_notes_backlinks_empty); return; }
           chooseLinkedNote(notes,R.string.es_notes_backlinks,note -> {
-            if (editor!=expected || !reviewed.equals(editingId) ||
-                !source.contentEquals(editor.getText()) || !save()) return;
+            if (!currentLink(token,expected,source) || !reviewed.equals(editingId) || !save()) return;
             try { navigateToNote(note); }
             catch (IOException ex) { error(); }
           });
         });
       }
       catch (Exception | StackOverflowError ex)
-      { importHandler.post(() -> { linkBusy=false; linkMessage(R.string.es_notes_backlinks_failed); }); }
+      { importHandler.post(() -> { if(token!=linkGeneration) return; linkBusy=false;
+          if(currentLink(token,expected,source)) linkMessage(R.string.es_notes_backlinks_failed); }); }
     });
   }
 
@@ -1483,6 +1517,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private void setNoteMode(NoteMode next)
   {
     if (editor == null || markdownPreview == null) return;
+    if(mode!=next) { editorRevision++; invalidateLinks(); }
     history.breakGroup();
     mode = next;
     boolean editing = next != NoteMode.READ;
@@ -1514,6 +1549,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   private void closeMarkdownPreview()
   {
+    editorRevision++;
+    invalidateLinks();
     clearImageSelection();
     if (inlineEditor != null) inlineEditor.close();
     inlineEditor = null;
@@ -1789,6 +1826,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
   @Override public void onPause()
   {
+    invalidateLinks();
+    invalidateSearch();
     save();
     super.onPause();
   }
