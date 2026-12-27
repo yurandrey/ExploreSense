@@ -90,6 +90,7 @@ public final class MarkdownNoteLinks
 
   private static Ref markdown(String destination)
   {
+    if (MarkdownMapLinks.parse(destination)!=null) return new Ref(destination,"",false);
     if (destination.startsWith("note:"))
       return uuid(destination.substring(5)) == null ? null : new Ref(destination,"",false);
     try
@@ -255,6 +256,7 @@ public final class MarkdownNoteLinks
       String target=ref.target;
       if (!ref.wiki)
       {
+        if (MarkdownMapLinks.parse(target)!=null) return new Resolution(Status.MISSING,null);
         if (target.startsWith("note:")) return byId(uuid(target.substring(5)));
         return one(markdownPaths.get(normalize(sourceFolder,target)));
       }
@@ -320,6 +322,11 @@ public final class MarkdownNoteLinks
   /** Stable note link with an escaped literal label. No title is a path. */
   public static String stableLink(UUID id,String label)
   {
+    return literalLink(label,"note:"+id);
+  }
+
+  static String literalLink(String label,String destination)
+  {
     StringBuilder result=new StringBuilder("[");
     for (int i=0;i<label.length();i++)
     {
@@ -328,6 +335,6 @@ public final class MarkdownNoteLinks
       if ("!\"#$%&'()*+,-./:;<=>?@[\\]^_\u0060{|}~".indexOf(c)>=0) result.append('\\');
       result.append(c);
     }
-    return result.append("](note:").append(id).append(')').toString();
+    return result.append("](").append(destination).append(')').toString();
   }
 }
