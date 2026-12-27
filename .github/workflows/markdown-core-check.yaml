@@ -19,6 +19,8 @@ on:
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownSourceEdit.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownQuickInsert.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownTasks.java'
+      - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownEditHistory.java'
+      - 'android/app/src/test/java/app/organicmaps/workspace/MarkdownEditHistoryTest.java'
       - 'android/app/src/main/java/app/organicmaps/settings/MarkdownTaskMovement.java'
       - 'android/app/src/test/java/app/organicmaps/workspace/MarkdownTasksTest.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/MarkdownImageStore.java'
