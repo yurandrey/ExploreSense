@@ -72,6 +72,12 @@ final class MarkdownImages
     return bitmap;
   }
 
+  static void validate(byte[] bytes) throws IOException
+  {
+    Bitmap bitmap=decode(bytes);
+    bitmap.recycle();
+  }
+
   static String importImage(Context context, Uri uri) throws IOException
   {
     if (!local(uri)) throw new IOException("Not a local image");
