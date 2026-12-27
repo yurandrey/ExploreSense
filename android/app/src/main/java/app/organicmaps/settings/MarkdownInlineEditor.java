@@ -106,7 +106,11 @@ final class MarkdownInlineEditor
     active = true;
     generation++;
     pending = editor.getText().toString();
-    if (!pending.equals(verifiedSource)) invalidateMarkers();
+    if (!pending.equals(verifiedSource))
+    {
+      invalidateMarkers();
+      clearStyles();
+    }
     else
     {
       pending = null;
@@ -264,6 +268,7 @@ final class MarkdownInlineEditor
       return;
     }
     String source = pending;
+    Context context=editor.getContext().getApplicationContext();
     pending = null;
     long token = generation;
     running = true;
@@ -280,7 +285,7 @@ final class MarkdownInlineEditor
         for(var block:blocks)
           if(block.image() && seen.add(block.reference()) && count++<4)
           {
-            Bitmap bitmap=MarkdownImages.inlineBitmap(editor.getContext().getApplicationContext(),block.reference());
+            Bitmap bitmap=MarkdownImages.inlineBitmap(context,block.reference());
             if(bitmap!=null) decoded.put(block.reference(),bitmap);
           }
         var exactBlocks=blocks;
@@ -323,6 +328,7 @@ final class MarkdownInlineEditor
     generation++;
     pending = null;
     main.removeCallbacks(tick);
+    main.removeCallbacks(selectionTick);
     invalidateMarkers();
     clearStyles();
   }
