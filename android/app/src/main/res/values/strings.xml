@@ -2054,4 +2054,15 @@
     <string name="es_notes_callout_initial_expanded">Collapsible, initially expanded</string>
     <string name="es_notes_callout_initial_collapsed">Collapsible, initially collapsed</string>
     <string name="es_notes_draft_recovered_copy">The original note changed. The recovered draft is opened as a separate new note.</string>
+    <string name="es_notes_drafts">Recover unsaved drafts</string>
+    <string name="es_notes_draft_error">Could not access the reviewed emergency draft.</string>
+    <string name="es_notes_draft_corrupt">Some emergency drafts are unreadable. Their files have been retained.</string>
+    <string name="es_notes_draft_empty">No emergency drafts saved on this device.</string>
+    <string name="es_notes_draft_review">Open the recovered text for editing or explicitly discard this emergency copy. Saved notes are not deleted.</string>
+    <string name="es_notes_draft_open">Open draft</string>
+    <string name="es_notes_draft_discard">Discard emergency copy</string>
+    <string name="es_notes_draft_discard_confirm">Permanently remove this reviewed emergency copy? This does not change saved notes.</string>
+    <string name="es_notes_draft_preserved">Could not save the note. An emergency draft was saved locally and can be recovered from the notes list.</string>
+    <string name="es_notes_draft_write_failed">Could not save the note or emergency draft. Keep the editor open and copy the text before leaving.</string>
+    <string name="es_notes_draft_catalog_unavailable">The notes catalog is unavailable. You can read and copy this recovered text; its emergency file is retained.</string>
 </resources>
