@@ -288,13 +288,24 @@ public final class SafWorkspace
   {
     Uri found = null;
     for (Entry entry : entries)
-      if ("notes".equals(entry.name))
+      if ("notes".equalsIgnoreCase(entry.name))
       {
-        if (found != null || !Document.MIME_TYPE_DIR.equals(entry.mime))
+        if (!"notes".equals(entry.name) || found != null || !Document.MIME_TYPE_DIR.equals(entry.mime))
           throw new IOException("Ambiguous Markdown directory");
         found = entry.uri;
       }
     return found;
+  }
+
+  /** Read-only check; wrong type or case-ambiguous directory is an error. */
+  public boolean hasMarkdownVault() throws IOException
+  {
+    verify();
+    Uri first = findMarkdownDirectory(children());
+    verify();
+    if (!java.util.Objects.equals(first, findMarkdownDirectory(children())))
+      throw new IOException("Markdown directory changed");
+    return first != null;
   }
 
   Uri markdownDirectory() throws IOException
