@@ -1945,4 +1945,12 @@
     <string name="es_notes_export_package_failed">Не удалось завершить экспорт Markdown. Проверьте свободное место, имена заметок и используемые изображения. В месте назначения может остаться неполный файл.</string>
     <string name="es_notes_package_images">Уникальных изображений для проверки и восстановления: %1$d</string>
     <string name="es_notes_folder_image_review">Уникальных локальных изображений: %1$d; преобразовано ссылок: %2$d; оставлено без изменения или не поддерживается: %3$d. Преобразуются только проверенные встроенные ссылки JPEG/PNG. Исходные файлы не изменяются.</string>
+    <string name="es_notes_search">Поиск</string>
+    <string name="es_notes_tags">Теги</string>
+    <string name="es_notes_search_hint">Слова или #тег (все условия одновременно)</string>
+    <string name="es_notes_search_results">Результаты поиска: %1$d из %2$d</string>
+    <string name="es_notes_search_empty">Подходящих сохранённых заметок нет.</string>
+    <string name="es_notes_search_refine">Уточнить</string>
+    <string name="es_notes_search_failed">Не удалось завершить поиск заметок. Проверьте запрос или ограничения каталога.</string>
+    <string name="es_notes_tags_empty">В сохранённых заметках не найдено встроенных тегов Markdown.</string>
 </resources>
