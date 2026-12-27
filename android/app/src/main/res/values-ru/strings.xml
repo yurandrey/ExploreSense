@@ -1897,4 +1897,18 @@
     <string name="es_md_auto_off">Выключить</string>
     <string name="es_md_auto_enabled_short">Автоматическая синхронизация Markdown включена.</string>
     <string name="es_md_auto_disabled_short">Автоматическая синхронизация Markdown выключена.</string>
+    <string name="es_notes_insert_table">Таблица</string>
+    <string name="es_notes_insert_image">Изображение</string>
+    <string name="es_notes_insert_more">Вставить</string>
+    <string name="es_notes_table_columns">Столбцы</string>
+    <string name="es_notes_table_rows">Строки данных (без заголовка)</string>
+    <string name="es_notes_insert_codeblock">Блок кода</string>
+    <string name="es_notes_insert_link">Ссылка</string>
+    <string name="es_notes_insert_wikilink">Шаблон WikiLink</string>
+    <string name="es_notes_insert_numbered">Нумерованный список</string>
+    <string name="es_notes_insert_rule">Разделитель</string>
+    <string name="es_notes_insert_callout">Шаблон выноски</string>
+    <string name="es_notes_image_local_notice">Выберите локальный JPEG или PNG (до 12 МиБ). Оригинал будет скопирован во внутреннее хранилище вложений. Изображения пока не входят в синхронизацию, резервное копирование и экспорт; на других устройствах будет только ссылка.</string>
+    <string name="es_notes_image_failed">Не удалось вставить изображение. Возможно, файл недоступен, слишком велик, не поддерживается или заметка изменилась.</string>
+    <string name="es_notes_image_unavailable">[Изображение недоступно]</string>
 </resources>
