@@ -170,6 +170,54 @@ public final class ActiveWorkspace
     }
   }
 
+  /** Explicit device-local consent for this exact connection epoch.
+   * Reconnecting or switching workspace cannot inherit consent. */
+  public boolean automaticMarkdownEnabled(Context context)
+  {
+    synchronized (LOCK)
+    {
+      try
+      {
+        requireCurrent(context, this);
+        AtomicFile state = new AtomicFile(new File(context.getNoBackupFilesDir(), "exploresense-markdown-auto"));
+        try (DataInputStream in = new DataInputStream(state.openRead()))
+        {
+          boolean enabled = in.readInt() == 0x45534D41 &&
+              epoch.equals(new UUID(in.readLong(), in.readLong()));
+          return enabled && in.read() == -1;
+        }
+      }
+      catch (IOException | RuntimeException ex) { return false; }
+    }
+  }
+
+  public void setAutomaticMarkdownEnabled(Context context, boolean enabled) throws IOException
+  {
+    synchronized (LOCK)
+    {
+      requireCurrent(context, this);
+      AtomicFile state = new AtomicFile(new File(context.getNoBackupFilesDir(), "exploresense-markdown-auto"));
+      FileOutputStream stream = state.startWrite();
+      try
+      {
+        DataOutputStream out = new DataOutputStream(stream);
+        out.writeInt(0x45534D41);
+        UUID consent = enabled ? epoch : new UUID(0, 0);
+        out.writeLong(consent.getMostSignificantBits());
+        out.writeLong(consent.getLeastSignificantBits());
+        out.flush();
+        state.finishWrite(stream);
+      }
+      catch (IOException | RuntimeException ex)
+      {
+        state.failWrite(stream);
+        throw ex;
+      }
+      if (automaticMarkdownEnabled(context) != enabled)
+        throw new IOException("Markdown automatic mode not verified");
+    }
+  }
+
   public SafWorkspace open(Context context) throws IOException
   {
     requireCurrent(context, this);
