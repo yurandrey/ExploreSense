@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,8 +43,11 @@ public final class SafRevisionStore implements RevisionStore
     checkGrant();
     try (Cursor cursor = resolver.query(directory, COLUMNS, null, null, null))
     {
-      if (cursor == null || !cursor.moveToFirst() || !Document.MIME_TYPE_DIR.equals(cursor.getString(2)))
+      SafWorkspace.requireCompleteCursor(cursor);
+      if (!cursor.moveToFirst() || !DocumentsContract.getDocumentId(directory).equals(cursor.getString(0)) ||
+          !Document.MIME_TYPE_DIR.equals(cursor.getString(2)) || cursor.moveToNext())
         throw new IOException("Revision directory unavailable");
+      SafWorkspace.requireCompleteCursor(cursor);
     }
     catch (RuntimeException ex) { throw new IOException("Cannot open revision directory", ex); }
   }
@@ -65,14 +69,17 @@ public final class SafRevisionStore implements RevisionStore
     Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(directory));
     Map<String, List<Uri>> result = new TreeMap<>();
     int count = 0;
+    Set<String> names = new HashSet<>(), ids = new HashSet<>();
     try (Cursor cursor = resolver.query(children, COLUMNS, null, null, null))
     {
-      if (cursor == null) throw new IOException("Cannot list shared revisions");
+      SafWorkspace.requireCompleteCursor(cursor);
       while (cursor.moveToNext())
       {
         if (++count > 30000) throw new IOException("Directory entry limit");
-        String name = cursor.getString(1);
-        if (name == null) throw new IOException("Unnamed document");
+        String name = cursor.getString(1), document = cursor.getString(0), mime = cursor.getString(2);
+        if (name == null || document == null || mime == null ||
+            document.equals(DocumentsContract.getDocumentId(directory)) ||
+            !names.add(name) || !ids.add(document)) throw new IOException("Ambiguous shared revision entry");
         if (!name.endsWith(SUFFIX)) continue;
         if (Document.MIME_TYPE_DIR.equals(cursor.getString(2)) ||
             !name.matches("[0-9a-f]{64}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.esr"))
@@ -84,6 +91,7 @@ public final class SafRevisionStore implements RevisionStore
         copies.add(uri);
         if (result.size() > 10000) throw new IOException("Revision count limit");
       }
+      SafWorkspace.requireCompleteCursor(cursor);
     }
     catch (RuntimeException ex) { throw new IOException("Shared revision listing failed", ex); }
     return result;
@@ -111,8 +119,14 @@ public final class SafRevisionStore implements RevisionStore
   {
     try (Cursor cursor = resolver.query(uri, COLUMNS, null, null, null))
     {
-      if (cursor == null || !cursor.moveToFirst()) throw new IOException("Document unavailable");
-      return cursor.getString(1);
+      SafWorkspace.requireCompleteCursor(cursor);
+      if (!cursor.moveToFirst() || !DocumentsContract.getDocumentId(uri).equals(cursor.getString(0)))
+        throw new IOException("Document unavailable");
+      String name = cursor.getString(1), mime = cursor.getString(2);
+      if (name == null || mime == null || Document.MIME_TYPE_DIR.equals(mime) || cursor.moveToNext())
+        throw new IOException("Invalid document identity");
+      SafWorkspace.requireCompleteCursor(cursor);
+      return name;
     }
     catch (RuntimeException ex) { throw new IOException("Cannot inspect document", ex); }
   }
