@@ -42,6 +42,7 @@ import app.organicmaps.workspace.MarkdownSourceEdit;
 import app.organicmaps.workspace.MarkdownQuickInsert;
 import app.organicmaps.workspace.MarkdownTasks;
 import app.organicmaps.workspace.MarkdownEditHistory;
+import app.organicmaps.workspace.MarkdownDraftStore;
 import app.organicmaps.workspace.MarkdownNoteLinks;
 import app.organicmaps.workspace.MarkdownMapLinks;
 import app.organicmaps.workspace.MarkdownNoteSearch;
@@ -79,6 +80,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private NoteMode mode = NoteMode.SOURCE;
   private String editingId, savedText, savedTitle;
   private boolean existing;
+  private MarkdownDraftStore.Saved emergencyDraft;
+  private boolean draftBusy;
   private String folder = "";
   private boolean directEditor;
   private final ArrayDeque<String> noteTrail = new ArrayDeque<>();
@@ -155,6 +158,16 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       var trail=state.getStringArrayList("note_trail");
       if (trail!=null && trail.size()<=32) noteTrail.addAll(trail);
     }
+    if(state!=null && state.containsKey("note_emergency_draft"))
+    {
+      try
+      {
+        var saved=draftStore().read(UUID.fromString(state.getString("note_emergency_draft")));
+        restoreEmergencyDraft(saved);
+      }
+      catch(IOException | IllegalArgumentException ex) { linkMessage(R.string.es_notes_draft_error); }
+      return page.root;
+    }
     String id = state == null ? requested : state.getString("note_id",requested);
     if (id != null)
     {
@@ -176,7 +189,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
           if(!folder.isEmpty() && !store.folders().contains(folder)) folder="";
         }
         else if(current!=null) folder=current.folder;
-        else if(directEditor && !hasDraft) throw new IOException("Missing linked note");
+        else if(!hasDraft && (directEditor || state!=null && state.getBoolean("note_existing")))
+          throw new IOException("Missing linked note");
         String stored=current==null?null:current.text;
         showEditor(id,stored,hasDraft?state.getString("note_text",""):(stored==null?"":stored));
         if(current!=null && titleEditor!=null)
@@ -475,6 +489,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     existing = false;
     page.body.removeAllViews();
     page.text(page.body,14,false).setText(R.string.es_notes_help);
+    emergencyDraft=null;
+    page.button(page.body,R.string.es_notes_drafts).setOnClickListener(v->chooseEmergencyDraft());
     try
     {
       var folders = store.folders();
@@ -731,6 +747,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   {
     invalidateSearch();
     closeMarkdownPreview();
+    emergencyDraft=null;
     editingId = id;
     existing = stored != null;
     savedText = stored;
@@ -1508,12 +1525,163 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     history.clear();
   }
 
+  private static MarkdownDraftStore draftStore(Context context) throws IOException
+  {
+    return new MarkdownDraftStore(new java.io.File(context.getNoBackupFilesDir(),"exploresense-notes"));
+  }
+
+  private MarkdownDraftStore draftStore() throws IOException
+  { return draftStore(requireContext().getApplicationContext()); }
+
+  private MarkdownDraftStore.Draft currentDraft()
+  {
+    String base="new";
+    if(existing)
+      try
+      {
+        var note=new WorkspaceNote(UUID.fromString(editingId),folder,savedTitle,savedText);
+        base=app.organicmaps.workspace.WorkspaceRevision.sha256(note.encode());
+      }
+      catch(IllegalArgumentException ex) { base="unknown"; }
+    return new MarkdownDraftStore.Draft(UUID.fromString(editingId),base,folder,
+        titleEditor.getText().toString(),editor.getText().toString());
+  }
+
+  /** Emergency storage is independent of the catalog, including when its
+   * index is damaged or the portable catalog limit prevents saving. */
+  private boolean preserveFailedDraft()
+  {
+    try
+    {
+      var draft=currentDraft();
+      var storage=draftStore();
+      if(emergencyDraft!=null && emergencyDraft.draft().equals(draft))
+      {
+        try { if(emergencyDraft.equals(storage.read(emergencyDraft.token()))) return true; }
+        catch(IOException ignored) { /* Publish a new record if possible. */ }
+      }
+      var previous=emergencyDraft;
+      emergencyDraft=storage.save(draft);
+      if(previous!=null)
+        try { storage.remove(previous); }
+        catch(IOException ignored) { /* Keep both verified copies. */ }
+      return true;
+    }
+    catch(IOException | IllegalArgumentException ex) { return false; }
+  }
+
+  private void retireEmergencyDraft()
+  {
+    if(emergencyDraft==null) return;
+    try
+    {
+      // Verify the visible editor content against the canonical catalog.
+      // No deletion on a mere successful no-op from a stale editor.
+      WorkspaceNote current=store.readNote(editingId);
+      if(current==null || !current.title.equals(titleEditor.getText().toString().trim()) ||
+          !current.text.contentEquals(editor.getText())) return;
+      draftStore().remove(emergencyDraft);
+      emergencyDraft=null;
+    }
+    catch(IOException | IllegalArgumentException ignored) { /* Keep recovery record. */ }
+  }
+
+  private void chooseEmergencyDraft()
+  {
+    if(page==null || editor!=null || importBusy || draftBusy || importExecutor==null) return;
+    var expectedPage=page;
+    Context context=requireContext().getApplicationContext();
+    draftBusy=true;
+    importExecutor.execute(()->{
+      MarkdownDraftStore.Inventory inventory;
+      try { inventory=draftStore(context).list(); }
+      catch(IOException | RuntimeException ex)
+      {
+        importHandler.post(()->{
+          draftBusy=false;
+          if(page==expectedPage && isAdded()) linkMessage(R.string.es_notes_draft_error);
+        });
+        return;
+      }
+      importHandler.post(()->{
+        draftBusy=false;
+        if(page!=expectedPage || editor!=null || !isAdded() || !isResumed()) return;
+        if(inventory.unreadable()>0) linkMessage(R.string.es_notes_draft_corrupt);
+        if(inventory.drafts().isEmpty())
+        {
+          if(inventory.unreadable()==0) linkMessage(R.string.es_notes_draft_empty);
+          return;
+        }
+        CharSequence[] labels=new CharSequence[inventory.drafts().size()];
+        for(int i=0;i<labels.length;i++)
+        {
+          var draft=inventory.drafts().get(i).draft();
+          String title=draft.title().trim();
+          String preview=draft.text().substring(0,Math.min(80,draft.text().length())).replace('\n',' ').replace('\r',' ');
+          labels[i]=(i+1)+". "+(title.isEmpty()?getString(R.string.es_notes_untitled):title)+
+              (draft.folder().isEmpty()?"":" — "+draft.folder())+"\n"+preview;
+        }
+        new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_drafts)
+            .setItems(labels,(d,w)->{
+              if(page!=expectedPage || editor!=null || !isResumed()) return;
+              var reviewed=inventory.drafts().get(w);
+              new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_drafts)
+                  .setMessage(R.string.es_notes_draft_review)
+                  .setPositiveButton(R.string.es_notes_draft_open,(dialog,which)->{
+                    if(page!=expectedPage || editor!=null || !isResumed()) return;
+                    try { restoreEmergencyDraft(reviewed); }
+                    catch(IOException | IllegalArgumentException ex) { linkMessage(R.string.es_notes_draft_error); }
+                  })
+                  .setNeutralButton(R.string.es_notes_draft_discard,(dialog,which)->{
+                    if(page!=expectedPage || editor!=null || !isResumed()) return;
+                    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_draft_discard)
+                        .setMessage(R.string.es_notes_draft_discard_confirm)
+                        .setNegativeButton(android.R.string.cancel,null)
+                        .setPositiveButton(R.string.es_notes_draft_discard,(confirm,button)->{
+                          if(page!=expectedPage || editor!=null || !isResumed()) return;
+                          try { draftStore().remove(reviewed); }
+                          catch(IOException ex) { linkMessage(R.string.es_notes_draft_error); }
+                        }).show();
+                  }).setNegativeButton(android.R.string.cancel,null).show();
+            }).setNegativeButton(android.R.string.cancel,null).show();
+      });
+    });
+  }
+
+  private void restoreEmergencyDraft(MarkdownDraftStore.Saved reviewed) throws IOException
+  {
+    if(!reviewed.equals(draftStore().read(reviewed.token()))) throw new IOException("Draft changed");
+    var draft=reviewed.draft();
+    var current=store.readNote(draft.note().toString());
+    // An unsaved new draft has no canonical association; use a new UUID
+    // rather than risk reusing a deleted identity. Preserve a matching
+    // existing note only when its reviewed base or exact final bytes agree.
+    boolean resume=current!=null && (draft.matches(current) || draft.alreadySaved(current));
+    String id=resume?current.id.toString():NotesStore.newId();
+    folder=resume?current.folder:draft.folder();
+    if(!folder.isEmpty() && !store.folders().contains(folder)) folder="";
+    directEditor=false;
+    noteTrail.clear();
+    showEditor(id,resume?current.text:null,draft.text());
+    if(editor==null || titleEditor==null) throw new IOException("Cannot open recovery editor");
+    if(resume) savedTitle=current.title;
+    emergencyDraft=reviewed;
+    titleEditor.setText(draft.title());
+    setNoteMode(NoteMode.SOURCE);
+    if(!resume && (!draft.base().equals("new") || current!=null))
+      linkMessage(R.string.es_notes_draft_recovered_copy);
+  }
+
   private boolean save()
   {
     if (editor == null || editingId == null) return true;
     String value = editor.getText().toString(), title=titleEditor.getText().toString().trim();
     if ((value.equals(savedText) && title.equals(savedTitle)) ||
-        (!existing && title.isEmpty() && value.trim().isEmpty())) return true;
+        (!existing && title.isEmpty() && value.trim().isEmpty()))
+    {
+      retireEmergencyDraft();
+      return true;
+    }
     try
     {
       if (existing) store.updateNote(editingId,savedTitle,savedText,title,value);
@@ -1521,9 +1689,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       savedText = value;
       savedTitle = title;
       existing = true;
+      retireEmergencyDraft();
       return true;
     }
-    catch (IOException | IllegalArgumentException ex) { error(); return false; }
+    catch (IOException | IllegalArgumentException ex)
+    {
+      linkMessage(preserveFailedDraft()?R.string.es_notes_draft_preserved:R.string.es_notes_draft_write_failed);
+      return false;
+    }
   }
 
   private void leaveEditor()
@@ -1623,9 +1796,17 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     {
       out.putString("note_id",editingId);
       out.putString("note_mode",mode.name());
-      // Persist large drafts to the catalog instead of the Activity's Binder state.
-      if (!save() && editor.length() <= 32768)
+      out.putBoolean("note_existing",existing);
+      // The Bundle holds only a verified emergency record token. Retain the
+      // previous bounded fallback if independent storage is also unavailable.
+      if (!save())
       {
+        if(emergencyDraft!=null && emergencyDraft.draft().equals(currentDraft()) && preserveFailedDraft())
+        {
+          out.putString("note_emergency_draft",emergencyDraft.token().toString());
+          return;
+        }
+        if(editor.length()>32768) return;
         out.putString("note_text",editor.getText().toString());
         out.putString("note_title",titleEditor.getText().toString());
         if(!existing) out.putString("note_base","new");
