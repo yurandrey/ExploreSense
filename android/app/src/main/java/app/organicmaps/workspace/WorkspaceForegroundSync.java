@@ -100,9 +100,11 @@ public final class WorkspaceForegroundSync
             WorkspaceNoteSyncStatus.failed(binding);
           if (checkNotes && session.inventory.complete() && generation == token)
           {
+            boolean notesSucceeded = false;
             try
             {
               session = session.synchronizeNotesAutomatically(context, () -> generation == token);
+              notesSucceeded = true;
             }
             catch (Exception ex)
             {
@@ -113,7 +115,7 @@ public final class WorkspaceForegroundSync
             }
             // The ordinary note pass comes first: its acknowledgement is
             // required for any automatic editable-file observation.
-            if (generation == token && session.inventory.complete() && !session.hasIncomingNoteRemoval())
+            if (notesSucceeded && generation == token && session.inventory.complete() && !session.hasIncomingNoteRemoval())
               try
               {
                 markdownProgress = session.synchronizeMarkdownAutomatically(context, () -> generation == token);
