@@ -37,15 +37,15 @@ public final class WorkspaceMarkdownUpdateJournal
   {
     public final WorkspaceRevision record;
     public final String base, head;
-    public final boolean pending, conflict, cancelled, settled;
+    public final boolean pending, conflict, cancelled, settled, restoring;
 
     private State(WorkspaceRevision record, String base, String head, boolean pending, boolean conflict)
     {
-      this(record, base, head, pending, conflict, false, false);
+      this(record, base, head, pending, conflict, false, false, false);
     }
 
     private State(WorkspaceRevision record, String base, String head, boolean pending, boolean conflict,
-                  boolean cancelled, boolean settled)
+                  boolean cancelled, boolean settled, boolean restoring)
     {
       this.record = record;
       this.base = base;
@@ -54,6 +54,7 @@ public final class WorkspaceMarkdownUpdateJournal
       this.conflict = conflict;
       this.cancelled = cancelled;
       this.settled = settled;
+      this.restoring = restoring;
     }
   }
 
@@ -73,11 +74,13 @@ public final class WorkspaceMarkdownUpdateJournal
           throw new IOException("Invalid Markdown update record");
         String[] parts = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1);
         boolean recovered = parts.length == 4 && parts[3].matches("recovered-[0-9a-f]{64}");
+        boolean restore = parts.length == 4 &&
+            ("restore_pending".equals(parts[3]) || "restore_done".equals(parts[3]));
         if (parts.length != 4 || !"ESMU1".equals(parts[0]) ||
             !WorkspaceRevision.validHash(parts[1]) || !WorkspaceRevision.validHash(parts[2]) ||
-            !("pending".equals(parts[3]) || "done".equals(parts[3]) || "cancelled".equals(parts[3]) || "settled".equals(parts[3]) || recovered))
+            !("pending".equals(parts[3]) || "done".equals(parts[3]) || "cancelled".equals(parts[3]) || "settled".equals(parts[3]) || recovered || restore))
           throw new IOException("Invalid Markdown update payload");
-        boolean pending = "pending".equals(parts[3]);
+        boolean pending = "pending".equals(parts[3]) || "restore_pending".equals(parts[3]);
         boolean cancelled = "cancelled".equals(parts[3]);
         boolean settled = "settled".equals(parts[3]) || recovered;
         if (!Arrays.equals(record.payload(), payload(parts[1], parts[2], parts[3])))
@@ -85,15 +88,15 @@ public final class WorkspaceMarkdownUpdateJournal
         var old = versions.get(parts[1]);
         var next = versions.get(parts[2]);
         if (old == null || next == null || old.deleted() || next.deleted() ||
-            (settled ? !old.id().equals(next.id()) :
+            (settled || restore ? !old.id().equals(next.id()) :
              old.id().equals(next.id()) || !WorkspaceMapOwnership.descendsFrom(revisions, next.id(), old.id())))
           throw new IOException("Invalid Markdown update source history");
         var a = WorkspaceNote.decode(old);
         var b = WorkspaceNote.decode(next);
-        if (!settled && (!a.folder.equals(b.folder) || !a.title.equals(b.title) || a.text.equals(b.text)))
+        if (!settled && !restore && (!a.folder.equals(b.folder) || !a.title.equals(b.title) || a.text.equals(b.text)))
           throw new IOException("Invalid body-only update");
         WorkspaceMarkdownFile.filename(a);
-        events.put(record.id(), new State(record, parts[1], parts[2], pending, false, cancelled, settled));
+        events.put(record.id(), new State(record, parts[1], parts[2], pending, false, cancelled, settled, restore));
       }
       for (var event : events.values())
       {
@@ -112,7 +115,7 @@ public final class WorkspaceMarkdownUpdateJournal
           for (String id : event.record.parents())
           {
             State parent = events.get(id);
-            if (parent == null || (parent.pending && !recovered) ||
+            if (parent == null || (parent.pending && (!recovered || parent.restoring)) ||
                 !sameOrDescendant(revisions, event.head,
                     parent.pending || parent.cancelled ? parent.base : parent.head))
               throw new IOException("Invalid Markdown settlement parent");
@@ -135,7 +138,8 @@ public final class WorkspaceMarkdownUpdateJournal
         }
         if (!event.pending)
         {
-          if (!event.base.equals(parent.base) || !event.head.equals(parent.head))
+          if (event.restoring != parent.restoring ||
+              !event.base.equals(parent.base) || !event.head.equals(parent.head))
             throw new IOException("Mismatching Markdown update receipt");
         }
         else if (!event.base.equals(parent.cancelled ? parent.base : parent.head) &&
@@ -200,7 +204,8 @@ public final class WorkspaceMarkdownUpdateJournal
       WorkspaceRevision intent, String base, String head) throws IOException
   {
     var state = inspect(snapshot, note);
-    if (intent == null || state.conflict || !state.pending || !state.record.id().equals(intent.id()) ||
+    if (intent == null || state.conflict || !state.pending || state.restoring ||
+        !state.record.id().equals(intent.id()) ||
         !state.base.equals(base) || !state.head.equals(head))
       throw new IOException("Markdown update intent changed");
   }
@@ -214,7 +219,7 @@ public final class WorkspaceMarkdownUpdateJournal
   {
     if (author == null) throw new IOException("Missing Markdown update author");
     var state = inspect(snapshot, note);
-    if (state.conflict || !state.pending || intent == null || !intent.id().equals(state.record.id()))
+    if (state.conflict || !state.pending || state.restoring || intent == null || !intent.id().equals(state.record.id()))
       throw new IOException("No exact pending Markdown update");
     if (!state.base.equals(projected.get(note))) throw new IOException("Markdown update checkpoint changed");
     WorkspaceMarkdownProvenance.requireConfirmed(snapshot, note, state.head);
@@ -234,7 +239,7 @@ public final class WorkspaceMarkdownUpdateJournal
   {
     if (author == null) throw new IOException("Missing Markdown update author");
     var state = inspect(snapshot, note);
-    if (!state.pending || state.conflict || intent == null || !intent.id().equals(state.record.id()))
+    if (!state.pending || state.restoring || state.conflict || intent == null || !intent.id().equals(state.record.id()))
       throw new IOException("No exact pending Markdown update");
     var plan = WorkspaceMarkdownUpdate.recoveryPlan(snapshot, files, projected, note, intent.id());
     WorkspaceMarkdownUpdate.verifyHistory(snapshot, plan);
@@ -266,7 +271,7 @@ public final class WorkspaceMarkdownUpdateJournal
     {
       // inspect() already validated the canonical payload and transitions.
       String[] parts = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1);
-      if ("pending".equals(parts[3]) ||
+      if ("pending".equals(parts[3]) || "restore_pending".equals(parts[3]) ||
           !sameOrDescendant(revisions, head, "cancelled".equals(parts[3]) ? parts[1] : parts[2]))
         throw new IOException("Unresolved or divergent Markdown update artifacts");
     }
@@ -289,6 +294,57 @@ public final class WorkspaceMarkdownUpdateJournal
         payload(anchor, anchor, "recovered-" + evidence));
     snapshot.requireCapacity(List.of(record));
     return record;
+  }
+
+  /** Reserve a reviewed missing-file repair before touching SAF. Uses the
+   * same journal as replacements so an observed outstanding repair blocks
+   * every normal file operation. No automatic replay. */
+  static WorkspaceRevision beginRestore(WorkspaceReplica.Snapshot snapshot,
+      UUID note, UUID author, String head) throws IOException
+  {
+    if (author == null) throw new IOException("Missing Markdown restore author");
+    WorkspaceMarkdownProvenance.requireConfirmed(snapshot, note, head);
+    var history = snapshot.history(note, WorkspaceNote.KIND);
+    if (history.state() != WorkspaceHistory.State.LIVE || !history.headIds().equals(Set.of(head)))
+      throw new IOException("Markdown restore source changed");
+    var state = inspect(snapshot, note);
+    if (state.pending || state.conflict) throw new IOException("Markdown operation already pending");
+    String prior = state.cancelled ? state.base : state.head;
+    if (state.record != null && !sameOrDescendant(snapshot.revisionsFor(note, WorkspaceNote.KIND), head, prior))
+      throw new IOException("Markdown restore would regress journal");
+    var parents = snapshot.history(objectId(note), KIND).headIds();
+    if (parents.size() > WorkspaceRevision.MAX_PARENTS) throw new IOException("Markdown restore parent limit");
+    var intent = new WorkspaceRevision(objectId(note), author, KIND, parents, false,
+        payload(head, head, "restore_pending"));
+    var receipt = new WorkspaceRevision(objectId(note), author, KIND, Set.of(intent.id()), false,
+        payload(head, head, "restore_done"));
+    snapshot.requireCapacity(List.of(intent, receipt));
+    return intent;
+  }
+
+  static void requireRestore(WorkspaceReplica.Snapshot snapshot, UUID note,
+      WorkspaceRevision intent, String head) throws IOException
+  {
+    var state = inspect(snapshot, note);
+    if (intent == null || !state.pending || !state.restoring || state.conflict ||
+        !intent.id().equals(state.record.id()) || !head.equals(state.head))
+      throw new IOException("Markdown restore intent changed");
+    WorkspaceMarkdownProvenance.requireConfirmed(snapshot, note, head);
+    if (!snapshot.history(note, WorkspaceNote.KIND).headIds().equals(Set.of(head)))
+      throw new IOException("Markdown restore source changed");
+  }
+
+  static WorkspaceRevision finishRestore(WorkspaceReplica.Snapshot snapshot,
+      WorkspaceMarkdownInventory files, Map<UUID, String> projected, UUID note,
+      WorkspaceRevision intent, UUID author, String head) throws IOException
+  {
+    if (author == null) throw new IOException("Missing Markdown restore author");
+    requireRestore(snapshot, note, intent, head);
+    files.acknowledgeExact(snapshot, projected, Map.of(note, head));
+    var receipt = new WorkspaceRevision(objectId(note), author, KIND, Set.of(intent.id()), false,
+        payload(head, head, "restore_done"));
+    snapshot.requireCapacity(List.of(receipt));
+    return receipt;
   }
 
   public static String stageName(WorkspaceRevision intent) { return ".es-update-" + intent.id() + ".stage"; }
