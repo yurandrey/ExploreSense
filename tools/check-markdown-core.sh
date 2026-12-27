@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Standalone Java/JUnit check: no Android SDK, Gradle or APK.
-# Checkpoint: portable map-object links from notes.
+# Checkpoint: source-verified collapsible Markdown callouts.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # Validate the localized workspace UI references without an Android build.
