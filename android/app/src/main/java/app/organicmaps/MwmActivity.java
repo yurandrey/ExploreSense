@@ -162,6 +162,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
   public static final String EXTRA_CATEGORY_ID = "category_id";
   public static final String EXTRA_BOOKMARK_ID = "bookmark_id";
   public static final String EXTRA_TRACK_ID = "track_id";
+  public static final String EXTRA_NOTE_MAP_LINK = "es_note_map_link";
+  private String pendingNoteMapLink;
+  private long noteMapRequest;
   public static final String EXTRA_UPDATE_THEME = "update_theme";
   private static final String EXTRA_CONSUMED = "mwm.extra.intent.processed";
   private boolean mPreciseLocationDialogShown = false;
@@ -351,6 +354,15 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (intent == null || intent.getBooleanExtra(EXTRA_CONSUMED, false))
       return;
     intent.putExtra(EXTRA_CONSUMED, true);
+    pendingNoteMapLink=null;
+    noteMapRequest++;
+    String mapLink=intent.getStringExtra(EXTRA_NOTE_MAP_LINK);
+    if(mapLink!=null)
+    {
+      pendingNoteMapLink=mapLink;
+      consumeNoteMapLink();
+      return;
+    }
 
     final long categoryId = intent.getLongExtra(EXTRA_CATEGORY_ID, -1);
     final long bookmarkId = intent.getLongExtra(EXTRA_BOOKMARK_ID, -1);
@@ -389,6 +401,101 @@ public class MwmActivity extends BaseMwmFragmentActivity
       if (ip.process(intent, this))
         break;
     }
+  }
+
+  private void noteMapUnavailable()
+  {
+    Toast.makeText(this,R.string.es_notes_map_unavailable,Toast.LENGTH_LONG).show();
+  }
+
+  private boolean noteMapReady()
+  {
+    return !isFinishing() && !isDestroyed() && Map.isEngineCreated() &&
+        mMapController.isRenderingActive() &&
+        getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED);
+  }
+
+  private boolean linkedRouteLoadAllowed()
+  {
+    var controller=RoutingController.get();
+    return noteMapReady() && !mMapTouchesLocked && !controller.isNavigating() &&
+        !controller.isBuilding() && !controller.isMixedJourney() && !controller.isPreviewingTurn() &&
+        ChoosePositionMode.get()==ChoosePositionMode.None && !mQrCenterSelection;
+  }
+
+  /** Resolve the portable reference only when the map is ready; never pass
+   * an unreviewed numeric bookmark/track ID in the Intent. */
+  private void consumeNoteMapLink()
+  {
+    if(pendingNoteMapLink==null || !noteMapReady()) return;
+    String destination=pendingNoteMapLink;
+    pendingNoteMapLink=null;
+    var ref=app.organicmaps.workspace.MarkdownMapLinks.parse(destination);
+    if(ref==null) { noteMapUnavailable(); return; }
+    if(ref.kind()==app.organicmaps.workspace.MarkdownMapLinks.Kind.ROUTE)
+    {
+      findLinkedRoute(ref,null);
+      return;
+    }
+    try
+    {
+      if(mMapTouchesLocked || ChoosePositionMode.get()!=ChoosePositionMode.None || mQrCenterSelection)
+      { noteMapUnavailable(); return; }
+      var target=app.organicmaps.settings.MapNoteTargets.resolve(ref);
+      if(target==null) { noteMapUnavailable(); return; }
+      if(ref.kind()==app.organicmaps.workspace.MarkdownMapLinks.Kind.BOOKMARK)
+        BookmarkManager.INSTANCE.showBookmarkOnMap(target.nativeId());
+      else Framework.nativeShowTrackRect(target.nativeId());
+    }
+    catch(java.io.IOException | RuntimeException ex) { noteMapUnavailable(); }
+  }
+
+  /** A route link opens a confirmation, not a navigation session.
+   * Re-read the exact saved entry after confirmation before loading. */
+  private void findLinkedRoute(app.organicmaps.workspace.MarkdownMapLinks.Ref ref,
+      @Nullable byte[] reviewed)
+  {
+    final long request=++noteMapRequest;
+    Context context=getApplicationContext();
+    app.organicmaps.sdk.util.concurrency.ThreadPool.getStorage().execute(()->{
+      app.organicmaps.routing.MixedRouteLibrary.Entry found=null;
+      byte[] bytes=null;
+      try
+      {
+        for(var entry:app.organicmaps.routing.MixedRouteLibrary.list(context))
+          if(entry.id.equals(ref.id().toString()))
+          {
+            found=entry;
+            bytes=app.organicmaps.routing.MixedRouteLibrary.encode(java.util.List.of(entry));
+            break;
+          }
+      }
+      catch(Exception ignored) { found=null; }
+      final var route=found;
+      final byte[] exact=bytes;
+      runOnUiThread(()->{
+        if(request!=noteMapRequest || !noteMapReady()) return;
+        if(route==null || exact==null) { noteMapUnavailable(); return; }
+        if(reviewed!=null)
+        {
+          if(!java.util.Arrays.equals(reviewed,exact) || !linkedRouteLoadAllowed())
+          { noteMapUnavailable(); return; }
+          var controller=RoutingController.get();
+          if(!controller.isPlanning()) controller.prepare(null,null);
+          if(!canEditRoutePoints()) { noteMapUnavailable(); return; }
+          loadMixedDraftIntoPlanner(route.draft());
+          return;
+        }
+        var dialog=new PaletteAlertDialogBuilder(this).setTitle(route.name)
+            .setMessage(getString(R.string.es_notes_map_route_confirm,route.legCount()))
+            .setNegativeButton(android.R.string.cancel,null);
+        if(linkedRouteLoadAllowed())
+          dialog.setPositiveButton(R.string.es_mixed_load,(d,w)->{
+            if(request==noteMapRequest && linkedRouteLoadAllowed()) findLinkedRoute(ref,exact);
+          });
+        dialog.show();
+      });
+    });
   }
 
   private static void checkMeasurementSystem()
@@ -1853,6 +1960,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   protected void onNewIntent(Intent intent)
   {
+    pendingNoteMapLink=null;
+    noteMapRequest++;
     setIntent(intent);
     super.onNewIntent(intent);
     if (mMapController.isRenderingActive())
@@ -1894,6 +2003,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     super.onResumeFragments();
     RoutingController.get().restore();
+    mMixedPreviewHandler.post(this::consumeNoteMapLink);
     if (Map.isEngineCreated())
       mMapButtonsViewModel.setTrackRecorderState(TrackRecorder.nativeIsTrackRecordingEnabled() ||
           TrackRecorder.isActiveOrStarting());
