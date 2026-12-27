@@ -27,7 +27,12 @@ public final class PrivateRevisionStore implements RevisionStore
 
   @Override public WorkspaceRevision read(String id) throws IOException
   {
-    File file = target(id);
+    return readFile(target(id), id);
+  }
+
+  private static WorkspaceRevision readFile(File file, String id) throws IOException
+  {
+    if (!file.isFile()) throw new IOException("Revision is not a regular file");
     try (FileInputStream in = new FileInputStream(file))
     {
       ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -61,6 +66,13 @@ public final class PrivateRevisionStore implements RevisionStore
         {
           out.write(revision.encode());
           out.getFD().sync();
+        }
+        // A short write or damaged staging file must not become canonical.
+        readFile(stage, revision.id());
+        if (file.exists())
+        {
+          read(revision.id());
+          return;
         }
         if (!stage.renameTo(file)) throw new IOException("Cannot publish revision");
         read(revision.id());
