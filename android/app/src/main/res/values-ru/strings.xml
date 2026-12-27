@@ -1570,6 +1570,17 @@
     <string name="es_notes_delete_folder_confirm">Удалить эту пустую папку?</string>
     <string name="es_notes_folder_not_empty">Перед удалением папки переместите или удалите её содержимое.</string>
     <string name="es_notes_move">Переместить заметку в папку</string>
+    <string name="es_notes_import_markdown">Импортировать папку Markdown</string>
+    <string name="es_notes_import_title">Импортировать Markdown-заметки?</string>
+    <string name="es_notes_import_message">Найдено файлов Markdown: %1$d. Новых заметок: %2$d. Уже есть: %3$d. Новых папок: %4$d. Общий размер: %5$d КиБ.\n\nИмпортируются только файлы .md. Существующие заметки не перезаписываются. Для обычных файлов создаются стабильные локальные идентификаторы; UUID из имён управляемых файлов сохраняются. Выбранная папка используется только для чтения.</string>
+    <string name="es_notes_import_confirm">Импортировать</string>
+    <string name="es_notes_import_scanning">Сканирование выбранной папки…</string>
+    <string name="es_notes_import_local_only">Выберите локальную папку устройства или SD-карты. Облачные хранилища не поддерживаются.</string>
+    <string name="es_notes_import_empty">Файлы Markdown и новые папки не найдены.</string>
+    <string name="es_notes_import_already">Эти файлы Markdown уже импортированы. Изменений нет.</string>
+    <string name="es_notes_import_failed">Не удалось завершить импорт Markdown. Файлы в выбранной папке не изменялись.</string>
+    <string name="es_notes_import_success">Импортировано заметок Markdown: %1$d. Существующие заметки не перезаписаны.</string>
+    <string name="es_notes_import_more">И ещё файлов: %1$d.</string>
     <string name="es_data_restore_notes_ok">Заметки и папки добавлены; маршруты, если были в архиве, объединены. Настройки применятся при следующем полном запуске.</string>
     <string name="es_data_restore_notes_queued">Заметки и папки добавлены; маршруты, если были в архиве, объединены. Импорт закладок и треков запущен, настройки применятся при следующем полном запуске.</string>
     <string name="es_data_restore_notes_kmz_failed">Настройки подготовлены, заметки добавлены, но импорт закладок и треков не удалось запустить. Маршруты из архива, если были, добавлены.</string>
