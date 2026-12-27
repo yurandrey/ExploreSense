@@ -125,10 +125,13 @@ public final class WorkspaceMarkdownUpdateJournal
           for (String id : event.record.parents())
           {
             State parent = events.get(id);
-            if (parent == null || (parent.pending && (!recovered || parent.restoring || parent.moving || parent.deleting)) ||
+            if (parent == null || (parent.pending && (!recovered || parent.deleting)) ||
                 !sameOrDescendant(revisions, event.head,
                     parent.pending || parent.cancelled ? parent.base : parent.head))
               throw new IOException("Invalid Markdown settlement parent");
+            if (parent.pending && (parent.restoring || parent.moving) &&
+                !event.head.equals(parent.base) && !event.head.equals(parent.head))
+              throw new IOException("Pending path recovery endpoint changed");
             pendingParent |= parent.pending;
           }
           if (recovered && !pendingParent) throw new IOException("Recovery without pending intent");
