@@ -158,6 +158,7 @@ public final class MarkdownImportPlan
     List<WorkspaceNote> notes = new ArrayList<>();
     List<String> paths = new ArrayList<>();
     Set<UUID> identities = new HashSet<>();
+    Set<String> documentIds = new HashSet<>();
     long total = 0;
     for (SourceFile file : orderedFiles)
     {
@@ -165,6 +166,7 @@ public final class MarkdownImportPlan
           file.documentId == null || file.documentId.isEmpty() || file.documentId.length() > 4096 ||
           file.data == null)
         throw new IOException("Invalid Markdown import file");
+      if (!documentIds.add(file.documentId)) throw new IOException("Duplicate Markdown document identity");
       WorkspaceMarkdownFile.requireFolder(file.folder);
       WorkspaceMarkdownFile.requireComponent(file.name);
       if (!WorkspaceMarkdownFile.markdown(file.name))
@@ -194,14 +196,18 @@ public final class MarkdownImportPlan
 
       UUID managedId = WorkspaceMarkdownFile.identity(file.name);
       WorkspaceNote note;
-      if (managedId != null)
-        note = WorkspaceMarkdownFile.decode(target, file.name, file.data);
-      else
+      try
       {
-        String title = file.name.substring(0, file.name.length() - 3);
-        note = new WorkspaceNote(generatedId(sourceRoot, relativePath), target, title,
-            WorkspaceMarkdownFile.decodeBody(file.data));
+        if (managedId != null)
+          note = WorkspaceMarkdownFile.decode(target, file.name, file.data);
+        else
+        {
+          String title = file.name.substring(0, file.name.length() - 3);
+          note = new WorkspaceNote(generatedId(sourceRoot, relativePath), target, title,
+              WorkspaceMarkdownFile.decodeBody(file.data));
+        }
       }
+      catch (IllegalArgumentException ex) { throw new IOException("Invalid imported note",ex); }
       if (!identities.add(note.id)) throw new IOException("Duplicate Markdown note identity");
       notes.add(note);
       paths.add(relativePath);
