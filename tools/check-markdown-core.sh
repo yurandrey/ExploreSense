@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Standalone Java/JUnit check: no Android SDK, Gradle or APK.
+# Checkpoint: reviewed joint pending journal recovery.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 : "${JUNIT_JAR:?Set JUNIT_JAR to JUnit 4.13.2}"
