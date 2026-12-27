@@ -47,6 +47,14 @@ public final class WorkspaceMarkdownPendingRecovery
       stageHash = stage == null ? null : WorkspaceRevision.sha256(stage);
       backupHash = backup == null ? null : WorkspaceRevision.sha256(backup);
     }
+
+    @Override public boolean equals(Object other)
+    {
+      return other instanceof Observation value && java.util.Objects.equals(stageHash, value.stageHash) &&
+          java.util.Objects.equals(backupHash, value.backupHash);
+    }
+
+    @Override public int hashCode() { return java.util.Objects.hash(stageHash, backupHash); }
   }
 
   public static final class Plan
@@ -101,7 +109,9 @@ public final class WorkspaceMarkdownPendingRecovery
     var name = WorkspaceMarkdownFile.filename(source);
     if (projected.containsKey(note))
     {
-      var baseline = versions.get(projected.get(note));
+      String baselineId = projected.get(note);
+      if (!WorkspaceRevision.validHash(baselineId)) throw new IOException("Invalid recovery checkpoint");
+      var baseline = versions.get(baselineId);
       if (baseline == null || baseline.deleted() || !includes(revisions, anchor, baseline.id()))
         throw new IOException("Pending recovery checkpoint diverged");
     }
@@ -145,7 +155,7 @@ public final class WorkspaceMarkdownPendingRecovery
   public static WorkspaceRevision receipt(WorkspaceReplica.Snapshot snapshot, Plan plan,
       Map<String, Observation> observed, UUID author) throws IOException
   {
-    if (observed.size() != plan.artifacts.size() ||
+    if (observed == null || observed.size() != plan.artifacts.size() ||
         !snapshot.history(plan.note, WorkspaceNote.KIND).headIds().equals(Set.of(plan.current)))
       throw new IOException("Pending recovery observation changed");
     WorkspaceMarkdownProvenance.requireConfirmed(snapshot, plan.note, plan.anchor);
