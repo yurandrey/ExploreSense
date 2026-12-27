@@ -5,7 +5,6 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -105,6 +104,14 @@ public final class MarkdownImportPlan
         sourceFiles.size() > MAX_FILES)
       throw new IOException("Markdown import limits");
 
+    for (String folder : sourceFolders)
+      if (folder == null) throw new IOException("Invalid imported folder");
+    for (SourceFile file : sourceFiles)
+      if (file == null || file.folder == null || file.name == null ||
+          file.documentId == null || file.documentId.isEmpty() || file.documentId.length() > 4096 ||
+          file.data == null)
+        throw new IOException("Invalid Markdown import file");
+
     WorkspaceMarkdownFile.requireFolder(destinationFolder);
     TreeMap<String, String> folderPaths = new TreeMap<>();
     TreeMap<String, String> sourcePathKeys = new TreeMap<>();
@@ -123,9 +130,12 @@ public final class MarkdownImportPlan
 
     List<String> orderedFolders = new ArrayList<>(sourceFolders);
     orderedFolders.sort(Comparator.naturalOrder());
+    Set<String> seenFolders = new HashSet<>();
     for (String relative : orderedFolders)
     {
       WorkspaceMarkdownFile.requireFolder(relative);
+      if (relative.isEmpty() || !seenFolders.add(relative.toLowerCase(Locale.ROOT)))
+        throw new IOException("Duplicate or invalid imported folder");
       if (relative.isEmpty()) throw new IOException("Invalid imported folder");
       String target = targetFolder(destinationFolder, relative);
       addFolder(folderPaths, target);
