@@ -1961,4 +1961,9 @@
     <string name="es_notes_map_identity_notice">Для постоянной ссылки ExploreSense при необходимости сохранит внутренний идентификатор в выбранном объекте. Объект и его существующая привязка к заметке сохраняются. Идентификатор останется даже при отмене вставки ссылки.</string>
     <string name="es_notes_map_unavailable">Объект карты отсутствует, неоднозначен, изменился или недоступен в текущем режиме карты.</string>
     <string name="es_notes_map_route_confirm">Сохранённый маршрут: участков — %1$d. При загрузке текущий черновик планирования, если он есть, будет заменён. Навигация автоматически не начнётся.</string>
+    <string name="es_notes_callout_expand">Развернуть ▸</string>
+    <string name="es_notes_callout_collapse">Свернуть ▾</string>
+    <string name="es_notes_callout_fixed">Всегда раскрыт</string>
+    <string name="es_notes_callout_initial_expanded">Сворачиваемый, изначально раскрыт</string>
+    <string name="es_notes_callout_initial_collapsed">Сворачиваемый, изначально свёрнут</string>
 </resources>
