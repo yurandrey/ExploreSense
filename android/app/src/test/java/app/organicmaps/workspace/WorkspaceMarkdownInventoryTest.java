@@ -1069,4 +1069,122 @@ public class WorkspaceMarkdownInventoryTest
     catch (IOException expected) {}
   }
 
+  @Test public void pendingRecoveryRetainsConfirmedOriginalAndAllowsNewIntent() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var desired = note("Trip", "Title", "new body");
+    var edit = live(desired, B, Set.of(root.id()));
+    replica.publish(edit);
+    var plan = WorkspaceMarkdownUpdate.prepare(replica.refresh(), inventory(file(base)), baseline, N, edit.id());
+    var initial = replica.refresh();
+    var first = WorkspaceMarkdownUpdateJournal.begin(initial, plan, A);
+    var second = WorkspaceMarkdownUpdateJournal.begin(initial, plan, B);
+    replica.publish(first);
+    replica.publish(second);
+    var conflict = replica.refresh();
+    var heads = Set.of(first.id(), second.id());
+    var review = WorkspaceMarkdownPendingRecovery.prepare(conflict, plan.before, baseline, N, root.id(), heads);
+    assertEquals(2, review.artifacts.size());
+    assertEquals(edit.id(), review.current);
+    var observed = Map.of(first.id(), new WorkspaceMarkdownPendingRecovery.Observation(bytes(desired.text), null),
+        second.id(), new WorkspaceMarkdownPendingRecovery.Observation(null, null));
+    var receipt = WorkspaceMarkdownPendingRecovery.receipt(conflict, review, observed, A);
+    var equivalent = WorkspaceMarkdownPendingRecovery.receipt(conflict, review, observed, B);
+    assertEquals(heads, receipt.parents());
+    replica.publish(receipt);
+    replica.publish(equivalent);
+    var recovered = replica.refresh();
+    WorkspaceMarkdownUpdateJournal.requireIdle(recovered, N);
+    assertEquals(root.id(), WorkspaceMarkdownUpdateJournal.inspect(recovered, N).head);
+    assertEquals(root.id(), WorkspaceMarkdownProvenance.inspect(recovered, N).head);
+    assertEquals(Set.of(edit.id()), recovered.history(N, WorkspaceNote.KIND).headIds());
+    var retry = WorkspaceMarkdownUpdateJournal.begin(recovered, plan, A);
+    assertEquals(Set.of(receipt.id(), equivalent.id()), retry.parents());
+    assertFalse(WorkspaceMarkdownUpdateJournal.stageName(retry).equals(WorkspaceMarkdownUpdateJournal.stageName(first)));
+    replica.publish(retry);
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(replica.refresh(), N).pending);
+    try { WorkspaceMarkdownPendingRecovery.receipt(replica.refresh(), review, observed, A); fail(); }
+    catch (IOException expected) {}
+    replica.publish(WorkspaceMarkdownUpdateJournal.begin(initial, plan, new UUID(0, 42)));
+    assertTrue(WorkspaceMarkdownUpdateJournal.inspect(replica.refresh(), N).conflict);
+  }
+
+  @Test public void pendingRecoveryRequiresEveryExactArtifactAndNeverRegressesConfirmedFile() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var desired = note("Trip", "Title", "new body");
+    var edit = live(desired, B, Set.of(root.id()));
+    replica.publish(edit);
+    var plan = WorkspaceMarkdownUpdate.prepare(replica.refresh(), inventory(file(base)), baseline, N, edit.id());
+    var first = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, A);
+    var second = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, B);
+    replica.publish(first);
+    replica.publish(second);
+    var conflict = replica.refresh();
+    var heads = Set.of(first.id(), second.id());
+    var review = WorkspaceMarkdownPendingRecovery.prepare(conflict, plan.before, baseline, N, root.id(), heads);
+    var absent = new WorkspaceMarkdownPendingRecovery.Observation(null, null);
+    assertNotEquals(absent, new WorkspaceMarkdownPendingRecovery.Observation(new byte[0], null));
+    for (var wrong : List.of(new WorkspaceMarkdownPendingRecovery.Observation(bytes("partial"), null),
+        new WorkspaceMarkdownPendingRecovery.Observation(bytes(desired.text), bytes(base.text))))
+    {
+      try { WorkspaceMarkdownPendingRecovery.receipt(conflict, review,
+          Map.of(first.id(), wrong, second.id(), absent), A); fail(); }
+      catch (IOException expected) {}
+    }
+    try { WorkspaceMarkdownPendingRecovery.receipt(conflict, review, Map.of(first.id(), absent), A); fail(); }
+    catch (IOException expected) {}
+    for (var wrong : List.of(plan.after, plan.withoutOriginal))
+    {
+      try { WorkspaceMarkdownPendingRecovery.prepare(conflict, wrong, baseline, N, root.id(), heads); fail(); }
+      catch (IOException expected) {}
+    }
+    replica.publish(WorkspaceMarkdownProvenance.advance(conflict, plan.after, baseline, A, N, edit.id()));
+    var promoted = replica.refresh();
+    var updated = WorkspaceMarkdownPendingRecovery.prepare(promoted, plan.after, baseline, N, edit.id(), heads);
+    try { WorkspaceMarkdownPendingRecovery.receipt(promoted, updated, Map.of(first.id(),
+        new WorkspaceMarkdownPendingRecovery.Observation(null, bytes(desired.text)), second.id(), absent), A); fail(); }
+    catch (IOException expected) {}
+    var receipt = WorkspaceMarkdownPendingRecovery.receipt(promoted, updated, Map.of(first.id(),
+        new WorkspaceMarkdownPendingRecovery.Observation(null, bytes(base.text)), second.id(), absent), A);
+    replica.publish(receipt);
+    WorkspaceMarkdownUpdateJournal.requireIdle(replica.refresh(), N);
+    assertEquals(edit.id(), WorkspaceMarkdownUpdateJournal.inspect(replica.refresh(), N).head);
+    assertEquals(Map.of(N, edit.id()), plan.after.acknowledgeExact(replica.refresh(), baseline, Map.of(N, edit.id())));
+  }
+
+  @Test public void pendingRecoveryCanReconcileTerminalAndOutstandingBranchesWithoutFileWrites() throws Exception
+  {
+    var base = note("Trip", "Title", "base");
+    var root = live(base, A, Set.of());
+    var replica = confirmedMarkdown(base, root);
+    var baseline = Map.of(N, root.id());
+    var edit = live(note("Trip", "Title", "new body"), B, Set.of(root.id()));
+    replica.publish(edit);
+    var plan = WorkspaceMarkdownUpdate.prepare(replica.refresh(), inventory(file(base)), baseline, N, edit.id());
+    var first = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, A);
+    var second = WorkspaceMarkdownUpdateJournal.begin(replica.refresh(), plan, B);
+    replica.publish(first);
+    var cancelled = WorkspaceMarkdownUpdateJournal.cancel(replica.refresh(), plan.before, baseline, N, first, A);
+    replica.publish(cancelled);
+    replica.publish(second);
+    var snapshot = replica.refresh();
+    var review = WorkspaceMarkdownPendingRecovery.prepare(snapshot, plan.before, baseline, N, root.id(),
+        Set.of(cancelled.id(), second.id()));
+    assertEquals(1, review.artifacts.size());
+    assertEquals(second.id(), review.artifacts.get(0).intent.id());
+    var receipt = WorkspaceMarkdownPendingRecovery.receipt(snapshot, review,
+        Map.of(second.id(), new WorkspaceMarkdownPendingRecovery.Observation(null, null)), A);
+    replica.publish(receipt);
+    WorkspaceMarkdownUpdateJournal.requireIdle(replica.refresh(), N);
+    assertEquals(root.id(), WorkspaceMarkdownProvenance.inspect(replica.refresh(), N).head);
+    assertEquals(Set.of(edit.id()), replica.refresh().history(N, WorkspaceNote.KIND).headIds());
+  }
+
 }
