@@ -28,6 +28,12 @@ on:
       - 'android/app/src/main/java/app/organicmaps/workspace/WorkspaceMarkdownDelete.java'
       - 'android/app/src/test/java/app/organicmaps/workspace/WorkspaceMarkdownInventoryTest.java'
       - 'android/app/src/test/java/app/organicmaps/workspace/MarkdownImportPlanTest.java'
+      - 'android/app/src/main/java/app/organicmaps/settings/NotesFragment.java'
+      - 'android/app/src/main/java/app/organicmaps/settings/NotesStore.java'
+      - 'android/app/src/main/java/app/organicmaps/settings/MarkdownFolderImport.java'
+      - 'android/app/src/test/java/app/organicmaps/settings/NotesStoreTest.java'
+      - 'android/app/src/main/res/values/strings.xml'
+      - 'android/app/src/main/res/values-ru/strings.xml'
   workflow_dispatch:
 permissions:
   contents: read
