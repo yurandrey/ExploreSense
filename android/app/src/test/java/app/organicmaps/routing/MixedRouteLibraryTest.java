@@ -167,4 +167,43 @@ public class MixedRouteLibraryTest
     catch (IllegalArgumentException expected) {}
     assertNull(MixedRouteLibrary.snapshot(context));
   }
+  @Test public void importPreservesSeparateIdentitiesForIdenticalRoutes() throws Exception
+  {
+    Context origin=localContext(), target=localContext();
+    MixedRouteLibrary.save(origin,"Same",plan());
+    MixedRouteLibrary.save(origin,"Same",plan());
+    var source=MixedRouteLibrary.list(origin);
+    byte[] archive=MixedRouteLibrary.snapshot(origin);
+    MixedRouteLibrary.merge(target,archive);
+    MixedRouteLibrary.merge(target,archive);
+    var result=MixedRouteLibrary.list(target);
+    assertEquals(2,result.size());
+    assertEquals(source.get(0).id,result.get(0).id);
+    assertEquals(source.get(1).id,result.get(1).id);
+    assertNotEquals(result.get(0).id,result.get(1).id);
+    assertEquals(result.get(0).linkFingerprint(),result.get(1).linkFingerprint());
+  }
+
+  @Test public void conflictingRouteGetsSameCopyIdentityOnIndependentDevices() throws Exception
+  {
+    Context origin=localContext(), a=localContext(), b=localContext();
+    MixedRouteLibrary.save(origin,"Original",plan());
+    byte[] original=MixedRouteLibrary.snapshot(origin);
+    MixedRouteLibrary.merge(a,original);
+    MixedRouteLibrary.merge(b,original);
+    byte[] conflict=new String(original,StandardCharsets.UTF_8)
+        .replace("Original","Changed").getBytes(StandardCharsets.UTF_8);
+    MixedRouteLibrary.merge(a,conflict);
+    MixedRouteLibrary.merge(b,conflict);
+    var copy=MixedRouteLibrary.list(a).get(1);
+    assertEquals(copy.id,MixedRouteLibrary.list(b).get(1).id);
+    MixedRouteLibrary.merge(a,conflict);
+    assertEquals(2,MixedRouteLibrary.list(a).size());
+    MixedRouteLibrary.setNote(a,copy,"Edited conflict");
+    byte[] before=MixedRouteLibrary.snapshot(a);
+    try { MixedRouteLibrary.merge(a,conflict); fail("Edited copy overwritten"); }
+    catch(IOException expected) {}
+    assertArrayEquals(before,MixedRouteLibrary.snapshot(a));
+  }
+
 }
