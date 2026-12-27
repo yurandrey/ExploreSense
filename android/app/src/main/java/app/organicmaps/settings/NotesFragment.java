@@ -37,6 +37,7 @@ import app.organicmaps.R;
 import app.organicmaps.backup.LocalBackupDocuments;
 import app.organicmaps.util.PaletteAlertDialogBuilder;
 import app.organicmaps.workspace.MarkdownImportPlan;
+import app.organicmaps.workspace.MarkdownPortableZip;
 import app.organicmaps.workspace.MarkdownSourceEdit;
 import app.organicmaps.workspace.MarkdownQuickInsert;
 import app.organicmaps.workspace.MarkdownTasks;
@@ -81,7 +82,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private final ArrayDeque<String> noteTrail = new ArrayDeque<>();
   private boolean linkBusy;
   private boolean workspaceViewRegistered;
-  private ActivityResultLauncher<Intent> markdownImportLauncher, imageLauncher;
+  private ActivityResultLauncher<Intent> markdownImportLauncher, imageLauncher, packageImportLauncher, packageExportLauncher;
   private EditText imageEditor;
   private String imageSource;
   private int imageStart, imageEnd;
@@ -107,6 +108,20 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
           }
           startMarkdownImport(selected, importDestinationFolder);
         });
+    packageImportLauncher=registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result->{
+      if(result.getResultCode()!=Activity.RESULT_OK || result.getData()==null || page==null) return;
+      Uri source=result.getData().getData();
+      if(!LocalBackupDocuments.isLocal(source))
+      { linkMessage(R.string.es_notes_import_local_only); return; }
+      previewPortablePackage(source,importDestinationFolder);
+    });
+    packageExportLauncher=registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result->{
+      if(result.getResultCode()!=Activity.RESULT_OK || result.getData()==null || page==null) return;
+      Uri destination=result.getData().getData();
+      if(!LocalBackupDocuments.isLocal(destination))
+      { linkMessage(R.string.es_notes_import_local_only); return; }
+      exportPortablePackage(destination);
+    });
     imageLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
       if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null)
       {
@@ -312,6 +327,115 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     });
   }
 
+  private void choosePortablePackage(boolean export)
+  {
+    if(importBusy || importExecutor==null || editor!=null) return;
+    if(export)
+    {
+      new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_export_package)
+          .setMessage(R.string.es_notes_export_package_notice)
+          .setNegativeButton(android.R.string.cancel,null)
+          .setPositiveButton(android.R.string.ok,(d,w)->{
+            if(importBusy || editor!=null || page==null) return;
+            Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip")
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_TITLE,"ExploreSense-Markdown.zip")
+                .putExtra(Intent.EXTRA_LOCAL_ONLY,true)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            packageExportLauncher.launch(intent);
+          }).show();
+    }
+    else
+    {
+      importDestinationFolder=folder;
+      Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/zip")
+          .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_LOCAL_ONLY,true)
+          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      packageImportLauncher.launch(intent);
+    }
+  }
+
+  private void exportPortablePackage(Uri destination)
+  {
+    if(importBusy || importExecutor==null || editor!=null) return;
+    importBusy=true;
+    Context context=requireContext().getApplicationContext();
+    importExecutor.execute(()->{
+      boolean success=false;
+      try { MarkdownPortableDocuments.exportAll(context,destination); success=true; }
+      catch(Exception ignored) {}
+      final boolean done=success;
+      importHandler.post(()->{
+        importBusy=false;
+        if(page!=null && isAdded())
+          linkMessage(done?R.string.es_notes_export_package_success:R.string.es_notes_export_package_failed);
+      });
+    });
+  }
+
+  private void previewPortablePackage(Uri source,String destination)
+  {
+    if(importBusy || importExecutor==null || editor!=null) return;
+    importBusy=true;
+    Context context=requireContext().getApplicationContext();
+    importExecutor.execute(()->{
+      try
+      {
+        var plan=MarkdownPortableDocuments.preview(context,source,destination);
+        var expected=NotesStore.workspaceSnapshot(context);
+        var summary=reviewMarkdownImport(expected,plan.notes());
+        importHandler.post(()->{
+          importBusy=false;
+          if(page==null || !isAdded() || !isResumed() || editor!=null || !folder.equals(destination)) return;
+          String details=getString(R.string.es_notes_import_message,plan.notes().notes.size(),
+              summary.newNotes,summary.unchangedNotes,summary.newFolders,(plan.notes().totalBytes+1023)/1024);
+          details+="\n\n"+getString(R.string.es_notes_package_images,
+              new java.util.HashSet<>(plan.images().values()).size());
+          new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_import_package)
+              .setMessage(details).setNegativeButton(android.R.string.cancel,null)
+              .setPositiveButton(R.string.es_notes_import_confirm,(d,w)->{
+                if(page!=null && editor==null && folder.equals(destination))
+                  commitPortablePackage(source,expected,plan);
+              }).show();
+        });
+      }
+      catch(Exception ex)
+      {
+        importHandler.post(()->{
+          importBusy=false;
+          if(page!=null) linkMessage(R.string.es_notes_import_failed);
+        });
+      }
+    });
+  }
+
+  private void commitPortablePackage(Uri source,NotesStore.WorkspaceSnapshot expected,
+      MarkdownPortableZip.Plan plan)
+  {
+    if(importBusy || importExecutor==null || editor!=null) return;
+    importBusy=true;
+    Context context=requireContext().getApplicationContext();
+    importExecutor.execute(()->{
+      try
+      {
+        int added=MarkdownPortableDocuments.commit(context,source,plan,expected);
+        importHandler.post(()->{
+          importBusy=false;
+          if(page==null || !isAdded()) return;
+          Toast.makeText(requireContext(),getString(R.string.es_notes_import_success,added),Toast.LENGTH_LONG).show();
+          if(editor==null) renderList();
+        });
+      }
+      catch(Exception ex)
+      {
+        importHandler.post(()->{
+          importBusy=false;
+          if(page!=null) linkMessage(R.string.es_notes_import_failed);
+        });
+      }
+    });
+  }
+
   private void renderList()
   {
     closeMarkdownPreview();
@@ -340,6 +464,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       page.button(actions,R.string.es_notes_new).setOnClickListener(v -> showEditor(NotesStore.newId(),null,""));
       page.button(actions,R.string.es_notes_new_folder).setOnClickListener(v -> editFolder(false));
       page.button(page.body,R.string.es_notes_import_markdown).setOnClickListener(v -> chooseMarkdownImport());
+      page.button(page.body,R.string.es_notes_import_package).setOnClickListener(v -> choosePortablePackage(false));
+      page.button(page.body,R.string.es_notes_export_package).setOnClickListener(v -> choosePortablePackage(true));
       boolean any = false;
       for (String path : folders)
       {
