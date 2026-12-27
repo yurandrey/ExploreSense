@@ -132,9 +132,10 @@ public final class WorkspaceMarkdownPendingRecovery
     for (var record : journal.heads())
     {
       String[] parts = new String(record.payload(), StandardCharsets.US_ASCII).split(":", -1);
-      if ("restore_pending".equals(parts[3])) throw new IOException("Missing-file repair needs separate review");
+      if ("restore_pending".equals(parts[3]) || "move_pending".equals(parts[3]))
+        throw new IOException("Restore or relocation needs separate review");
       boolean pending = "pending".equals(parts[3]);
-      String base = pending || "cancelled".equals(parts[3]) ? parts[1] : parts[2];
+      String base = pending || parts[3].endsWith("cancelled") ? parts[1] : parts[2];
       if (!includes(revisions, anchor, base)) throw new IOException("Recovery would regress journal");
       if (!pending) continue;
       if (!includes(revisions, current, parts[2]))
