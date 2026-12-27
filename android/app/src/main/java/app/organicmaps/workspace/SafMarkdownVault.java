@@ -523,6 +523,77 @@ public final class SafMarkdownVault
     return files;
   }
 
+  private WorkspaceMarkdownDelete.Phase readDeletePhase(Uri parent,
+      WorkspaceMarkdownDelete.Plan plan, WorkspaceRevision intent) throws IOException
+  {
+    String backup = WorkspaceMarkdownUpdateJournal.backupName(intent);
+    String stage = WorkspaceMarkdownUpdateJournal.stageName(intent);
+    for (Child child : directChildren(parent))
+      if (child.name.toLowerCase(java.util.Locale.ROOT).contains(intent.id()) &&
+          !child.name.equals(backup) && !child.name.equals(stage))
+        throw new IOException("Unexpected Markdown deletion artifact");
+    return WorkspaceMarkdownDelete.phase(readNamed(parent, plan.name),
+        readNamed(parent, backup), readNamed(parent, stage), plan.previous);
+  }
+
+  WorkspaceMarkdownDelete.Phase deletePhase(WorkspaceMarkdownDelete.Plan plan,
+      WorkspaceRevision intent) throws IOException
+  {
+    verify();
+    Uri parent = folder(plan.previous.folder, false);
+    var phase = readDeletePhase(parent, plan, intent);
+    var files = scan();
+    if (!parent.equals(folder(plan.previous.folder, false)) ||
+        phase != readDeletePhase(parent, plan, intent))
+      throw new IOException("Markdown deletion artifacts changed");
+    if (phase == WorkspaceMarkdownDelete.Phase.ORIGINAL && !plan.before.sameFiles(files) ||
+        phase == WorkspaceMarkdownDelete.Phase.RETIRED && !plan.after.sameFiles(files))
+      throw new IOException("Markdown deletion inventory changed");
+    verify();
+    return phase;
+  }
+
+  /** Retirement is a rename to an unused backup name, not a document
+   * deletion. Never repeat a rename after an interrupted promotion. */
+  WorkspaceMarkdownInventory retireMarkdown(WorkspaceMarkdownDelete.Plan plan,
+      WorkspaceRevision intent, ActiveWorkspace.CheckedAction guard) throws IOException
+  {
+    guard.run();
+    Uri parent = folder(plan.previous.folder, false);
+    if (deletePhase(plan, intent) != WorkspaceMarkdownDelete.Phase.ORIGINAL ||
+        !parent.equals(folder(plan.previous.folder, false)))
+      throw new IOException("Markdown deletion source changed");
+    guard.run();
+    if (!parent.equals(folder(plan.previous.folder, false)) ||
+        readDeletePhase(parent, plan, intent) != WorkspaceMarkdownDelete.Phase.ORIGINAL)
+      throw new IOException("Markdown deletion source changed");
+    renameChild(parent, plan.name, WorkspaceMarkdownUpdateJournal.backupName(intent),
+        plan.previous.text.getBytes(StandardCharsets.UTF_8));
+    return verifyRetiredMarkdown(plan, intent);
+  }
+
+  WorkspaceMarkdownInventory verifyRetiredMarkdown(WorkspaceMarkdownDelete.Plan plan,
+      WorkspaceRevision intent) throws IOException
+  {
+    if (deletePhase(plan, intent) != WorkspaceMarkdownDelete.Phase.RETIRED)
+      throw new IOException("Markdown deletion backup not verified");
+    var files = scan();
+    if (!plan.after.sameFiles(files) || deletePhase(plan, intent) != WorkspaceMarkdownDelete.Phase.RETIRED)
+      throw new IOException("Markdown deletion changed");
+    return files;
+  }
+
+  WorkspaceMarkdownInventory verifyDeleteCancelled(WorkspaceMarkdownDelete.Plan plan,
+      WorkspaceRevision intent) throws IOException
+  {
+    if (deletePhase(plan, intent) != WorkspaceMarkdownDelete.Phase.ORIGINAL)
+      throw new IOException("Markdown deletion cannot be cancelled");
+    var files = scan();
+    if (!plan.before.sameFiles(files) || deletePhase(plan, intent) != WorkspaceMarkdownDelete.Phase.ORIGINAL)
+      throw new IOException("Markdown deletion cancellation changed");
+    return files;
+  }
+
   private void requirePhase(Uri parent, WorkspaceMarkdownUpdate.Plan plan,
       WorkspaceRevision intent, WorkspaceMarkdownUpdate.Phase required) throws IOException
   {
