@@ -1293,6 +1293,74 @@ public final class WorkspaceSession
     // The shared receipt, not mere absence, records successful retirement.
   }
 
+  /** Read-only review of all conflicting retirement records and artifacts. */
+  public WorkspaceRevision previewMarkdownDeletionConflict(Context context, UUID target,
+      String head) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var vault = workspace.openMarkdownVault();
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var files = vault.scan();
+    var heads = snapshot.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+        WorkspaceMarkdownUpdateJournal.KIND).headIds();
+    var review = WorkspaceMarkdownDelete.reviewConflict(snapshot, files, baseline, target, head, heads);
+    var artifacts = vault.observeDeletionConflict(review);
+    if (!files.sameFiles(vault.scan()) || !artifacts.equals(vault.observeDeletionConflict(review)))
+      throw new IOException("Markdown deletion conflict artifacts changed");
+    requireDeletedProjectionSource(context, target, head);
+    return WorkspaceMarkdownDelete.conflictReceipt(snapshot, review, artifacts, device.id());
+  }
+
+  /** Reconcile an explicitly reviewed deletion conflict without touching any
+   * managed file or retained artifact. Stop other writers before review. */
+  public void reconcileMarkdownDeletion(Context context, UUID target, String head, String reviewed)
+      throws IOException
+  {
+    var proposed = previewMarkdownDeletionConflict(context, target, head);
+    if (!proposed.id().equals(reviewed)) throw new IOException("Markdown deletion conflict review changed");
+    SafWorkspace workspace = binding.open(context);
+    var replica = workspace.replica();
+    var vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var files = vault.scan();
+    var review = WorkspaceMarkdownDelete.reviewConflict(snapshot, files, baseline, target, head,
+        proposed.parents());
+    var artifacts = vault.observeDeletionConflict(review);
+    var receipt = WorkspaceMarkdownDelete.conflictReceipt(snapshot, review, artifacts, device.id());
+    if (!receipt.id().equals(reviewed) || !files.sameFiles(vault.scan()) ||
+        !artifacts.equals(vault.observeDeletionConflict(review)) || !checkpoint.read().equals(baseline))
+      throw new IOException("Markdown deletion conflict source changed");
+    var fresh = replica.refresh();
+    requireRegistered(fresh);
+    var checkedReview = WorkspaceMarkdownDelete.reviewConflict(fresh, files, baseline, target, head,
+        proposed.parents());
+    var checked = WorkspaceMarkdownDelete.conflictReceipt(fresh, checkedReview, artifacts, device.id());
+    if (!checked.id().equals(reviewed))
+      throw new IOException("Markdown deletion conflict history changed");
+    requireDeletedProjectionSource(context, target, head);
+    replica.publish(checked);
+    var verified = replica.refresh();
+    requireRegistered(verified);
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
+    var state = WorkspaceMarkdownUpdateJournal.inspect(verified, target);
+    if (!state.deleting || state.cancelled == review.retired ||
+        !head.equals(state.head) || !review.plan.base.equals(state.base) ||
+        !verified.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+            WorkspaceMarkdownUpdateJournal.KIND).headIds().contains(checked.id()) ||
+        !verified.history(target, WorkspaceNote.KIND).headIds().equals(Set.of(head)))
+      throw new IOException("Markdown deletion conflict receipt changed");
+    WorkspaceMarkdownProvenance.requireConfirmed(verified, target, review.plan.base);
+    if (!files.sameFiles(vault.scan()) || !artifacts.equals(vault.observeDeletionConflict(review)) ||
+        !checkpoint.read().equals(baseline))
+      throw new IOException("Markdown deletion conflict artifacts changed");
+    requireDeletedProjectionSource(context, target, head);
+  }
+
   public WorkspaceNoteSync.Plan previewNoteSync(Context context) throws IOException
   {
     WorkspaceReplica.Snapshot fresh = binding.open(context).replica().refresh();
