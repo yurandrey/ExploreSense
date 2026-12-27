@@ -318,6 +318,8 @@ public final class WorkspaceSession
       UUID target, String base, String head, WorkspaceRevision intent) throws IOException
   {
     if (intent == null) WorkspaceMarkdownUpdateJournal.requireIdle(snapshot, target);
+    else if (WorkspaceMarkdownUpdateJournal.inspect(snapshot, target).moving)
+      WorkspaceMarkdownUpdateJournal.requireMove(snapshot, target, intent, base, head);
     else WorkspaceMarkdownUpdateJournal.requirePending(snapshot, target, intent, base, head);
   }
 
@@ -973,6 +975,173 @@ public final class WorkspaceSession
     ActiveWorkspace.withCurrent(context, binding, () -> {
       requireProjectionSource(context, plan.note, head);
       checkpoint.acknowledge(baseline, java.util.Map.of(target, head), observed, verified);
+    });
+  }
+
+  /** Read-only review of a shared path change, optionally including a body edit. */
+  public WorkspaceMarkdownMove.Plan previewMarkdownMove(Context context, UUID target, String head)
+      throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var files = workspace.openMarkdownVault().scan();
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var plan = WorkspaceMarkdownMove.prepare(snapshot, files, baseline, target, head);
+    requireProjectionSource(context, plan.desired, head);
+    return plan;
+  }
+
+  public void moveMarkdown(Context context, UUID target, String head, String reviewed)
+      throws IOException
+  {
+    var plan = previewMarkdownMove(context, target, head);
+    if (!plan.reviewId.equals(reviewed)) throw new IOException("Markdown move review changed");
+    SafWorkspace workspace = binding.open(context);
+    var replica = workspace.replica();
+    var vault = workspace.openMarkdownVault();
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var files = vault.scan();
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var checked = WorkspaceMarkdownMove.prepare(snapshot, files, baseline, target, head);
+    if (!checked.reviewId.equals(reviewed) || !plan.before.sameFiles(files) || !files.sameFiles(vault.scan()))
+      throw new IOException("Markdown move source changed");
+    var intent = WorkspaceMarkdownUpdateJournal.beginMove(snapshot, checked, device.id());
+    requireProjectionSource(context, checked.desired, head);
+    replica.publish(intent);
+    executeMarkdownMove(context, checked, intent, WorkspaceMarkdownUpdate.Phase.INITIAL,
+        WorkspaceMarkdownUpdate.RecoveryAction.RESUME, baseline);
+  }
+
+  public static final class MarkdownMoveReview
+  {
+    public final WorkspaceMarkdownMove.Plan plan;
+    public final WorkspaceRevision intent;
+    public final WorkspaceMarkdownUpdate.Phase phase;
+    public final String reviewId;
+
+    private MarkdownMoveReview(WorkspaceMarkdownMove.Plan plan, WorkspaceRevision intent,
+        WorkspaceMarkdownUpdate.Phase phase) throws IOException
+    {
+      this.plan = plan;
+      this.intent = intent;
+      this.phase = phase;
+      reviewId = WorkspaceMarkdownMove.recoveryReview(plan, intent, phase);
+    }
+
+    public java.util.Set<WorkspaceMarkdownUpdate.RecoveryAction> actions()
+    {
+      return WorkspaceMarkdownUpdate.recoveryActions(phase);
+    }
+  }
+
+  public MarkdownMoveReview previewMarkdownMoveRecovery(Context context, UUID target,
+      String head, String reviewedIntent) throws IOException
+  {
+    SafWorkspace workspace = binding.open(context);
+    var snapshot = workspace.replica().refresh();
+    requireRegistered(snapshot);
+    var state = WorkspaceMarkdownUpdateJournal.inspect(snapshot, target);
+    if (state.record == null || !state.record.id().equals(reviewedIntent))
+      throw new IOException("Markdown move intent changed");
+    var vault = workspace.openMarkdownVault();
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    var plan = WorkspaceMarkdownMove.recover(snapshot, vault.scan(), baseline, target, state.record, head);
+    var phase = vault.movePhase(plan, state.record);
+    if (phase != WorkspaceMarkdownUpdate.Phase.PROMOTED &&
+        phase != WorkspaceMarkdownUpdate.Phase.AMBIGUOUS)
+      WorkspaceMarkdownMove.verifyHistory(snapshot, plan);
+    requireProjectionSource(context, plan.desired, head);
+    return new MarkdownMoveReview(plan, state.record, phase);
+  }
+
+  public void recoverMarkdownMove(Context context, UUID target, String head, String reviewedIntent,
+      String reviewed, WorkspaceMarkdownUpdate.RecoveryAction action) throws IOException
+  {
+    var review = previewMarkdownMoveRecovery(context, target, head, reviewedIntent);
+    if (action == null || !review.reviewId.equals(reviewed) || !review.actions().contains(action))
+      throw new IOException("Markdown move recovery review changed");
+    var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
+    executeMarkdownMove(context, review.plan, review.intent, review.phase, action, baseline);
+  }
+
+  private void executeMarkdownMove(Context context, WorkspaceMarkdownMove.Plan plan,
+      WorkspaceRevision intent, WorkspaceMarkdownUpdate.Phase phase,
+      WorkspaceMarkdownUpdate.RecoveryAction action, java.util.Map<UUID, String> baseline) throws IOException
+  {
+    UUID target = plan.previous.id;
+    SafWorkspace workspace = binding.open(context);
+    var replica = workspace.replica();
+    var vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    ActiveWorkspace.CheckedAction guard = () -> {
+      var fresh = replica.refresh();
+      requireRegistered(fresh);
+      WorkspaceMarkdownUpdateJournal.requireMove(fresh, target, intent, plan.base, plan.head);
+      if (action != WorkspaceMarkdownUpdate.RecoveryAction.FINISH)
+        WorkspaceMarkdownMove.verifyHistory(fresh, plan);
+      else
+        WorkspaceMarkdownMove.recover(fresh, plan.after, baseline, target, intent, plan.head);
+      if (!plan.base.equals(baseline.get(target)) || !checkpoint.read().equals(baseline))
+        throw new IOException("Markdown move checkpoint changed");
+      requireProjectionSource(context, plan.desired, plan.head);
+    };
+    guard.run();
+    if (action == WorkspaceMarkdownUpdate.RecoveryAction.CANCEL)
+    {
+      var restored = vault.cancelMove(plan, intent, phase, guard);
+      guard.run();
+      var snapshot = replica.refresh();
+      requireRegistered(snapshot);
+      var receipt = WorkspaceMarkdownUpdateJournal.cancelMove(snapshot, restored, baseline,
+          target, intent, device.id(), plan.head);
+      if (!restored.sameFiles(vault.verifyMoveCancelled(plan, intent)))
+        throw new IOException("Markdown move cancellation changed");
+      guard.run();
+      replica.publish(receipt);
+      var verified = replica.refresh();
+      requireRegistered(verified);
+      WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
+      var state = WorkspaceMarkdownUpdateJournal.inspect(verified, target);
+      if (!state.moving || !state.cancelled ||
+          !verified.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+              WorkspaceMarkdownUpdateJournal.KIND).headIds().contains(receipt.id()))
+        throw new IOException("Markdown move cancellation receipt changed");
+      WorkspaceMarkdownMove.verifyHistory(verified, plan);
+      if (!restored.sameFiles(vault.verifyMoveCancelled(plan, intent)) || !checkpoint.read().equals(baseline))
+        throw new IOException("Markdown move cancellation changed");
+      requireProjectionSource(context, plan.desired, plan.head);
+      return;
+    }
+    if (action == WorkspaceMarkdownUpdate.RecoveryAction.RESUME)
+      vault.resumeMove(plan, intent, phase, guard);
+    var files = vault.verifyMoved(plan, intent);
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    WorkspaceMarkdownMove.recover(snapshot, files, baseline, target, intent, plan.head);
+    requireProjectionSource(context, plan.desired, plan.head);
+    var observed = recordMarkdownObservation(context, replica, vault, checkpoint,
+        baseline, snapshot, files, target, plan.head, intent);
+    var receipt = WorkspaceMarkdownUpdateJournal.finishMove(observed, files, baseline,
+        target, intent, device.id(), plan.head);
+    if (!files.sameFiles(vault.verifyMoved(plan, intent)) || !checkpoint.read().equals(baseline))
+      throw new IOException("Markdown move completion changed");
+    requireProjectionSource(context, plan.desired, plan.head);
+    replica.publish(receipt);
+    var verified = replica.refresh();
+    requireRegistered(verified);
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
+    var state = WorkspaceMarkdownUpdateJournal.inspect(verified, target);
+    if (!state.moving || state.cancelled ||
+        !verified.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+            WorkspaceMarkdownUpdateJournal.KIND).headIds().contains(receipt.id()))
+      throw new IOException("Markdown move receipt changed");
+    WorkspaceMarkdownProvenance.requireConfirmed(verified, target, plan.head);
+    var finalFiles = vault.verifyMoved(plan, intent);
+    ActiveWorkspace.withCurrent(context, binding, () -> {
+      requireProjectionSource(context, plan.desired, plan.head);
+      checkpoint.acknowledge(baseline, java.util.Map.of(target, plan.head), finalFiles, verified);
     });
   }
 
