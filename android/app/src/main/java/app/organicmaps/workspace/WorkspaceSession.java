@@ -593,19 +593,20 @@ public final class WorkspaceSession
         throw new IOException("Automatic Markdown projection changed");
       plan = checked;
     }
-    var intent = WorkspaceMarkdownUpdateJournal.begin(snapshot, plan, device.id());
-    requireProjectionSource(context, plan.desired, plan.head);
+    final WorkspaceMarkdownUpdate.Plan execution = plan;
+    var intent = WorkspaceMarkdownUpdateJournal.begin(snapshot, execution, device.id());
+    requireProjectionSource(context, execution.desired, execution.head);
     requireMarkdownActive(automatic);
     ActiveWorkspace.requireCurrent(context, binding);
     replica.publish(intent);
-    vault.replaceBody(plan, intent, () -> {
+    vault.replaceBody(execution, intent, () -> {
       ActiveWorkspace.requireCurrent(context, binding);
       var fresh = replica.refresh();
       requireRegistered(fresh);
-      WorkspaceMarkdownUpdateJournal.requirePending(fresh, target, intent, plan.base, plan.head);
-      WorkspaceMarkdownUpdate.verifyHistory(fresh, plan);
+      WorkspaceMarkdownUpdateJournal.requirePending(fresh, target, intent, execution.base, execution.head);
+      WorkspaceMarkdownUpdate.verifyHistory(fresh, execution);
       if (!checkpoint.read().equals(baseline)) throw new IOException("Markdown update checkpoint changed");
-      requireProjectionSource(context, plan.desired, plan.head);
+      requireProjectionSource(context, execution.desired, execution.head);
     });
     finishMarkdownBodyUpdate(context, target, intent.id());
   }
