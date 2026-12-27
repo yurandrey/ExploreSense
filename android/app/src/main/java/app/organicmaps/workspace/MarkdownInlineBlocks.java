@@ -67,7 +67,9 @@ public final class MarkdownInlineBlocks
       {
         // Only literal text; no markup, escaped pipes, entities or bidi controls.
         if(cell.codePoints().anyMatch(c->Character.isISOControl(c) ||
-            Character.getType(c)==Character.FORMAT || "\\[]*_\u0060~<>!&".indexOf(c)>=0)) return null;
+            Character.getType(c)==Character.FORMAT ||
+            Character.getDirectionality(c)==Character.DIRECTIONALITY_RIGHT_TO_LEFT ||
+            Character.getDirectionality(c)==Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC || "\\[]*_\u0060~<>!&".indexOf(c)>=0)) return null;
       }
       result.add(cell);
     }
@@ -101,7 +103,7 @@ public final class MarkdownInlineBlocks
       {
         var header=cells(line.text(),false);
         var separator=cells(lines.get(i+1).text(),true);
-        if(header==null || separator==null || header.size()!=separator.size() || header.get(0).isEmpty()) continue;
+        if(header==null || separator==null || header.size()!=separator.size()) continue;
         List<Row> rows=new ArrayList<>();
         rows.add(new Row(line.start(),line.end(),header,true,false));
         Line divider=lines.get(i+1);
