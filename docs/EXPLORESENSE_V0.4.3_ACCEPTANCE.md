@@ -6,8 +6,8 @@ Status: **prepared; standalone Java gate passed, Android/native/device acceptanc
 
 | ID | Check | Required result | Status |
 |---|---|---|---|
-| A01 | Standalone Markdown Core Check | Exact checkout; all pure Java tests and EN/RU references pass | Passed: run 52189674158, exact source 39139246661da9df823c83ed28ee2b72ab745e26, 201 tests / 201 EN-RU references |
-| A02 | Authorized Android Check | Android lint, compilation, Java/Robolectric tests (including SAF cursors and route merge), native build/test jobs pass | Not run |
+| A01 | Standalone Markdown Core Check | Exact checkout; all pure Java tests and EN/RU references pass | Passed: run 52190420428, exact source 8bb49eed903470852db257def877152102bd4aa2, 201 tests / 201 EN-RU references / 5 report-verifier self-checks |
+| A02 | Authorized Android Check | Android lint, compilation, Java/Robolectric tests (all workspace test classes, including SAF cursors, all core regression classes and route merge), native build/test jobs pass; required 24 app test classes have nonempty successful XML reports | Not run |
 | A03 | Native serialization | ExploreSense_KmlMapNoteIdentityRoundTrip and ExploreSense_GpxMapNoteIdentityRoundTrip pass in kml_tests; existing GPX/KML/KMB and track measurement tests pass | Not run |
 | A04 | Install/launch/offline | APK installs on Pixel 9a, starts without crash, usable without network; no unexpected permissions or unrelated network requests | Not run |
 
