@@ -149,10 +149,12 @@ public final class MarkdownFolderImport
   {
     try (Cursor cursor = resolver.query(root, COLUMNS, null, null, null))
     {
-      if (cursor == null || !cursor.moveToFirst() ||
+      app.organicmaps.workspace.SafWorkspace.requireCompleteCursor(cursor);
+      if (!cursor.moveToFirst() ||
           !rootId.equals(cursor.getString(0)) ||
           !Document.MIME_TYPE_DIR.equals(cursor.getString(2)) || cursor.moveToNext())
         throw new IOException("Selected Markdown source is not one directory");
+      app.organicmaps.workspace.SafWorkspace.requireCompleteCursor(cursor);
     }
     catch (RuntimeException ex) { throw new IOException("Cannot inspect Markdown import folder", ex); }
   }
@@ -166,7 +168,7 @@ public final class MarkdownFolderImport
     Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
     try (Cursor cursor = resolver.query(query, COLUMNS, null, null, null))
     {
-      if (cursor == null) throw new IOException("Cannot list Markdown import folder");
+      app.organicmaps.workspace.SafWorkspace.requireCompleteCursor(cursor);
       while (cursor.moveToNext())
       {
         if (++scan.entries > MarkdownImportPlan.MAX_ENTRIES)
@@ -177,6 +179,7 @@ public final class MarkdownFolderImport
           throw new IOException("Ambiguous Markdown import directory");
         result.add(new Child(id, name, mime));
       }
+      app.organicmaps.workspace.SafWorkspace.requireCompleteCursor(cursor);
     }
     catch (RuntimeException ex) { throw new IOException("Markdown folder listing failed", ex); }
     return result;
