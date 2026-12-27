@@ -880,10 +880,55 @@ public final class WorkspaceSession
       String reviewedIntent, String reviewed) throws IOException
   {
     var review = previewMarkdownRestoreRecovery(context, target, head, reviewedIntent);
-    if (!review.reviewId.equals(reviewed) || review.phase == WorkspaceMarkdownRestore.Phase.AMBIGUOUS)
+    if (!review.reviewId.equals(reviewed) || !WorkspaceMarkdownRestore.canResume(review.phase))
       throw new IOException("Missing Markdown recovery needs review");
     var baseline = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id()).read();
     executeMarkdownRestore(context, target, head, review.intent, review.plan, review.phase, baseline);
+  }
+
+  /** Cancel a still-absent restore without changing any artifact or local
+   * checkpoint. Retain the stage even when incomplete. */
+  public void cancelMissingMarkdownRestore(Context context, UUID target, String head,
+      String reviewedIntent, String reviewed) throws IOException
+  {
+    var review = previewMarkdownRestoreRecovery(context, target, head, reviewedIntent);
+    if (!review.reviewId.equals(reviewed) || !WorkspaceMarkdownRestore.canCancel(review.phase))
+      throw new IOException("Missing Markdown restore cancellation needs review");
+    SafWorkspace workspace = binding.open(context);
+    var replica = workspace.replica();
+    var vault = workspace.openMarkdownVault();
+    var checkpoint = new WorkspaceMarkdownCheckpoint(context, binding.id, device.id());
+    var baseline = checkpoint.read();
+    var files = vault.scan();
+    var snapshot = replica.refresh();
+    requireRegistered(snapshot);
+    var plan = WorkspaceMarkdownRestore.recover(snapshot, files, baseline, target, review.intent, head);
+    var receipt = WorkspaceMarkdownUpdateJournal.cancelRestore(snapshot, files, baseline,
+        target, review.intent, device.id(), head);
+    if (!plan.before.sameFiles(review.plan.before) || !files.sameFiles(vault.scan()) ||
+        vault.restorePhase(plan, review.intent) != review.phase || !checkpoint.read().equals(baseline))
+      throw new IOException("Markdown restore cancellation source changed");
+    var fresh = replica.refresh();
+    requireRegistered(fresh);
+    var checked = WorkspaceMarkdownUpdateJournal.cancelRestore(fresh, files, baseline,
+        target, review.intent, device.id(), head);
+    if (!checked.id().equals(receipt.id()))
+      throw new IOException("Markdown restore cancellation history changed");
+    requireProjectionSource(context, plan.note, head);
+    replica.publish(checked);
+    var verified = replica.refresh();
+    requireRegistered(verified);
+    WorkspaceMarkdownUpdateJournal.requireIdle(verified, target);
+    var state = WorkspaceMarkdownUpdateJournal.inspect(verified, target);
+    if (!state.restoring || !state.cancelled || !head.equals(state.head) ||
+        !verified.history(WorkspaceMarkdownUpdateJournal.objectId(target),
+            WorkspaceMarkdownUpdateJournal.KIND).headIds().contains(checked.id()))
+      throw new IOException("Markdown restore cancellation receipt changed");
+    WorkspaceMarkdownProvenance.requireConfirmed(verified, target, head);
+    if (!files.sameFiles(vault.scan()) || vault.restorePhase(plan, review.intent) != review.phase ||
+        !checkpoint.read().equals(baseline))
+      throw new IOException("Markdown restore cancellation source changed");
+    requireProjectionSource(context, plan.note, head);
   }
 
   /** Complete or resume only the exact reviewed phase. */
@@ -898,7 +943,7 @@ public final class WorkspaceSession
     ActiveWorkspace.CheckedAction guard = () -> {
       var fresh = replica.refresh();
       requireRegistered(fresh);
-      WorkspaceMarkdownUpdateJournal.requireRestore(fresh, target, intent, head);
+      WorkspaceMarkdownRestore.recover(fresh, plan.before, baseline, target, intent, head);
       if (!checkpoint.read().equals(baseline)) throw new IOException("Markdown restore checkpoint changed");
       requireProjectionSource(context, plan.note, head);
     };
