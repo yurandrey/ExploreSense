@@ -399,6 +399,11 @@ dependencies {
 
     implementation(project(":sdk"))
     implementation(libs.zxing.core) // Offline QR encoding/decoding only.
+    // Native offline Markdown; no HTML, image or linkify plugins.
+    implementation("io.noties.markwon:core:4.6.2")
+    implementation("io.noties.markwon:ext-strikethrough:4.6.2")
+    implementation("io.noties.markwon:ext-tables:4.6.2")
+    implementation("io.noties.markwon:ext-tasklist:4.6.2")
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
