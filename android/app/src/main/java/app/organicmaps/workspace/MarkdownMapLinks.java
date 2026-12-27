@@ -145,10 +145,28 @@ public final class MarkdownMapLinks
     return append(body,"note",noteId);
   }
 
+  /** Native XML readers may trim trailing whitespace. Reserve these exact
+   * terminal lines even before that normalization takes place. */
+  public static boolean reservedDescriptionSuffix(String value)
+  {
+    String text=raw(value).trim();
+    return NOTE.matcher(text).find() || OBJECT.matcher(text).find();
+  }
+
+  /** Only a single object marker followed by at most one note marker is
+   * canonical. A second terminal marker must not silently acquire authority
+   * when a link is removed or an exported description is trimmed. */
+  public static boolean ambiguousMetadata(String value)
+  {
+    return reservedDescriptionSuffix(description(value));
+  }
+
   /** Preserve existing object identity and association when editing user text. */
   public static String withEditedDescription(String original,String edited)
   {
-    String result=description(edited);
+    if(ambiguousMetadata(original) || reservedDescriptionSuffix(edited))
+      throw new IllegalArgumentException("Ambiguous or reserved description metadata");
+    String result=raw(edited);
     UUID id=objectId(original);
     if(id!=null) result=append(result,"object",id.toString());
     return withNote(result,noteId(original));
