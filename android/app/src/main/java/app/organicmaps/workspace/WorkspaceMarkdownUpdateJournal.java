@@ -82,15 +82,18 @@ public final class WorkspaceMarkdownUpdateJournal
         boolean moving = parts.length == 4 &&
             ("move_pending".equals(parts[3]) || "move_done".equals(parts[3]) ||
              "move_cancelled".equals(parts[3]));
+        boolean deleteRecovered = parts.length == 4 &&
+            parts[3].matches("delete_(recovered|aborted)-[0-9a-f]{64}");
         boolean deleting = parts.length == 4 &&
             ("delete_pending".equals(parts[3]) || "delete_done".equals(parts[3]) ||
-             "delete_cancelled".equals(parts[3]));
+             "delete_cancelled".equals(parts[3]) || deleteRecovered);
         if (parts.length != 4 || !"ESMU1".equals(parts[0]) ||
             !WorkspaceRevision.validHash(parts[1]) || !WorkspaceRevision.validHash(parts[2]) ||
             !("pending".equals(parts[3]) || "done".equals(parts[3]) || "cancelled".equals(parts[3]) || "settled".equals(parts[3]) || recovered || restore || moving || deleting))
           throw new IOException("Invalid Markdown update payload");
         boolean pending = "pending".equals(parts[3]) || "restore_pending".equals(parts[3]) || "move_pending".equals(parts[3]) || "delete_pending".equals(parts[3]);
-        boolean cancelled = "cancelled".equals(parts[3]) || "restore_cancelled".equals(parts[3]) || "move_cancelled".equals(parts[3]) || "delete_cancelled".equals(parts[3]);
+        boolean cancelled = "cancelled".equals(parts[3]) || "restore_cancelled".equals(parts[3]) || "move_cancelled".equals(parts[3]) || "delete_cancelled".equals(parts[3]) ||
+            (deleteRecovered && parts[3].startsWith("delete_aborted-"));
         boolean settled = "settled".equals(parts[3]) || recovered;
         if (!Arrays.equals(record.payload(), payload(parts[1], parts[2], parts[3])))
           throw new IOException("Noncanonical Markdown update record");
@@ -113,6 +116,21 @@ public final class WorkspaceMarkdownUpdateJournal
         if (event.record.parents().isEmpty())
         {
           if (!event.pending) throw new IOException("Missing Markdown update intent");
+          continue;
+        }
+        String status = new String(event.record.payload(), StandardCharsets.US_ASCII).split(":", -1)[3];
+        if (status.startsWith("delete_recovered-") || status.startsWith("delete_aborted-"))
+        {
+          if (event.record.parents().size() < 2)
+            throw new IOException("Deletion reconciliation requires competing heads");
+          for (String id : event.record.parents())
+          {
+            State parent = events.get(id);
+            if (parent == null || !parent.deleting ||
+                !event.base.equals(parent.base) || !event.head.equals(parent.head) ||
+                (event.cancelled && !parent.pending && !parent.cancelled))
+              throw new IOException("Invalid deletion reconciliation parent");
+          }
           continue;
         }
         if (event.settled)
@@ -488,6 +506,35 @@ public final class WorkspaceMarkdownUpdateJournal
         payload(plan.base, head, "delete_cancelled"));
     snapshot.requireCapacity(List.of(receipt));
     return receipt;
+  }
+
+  static WorkspaceRevision reconcileDelete(WorkspaceReplica.Snapshot snapshot, UUID note,
+      UUID author, String base, String head, Set<String> reviewedHeads, boolean retired,
+      String evidence) throws IOException
+  {
+    if (author == null || !WorkspaceRevision.validHash(base) || !WorkspaceRevision.validHash(head) ||
+        !WorkspaceRevision.validHash(evidence) || !inspect(snapshot, note).conflict ||
+        reviewedHeads.size() < 2 || reviewedHeads.size() > WorkspaceRevision.MAX_PARENTS ||
+        !snapshot.history(objectId(note), KIND).headIds().equals(reviewedHeads))
+      throw new IOException("Invalid deletion reconciliation review");
+    WorkspaceMarkdownProvenance.requireConfirmed(snapshot, note, base);
+    var history = snapshot.history(note, WorkspaceNote.KIND);
+    if (history.state() != WorkspaceHistory.State.DELETED || !history.headIds().equals(Set.of(head)))
+      throw new IOException("Deletion reconciliation tombstone changed");
+    for (var parent : snapshot.history(objectId(note), KIND).heads())
+    {
+      String[] parts = new String(parent.payload(), StandardCharsets.US_ASCII).split(":", -1);
+      String status = parts[3];
+      if (!base.equals(parts[1]) || !head.equals(parts[2]) ||
+          !(status.equals("delete_pending") || status.equals("delete_cancelled") ||
+            status.startsWith("delete_aborted-") ||
+            retired && (status.equals("delete_done") || status.startsWith("delete_recovered-"))))
+        throw new IOException("Deletion reconciliation endpoints changed");
+    }
+    var record = new WorkspaceRevision(objectId(note), author, KIND, reviewedHeads, false,
+        payload(base, head, (retired ? "delete_recovered-" : "delete_aborted-") + evidence));
+    snapshot.requireCapacity(List.of(record));
+    return record;
   }
 
   public static String stageName(WorkspaceRevision intent) { return ".es-update-" + intent.id() + ".stage"; }
