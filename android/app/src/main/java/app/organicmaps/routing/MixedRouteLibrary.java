@@ -56,6 +56,8 @@ public final class MixedRouteLibrary
     }
 
     public int legCount() { return modes.length; }
+    public String linkFingerprint()
+    { return app.organicmaps.workspace.MarkdownMapLinks.routeFingerprint(coordinates,modes); }
     private boolean sameContent(Entry other)
     {
       return name.equals(other.name) && note.equals(other.note) && java.util.Arrays.equals(coordinates, other.coordinates) &&
