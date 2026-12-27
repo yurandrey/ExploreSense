@@ -33,7 +33,7 @@ public final class MarkdownNoteSearch
   private static final int MAX_TAGS=4096, MAX_TERMS=24;
   public static final int MAX_QUERY=512, MAX_RESULTS=100;
   private static final Pattern TAG=Pattern.compile(
-      "(?<![\\p{L}\\p{M}\\p{N}_/#\\\\])#([\\p{L}\\p{M}\\p{N}_-]+(?:/[\\p{L}\\p{M}\\p{N}_-]+)*)(?![\\p{L}\\p{M}\\p{N}_/#-])");
+      "(?<![\\p{L}\\p{M}\\p{N}_/#&\\\\])#([\\p{L}\\p{M}\\p{N}_-]+(?:/[\\p{L}\\p{M}\\p{N}_-]+)*)(?![\\p{L}\\p{M}\\p{N}_/#-])");
   public record Hit(WorkspaceNote note,String preview,int rank) {}
   public record Result(List<Hit> hits,int total,List<String> tags)
   {
