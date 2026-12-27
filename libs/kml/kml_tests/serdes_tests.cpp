@@ -953,6 +953,7 @@ UNIT_TEST(ExploreSense_KmlMeasurementAssociation)
 
 UNIT_TEST(ExploreSense_KmlMapNoteIdentityRoundTrip)
 {
+  classificator::Load();
   auto data = GenerateKmlFileData();
   std::string const point = "Waypoint & <description>\n"
       "[ExploreSense-object:00000000-0000-0000-0000-000000000001]\n"
