@@ -165,9 +165,9 @@ public final class WorkspaceMarkdownInventory
     throw new IOException("Markdown creation no longer eligible");
   }
 
-  /** Conservative candidates for foreground observation only. The caller
-   * must revalidate before publishing or acknowledging; no document write
-   * or initial adoption is authorized by this list. */
+  /** Conservative candidates for foreground two-way synchronization.
+   * The caller must revalidate before any publication, file mutation or
+   * acknowledgement; this list never authorizes creation or path changes. */
   public List<Review> automaticCandidates(WorkspaceReplica.Snapshot snapshot,
       Map<UUID, String> projected, Map<UUID, String> localBaseline, List<WorkspaceNote> local)
       throws IOException
@@ -182,7 +182,7 @@ public final class WorkspaceMarkdownInventory
     for (Review row : review(snapshot, projected))
     {
       if (row.action != Action.CONVERGED && row.action != Action.RECOVERABLE &&
-          row.action != Action.EXTERNAL_CHANGE) continue;
+          row.action != Action.EXTERNAL_CHANGE && row.action != Action.SHARED_CHANGE) continue;
       if (row.head == null || row.head.deleted() || row.files.size() != 1 ||
           !row.head.id().equals(localBaseline.get(row.id))) continue;
       var note = saved.get(row.id);
@@ -204,6 +204,13 @@ public final class WorkspaceMarkdownInventory
       else if (row.action == Action.RECOVERABLE)
       {
         if (!row.head.id().equals(provenance.head)) continue;
+      }
+      else if (row.action == Action.SHARED_CHANGE)
+      {
+        // Only project a body-only shared revision onto the exact previously
+        // confirmed file. The shared note must already be acknowledged locally.
+        if (!Objects.equals(projected.get(row.id), provenance.head) ||
+            !file.note.folder.equals(note.folder) || !file.note.title.equals(note.title)) continue;
       }
       else if (!row.head.id().equals(provenance.head) &&
           !WorkspaceMapOwnership.descendsFrom(snapshot.revisionsFor(row.id, WorkspaceNote.KIND),
