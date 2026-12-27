@@ -1916,4 +1916,13 @@
     <string name="es_notes_undo">Отменить</string>
     <string name="es_notes_redo">Повторить</string>
     <string name="es_notes_inline_mode">В тексте</string>
+    <string name="es_notes_insert_note_link">Ссылка на заметку</string>
+    <string name="es_notes_links_empty">Нет сохранённых заметок для ссылки.</string>
+    <string name="es_notes_backlinks">Обратные ссылки</string>
+    <string name="es_notes_backlinks_empty">В сохранённых заметках нет найденных ссылок на эту заметку.</string>
+    <string name="es_notes_backlinks_failed">Не удалось завершить поиск обратных ссылок.</string>
+    <string name="es_notes_link_missing">Связанная заметка не найдена.</string>
+    <string name="es_notes_link_ambiguous">Ссылке соответствует несколько заметок. Укажите папку или вставьте постоянную ссылку на заметку.</string>
+    <string name="es_notes_link_changed">Выбранная заметка или ссылка изменилась. Повторите действие.</string>
+    <string name="es_notes_link_depth">История переходов заполнена. Вернитесь назад перед открытием другой заметки.</string>
 </resources>
