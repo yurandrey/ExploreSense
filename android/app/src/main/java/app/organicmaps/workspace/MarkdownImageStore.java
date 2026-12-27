@@ -83,6 +83,16 @@ public final class MarkdownImageStore
     }
   }
 
+  /** Distinguish absent data from a corrupt or unexpected existing file. */
+  public byte[] readIfPresent(String reference) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      File target=file(reference);
+      return target.exists()?read(reference):null;
+    }
+  }
+
   /** Caller validates the actual image with the platform decoder first. */
   public String put(byte[] input) throws IOException
   {
