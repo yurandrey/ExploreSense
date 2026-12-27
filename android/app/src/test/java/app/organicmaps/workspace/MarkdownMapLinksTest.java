@@ -115,4 +115,19 @@ public final class MarkdownMapLinksTest
     catch(IllegalArgumentException expected) {}
   }
 
+  @Test public void conflictIdentityIsStableAndSeparatesOriginalsAndContent()
+  {
+    String hash=MarkdownMapLinks.routeFingerprint(new double[]{60,24,61,24},new String[]{"RULER"});
+    UUID id=MarkdownMapLinks.routeConflictId(A,hash,"Маршрут","Заметка");
+    assertEquals(id,MarkdownMapLinks.routeConflictId(A,hash,"Маршрут","Заметка"));
+    assertEquals(8,id.version());
+    assertEquals(2,id.variant());
+    assertNotEquals(id,MarkdownMapLinks.routeConflictId(B,hash,"Маршрут","Заметка"));
+    assertNotEquals(id,MarkdownMapLinks.routeConflictId(A,hash,"Другой","Заметка"));
+    assertNotEquals(id,MarkdownMapLinks.routeConflictId(A,hash,"Маршрут","Другая"));
+    assertNotEquals(id,MarkdownMapLinks.routeConflictId(A,"a".repeat(64),"Маршрут","Заметка"));
+    assertNotEquals(MarkdownMapLinks.routeConflictId(A,hash,"a:b","c"),
+        MarkdownMapLinks.routeConflictId(A,hash,"a","b:c"));
+  }
+
 }
