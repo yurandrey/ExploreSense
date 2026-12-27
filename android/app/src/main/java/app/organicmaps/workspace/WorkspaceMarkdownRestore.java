@@ -92,7 +92,7 @@ public final class WorkspaceMarkdownRestore
     return plan(snapshot, inventory, projected, target, head, true);
   }
 
-  public enum Phase { ABSENT, STAGED, RESTORED, AMBIGUOUS }
+  public enum Phase { ABSENT, STAGED, RESTORED, INCOMPLETE, AMBIGUOUS }
 
   public static Phase phase(byte[] original, byte[] stage, byte[] backup, WorkspaceNote note)
   {
@@ -102,9 +102,20 @@ public final class WorkspaceMarkdownRestore
     {
       if (stage == null) return Phase.ABSENT;
       if (Arrays.equals(stage, expected)) return Phase.STAGED;
+      return Phase.INCOMPLETE;
     }
     else if (stage == null && Arrays.equals(original, expected)) return Phase.RESTORED;
     return Phase.AMBIGUOUS;
+  }
+
+  public static boolean canResume(Phase phase)
+  {
+    return phase == Phase.ABSENT || phase == Phase.STAGED || phase == Phase.RESTORED;
+  }
+
+  public static boolean canCancel(Phase phase)
+  {
+    return phase == Phase.ABSENT || phase == Phase.STAGED || phase == Phase.INCOMPLETE;
   }
 
   public static String recoveryReview(Plan plan, WorkspaceRevision intent, Phase phase) throws IOException
