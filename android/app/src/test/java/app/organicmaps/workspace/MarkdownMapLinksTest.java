@@ -17,12 +17,13 @@ public final class MarkdownMapLinksTest
   {
     for(var kind:MarkdownMapLinks.Kind.values())
     {
-      var ref=new MarkdownMapLinks.Ref(kind,A);
+      var ref=kind==ROUTE?new MarkdownMapLinks.Ref(kind,A,"a".repeat(64)):
+          new MarkdownMapLinks.Ref(kind,A);
       assertEquals(ref,MarkdownMapLinks.parse(MarkdownMapLinks.destination(ref)));
     }
     for(String invalid:List.of("es-map:point:"+A,"es-map:track:1","es-map:track:"+A+"?x=1",
         "es-map:route:"+A+"#x","https://example.com/"+A,"es-map://track/"+A,
-        "es-map:bookmark:"+A+" ","ES-MAP:bookmark:"+A))
+        "es-map:bookmark:"+A+" ","ES-MAP:bookmark:"+A,"es-map:route:"+A,"es-map:track:"+A+":"+"a".repeat(64)))
       assertNull(MarkdownMapLinks.parse(invalid));
   }
 
@@ -75,7 +76,7 @@ public final class MarkdownMapLinksTest
     assertNull(MarkdownMapLinks.resolve(ref,List.of(point,track)));
     assertNull(MarkdownMapLinks.resolve(ref,List.of(point,
         new MarkdownMapLinks.Target(BOOKMARK,A,6))));
-    assertEquals(route,MarkdownMapLinks.resolve(new MarkdownMapLinks.Ref(ROUTE,A),List.of(point,route)));
+    assertNull(MarkdownMapLinks.resolve(new MarkdownMapLinks.Ref(ROUTE,A,"a".repeat(64)),List.of(point,route)));
   }
 
   @Test public void actualMarkdownLinksAreInteractiveButCodeAndExternalSchemesAreNot()
@@ -93,4 +94,25 @@ public final class MarkdownMapLinksTest
     assertEquals(MarkdownNoteLinks.Status.MISSING,
         new MarkdownNoteLinks.Index(List.of(note)).resolve("",plan.references().get(0)).status);
   }
+  @Test public void routeFingerprintRejectsSameUuidWithDifferentWaypointsOrModes()
+  {
+    double[] coords={0,1,2,3,4,5};
+    String[] modes={"PEDESTRIAN","RULER"};
+    String fingerprint=MarkdownMapLinks.routeFingerprint(coords,modes);
+    var ref=new MarkdownMapLinks.Ref(ROUTE,A,fingerprint);
+    assertTrue(MarkdownMapLinks.matchesRoute(ref,A,fingerprint));
+    assertFalse(MarkdownMapLinks.matchesRoute(ref,B,fingerprint));
+    assertEquals(fingerprint,MarkdownMapLinks.routeFingerprint(
+        new double[]{-0.0,1,2,3,4,5},modes));
+    assertFalse(MarkdownMapLinks.matchesRoute(ref,A,MarkdownMapLinks.routeFingerprint(
+        new double[]{0,1,2,3,4,6},modes)));
+    assertFalse(MarkdownMapLinks.matchesRoute(ref,A,MarkdownMapLinks.routeFingerprint(
+        coords,new String[]{"RULER","PEDESTRIAN"})));
+    assertEquals(ref,MarkdownMapLinks.parse(MarkdownMapLinks.destination(ref)));
+    try { new MarkdownMapLinks.Ref(ROUTE,A); fail(); }
+    catch(IllegalArgumentException expected) {}
+    try { MarkdownMapLinks.routeFingerprint(new double[]{0,1,Double.NaN,3},new String[]{"RULER"}); fail(); }
+    catch(IllegalArgumentException expected) {}
+  }
+
 }
