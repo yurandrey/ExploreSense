@@ -4,6 +4,7 @@ import android.content.Context;
 import android.util.AtomicFile;
 import androidx.annotation.Nullable;
 import app.organicmaps.workspace.MarkdownImportPlan;
+import app.organicmaps.workspace.MarkdownAttachmentArchive;
 import app.organicmaps.workspace.WorkspaceMarkdownFile;
 import app.organicmaps.workspace.WorkspaceNote;
 import app.organicmaps.workspace.WorkspaceRevision;
@@ -1012,6 +1013,16 @@ public final class NotesStore
   }
 
   public static void validateArchive(byte[] bytes) throws IOException { decode(bytes); }
+
+  /** Scan the exact portable snapshot that will be written to the ZIP. */
+  public static Set<String> archiveImageReferences(byte[] bytes) throws IOException
+  {
+    if(bytes==null) return Set.of();
+    Catalog catalog=decode(bytes);
+    List<String> bodies=new ArrayList<>(catalog.notes.size());
+    for(Note note:catalog.notes.values()) bodies.add(note.text);
+    return MarkdownAttachmentArchive.references(bodies);
+  }
 
   void merge(byte[] bytes) throws IOException
   {
