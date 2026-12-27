@@ -653,6 +653,31 @@ public final class NotesStore
     }
   }
 
+  /** New editor drafts must never replace a note or reuse a deletion identity. */
+  void createNote(String id,String folder,String title,String value) throws IOException
+  {
+    if (!validId(id) || !validTitle(title) || value.length()>MAX_CHARS)
+      throw new IllegalArgumentException("Invalid note");
+    synchronized (LOCK)
+    {
+      Catalog data=load();
+      if (!data.hasFolder(folder) || data.notes.containsKey(id) || data.deletions.containsKey(id))
+        throw new IOException("New note identity or destination changed");
+      data.notes.put(id,new Note(id,folder,title,value,System.currentTimeMillis()));
+      commit(data);
+    }
+  }
+
+  @Nullable WorkspaceNote readNote(String id) throws IOException
+  {
+    if (!validId(id)) throw new IllegalArgumentException("Invalid note ID");
+    synchronized (LOCK)
+    {
+      Note note=load().notes.get(id);
+      return note==null?null:new WorkspaceNote(UUID.fromString(note.id),note.folder,note.title,note.text);
+    }
+  }
+
   /** Update the canonical text without changing its folder or overwriting another editor. */
   void updateText(String id,String expected,String value) throws IOException
   {
