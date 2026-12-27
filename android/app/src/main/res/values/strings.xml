@@ -2048,4 +2048,9 @@
     <string name="es_notes_map_identity_notice">To keep this link stable, ExploreSense saves an internal identifier in the selected object if needed. The object and its existing note association are retained. The identifier remains even if the inserted link is undone.</string>
     <string name="es_notes_map_unavailable">The map object is missing, ambiguous, changed or not available in the current map mode.</string>
     <string name="es_notes_map_route_confirm">Saved route: %1$d legs. Loading replaces the current planning draft if one exists. Navigation will not start automatically.</string>
+    <string name="es_notes_callout_expand">Expand ▸</string>
+    <string name="es_notes_callout_collapse">Collapse ▾</string>
+    <string name="es_notes_callout_fixed">Always expanded</string>
+    <string name="es_notes_callout_initial_expanded">Collapsible, initially expanded</string>
+    <string name="es_notes_callout_initial_collapsed">Collapsible, initially collapsed</string>
 </resources>
