@@ -73,7 +73,7 @@ final class MarkdownPreview
     worker.execute(() -> {
       Spanned rendered;
       try { rendered = markwon.toMarkdown(source); }
-      catch (RuntimeException ex) { rendered = null; }
+      catch (RuntimeException | StackOverflowError ex) { rendered = null; }
       final Spanned result = rendered;
       main.post(() -> {
         running = false;
@@ -85,7 +85,7 @@ final class MarkdownPreview
             if (result == null) view.setText(source);
             else markwon.setParsedMarkdown(view, result);
           }
-          catch (RuntimeException ex) { view.setText(source); }
+          catch (RuntimeException | StackOverflowError ex) { view.setText(source); }
         }
         if (pending != null)
         {
