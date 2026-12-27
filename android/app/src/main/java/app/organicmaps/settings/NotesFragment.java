@@ -502,9 +502,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     page.body.addView(editor,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     renderedNote = page.text(page.body, 16, false);
-    // Touch interaction is reserved for checkbox spans. The existing Copy
-    // action still copies the exact original Markdown.
-    renderedNote.setTextIsSelectable(false);
+    // Preview switches to precise checkbox movement only when needed.
+    renderedNote.setTextIsSelectable(true);
     markdownPreview = new MarkdownPreview(requireContext(), renderedNote, this::toggleTask);
     editor.addTextChangedListener(new TextWatcher()
     {
