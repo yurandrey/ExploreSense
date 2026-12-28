@@ -55,6 +55,8 @@ public final class QrScannerActivity extends AppCompatActivity
   private boolean mResumed;
   private boolean mStarting;
   private boolean mDecodingImage;
+  private boolean mImageResultReady;
+  private String mPendingImagePoint;
   private volatile int mGeneration;
   private volatile boolean mAcceptFrames;
 
@@ -188,8 +190,8 @@ public final class QrScannerActivity extends AppCompatActivity
     mResumed = true;
     mFound.set(false);
     mPermissionButton.setVisibility(hasPermission() ? android.view.View.GONE : android.view.View.VISIBLE);
-    if (hasPermission())
-      startCamera();
+    if (mImageResultReady) deliverImageResult();
+    else if (hasPermission()) startCamera();
   }
 
   @Override
@@ -204,6 +206,8 @@ public final class QrScannerActivity extends AppCompatActivity
   protected void onDestroy()
   {
     stopCamera();
+    mImageResultReady=false;
+    mPendingImagePoint=null;
     mDecoder.shutdownNow();
     super.onDestroy();
   }
@@ -264,7 +268,7 @@ public final class QrScannerActivity extends AppCompatActivity
   /** Decode only the image explicitly selected by the user. No persistent URI grant or file copy. */
   private void decodeImage(@NonNull Uri uri)
   {
-    if (mDecodingImage || isFinishing() || isDestroyed())
+    if (mDecodingImage || mImageResultReady || isFinishing() || isDestroyed())
       return;
     if (!"content".equals(uri.getScheme()))
     {
@@ -326,20 +330,33 @@ public final class QrScannerActivity extends AppCompatActivity
         if (isFinishing() || isDestroyed())
           return;
         mDecodingImage = false;
-        if (result != null)
-        {
-          mFound.set(true);
-          stopCamera();
-          setResult(RESULT_OK, new Intent().putExtra(EXTRA_POINT, result));
-          finish();
-        }
-        else
-        {
-          startCamera();
-          mStatus.setText(R.string.es_qr_image_error);
-        }
+        mPendingImagePoint=result;
+        mImageResultReady=true;
+        // A selected image may complete before the ActivityResult resumes us.
+        // Never finish the scanner or deliver a point while it is in background.
+        if(mResumed) deliverImageResult();
       });
     });
+  }
+
+  private void deliverImageResult()
+  {
+    if(!mResumed || !mImageResultReady || isFinishing() || isDestroyed()) return;
+    String point=mPendingImagePoint;
+    mPendingImagePoint=null;
+    mImageResultReady=false;
+    if(point!=null)
+    {
+      if(!mFound.compareAndSet(false,true)) return;
+      stopCamera();
+      setResult(RESULT_OK,new Intent().putExtra(EXTRA_POINT,point));
+      finish();
+    }
+    else
+    {
+      mStatus.setText(R.string.es_qr_image_error);
+      startCamera();
+    }
   }
 
   private void analyze(@NonNull ImageProxy image, int generation)
