@@ -7,23 +7,19 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.view.ViewCompat;
 import androidx.fragment.app.Fragment;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
 import app.organicmaps.measurements.PhoneTilt;
 import app.organicmaps.sdk.measurements.TiltReading;
-import app.organicmaps.util.WindowInsetUtils.ScrollableContentInsetsListener;
 
 /** Two standalone instruments with one shared foreground measurement source. */
 @Keep
@@ -63,35 +59,17 @@ public final class TiltInstrumentFragment extends Fragment
   {
     Context context = requireContext();
     level = getArguments() != null && getArguments().getBoolean(ARG_LEVEL);
-    ScrollView scroll = new ScrollView(context);
-    scroll.setFillViewport(true);
-    ViewCompat.setOnApplyWindowInsetsListener(scroll, new ScrollableContentInsetsListener(scroll));
-    LinearLayout content = new LinearLayout(context);
-    content.setOrientation(LinearLayout.VERTICAL);
-    int pad = dp(context, 16);
-    content.setPadding(pad, pad, pad, pad);
-    scroll.addView(content, new ScrollView.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-    TextView help = new TextView(context);
-    help.setText(level ? R.string.es_level_help : R.string.es_inclinometer_help);
-    help.setTextSize(15);
-    content.addView(help);
-    gauge = new Gauge(context);
-    content.addView(gauge, new LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, dp(context, level ? 240 : 420)));
-    values = new TextView(context);
-    values.setTextSize(18);
-    values.setGravity(Gravity.CENTER_HORIZONTAL);
+    InstrumentPage page=new InstrumentPage(context);
+    LinearLayout instrument=page.card(page.body);
+    values=page.readout(instrument,24,false);
     values.setText(R.string.es_diag_chart_wait);
-    content.addView(values);
-    status = new TextView(context);
-    status.setPadding(0, pad, 0, 0);
-    content.addView(status);
-    TextView warning = new TextView(context);
-    warning.setPadding(0, pad, 0, 0);
-    warning.setText(R.string.es_tilt_motion_warning);
-    content.addView(warning);
-    return scroll;
+    gauge=new Gauge(context);
+    instrument.addView(gauge,new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,page.dp(level?240:380)));
+    status=page.text(instrument,14,true);
+    page.description(page.body,level?R.string.es_level_help:R.string.es_inclinometer_help);
+    page.description(page.body,R.string.es_tilt_motion_warning);
+    return page.root;
   }
 
   @Override public void onResume()
