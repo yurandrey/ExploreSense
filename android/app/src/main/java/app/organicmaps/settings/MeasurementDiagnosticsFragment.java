@@ -94,6 +94,7 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     category.setVisible(index);
     position.setVisible(index);
     explanation.setVisible(true);
+    explanation.setTitle(R.string.es_ui_diagnostics_help);
     if ("provider".equals(sourceKind)) explanation.setSummary(DiagnosticPurpose.provider(providerName));
     if ("gnss".equals(sourceKind)) explanation.setSummary(R.string.es_purpose_gnss);
     if ("raw".equals(sourceKind)) explanation.setSummary(R.string.es_purpose_raw_gnss);
@@ -173,13 +174,18 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     raw.getExtras().putString(KIND, "raw");
     position.addPreference(raw);
 
-    for (int n = 0; n < available.size(); ++n)
+    ArrayList<Integer> order=new ArrayList<>();
+    for(int n=0;n<available.size();n++) order.add(n);
+    java.text.Collator collator=java.text.Collator.getInstance();
+    order.sort((a,b)->collator.compare(available.get(a).getName(),available.get(b).getName()));
+    for(int n:order)
     {
       Sensor sensor = available.get(n);
       Preference entry = new Preference(context);
       entry.setPersistent(false);
       entry.setTitle(sensor.getName());
-      entry.setSummary(specifications(sensor));
+      // Keep hardware details on the individual diagnostic page, not repeated in the index.
+      entry.setSummary(sensor.getVendor()+" · "+sensor.getStringType());
       entry.setFragment(MeasurementDiagnosticsFragment.class.getName());
       entry.getExtras().putString(KIND, "sensor");
       entry.getExtras().putInt(SENSOR_INDEX, n);
