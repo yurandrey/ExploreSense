@@ -21,6 +21,8 @@ import android.view.accessibility.AccessibilityManager;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
 import app.organicmaps.workspace.MarkdownTasks;
+import app.organicmaps.workspace.MarkdownNoteLinks;
+import app.organicmaps.workspace.MarkdownCallouts;
 import android.view.inputmethod.BaseInputConnection;
 import android.widget.EditText;
 import app.organicmaps.workspace.MarkdownInlineStyles;
@@ -43,7 +45,7 @@ final class MarkdownInlineEditor
   {
     private Runnable selectionListener, widthListener;
     private MarkdownInlineEditor inline;
-    private TaskHit pressed;
+    private VisualHit pressed;
     private boolean tracking;
     private float downX,downY;
     SourceView(Context context) { super(context); }
@@ -71,13 +73,13 @@ final class MarkdownInlineEditor
         case MotionEvent.ACTION_UP -> {
           if(tracking)
           {
-            TaskHit hit=pressed;
+            VisualHit hit=pressed;
             tracking=false; pressed=null;
             if(hit!=null && inline!=null && hit.equals(inline.hit(event)))
             {
               MarkdownInlineEditor target=inline;
               performClick();
-              if(inline==target) target.toggle.toggle(hit.source(),hit.offset());
+              if(inline==target) target.activate(hit);
             }
             return true;
           }
@@ -125,7 +127,8 @@ final class MarkdownInlineEditor
   }
 
   @FunctionalInterface interface Toggle { void toggle(String reviewedSource,int offset); }
-  private record TaskHit(String source,int offset,long generation) {}
+  @FunctionalInterface interface LinkAction { void open(String source,MarkdownNoteLinks.Inline link); }
+  private record VisualHit(String source,int offset,long generation,MarkdownNoteLinks.Inline link) {}
   private static final class TaskMarker extends ReplacementSpan implements NoCopySpan
   {
     private final String glyph;
@@ -139,6 +142,9 @@ final class MarkdownInlineEditor
   }
 
   private final SourceView editor;
+  private final LinkAction linkAction;
+  private List<MarkdownNoteLinks.Inline> verifiedLinks=List.of();
+  private List<MarkdownCallouts.Callout> verifiedCallouts=List.of();
   private final Toggle toggle;
   private List<MarkdownTasks.Task> verifiedTasks=List.of();
   private final Handler main = new Handler(Looper.getMainLooper());
@@ -160,10 +166,11 @@ final class MarkdownInlineEditor
   private long generation;
   private boolean active, running, closed;
 
-  MarkdownInlineEditor(SourceView editor,Toggle toggle)
+  MarkdownInlineEditor(SourceView editor,Toggle toggle,LinkAction linkAction)
   {
     this.editor = editor;
     this.toggle=toggle;
+    this.linkAction=linkAction;
     editor.inline=this;
     editor.setSelectionListener(this::refreshMarkers);
     editor.setWidthListener(()->main.post(selectionTick));
@@ -202,6 +209,8 @@ final class MarkdownInlineEditor
     verifiedRanges = List.of();
     verifiedBlocks=List.of();
     verifiedTasks=List.of();
+    verifiedLinks=List.of();
+    verifiedCallouts=List.of();
     bitmaps=java.util.Map.of();
     refreshMarkers();
   }
@@ -290,6 +299,18 @@ final class MarkdownInlineEditor
         for(var task:verifiedTasks)
           if(!task.table && (task.offset+2<lines.start || task.offset-1>lines.end))
             addVisual(value,new TaskMarker(task),task.offset-1,task.offset+2);
+        int accent=app.organicmaps.util.ThemeUtils.getColor(editor.getContext(),
+            com.google.android.material.R.attr.colorPrimary);
+        for(var link:verifiedLinks)
+          if(link.end()<lines.start || link.start()>lines.end)
+            addVisual(value,new LinkMarker(link,accent,width),link.start(),link.end());
+        for(var callout:verifiedCallouts)
+        {
+          int end=callout.offset+callout.markerLength;
+          if(end<lines.start || callout.offset>lines.end)
+            addVisual(value,new CalloutMarker(MarkdownPreview.calloutLabel(editor.getContext(),callout.kind),
+                accent),callout.offset,end);
+        }
         renderedWidth=width;
         revealedStart = lines.start;
         revealedEnd = lines.end;
@@ -301,13 +322,13 @@ final class MarkdownInlineEditor
 
   /** Only the actual painted marker is actionable; never infer a task from
    * the nearest character or a stale source position. */
-  private TaskHit hit(MotionEvent event)
+  private VisualHit hit(MotionEvent event)
   {
-    try { return findTask(event); }
+    try { return findVisual(event); }
     catch(RuntimeException ignored) { return null; } // Layout may be replaced during a text update.
   }
 
-  private TaskHit findTask(MotionEvent event)
+  private VisualHit findVisual(MotionEvent event)
   {
     if(!active || closed || composing() || verifiedSource==null ||
         !verifiedSource.contentEquals(editor.getText())) return null;
@@ -320,6 +341,15 @@ final class MarkdownInlineEditor
     int lineStart=layout.getLineStart(line),lineEnd=layout.getLineEnd(line);
     Editable value=editor.getText();
     if(lineStart<0 || lineEnd>value.length() || lineStart>=lineEnd) return null;
+    for(var marker:value.getSpans(lineStart,lineEnd,LinkMarker.class))
+    {
+      int start=value.getSpanStart(marker),end=value.getSpanEnd(marker);
+      if(start<lineStart || end>lineEnd || start>=end ||
+          layout.isRtlCharAt(start) || layout.isRtlCharAt(end-1)) continue;
+      float left=layout.getPrimaryHorizontal(start),right=layout.getPrimaryHorizontal(end);
+      if(right>left && x>=left && x<right)
+        return new VisualHit(verifiedSource,start,generation,marker.link);
+    }
     for(var marker:value.getSpans(lineStart,lineEnd,TaskMarker.class))
     {
       int start=value.getSpanStart(marker),end=value.getSpanEnd(marker);
@@ -327,16 +357,70 @@ final class MarkdownInlineEditor
       if(layout.isRtlCharAt(start) || layout.isRtlCharAt(end-1)) continue;
       float left=layout.getPrimaryHorizontal(start),right=layout.getPrimaryHorizontal(end);
       if(right>left && x>=left && x<right)
-        return new TaskHit(verifiedSource,marker.offset,generation);
+        return new VisualHit(verifiedSource,marker.offset,generation,null);
     }
     for(var row:value.getSpans(lineStart,lineEnd,MarkdownBlockSpans.TableLine.class))
     {
       int start=value.getSpanStart(row),end=value.getSpanEnd(row);
       if(start<lineStart || end>lineEnd || start>=end || layout.isRtlCharAt(start)) continue;
       int offset=row.taskOffset(x-layout.getPrimaryHorizontal(start),layout.getPaint(),verifiedSource,verifiedTasks);
-      if(offset>=0) return new TaskHit(verifiedSource,offset,generation);
+      if(offset>=0) return new VisualHit(verifiedSource,offset,generation,null);
     }
     return null;
+  }
+
+  private void activate(VisualHit hit)
+  {
+    if(!active || closed || composing() || generation!=hit.generation() ||
+        !hit.source().contentEquals(editor.getText())) return;
+    if(hit.link()!=null) linkAction.open(hit.source(),hit.link());
+    else toggle.toggle(hit.source(),hit.offset());
+  }
+
+  private static final class LinkMarker extends ReplacementSpan implements NoCopySpan
+  {
+    final MarkdownNoteLinks.Inline link;
+    private final int color,width;
+    LinkMarker(MarkdownNoteLinks.Inline link,int color,int width)
+    { this.link=link; this.color=color; this.width=width; }
+    private String label(Paint paint)
+    {
+      return android.text.TextUtils.ellipsize(link.label(),new android.text.TextPaint(paint),
+          Math.max(1,width),android.text.TextUtils.TruncateAt.END).toString();
+    }
+    @Override public int getSize(Paint paint,CharSequence text,int start,int end,Paint.FontMetricsInt fm)
+    { return (int)Math.ceil(paint.measureText(label(paint))); }
+    @Override public void draw(Canvas canvas,CharSequence text,int start,int end,float x,
+        int top,int y,int bottom,Paint paint)
+    {
+      Paint copy=new Paint(paint);
+      copy.setColor(color);
+      copy.setUnderlineText(true);
+      canvas.drawText(label(copy),x,y,copy);
+    }
+  }
+
+  /** Render the verified header without hiding any body or altering its fold syntax. */
+  private static final class CalloutMarker extends ReplacementSpan implements NoCopySpan
+  {
+    private final String label;
+    private final int color;
+    CalloutMarker(String label,int color) { this.label=label;this.color=color; }
+    private Paint bold(Paint paint)
+    {
+      Paint copy=new Paint(paint);
+      copy.setTypeface(Typeface.create(paint.getTypeface(),Typeface.BOLD));
+      return copy;
+    }
+    @Override public int getSize(Paint paint,CharSequence text,int start,int end,Paint.FontMetricsInt fm)
+    { return (int)Math.ceil(bold(paint).measureText(label)); }
+    @Override public void draw(Canvas canvas,CharSequence text,int start,int end,float x,
+        int top,int y,int bottom,Paint paint)
+    {
+      Paint copy=bold(paint);
+      copy.setColor(color);
+      canvas.drawText(label,x,y,copy);
+    }
   }
 
   private void clearStyles()
@@ -390,6 +474,8 @@ final class MarkdownInlineEditor
       List<MarkdownInlineStyles.Range> ranges;
       List<MarkdownInlineBlocks.Block> blocks;
       List<MarkdownTasks.Task> tasks;
+      List<MarkdownNoteLinks.Inline> links;
+      List<MarkdownCallouts.Callout> callouts;
       java.util.Map<String,Bitmap> decoded=new java.util.HashMap<>();
       try
       {
@@ -405,13 +491,23 @@ final class MarkdownInlineEditor
             if(bitmap!=null) decoded.put(block.reference(),bitmap);
           }
         var exactBlocks=blocks;
+        links=MarkdownNoteLinks.inline(source,parser::parse).stream()
+            .filter(l->exactBlocks.stream().noneMatch(b->l.start()<b.end() && l.end()>b.start())).toList();
+        var linkRanges=links;
+        callouts=List.copyOf(MarkdownCallouts.prepare(source,parser.parse(source),parser::parse).blocks.values());
+        var calloutRanges=callouts;
         ranges=MarkdownInlineStyles.prepare(source,parser::parse).stream()
-            .filter(r->!overlaps(r,exactBlocks)).toList();
+            .filter(r->!overlaps(r,exactBlocks))
+            .filter(r->linkRanges.stream().noneMatch(l->r.opening<l.end() && r.closing>l.start()))
+            .filter(r->calloutRanges.stream().noneMatch(c->r.opening<c.offset+c.markerLength && r.closing>c.offset))
+            .toList();
       }
-      catch (RuntimeException | StackOverflowError ignored) { ranges=List.of(); blocks=List.of(); tasks=List.of(); decoded.clear(); }
+      catch (RuntimeException | StackOverflowError ignored) { ranges=List.of(); blocks=List.of(); tasks=List.of(); links=List.of(); callouts=List.of(); decoded.clear(); }
       final var result = ranges;
       final var blockResult=blocks;
       final var taskResult=tasks;
+      final var linkResult=links;
+      final var calloutResult=callouts;
       final var bitmapResult=java.util.Map.copyOf(decoded);
       main.post(() -> {
         running = false;
@@ -427,6 +523,8 @@ final class MarkdownInlineEditor
             verifiedRanges = result;
             verifiedBlocks=blockResult;
             verifiedTasks=taskResult;
+            verifiedLinks=linkResult;
+            verifiedCallouts=calloutResult;
             bitmaps=bitmapResult;
             refreshMarkers();
           }
