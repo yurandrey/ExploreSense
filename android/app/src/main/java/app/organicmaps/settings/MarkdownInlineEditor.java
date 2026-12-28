@@ -363,7 +363,8 @@ final class MarkdownInlineEditor
     {
       int start=value.getSpanStart(row),end=value.getSpanEnd(row);
       if(start<lineStart || end>lineEnd || start>=end || layout.isRtlCharAt(start)) continue;
-      int offset=row.taskOffset(x-layout.getPrimaryHorizontal(start),layout.getPaint(),verifiedSource,verifiedTasks);
+      int offset=row.taskOffset(x-layout.getPrimaryHorizontal(start),y-layout.getLineTop(line),
+          layout.getPaint(),verifiedSource,verifiedTasks);
       if(offset>=0) return new VisualHit(verifiedSource,offset,generation,null);
     }
     return null;
