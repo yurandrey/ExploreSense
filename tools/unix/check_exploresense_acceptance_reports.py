@@ -20,6 +20,7 @@ def expected_classes():
         "app.organicmaps.workspace.SafWorkspaceCursorTest",
         "app.organicmaps.routing.MixedRouteLibraryTest",
         "app.organicmaps.settings.NotesStoreTest",
+        "app.organicmaps.widget.AdaptiveActionRowTest",
         "app.organicmaps.backup.UserDataArchiveNotesTest",
     }
 
