@@ -32,8 +32,10 @@
     android:inputType="text"
     android:minHeight="48dp"
     android:singleLine="true"
-    android:paddingHorizontal="12dp"
-    android:paddingVertical="8dp"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp"
     android:textCursorDrawable="@drawable/cursor_drawable" />
 
   <com.google.android.material.progressindicator.CircularProgressIndicator
