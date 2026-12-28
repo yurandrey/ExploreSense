@@ -20,17 +20,25 @@ public final class CopernicusStore
   private static final String MANIFEST="dataset.esd";
   private static final int MAGIC=0x45534432; // ESD2
   private static final int TILE_MAGIC=0x45535432; // EST2
+  private static final int COG_MAGIC=0x45534433; // ESD3
+  private static final int COG_TILE_MAGIC=0x45535433; // EST3
   private static final int HASH=32;
   private static final int HEADER=4+4+4+HASH+HASH;
   private static final int MAX_MANIFEST=4096;
   private static final int MAX_TILES=180*360;
   public static final long MAX_BUDGET=2L*1024*1024*1024*1024;
 
-  public record Description(CopernicusDged.Product product,String release,String attribution,long byteBudget)
+  public enum Layout { CLOSED_DGED, CROPPED_COG }
+
+  public record Description(CopernicusDged.Product product,String release,String attribution,long byteBudget,
+      Layout layout)
   {
+    public Description(CopernicusDged.Product product,String release,String attribution,long byteBudget)
+    { this(product,release,attribution,byteBudget,Layout.CLOSED_DGED); }
+
     public Description
     {
-      if(product==null || release==null || release.trim().isEmpty() || release.length()>128 ||
+      if(layout==null || product==null || release==null || release.trim().isEmpty() || release.length()>128 ||
           attribution==null || attribution.trim().isEmpty() || attribution.length()>512 ||
           byteBudget<HEADER+4L*product.rows*product.columns(new TerrainTileKey(89,0)) ||
           byteBudget>MAX_BUDGET)
@@ -77,7 +85,7 @@ public final class CopernicusStore
     ByteArrayOutputStream bytes=new ByteArrayOutputStream();
     try(var out=new DataOutputStream(bytes))
     {
-      out.writeInt(MAGIC);
+      out.writeInt(d.layout()==Layout.CROPPED_COG?COG_MAGIC:MAGIC);
       out.writeUTF(d.product().name());
       out.writeUTF(d.release());
       out.writeUTF(TerrainGrid.Datum.EGM2008.name());
@@ -106,12 +114,16 @@ public final class CopernicusStore
   {
     try(var in=new DataInputStream(new ByteArrayInputStream(data)))
     {
-      if(in.readInt()!=MAGIC) throw new IOException("Unknown DEM manifest format");
+      int magic=in.readInt();
+      Layout layout;
+      if(magic==MAGIC) layout=Layout.CLOSED_DGED;
+      else if(magic==COG_MAGIC) layout=Layout.CROPPED_COG;
+      else throw new IOException("Unknown DEM manifest format");
       var product=CopernicusDged.Product.valueOf(in.readUTF());
       String release=in.readUTF();
       if(!TerrainGrid.Datum.EGM2008.name().equals(in.readUTF()))
         throw new IOException("Wrong Copernicus vertical datum");
-      var result=new Description(product,release,in.readUTF(),in.readLong());
+      var result=new Description(product,release,in.readUTF(),in.readLong(),layout);
       if(in.read()!=-1) throw new IOException("Trailing DEM manifest data");
       return result;
     }
@@ -166,7 +178,9 @@ public final class CopernicusStore
   private long payloadBytes(TerrainTileKey key)
   { return 4L*description.product().rows*description.product().columns(key); }
   public long tileRecordBytes(TerrainTileKey key) { return HEADER+payloadBytes(key); }
-  private static String recordName(TerrainTileKey key) { return key.fileName().replace(".hgt",".estf"); }
+  private String extension() { return description.layout()==Layout.CROPPED_COG?".estc":".estf"; }
+  private String recordName(TerrainTileKey key) { return key.fileName().replace(".hgt",extension()); }
+  private int tileMagic() { return description.layout()==Layout.CROPPED_COG?COG_TILE_MAGIC:TILE_MAGIC; }
 
   private static void publish(File stage,File destination) throws IOException
   {
@@ -193,7 +207,7 @@ public final class CopernicusStore
           interrupted++;
           continue;
         }
-        if(!name.endsWith(".estf")) throw new IOException("Unexpected DEM entry: "+name);
+        if(!name.endsWith(extension())) throw new IOException("Unexpected DEM entry: "+name);
         TerrainTileKey key;
         try { key=TerrainTileKey.parse(name.substring(0,name.length()-5)+".hgt"); }
         catch(IllegalArgumentException ex) { throw new IOException("Invalid DEM entry",ex); }
@@ -240,7 +254,7 @@ public final class CopernicusStore
 
   private byte[] readHeader(DataInputStream in,TerrainTileKey key) throws IOException
   {
-    if(in.readInt()!=TILE_MAGIC || in.readInt()!=key.south() || in.readInt()!=key.west())
+    if(in.readInt()!=tileMagic() || in.readInt()!=key.south() || in.readInt()!=key.west())
       throw new IOException("DEM record identity mismatch");
     byte[] manifestHash=new byte[HASH], expected=new byte[HASH];
     in.readFully(manifestHash);
@@ -295,14 +309,16 @@ public final class CopernicusStore
       boolean exists=destination.exists();
       if(!exists && inventory.recordBytes()+tileRecordBytes(key)>description.byteBudget())
         throw new IOException("DEM storage budget exceeded");
-      var tile=CopernicusDged.read(input,key,description.product());
+      var tile=description.layout()==Layout.CROPPED_COG?
+          CopernicusDged.readCog(input,key,description.product()):
+          CopernicusDged.read(input,key,description.product());
       File stage=File.createTempFile(".tile-",".tmp",root);
       try
       {
         MessageDigest md=digest();
         try(var out=new RandomAccessFile(stage,"rw"))
         {
-          out.writeInt(TILE_MAGIC);
+          out.writeInt(tileMagic());
           out.writeInt(key.south());out.writeInt(key.west());
           out.write(binding);out.write(new byte[HASH]);
           byte[] row=new byte[4*tile.columns()];
@@ -352,6 +368,15 @@ public final class CopernicusStore
         var grid=CopernicusDged.readPayload(new DataInputStream(stream),key,description.product());
         if(stream.read()!=-1) throw new IOException("Trailing float DEM record data");
         if(!MessageDigest.isEqual(expected,md.digest())) throw new IOException("DEM payload checksum mismatch");
+        if(description.layout()==Layout.CROPPED_COG)
+        {
+          for(int r=0;r<grid.rows();r++)
+            if(!Float.isNaN(grid.sampleAt(r,grid.columns()-1)))
+              throw new IOException("Invalid cropped east boundary");
+          for(int c=0;c<grid.columns();c++)
+            if(!Float.isNaN(grid.sampleAt(grid.rows()-1,c)))
+              throw new IOException("Invalid cropped south boundary");
+        }
         return grid;
       }
     }
