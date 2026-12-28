@@ -64,6 +64,7 @@ public final class AstronomyFragment extends Fragment
   private Button play;
   private ValueAnimator playback;
   private android.app.Dialog momentPicker;
+  private Bundle lastViewState;
   private long selectedCalendarInstant, weekCalendarInstant;
   private long timelineStart, timelineEnd, lastMomentUpdate;
   private String solarDetails, lunarDetails;
@@ -78,6 +79,8 @@ public final class AstronomyFragment extends Fragment
       @Nullable ViewGroup parent, @Nullable Bundle state)
   {
     Context context = requireContext();
+    if(lastViewState!=null) state=lastViewState;
+    lastViewState=null;
     selected = state == null ? System.currentTimeMillis() : state.getLong("instant", System.currentTimeMillis());
     InstrumentPage page = new InstrumentPage(context);
     LinearLayout position=page.card(page.body);
@@ -573,8 +576,13 @@ public final class AstronomyFragment extends Fragment
     }
   }
 
-  @Override public void onSaveInstanceState(@NonNull Bundle out)
+  private void saveForm(@NonNull Bundle out)
   {
+    if(latitude==null && lastViewState!=null)
+    {
+      out.putAll(lastViewState);
+      return;
+    }
     out.putLong("instant", selected);
     if (latitude != null)
     {
@@ -588,6 +596,11 @@ public final class AstronomyFragment extends Fragment
       out.putLong("date_anchor",selectedCalendarInstant);
       out.putLong("week_anchor",weekCalendarInstant);
     }
+  }
+
+  @Override public void onSaveInstanceState(@NonNull Bundle out)
+  {
+    saveForm(out);
     super.onSaveInstanceState(out);
   }
 
@@ -595,6 +608,8 @@ public final class AstronomyFragment extends Fragment
   {
     dismissMomentPicker();
     stopPlayback();
+    lastViewState=new Bundle();
+    saveForm(lastViewState);
     latitude.removeTextChangedListener(inputs);
     longitude.removeTextChangedListener(inputs);
     height.removeTextChangedListener(inputs);
