@@ -33,6 +33,7 @@ public final class HgtTerrainSource
   public record Sample(Status status,double heightMeters,TerrainTileKey tile,Metadata metadata) {}
 
   private final File directory;
+  private final TerrainStore store;
   private final Metadata metadata;
   private final long budget;
   private final LinkedHashMap<TerrainTileKey,TerrainGrid> cache=new LinkedHashMap<>(16,0.75f,true);
@@ -43,8 +44,19 @@ public final class HgtTerrainSource
     if(directory==null || metadata==null || cacheBytes<0 || cacheBytes>MAX_CACHE_BYTES)
       throw new IllegalArgumentException("Invalid terrain source");
     this.directory=directory.getCanonicalFile();
+    this.store=null;
     if(!this.directory.isDirectory()) throw new IOException("DEM directory unavailable");
     this.metadata=metadata;
+    this.budget=cacheBytes;
+  }
+
+  HgtTerrainSource(TerrainStore store,long cacheBytes) throws IOException
+  {
+    if(store==null || cacheBytes<0 || cacheBytes>MAX_CACHE_BYTES)
+      throw new IllegalArgumentException("Invalid terrain source");
+    this.directory=null;
+    this.store=store;
+    this.metadata=store.description().metadata();
     this.budget=cacheBytes;
   }
 
@@ -76,6 +88,15 @@ public final class HgtTerrainSource
     TerrainGrid hit=cache.get(key);
     if(hit!=null) return hit;
 
+    if(store!=null)
+    {
+      long bytes=2L*metadata.side()*metadata.side();
+      makeRoom(bytes);
+      TerrainGrid grid=store.readTile(key);
+      if(grid!=null) remember(key,grid,bytes);
+      return grid;
+    }
+
     if(!directory.isDirectory()) throw new IOException("DEM directory unavailable");
     File file=new File(directory,key.fileName());
     // Never follow a tile alias to a different file or outside the dataset.
@@ -91,12 +112,17 @@ public final class HgtTerrainSource
     {
       grid=HgtTileReader.read(input,bytes,key,metadata.datum());
     }
+    remember(key,grid,bytes);
+    return grid;
+  }
+
+  private void remember(TerrainTileKey key,TerrainGrid grid,long bytes)
+  {
     if(bytes<=budget)
     {
       cache.put(key,grid);
       cachedBytes+=bytes;
     }
-    return grid;
   }
 
   /** Missing primary tile may fall back only to a shared edge in the same
