@@ -27,6 +27,21 @@ Follow-up on a newly authorized APK: (1) default live editable document, tap-to-
 
 All unexercised portions of the original A–E plan below, especially multi-device synchronization, conflict resolution, provider faults, deliberate corruption, storage exhaustion, all-format archive round trips, lifecycle edge cases, large-data stress and outdoor checks, are deferred to final V1.0 acceptance, not waived or marked passed. A smoke-test pass is not equivalent to a full original-group pass. Full Lint remains an unresolved automated check, not a device-test result. Resolve observed crashes, loss of data, wrong-target navigation and blocking regressions before milestone progression. Record each smoke result and any unavailable scenario explicitly. No further build is authorized by this test-plan revision.
 
+## Repeat acceptance after the application-wide UI redesign
+
+The prior S01–S10 results apply only to the old APK. All ten groups must be repeated on the next authorized APK; earlier results are not overwritten or transferred to a new source revision. The following additions are part of those groups, not a reinstatement of the deep multi-device/fault/outdoor gate:
+
+| Group | UI redesign additions (one phone, disposable data) |
+|---|---|
+| S01 | Map/menu in light and dark, portrait/landscape, enlarged system font; open settings and verify retained values. Reopen offline. |
+| S02–S05 | Compact notes navigation; all four modes; quick task button outside tables, list/table taps, wrapped long cells, live links open/edit, Callout full-reader folding, local image and undo/redo; keyboard and rotation. |
+| S06–S07 | Save/edit point and track including name, list, color and description; open linked objects and archive round trip. Check old and new stable links. |
+| S08 | Local SAF workspace status and device/map lists; page through a sufficiently large disposable inventory if available; cancel removal; old confirmation after refresh must not execute. |
+| S09 | Background/resume and screen recreation; verify no text or selection loss. Enable/disable accessibility service if available; source remains reachable. |
+| S10 | Search, map downloads, coordinate selection/copy, point QR (camera/image/current position/crosshair), route type and progress, navigation actions and stop, graph zoom/reset, track report, instruments/astronomy/diagnostics and timer; check map interaction with system bars and keyboard. |
+
+A02 next checkpoint: require all 25 app regression classes, including AdaptiveActionRowTest; full Lint remains open. Standalone syntax parse and XML comparison do not replace Android compilation, resource linking or runtime tests. Route QR exchange and inherited transit disablement are open functional-scope findings, not counted as passing. Do not mark the new device acceptance complete until the actual APK has been tested. Previously deferred deep checks remain deferred.
+
 ## A. Compilation and automated regression gates
 
 | ID | Check | Required result | Status |
