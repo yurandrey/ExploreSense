@@ -340,6 +340,26 @@ assert notes.count("page.buttonRow(notesHeader)") == 2
 assert "setOnApplyWindowInsetsListener(notesHeader" in notes
 assert "headerPadding+safe.left" in notes and "headerPadding+safe.right" in notes
 
+# Lifecycle audit: preserve only requested results, reject old UI decisions and
+# only deliver selected QR images from the active scanner.
+for token in ('saveForm(lastViewState)', 'out.putBoolean("moment_calculated"',
+              'out.putBoolean("date_calculated"', 'out.putBoolean("week_calculated"',
+              'state.getLong("week_anchor",selected)', 'token==pickerGeneration',
+              'dismissMomentPicker();', 'latitude.removeTextChangedListener(inputs)'):
+    assert token in astro, token
+timers = java("settings/TimeInstrumentFragment.java")
+for token in ("getView()!=reviewedView", "configureDialog!=dialog",
+              "current.remainingMs!=timer.remainingMs", "current.deadlineMs!=timer.deadlineMs",
+              "dismissConfigureDialog();", "handler.removeCallbacks(refresh)"):
+    assert token in timers, token
+for token in ("mPendingImagePoint=result", "if(mResumed) deliverImageResult()",
+              "if (mImageResultReady) deliverImageResult()",
+              "if(!mResumed || !mImageResultReady || isFinishing() || isDestroyed())"):
+    assert token in scanner, token
+for token in ("sensorListener==this && isResumed()", "sensorListener=null;",
+              "sensors.unregisterListener(old)", "handler.removeCallbacks(refresh)"):
+    assert token in diag, token
+
 # Functional preference attributes and types are frozen to the source before
 # the redesign. Display title, summary and icon may be changed deliberately.
 snapshot = json.loads((REPO / "tools/unix/exploresense_ui_preferences.json").read_text(encoding="utf-8"))
