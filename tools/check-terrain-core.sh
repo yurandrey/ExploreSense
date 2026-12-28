@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+: "${JUNIT_JAR:?Set JUNIT_JAR to JUnit 4.13.2}"
+: "${HAMCREST_JAR:?Set HAMCREST_JAR to Hamcrest Core 1.3}"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/classes" "$work/empty-source"
+src=android/app/src/main/java/app/organicmaps/terrain
+testsrc=android/app/src/test/java/app/organicmaps/terrain
+javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -d "$work/classes" "$src/TerrainGrid.java"
+cp="$work/classes:$JUNIT_JAR:$HAMCREST_JAR"
+javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$cp" -d "$work/classes" "$testsrc/TerrainGridTest.java"
+printf 'Terrain core at %s\n' "$(git rev-parse HEAD)"
+java -cp "$cp" org.junit.runner.JUnitCore app.organicmaps.terrain.TerrainGridTest
