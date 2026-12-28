@@ -7,6 +7,19 @@
   android:orientation="vertical">
   <include layout="@layout/place_page_shadow_gap" />
   <com.google.android.material.button.MaterialButton
+    android:id="@+id/es_saved_track_graph"
+    style="@style/MwmWidget.M3.Button.Secondary"
+    android:minHeight="48dp"
+    android:textAllCaps="false"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="16dp"
+    android:text="@string/es_track_graph_choose"
+    android:visibility="gone" />
+  <include
+    android:id="@+id/elevation_profile"
+    layout="@layout/elevation_profile_bottom_sheet" />
+  <com.google.android.material.button.MaterialButton
     android:id="@+id/es_saved_track_analysis"
     style="@style/MwmWidget.M3.Button.Secondary"
     android:minHeight="48dp"
@@ -34,17 +47,4 @@
     android:layout_marginHorizontal="16dp"
     android:text="@string/es_track_measurements_summary"
     android:visibility="gone" />
-  <com.google.android.material.button.MaterialButton
-    android:id="@+id/es_saved_track_graph"
-    style="@style/MwmWidget.M3.Button.Secondary"
-    android:minHeight="48dp"
-    android:textAllCaps="false"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginHorizontal="16dp"
-    android:text="@string/es_track_graph_choose"
-    android:visibility="gone" />
-  <include
-    android:id="@+id/elevation_profile"
-    layout="@layout/elevation_profile_bottom_sheet" />
 </LinearLayout>
