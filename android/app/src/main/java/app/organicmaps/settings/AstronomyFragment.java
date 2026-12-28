@@ -63,6 +63,8 @@ public final class AstronomyFragment extends Fragment
   private TextView prompt, timelineMoment;
   private Button play;
   private ValueAnimator playback;
+  private android.app.Dialog momentPicker;
+  private long selectedCalendarInstant, weekCalendarInstant;
   private long timelineStart, timelineEnd, lastMomentUpdate;
   private String solarDetails, lunarDetails;
   private double chartLat, chartLon, chartRod;
@@ -168,6 +170,13 @@ public final class AstronomyFragment extends Fragment
     height.addTextChangedListener(inputs);
     refreshMoment();
     clearResults();
+    // Restore only results explicitly requested before recreation; never resume animation.
+    if(state!=null)
+    {
+      if(state.getBoolean("moment_calculated")) calculate();
+      if(state.getBoolean("date_calculated")) calculateCalendar(false,state.getLong("date_anchor",selected));
+      if(state.getBoolean("week_calculated")) calculateCalendar(true,state.getLong("week_anchor",selected));
+    }
     return page.root;
   }
 
@@ -227,17 +236,41 @@ public final class AstronomyFragment extends Fragment
   private void pickDate()
   {
     Calendar c = calendar(selected);
-    new DatePickerDialog(requireContext(), (view, year, month, day) -> {
-      setMoment(year, month, day, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
-    }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show();
+    if(!isResumed()) return;
+    dismissMomentPicker();
+    final Button reviewed=date;
+    DatePickerDialog dialog=new DatePickerDialog(requireContext(), (view, year, month, day) -> {
+      if(isResumed() && date==reviewed)
+        setMoment(year, month, day, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
+    }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
+    showMomentPicker(dialog);
   }
 
   private void pickTime()
   {
     Calendar c = calendar(selected);
-    new TimePickerDialog(requireContext(), (view, hour, minute) ->
-        setMoment(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH), hour, minute),
-        c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show();
+    if(!isResumed()) return;
+    dismissMomentPicker();
+    final Button reviewed=time;
+    TimePickerDialog dialog=new TimePickerDialog(requireContext(), (view, hour, minute) -> {
+      if(isResumed() && time==reviewed)
+        setMoment(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH), hour, minute);
+    }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true);
+    showMomentPicker(dialog);
+  }
+
+  private void showMomentPicker(android.app.Dialog dialog)
+  {
+    momentPicker=dialog;
+    dialog.setOnDismissListener(d->{ if(momentPicker==dialog) momentPicker=null; });
+    dialog.show();
+  }
+
+  private void dismissMomentPicker()
+  {
+    android.app.Dialog old=momentPicker;
+    momentPicker=null;
+    if(old!=null) old.dismiss();
   }
 
   private void setMoment(int year, int month, int day, int hour, int minute)
@@ -479,12 +512,18 @@ public final class AstronomyFragment extends Fragment
 
   @Override public void onPause()
   {
+    dismissMomentPicker();
     stopPlayback();
     super.onPause();
   }
 
   /** Week starts today in the selected zone, independent of the selected ephemeris date. */
   private void calculateCalendar(boolean week)
+  {
+    calculateCalendar(week,week ? System.currentTimeMillis() : selected);
+  }
+
+  private void calculateCalendar(boolean week,long instant)
   {
     TextView output = week ? weekCalendarText : selectedCalendarText;
     output.setText("");
@@ -495,7 +534,6 @@ public final class AstronomyFragment extends Fragment
       message(R.string.es_astro_bad_coordinates);
       return;
     }
-    long instant = week ? System.currentTimeMillis() : selected;
     int year = calendar(instant).get(Calendar.YEAR);
     if (year < 1900 || year > 2100)
     {
@@ -525,6 +563,8 @@ public final class AstronomyFragment extends Fragment
       }
       output.setText(text);
       output.setVisibility(View.VISIBLE);
+      if(week) weekCalendarInstant=instant;
+      else selectedCalendarInstant=instant;
     }
     catch (IllegalArgumentException ex)
     {
@@ -542,13 +582,22 @@ public final class AstronomyFragment extends Fragment
       out.putString("longitude", longitude.getText().toString());
       out.putString("height", height.getText().toString());
       out.putBoolean("utc", utc.isChecked());
+      out.putBoolean("moment_calculated",timelineEnd>timelineStart && momentPanel.getVisibility()==View.VISIBLE);
+      out.putBoolean("date_calculated",selectedCalendarText.getVisibility()==View.VISIBLE);
+      out.putBoolean("week_calculated",weekCalendarText.getVisibility()==View.VISIBLE);
+      out.putLong("date_anchor",selectedCalendarInstant);
+      out.putLong("week_anchor",weekCalendarInstant);
     }
     super.onSaveInstanceState(out);
   }
 
   @Override public void onDestroyView()
   {
+    dismissMomentPicker();
     stopPlayback();
+    latitude.removeTextChangedListener(inputs);
+    longitude.removeTextChangedListener(inputs);
+    height.removeTextChangedListener(inputs);
     dayChart = null;
     timelinePanel = momentPanel = null;
     prompt=timelineMoment=null;
