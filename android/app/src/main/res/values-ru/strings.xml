@@ -2034,4 +2034,6 @@
     <string name="es_ui_ws_page">%1$d–%2$d из %3$d</string>
     <string name="es_ui_notes_open_link">Открыть заметку или объект карты</string>
     <string name="es_ui_notes_edit_link">Редактировать ссылку</string>
+    <string name="es_ui_nav_actions">Действия навигации</string>
+    <string name="es_ui_nav_switch_target">Переключить между следующей точкой и конечной целью</string>
 </resources>
