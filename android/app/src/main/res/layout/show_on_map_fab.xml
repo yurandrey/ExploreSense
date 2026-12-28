@@ -9,5 +9,7 @@
   style="@style/MwmWidget.ExtendedFAB"
   app:icon="@drawable/ic_show_on_map"
   android:text="@string/search_show_on_map"
+  android:textAllCaps="false"
+  android:minHeight="48dp"
   android:clickable="true"
   android:focusable="true" />
