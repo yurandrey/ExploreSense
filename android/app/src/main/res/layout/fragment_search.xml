@@ -22,8 +22,7 @@
           android:id="@+id/toolbar"
           layout="@layout/toolbar_with_search_no_elevation"
           android:layout_width="match_parent"
-          android:layout_height="wrap_content"
-          app:layout_scrollFlags="0"/>
+          android:layout_height="wrap_content"/>
     </com.google.android.material.appbar.AppBarLayout>
 
     <FrameLayout
@@ -51,7 +50,8 @@
           android:id="@+id/pages"
           style="@style/MwmWidget.Floating"
           android:layout_width="match_parent"
-          android:layout_height="match_parent"/>
+          android:layout_height="0dp"
+          android:layout_weight="1"/>
       </LinearLayout>
 
       <!-- Results -->
