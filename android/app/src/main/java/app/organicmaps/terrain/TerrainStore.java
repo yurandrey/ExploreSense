@@ -37,7 +37,7 @@ public final class TerrainStore
     }
   }
 
-  public record Coverage(List<TerrainTileKey> tiles,long recordBytes,long budget)
+  public record Coverage(List<TerrainTileKey> tiles,long recordBytes,long budget,int interruptedImports)
   {
     public Coverage { tiles=List.copyOf(tiles); }
   }
@@ -179,11 +179,17 @@ public final class TerrainStore
     {
       checkBinding();
       List<TerrainTileKey> keys=new ArrayList<>();
+      int interrupted=0;
       for(File file:entries(root))
       {
         String name=file.getName();
         if(name.equals(MANIFEST)) continue;
-        if(name.startsWith(".tile-") && name.endsWith(".tmp")) continue;
+        if(isStage(name))
+        {
+          if(!child(root,name).isFile()) throw new IOException("Invalid DEM staging entry");
+          interrupted++;
+          continue;
+        }
         if(!name.endsWith(".hgt.est")) throw new IOException("Unexpected DEM entry: "+name);
         TerrainTileKey key;
         try { key=TerrainTileKey.parse(name.substring(0,name.length()-4)); }
@@ -196,7 +202,29 @@ public final class TerrainStore
       keys.sort(Comparator.comparingInt(TerrainTileKey::south).thenComparingInt(TerrainTileKey::west));
       long bytes=keys.size()*recordBytes();
       if(bytes>description.byteBudget()) throw new IOException("DEM dataset exceeds declared budget");
-      return new Coverage(keys,bytes,description.byteBudget());
+      return new Coverage(keys,bytes,description.byteBudget(),interrupted);
+    }
+  }
+
+  private static boolean isStage(String name)
+  { return name.startsWith(".tile-") && name.endsWith(".tmp"); }
+
+  /** Explicitly remove only interrupted tile staging files, never committed records.
+   * Call from an approved maintenance operation, not on open or on query. */
+  public int discardInterruptedImports() throws IOException
+  {
+    synchronized(LOCK)
+    {
+      coverage();
+      int removed=0;
+      for(File entry:entries(root))
+      {
+        if(!isStage(entry.getName())) continue;
+        File file=child(root,entry.getName());
+        if(!file.isFile() || !file.delete()) throw new IOException("Cannot discard DEM staging file");
+        removed++;
+      }
+      return removed;
     }
   }
 
@@ -260,6 +288,8 @@ public final class TerrainStore
     synchronized(LOCK)
     {
       Coverage inventory=coverage();
+      if(inventory.interruptedImports()!=0)
+        throw new IOException("Review interrupted DEM imports before importing more");
       File destination=child(root,recordName(key));
       boolean exists=destination.exists();
       if(!exists && inventory.recordBytes()+recordBytes()>description.byteBudget())
@@ -307,7 +337,7 @@ public final class TerrainStore
   }
 
   /** Used by a source on cache miss. Checksum is computed during decoding. */
-  TerrainGrid readTile(TerrainTileKey key) throws IOException
+  TerrainGrid readTile(TerrainTileKey key,Runnable beforeDecode) throws IOException
   {
     synchronized(LOCK)
     {
@@ -317,6 +347,7 @@ public final class TerrainStore
       try(var in=recordInput(file))
       {
         byte[] expected=readHeader(in,key);
+        beforeDecode.run();
         MessageDigest md=digest();
         var stream=new DigestInputStream(in,md);
         TerrainGrid grid=HgtTileReader.read(stream,payloadBytes(),key,description.metadata().datum());
