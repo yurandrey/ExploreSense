@@ -20,6 +20,9 @@
 
   <com.google.android.material.button.MaterialButton
     android:id="@+id/es_attach_note"
+    style="@style/MwmWidget.M3.Button.Secondary"
+    android:minHeight="48dp"
+    android:textAllCaps="false"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginStart="@dimen/margin_base"
@@ -37,14 +40,22 @@
     android:visibility="gone" />
   <com.google.android.material.button.MaterialButton
     android:id="@+id/es_edit_linked_note"
+    style="@style/MwmWidget.M3.Button.Secondary"
+    android:minHeight="48dp"
+    android:textAllCaps="false"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_marginHorizontal="16dp"
     android:text="@string/es_note_edit"
     android:visibility="gone" />
   <com.google.android.material.button.MaterialButton
     android:id="@+id/es_detach_note"
+    style="@style/MwmWidget.M3.Button.Secondary"
+    android:minHeight="48dp"
+    android:textAllCaps="false"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_marginHorizontal="16dp"
     android:text="@string/es_note_detach"
     android:visibility="gone" />
 
