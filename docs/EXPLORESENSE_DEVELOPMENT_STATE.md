@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.4.3 application-wide UI redesign, fifth pass (2026-12-28)
+
+QR menu scan/current position/map center, restored missing center entry and exact crosshair target, scanner guide and persistent QR copy display, numeric format previews and ten-format coordinate/link copy, sorted paged workspace device/resource/installed lists with counts and details. Source checkpoint 949bd918a7fe0a2183f2a8387df4219ffd52636a; exact lightweight CI run 52359344226/job 161946963315 passed (203 pure Java tests, 39 classes, 69 preserved preference entries, 49 UI labels, 204 workspace/notes references). Existing geo QR point payload, formats, workspace operations and confirmations preserved; route QR exchange remains a roadmap audit item, not newly implemented. No Android compile or APK request. Continue live notes and adaptive navigation/dialog consistency; then comprehensive feature audit and repeated acceptance. Full Lint and V1.0 deferred checks remain pending.
+
 ## V0.4.3 application-wide UI redesign, fourth pass (2026-12-28)
 
 Astronomy grouped cards and labeled fields, hidden empty results, selected time in chart, theme-specific curve colors, compact tilt/level/speed/compass/variometer, sensor list sorted with original identity, diagnostic chart contrast and channel-dependent height. Source checkpoint 55ec28868c820ab90484222f11da5e0cce7ab9d7; exact lightweight CI run 52356461986/job 161937092036 passed (203 pure Java tests, 39 classes, 69 preserved preference entries, 44 UI labels, 204 workspace/notes references). Existing calculations, sensor lifecycle, data bounds and diagnostic actions retained. No Android compile or APK request. Continue QR/coordinates, workspace dynamic rows, notes and remaining adaptive navigation UI; then comprehensive feature audit and repeated acceptance. Full Lint and V1.0 deferred checks remain pending.
