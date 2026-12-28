@@ -155,6 +155,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     notesHeader=new LinearLayout(context);
     notesHeader.setOrientation(LinearLayout.VERTICAL);
     notesHeader.setPadding(page.dp(8),0,page.dp(8),0);
+    final int headerPadding=page.dp(8);
+    // The pinned header is a sibling of the inset-aware document scroll view.
+    // Apply its own horizontal safe area (landscape cutouts/system bars).
+    androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(notesHeader,(v,insets)->{
+      var safe=insets.getInsets(app.organicmaps.util.WindowInsetUtils.TYPE_SAFE_DRAWING);
+      v.setPadding(headerPadding+safe.left,0,headerPadding+safe.right,0);
+      return insets;
+    });
     notesRoot.addView(notesHeader,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     notesRoot.addView(page.root,new LinearLayout.LayoutParams(
@@ -520,7 +528,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     {
       var folders = store.folders();
       if (!folder.isEmpty() && !folders.contains(folder)) folder = "";
-      LinearLayout actions=page.row(notesHeader);
+      LinearLayout actions=page.buttonRow(notesHeader);
       if(!folder.isEmpty())
         compactButton(actions,R.string.es_notes_parent,"↑",()->{
           folder=NotesStore.parent(folder); renderList();
@@ -823,7 +831,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     // Keep navigation and actions above the document, not below a long note.
     page.body.setFocusableInTouchMode(true);
     page.body.requestFocus();
-    LinearLayout actions=page.row(notesHeader);
+    LinearLayout actions=page.buttonRow(notesHeader);
     compactButton(actions,R.string.es_notes_done,null,()->{ if(save()) leaveEditor(); });
     modeButton=compactButton(actions,R.string.es_notes_inline_mode,null,this::chooseNoteMode);
     compactButton(actions,R.string.es_notes_actions,"⋮",()->chooseEditorActions(id));
