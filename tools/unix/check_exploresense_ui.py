@@ -276,6 +276,53 @@ for token in ("MarkdownCallouts.FoldState", "folds.toggle", "callout.collapsed",
               "MarkdownTasks", "builder.linkResolver((target, link) -> {})"):
     assert token in reader, token
 
+# Navigation and adaptive controls. Both navigation orientation layouts
+# retain the shared top/bottom views and all active actions.
+for name in ("layout/layout_nav.xml", "layout-land/layout_nav.xml"):
+    root = xml(name)
+    assert all(ids(root)[i] == 1 for i in ("navigation_frame", "nav_bottom_sheet", "nav_bottom_sheet_nav_bar"))
+    assert {node.get("layout") for node in root.iter("include")} == {
+        "@layout/layout_nav_top", "@layout/layout_nav_bottom"}
+nav_top = xml("layout/layout_nav_top.xml")
+assert all(ids(nav_top)[i] == 1 for i in ("nav_next_turn_frame", "nav_next_next_turn_frame",
+    "street_frame", "street", "distance", "circle_exit", "lanes", "nav_speed_limit", "nav_current_speed"))
+street = next(node for node in nav_top.iter() if node.get(A+"id") == "@+id/street_frame")
+assert street.get(APP+"layout_constraintStart_toEndOf") == "@id/nav_next_turn_container"
+nav_bottom = xml("layout/layout_nav_bottom.xml")
+assert all(ids(nav_bottom)[i] == 1 for i in ("nav_bottom_frame","line_frame","es_nav_actions",
+    "navigation_progress","settings","track_recording","stop"))
+assert ids(nav_bottom)["tts_volume"] == 0
+summary = xml("layout/layout_nav_bottom_numbers.xml")
+assert summary.tag == "app.organicmaps.widget.AdaptiveActionRow"
+assert all(ids(summary)[i] == 1 for i in ("eta_container","eta_value","eta_am_pm","eta_destination",
+    "eta_icon","es_nav_time_summary","time_values_container","time_hour_value","time_hour_dimen",
+    "time_minute_value","time_minute_dimen","distance_container","distance_value","distance_dimen",
+    "dots_switch","routing_state","rebuild_route","rebuilding_route_progress_bar"))
+nav = java("widget/menu/NavMenu.java")
+for token in ("toggleNavMenu()", "toggleInfoDisplay()", "mRouteProgress.setOnClickListener",
+              "pref_nav_menu_final_destination", "Framework.nativeAutoReroute()", "onStopClicked()",
+              "onSettingsClicked()", "onTrackRecordingClicked()", "setIntermediateStopsProgress"):
+    assert token in nav, token
+assert "TtsPlayer.setEnabled" not in nav
+router = xml("layout/routing_plan.xml")
+toolbar = next(node for node in router.iter() if node.get(A+"id") == "@+id/toolbar")
+modes = next(node for node in toolbar.iter() if node.get(A+"id") == "@+id/es_route_modes_scroll")
+assert modes.get(A+"layout_toEndOf") == "@id/back" and modes.get(A+"layout_toStartOf") == "@id/routing_options_btn"
+assert all(ids(modes)[i] == 1 for i in ("route_type","progress_frame","vehicle","pedestrian",
+    "transit","bicycle","ruler","progress_vehicle","progress_pedestrian","progress_transit","progress_bicycle","progress_ruler"))
+adaptive = java("widget/AdaptiveActionRow.java")
+assert "child.getVisibility()==GONE" in adaptive and "required>available" in adaptive
+assert "setOrientation(stacked?VERTICAL:HORIZONTAL)" in adaptive
+assert "dp(680)" in java("settings/InstrumentPage.java")
+for cls in ("TimeInstrumentFragment","StepCounterFragment","AstronomyFragment"):
+    assert "page.buttonRow(" in java("settings/"+cls+".java")
+chooser = xml("layout/position_chooser.xml")
+assert all(ids(chooser)[i] == 1 for i in ("toolbar_point_chooser","done"))
+assert "mPointChooser.findViewById(R.id.done).setOnClickListener" in activity
+assert "SOFT_INPUT_ADJUST_RESIZE" in java("util/PaletteAlertDialogBuilder.java")
+details = xml("layout/place_page_details.xml")
+assert sum(v.get("layout") == "@layout/place_page_latlon" for v in details.iter("include")) == 1
+
 # Functional preference attributes and types are frozen to the source before
 # the redesign. Display title, summary and icon may be changed deliberately.
 snapshot = json.loads((REPO / "tools/unix/exploresense_ui_preferences.json").read_text(encoding="utf-8"))
@@ -331,4 +378,4 @@ for cls in ("DiagnosticChartPreference", "InstrumentDisplayPreference"):
         assert len(tag) <= 23, f"Overlong log tag: {tag}"
 
 print(f"ExploreSense UI source checks passed: {count} preserved preference entries, "
-      f"{len(refs)} localized UI labels, map/menu/route/layer/search/download/place/editor/chart/track/instrument/astronomy/diagnostic/QR/coordinate/workspace/notes controls")
+      f"{len(refs)} localized UI labels, map/menu/route/layer/search/download/place/editor/chart/track/instrument/astronomy/diagnostic/QR/coordinate/workspace/notes/navigation/adaptive controls")
