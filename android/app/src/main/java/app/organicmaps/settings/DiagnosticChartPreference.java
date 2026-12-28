@@ -26,7 +26,8 @@ public final class DiagnosticChartPreference extends Preference
   private static final int CAPACITY = 601;
   private static final int MAX_CHANNELS = 4;
   private static final int MAX_BARS = 16;
-  private static final int[] COLORS = {0xff347ecc, 0xff22845b, 0xffd66a20, 0xff9358c7};
+  private static final int[] LIGHT_COLORS = {0xff2164ae,0xff18714a,0xffa64a11,0xff7541ac};
+  private static final int[] DARK_COLORS = {0xff86bcff,0xff76dca3,0xffffb478,0xffd6b1ff};
   private final ArrayDeque<Sample> samples = new ArrayDeque<>();
   private GnssStatusCompat satellites;
   private long satelliteTime = -1;
@@ -55,6 +56,11 @@ public final class DiagnosticChartPreference extends Preference
   public void setSkyMode(boolean sky)
   {
     skyMode = sky;
+    if(bound!=null)
+    {
+      bound.setContentDescription(getContext().getString(skyMode?R.string.es_diag_sky_chart:R.string.es_diag_history_chart));
+      bound.requestLayout();
+    }
     redraw();
   }
 
@@ -67,7 +73,9 @@ public final class DiagnosticChartPreference extends Preference
       if (dt < 100_000_000L) return;
       if (samples.peekLast().values.length != Math.min(MAX_CHANNELS, values.length)) samples.clear();
     }
+    int previousChannels=samples.isEmpty()?0:samples.peekLast().values.length;
     samples.addLast(new Sample(time, values));
+    if(bound!=null && previousChannels!=samples.peekLast().values.length) bound.requestLayout();
     while (samples.size() > CAPACITY ||
         time - samples.peekFirst().time > HISTORY_NS) samples.removeFirst();
   }
@@ -82,6 +90,7 @@ public final class DiagnosticChartPreference extends Preference
   public void clear()
   {
     samples.clear();
+    if(bound!=null) bound.requestLayout();
     satellites = null;
     satelliteTime = -1;
     redraw();
@@ -117,12 +126,20 @@ public final class DiagnosticChartPreference extends Preference
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float density;
     private final int ink;
+    private final int[] colors;
 
     ChartView(Context context)
     {
       super(context);
       density = getResources().getDisplayMetrics().density;
       ink = new TextView(context).getCurrentTextColor();
+      int surface=app.organicmaps.util.ThemeUtils.getColor(context,
+          com.google.android.material.R.attr.colorSurfaceContainerLow);
+      colors=androidx.core.graphics.ColorUtils.calculateLuminance(surface)<0.5?DARK_COLORS:LIGHT_COLORS;
+      android.graphics.drawable.GradientDrawable background=new android.graphics.drawable.GradientDrawable();
+      background.setColor(surface);
+      background.setCornerRadius(dp(16));
+      setBackground(background);
       setContentDescription(context.getString(skyMode ? R.string.es_diag_sky_chart : R.string.es_diag_history_chart));
     }
 
@@ -130,7 +147,9 @@ public final class DiagnosticChartPreference extends Preference
 
     @Override protected void onMeasure(int widthSpec, int heightSpec)
     {
-      setMeasuredDimension(MeasureSpec.getSize(widthSpec), resolveSize((int) dp(skyMode ? 440 : 330), heightSpec));
+      int channels=samples.isEmpty()?1:samples.peekLast().values.length;
+      setMeasuredDimension(MeasureSpec.getSize(widthSpec),
+          resolveSize((int)dp(skyMode?440:Math.max(240,channels*92+50)),heightSpec));
     }
 
     private void label(Canvas c, String text, float x, float y, float size)
@@ -240,7 +259,7 @@ public final class DiagnosticChartPreference extends Preference
         return;
       }
       int channels=samples.peekLast().values.length;
-      float left=dp(54), right=getWidth()-dp(12), section=dp(280)/channels;
+      float left=dp(60), right=getWidth()-dp(12), section=(getHeight()-dp(50))/channels;
       long start=now-HISTORY_NS;
       for (int axis=0;axis<channels;axis++)
       {
@@ -267,24 +286,24 @@ public final class DiagnosticChartPreference extends Preference
           if (Float.isNaN(value)||Float.isInfinite(value)) { previousTime=0; continue; }
           float xx=left+(right-left)*(float)((sample.time-start)/(double)HISTORY_NS);
           float yy=range==0?(top+bottom)/2:bottom-(bottom-top)*(float)((value-min)/range);
-          p.setColor(COLORS[axis]); p.setStrokeWidth(dp(1.7f)); p.setStyle(Paint.Style.FILL);
+          p.setColor(colors[axis]); p.setStrokeWidth(dp(2)); p.setStyle(Paint.Style.FILL);
           if (previousTime>0 && sample.time-previousTime<=2_000_000_000L) c.drawLine(px,py,xx,yy,p);
           else c.drawCircle(xx,yy,dp(2),p);
           px=xx; py=yy; previousTime=sample.time;
         }
       }
-      label(c,"−60 s",left,dp(324),10);
-      label(c,"0 s",right-dp(17),dp(324),10);
+      label(c,"−60 s",left,getHeight()-dp(9),10);
+      label(c,"0 s",right-dp(17),getHeight()-dp(9),10);
     }
 
     private int color(int constellation)
     {
       return switch (constellation)
       {
-        case 1 -> COLORS[0];
-        case 3 -> COLORS[2];
-        case 5 -> COLORS[3];
-        case 6 -> COLORS[1];
+        case 1 -> colors[0];
+        case 3 -> colors[2];
+        case 5 -> colors[3];
+        case 6 -> colors[1];
         default -> ink;
       };
     }
