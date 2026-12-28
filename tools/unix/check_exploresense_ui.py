@@ -335,6 +335,11 @@ form = java("settings/InstrumentPage.java")
 assert "onMeasure(int widthSpec,int heightSpec)" in form
 assert "params.width=Math.min(available,dp(680))" in form
 
+# Pinned notes header is separate from scrollable document insets.
+assert notes.count("page.buttonRow(notesHeader)") == 2
+assert "setOnApplyWindowInsetsListener(notesHeader" in notes
+assert "headerPadding+safe.left" in notes and "headerPadding+safe.right" in notes
+
 # Functional preference attributes and types are frozen to the source before
 # the redesign. Display title, summary and icon may be changed deliberately.
 snapshot = json.loads((REPO / "tools/unix/exploresense_ui_preferences.json").read_text(encoding="utf-8"))
