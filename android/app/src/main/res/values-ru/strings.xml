@@ -2027,4 +2027,9 @@
     <string name="es_ui_astro_moment">Дата и время</string>
     <string name="es_ui_astro_help">Особенности расчётов</string>
     <string name="es_ui_diagnostics_help">О показаниях</string>
+    <string name="es_ui_qr_center_unavailable">Выбор точки доступен вне построения маршрута, навигации и другого выбора точки.</string>
+    <string name="es_ui_coordinate_copy_formats">Копировать координаты или ссылку</string>
+    <string name="es_ui_ws_device_details">Сведения об устройстве</string>
+    <string name="es_ui_ws_count">%1$s (%2$d)</string>
+    <string name="es_ui_ws_page">%1$d–%2$d из %3$d</string>
 </resources>
