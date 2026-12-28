@@ -956,7 +956,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     String source=editor.getText().toString();
     long token=beginLinkReview();
     int[] labels={R.string.es_notes_copy,R.string.es_notes_backlinks,R.string.es_notes_assignments_action,
-        R.string.es_notes_move,R.string.es_notes_delete};
+        R.string.es_notes_move,R.string.es_notes_delete,R.string.es_notes_undo,R.string.es_notes_redo};
     CharSequence[] choices=new CharSequence[labels.length];
     for(int i=0;i<labels.length;i++) choices[i]=getText(labels[i]);
     linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_actions)
@@ -976,6 +976,8 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
             case 2 -> showAssignments(id);
             case 3 -> chooseMove();
             case 4 -> confirmDelete(id);
+            case 5 -> moveHistory(true);
+            case 6 -> moveHistory(false);
           }
         }).setNegativeButton(android.R.string.cancel,null).show();
   }
