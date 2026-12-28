@@ -74,6 +74,7 @@ public final class CopernicusDged
     final long length;
     final ByteOrder order;
     final Map<Integer,Tag> tags=new HashMap<>();
+    final java.util.List<long[]> metadataRanges=new java.util.ArrayList<>();
     Reader(File path) throws IOException
     {
       file=new RandomAccessFile(path,"r");
@@ -89,7 +90,9 @@ public final class CopernicusDged
         long ifd=u32();
         seek(ifd,2);
         int n=u16();
-        if(n<1 || n>512 || ifd+2+12L*n+4>length) throw new IOException("Invalid TIFF directory");
+        if(n<1 || n>512 || ifd<8 || ifd+2+12L*n+4>length) throw new IOException("Invalid TIFF directory");
+        metadataRanges.add(new long[]{0,8});
+        metadataRanges.add(new long[]{ifd,ifd+2+12L*n+4});
         for(int i=0;i<n;i++)
         {
           int id=u16(),type=u16();long count=u32();
@@ -120,7 +123,9 @@ public final class CopernicusDged
       if(t.count<1 || t.count>limit) throw new IOException("Invalid TIFF tag count");
       int bytes=(int)t.count*unit;
       if(bytes<=4) return buffer(t.field);
-      byte[] raw=new byte[bytes];seek(buffer(t.field).getInt()&0xffffffffL,bytes);
+      long offset=buffer(t.field).getInt()&0xffffffffL;
+      byte[] raw=new byte[bytes];seek(offset,bytes);
+      metadataRanges.add(new long[]{offset,offset+bytes});
       file.readFully(raw);return buffer(raw);
     }
     long[] integers(int id,int limit) throws IOException
@@ -158,13 +163,13 @@ public final class CopernicusDged
         !close(tie[3],key.west()) || !close(tie[4],key.south()+1) || !close(tie[5],0))
       throw new IOException("DGED grid registration mismatch");
     long[] keys=r.integers(34735,1024);
-    if(keys.length<4 || keys[0]!=1 || keys[1]!=1 || keys.length!=4+4*keys[3])
+    if(keys.length<4 || keys[0]!=1 || keys[1]!=1 || keys[2]>1 || keys.length!=4+4*keys[3])
       throw new IOException("Invalid GeoKey directory");
     Map<Long,Long> values=new HashMap<>();
     for(int i=4;i<keys.length;i+=4)
     {
       long id=keys[i];
-      if(id==1024 || id==1025 || id==2048 || id==4096 || id==4099)
+      if(id==1024 || id==1025 || id==2048 || id==2050 || id==2054 || id==4096 || id==4099)
       {
         if(keys[i+1]!=0 || keys[i+2]!=1 || values.put(id,keys[i+3])!=null)
           throw new IOException("Invalid coordinate GeoKey");
@@ -172,6 +177,8 @@ public final class CopernicusDged
     }
     if(!Long.valueOf(2).equals(values.get(1024L)) || !Long.valueOf(2).equals(values.get(1025L)) ||
         !Long.valueOf(4326).equals(values.get(2048L)) ||
+        values.containsKey(2050L) && !Long.valueOf(6326).equals(values.get(2050L)) ||
+        values.containsKey(2054L) && !Long.valueOf(9102).equals(values.get(2054L)) ||
         values.containsKey(4096L) && !Long.valueOf(3855).equals(values.get(4096L)) ||
         values.containsKey(4099L) && !Long.valueOf(9001).equals(values.get(4099L)))
       throw new IOException("Unsupported DGED coordinate reference");
@@ -222,6 +229,9 @@ public final class CopernicusDged
         var floor=ranges.floorEntry(offsets[i]);var ceil=ranges.ceilingEntry(offsets[i]);
         if(offsets[i]<8 || floor!=null && floor.getValue()>offsets[i] ||
             ceil!=null && offsets[i]+sizes[i]>ceil.getKey()) throw new IOException("Overlapping TIFF strips");
+        for(long[] metadata:r.metadataRanges)
+          if(offsets[i]<metadata[1] && offsets[i]+sizes[i]>metadata[0])
+            throw new IOException("TIFF strip overlaps metadata");
         ranges.put(offsets[i],offsets[i]+sizes[i]);
       }
       float[] values=new float[rows*cols];
