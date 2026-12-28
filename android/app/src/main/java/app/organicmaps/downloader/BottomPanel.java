@@ -18,14 +18,13 @@ import app.organicmaps.sdk.util.log.Logger;
 import app.organicmaps.sdk.util.StringUtils;
 import app.organicmaps.util.UiUtils;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
 class BottomPanel
 {
   private static final String TAG = DownloaderFragment.class.getSimpleName();
 
   private final DownloaderFragment mFragment;
-  private final FloatingActionButton mFab;
+  private final MaterialButton mFab;
   private final MaterialButton mButton;
   private final MaterialButton mCheckUpdatesButton;
 
