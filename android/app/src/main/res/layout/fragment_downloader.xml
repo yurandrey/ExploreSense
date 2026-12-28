@@ -15,6 +15,8 @@
     android:layout_height="wrap_content"
     style="@style/MwmWidget.M3.Button.Secondary"
     android:text="@string/downloader_check_updates_button"
+    android:minHeight="48dp"
+    android:textAllCaps="false"
     android:layout_alignParentBottom="true"
     android:layout_marginLeft="@dimen/margin_base"
     android:layout_marginRight="@dimen/margin_base"/>
@@ -24,6 +26,8 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     style="@style/MwmWidget.M3.Button.Primary"
+    android:minHeight="48dp"
+    android:textAllCaps="false"
     tools:text="@string/downloader_update_all_button"
     android:layout_above="@id/check_updates"
     android:layout_alignWithParentIfMissing="true"
@@ -37,26 +41,31 @@
     android:background="?appBackground"
     android:scrollbars="vertical"
     android:layout_below="@id/toolbar"
-    android:layout_above="@id/action"/>
+    android:layout_above="@id/fab"
+    android:layout_alignWithParentIfMissing="true"
+    android:clipToPadding="false"/>
 
-  <com.google.android.material.floatingactionbutton.FloatingActionButton
+  <com.google.android.material.button.MaterialButton
     android:id="@+id/fab"
-    style="@style/MwmWidget.M3.FAB.Primary"
-    android:layout_width="wrap_content"
+    style="@style/MwmWidget.M3.Button.Primary"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_above="@id/action"
     android:layout_alignWithParentIfMissing="true"
-    android:layout_alignParentEnd="true"
-    android:layout_marginEnd="@dimen/margin_base"
-    android:layout_marginBottom="@dimen/margin_base"
-    app:srcCompat="@drawable/ic_plus"/>
+    android:layout_marginHorizontal="@dimen/margin_base"
+    android:minHeight="48dp"
+    android:textAllCaps="false"
+    android:text="@string/es_ui_add_maps"
+    app:icon="@drawable/ic_plus"
+    app:iconGravity="textStart" />
 
   <app.organicmaps.widget.PlaceholderView
     android:id="@+id/placeholder"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:layout_below="@id/toolbar"
-    android:layout_above="@id/action"
+    android:layout_above="@id/fab"
+    android:layout_alignWithParentIfMissing="true"
     android:paddingStart="@dimen/margin_double_and_half"
     android:paddingEnd="@dimen/margin_double_and_half"
     android:paddingTop="@dimen/placeholder_margin_top"
