@@ -118,6 +118,21 @@ for action in ("showAllResultsOnMap()", "mContactPickerLauncher.launch"):
 for action in ("showSelectedPointQr()", "showBigDirection()", "showCoordinateFormats"):
     assert action in java("widget/placepage/PlacePageView.java"), action
 
+search = xml("layout/fragment_search.xml")
+pager = next(node for node in search.iter() if node.get(A + "id") == "@+id/pages")
+assert pager.get(A + "layout_height") == "0dp" and pager.get(A + "layout_weight") == "1"
+toolbar = next(node for node in search.iter() if node.get(A + "id") == "@+id/toolbar")
+assert not toolbar.get(APP + "layout_scrollFlags")
+panel = java("maplayer/MapDataPanel.java")
+fields = panel.split("public enum Field", 1)[1].split("public final String key", 1)[0]
+assert set(re.findall(r'\b[A-Z_]+\("([a-z_]+)",', fields)) == {
+    "coordinates", "accuracy", "altitude", "speed", "course", "age", "source",
+    "magnetic_heading", "true_heading", "pressure", "pressure_altitude", "calibrated_altitude",
+    "auto_altitude", "vertical_speed", "temperature", "humidity", "light", "map_zoom"}
+for action in ("mView.setOnClickListener(v -> onConfigure.run())", "mMeasurements.subscribe(requested)",
+               "mSubscription.close()", "es_panel_last_fix"):
+    assert action in panel, action
+
 # Functional preference attributes and types are frozen to the source before
 # the redesign. Display title, summary and icon may be changed deliberately.
 snapshot = json.loads((REPO / "tools/unix/exploresense_ui_preferences.json").read_text(encoding="utf-8"))
