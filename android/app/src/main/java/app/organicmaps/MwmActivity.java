@@ -3645,6 +3645,11 @@ public class MwmActivity extends BaseMwmFragmentActivity
       button.setText(labels[i]);
       modes.addView(button);
     }
+    android.widget.TextView samplingTitle=new android.widget.TextView(this);
+    samplingTitle.setText(R.string.es_ui_track_sampling);
+    samplingTitle.setTextSize(18);
+    samplingTitle.setTypeface(samplingTitle.getTypeface(),android.graphics.Typeface.BOLD);
+    body.addView(samplingTitle);
     body.addView(modes);
     modes.check(ids[policy.mode.ordinal()]);
     var seconds=trackNumber(body,R.string.es_track_interval_seconds,policy.seconds);
@@ -3653,9 +3658,15 @@ public class MwmActivity extends BaseMwmFragmentActivity
     android.widget.TextView help=new android.widget.TextView(this);
     help.setText(R.string.es_track_sampling_help);
     body.addView(help);
-    android.widget.TextView fieldsLabel=new android.widget.TextView(this);
-    fieldsLabel.setText(R.string.es_track_measurements_select);
-    body.addView(fieldsLabel);
+    android.widget.Button fieldsButton=(android.widget.Button) getLayoutInflater().inflate(
+        R.layout.es_instrument_button_secondary,body,false);
+    body.addView(fieldsButton,new android.widget.LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+    android.widget.LinearLayout fieldPanel=new android.widget.LinearLayout(this);
+    fieldPanel.setOrientation(android.widget.LinearLayout.VERTICAL);
+    fieldPanel.setVisibility(View.GONE);
+    body.addView(fieldPanel,new android.widget.LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     int[] fieldLabels={R.string.es_track_field_pressure,R.string.es_track_field_temperature,
         R.string.es_track_field_humidity,R.string.es_track_field_light,R.string.es_track_field_vertical_speed,
         R.string.es_track_field_pressure_altitude,R.string.es_track_field_calibrated_altitude,
@@ -3670,11 +3681,25 @@ public class MwmActivity extends BaseMwmFragmentActivity
       checks[i]=new android.widget.CheckBox(this);
       checks[i].setText(fieldLabels[i]);
       checks[i].setChecked((mask&fields[i].bit)!=0);
-      body.addView(checks[i]);
+      fieldPanel.addView(checks[i]);
     }
     android.widget.TextView fieldsHelp=new android.widget.TextView(this);
     fieldsHelp.setText(R.string.es_track_measurements_help);
-    body.addView(fieldsHelp);
+    fieldPanel.addView(fieldsHelp);
+    Runnable updateFields=()->{
+      int count=0;
+      for(var checkbox:checks) if(checkbox.isChecked()) count++;
+      fieldsButton.setText(getString(R.string.es_ui_track_fields,count)+
+          (fieldPanel.getVisibility()==View.VISIBLE?" ▴":" ▾"));
+      androidx.core.view.ViewCompat.setStateDescription(fieldsButton,getString(
+          fieldPanel.getVisibility()==View.VISIBLE?R.string.es_ui_expanded:R.string.es_ui_collapsed));
+    };
+    fieldsButton.setOnClickListener(v->{
+      fieldPanel.setVisibility(fieldPanel.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);
+      updateFields.run();
+    });
+    for(var checkbox:checks) checkbox.setOnCheckedChangeListener((v,checked)->updateFields.run());
+    updateFields.run();
     Runnable update=() -> {
       seconds.setEnabled(modes.getCheckedRadioButtonId()!=ids[1]);
       meters.setEnabled(modes.getCheckedRadioButtonId()!=ids[0]);
@@ -3848,7 +3873,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       items.add(new MenuBottomSheetItem(R.string.start_track_recording, R.drawable.ic_track_recording_off, -1,
                                         this::onTrackRecordingOptionSelected));
       items.add(MenuBottomSheetItem.section(R.string.es_ui_menu_data));
-      items.add(new MenuBottomSheetItem(R.string.es_notes_title, R.drawable.ic_bookmarks,
+      items.add(new MenuBottomSheetItem(R.string.es_notes_title, R.drawable.ic_es_notes,
                                         () -> startActivity(new Intent(this, app.organicmaps.settings.NotesActivity.class))));
       items.add(new MenuBottomSheetItem(R.string.download_maps, R.drawable.ic_download, getDownloadMapsCounter(),
                                         this::onDownloadMapsOptionSelected));
