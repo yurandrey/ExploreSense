@@ -325,6 +325,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Keep
   public void onRenderingInitializationFinished()
   {
+    // Retire the old subway overlay, including a persisted selection.
+    Framework.nativeSetTransitSchemeEnabled(false);
     ThemeSwitcher.INSTANCE.restart(true);
 
     Framework.nativeRestoreDownloadQueue();
