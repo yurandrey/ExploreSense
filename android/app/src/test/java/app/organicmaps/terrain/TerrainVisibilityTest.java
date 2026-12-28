@@ -100,7 +100,7 @@ public final class TerrainVisibilityTest
       return h(f>.4 && f<.6?100:0);
     }),1000,2,2,260,1);
     assertEquals(TerrainVisibility.Status.UNKNOWN,r.status());
-    assertEquals(1,r.missingTiles());
+    assertEquals(1,r.missingTileSamples());
     assertEquals(1,r.voidSamples());
     assertTrue(r.knownObstruction());
     assertTrue(Double.isNaN(r.samples().get(1).clearanceMeters()));
