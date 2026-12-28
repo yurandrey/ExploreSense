@@ -862,6 +862,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     toolButton(tools,R.string.es_notes_insert_table,"▦",this::chooseTable);
     toolButton(tools,R.string.es_notes_insert_image,"▧",this::chooseImage);
     toolButton(tools,R.string.es_notes_insert_more,"+",this::chooseQuickInsert);
+    undoButton=toolButton(tools,R.string.es_notes_undo,"↶",()->moveHistory(true));
     toolButton(tools,R.string.es_notes_format_bold,"B",()->format(MarkdownSourceEdit.Command.BOLD));
     toolButton(tools,R.string.es_notes_format_italic,"I",()->format(MarkdownSourceEdit.Command.ITALIC));
     toolButton(tools,R.string.es_notes_format_strike,"S̶",()->format(MarkdownSourceEdit.Command.STRIKE));
@@ -869,7 +870,6 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     toolButton(tools,R.string.es_notes_format_list,"•",()->format(MarkdownSourceEdit.Command.BULLET));
     toolButton(tools,R.string.es_notes_format_quote,"❯",()->format(MarkdownSourceEdit.Command.QUOTE));
     toolButton(tools,R.string.es_notes_format_code,"<>",()->format(MarkdownSourceEdit.Command.CODE));
-    undoButton=toolButton(tools,R.string.es_notes_undo,"↶",()->moveHistory(true));
     redoButton=toolButton(tools,R.string.es_notes_redo,"↷",()->moveHistory(false));
 
     MarkdownInlineEditor.SourceView sourceEditor = new MarkdownInlineEditor.SourceView(requireContext());
@@ -886,7 +886,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     editor.setHint(R.string.es_notes_hint);
     editor.setText(draft);
     editor.setSelection(0);
-    inlineEditor = new MarkdownInlineEditor(sourceEditor,this::toggleTask);
+    inlineEditor = new MarkdownInlineEditor(sourceEditor,this::toggleTask,this::chooseLiveLink);
     page.body.addView(editor,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     renderedNote = page.text(page.body, 16, false);
@@ -1509,10 +1509,32 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     });
   }
 
+  private void chooseLiveLink(String reviewed,MarkdownNoteLinks.Inline link)
+  {
+    if(!isResumed() || editor==null || mode!=NoteMode.INLINE ||
+        !reviewed.contentEquals(editor.getText())) return;
+    EditText expected=editor;
+    long token=beginLinkReview();
+    linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(link.label())
+        .setItems(new CharSequence[]{getText(R.string.es_ui_notes_open_link),
+            getText(R.string.es_ui_notes_edit_link)},(d,w)->{
+          if(!currentLink(token,expected,reviewed) || mode!=NoteMode.INLINE) return;
+          if(w==0) openNoteLink(reviewed,link.ref());
+          else
+          {
+            editor.requestFocus();
+            editor.setSelection(link.start(),link.end());
+            InputMethodManager keyboard=(InputMethodManager)requireContext()
+                .getSystemService(Context.INPUT_METHOD_SERVICE);
+            if(keyboard!=null) keyboard.showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT);
+          }
+        }).setNegativeButton(android.R.string.cancel,null).show();
+  }
+
   private void openNoteLink(String reviewed, MarkdownNoteLinks.Ref ref)
   {
     if (!isAdded() || !isResumed() || editor==null || editingId==null ||
-        (mode!=NoteMode.READ && mode!=NoteMode.PREVIEW) ||
+        (mode!=NoteMode.READ && mode!=NoteMode.PREVIEW && mode!=NoteMode.INLINE) ||
         !reviewed.contentEquals(editor.getText())) return;
     var map=ref.wiki?null:MarkdownMapLinks.parse(ref.target);
     if(map!=null)
