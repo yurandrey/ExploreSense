@@ -17,6 +17,8 @@ on:
       - 'android/app/src/main/java/app/organicmaps/search/**'
       - 'android/app/src/main/java/app/organicmaps/downloader/**'
       - 'android/app/src/main/java/app/organicmaps/widget/placepage/**'
+      - 'android/app/src/main/java/app/organicmaps/location/**'
+      - 'android/app/src/main/java/app/organicmaps/ChartController.java'
       - 'tools/unix/check_exploresense_acceptance_reports.py'
       - '.github/workflows/android-check.yaml'
       - 'android/app/src/main/java/app/organicmaps/settings/NotePicker.java'
