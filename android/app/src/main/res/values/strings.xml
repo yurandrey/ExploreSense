@@ -2105,4 +2105,9 @@
     <string name="es_ui_list_actions">List actions</string>
     <string name="es_ui_add_maps">Add maps</string>
     <string name="es_ui_contact_address">Search by contact address</string>
+    <string name="es_ui_chart_reset_zoom">Reset zoom</string>
+    <string name="es_ui_track_geometry">Geometry</string>
+    <string name="es_ui_track_time">Time</string>
+    <string name="es_ui_track_speed">Speed</string>
+    <string name="es_ui_track_rests">Rest stops</string>
 </resources>
