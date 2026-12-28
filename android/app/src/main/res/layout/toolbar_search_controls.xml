@@ -30,7 +30,10 @@
     android:imeOptions="actionSearch|flagNoExtractUi"
     android:textAlignment="viewStart"
     android:inputType="text"
-    android:padding="@dimen/margin_half_plus"
+    android:minHeight="48dp"
+    android:singleLine="true"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="8dp"
     android:textCursorDrawable="@drawable/cursor_drawable" />
 
   <com.google.android.material.progressindicator.CircularProgressIndicator
