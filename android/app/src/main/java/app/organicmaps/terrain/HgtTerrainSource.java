@@ -91,8 +91,7 @@ public final class HgtTerrainSource
     if(store!=null)
     {
       long bytes=2L*metadata.side()*metadata.side();
-      makeRoom(bytes);
-      TerrainGrid grid=store.readTile(key);
+      TerrainGrid grid=store.readTile(key,()->makeRoom(bytes));
       if(grid!=null) remember(key,grid,bytes);
       return grid;
     }
