@@ -177,6 +177,47 @@ for field in ("count", "range", "mean", "sources", "quality"):
 assert "fields.length * STRIDE" in measurement and "field.id - 1" in measurement
 assert "R.string.es_track_measurements_statistics_help" in measurement
 
+# Astronomy and foreground instruments: retain inputs, computations, controls and lifecycle.
+astro = java("settings/AstronomyFragment.java")
+for token in ("R.string.es_astro_latitude", "R.string.es_astro_longitude",
+              "R.string.es_astro_rod", "usePosition()", "pickDate()", "pickTime()",
+              "R.string.es_astro_now", "R.string.es_astro_utc", "calculate()",
+              "calculateCalendar(false)", "calculateCalendar(true)", "shiftHour(-1)",
+              "shiftHour(1)", "startPlayback()", "stopPlayback()", "dayChart.setSelectionListener",
+              "Astronomy.events(Body.SUN", "Astronomy.events(Body.MOON", "Body.POLARIS",
+              "Astronomy.shadow", "R.string.es_astro_help", "timelineMoment.setText",
+              "int days = week ? 7 : 1"):
+    assert token in astro, token
+tilt = java("settings/TiltInstrumentFragment.java")
+for token in ("sensor.subscribe()", "subscription.close()", "reading.rightDeg",
+              "reading.topDeg", "reading.slopeDeg", "R.string.es_tilt_motion_warning"):
+    assert token in tilt, token
+speed = java("maplayer/SpeedometerDialog.java")
+for token in ("fix.hasSpeed()", "MAX_FIX_AGE_NS", "fix.hasSpeedAccuracy()",
+              "LocationState.nativeSwitchToNextMode()", "UnitLocale.getUnits()",
+              "mHandler.removeCallbacks(mRefresh)"):
+    assert token in speed, token
+diagnostics = xml("xml/prefs_measurement_diagnostics.xml")
+assert {node.get(A + "key") for node in diagnostics if node.get(A + "key")} == {
+    "diagnostics_explanation", "diagnostics_providers", "diagnostics_chart",
+    "diagnostics_satellites", "diagnostics_sensor_live", "diagnostics_test_button",
+    "diagnostics_test_result", "diagnostics_nmea", "diagnostics_raw",
+    "diagnostics_provider_list", "diagnostics_sensor_list"}
+diag = java("settings/MeasurementDiagnosticsFragment.java")
+for token in ("getSensorList(Sensor.TYPE_ALL)", "putInt(SENSOR_INDEX, n)",
+              "identity(sensor).equals", "specifications(selected)", "startSensor()",
+              "stopSensor()", "providerTest.start()", "providerTest.stop()",
+              "rawGnss.start()", "rawGnss.stop()", "setDetailedDiagnostics(false)",
+              "chart.offer(timestamp, values)", "chart.updateSatellites"):
+    assert token in diag, token
+diag_chart = java("settings/DiagnosticChartPreference.java")
+for token in ("HISTORY_NS = 60_000_000_000L", "CAPACITY = 601", "MAX_CHANNELS = 4",
+              "MAX_BARS = 16", "satellites.usedInFix", "getCn0DbHz", "sample.time-previousTime"):
+    assert token in diag_chart, token
+instrument = java("settings/InstrumentDisplayPreference.java")
+for token in ("CompassRose.draw", "HeadingAnimation", "sample.isFresh(now)", "Math.abs(speed.value)"):
+    assert token in instrument, token
+
 # Functional preference attributes and types are frozen to the source before
 # the redesign. Display title, summary and icon may be changed deliberately.
 snapshot = json.loads((REPO / "tools/unix/exploresense_ui_preferences.json").read_text(encoding="utf-8"))
@@ -232,4 +273,4 @@ for cls in ("DiagnosticChartPreference", "InstrumentDisplayPreference"):
         assert len(tag) <= 23, f"Overlong log tag: {tag}"
 
 print(f"ExploreSense UI source checks passed: {count} preserved preference entries, "
-      f"{len(refs)} localized UI labels, map/menu/route/layer/search/download/place/editor/chart/track controls")
+      f"{len(refs)} localized UI labels, map/menu/route/layer/search/download/place/editor/chart/track/instrument/astronomy/diagnostic controls")
