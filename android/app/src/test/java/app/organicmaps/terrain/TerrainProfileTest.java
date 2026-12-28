@@ -65,7 +65,9 @@ public final class TerrainProfileTest
 
   @Test public void preservesVerticesAndBoundsIntervals() throws IOException
   {
-    var a=p(47,38), b=p(47.001,38), c=p(47.001,38.002);
+    var a=p(47,38);
+    var b=p(47.001,38);
+    var c=p(47.001,38.002);
     var result=profile(surface(q->h(100)),List.of(a,b,b,c),30,100);
     var samples=result.samples();
     assertEquals(a,samples.get(0).point());
