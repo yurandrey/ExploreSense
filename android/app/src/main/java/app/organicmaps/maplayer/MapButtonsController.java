@@ -210,10 +210,10 @@ public class MapButtonsController extends Fragment
   private void fitBottomButtons()
   {
     if (mFrame == null) return;
-    if (mFrame.findViewById(R.id.btn_instruments) != null && !isInNavigationMode())
+    if (mFrame.findViewById(R.id.es_map_bottom_row) != null && !isInNavigationMode())
     {
-      int[] ids = {R.id.left_button, R.id.btn_search, R.id.btn_weather, R.id.btn_instruments,
-                   R.id.btn_route_planner, R.id.btn_bookmarks, R.id.menu_button, R.id.my_position};
+      int[] ids = {R.id.left_button, R.id.btn_search, R.id.btn_route_planner,
+                   R.id.btn_bookmarks, R.id.menu_button, R.id.my_position};
       int count = 0;
       for (int id : ids)
       {
@@ -632,6 +632,7 @@ public class MapButtonsController extends Fragment
     mMapButtonsViewModel.getMyPositionMode().removeObserver(mMyPositionModeObserver);
     mMapButtonsViewModel.getSearchOption().removeObserver(mSearchOptionObserver);
     mMapButtonsViewModel.getRoutePreviewControlsState().removeObserver(mRoutePreviewControlsObserver);
+    mMapButtonsViewModel.getTrackRecorderState().removeObserver(mTrackRecorderObserver);
   }
 
   @Override
