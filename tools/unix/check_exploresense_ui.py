@@ -323,6 +323,18 @@ assert "SOFT_INPUT_ADJUST_RESIZE" in java("util/PaletteAlertDialogBuilder.java")
 details = xml("layout/place_page_details.xml")
 assert sum(v.get("layout") == "@layout/place_page_latlon" for v in details.iter("include")) == 1
 
+# Audit repairs: revalidate workspace decisions and live visual actions.
+assert "currentResourceReview(WorkspaceSession reviewed)" in workspace
+assert workspace.count("currentResourceReview(current)") >= 7
+assert "name==null || name.isEmpty()?id:name" in workspace
+assert "accessibility.addAccessibilityStateChangeListener(accessibilityChanged)" in inline
+assert "accessibility.removeAccessibilityStateChangeListener(accessibilityChanged)" in inline
+assert "accessibility!=null && accessibility.isEnabled()" in inline
+assert "width>=32" in inline
+form = java("settings/InstrumentPage.java")
+assert "onMeasure(int widthSpec,int heightSpec)" in form
+assert "params.width=Math.min(available,dp(680))" in form
+
 # Functional preference attributes and types are frozen to the source before
 # the redesign. Display title, summary and icon may be changed deliberately.
 snapshot = json.loads((REPO / "tools/unix/exploresense_ui_preferences.json").read_text(encoding="utf-8"))
