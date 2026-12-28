@@ -2,79 +2,77 @@
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto">
 
-  <PreferenceScreen
-    android:key="pref_screen_map_appearance"
-    android:title="@string/es_group_map"
-    app:fragment="app.organicmaps.settings.MapAppearanceSettingsFragment"
-    app:icon="@drawable/ic_show_on_map"
-    android:summary="@string/es_group_map_summary" />
+  <PreferenceCategory android:title="@string/es_ui_settings_map">
+    <PreferenceScreen
+      android:key="pref_screen_map_appearance"
+      android:title="@string/es_group_map"
+      app:fragment="app.organicmaps.settings.MapAppearanceSettingsFragment"
+      app:icon="@drawable/ic_show_on_map"
+      android:summary="@string/es_group_map_summary" />
+    <PreferenceScreen
+      android:key="pref_screen_nav"
+      android:title="@string/es_group_navigation"
+      app:fragment="app.organicmaps.settings.NavigationSettingsFragment"
+      app:icon="@drawable/ic_navigation"
+      android:summary="@string/es_group_navigation_summary" />
+    <PreferenceScreen
+      android:key="pref_screen_positioning"
+      android:title="@string/es_group_positioning"
+      app:fragment="app.organicmaps.settings.PositioningSettingsFragment"
+      app:icon="@drawable/ic_coordinates"
+      android:summary="@string/es_group_positioning_summary" />
+  </PreferenceCategory>
 
-  <PreferenceScreen
-    android:key="pref_screen_interface"
-    android:title="@string/es_group_interface"
-    app:fragment="app.organicmaps.settings.InterfaceSettingsFragment"
-    app:icon="@drawable/ic_phone_android"
-    android:summary="@string/es_group_interface_summary" />
+  <PreferenceCategory android:title="@string/es_ui_settings_data">
+    <PreferenceScreen
+      android:key="pref_screen_map_storage"
+      android:title="@string/es_group_storage"
+      app:fragment="app.organicmaps.settings.MapStorageSettingsFragment"
+      app:icon="@drawable/ic_sd_card"
+      android:summary="@string/es_group_storage_summary" />
+    <PreferenceScreen
+      android:key="pref_screen_data_management"
+      android:title="@string/es_group_backup"
+      app:fragment="app.organicmaps.settings.DataManagementSettingsFragment"
+      app:icon="@drawable/ic_settings_backup_restore"
+      android:summary="@string/es_group_backup_summary" />
+    <PreferenceScreen
+      android:key="pref_screen_external_devices"
+      android:title="@string/es_external_devices"
+      app:fragment="app.organicmaps.settings.ExternalDevicesSettingsFragment"
+      android:summary="@string/es_external_devices_summary" />
+  </PreferenceCategory>
 
-  <PreferenceScreen
-    android:key="pref_screen_nav"
-    android:title="@string/es_group_navigation"
-    app:fragment="app.organicmaps.settings.NavigationSettingsFragment"
-    app:icon="@drawable/ic_navigation"
-    android:summary="@string/es_group_navigation_summary" />
-
-  <PreferenceScreen
-    android:key="pref_screen_positioning"
-    android:title="@string/es_group_positioning"
-    app:fragment="app.organicmaps.settings.PositioningSettingsFragment"
-    app:icon="@drawable/ic_coordinates"
-    android:summary="@string/es_group_positioning_summary" />
-
-  <PreferenceScreen
-    android:key="pref_screen_external_devices"
-    android:title="@string/es_external_devices"
-    app:fragment="app.organicmaps.settings.ExternalDevicesSettingsFragment"
-    android:summary="@string/es_external_devices_summary" />
-
-  <PreferenceScreen
-    android:key="pref_screen_map_storage"
-    android:title="@string/es_group_storage"
-    app:fragment="app.organicmaps.settings.MapStorageSettingsFragment"
-    app:icon="@drawable/ic_sd_card"
-    android:summary="@string/es_group_storage_summary" />
-
-  <PreferenceScreen
-    android:key="pref_screen_data_management"
-    android:title="@string/es_group_backup"
-    app:fragment="app.organicmaps.settings.DataManagementSettingsFragment"
-    app:icon="@drawable/ic_settings_backup_restore"
-    android:summary="@string/es_group_backup_summary" />
-
-  <PreferenceScreen
-    android:key="pref_screen_power"
-    android:title="@string/es_group_power"
-    app:fragment="app.organicmaps.settings.PowerSettingsFragment"
-    app:icon="@drawable/ic_eco"
-    android:summary="@string/es_group_power_summary" />
-
-  <PreferenceScreen
-    android:key="pref_screen_privacy"
-    android:title="@string/es_group_privacy"
-    app:fragment="app.organicmaps.settings.PrivacySettingsFragment"
-    app:icon="@drawable/ic_privacy"
-    android:summary="@string/es_group_privacy_summary" />
-
-  <PreferenceScreen
-    android:key="pref_screen_advanced"
-    android:title="@string/es_group_advanced"
-    app:fragment="app.organicmaps.settings.AdvancedSettingsFragment"
-    app:icon="@drawable/ic_settings_dark"
-    android:summary="@string/es_group_advanced_summary" />
-
-  <Preference
-    android:key="@string/pref_about"
-    android:title="@string/exploresense_about_title"
-    app:icon="@drawable/ic_logo_monochrome_settings"
-    app:singleLineTitle="false" />
+  <PreferenceCategory android:title="@string/es_ui_settings_app">
+    <PreferenceScreen
+      android:key="pref_screen_interface"
+      android:title="@string/es_group_interface"
+      app:fragment="app.organicmaps.settings.InterfaceSettingsFragment"
+      app:icon="@drawable/ic_phone_android"
+      android:summary="@string/es_group_interface_summary" />
+    <PreferenceScreen
+      android:key="pref_screen_power"
+      android:title="@string/es_group_power"
+      app:fragment="app.organicmaps.settings.PowerSettingsFragment"
+      app:icon="@drawable/ic_eco"
+      android:summary="@string/es_group_power_summary" />
+    <PreferenceScreen
+      android:key="pref_screen_privacy"
+      android:title="@string/es_group_privacy"
+      app:fragment="app.organicmaps.settings.PrivacySettingsFragment"
+      app:icon="@drawable/ic_privacy"
+      android:summary="@string/es_group_privacy_summary" />
+    <PreferenceScreen
+      android:key="pref_screen_advanced"
+      android:title="@string/es_group_advanced"
+      app:fragment="app.organicmaps.settings.AdvancedSettingsFragment"
+      app:icon="@drawable/ic_settings_dark"
+      android:summary="@string/es_group_advanced_summary" />
+    <Preference
+      android:key="@string/pref_about"
+      android:title="@string/exploresense_about_title"
+      app:icon="@drawable/ic_logo_monochrome_settings"
+      app:singleLineTitle="false" />
+  </PreferenceCategory>
 
 </androidx.preference.PreferenceScreen>
