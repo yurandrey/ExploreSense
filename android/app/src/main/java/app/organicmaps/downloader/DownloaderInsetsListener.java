@@ -76,16 +76,11 @@ final class DownloaderInsetsListener implements OnApplyWindowInsetsListener
 
     buttonParams.leftMargin = insets.left + baseMargin;
     buttonParams.rightMargin = insets.right + baseMargin;
-    if (isCheckUpdatesButtonVisible)
-      buttonParams.bottomMargin = 0;
-    else
-      buttonParams.bottomMargin = insets.bottom;
+    buttonParams.bottomMargin = isCheckUpdatesButtonVisible ? 0 : insets.bottom;
 
+    fabParams.leftMargin = insets.left + baseMargin;
     fabParams.rightMargin = insets.right + baseMargin;
-    if (isCheckUpdatesButtonVisible || isButtonVisible)
-      fabParams.bottomMargin = baseMargin;
-    else
-      fabParams.bottomMargin = insets.bottom + baseMargin;
+    fabParams.bottomMargin = isCheckUpdatesButtonVisible || isButtonVisible ? 0 : insets.bottom;
 
     mFab.requestLayout();
     mButton.requestLayout();
