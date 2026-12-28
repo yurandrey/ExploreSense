@@ -57,8 +57,10 @@
       android:clickable="true"
       android:focusable="true"
       android:gravity="center_vertical"
-      android:paddingHorizontal="12dp"
-      android:paddingVertical="8dp"
+      android:paddingStart="12dp"
+      android:paddingEnd="12dp"
+      android:paddingTop="8dp"
+      android:paddingBottom="8dp"
       android:textAlignment="viewStart"
       android:textAppearance="@style/MwmTextAppearance.Body1"
       app:drawableEndCompat="@drawable/ic_arrow_down" />
