@@ -53,12 +53,13 @@ public final class StepCounterFragment extends Fragment
   {
     Context context = requireContext();
     InstrumentPage page = new InstrumentPage(context);
-    page.text(page.body, 15, false).setText(R.string.es_steps_help);
-    count = page.text(page.body, 38, true);
-    status = page.text(page.body, 15, true);
-    LinearLayout row = page.row(page.body);
-    start = page.button(row, R.string.es_instrument_start);
+    LinearLayout card=page.card(page.body);
+    count = page.readout(card, 38, false);
+    status = page.text(card, 15, true);
+    LinearLayout row = page.row(card);
+    start = page.primaryButton(row, R.string.es_instrument_start);
     reset = page.button(row, R.string.es_instrument_reset);
+    page.description(page.body,R.string.es_steps_help);
     start.setOnClickListener(v -> {
       localStatus = 0;
       if (StepCountingService.running()) StepCountingService.pauseCounting(requireContext());
