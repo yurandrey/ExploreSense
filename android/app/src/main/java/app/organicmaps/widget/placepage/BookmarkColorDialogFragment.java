@@ -71,8 +71,10 @@ public class BookmarkColorDialogFragment extends DialogFragment
         (GridView) getLayoutInflater().inflate(R.layout.fragment_color_grid, null);
     gView.setAdapter(adapter);
     gView.setOnItemClickListener((parent, view, pos, id) -> {
-      if (mColorSetListener != null)
-        mColorSetListener.onBookmarkColorSet(adapter.getItem(pos));
+      OnBookmarkColorChangeListener listener=mColorSetListener;
+      if(listener==null && getParentFragment() instanceof OnBookmarkColorChangeListener parentListener)
+        listener=parentListener;
+      if(listener!=null) listener.onBookmarkColorSet(adapter.getItem(pos));
       dismiss();
     });
 
