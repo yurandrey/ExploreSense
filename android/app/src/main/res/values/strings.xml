@@ -2110,4 +2110,8 @@
     <string name="es_ui_track_time">Time</string>
     <string name="es_ui_track_speed">Speed</string>
     <string name="es_ui_track_rests">Rest stops</string>
+    <string name="es_ui_astro_position">Location</string>
+    <string name="es_ui_astro_moment">Date and time</string>
+    <string name="es_ui_astro_help">Calculation details</string>
+    <string name="es_ui_diagnostics_help">About these readings</string>
 </resources>
