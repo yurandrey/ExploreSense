@@ -12,22 +12,24 @@
     android:layout_height="wrap_content"
     android:theme="@style/MwmWidget.ToolbarTheme">
 
-      <com.google.android.material.imageview.ShapeableImageView
-        app:tint="@color/image_view"
-        android:id="@+id/save"
-        app:srcCompat="@drawable/ic_done"
-        android:layout_width="?actionBarSize"
-        android:layout_height="?actionBarSize"
-        android:background="?selectableItemBackgroundBorderless"
-        android:layout_gravity="end|center_vertical"
-        android:scaleType="centerInside"
-        android:contentDescription="@string/save" />
+    <com.google.android.material.button.MaterialButton
+      android:id="@+id/save"
+      style="@style/MwmWidget.M3.Button.Primary"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginEnd="8dp"
+      android:layout_gravity="end|center_vertical"
+      android:minHeight="48dp"
+      android:textAllCaps="false"
+      android:text="@string/save" />
   </com.google.android.material.appbar.MaterialToolbar>
-  <FrameLayout
-    style="@style/MwmWidget.FrameLayout.Elevation"
+  <androidx.core.widget.NestedScrollView
+    android:id="@+id/es_object_editor_scroll"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_below="@id/toolbar">
+    android:layout_height="match_parent"
+    android:layout_below="@id/toolbar"
+    android:fillViewport="true"
+    android:clipToPadding="false">
     <include layout="@layout/edit_bookmark_common" />
-  </FrameLayout>
+  </androidx.core.widget.NestedScrollView>
 </RelativeLayout>
