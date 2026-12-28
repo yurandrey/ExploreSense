@@ -82,7 +82,7 @@
       android:title="@string/es_calibration_reset" />
   </PreferenceCategory>
 
-  <Preference android:persistent="false" android:selectable="false"
-    android:summary="@string/es_instruments_explanation" app:singleLineTitle="false" />
+  <Preference android:key="instrument_help" android:persistent="false"
+    android:title="@string/es_ui_instruments_help" app:singleLineTitle="false" />
 
 </androidx.preference.PreferenceScreen>
