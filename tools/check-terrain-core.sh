@@ -8,8 +8,8 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes" "$work/empty-source"
 src=android/app/src/main/java/app/organicmaps/terrain
 testsrc=android/app/src/test/java/app/organicmaps/terrain
-javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -d "$work/classes" "$src/TerrainGrid.java" "$src/TerrainTileKey.java" "$src/HgtTileReader.java" "$src/HgtTerrainSource.java" "$src/TerrainStore.java" "$src/TerrainRegion.java" "$src/TerrainGeometry.java" "$src/TerrainSurface.java" "$src/TerrainProfile.java"
+javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -d "$work/classes" "$src/TerrainGrid.java" "$src/TerrainTileKey.java" "$src/HgtTileReader.java" "$src/HgtTerrainSource.java" "$src/TerrainStore.java" "$src/TerrainRegion.java" "$src/TerrainGeometry.java" "$src/TerrainSurface.java" "$src/TerrainProfile.java" "$src/TerrainDerivatives.java"
 cp="$work/classes:$JUNIT_JAR:$HAMCREST_JAR"
-javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$cp" -d "$work/classes" "$testsrc/TerrainGridTest.java" "$testsrc/HgtTerrainSourceTest.java" "$testsrc/TerrainStoreTest.java" "$testsrc/TerrainRegionTest.java" "$testsrc/TerrainProfileTest.java"
+javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$cp" -d "$work/classes" "$testsrc/TerrainGridTest.java" "$testsrc/HgtTerrainSourceTest.java" "$testsrc/TerrainStoreTest.java" "$testsrc/TerrainRegionTest.java" "$testsrc/TerrainProfileTest.java" "$testsrc/TerrainDerivativesTest.java"
 printf 'Terrain core at %s\n' "$(git rev-parse HEAD)"
-java -cp "$cp" org.junit.runner.JUnitCore app.organicmaps.terrain.TerrainGridTest app.organicmaps.terrain.HgtTerrainSourceTest app.organicmaps.terrain.TerrainStoreTest app.organicmaps.terrain.TerrainRegionTest app.organicmaps.terrain.TerrainProfileTest
+java -cp "$cp" org.junit.runner.JUnitCore app.organicmaps.terrain.TerrainGridTest app.organicmaps.terrain.HgtTerrainSourceTest app.organicmaps.terrain.TerrainStoreTest app.organicmaps.terrain.TerrainRegionTest app.organicmaps.terrain.TerrainProfileTest app.organicmaps.terrain.TerrainDerivativesTest
