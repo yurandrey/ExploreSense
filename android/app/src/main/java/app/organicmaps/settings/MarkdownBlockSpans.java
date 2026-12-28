@@ -7,7 +7,8 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.text.NoCopySpan;
 import android.text.TextPaint;
-import android.text.TextUtils;
+import android.text.Layout;
+import android.text.StaticLayout;
 import android.text.style.ReplacementSpan;
 import app.organicmaps.workspace.MarkdownInlineBlocks;
 import java.util.List;
@@ -60,27 +61,59 @@ final class MarkdownBlockSpans
     TableLine(MarkdownInlineBlocks.Row row,List<String> align,int width)
     { this.row=row; this.align=align; this.width=width; }
 
-    /** Match the actual glyph rectangle using the same geometry as draw().
-     * Only parser-verified, literal checkbox cells can be toggled. */
-    int taskOffset(float x,Paint paint,String source,List<app.organicmaps.workspace.MarkdownTasks.Task> tasks)
+    private int padding(Paint paint)
+    {
+      return Math.max(2,Math.round(paint.getTextSize()*0.25f));
+    }
+
+    private String label(int cell)
+    {
+      return switch(row.cells().get(cell))
+      {
+        case "[ ]" -> "☐";
+        case "[x]","[X]" -> "☑";
+        default -> row.cells().get(cell);
+      };
+    }
+
+    private StaticLayout layout(Paint paint,int cell)
+    {
+      TextPaint text=new TextPaint(paint);
+      if(row.header()) text.setTypeface(Typeface.create(paint.getTypeface(),Typeface.BOLD));
+      float cellWidth=(float)width/row.cells().size();
+      int pad=Math.min((int)(cellWidth/4),padding(paint));
+      String rule=align.get(cell);
+      Layout.Alignment alignment=rule.endsWith(":")?
+          (rule.startsWith(":")?Layout.Alignment.ALIGN_CENTER:Layout.Alignment.ALIGN_OPPOSITE):
+          Layout.Alignment.ALIGN_NORMAL;
+      return StaticLayout.Builder.obtain(label(cell),0,label(cell).length(),text,
+          Math.max(1,(int)cellWidth-2*pad)).setAlignment(alignment)
+          .setIncludePad(false).build();
+    }
+
+    private int height(Paint paint)
+    {
+      int height=0;
+      for(int cell=0;cell<row.cells().size();cell++)
+        height=Math.max(height,layout(paint,cell).getHeight());
+      return height+2*padding(paint);
+    }
+
+    /** Test exactly the painted checkbox inside its wrapped cell. */
+    int taskOffset(float x,float y,Paint paint,String source,List<app.organicmaps.workspace.MarkdownTasks.Task> tasks)
     {
       if(row.separator() || x<0 || x>=width) return -1;
       int columns=row.cells().size();
       float cellWidth=(float)width/columns;
       int cell=Math.min(columns-1,(int)(x/cellWidth));
-      String label=row.cells().get(cell);
-      if(!label.equals("[ ]") && !label.equals("[x]") && !label.equals("[X]")) return -1;
-      Paint copy=new Paint(paint);
-      if(row.header()) copy.setTypeface(Typeface.create(paint.getTypeface(),Typeface.BOLD));
-      float pad=Math.min(cellWidth/4,Math.max(3,paint.getTextSize()*0.3f));
-      String glyph=label.equals("[ ]")?"☐":"☑";
-      float textWidth=copy.measureText(glyph);
-      if(textWidth>cellWidth-2*pad) return -1;
-      float left=cell*cellWidth,right=left+cellWidth,at=left+pad;
-      String rule=align.get(cell);
-      if(rule.endsWith(":"))
-        at=rule.startsWith(":")?left+(cellWidth-textWidth)/2:right-pad-textWidth;
-      if(x<at || x>=at+textWidth) return -1;
+      String raw=row.cells().get(cell);
+      if(!raw.equals("[ ]") && !raw.equals("[x]") && !raw.equals("[X]")) return -1;
+      StaticLayout text=layout(paint,cell);
+      int pad=Math.min((int)(cellWidth/4),padding(paint));
+      if(text.getLineCount()!=1 || y<padding(paint) ||
+          y>=padding(paint)+text.getHeight()) return -1;
+      float local=x-cell*cellWidth-pad;
+      if(local<text.getLineLeft(0) || local>=text.getLineRight(0)) return -1;
       int from=row.start()+1;
       for(int i=0;i<cell;i++)
       {
@@ -99,10 +132,9 @@ final class MarkdownBlockSpans
     {
       if(fm!=null && !row.separator())
       {
-        int pad=Math.max(2,Math.round(paint.getTextSize()*0.22f));
-        fm.ascent-=pad;
+        int required=height(paint);
+        fm.ascent=Math.min(fm.ascent,fm.descent-required);
         fm.top=Math.min(fm.top,fm.ascent);
-        fm.descent+=pad;
         fm.bottom=Math.max(fm.bottom,fm.descent);
       }
       return width;
@@ -121,12 +153,11 @@ final class MarkdownBlockSpans
       }
       int columns=row.cells().size();
       float cellWidth=(float)width/columns;
-      float pad=Math.min(cellWidth/4,Math.max(3,paint.getTextSize()*0.3f));
+      int pad=Math.min((int)(cellWidth/4),padding(paint));
       if(row.header())
       {
         copy.setColor((color&0xffffff)|0x18000000);
         canvas.drawRect(x,top,x+width,bottom,copy);
-        copy.setTypeface(Typeface.create(paint.getTypeface(),Typeface.BOLD));
       }
       for(int i=0;i<columns;i++)
       {
@@ -134,24 +165,10 @@ final class MarkdownBlockSpans
         copy.setColor((color&0xffffff)|0x55000000);
         canvas.drawLine(left,top,left,bottom,copy);
         canvas.drawLine(left,bottom-1,right,bottom-1,copy);
-        String label=switch(row.cells().get(i))
-        {
-          case "[ ]" -> "\u2610";
-          case "[x]","[X]" -> "\u2611";
-          default -> row.cells().get(i);
-        };
-        copy.setColor(color);
-        copy.setTextAlign(Paint.Align.LEFT);
-        String visible=TextUtils.ellipsize(label,new TextPaint(copy),
-            Math.max(0,cellWidth-2*pad),TextUtils.TruncateAt.END).toString();
-        float textWidth=copy.measureText(visible);
-        String rule=align.get(i);
-        float at=left+pad;
-        if(rule.endsWith(":"))
-          at=rule.startsWith(":")?left+(cellWidth-textWidth)/2:right-pad-textWidth;
         int saved=canvas.save();
         canvas.clipRect(left,top,right,bottom);
-        canvas.drawText(visible,at,y,copy);
+        canvas.translate(left+pad,top+padding(paint));
+        layout(paint,i).draw(canvas);
         canvas.restoreToCount(saved);
       }
       copy.setColor((color&0xffffff)|0x55000000);
