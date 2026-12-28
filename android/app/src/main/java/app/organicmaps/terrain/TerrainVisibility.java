@@ -33,7 +33,7 @@ public final class TerrainVisibility
 
   public record Result(TerrainSurface.Info source,Settings settings,double observerOffsetMeters,
       double targetOffsetMeters,double distanceMeters,Status status,List<Sample> samples,
-      int missingTiles,int voidSamples,int lowestClearanceIndex)
+      int missingTileSamples,int voidSamples,int lowestClearanceIndex)
   {
     public Result { samples=List.copyOf(samples); }
     public double minimumInteriorClearanceMeters()
