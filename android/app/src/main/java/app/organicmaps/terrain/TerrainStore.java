@@ -162,7 +162,7 @@ public final class TerrainStore
   }
 
   private long payloadBytes() { return 2L*description.metadata().side()*description.metadata().side(); }
-  private long recordBytes() { return HEADER+payloadBytes(); }
+  public long tileRecordBytes() { return HEADER+payloadBytes(); }
   private static String recordName(TerrainTileKey key) { return key.fileName()+".est"; }
 
   private static void publish(File stage,File destination) throws IOException
@@ -200,7 +200,7 @@ public final class TerrainStore
         keys.add(key);
       }
       keys.sort(Comparator.comparingInt(TerrainTileKey::south).thenComparingInt(TerrainTileKey::west));
-      long bytes=keys.size()*recordBytes();
+      long bytes=keys.size()*tileRecordBytes();
       if(bytes>description.byteBudget()) throw new IOException("DEM dataset exceeds declared budget");
       return new Coverage(keys,bytes,description.byteBudget(),interrupted);
     }
@@ -230,7 +230,7 @@ public final class TerrainStore
 
   private DataInputStream recordInput(File file) throws IOException
   {
-    if(!file.isFile() || file.length()!=recordBytes()) throw new IOException("Invalid DEM record length");
+    if(!file.isFile() || file.length()!=tileRecordBytes()) throw new IOException("Invalid DEM record length");
     return new DataInputStream(new BufferedInputStream(new FileInputStream(file)));
   }
 
@@ -292,7 +292,7 @@ public final class TerrainStore
         throw new IOException("Review interrupted DEM imports before importing more");
       File destination=child(root,recordName(key));
       boolean exists=destination.exists();
-      if(!exists && inventory.recordBytes()+recordBytes()>description.byteBudget())
+      if(!exists && inventory.recordBytes()+tileRecordBytes()>description.byteBudget())
         throw new IOException("DEM storage budget exceeded");
       File stage=File.createTempFile(".tile-",".tmp",root);
       try
