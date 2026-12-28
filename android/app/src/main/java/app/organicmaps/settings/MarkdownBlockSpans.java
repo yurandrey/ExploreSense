@@ -60,6 +60,41 @@ final class MarkdownBlockSpans
     TableLine(MarkdownInlineBlocks.Row row,List<String> align,int width)
     { this.row=row; this.align=align; this.width=width; }
 
+    /** Match the actual glyph rectangle using the same geometry as draw().
+     * Only parser-verified, literal checkbox cells can be toggled. */
+    int taskOffset(float x,Paint paint,String source,List<app.organicmaps.workspace.MarkdownTasks.Task> tasks)
+    {
+      if(row.separator() || x<0 || x>=width) return -1;
+      int columns=row.cells().size();
+      float cellWidth=(float)width/columns;
+      int cell=Math.min(columns-1,(int)(x/cellWidth));
+      String label=row.cells().get(cell);
+      if(!label.equals("[ ]") && !label.equals("[x]") && !label.equals("[X]")) return -1;
+      Paint copy=new Paint(paint);
+      if(row.header()) copy.setTypeface(Typeface.create(paint.getTypeface(),Typeface.BOLD));
+      float pad=Math.min(cellWidth/4,Math.max(3,paint.getTextSize()*0.3f));
+      String glyph=label.equals("[ ]")?"☐":"☑";
+      float textWidth=copy.measureText(glyph);
+      if(textWidth>cellWidth-2*pad) return -1;
+      float left=cell*cellWidth,right=left+cellWidth,at=left+pad;
+      String rule=align.get(cell);
+      if(rule.endsWith(":"))
+        at=rule.startsWith(":")?left+(cellWidth-textWidth)/2:right-pad-textWidth;
+      if(x<at || x>=at+textWidth) return -1;
+      int from=row.start()+1;
+      for(int i=0;i<cell;i++)
+      {
+        int pipe=source.indexOf('|',from);
+        if(pipe<0 || pipe>=row.end()) return -1;
+        from=pipe+1;
+      }
+      int to=source.indexOf('|',from);
+      if(to<0 || to>=row.end()) return -1;
+      for(var task:tasks)
+        if(task.table && task.offset-1>=from && task.offset+2<=to) return task.offset;
+      return -1;
+    }
+
     @Override public int getSize(Paint paint,CharSequence text,int start,int end,Paint.FontMetricsInt fm)
     {
       if(fm!=null && !row.separator())
