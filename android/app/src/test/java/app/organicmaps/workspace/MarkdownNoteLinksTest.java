@@ -148,4 +148,24 @@ public final class MarkdownNoteLinksTest
     assertEquals(A,index.resolve("",ref("[camp](note:"+A+")")).note.id);
   }
 
+  @Test public void liveLinksRetainExactIntervalsAcrossRepeatedLabelsAndCrLf()
+  {
+    String source="[[Camp]] and [[Trips/Camp|Base]]\r\n\r\n[Stable](note:"+A+")";
+    var result=MarkdownNoteLinks.inline(source,parser()::parse);
+    assertEquals(3,result.size());
+    assertEquals("[[Camp]]",source.substring(result.get(0).start(),result.get(0).end()));
+    assertEquals("Base",result.get(1).label());
+    assertEquals("[Stable](note:"+A+")",source.substring(result.get(2).start(),result.get(2).end()));
+    assertEquals("note:"+A,result.get(2).ref().target);
+  }
+
+  @Test public void liveLinksNeverActivateCodeEscapesImagesOrExternalUrls()
+  {
+    String source="\u0060[[Code]]\u0060\n\n\\[[Escaped]]\n\n![[Embed]]\n\n"+
+        "[web](https://example.com)\n\n\u0060[code](note:"+A+")\u0060\n\n[[Real]]";
+    var result=MarkdownNoteLinks.inline(source,parser()::parse);
+    assertEquals(1,result.size());
+    assertEquals("Real",result.get(0).ref().target);
+  }
+
 }
