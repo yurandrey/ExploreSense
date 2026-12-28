@@ -7,13 +7,13 @@ import java.io.IOException;
  * A caller must keep the selected dataset unchanged for a calculation. */
 public interface TerrainSurface
 {
-  record Info(String dataset,String release,TerrainGrid.Datum datum,
+  record Info(String dataset,String release,TerrainGrid.Datum datum,String attribution,
       double latitudeSpacingDegrees,double longitudeSpacingDegrees)
   {
     public Info
     {
       if(dataset==null || dataset.trim().isEmpty() || release==null || release.trim().isEmpty() ||
-          datum==null || !validSpacing(latitudeSpacingDegrees) ||
+          datum==null || attribution==null || !validSpacing(latitudeSpacingDegrees) ||
           !validSpacing(longitudeSpacingDegrees))
         throw new IllegalArgumentException("Invalid terrain provenance");
     }
