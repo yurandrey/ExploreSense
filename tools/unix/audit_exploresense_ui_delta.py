@@ -92,13 +92,15 @@ for ident in sorted({i for _, i, *_ in removed + changed}):
     matches = []
     for path in java_root.rglob("*.java"):
         for no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            if re.search(r"\\bR\\.id\\." + re.escape(ident) + r"\\b", line):
+            if re.search(r"\bR\.id\." + re.escape(ident) + r"\b", line):
                 matches.append(f"{path.relative_to(ROOT)}:{no}: {line.strip()}")
     print(f"Reviewed ID references: {ident} ({len(matches)})")
     for match in matches:
         print(match)
     if ident == "tts_volume":
         assert not matches, "Obsolete speech control still referenced"
+    if ident in ("es_saved_track_analysis", "map_buttons_bottom"):
+        assert matches, f"Reference scan failed to find known active control: {ident}"
 print(f"Layout audit: {layouts} changed layouts, {len(removed)} removed IDs, "
       f"{len(changed)} changed type/count entries", flush=True)
 outside = [p for p in paths if p.startswith(("android/sdk/", "libs/", "data/", "3party/"))]
