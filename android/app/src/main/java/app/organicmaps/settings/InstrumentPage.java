@@ -104,7 +104,7 @@ final class InstrumentPage
   TextView description(LinearLayout parent,int label)
   {
     TextView info=text(parent,14,false);
-    info.setTextColor(ThemeUtils.getColor(context,android.R.attr.textColorSecondary));
+    info.setTextColor(ThemeUtils.getColor(context,com.google.android.material.R.attr.colorOnSurfaceVariant));
     info.setText(label);
     return info;
   }
