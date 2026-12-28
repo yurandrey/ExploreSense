@@ -91,6 +91,11 @@ public final class InstrumentDisplayPreference extends Preference
       super(context);
       density = getResources().getDisplayMetrics().density;
       ink = new TextView(context).getCurrentTextColor();
+      android.graphics.drawable.GradientDrawable surface=new android.graphics.drawable.GradientDrawable();
+      surface.setColor(app.organicmaps.util.ThemeUtils.getColor(context,
+          com.google.android.material.R.attr.colorSurfaceContainerLow));
+      surface.setCornerRadius(dp(16));
+      setBackground(surface);
       setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
@@ -132,6 +137,9 @@ public final class InstrumentDisplayPreference extends Preference
       paint.setStyle(Paint.Style.FILL);
       paint.setTextAlign(Paint.Align.CENTER);
       paint.setTextSize(dp(sp));
+      float maxWidth=Math.max(dp(40),getWidth()-dp(20));
+      float measured=paint.measureText(text);
+      if(measured>maxWidth) paint.setTextSize(paint.getTextSize()*maxWidth/measured);
       canvas.drawText(text, x, y, paint);
     }
 
