@@ -17,6 +17,7 @@ class LayerHolder extends RecyclerView.ViewHolder
   final MaterialTextView mTitle;
   @NonNull
   final View mNewMarker;
+  @NonNull final androidx.appcompat.widget.SwitchCompat mToggle;
   @Nullable
   LayerBottomSheetItem mItem;
   @Nullable
@@ -28,7 +29,8 @@ class LayerHolder extends RecyclerView.ViewHolder
     mTitle = root.findViewById(R.id.name);
     mNewMarker = root.findViewById(R.id.marker);
     mButton = root.findViewById(R.id.btn);
-    mButton.setOnClickListener(this::onItemClicked);
+    mToggle = root.findViewById(R.id.es_layer_toggle);
+    root.setOnClickListener(this::onItemClicked);
   }
 
   public void onItemClicked(@NonNull View v)
