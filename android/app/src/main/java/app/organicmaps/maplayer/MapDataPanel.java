@@ -3,6 +3,9 @@ package app.organicmaps.maplayer;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.StyleSpan;
 import android.graphics.drawable.GradientDrawable;
 import android.location.Location;
 import android.os.SystemClock;
@@ -138,15 +141,16 @@ public final class MapDataPanel
     mMeasurements = MwmApplication.from(mContext).getPhoneMeasurements();
     mView = new TextView(mContext);
     mView.setTextSize(12);
-    mView.setTypeface(Typeface.MONOSPACE);
-    mView.setGravity(Gravity.CENTER);
-    mView.setPadding(dp(8), dp(6), dp(8), dp(6));
+    mView.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+    mView.setMinHeight(dp(48));
+    mView.setPadding(dp(12), dp(8), dp(12), dp(8));
+    mView.setLineSpacing(dp(2), 1f);
     mView.setTextColor(ThemeUtils.getColor(mContext, R.attr.iconTint));
     GradientDrawable background = new GradientDrawable();
     background.setColor(ThemeUtils.getColor(mContext, R.attr.menuBackground));
-    background.setCornerRadius(dp(10));
+    background.setCornerRadius(dp(16));
     mView.setBackground(background);
-    mView.setElevation(dp(2));
+    mView.setElevation(dp(1));
     mView.setVisibility(View.GONE);
     mView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
     mView.setClickable(true);
@@ -257,10 +261,61 @@ public final class MapDataPanel
     for (Field field : Field.values())
       if (field.quantity != null && fields.contains(field.key))
         measurements.add(label(field, MeasurementFormatter.value(mContext, mMeasurements, field.quantity, now)));
-    for (int i = 0; i < measurements.size(); i += 2)
-      lines.add(i + 1 < measurements.size() ? measurements.get(i) + "   " + measurements.get(i + 1) :
-          measurements.get(i));
-    mView.setText(android.text.TextUtils.join("\n", lines));
+    // Pair measurements only when the actual font and available width allow it.
+    // Avoid a long translated label pushing the next value off the overlay.
+    int width=Math.max(1,mView.getMaxWidth()-mView.getPaddingLeft()-mView.getPaddingRight());
+    android.text.TextPaint paint=new android.text.TextPaint(mView.getPaint());
+    paint.setTypeface(Typeface.create(paint.getTypeface(),Typeface.BOLD));
+    for (int i=0;i<measurements.size();i++)
+    {
+      String first=measurements.get(i);
+      if(i+1<measurements.size())
+      {
+        String pair=first+"   "+measurements.get(i+1);
+        if(paint.measureText(pair)<=width)
+        {
+          lines.add(pair);
+          i++;
+          continue;
+        }
+      }
+      lines.add(first);
+    }
+    SpannableStringBuilder display=new SpannableStringBuilder();
+    for(String line:lines)
+    {
+      if(display.length()>0) display.append('\n');
+      int start=display.length();
+      display.append(line);
+      // Coordinates have their own format (including stale-fix notice).
+      // Mark values only for known label prefixes, never parse arbitrary coordinates.
+      for(Field field:Field.values())
+      {
+        String prefix=mContext.getString(field.label)+": ";
+        if(!line.startsWith(prefix)) continue;
+        int split=line.indexOf("   ",prefix.length());
+        int end=split<0?line.length():split;
+        if(end>prefix.length())
+          display.setSpan(new StyleSpan(Typeface.BOLD),start+prefix.length(),start+end,
+              Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if(split>=0)
+        {
+          String second=line.substring(split+3);
+          for(Field next:Field.values())
+          {
+            String nextPrefix=mContext.getString(next.label)+": ";
+            if(second.startsWith(nextPrefix) && second.length()>nextPrefix.length())
+            {
+              display.setSpan(new StyleSpan(Typeface.BOLD),start+split+3+nextPrefix.length(),
+                  start+line.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+              break;
+            }
+          }
+        }
+        break;
+      }
+    }
+    if(!android.text.TextUtils.equals(mView.getText(),display)) mView.setText(display);
     mView.postDelayed(mRefresh, 1000);
   }
 
