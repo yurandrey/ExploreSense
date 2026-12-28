@@ -2018,4 +2018,9 @@
     <string name="es_ui_list_actions">Действия со списком</string>
     <string name="es_ui_add_maps">Добавить карты</string>
     <string name="es_ui_contact_address">Поиск по адресу контакта</string>
+    <string name="es_ui_chart_reset_zoom">Сбросить масштаб</string>
+    <string name="es_ui_track_geometry">Геометрия</string>
+    <string name="es_ui_track_time">Время</string>
+    <string name="es_ui_track_speed">Скорость</string>
+    <string name="es_ui_track_rests">Стоянки</string>
 </resources>
