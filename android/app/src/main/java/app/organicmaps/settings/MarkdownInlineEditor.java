@@ -142,6 +142,8 @@ final class MarkdownInlineEditor
   }
 
   private final SourceView editor;
+  private final AccessibilityManager accessibility;
+  private final AccessibilityManager.AccessibilityStateChangeListener accessibilityChanged;
   private final LinkAction linkAction;
   private List<MarkdownNoteLinks.Inline> verifiedLinks=List.of();
   private List<MarkdownCallouts.Callout> verifiedCallouts=List.of();
@@ -174,6 +176,9 @@ final class MarkdownInlineEditor
     editor.inline=this;
     editor.setSelectionListener(this::refreshMarkers);
     editor.setWidthListener(()->main.post(selectionTick));
+    accessibility=(AccessibilityManager)editor.getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
+    accessibilityChanged=enabled->main.post(selectionTick);
+    if(accessibility!=null) accessibility.addAccessibilityStateChangeListener(accessibilityChanged);
   }
 
   void request()
@@ -277,8 +282,6 @@ final class MarkdownInlineEditor
         clearMarkers();
         return;
       }
-      AccessibilityManager accessibility = (AccessibilityManager) editor.getContext()
-          .getSystemService(Context.ACCESSIBILITY_SERVICE);
       boolean composition = composing();
       boolean reveal = composition || accessibility != null && accessibility.isEnabled();
       var lines = !editor.hasFocus() && !reveal ? MarkdownInlineStyles.inactiveLines() :
@@ -302,14 +305,14 @@ final class MarkdownInlineEditor
         int accent=app.organicmaps.util.ThemeUtils.getColor(editor.getContext(),
             com.google.android.material.R.attr.colorPrimary);
         for(var link:verifiedLinks)
-          if(link.end()<lines.start || link.start()>lines.end)
+          if(width>=32 && (link.end()<lines.start || link.start()>lines.end))
             addVisual(value,new LinkMarker(link,accent,width),link.start(),link.end());
         for(var callout:verifiedCallouts)
         {
           int end=callout.offset+callout.markerLength;
-          if(end<lines.start || callout.offset>lines.end)
+          if(width>=32 && (end<lines.start || callout.offset>lines.end))
             addVisual(value,new CalloutMarker(MarkdownPreview.calloutLabel(editor.getContext(),callout.kind),
-                accent),callout.offset,end);
+                accent,width),callout.offset,end);
         }
         renderedWidth=width;
         revealedStart = lines.start;
@@ -330,7 +333,7 @@ final class MarkdownInlineEditor
 
   private VisualHit findVisual(MotionEvent event)
   {
-    if(!active || closed || composing() || verifiedSource==null ||
+    if(!active || closed || composing() || accessibility!=null && accessibility.isEnabled() || verifiedSource==null ||
         !verifiedSource.contentEquals(editor.getText())) return null;
     var layout=editor.getLayout();
     if(layout==null || !verifiedSource.contentEquals(layout.getText())) return null;
@@ -372,7 +375,8 @@ final class MarkdownInlineEditor
 
   private void activate(VisualHit hit)
   {
-    if(!active || closed || composing() || generation!=hit.generation() ||
+    if(!active || closed || composing() || accessibility!=null && accessibility.isEnabled() ||
+        generation!=hit.generation() ||
         !hit.source().contentEquals(editor.getText())) return;
     if(hit.link()!=null) linkAction.open(hit.source(),hit.link());
     else toggle.toggle(hit.source(),hit.offset());
@@ -405,22 +409,27 @@ final class MarkdownInlineEditor
   private static final class CalloutMarker extends ReplacementSpan implements NoCopySpan
   {
     private final String label;
-    private final int color;
-    CalloutMarker(String label,int color) { this.label=label;this.color=color; }
+    private final int color,width;
+    CalloutMarker(String label,int color,int width) { this.label=label;this.color=color;this.width=width; }
     private Paint bold(Paint paint)
     {
       Paint copy=new Paint(paint);
       copy.setTypeface(Typeface.create(paint.getTypeface(),Typeface.BOLD));
       return copy;
     }
+    private String visible(Paint paint)
+    {
+      return android.text.TextUtils.ellipsize(label,new android.text.TextPaint(paint),width,
+          android.text.TextUtils.TruncateAt.END).toString();
+    }
     @Override public int getSize(Paint paint,CharSequence text,int start,int end,Paint.FontMetricsInt fm)
-    { return (int)Math.ceil(bold(paint).measureText(label)); }
+    { Paint p=bold(paint); return (int)Math.ceil(p.measureText(visible(p))); }
     @Override public void draw(Canvas canvas,CharSequence text,int start,int end,float x,
         int top,int y,int bottom,Paint paint)
     {
       Paint copy=bold(paint);
       copy.setColor(color);
-      canvas.drawText(label,x,y,copy);
+      canvas.drawText(visible(copy),x,y,copy);
     }
   }
 
@@ -553,6 +562,7 @@ final class MarkdownInlineEditor
   void close()
   {
     closed = true;
+    if(accessibility!=null) accessibility.removeAccessibilityStateChangeListener(accessibilityChanged);
     editor.inline=null;
     editor.setSelectionListener(null);
     editor.setWidthListener(null);
