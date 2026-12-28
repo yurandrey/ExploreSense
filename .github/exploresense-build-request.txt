@@ -1,4 +1,5 @@
-V0.4.3 ARM64 control checkpoint retry 2 (2026-12-28).
-Parent: ef4798b7a5272f049bdb187042a9737d03d5b07e
-Previous run: 52194584334. Native tests passed; fix Android unit test compilation using Robolectric RuntimeEnvironment and compatible UTF-8 Files APIs.
-Explicit user authorization: retry WebBeta ARM64, Lint, full selected Java/Robolectric and native tests; retain required 24-class report gate, package ID and signing config. No release build.
+V0.4.3 UI redesign ARM64 control checkpoint (2026-12-28).
+Parent: 8ff4140294842934a7d982e6e07a9945b8032931
+Verified source audit: e1b99450a29b2a7311d4425477bc755d2864c648; Markdown Core Check 52372489173 passed 207 tests.
+Explicit user authorization: build WebBeta ARM64 after full UI redesign and planned static audit; run Android Lint, selected app and SDK regression tests with required reports for 47 app and 18 SDK classes, and native routing/track/KML/GPX regressions.
+Preserve package ID and signing config. No release build. Route QR exchange and Transit remain deferred.
