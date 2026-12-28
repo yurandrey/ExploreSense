@@ -1217,7 +1217,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         R.string.es_notes_insert_wikilink, R.string.es_notes_insert_numbered,
         R.string.es_notes_insert_rule, R.string.es_notes_insert_callout,
         R.string.es_notes_insert_checkbox, R.string.es_notes_insert_note_link,
-        R.string.es_notes_insert_map_link};
+        R.string.es_notes_insert_map_link,R.string.es_notes_format_task};
     MarkdownQuickInsert.Kind[] kinds = {MarkdownQuickInsert.Kind.CODE_BLOCK,
         MarkdownQuickInsert.Kind.LINK, MarkdownQuickInsert.Kind.WIKI_LINK,
         MarkdownQuickInsert.Kind.NUMBERED_LIST, MarkdownQuickInsert.Kind.RULE,
@@ -1229,6 +1229,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
           if (!validMapInsertion(token,expected,source)) return;
           if (w==kinds.length) chooseNoteLink();
           else if(w==kinds.length+1) chooseMapLink();
+          else if(w==kinds.length+2) format(MarkdownSourceEdit.Command.TASK);
           else if(kinds[w]==MarkdownQuickInsert.Kind.CALLOUT) chooseCallout();
           else applyQuickInsert(kinds[w],0,0);
         }).setNegativeButton(android.R.string.cancel,null).show();
