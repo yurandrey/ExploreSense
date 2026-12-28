@@ -9,8 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Restricted original DGED reader, not a general TIFF/COG decoder.
- * Classic TIFF, uncompressed strips, float32, north-up WGS84 PixelIsPoint.
+/** Restricted Copernicus DGED/COG reader, not a general TIFF decoder.
+ * Classic TIFF, float32, north-up WGS84, original and explicitly cropped layouts.
  * EGM2008 is a declared product property, not inferred from elevations. */
 public final class CopernicusDged
 {
@@ -99,7 +99,7 @@ public final class CopernicusDged
     final ByteOrder order;
     final Map<Integer,Tag> tags=new HashMap<>();
     final java.util.List<long[]> metadataRanges=new java.util.ArrayList<>();
-    Reader(File path) throws IOException
+    Reader(File path,boolean cropped) throws IOException
     {
       file=new RandomAccessFile(path,"r");
       try
@@ -123,7 +123,11 @@ public final class CopernicusDged
           byte[] field=new byte[4];file.readFully(field);
           if(tags.put(id,new Tag(type,count,field))!=null) throw new IOException("Duplicate TIFF tag");
         }
-        if(u32()!=0) throw new IOException("Multiple TIFF images unsupported");
+        long next=u32();
+        // Full-resolution COG is the first IFD; additional overview images
+        // are deliberately not decoded or used as native samples.
+        if(next!=0 && (!cropped || next<8 || next>length-2 || next==ifd))
+          throw new IOException("Unsupported TIFF image directory chain");
       }
       catch(IOException | RuntimeException e) { file.close();throw e; }
     }
@@ -178,13 +182,12 @@ public final class CopernicusDged
 
   private static boolean close(double a,double b) { return Math.abs(a-b)<=1e-10; }
 
-  private static void validateGeo(Reader r,TerrainTileKey key,int rows,int cols) throws IOException
+  private static void validateGeo(Reader r,TerrainTileKey key,int rows,int cols,boolean cropped) throws IOException
   {
     if(r.tags.containsKey(34264)) throw new IOException("Rotated/transformed DGED unsupported");
     double[] scale=r.doubles(33550,3),tie=r.doubles(33922,6);
     if(!close(scale[0],1.0/(cols-1)) || !close(scale[1],1.0/(rows-1)) ||
-        !close(tie[0],0) || !close(tie[1],0) || !close(tie[2],0) ||
-        !close(tie[3],key.west()) || !close(tie[4],key.south()+1) || !close(tie[5],0))
+        !close(tie[0],0) || !close(tie[1],0) || !close(tie[2],0) || !close(tie[5],0))
       throw new IOException("DGED grid registration mismatch");
     long[] keys=r.integers(34735,1024);
     if(keys.length<4 || keys[0]!=1 || keys[1]!=1 || keys[2]>1 || keys.length!=4+4*keys[3])
@@ -199,7 +202,16 @@ public final class CopernicusDged
           throw new IOException("Invalid coordinate GeoKey");
       }
     }
-    if(!Long.valueOf(2).equals(values.get(1024L)) || !Long.valueOf(2).equals(values.get(1025L)) ||
+    long registration=values.getOrDefault(1025L,0L);
+    boolean point=registration==2;
+    boolean area=cropped && registration==1;
+    // A PixelIsArea representation is accepted only if its pixel centers
+    // are exactly the original DGED nodes, never shifted half a sample.
+    if(!(point || area) ||
+        !close(tie[3],key.west()-(area?scale[0]/2:0)) ||
+        !close(tie[4],key.south()+1+(area?scale[1]/2:0)))
+      throw new IOException("DGED grid registration mismatch");
+    if(!Long.valueOf(2).equals(values.get(1024L)) ||
         !Long.valueOf(4326).equals(values.get(2048L)) ||
         values.containsKey(2050L) && !Long.valueOf(6326).equals(values.get(2050L)) ||
         values.containsKey(2054L) && !Long.valueOf(9102).equals(values.get(2054L)) ||
@@ -222,61 +234,188 @@ public final class CopernicusDged
     }
   }
 
-  /** Preserves native rectangular grid and float precision. Rejects COG,
-   * compression, area pixels, wrong tile identity and contradictory CRS.
-   * Caller must establish provider/release/attribution from product metadata. */
+  /** Original closed grid; supports uncompressed or zlib DEFLATE blocks. */
   public static Tile read(File file,TerrainTileKey key,Product product) throws IOException
+  { return decode(file,key,product,false); }
+
+  /** Explicitly cropped cloud representation. The removed east column and
+   * south row are NaN, NOT extrapolated. Neighbor assembly is separate. */
+  public static Tile readCog(File file,TerrainTileKey key,Product product) throws IOException
+  { return decode(file,key,product,true); }
+
+  private static void validateRanges(Reader r,long[] offsets,long[] sizes) throws IOException
+  {
+    java.util.TreeMap<Long,Long> ranges=new java.util.TreeMap<>();
+    for(int i=0;i<offsets.length;i++)
+    {
+      long offset=offsets[i],size=sizes[i];
+      if(size<=0 || offset<8) throw new IOException("Invalid TIFF block");
+      r.seek(offset,size);
+      var floor=ranges.floorEntry(offset);var ceil=ranges.ceilingEntry(offset);
+      if(floor!=null && floor.getValue()>offset || ceil!=null && offset+size>ceil.getKey())
+        throw new IOException("Overlapping TIFF blocks");
+      for(long[] metadata:r.metadataRanges)
+        if(offset<metadata[1] && offset+size>metadata[0])
+          throw new IOException("TIFF block overlaps metadata");
+      ranges.put(offset,offset+size);
+    }
+  }
+
+  /** Streaming zlib decoder with an exact compressed and expanded byte
+   * budget. One row and a 32 KiB input buffer, never a full expanded block. */
+  private static final class Block implements AutoCloseable
+  {
+    final Reader r;
+    final java.util.zip.Inflater inflater;
+    final byte[] input;
+    long remaining;
+    Block(Reader r,long offset,long size,boolean compressed) throws IOException
+    {
+      this.r=r;remaining=size;r.seek(offset,size);
+      inflater=compressed?new java.util.zip.Inflater():null;
+      input=compressed?new byte[32768]:null;
+    }
+    private int inflate(byte[] out,int offset,int size) throws IOException
+    {
+      try
+      {
+        while(true)
+        {
+          if(inflater.needsInput() && remaining>0)
+          {
+            int n=(int)Math.min(input.length,remaining);
+            r.file.readFully(input,0,n);remaining-=n;inflater.setInput(input,0,n);
+          }
+          int n=inflater.inflate(out,offset,size);
+          if(n>0 || inflater.finished()) return n;
+          if(inflater.needsDictionary() || inflater.needsInput() && remaining==0)
+            throw new IOException("Truncated or unsupported TIFF DEFLATE stream");
+          if(!inflater.needsInput()) throw new IOException("Stalled TIFF DEFLATE stream");
+        }
+      }
+      catch(java.util.zip.DataFormatException e) { throw new IOException("Invalid TIFF DEFLATE stream",e); }
+    }
+    void row(byte[] out) throws IOException
+    {
+      if(inflater==null)
+      {
+        if(remaining<out.length) throw new IOException("Short TIFF block");
+        r.file.readFully(out);remaining-=out.length;return;
+      }
+      int offset=0;
+      while(offset<out.length)
+      {
+        int n=inflate(out,offset,out.length-offset);
+        if(n==0) throw new IOException("Short expanded TIFF block");
+        offset+=n;
+      }
+    }
+    void finish() throws IOException
+    {
+      if(inflater!=null)
+      {
+        if(!inflater.finished() && inflate(new byte[1],0,1)!=0)
+          throw new IOException("Excess expanded TIFF data");
+        if(!inflater.finished() || inflater.getRemaining()!=0)
+          throw new IOException("Trailing TIFF DEFLATE data");
+      }
+      if(remaining!=0) throw new IOException("Trailing TIFF block bytes");
+    }
+    @Override public void close() { if(inflater!=null) inflater.end(); }
+  }
+
+  /** TIFF floating-point predictor: accumulate the byte-plane stream,
+   * then reconstruct each sample from most to least significant bytes.
+   * The encoded byte-plane order is independent of TIFF byte order. */
+  static void undoFloatPredictor(byte[] row)
+  {
+    for(int i=1;i<row.length;i++) row[i]=(byte)(row[i]+row[i-1]);
+  }
+
+  private static float predictedSample(byte[] row,int width,int c)
+  {
+    int bits=(row[c]&255)<<24 | (row[width+c]&255)<<16 |
+        (row[2*width+c]&255)<<8 | row[3*width+c]&255;
+    return Float.intBitsToFloat(bits);
+  }
+
+  private static Tile decode(File file,TerrainTileKey key,Product product,boolean cropped)
+      throws IOException
   {
     if(file==null || key==null || product==null) throw new IllegalArgumentException("Missing DGED input");
     int rows=product.rows,cols=product.columns(key);
-    try(var r=new Reader(file))
+    int imageRows=rows-(cropped?1:0),imageCols=cols-(cropped?1:0);
+    try(var r=new Reader(file,cropped))
     {
-      r.expect(256,cols,-1);r.expect(257,rows,-1);r.expect(258,32,-1);
-      r.expect(259,1,1);r.expect(262,1,-1);r.expect(274,1,1);
-      r.expect(277,1,1);r.expect(284,1,1);r.expect(317,1,1);r.expect(339,3,-1);
-      if(r.tags.containsKey(322) || r.tags.containsKey(323) || r.tags.containsKey(324) ||
-          r.tags.containsKey(325) || r.tags.containsKey(330))
-        throw new IOException("Tiled TIFF and overviews unsupported");
-      validateGeo(r,key,rows,cols);
-      long perStrip=r.scalar(278,rows);
-      if(perStrip<1 || perStrip>0xffffffffL) throw new IOException("Invalid strip rows");
-      int strips=(int)((rows+perStrip-1)/perStrip);
-      long[] offsets=r.integers(273,rows),sizes=r.integers(279,rows);
-      if(offsets.length!=strips || sizes.length!=strips) throw new IOException("Invalid strip inventory");
-      // Validate every range and reject overlapping pixel strips before allocation.
-      java.util.TreeMap<Long,Long> ranges=new java.util.TreeMap<>();
-      for(int i=0;i<strips;i++)
+      r.expect(254,0,0);r.expect(256,imageCols,-1);r.expect(257,imageRows,-1);
+      r.expect(258,32,-1);r.expect(262,1,-1);r.expect(274,1,1);
+      r.expect(277,1,1);r.expect(284,1,1);r.expect(339,3,-1);
+      r.expect(266,1,1);
+      long compression=r.scalar(259,1),predictor=r.scalar(317,1);
+      if(compression!=1 && compression!=8 && compression!=32946 ||
+          predictor!=1 && predictor!=3 || compression==1 && predictor!=1)
+        throw new IOException("Unsupported TIFF compression or predictor");
+      if(r.tags.containsKey(330) && !cropped) throw new IOException("TIFF subimages unsupported");
+      validateGeo(r,key,rows,cols,cropped);
+      boolean tiled=r.tags.containsKey(322) || r.tags.containsKey(323) ||
+          r.tags.containsKey(324) || r.tags.containsKey(325);
+      int blockWidth,blockRows,across,down;
+      long[] offsets,sizes;
+      if(tiled)
       {
-        long expected=4L*cols*Math.min(perStrip,rows-i*perStrip);
-        if(sizes[i]!=expected) throw new IOException("Invalid strip size");
-        r.seek(offsets[i],sizes[i]);
-        var floor=ranges.floorEntry(offsets[i]);var ceil=ranges.ceilingEntry(offsets[i]);
-        if(offsets[i]<8 || floor!=null && floor.getValue()>offsets[i] ||
-            ceil!=null && offsets[i]+sizes[i]>ceil.getKey()) throw new IOException("Overlapping TIFF strips");
-        for(long[] metadata:r.metadataRanges)
-          if(offsets[i]<metadata[1] && offsets[i]+sizes[i]>metadata[0])
-            throw new IOException("TIFF strip overlaps metadata");
-        ranges.put(offsets[i],offsets[i]+sizes[i]);
+        if(r.tags.containsKey(273) || r.tags.containsKey(279))
+          throw new IOException("Mixed TIFF strip/tile storage");
+        long w=r.scalar(322,-1),h=r.scalar(323,-1);
+        if(w<16 || w>2048 || h<16 || h>2048 || w%16!=0 || h%16!=0)
+          throw new IOException("Unsupported TIFF block dimensions");
+        blockWidth=(int)w;blockRows=(int)h;
+        across=(imageCols+blockWidth-1)/blockWidth;down=(imageRows+blockRows-1)/blockRows;
+        offsets=r.integers(324,65536);sizes=r.integers(325,65536);
       }
-      float[] values=new float[rows*cols];
-      byte[] row=new byte[4*cols];int index=0;
-      for(int i=0;i<strips;i++)
+      else
       {
-        r.seek(offsets[i],sizes[i]);
-        for(long j=0;j<Math.min(perStrip,rows-i*perStrip);j++)
+        long h=r.scalar(278,imageRows);
+        if(h<1 || h>0xffffffffL) throw new IOException("Invalid TIFF strip rows");
+        blockWidth=imageCols;blockRows=(int)Math.min(h,imageRows);
+        across=1;down=(imageRows+blockRows-1)/blockRows;
+        offsets=r.integers(273,imageRows);sizes=r.integers(279,imageRows);
+      }
+      if(offsets.length!=across*down || sizes.length!=offsets.length)
+        throw new IOException("Invalid TIFF block inventory");
+      validateRanges(r,offsets,sizes);
+      float[] values=new float[rows*cols];
+      if(cropped) java.util.Arrays.fill(values,Float.NaN);
+      byte[] row=new byte[4*blockWidth];
+      for(int by=0;by<down;by++)
+        for(int bx=0;bx<across;bx++)
         {
-          if(Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("DGED read cancelled");
-          r.file.readFully(row);
-          ByteBuffer b=r.buffer(row);
-          for(int c=0;c<cols;c++)
+          int i=by*across+bx;
+          int count=tiled?blockRows:Math.min(blockRows,imageRows-by*blockRows);
+          if(compression==1 && sizes[i]!=4L*blockWidth*count)
+            throw new IOException("Invalid uncompressed TIFF block size");
+          try(var block=new Block(r,offsets[i],sizes[i],compression!=1))
           {
-            float z=b.getFloat();
-            if(z==-32767 || Float.isNaN(z)) z=Float.NaN;
-            else if(Math.abs(z)>100000) throw new IOException("Invalid DGED elevation");
-            values[index++]=z;
+            for(int y=0;y<count;y++)
+            {
+              if(Thread.currentThread().isInterrupted())
+                throw new java.io.InterruptedIOException("DGED read cancelled");
+              block.row(row);
+              if(predictor==3) undoFloatPredictor(row);
+              int destRow=by*blockRows+y;
+              if(destRow>=imageRows) continue;
+              int width=Math.min(blockWidth,imageCols-bx*blockWidth);
+              ByteBuffer b=r.buffer(row);
+              for(int c=0;c<width;c++)
+              {
+                float z=predictor==3?predictedSample(row,blockWidth,c):b.getFloat();
+                if(z==-32767 || Float.isNaN(z)) z=Float.NaN;
+                else if(Math.abs(z)>100000) throw new IOException("Invalid DGED elevation");
+                values[destRow*cols+bx*blockWidth+c]=z;
+              }
+            }
+            block.finish();
           }
         }
-      }
       return new Tile(key,rows,cols,values);
     }
   }
