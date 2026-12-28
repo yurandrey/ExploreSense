@@ -46,7 +46,7 @@ def workflow_classes():
                 directory = test_root.joinpath(*package.split("."))
                 matched = set()
                 for path in directory.rglob("*Test.java"):
-                    if re.search(r"@(?:org\\.junit\\.)?Test\\b", path.read_text(encoding="utf-8")):
+                    if re.search(r"@(?:org\.junit\.)?Test\b", path.read_text(encoding="utf-8")):
                         matched.add(".".join(path.relative_to(test_root).with_suffix("").parts))
                 if not matched:
                     raise ValueError(f"No concrete test files for {selector}")
