@@ -2016,4 +2016,6 @@
     <string name="es_ui_expanded">Развёрнуто</string>
     <string name="es_ui_collapsed">Свёрнуто</string>
     <string name="es_ui_list_actions">Действия со списком</string>
+    <string name="es_ui_add_maps">Добавить карты</string>
+    <string name="es_ui_contact_address">Поиск по адресу контакта</string>
 </resources>
