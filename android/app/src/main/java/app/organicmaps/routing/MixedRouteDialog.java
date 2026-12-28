@@ -11,6 +11,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.View;
+import android.view.LayoutInflater;
+import android.graphics.Typeface;
+import com.google.android.material.card.MaterialCardView;
+import app.organicmaps.util.ThemeUtils;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -139,39 +143,47 @@ public final class MixedRouteDialog
     int pad = dp(activity, 16);
     body.setPadding(pad, pad, pad, pad);
     scroll.addView(body);
-    text(body, activity.getString(R.string.es_mixed_help));
+    LinearLayout legs = body;
     for (int i = 0; i < plan.legCount(); i++)
     {
       final int leg = i;
       MixedRoutePlan.Waypoint a = plan.points().get(i), b = plan.points().get(i+1);
-      TextView title = text(body, activity.getString(R.string.es_mixed_leg, i+1, i+2));
-      title.setTextSize(17);
-      text(body, String.format(Locale.ROOT, "%.5f, %.5f → %.5f, %.5f", a.lat, a.lon, b.lat, b.lon));
-      Button mode = button(body, activity.getString(label(plan.modes().get(i))));
+      LinearLayout card=card(legs);
+      TextView title = text(card, activity.getString(R.string.es_mixed_leg, i+1, i+2));
+      title.setTextSize(18);
+      title.setTypeface(title.getTypeface(),Typeface.BOLD);
+      androidx.core.view.ViewCompat.setAccessibilityHeading(title,true);
+      text(card, String.format(Locale.ROOT, "%.5f, %.5f\n↓\n%.5f, %.5f", a.lat, a.lon, b.lat, b.lon));
+      Button mode = button(card, activity.getString(label(plan.modes().get(i))));
       mode.setOnClickListener(v -> chooseMode(leg));
       modeButtons.add(mode);
-      legResults.add(text(body, "—"));
+      legResults.add(text(card, "—"));
     }
 
     LinearLayout actions = new LinearLayout(activity);
     actions.setOrientation(LinearLayout.HORIZONTAL);
     body.addView(actions);
-    build = weightedButton(actions, activity.getString(R.string.es_mixed_build));
-    cancel = weightedButton(actions, activity.getString(R.string.es_mixed_cancel));
+    build = weightedButton(actions, activity.getString(R.string.es_mixed_build),true);
+    cancel = weightedButton(actions, activity.getString(R.string.es_mixed_cancel),false);
     build.setOnClickListener(v -> start());
     cancel.setOnClickListener(v -> clearJob(R.string.es_mixed_cancelled));
-    status = text(body, activity.getString(readyForCalculation() ? R.string.es_mixed_idle : R.string.es_mixed_assign_all));
-    totals = text(body, "");
-    previewNote = text(body, "");
+    LinearLayout result=card(body);
+    status = text(result, activity.getString(readyForCalculation() ? R.string.es_mixed_idle : R.string.es_mixed_assign_all));
+    totals = text(result, "");
+    totals.setTextSize(19);
+    totals.setTypeface(totals.getTypeface(),Typeface.BOLD);
+    previewNote = text(result, "");
     showMap = button(body, activity.getString(R.string.es_mixed_show_map));
     showMap.setOnClickListener(v -> showOnMap());
-    beginJourney = button(body, activity.getString(R.string.es_mixed_begin_journey));
+    beginJourney = actionButton(body, activity.getString(R.string.es_mixed_begin_journey),true,false);
     beginJourney.setOnClickListener(v -> beginJourney());
     save = button(body, activity.getString(R.string.es_mixed_save));
     save.setOnClickListener(v -> saveNamed());
     diagram = new Diagram(activity);
     diagram.setVisibility(View.GONE);
-    body.addView(diagram, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 240)));
+    result.addView(diagram, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 240)));
+    TextView help=text(body,activity.getString(R.string.es_mixed_help));
+    help.setTextSize(14);
     dialog = new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_mixed_title)
         .setView(scroll).setPositiveButton(android.R.string.ok, null).create();
     dialog.setOnDismissListener(d -> {
@@ -500,22 +512,49 @@ public final class MixedRouteDialog
     return view;
   }
 
-  private static Button button(LinearLayout parent, String value)
+  private static LinearLayout card(LinearLayout parent)
   {
-    Button button = new Button(parent.getContext());
-    button.setText(value);
-    button.setAllCaps(false);
-    parent.addView(button, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+    Context context=parent.getContext();
+    MaterialCardView surface=new MaterialCardView(context);
+    surface.setRadius(dp(context,16));
+    surface.setStrokeWidth(0);
+    surface.setCardElevation(0);
+    surface.setCardBackgroundColor(ThemeUtils.getColor(context,
+        com.google.android.material.R.attr.colorSurfaceContainerLow));
+    LinearLayout.LayoutParams outer=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT);
+    outer.setMargins(0,dp(context,6),0,dp(context,6));
+    parent.addView(surface,outer);
+    LinearLayout card=new LinearLayout(context);
+    card.setOrientation(LinearLayout.VERTICAL);
+    card.setPadding(dp(context,12),dp(context,8),dp(context,12),dp(context,8));
+    surface.addView(card,new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
         ViewGroup.LayoutParams.WRAP_CONTENT));
-    return button;
+    return card;
   }
 
-  private static Button weightedButton(LinearLayout parent, String value)
+  private static Button button(LinearLayout parent,String value)
   {
-    Button button = new Button(parent.getContext());
+    return actionButton(parent,value,false,false);
+  }
+
+  private static Button weightedButton(LinearLayout parent,String value,boolean primary)
+  {
+    return actionButton(parent,value,primary,true);
+  }
+
+  private static Button actionButton(LinearLayout parent,String value,boolean primary,boolean weighted)
+  {
+    Button button=(Button)LayoutInflater.from(parent.getContext()).inflate(
+        primary?R.layout.es_instrument_button_primary:R.layout.es_instrument_button_secondary,parent,false);
     button.setText(value);
     button.setAllCaps(false);
-    parent.addView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+    LinearLayout.LayoutParams params=weighted?
+        new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1):
+        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
+    int pad=dp(parent.getContext(),3);
+    params.setMargins(pad,pad,pad,pad);
+    parent.addView(button,params);
     return button;
   }
 
