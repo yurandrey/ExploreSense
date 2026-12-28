@@ -30,7 +30,7 @@ import java.util.Locale;
 
 /** Local diagnostic observations only, no location requests or persistent recording. */
 @Keep
-public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragment implements SensorEventListener
+public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragment
 {
   private final Handler handler = new Handler(Looper.getMainLooper());
   private LocationHelper location;
@@ -43,6 +43,7 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
   private SensorManager sensors;
   private Sensor selected;
   private boolean registered;
+  private SensorEventListener sensorListener;
   private float[] values;
   private long timestamp = -1, interval = -1, count;
   private int accuracy = -1;
@@ -213,14 +214,30 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     if (sensors == null || selected == null || registered) return;
     if (selected.getReportingMode() == Sensor.REPORTING_MODE_ONE_SHOT ||
         selected.getReportingMode() == Sensor.REPORTING_MODE_SPECIAL_TRIGGER) return;
-    try { registered = sensors.registerListener(this, selected, 100_000, handler); }
+    SensorEventListener listener=new SensorEventListener()
+    {
+      @Override public void onSensorChanged(SensorEvent event)
+      {
+        if(sensorListener==this && isResumed()) acceptSensor(event);
+      }
+
+      @Override public void onAccuracyChanged(Sensor sensor,int value)
+      {
+        if(sensorListener==this && isResumed() && registered && sensor==selected) accuracy=value;
+      }
+    };
+    sensorListener=listener;
+    try { registered = sensors.registerListener(listener, selected, 100_000, handler); }
     catch (RuntimeException ignored) { registered = false; }
+    if(!registered) sensorListener=null;
   }
 
   private void stopSensor()
   {
-    if (sensors != null) sensors.unregisterListener(this);
+    SensorEventListener old=sensorListener;
+    sensorListener=null;
     registered = false;
+    if (sensors != null && old!=null) sensors.unregisterListener(old);
     values = null;
     timestamp = -1;
     interval = -1;
@@ -266,11 +283,13 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
 
   @Override public void onDestroyView()
   {
+    handler.removeCallbacks(refresh);
+    stopSensor();
     if (chart != null) chart.releaseView();
     super.onDestroyView();
   }
 
-  @Override public void onSensorChanged(SensorEvent event)
+  private void acceptSensor(SensorEvent event)
   {
     if (!registered || event.sensor != selected || event.timestamp <= timestamp) return;
     if (timestamp > 0) interval = event.timestamp - timestamp;
@@ -279,11 +298,6 @@ public final class MeasurementDiagnosticsFragment extends BaseXmlSettingsFragmen
     accuracy = event.accuracy;
     ++count;
     chart.offer(timestamp, values);
-  }
-
-  @Override public void onAccuracyChanged(Sensor sensor, int value)
-  {
-    if (registered && sensor == selected) accuracy = value;
   }
 
   private String age(long stamp)
