@@ -142,8 +142,10 @@ class SearchAdapter extends RecyclerView.Adapter<SearchAdapter.SearchDataViewHol
 
       formatOpeningHours(mResult);
       UiUtils.setTextAndHideIfEmpty(mDescription, mResult.description.description);
-      mRegion.setText(mResult.getFormattedAddress(mRegion.getContext()));
+      UiUtils.setTextAndHideIfEmpty(mRegion, mResult.getFormattedAddress(mRegion.getContext()));
       UiUtils.setTextAndHideIfEmpty(mDistance, mResult.description.distance.toString(mFrame.getContext()));
+      UiUtils.showIf(mDistance.getVisibility() == View.VISIBLE || mOpen.getVisibility() == View.VISIBLE,
+          mFrame.findViewById(R.id.es_search_result_meta));
     }
 
     private void formatOpeningHours(SearchResult result)
