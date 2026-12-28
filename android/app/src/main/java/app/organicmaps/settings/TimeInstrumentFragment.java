@@ -64,17 +64,17 @@ public final class TimeInstrumentFragment extends Fragment
   {
     final int index;
     final TextView value, status;
-    final Button toggle, reset;
+    final Button toggle, reset, configureButton;
 
     ClockCard(InstrumentPage page, int index)
     {
       this.index = index;
-      LinearLayout body = page.body;
-      if (countdown) page.text(body, 19, false).setText(getString(R.string.es_timer_number, index + 1));
-      value = page.text(body, 32, true);
+      LinearLayout body = page.card(page.body);
+      if (countdown) page.text(body, 18, false).setText(getString(R.string.es_timer_number, index + 1));
+      value = page.readout(body, 32, true);
       status = page.text(body, 15, true);
       LinearLayout row = page.row(body);
-      toggle = page.button(row, R.string.es_instrument_start);
+      toggle = page.primaryButton(row, R.string.es_instrument_start);
       reset = page.button(row, R.string.es_instrument_reset);
       toggle.setOnClickListener(v -> {
         long now = SystemClock.elapsedRealtime();
@@ -103,8 +103,10 @@ public final class TimeInstrumentFragment extends Fragment
         else STOPWATCH.reset();
         render();
       });
+      configureButton=countdown?page.button(body,R.string.es_timer_configure):null;
       if (countdown)
       {
+        configureButton.setOnClickListener(v->configure(index));
         value.setOnClickListener(v -> configure(index));
         value.setFocusable(true);
         value.setClickable(true);
@@ -142,6 +144,7 @@ public final class TimeInstrumentFragment extends Fragment
       if (!android.text.TextUtils.equals(toggle.getText(), getString(action))) toggle.setText(action);
       if (countdown)
       {
+        configureButton.setEnabled(!running);
         value.setClickable(!running);
         value.setFocusable(!running);
         value.setContentDescription(formatted + (running ? "" : ", " + getString(R.string.es_timer_configure)));
@@ -154,8 +157,6 @@ public final class TimeInstrumentFragment extends Fragment
   {
     countdown = getArguments() != null && getArguments().getBoolean(ARG_TIMERS);
     InstrumentPage page = new InstrumentPage(requireContext());
-    page.text(page.body, 15, false).setText(countdown ?
-        R.string.es_timers_help : R.string.es_stopwatch_help);
     if (countdown)
     {
       alarmStatus = page.text(page.body, 15, false);
@@ -164,6 +165,7 @@ public final class TimeInstrumentFragment extends Fragment
       for (int i = 0; i < TimerAlarms.COUNT; i++) cards.add(new ClockCard(page, i));
     }
     else cards.add(new ClockCard(page, 0));
+    page.description(page.body,countdown?R.string.es_timers_help:R.string.es_stopwatch_help);
     render();
     return page.root;
   }
