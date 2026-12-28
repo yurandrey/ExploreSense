@@ -18,6 +18,9 @@ import android.text.style.StrikethroughSpan;
 import android.text.style.StyleSpan;
 import android.text.style.TypefaceSpan;
 import android.view.accessibility.AccessibilityManager;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
+import app.organicmaps.workspace.MarkdownTasks;
 import android.view.inputmethod.BaseInputConnection;
 import android.widget.EditText;
 import app.organicmaps.workspace.MarkdownInlineStyles;
@@ -39,9 +42,53 @@ final class MarkdownInlineEditor
   static final class SourceView extends EditText
   {
     private Runnable selectionListener, widthListener;
+    private MarkdownInlineEditor inline;
+    private TaskHit pressed;
+    private boolean tracking;
+    private float downX,downY;
     SourceView(Context context) { super(context); }
     void setSelectionListener(Runnable listener) { selectionListener = listener; }
     void setWidthListener(Runnable listener) { widthListener = listener; }
+
+    @Override public boolean onTouchEvent(MotionEvent event)
+    {
+      switch(event.getActionMasked())
+      {
+        case MotionEvent.ACTION_DOWN -> {
+          pressed=inline==null?null:inline.hit(event);
+          tracking=pressed!=null;
+          downX=event.getX(); downY=event.getY();
+          if(tracking) return true;
+        }
+        case MotionEvent.ACTION_MOVE -> {
+          if(tracking)
+          {
+            int slop=ViewConfiguration.get(getContext()).getScaledTouchSlop();
+            if(Math.abs(event.getX()-downX)>slop || Math.abs(event.getY()-downY)>slop) pressed=null;
+            return true;
+          }
+        }
+        case MotionEvent.ACTION_UP -> {
+          if(tracking)
+          {
+            TaskHit hit=pressed;
+            tracking=false; pressed=null;
+            if(hit!=null && inline!=null && hit.equals(inline.hit(event)))
+            {
+              performClick();
+              inline.toggle.toggle(hit.source(),hit.offset());
+            }
+            return true;
+          }
+        }
+        case MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_POINTER_DOWN -> {
+          if(tracking) { tracking=false; pressed=null; return true; }
+        }
+      }
+      return super.onTouchEvent(event);
+    }
+
+    @Override public boolean performClick() { return super.performClick(); }
 
     @Override protected void onSizeChanged(int w,int h,int oldw,int oldh)
     {
@@ -73,7 +120,23 @@ final class MarkdownInlineEditor
         float x, int top, int y, int bottom, Paint paint) {}
   }
 
+  @FunctionalInterface interface Toggle { void toggle(String reviewedSource,int offset); }
+  private record TaskHit(String source,int offset,long generation) {}
+  private static final class TaskMarker extends ReplacementSpan implements NoCopySpan
+  {
+    private final String glyph;
+    final int offset;
+    TaskMarker(MarkdownTasks.Task task) { glyph=task.checked?"☑":"☐"; offset=task.offset; }
+    @Override public int getSize(Paint paint,CharSequence text,int start,int end,Paint.FontMetricsInt fm)
+    { return (int)Math.ceil(paint.measureText(glyph)); }
+    @Override public void draw(Canvas canvas,CharSequence text,int start,int end,float x,
+        int top,int y,int bottom,Paint paint)
+    { canvas.drawText(glyph,x,y,paint); }
+  }
+
   private final SourceView editor;
+  private final Toggle toggle;
+  private List<MarkdownTasks.Task> verifiedTasks=List.of();
   private final Handler main = new Handler(Looper.getMainLooper());
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
   private final Parser parser = Parser.builder().extensions(
@@ -93,9 +156,11 @@ final class MarkdownInlineEditor
   private long generation;
   private boolean active, running, closed;
 
-  MarkdownInlineEditor(SourceView editor)
+  MarkdownInlineEditor(SourceView editor,Toggle toggle)
   {
     this.editor = editor;
+    this.toggle=toggle;
+    editor.inline=this;
     editor.setSelectionListener(this::refreshMarkers);
     editor.setWidthListener(()->main.post(selectionTick));
   }
@@ -132,6 +197,7 @@ final class MarkdownInlineEditor
     verifiedSource = null;
     verifiedRanges = List.of();
     verifiedBlocks=List.of();
+    verifiedTasks=List.of();
     bitmaps=java.util.Map.of();
     refreshMarkers();
   }
@@ -202,8 +268,9 @@ final class MarkdownInlineEditor
           .getSystemService(Context.ACCESSIBILITY_SERVICE);
       boolean composition = composing();
       boolean reveal = composition || accessibility != null && accessibility.isEnabled();
-      var lines = MarkdownInlineStyles.activeLines(verifiedSource,
-          editor.getSelectionStart(),editor.getSelectionEnd(),editor.hasFocus() && !reveal);
+      var lines = !editor.hasFocus() && !reveal ? MarkdownInlineStyles.inactiveLines() :
+          MarkdownInlineStyles.activeLines(verifiedSource,
+              editor.getSelectionStart(),editor.getSelectionEnd(),editor.hasFocus() && !reveal);
       int width=editor.getWidth()-editor.getCompoundPaddingLeft()-editor.getCompoundPaddingRight();
       if (revealedStart != lines.start || revealedEnd != lines.end || renderedWidth!=width)
       {
@@ -216,6 +283,9 @@ final class MarkdownInlineEditor
             addMarker(value,range.end,range.closing);
           }
         addBlocks(value,lines,width);
+        for(var task:verifiedTasks)
+          if(!task.table && (task.offset+2<lines.start || task.offset-1>lines.end))
+            addVisual(value,new TaskMarker(task),task.offset-1,task.offset+2);
         renderedWidth=width;
         revealedStart = lines.start;
         revealedEnd = lines.end;
@@ -223,6 +293,39 @@ final class MarkdownInlineEditor
       if (composition) main.postDelayed(selectionTick,250);
     }
     finally { updatingMarkers = false; }
+  }
+
+  /** Only the actual painted marker is actionable; never infer a task from
+   * the nearest character or a stale source position. */
+  private TaskHit hit(MotionEvent event)
+  {
+    if(!active || closed || composing() || verifiedSource==null ||
+        !verifiedSource.contentEquals(editor.getText())) return null;
+    var layout=editor.getLayout();
+    if(layout==null) return null;
+    float x=event.getX()-editor.getTotalPaddingLeft()+editor.getScrollX();
+    float y=event.getY()-editor.getTotalPaddingTop()+editor.getScrollY();
+    if(x<0 || y<0 || y>=layout.getHeight()) return null;
+    int line=layout.getLineForVertical((int)y);
+    int lineStart=layout.getLineStart(line),lineEnd=layout.getLineEnd(line);
+    Editable value=editor.getText();
+    for(var marker:value.getSpans(lineStart,lineEnd,TaskMarker.class))
+    {
+      int start=value.getSpanStart(marker),end=value.getSpanEnd(marker);
+      if(start<lineStart || end>lineEnd || start>=end) continue;
+      if(layout.isRtlCharAt(start) || layout.isRtlCharAt(end-1)) continue;
+      float left=layout.getPrimaryHorizontal(start),right=layout.getPrimaryHorizontal(end);
+      if(right>left && x>=left && x<right)
+        return new TaskHit(verifiedSource,marker.offset,generation);
+    }
+    for(var row:value.getSpans(lineStart,lineEnd,MarkdownBlockSpans.TableLine.class))
+    {
+      int start=value.getSpanStart(row),end=value.getSpanEnd(row);
+      if(start<lineStart || end>lineEnd || start>=end || layout.isRtlCharAt(start)) continue;
+      int offset=row.taskOffset(x-layout.getPrimaryHorizontal(start),layout.getPaint(),verifiedSource,verifiedTasks);
+      if(offset>=0) return new TaskHit(verifiedSource,offset,generation);
+    }
+    return null;
   }
 
   private void clearStyles()
@@ -275,10 +378,12 @@ final class MarkdownInlineEditor
     worker.execute(() -> {
       List<MarkdownInlineStyles.Range> ranges;
       List<MarkdownInlineBlocks.Block> blocks;
+      List<MarkdownTasks.Task> tasks;
       java.util.Map<String,Bitmap> decoded=new java.util.HashMap<>();
       try
       {
         blocks=MarkdownInlineBlocks.prepare(source,parser::parse);
+        tasks=List.copyOf(MarkdownTasks.prepare(source,parser::parse).tasks.values());
         // Keep image decode work bounded; table previews do not decode images.
         int count=0;
         var seen=new java.util.HashSet<String>();
@@ -292,9 +397,10 @@ final class MarkdownInlineEditor
         ranges=MarkdownInlineStyles.prepare(source,parser::parse).stream()
             .filter(r->!overlaps(r,exactBlocks)).toList();
       }
-      catch (RuntimeException | StackOverflowError ignored) { ranges=List.of(); blocks=List.of(); decoded.clear(); }
+      catch (RuntimeException | StackOverflowError ignored) { ranges=List.of(); blocks=List.of(); tasks=List.of(); decoded.clear(); }
       final var result = ranges;
       final var blockResult=blocks;
+      final var taskResult=tasks;
       final var bitmapResult=java.util.Map.copyOf(decoded);
       main.post(() -> {
         running = false;
@@ -309,6 +415,7 @@ final class MarkdownInlineEditor
             verifiedSource = source;
             verifiedRanges = result;
             verifiedBlocks=blockResult;
+            verifiedTasks=taskResult;
             bitmaps=bitmapResult;
             refreshMarkers();
           }
@@ -336,6 +443,7 @@ final class MarkdownInlineEditor
   void close()
   {
     closed = true;
+    editor.inline=null;
     editor.setSelectionListener(null);
     editor.setWidthListener(null);
     hide();
