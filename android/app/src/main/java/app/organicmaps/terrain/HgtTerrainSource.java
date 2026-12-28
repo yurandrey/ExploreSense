@@ -13,7 +13,7 @@ import java.util.LinkedHashMap;
  * The directory is a read-only snapshot for the lifetime of this source.
  * Reopen or clear the cache after a separately reviewed data update.
  */
-public final class HgtTerrainSource
+public final class HgtTerrainSource implements TerrainSurface
 {
   public static final long MAX_CACHE_BYTES=64L*1024*1024;
   private static final int MAX_CACHED_TILES=16;
@@ -61,6 +61,25 @@ public final class HgtTerrainSource
   }
 
   public Metadata metadata() { return metadata; }
+
+  @Override public TerrainSurface.Info info()
+  {
+    double spacing=1.0/(metadata.side()-1);
+    return new TerrainSurface.Info(metadata.dataset(),metadata.release(),metadata.datum(),spacing,spacing);
+  }
+
+  @Override public TerrainSurface.Reading elevation(TerrainGeometry.Point point) throws IOException
+  {
+    if(point==null) throw new IllegalArgumentException("Missing point");
+    Sample sample=sample(point.latitude(),point.longitude());
+    TerrainSurface.Status status=switch(sample.status())
+    {
+      case AVAILABLE -> TerrainSurface.Status.AVAILABLE;
+      case NO_DATA -> TerrainSurface.Status.NO_DATA;
+      case NO_TILE -> TerrainSurface.Status.NO_TILE;
+    };
+    return new TerrainSurface.Reading(status,sample.heightMeters());
+  }
 
   public synchronized long cachedSampleBytes() { return cachedBytes; }
   public synchronized int cachedTiles() { return cache.size(); }
