@@ -23,7 +23,7 @@
           layout="@layout/toolbar_with_search_no_elevation"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
-          app:layout_scrollFlags="scroll|enterAlways"/>
+          app:layout_scrollFlags="0"/>
     </com.google.android.material.appbar.AppBarLayout>
 
     <FrameLayout
@@ -41,7 +41,7 @@
           style="@style/MwmWidget.TabLayout"
           android:layout_width="match_parent"
           android:layout_height="@dimen/tabs_height"
-          android:elevation="@dimen/appbar_elevation"/>
+          android:elevation="0dp"/>
 
         <include
           android:id="@+id/tabs_divider"
@@ -104,6 +104,7 @@
       style="@style/MwmWidget.M3.FAB.Primary"
       android:layout_gravity="bottom|end"
       android:layout_margin="@dimen/margin_base"
+      android:contentDescription="@string/es_ui_contact_address"
       app:srcCompat="@drawable/ic_contacts"/>
 
   </androidx.coordinatorlayout.widget.CoordinatorLayout>
