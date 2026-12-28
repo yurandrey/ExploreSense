@@ -189,5 +189,6 @@ print(f"Local resource audit: {len(checked)} distinct project resources, "
       f"{len(custom_classes)} custom XML class names, {len(missing)} unresolved, "
       f"{len(new_shorthand)} API 26 shorthand groups", flush=True)
 assert not missing, "Unresolved project resources or classes"
+assert not new_shorthand, "New API 26 spacing shorthand; use explicit API 21-compatible sides"
 if java:
     subprocess.run(["java", "tools/unix/CheckJavaSyntax.java", *java], cwd=ROOT, check=True)
