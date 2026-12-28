@@ -5,17 +5,18 @@
   xmlns:tools="http://schemas.android.com/tools"
   android:layout_width="match_parent"
   android:layout_height="wrap_content"
+  android:minHeight="72dp"
   android:background="@drawable/bg_clickable_card">
   <com.google.android.material.checkbox.MaterialCheckBox
     android:id="@+id/checkbox"
-    android:layout_width="40dp"
-    android:layout_height="40dp"
+    android:layout_width="48dp"
+    android:layout_height="48dp"
     android:layout_alignBottom="@id/bottom_line_container"
     android:layout_alignParentStart="true"
     android:layout_alignParentTop="true"
     android:layout_centerVertical="true"
     android:layout_margin="@dimen/margin_half"
-    android:layout_marginStart="8dp"
+    android:layout_marginStart="4dp"
     android:background="@null"
     android:button="@drawable/visibility_selector"
     app:buttonTint="@color/accent_color_selector"
@@ -67,14 +68,14 @@
     app:tint="?secondary" />
   <com.google.android.material.imageview.ShapeableImageView
     android:id="@+id/more"
-    android:layout_width="wrap_content"
+    android:layout_width="48dp"
     android:layout_height="wrap_content"
     android:layout_alignParentEnd="true"
     android:layout_centerVertical="true"
     android:layout_alignParentTop="true"
     android:layout_alignBottom="@id/bottom_line_container"
     android:background="?selectableItemBackgroundBorderless"
-    android:importantForAccessibility="no"
+    android:contentDescription="@string/es_ui_list_actions"
     android:paddingHorizontal="@dimen/margin_half"
     app:srcCompat="@drawable/ic_more"
     app:tint="?secondary" />
