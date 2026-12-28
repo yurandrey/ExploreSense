@@ -56,7 +56,7 @@ public final class StepCounterFragment extends Fragment
     LinearLayout card=page.card(page.body);
     count = page.readout(card, 38, false);
     status = page.text(card, 15, true);
-    LinearLayout row = page.row(card);
+    LinearLayout row = page.buttonRow(card);
     start = page.primaryButton(row, R.string.es_instrument_start);
     reset = page.button(row, R.string.es_instrument_reset);
     page.description(page.body,R.string.es_steps_help);
