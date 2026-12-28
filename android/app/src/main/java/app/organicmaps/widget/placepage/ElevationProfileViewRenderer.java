@@ -130,6 +130,12 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
     Objects.requireNonNull(view);
     mChartController = new ChartController(view.getContext());
     mChartController.initialize(view);
+    ElevationProfileChart chart=view.findViewById(R.id.elevation_profile_chart);
+    View reset=view.findViewById(R.id.es_chart_reset_zoom);
+    if(reset!=null) reset.setOnClickListener(v->{
+      chart.fitScreen();
+      chart.invalidate();
+    });
     mScrollView = (NestedScrollView) view;
     mTitle = view.findViewById(R.id.title);
     mTitleContainer = view.findViewById(R.id.title_container);
