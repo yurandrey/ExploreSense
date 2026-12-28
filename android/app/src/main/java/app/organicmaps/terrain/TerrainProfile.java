@@ -130,7 +130,7 @@ public final class TerrainProfile
       throw new IOException("Terrain elevation statistics overflow");
     if(known==0) min=max=Double.NaN;
     // Without a known interval, ascent/descent are undefined rather than zero.
-    if(knownDistance==0 && samples.size()>1) ascent=descent=Double.NaN;
+    if(known==0 || knownDistance==0 && samples.size()>1) ascent=descent=Double.NaN;
     return new Statistics(samples.get(samples.size()-1).distanceMeters,knownDistance,
         known,samples.size(),min,max,ascent,descent);
   }
