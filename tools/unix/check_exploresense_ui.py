@@ -73,7 +73,10 @@ assert all(ids(layer)[name] == 1 for name in ("btn", "name", "marker", "es_layer
 assert "LinearLayoutManager.VERTICAL" in java("maplayer/ToggleMapLayerFragment.java")
 assert "item.getMode().isEnabled(context)" in java("maplayer/LayersAdapter.java")
 assert all("availableLayers.add(Mode." + m + ")" in java("maplayer/LayersUtils.java")
-           for m in ("OUTDOORS", "ISOLINES", "SUBWAY"))
+           for m in ("OUTDOORS", "ISOLINES"))
+assert "availableLayers.add(Mode.SUBWAY)" not in java("maplayer/LayersUtils.java")
+assert "SubwayManager.isEnabled()" not in controller
+assert "Framework.nativeSetTransitSchemeEnabled(false)" in activity
 for name, expected_ids in (
         ("item_bookmark_category.xml", ("checkbox", "name", "size", "drag_handle", "more")),
         ("item_bookmark_button.xml", ("image", "text")),
