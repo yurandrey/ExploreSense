@@ -1,4 +1,4 @@
-V0.4.3 ARM64 control checkpoint retry (2026-12-28).
-Parent: 06b2ff91d2a78701782685ad8971884b1a0e9725
-Previous failed run: 52190988586. Explicitly authorized retry after Java import review variable, JNI batching declarations, GPX sample preservation fixture and KML geometry fixture repairs.
-Run WebBeta ARM64, Android Lint, Java/Robolectric regression and native routing/track/KML/GPX tests. Require 24 app test classes. Preserve package ID and signing config. No release build.
+V0.4.3 ARM64 control checkpoint retry 2 (2026-12-28).
+Parent: ef4798b7a5272f049bdb187042a9737d03d5b07e
+Previous run: 52194584334. Native tests passed; fix Android unit test compilation using Robolectric RuntimeEnvironment and compatible UTF-8 Files APIs.
+Explicit user authorization: retry WebBeta ARM64, Lint, full selected Java/Robolectric and native tests; retain required 24-class report gate, package ID and signing config. No release build.
