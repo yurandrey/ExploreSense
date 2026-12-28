@@ -86,9 +86,18 @@ final class MarkdownBlockSpans
       Layout.Alignment alignment=rule.endsWith(":")?
           (rule.startsWith(":")?Layout.Alignment.ALIGN_CENTER:Layout.Alignment.ALIGN_OPPOSITE):
           Layout.Alignment.ALIGN_NORMAL;
-      return StaticLayout.Builder.obtain(label(cell),0,label(cell).length(),text,
-          Math.max(1,(int)cellWidth-2*pad)).setAlignment(alignment)
-          .setIncludePad(false).build();
+      String value=label(cell);
+      int available=Math.max(1,(int)cellWidth-2*pad);
+      if(android.os.Build.VERSION.SDK_INT>=23)
+        return StaticLayout.Builder.obtain(value,0,value.length(),text,available)
+            .setAlignment(alignment).setIncludePad(false).build();
+      return legacyLayout(value,text,available,alignment);
+    }
+
+    @SuppressWarnings("deprecation")
+    private StaticLayout legacyLayout(String value,TextPaint paint,int width,Layout.Alignment alignment)
+    {
+      return new StaticLayout(value,paint,width,alignment,1f,0f,false);
     }
 
     private int height(Paint paint)
