@@ -2143,7 +2143,8 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeSetTransitScheme
   else
   {
     frm()->PublicTransportMapModeSetTransitLines(false);
-    frm()->SwitchToMapMode(MapMode::Default);
+    if (frm()->CurrentMapMode() == MapMode::PublicTransport)
+      frm()->SwitchToMapMode(MapMode::Default);
   }
 }
 
