@@ -122,6 +122,8 @@ public class RoutingPlanController extends ToolbarController
     mProgressVehicle = progressFrame.findViewById(R.id.progress_vehicle);
     mProgressPedestrian = progressFrame.findViewById(R.id.progress_pedestrian);
     mProgressTransit = progressFrame.findViewById(R.id.progress_transit);
+    // Transit has no visible mode button in this build; its progress slot must not shift later modes.
+    mProgressTransit.setVisibility(View.GONE);
     mProgressBicycle = progressFrame.findViewById(R.id.progress_bicycle);
     mProgressRuler = progressFrame.findViewById(R.id.progress_ruler);
     //    mProgressTaxi = (WheelProgressView) progressFrame.findViewById(R.id.progress_taxi);
@@ -211,6 +213,7 @@ public class RoutingPlanController extends ToolbarController
   private void updateMixedControls()
   {
     boolean mixed = RoutingController.get().isMixedJourney();
+    getToolbar().findViewById(R.id.es_route_modes_scroll).setVisibility(mixed ? View.GONE : View.VISIBLE);
     mRouterTypes.setVisibility(mixed ? View.GONE : View.VISIBLE);
     for (int id : new int[]{R.id.es_route_center_point, R.id.es_route_edit_waypoints,
                            R.id.es_route_analysis, R.id.es_route_saved_mixed, R.id.es_route_calculate})
@@ -270,7 +273,9 @@ public class RoutingPlanController extends ToolbarController
 
   public void updateBuildProgress(int progress, @NonNull Router router)
   {
-    UiUtils.invisible(mProgressVehicle, mProgressPedestrian, mProgressTransit, mProgressBicycle, mProgressRuler);
+    UiUtils.invisible(mProgressVehicle, mProgressPedestrian, mProgressBicycle, mProgressRuler);
+    UiUtils.showIf(mRouterTypes.findViewById(R.id.transit).getVisibility()==View.VISIBLE,mProgressTransit);
+    if(mProgressTransit.getVisibility()==View.VISIBLE) mProgressTransit.setVisibility(View.INVISIBLE);
     if (RoutingController.get().isMixedJourney())
     {
       updateProgressLabels();
