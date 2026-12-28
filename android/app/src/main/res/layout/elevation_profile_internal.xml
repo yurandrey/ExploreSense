@@ -30,162 +30,175 @@
     android:id="@+id/es_elevation_statistics"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="@dimen/margin_half"
-    android:layout_marginTop="@dimen/margin_quarter"
-    android:layout_marginEnd="@dimen/margin_half"
-    android:layout_marginBottom="@dimen/margin_half_plus_eight"
-    android:baselineAligned="false"
-    android:orientation="horizontal">
-    <!--card one-->
-    <RelativeLayout
-      android:layout_width="0dp"
+    android:layout_marginHorizontal="12dp"
+    android:layout_marginVertical="4dp"
+    android:orientation="vertical">
+    <LinearLayout
+      android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_marginEnd="@dimen/margin_half"
-      android:layout_weight="1"
-      android:gravity="center">
-      <LinearLayout
-        android:id="@+id/ascent_container"
-        android:layout_width="wrap_content"
+      android:baselineAligned="false"
+      android:orientation="horizontal">
+      <RelativeLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-        <com.google.android.material.imageview.ShapeableImageView
-          android:layout_width="@dimen/margin_base_plus_quarter"
-          android:layout_height="wrap_content"
-          android:layout_marginEnd="@dimen/margin_quarter"
-          app:srcCompat="@drawable/ic_ascent"
-          app:tint="?elevationProfilePropIconTint" />
-        <com.google.android.material.textview.MaterialTextView
-          android:id="@+id/ascent"
+        android:layout_marginHorizontal="4dp"
+        android:paddingVertical="6dp"
+        android:layout_weight="1"
+        android:gravity="center">
+        <LinearLayout
+          android:id="@+id/ascent_container"
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
-          android:fontFamily="@string/robotoMedium"
-          android:textAppearance="@style/MwmTextAppearance.Body3"
-          tools:text="10000 m" />
-      </LinearLayout>
-      <com.google.android.material.textview.MaterialTextView
-        android:layout_width="wrap_content"
+          android:gravity="center_vertical"
+          android:orientation="horizontal">
+          <com.google.android.material.imageview.ShapeableImageView
+            android:layout_width="@dimen/margin_base_plus_quarter"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/margin_quarter"
+            app:srcCompat="@drawable/ic_ascent"
+            app:tint="?elevationProfilePropIconTint" />
+          <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/ascent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@string/robotoMedium"
+            android:textAppearance="@style/MwmTextAppearance.Body1"
+            android:textStyle="bold"
+            tools:text="10000 m" />
+        </LinearLayout>
+        <com.google.android.material.textview.MaterialTextView
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_below="@+id/ascent_container"
+          android:layout_alignStart="@+id/ascent_container"
+          android:ellipsize="end"
+          android:maxLines="2"
+          android:text="@string/elevation_profile_ascent"
+          android:textAppearance="@style/MwmTextAppearance.Body3" />
+      </RelativeLayout>
+      <RelativeLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_below="@+id/ascent_container"
-        android:layout_alignStart="@+id/ascent_container"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="@string/elevation_profile_ascent"
-        android:textAppearance="@style/MwmTextAppearance.Body5" />
-    </RelativeLayout>
-    <!--card two-->
-    <RelativeLayout
-      android:layout_width="0dp"
+        android:layout_marginHorizontal="4dp"
+        android:paddingVertical="6dp"
+        android:layout_weight="1"
+        android:gravity="center">
+        <LinearLayout
+          android:id="@+id/descent_container"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:gravity="center_vertical"
+          android:orientation="horizontal">
+          <com.google.android.material.imageview.ShapeableImageView
+            android:layout_width="@dimen/margin_base_plus_quarter"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/margin_quarter"
+            app:srcCompat="@drawable/ic_descent"
+            app:tint="?elevationProfilePropIconTint" />
+          <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/descent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@string/robotoMedium"
+            android:textAppearance="@style/MwmTextAppearance.Body1"
+            android:textStyle="bold"
+            tools:text="10000 m" />
+        </LinearLayout>
+        <com.google.android.material.textview.MaterialTextView
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_below="@+id/descent_container"
+          android:layout_alignStart="@+id/descent_container"
+          android:ellipsize="end"
+          android:maxLines="2"
+          android:text="@string/elevation_profile_descent"
+          android:textAppearance="@style/MwmTextAppearance.Body3" />
+      </RelativeLayout>
+    </LinearLayout>
+    <LinearLayout
+      android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_marginEnd="@dimen/margin_half"
-      android:layout_weight="1"
-      android:gravity="center">
-      <LinearLayout
-        android:id="@+id/descent_container"
-        android:layout_width="wrap_content"
+      android:baselineAligned="false"
+      android:orientation="horizontal">
+      <RelativeLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-        <com.google.android.material.imageview.ShapeableImageView
-          android:layout_width="@dimen/margin_base_plus_quarter"
+        android:layout_marginHorizontal="4dp"
+        android:paddingVertical="6dp"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical">
+        <LinearLayout
+          android:id="@+id/max_height_container"
+          android:layout_width="wrap_content"
           android:layout_height="wrap_content"
-          android:layout_marginEnd="@dimen/margin_quarter"
-          app:srcCompat="@drawable/ic_descent"
-          app:tint="?elevationProfilePropIconTint" />
+          android:gravity="center_vertical"
+          android:orientation="horizontal">
+          <com.google.android.material.imageview.ShapeableImageView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/margin_quarter"
+            app:srcCompat="@drawable/ic_maxalt"
+            app:tint="?elevationProfilePropIconTint" />
+          <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/max_altitude"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@string/robotoMedium"
+            android:textAppearance="@style/MwmTextAppearance.Body1"
+            android:textStyle="bold"
+            tools:text="10000 m" />
+        </LinearLayout>
         <com.google.android.material.textview.MaterialTextView
-          android:id="@+id/descent"
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
-          android:fontFamily="@string/robotoMedium"
-          android:textAppearance="@style/MwmTextAppearance.Body3"
-          tools:text="10000 m" />
-      </LinearLayout>
-      <com.google.android.material.textview.MaterialTextView
-        android:layout_width="wrap_content"
+          android:layout_below="@+id/max_height_container"
+          android:layout_alignStart="@+id/max_height_container"
+          android:ellipsize="end"
+          android:maxLines="2"
+          android:text="@string/elevation_profile_max_elevation"
+          android:textAppearance="@style/MwmTextAppearance.Body3" />
+      </RelativeLayout>
+      <RelativeLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_below="@+id/descent_container"
-        android:layout_alignStart="@+id/descent_container"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="@string/elevation_profile_descent"
-        android:textAppearance="@style/MwmTextAppearance.Body5" />
-    </RelativeLayout>
-    <!--card three-->
-    <RelativeLayout
-      android:layout_width="0dp"
-      android:layout_height="wrap_content"
-      android:layout_marginEnd="@dimen/margin_half"
-      android:layout_weight="1"
-      android:gravity="center"
-      android:orientation="vertical">
-      <LinearLayout
-        android:id="@+id/max_height_container"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-        <com.google.android.material.imageview.ShapeableImageView
+        android:layout_marginHorizontal="4dp"
+        android:paddingVertical="6dp"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical">
+        <LinearLayout
+          android:id="@+id/min_elevation_container"
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
-          android:layout_marginEnd="@dimen/margin_quarter"
-          app:srcCompat="@drawable/ic_maxalt"
-          app:tint="?elevationProfilePropIconTint" />
+          android:gravity="center_vertical"
+          android:orientation="horizontal">
+          <com.google.android.material.imageview.ShapeableImageView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/margin_half"
+            app:srcCompat="@drawable/ic_minalt"
+            app:tint="?elevationProfilePropIconTint" />
+          <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/min_altitude"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@string/robotoMedium"
+            android:textAppearance="@style/MwmTextAppearance.Body1"
+            android:textStyle="bold"
+            tools:text="10000 m" />
+        </LinearLayout>
         <com.google.android.material.textview.MaterialTextView
-          android:id="@+id/max_altitude"
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
-          android:fontFamily="@string/robotoMedium"
-          android:textAppearance="@style/MwmTextAppearance.Body3"
-          tools:text="10000 m" />
-      </LinearLayout>
-      <com.google.android.material.textview.MaterialTextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_below="@+id/max_height_container"
-        android:layout_alignStart="@+id/max_height_container"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="@string/elevation_profile_max_elevation"
-        android:textAppearance="@style/MwmTextAppearance.Body5" />
-    </RelativeLayout>
-    <!--card four-->
-    <RelativeLayout
-      android:layout_width="0dp"
-      android:layout_height="wrap_content"
-      android:layout_marginEnd="@dimen/margin_half"
-      android:layout_weight="1"
-      android:gravity="center"
-      android:orientation="vertical">
-      <LinearLayout
-        android:id="@+id/min_elevation_container"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-        <com.google.android.material.imageview.ShapeableImageView
-          android:layout_width="wrap_content"
-          android:layout_height="wrap_content"
-          android:layout_marginEnd="@dimen/margin_half"
-          app:srcCompat="@drawable/ic_minalt"
-          app:tint="?elevationProfilePropIconTint" />
-        <com.google.android.material.textview.MaterialTextView
-          android:id="@+id/min_altitude"
-          android:layout_width="wrap_content"
-          android:layout_height="wrap_content"
-          android:fontFamily="@string/robotoMedium"
-          android:textAppearance="@style/MwmTextAppearance.Body3"
-          tools:text="10000 m" />
-      </LinearLayout>
-      <com.google.android.material.textview.MaterialTextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_below="@+id/min_elevation_container"
-        android:layout_alignStart="@+id/min_elevation_container"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="@string/elevation_profile_min_elevation"
-        android:textAppearance="@style/MwmTextAppearance.Body5" />
-    </RelativeLayout>
+          android:layout_below="@+id/min_elevation_container"
+          android:layout_alignStart="@+id/min_elevation_container"
+          android:ellipsize="end"
+          android:maxLines="2"
+          android:text="@string/elevation_profile_min_elevation"
+          android:textAppearance="@style/MwmTextAppearance.Body3" />
+      </RelativeLayout>
+    </LinearLayout>
   </LinearLayout>
   <LinearLayout
     android:id="@+id/chart_container"
@@ -195,6 +208,16 @@
     android:minHeight="@dimen/elevation_profile_chart_min_height"
     android:orientation="vertical">
     <include layout="@layout/elevation_profile" />
+    <com.google.android.material.button.MaterialButton
+      android:id="@+id/es_chart_reset_zoom"
+      style="@style/MwmWidget.M3.Button.Secondary"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="end"
+      android:layout_marginEnd="16dp"
+      android:minHeight="48dp"
+      android:textAllCaps="false"
+      android:text="@string/es_ui_chart_reset_zoom" />
   </LinearLayout>
   <RelativeLayout
     android:layout_width="match_parent"
