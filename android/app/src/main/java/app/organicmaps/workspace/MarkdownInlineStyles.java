@@ -111,6 +111,9 @@ public final class MarkdownInlineStyles
     }
   }
 
+  /** Unfocused live document: no active source line; reveal on first caret placement. */
+  public static ActiveLines inactiveLines() { return new ActiveLines(Integer.MAX_VALUE,-1); }
+
   private static boolean newline(char c) { return c == '\r' || c == '\n'; }
 
   public static ActiveLines activeLines(String source, int a, int b, boolean focused)
