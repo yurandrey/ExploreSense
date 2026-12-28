@@ -87,41 +87,88 @@ public final class QrScannerActivity extends AppCompatActivity
       view.setPadding(padding + bars.left, padding + bars.top, padding + bars.right, padding + bars.bottom);
       return insets;
     });
+    LinearLayout header=new LinearLayout(this);
+    header.setGravity(Gravity.CENTER_VERTICAL);
     TextView title = new TextView(this);
     title.setText(R.string.es_qr_scan);
-    title.setTextSize(22);
-    title.setGravity(Gravity.CENTER);
-    root.addView(title);
+    title.setTextSize(20);
+    title.setTypeface(title.getTypeface(),android.graphics.Typeface.BOLD);
+    androidx.core.view.ViewCompat.setAccessibilityHeading(title,true);
+    header.addView(title,new LinearLayout.LayoutParams(0,
+        LinearLayout.LayoutParams.WRAP_CONTENT,1));
+    MaterialButton close=action(header,android.R.string.cancel,false);
+    close.setOnClickListener(v->finish());
+    header.addView(close,new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.WRAP_CONTENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+    root.addView(header);
+
+    // Guide only: the existing decoder still reads the entire camera frame.
+    android.widget.FrameLayout finder=new android.widget.FrameLayout(this);
+    finder.setBackgroundColor(android.graphics.Color.BLACK);
     mPreview = new PreviewView(this);
     mPreview.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
     mPreview.setScaleType(PreviewView.ScaleType.FIT_CENTER);
-    root.addView(mPreview, new LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+    finder.addView(mPreview,new android.widget.FrameLayout.LayoutParams(
+        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+        android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+    android.view.View guide=new android.view.View(this)
+    {
+      private final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+      @Override protected void onDraw(android.graphics.Canvas canvas)
+      {
+        super.onDraw(canvas);
+        float side=Math.min(getWidth(),getHeight())*.65f;
+        if(side<dp(48)) return;
+        float l=(getWidth()-side)/2,t=(getHeight()-side)/2,r=l+side,b=t+side;
+        float corner=side*.16f;
+        ink.setColor(android.graphics.Color.WHITE);
+        ink.setStrokeWidth(dp(3));
+        ink.setStyle(android.graphics.Paint.Style.STROKE);
+        android.graphics.Path path=new android.graphics.Path();
+        path.moveTo(l,t+corner);path.lineTo(l,t);path.lineTo(l+corner,t);
+        path.moveTo(r-corner,t);path.lineTo(r,t);path.lineTo(r,t+corner);
+        path.moveTo(r,b-corner);path.lineTo(r,b);path.lineTo(r-corner,b);
+        path.moveTo(l+corner,b);path.lineTo(l,b);path.lineTo(l,b-corner);
+        canvas.drawPath(path,ink);
+      }
+    };
+    guide.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    finder.addView(guide,new android.widget.FrameLayout.LayoutParams(
+        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+        android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+    root.addView(finder,new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,0,1));
     mStatus = new TextView(this);
     mStatus.setGravity(Gravity.CENTER);
     mStatus.setPadding(0, dp(12), 0, dp(12));
     mStatus.setText(R.string.es_qr_aim);
+    androidx.core.view.ViewCompat.setAccessibilityLiveRegion(mStatus,
+        android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
     root.addView(mStatus);
-    mPermissionButton = new MaterialButton(this);
-    mPermissionButton.setText(R.string.es_qr_allow_camera);
+    mPermissionButton=action(root,R.string.es_qr_allow_camera,true);
     mPermissionButton.setOnClickListener(v -> mPermission.launch(Manifest.permission.CAMERA));
     mPermissionButton.setVisibility(hasPermission() ? android.view.View.GONE : android.view.View.VISIBLE);
-    root.addView(mPermissionButton);
-    MaterialButton image = new MaterialButton(this);
-    image.setText(R.string.es_qr_scan_image);
+    root.addView(mPermissionButton,new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+    MaterialButton image=action(root,R.string.es_qr_scan_image,false);
     image.setOnClickListener(v -> {
       if (!mDecodingImage)
         mImagePicker.launch(new String[] {"image/*"});
     });
-    root.addView(image);
-    MaterialButton close = new MaterialButton(this);
-    close.setText(android.R.string.cancel);
-    close.setOnClickListener(v -> finish());
-    root.addView(close);
+    root.addView(image,new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
     setContentView(root);
     ViewCompat.requestApplyInsets(root);
     if (!hasPermission())
       mStatus.setText(R.string.es_qr_permission_denied);
+  }
+
+  private MaterialButton action(LinearLayout parent,int label,boolean primary)
+  {
+    MaterialButton button=(MaterialButton)getLayoutInflater().inflate(
+        primary?R.layout.es_instrument_button_primary:R.layout.es_instrument_button_secondary,parent,false);
+    button.setText(label);
+    return button;
   }
 
   private int dp(int value)
