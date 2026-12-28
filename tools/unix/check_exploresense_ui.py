@@ -360,6 +360,15 @@ for token in ("sensorListener==this && isResumed()", "sensorListener=null;",
               "sensors.unregisterListener(old)", "handler.removeCallbacks(refresh)"):
     assert token in diag, token
 
+# Final editor/graph audit: restored child picker and stale graph decisions.
+assert "dialogFragment.showNow(manager,COLOR_PICKER)" in editor
+assert "public void onBookmarkColorSet(int colorPos)" in editor
+assert "getParentFragment() instanceof OnBookmarkColorChangeListener parentListener" in java(
+    "widget/placepage/BookmarkColorDialogFragment.java")
+for token in ("token!=mSelectionGeneration", "getView()!=reviewedView",
+              "mGraphDialog!=dialog", "invalidateGraphReview();"):
+    assert token in track, token
+
 # Functional preference attributes and types are frozen to the source before
 # the redesign. Display title, summary and icon may be changed deliberately.
 snapshot = json.loads((REPO / "tools/unix/exploresense_ui_preferences.json").read_text(encoding="utf-8"))
