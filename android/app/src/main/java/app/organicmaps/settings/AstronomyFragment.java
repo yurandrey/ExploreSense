@@ -90,7 +90,7 @@ public final class AstronomyFragment extends Fragment
     page.button(position, R.string.es_astro_use_position).setOnClickListener(v -> usePosition());
     LinearLayout moment=page.card(page.body);
     page.heading(moment,R.string.es_ui_astro_moment);
-    LinearLayout dateTime = page.row(moment);
+    LinearLayout dateTime = page.buttonRow(moment);
     date = page.button(dateTime, R.string.es_astro_date);
     time = page.button(dateTime, R.string.es_astro_time);
     date.setOnClickListener(v -> pickDate());
@@ -130,7 +130,7 @@ public final class AstronomyFragment extends Fragment
       stopPlayback();
       showTimelineFraction(fraction,true);
     });
-    LinearLayout playbackRow = page.row(timelinePanel);
+    LinearLayout playbackRow = page.buttonRow(timelinePanel);
     play = page.primaryButton(playbackRow, R.string.es_astro_play);
     play.setOnClickListener(v -> {
       if (playback != null) stopPlayback();
