@@ -40,7 +40,8 @@ import com.google.android.material.textview.MaterialTextView;
 
 import java.util.List;
 
-public class EditBookmarkFragment extends DialogFragment implements View.OnClickListener, Listener
+public class EditBookmarkFragment extends DialogFragment implements View.OnClickListener, Listener,
+    BookmarkColorDialogFragment.OnBookmarkColorChangeListener
 {
   public static final String EXTRA_CATEGORY_ID = "CategoryId";
   public static final String EXTRA_ID = "BookmarkTrackId";
@@ -67,6 +68,7 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
   private Track mTrack;
   private int mType;
   private int mColor = -1;
+  private static final String COLOR_PICKER = "es_object_color_picker";
 
   public interface EditBookmarkListener
   {
@@ -350,8 +352,9 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
 
   private void selectBookmarkColor()
   {
-    if (mIcon == null && mTrack == null)
-      return;
+    if (getView()==null || (mIcon == null && mTrack == null)) return;
+    final FragmentManager manager = getChildFragmentManager();
+    if(manager.isStateSaved() || manager.findFragmentByTag(COLOR_PICKER)!=null) return;
 
     final Bundle args = new Bundle();
     if (mTrack != null)
@@ -361,34 +364,32 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
       args.putInt(BookmarkColorDialogFragment.ICON_COLOR, mIcon.getColor());
       args.putInt(BookmarkColorDialogFragment.ICON_RES, mIcon.getResId());
     }
-    final FragmentManager manager = getChildFragmentManager();
     String className = BookmarkColorDialogFragment.class.getName();
     final FragmentFactory factory = manager.getFragmentFactory();
     final BookmarkColorDialogFragment dialogFragment =
-        (BookmarkColorDialogFragment) factory.instantiate(getContext().getClassLoader(), className);
+        (BookmarkColorDialogFragment) factory.instantiate(requireContext().getClassLoader(), className);
     dialogFragment.setArguments(args);
-    switch (mType)
+    dialogFragment.showNow(manager,COLOR_PICKER);
+  }
+
+  @Override
+  public void onBookmarkColorSet(int colorPos)
+  {
+    if(getView()==null || !isAdded()) return;
+    if(mType==TYPE_BOOKMARK && mIcon!=null && mBookmark!=null)
     {
-    case TYPE_BOOKMARK ->
-      dialogFragment.setOnColorSetListener(colorPos -> {
-        if (mIcon != null && mIcon.getColor() == colorPos)
-          return;
-
-        mIcon = new Icon(colorPos, mIcon.getType());
-        refreshColorMarker();
-      });
-    case TYPE_TRACK ->
-      dialogFragment.setOnColorSetListener(colorPos -> {
-        int from = mColor;
-        int to = PredefinedColors.getColor(colorPos);
-        if (from == to)
-          return;
-        mColor = to;
-        refreshTrackColor();
-      });
+      if(mIcon.getColor()==colorPos) return;
+      mIcon=new Icon(colorPos,mIcon.getType());
+      refreshColorMarker();
     }
-
-    dialogFragment.show(requireActivity().getSupportFragmentManager(), null);
+    else if(mType==TYPE_TRACK && mTrack!=null)
+    {
+      int from = mColor;
+      int to=PredefinedColors.getColor(colorPos);
+      if(from==to) return;
+      mColor=to;
+      refreshTrackColor();
+    }
   }
 
   private void refreshColorMarker()
