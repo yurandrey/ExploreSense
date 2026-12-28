@@ -6,6 +6,7 @@ Run after fetching the pinned baseline commit.
 """
 from collections import Counter
 from pathlib import Path
+import re
 import subprocess
 import xml.etree.ElementTree as ET
 
@@ -86,7 +87,6 @@ for path, ident, old, new in changed:
 # Check all Java references to the changed controls, not just files changed
 # by this redesign. This deliberately does not pretend to infer Java types.
 java_root = ROOT / "android/app/src/main/java"
-import re
 for ident in sorted({i for _, i, *_ in removed + changed}):
     if ident in ("fab", "save", "done"): continue  # generic IDs shared by unrelated layouts
     matches = []
@@ -107,5 +107,87 @@ outside = [p for p in paths if p.startswith(("android/sdk/", "libs/", "data/", "
 print(f"Native/SDK/map-data paths changed: {len(outside)}", flush=True)
 for path in outside:
     print(path)
+# Local resource existence (not AAPT2 linking). Include all Android module
+# source-set resources because some app references intentionally target SDK.
+resources = set()
+classes = set()
+for module in (ROOT / "android").iterdir():
+    src = module / "src"
+    if not src.is_dir():
+        continue
+    for source_set in src.iterdir():
+        for directory in (source_set / "res").glob("*"):
+            if not directory.is_dir():
+                continue
+            kind = directory.name.split("-", 1)[0]
+            for file in directory.glob("*"):
+                if not file.is_file():
+                    continue
+                if kind != "values":
+                    resources.add((kind, file.name.split(".", 1)[0]))
+                if file.suffix != ".xml":
+                    continue
+                if kind == "values":
+                    for node in ET.parse(file).getroot():
+                        name = node.get("name")
+                        if name:
+                            typ = node.get("type") if node.tag == "item" else node.tag
+                            if typ in ("string-array", "integer-array"):
+                                typ = "array"
+                            if typ:
+                                resources.add((typ, name))
+                # IDs declared in any source-set XML, including <item>.
+                for ident in re.findall(r"@\+id/([A-Za-z_][A-Za-z0-9_]*)",
+                                        file.read_text(encoding="utf-8")):
+                    resources.add(("id", ident))
+        for language in ("java", "kotlin"):
+            for file in (source_set / language).rglob("*"):
+                if file.suffix in (".java", ".kt"):
+                    classes.add(".".join(file.relative_to(source_set / language).with_suffix("").parts))
+
+assert ("string", "es_ui_confirm_point") in resources
+assert ("id", "es_nav_actions") in resources
+assert "app.organicmaps.widget.AdaptiveActionRow" in classes
+checked = set()
+custom_classes = set()
+missing = []
+new_shorthand = []
+for path in paths:
+    local = ROOT / path
+    if not local.is_file():
+        continue
+    if path.startswith("android/") and path.endswith(".java"):
+        source = local.read_text(encoding="utf-8")
+        refs = re.findall(r"\bR\.(string|id|layout|drawable|color|dimen|xml|menu|attr)\.(es_[A-Za-z0-9_]+)", source)
+    elif path.startswith(RES) and path.endswith(".xml"):
+        source = local.read_text(encoding="utf-8")
+        refs = re.findall(r"[@?](string|id|layout|drawable|color|dimen|xml|menu|attr)/(es_[A-Za-z0-9_]+)", source)
+        refs += [("style", v) for v in re.findall(r"@style/(MwmWidget\.M3\.[A-Za-z0-9_.]+)", source)]
+        if path[len(RES):].startswith("layout"):
+            before = subprocess.run(["git", "show", f"{BASE}:{path}"], cwd=ROOT, capture_output=True)
+            old_counts = Counter(re.findall(r"android:(paddingHorizontal|paddingVertical|layout_marginHorizontal|layout_marginVertical)\s*=", before.stdout.decode("utf-8")))
+            new_counts = Counter(re.findall(r"android:(paddingHorizontal|paddingVertical|layout_marginHorizontal|layout_marginVertical)\s*=", source))
+            for attr, count in (new_counts - old_counts).items():
+                new_shorthand.append((path, attr, count))
+            for node in ET.fromstring(source).iter():
+                for cls in (node.tag, node.get("class", "")):
+                    if cls.startswith("app.organicmaps."):
+                        custom_classes.add(cls)
+                        if cls.split("$", 1)[0] not in classes:
+                            missing.append((path, cls))
+    else:
+        continue
+    for typ, name in refs:
+        checked.add((typ, name))
+        if (typ, name) not in resources:
+            missing.append((path, f"{typ}/{name}"))
+for path, name in missing:
+    print(f"Unresolved local resource/class: {path}: {name}")
+for path, attr, count in new_shorthand:
+    print(f"API 26 shorthand added: {path}: {attr} (+{count})")
+print(f"Local resource audit: {len(checked)} distinct project resources, "
+      f"{len(custom_classes)} custom XML class names, {len(missing)} unresolved, "
+      f"{len(new_shorthand)} API 26 shorthand groups", flush=True)
+assert not missing, "Unresolved project resources or classes"
 if java:
     subprocess.run(["java", "tools/unix/CheckJavaSyntax.java", *java], cwd=ROOT, check=True)
