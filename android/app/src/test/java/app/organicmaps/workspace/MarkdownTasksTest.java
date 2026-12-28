@@ -113,4 +113,19 @@ public final class MarkdownTasksTest
     assertEquals(1,tasks(changed).size());
     assertEquals(at+1,tasks(changed).get(0).offset);
   }
+
+  @Test public void dedicatedListCheckboxCommandCreatesInteractiveTasksOutsideTables()
+  {
+    String source="First\r\nSecond";
+    var edit=MarkdownSourceEdit.prepare(source,0,source.length(),MarkdownSourceEdit.Command.TASK);
+    assertNotNull(edit);
+    String changed=source.substring(0,edit.start)+edit.replacement+source.substring(edit.end);
+    assertEquals("- [ ] First\r\n- [ ] Second",changed);
+    var result=tasks(changed);
+    assertEquals(2,result.size());
+    assertFalse(result.get(0).table);
+    assertFalse(result.get(1).table);
+    assertEquals("- [ ] First\r\n- [x] Second",MarkdownTasks.toggle(changed,changed,result.get(1).offset));
+  }
+
 }
