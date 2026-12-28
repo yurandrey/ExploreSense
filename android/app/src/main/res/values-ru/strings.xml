@@ -2015,4 +2015,5 @@
     <string name="es_ui_track_fields">Датчики (выбрано: %1$d)</string>
     <string name="es_ui_expanded">Развёрнуто</string>
     <string name="es_ui_collapsed">Свёрнуто</string>
+    <string name="es_ui_list_actions">Действия со списком</string>
 </resources>
