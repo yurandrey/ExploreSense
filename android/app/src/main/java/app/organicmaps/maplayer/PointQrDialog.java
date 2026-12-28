@@ -81,15 +81,25 @@ public final class PointQrDialog extends DialogFragment
       text.setGravity(Gravity.CENTER);
       text.setTextIsSelectable(true);
       content.addView(text);
+      text.setTextSize(15);
+      text.setTypeface(android.graphics.Typeface.MONOSPACE);
+      text.setPadding(0,margin/2,0,margin/2);
+      com.google.android.material.button.MaterialButton copy=
+          (com.google.android.material.button.MaterialButton)android.view.LayoutInflater
+              .from(requireContext()).inflate(R.layout.es_instrument_button_secondary,content,false);
+      copy.setText(R.string.es_qr_copy);
+      copy.setOnClickListener(v -> Utils.copyTextToClipboard(requireContext(),uri));
+      content.addView(copy,new LinearLayout.LayoutParams(
+          LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
       TextView info = new TextView(requireContext());
       info.setText(R.string.es_qr_point_summary);
       info.setGravity(Gravity.CENTER);
+      info.setTextSize(14);
       info.setPadding(0, margin, 0, 0);
       content.addView(info);
       android.widget.ScrollView scroll = new android.widget.ScrollView(requireContext());
       scroll.addView(content);
-      builder.setView(scroll).setNeutralButton(R.string.es_qr_copy,
-          (dialog, which) -> Utils.copyTextToClipboard(requireContext(), uri));
+      builder.setView(scroll);
     }
     catch (WriterException | IllegalArgumentException e)
     {
