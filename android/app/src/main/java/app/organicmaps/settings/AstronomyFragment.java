@@ -59,7 +59,8 @@ public final class AstronomyFragment extends Fragment
   private TextView zoneLabel, sunText, moonText, starText, shadowText, selectedCalendarText, weekCalendarText;
   private SolarRose solarRose;
   private AstronomyDayChart dayChart;
-  private LinearLayout timelinePanel;
+  private LinearLayout timelinePanel, momentPanel;
+  private TextView prompt;
   private Button play;
   private ValueAnimator playback;
   private long timelineStart, timelineEnd, lastMomentUpdate;
@@ -77,21 +78,24 @@ public final class AstronomyFragment extends Fragment
     Context context = requireContext();
     selected = state == null ? System.currentTimeMillis() : state.getLong("instant", System.currentTimeMillis());
     InstrumentPage page = new InstrumentPage(context);
-    page.text(page.body, 15, false).setText(R.string.es_astro_help);
-    latitude = number(page.body, R.string.es_astro_latitude, true);
-    longitude = number(page.body, R.string.es_astro_longitude, true);
+    LinearLayout position=page.card(page.body);
+    page.heading(position,R.string.es_ui_astro_position);
+    latitude = number(position, R.string.es_astro_latitude, true);
+    longitude = number(position, R.string.es_astro_longitude, true);
     if (state != null)
     {
       latitude.setText(state.getString("latitude", ""));
       longitude.setText(state.getString("longitude", ""));
     }
-    page.button(page.body, R.string.es_astro_use_position).setOnClickListener(v -> usePosition());
-    LinearLayout dateTime = page.row(page.body);
+    page.button(position, R.string.es_astro_use_position).setOnClickListener(v -> usePosition());
+    LinearLayout moment=page.card(page.body);
+    page.heading(moment,R.string.es_ui_astro_moment);
+    LinearLayout dateTime = page.row(moment);
     date = page.button(dateTime, R.string.es_astro_date);
     time = page.button(dateTime, R.string.es_astro_time);
     date.setOnClickListener(v -> pickDate());
     time.setOnClickListener(v -> pickTime());
-    page.button(page.body, R.string.es_astro_now).setOnClickListener(v -> {
+    page.button(moment, R.string.es_astro_now).setOnClickListener(v -> {
       selected = System.currentTimeMillis();
       refreshMoment();
       clearResults();
@@ -99,52 +103,65 @@ public final class AstronomyFragment extends Fragment
     utc = new CheckBox(context);
     utc.setText(R.string.es_astro_utc);
     utc.setChecked(state != null && state.getBoolean("utc"));
-    page.body.addView(utc);
-    zoneLabel = page.text(page.body, 14, false);
+    moment.addView(utc);
+    zoneLabel = page.text(moment, 14, false);
     utc.setOnCheckedChangeListener((button, checked) -> {
       refreshMoment();
       clearResults();
     });
-    height = number(page.body, R.string.es_astro_rod, false);
+    LinearLayout shadowSettings=page.card(page.body);
+    page.heading(shadowSettings,R.string.es_astro_solar_compass);
+    height = number(shadowSettings, R.string.es_astro_rod, false);
     height.setText(state == null ? "1" : state.getString("height", "1"));
-    page.button(page.body, R.string.es_astro_calculate).setOnClickListener(v -> calculate());
-    timelinePanel = new LinearLayout(context);
-    timelinePanel.setOrientation(LinearLayout.VERTICAL);
-    page.body.addView(timelinePanel, new LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-    page.text(timelinePanel, 20, false).setText(R.string.es_astro_day_chart);
+    page.primaryButton(page.body, R.string.es_astro_calculate).setOnClickListener(v -> calculate());
+    prompt=page.description(page.body,R.string.es_astro_calculate_prompt);
+    momentPanel=new LinearLayout(context);
+    momentPanel.setOrientation(LinearLayout.VERTICAL);
+    page.body.addView(momentPanel,new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+    timelinePanel=page.card(momentPanel);
+    page.heading(timelinePanel,R.string.es_astro_day_chart);
     dayChart = new AstronomyDayChart(context);
     timelinePanel.addView(dayChart, new LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, page.dp(270)));
-    page.text(timelinePanel, 13, false).setText(R.string.es_astro_chart_legend);
+        ViewGroup.LayoutParams.MATCH_PARENT, page.dp(300)));
+    page.description(timelinePanel,R.string.es_astro_chart_legend);
     dayChart.setSelectionListener(fraction -> {
       stopPlayback();
       showTimelineFraction(fraction,true);
     });
     LinearLayout playbackRow = page.row(timelinePanel);
-    play = page.button(playbackRow, R.string.es_astro_play);
+    play = page.primaryButton(playbackRow, R.string.es_astro_play);
     play.setOnClickListener(v -> {
       if (playback != null) stopPlayback();
       else startPlayback();
     });
     page.button(playbackRow, R.string.es_astro_previous_hour).setOnClickListener(v -> shiftHour(-1));
     page.button(playbackRow, R.string.es_astro_next_hour).setOnClickListener(v -> shiftHour(1));
-    page.text(page.body, 20, false).setText(R.string.es_astro_sun);
-    sunText = page.text(page.body, 16, false);
-    page.text(page.body, 20, false).setText(R.string.es_astro_moon);
-    moonText = page.text(page.body, 16, false);
-    page.text(page.body, 20, false).setText(R.string.es_astro_polaris);
-    starText = page.text(page.body, 16, false);
-    page.text(page.body, 20, false).setText(R.string.es_astro_solar_compass);
-    shadowText = page.text(page.body, 16, false);
+    LinearLayout sun=page.card(momentPanel);
+    page.heading(sun,R.string.es_astro_sun);
+    sunText=page.text(sun,16,false);
+    LinearLayout moon=page.card(momentPanel);
+    page.heading(moon,R.string.es_astro_moon);
+    moonText=page.text(moon,16,false);
+    LinearLayout star=page.card(momentPanel);
+    page.heading(star,R.string.es_astro_polaris);
+    starText=page.text(star,16,false);
+    LinearLayout shadow=page.card(momentPanel);
+    page.heading(shadow,R.string.es_astro_solar_compass);
+    shadowText=page.text(shadow,16,false);
     solarRose = new SolarRose(context);
-    page.body.addView(solarRose, new LinearLayout.LayoutParams(
+    shadow.addView(solarRose, new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, page.dp(240)));
-    page.text(page.body, 20, false).setText(R.string.es_astro_calendar_title);
-    page.button(page.body, R.string.es_astro_calendar_date).setOnClickListener(v -> calculateCalendar(false));
-    selectedCalendarText = page.text(page.body, 15, false);
-    page.button(page.body, R.string.es_astro_calendar).setOnClickListener(v -> calculateCalendar(true));
-    weekCalendarText = page.text(page.body, 15, false);
+    LinearLayout calendarCard=page.card(page.body);
+    page.heading(calendarCard,R.string.es_astro_calendar_title);
+    page.button(calendarCard,R.string.es_astro_calendar_date).setOnClickListener(v -> calculateCalendar(false));
+    selectedCalendarText=page.text(calendarCard,15,false);
+    page.button(calendarCard,R.string.es_astro_calendar).setOnClickListener(v -> calculateCalendar(true));
+    weekCalendarText=page.text(calendarCard,15,false);
+    page.button(page.body,R.string.es_ui_astro_help).setOnClickListener(v->
+        new app.organicmaps.util.PaletteAlertDialogBuilder(requireContext())
+            .setTitle(R.string.es_ui_astro_help).setMessage(R.string.es_astro_help)
+            .setPositiveButton(android.R.string.ok,null).show());
     latitude.addTextChangedListener(inputs);
     longitude.addTextChangedListener(inputs);
     height.addTextChangedListener(inputs);
@@ -156,7 +173,15 @@ public final class AstronomyFragment extends Fragment
   private EditText number(LinearLayout parent, int hint, boolean signed)
   {
     EditText value = new EditText(parent.getContext());
-    value.setHint(hint);
+    TextView label=new TextView(parent.getContext());
+    label.setText(hint);
+    label.setTextSize(14);
+    parent.addView(label,new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+    value.setId(View.generateViewId());
+    value.setSaveEnabled(false);
+    label.setLabelFor(value.getId());
+    value.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density));
     value.setSingleLine(true);
     value.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL |
         (signed ? InputType.TYPE_NUMBER_FLAG_SIGNED : 0));
@@ -254,8 +279,8 @@ public final class AstronomyFragment extends Fragment
   private void clearResults()
   {
     clearMomentResults();
-    if (selectedCalendarText != null) selectedCalendarText.setText("");
-    if (weekCalendarText != null) weekCalendarText.setText("");
+    if (selectedCalendarText != null) { selectedCalendarText.setText(""); selectedCalendarText.setVisibility(View.GONE); }
+    if (weekCalendarText != null) { weekCalendarText.setText(""); weekCalendarText.setVisibility(View.GONE); }
   }
 
   private void clearMomentResults()
@@ -264,7 +289,8 @@ public final class AstronomyFragment extends Fragment
     stopPlayback();
     timelineStart = timelineEnd = 0;
     solarDetails = lunarDetails = null;
-    if (timelinePanel != null) timelinePanel.setVisibility(View.GONE);
+    if (momentPanel != null) momentPanel.setVisibility(View.GONE);
+    if (prompt != null) prompt.setVisibility(View.VISIBLE);
     sunText.setText(R.string.es_astro_calculate_prompt);
     moonText.setText("—");
     starText.setText("—");
@@ -359,7 +385,8 @@ public final class AstronomyFragment extends Fragment
       timelineStart = start; timelineEnd = end;
       chartLat = lat; chartLon = lon; chartRod = rod;
       dayChart.setDay(lat, lon, start, end, zone(),solar);
-      timelinePanel.setVisibility(View.VISIBLE);
+      momentPanel.setVisibility(View.VISIBLE);
+      prompt.setVisibility(View.GONE);
       showTimelineFraction((selected-start)/(double)duration,true);
     }
     catch (IllegalArgumentException ex)
@@ -459,6 +486,7 @@ public final class AstronomyFragment extends Fragment
   {
     TextView output = week ? weekCalendarText : selectedCalendarText;
     output.setText("");
+    output.setVisibility(View.GONE);
     double lat = read(latitude), lon = read(longitude);
     if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180))
     {
@@ -494,6 +522,7 @@ public final class AstronomyFragment extends Fragment
         start = end;
       }
       output.setText(text);
+      output.setVisibility(View.VISIBLE);
     }
     catch (IllegalArgumentException ex)
     {
@@ -519,7 +548,8 @@ public final class AstronomyFragment extends Fragment
   {
     stopPlayback();
     dayChart = null;
-    timelinePanel = null;
+    timelinePanel = momentPanel = null;
+    prompt=null;
     play = null;
     latitude = longitude = height = null;
     date = time = null;
