@@ -180,4 +180,15 @@ public final class MarkdownNoteLinksTest
     assertTrue(result.get(0).end()<result.get(1).start());
   }
 
+  @Test public void stableEscapedLabelsRemainLiteralInLiveEditor()
+  {
+    String label="Camp-1 [water] *north*";
+    String source=MarkdownNoteLinks.stableLink(A,label);
+    var result=MarkdownNoteLinks.inline(source,parser()::parse);
+    assertEquals(1,result.size());
+    assertEquals(label,result.get(0).label());
+    assertEquals("note:"+A,result.get(0).ref().target);
+    assertEquals(source,source.substring(result.get(0).start(),result.get(0).end()));
+  }
+
 }
