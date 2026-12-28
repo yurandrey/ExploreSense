@@ -54,6 +54,9 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
   private WorkspaceSession session;
   private java.util.Map<UUID, AvailabilityReport> availability = java.util.Collections.emptyMap();
   private boolean busy, selectionKnown, pickerPending;
+  private static final int PAGE_SIZE=30;
+  private int devicePage, resourcePage, unregisteredPage;
+  private ActiveWorkspace displayedBinding;
   private final Runnable noteStatusListener = this::renderNoteStatus;
   private String pickerExpected;
   private final ActivityResultLauncher<Intent> createPicker = registerForActivityResult(
@@ -912,52 +915,137 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     getPreference("es_ws_restore_known").setEnabled(enabled && session != null && !session.missingKnown.isEmpty());
     PreferenceCategory devices = getPreference("es_ws_devices");
     PreferenceCategory resources = getPreference("es_ws_resources");
+    PreferenceCategory unregistered = getPreference("es_ws_unregistered");
+    if(!java.util.Objects.equals(displayedBinding,binding))
+    {
+      devicePage=resourcePage=unregisteredPage=0;
+      displayedBinding=binding;
+    }
     devices.removeAll();
     resources.removeAll();
-    PreferenceCategory unregistered = getPreference("es_ws_unregistered");
     unregistered.removeAll();
-    if (session == null) return;
-    for (WorkspaceDeviceRecord.Entry entry : session.devices)
-    {
-      Preference row = new Preference(requireContext());
+    devices.setVisible(session!=null);
+    resources.setVisible(session!=null);
+    unregistered.setVisible(session!=null);
+    if(session==null) return;
+    final WorkspaceSession reviewed=session;
+    java.text.Collator collator=java.text.Collator.getInstance();
+    List<WorkspaceDeviceRecord.Entry> deviceRows=new ArrayList<>(reviewed.devices);
+    deviceRows.sort(java.util.Comparator
+        .comparing((WorkspaceDeviceRecord.Entry d)->!d.id.equals(reviewed.device.id()))
+        .thenComparing(d->String.join(" / ",d.names),collator)
+        .thenComparing(d->d.id.toString()));
+    devicePage=page(devices,R.string.es_ws_devices,deviceRows,devicePage,enabled,
+        n->devicePage=n,entry->{
+      Preference row=new Preference(requireContext());
       row.setPersistent(false);
-      row.setSelectable(false);
-      row.setTitle(String.join(" / ", entry.names));
-      row.setSummary(entry.id.toString() + (entry.id.equals(session.device.id()) ?
-          "\n" + getString(R.string.es_ws_this_device) : "") +
-          (entry.state == app.organicmaps.workspace.WorkspaceHistory.State.CONFLICT ?
-              "\n" + getString(R.string.es_ws_conflict) : ""));
+      String name=String.join(" / ",entry.names);
+      row.setTitle(name.isEmpty()?entry.id.toString():name);
+      boolean self=entry.id.equals(reviewed.device.id());
+      boolean conflict=entry.state==app.organicmaps.workspace.WorkspaceHistory.State.CONFLICT;
+      String status=self?getString(R.string.es_ws_this_device):"";
+      if(conflict) status+=(status.isEmpty()?"":"\n")+getString(R.string.es_ws_conflict);
+      row.setSummary(status.isEmpty()?getString(R.string.es_ui_ws_device_details):status);
+      row.setEnabled(enabled);
+      String details=entry.id+(status.isEmpty()?"":"\n"+status);
+      row.setOnPreferenceClickListener(pref->{
+        if(isResumed() && session==reviewed && !busy)
+          new PaletteAlertDialogBuilder(requireContext()).setTitle(row.getTitle())
+              .setMessage(details).setPositiveButton(android.R.string.ok,null).show();
+        return true;
+      });
       devices.addPreference(row);
-    }
-    Set<UUID> registered = new HashSet<>();
-    for (ResourceInventory.Entry entry : session.inventory.entries())
+    });
+    Set<UUID> registered=new HashSet<>();
+    List<ResourceInventory.Entry> resourceRows=new ArrayList<>(reviewed.inventory.entries());
+    java.util.Map<UUID,String> titles=new java.util.HashMap<>();
+    for(ResourceInventory.Entry entry:resourceRows)
     {
       registered.add(entry.key.id());
-      Preference row = new Preference(requireContext());
-      row.setPersistent(false);
-      boolean supported = MapResourceAdapter.supports(entry.key);
-      row.setTitle(supported ? MapManager.nativeGetName(entry.key.resource) : entry.key.resource);
-      row.setSummary(scopeText(session, entry) + "\n" + localText(entry) + removalText(session, entry));
-      row.setEnabled(ready);
-      row.setOnPreferenceClickListener(pref -> { actions(entry); return true; });
-      resources.addPreference(row);
+      titles.put(entry.key.id(),MapResourceAdapter.supports(entry.key)?
+          MapManager.nativeGetName(entry.key.resource):entry.key.resource);
     }
-    List<String> installed = new ArrayList<>();
+    resourceRows.sort(java.util.Comparator
+        .comparing((ResourceInventory.Entry entry)->titles.get(entry.key.id()),collator)
+        .thenComparing(entry->entry.key.id().toString()));
+    resourcePage=page(resources,R.string.es_ws_resources,resourceRows,resourcePage,enabled,
+        n->resourcePage=n,entry->{
+      Preference row=new Preference(requireContext());
+      row.setPersistent(false);
+      row.setTitle(titles.get(entry.key.id()));
+      row.setSummary(localText(entry)+"\n"+scopeText(reviewed,entry)+removalText(reviewed,entry));
+      row.setEnabled(ready);
+      row.setOnPreferenceClickListener(pref->{
+        if(isResumed() && session==reviewed && !busy) actions(entry);
+        return true;
+      });
+      resources.addPreference(row);
+    });
+    List<String> installed=new ArrayList<>();
     MapManager.nativeListWorkspaceInstalledMaps(installed);
-    for (String id : installed)
+    List<ResourceIntent.Key> localRows=new ArrayList<>();
+    java.util.Map<UUID,String> localTitles=new java.util.HashMap<>();
+    for(String id:installed)
     {
       ResourceIntent.Key key;
-      try { key = new ResourceIntent.Key(MapResourceAdapter.PROVIDER, MapResourceAdapter.TYPE, id); }
-      catch (IllegalArgumentException ex) { continue; }
-      if (registered.contains(key.id())) continue;
-      Preference row = new Preference(requireContext());
+      try { key=new ResourceIntent.Key(MapResourceAdapter.PROVIDER,MapResourceAdapter.TYPE,id); }
+      catch(IllegalArgumentException ex) { continue; }
+      if(registered.contains(key.id())) continue;
+      localRows.add(key);
+      localTitles.put(key.id(),MapManager.nativeGetName(id));
+    }
+    localRows.sort(java.util.Comparator
+        .comparing((ResourceIntent.Key key)->localTitles.get(key.id()),collator)
+        .thenComparing(key->key.id().toString()));
+    unregisteredPage=page(unregistered,R.string.es_ws_unregistered,localRows,unregisteredPage,enabled,
+        n->unregisteredPage=n,key->{
+      Preference row=new Preference(requireContext());
       row.setPersistent(false);
-      row.setTitle(MapManager.nativeGetName(id));
+      row.setTitle(localTitles.get(key.id()));
       row.setSummary(R.string.es_ws_unregistered_summary);
       row.setEnabled(ready);
-      row.setOnPreferenceClickListener(pref -> { adopt(key); return true; });
+      row.setOnPreferenceClickListener(pref->{
+        if(isResumed() && session==reviewed && !busy) adopt(key);
+        return true;
+      });
       unregistered.addPreference(row);
+    });
+  }
+
+  /** Bound only the visible preference rows, not the underlying workspace inventory. */
+  private <T> int page(PreferenceCategory category,int title,List<T> rows,int requested,
+      boolean enabled,java.util.function.IntConsumer select,Consumer<T> add)
+  {
+    category.setTitle(getString(R.string.es_ui_ws_count,getString(title),rows.size()));
+    category.setVisible(!rows.isEmpty());
+    if(rows.isEmpty()) return 0;
+    int start=Math.max(0,Math.min(requested,((rows.size()-1)/PAGE_SIZE)*PAGE_SIZE));
+    int end=Math.min(rows.size(),start+PAGE_SIZE);
+    if(start>0) pageAction(category,R.string.es_md_previous,enabled,()->select.accept(start-PAGE_SIZE));
+    for(int i=start;i<end;i++) add.accept(rows.get(i));
+    if(rows.size()>PAGE_SIZE)
+    {
+      Preference position=new Preference(requireContext());
+      position.setPersistent(false);
+      position.setSelectable(false);
+      position.setTitle(getString(R.string.es_ui_ws_page,start+1,end,rows.size()));
+      category.addPreference(position);
     }
+    if(end<rows.size()) pageAction(category,R.string.es_md_next,enabled,()->select.accept(end));
+    return start;
+  }
+
+  private void pageAction(PreferenceCategory category,int title,boolean enabled,Runnable select)
+  {
+    Preference row=new Preference(requireContext());
+    row.setPersistent(false);
+    row.setTitle(title);
+    row.setEnabled(enabled);
+    row.setOnPreferenceClickListener(pref->{
+      if(isResumed() && !busy && !pickerPending) { select.run(); render(); }
+      return true;
+    });
+    category.addPreference(row);
   }
 
   private void adopt(ResourceIntent.Key key)
