@@ -1,7 +1,6 @@
 package app.organicmaps.workspace;
 
 import android.content.Context;
-import androidx.test.core.app.ApplicationProvider;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.DataOutputStream;
@@ -10,6 +9,7 @@ import java.io.IOException;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import static org.junit.Assert.*;
 
@@ -19,7 +19,7 @@ public class ActiveWorkspaceTest
 {
   @Test public void disconnectedSelectionIsExplicitAndSurvivesRead() throws Exception
   {
-    Context context = ApplicationProvider.getApplicationContext();
+    Context context = RuntimeEnvironment.getApplication();
     assertNull(ActiveWorkspace.read(context));
     ActiveWorkspace.disconnect(context, null);
     assertNull(ActiveWorkspace.read(context));
@@ -28,7 +28,7 @@ public class ActiveWorkspaceTest
 
   @Test public void corruptSelectionIsNotTreatedAsDisconnected() throws Exception
   {
-    Context context = ApplicationProvider.getApplicationContext();
+    Context context = RuntimeEnvironment.getApplication();
     File file = new File(context.getNoBackupFilesDir(), "exploresense-active-workspace");
     try (FileOutputStream out = new FileOutputStream(file)) { out.write(new byte[] {1, 2, 3}); }
     try { ActiveWorkspace.read(context); fail(); } catch (IOException expected) {}
@@ -38,7 +38,7 @@ public class ActiveWorkspaceTest
 
   @Test public void legacySelectionMigratesToStableEpochAndOldBindingIsRejected() throws Exception
   {
-    Context context = ApplicationProvider.getApplicationContext();
+    Context context = RuntimeEnvironment.getApplication();
     UUID id = new UUID(0, 42);
     String tree = "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FExploreSense";
     File file = new File(context.getNoBackupFilesDir(), "exploresense-active-workspace");
