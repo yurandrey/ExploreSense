@@ -1,4 +1,4 @@
-V0.4.3 ARM64 control checkpoint (2026-12-28).
-Parent: 797bebd58e16b6fbf2b6d20c9e200b3c413c1efb
-Explicit user authorization: launch WebBeta ARM64 control build, Android Lint, Java/Robolectric regression and native routing/track/KML/GPX tests.
-Require acceptance report coverage for 24 app test classes. Preserve package ID and signing config. No release build.
+V0.4.3 ARM64 control checkpoint retry (2026-12-28).
+Parent: 06b2ff91d2a78701782685ad8971884b1a0e9725
+Previous failed run: 52190988586. Explicitly authorized retry after Java import review variable, JNI batching declarations, GPX sample preservation fixture and KML geometry fixture repairs.
+Run WebBeta ARM64, Android Lint, Java/Robolectric regression and native routing/track/KML/GPX tests. Require 24 app test classes. Preserve package ID and signing config. No release build.
