@@ -1,0 +1,37 @@
+# ExploreSense — application-wide UI redesign
+
+## Scope and user decision (2026-12-28)
+
+The user authorizes redesigning the entire interface, including wording, placement and interaction patterns, to make it simple, understandable and attractive. Preserve all previously agreed functionality. Complete the redesign before the full audit and repeated acceptance. Existing roadmap and deferred final V1.0 acceptance remain in force. No APK request was authorized by this decision.
+
+## Design rules
+
+- Map-first: primary navigation actions immediately visible; secondary functions accessible through clearly named, grouped menus. Keep the configurable map shortcut, crosshair, position, layer selector, track status and data panel.
+- Consistent Material palette for both existing light and high-contrast dark modes. No automatic theme or network policy changes.
+- Make normal operations visible, group advanced options and explain their actual behavior. Do not silently change preference defaults, storage formats, sensor activation, permissions or routing semantics. Keep destructive operations explicitly confirmed.
+- Prefer readable labels, large touch targets, adaptive rows and vertical scrolling. Check portrait, landscape, large fonts, keyboard, accessibility and offline use on device.
+- Notes use the existing default live editor revision; retain raw source, complete reader and dual view as additional modes, checklist editing, attachments, links, history, import/export and recovery.
+
+## Implemented broad first pass
+
+Source and CI checkpoint 7ad4a7c5b2570ad205aaa6900e331a1859eb8b96 (47 commits, 37 changed files versus d9a6149). No application build in this pass.
+
+| Surface | Change | Preservation |
+|---|---|---|
+| Regular map, portrait/landscape | Six possible bottom controls, matching layout in both orientations | Search, route planner, saved places, menu, position, configurable shortcut; weather and instruments moved to menu; navigation/planning-specific controls unchanged |
+| Main menu | Grouped field tools, offline data, map actions, application; direct astronomy and notes | Existing download badge, track action, QR, share, lock, settings; no added network or background activation |
+| Layers | Full-width vertical switch rows | Existing layer enumeration, state, callbacks, outdoors theme restart, contour notice |
+| Settings | Three top-level categories; grouped map appearance, navigation, power and shared workspace | Existing keys, types, functional attributes, fragments and routing intent |
+| Live instruments | Orientation, measurements, time, altitude and environment sections; full sensor explanation in help action | All existing sensor readings, quality, calibration and tools |
+| Timer, stopwatch, step counter, geodesy | Shared Material buttons and cards, clearer numeric readouts, explicit configure, persistent input labels | Existing calculations, alarm permission/scheduling and service behavior |
+| Routing | Three-row point actions, distinguished calculation, mixed leg/result cards | Existing route IDs, callbacks, ordinary/mixed modes, recovery, preview, save and journey |
+| Track recording startup | Collapsible optional sensor list with selected count; existing sampling inputs stay visible | Same four sampling modes, seconds/meters/accuracy and all measurement bits |
+| Saved places/tracks | Clear screen title, bigger controls, aligned action rows, header constraints | Existing visibility, sort, drag, add, import/export, notes and object actions |
+
+Actual lightweight CI run 52351052678 / job 161918514695 succeeded at exact source checkpoint: 69 original keyed preference entries preserved with original functional attributes across six XML screens; 33 new UI labels present once in EN/RU; source checks for map/menu, routing, layers, saved objects and chart regression; 203 pure Java tests, 39 pure Java classes, 204 workspace/notes string references. The source inventory is not an exhaustive audit of the application's feature set. Android UI compilation, runtime rendering and accessibility are not proven by this check.
+
+## Remaining redesign before full audit
+
+Review and improve search/results, place details and object editing, track detail and elevation/measurement screens, downloader and map management, map information panel, QR exchange and coordinate dialogs, astronomy and remaining instrument screens, shared workspace dynamic rows, notes complex live rendering and visual consistency, navigation guidance and landscape/tablet layouts. Keep placeholder weather functionality accurate until the weather milestone. No need to invent future features during UI-only work.
+
+Then conduct full source/functional preservation audit against the approved roadmap and the last working APK b4d533ed, compile an explicitly authorized WebBeta ARM64 checkpoint, run native/Android and standalone regressions, resolve the previously stalled full Lint check, and repeat device acceptance. Include light/dark, portrait/landscape, fonts, touch/keyboard, permissions, offline, storage/sync, routing/track, notes/archives and regressions; previously deferred multi-device/fault/outdoor deep tests remain for V1.0 unless the user changes that decision. Do not mark unexecuted tests passed. V1.0 offline in-app usage guide remains mandatory.
