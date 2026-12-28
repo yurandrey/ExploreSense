@@ -41,9 +41,10 @@ public final class MarkdownNoteLinks
 
   public static final class Piece
   {
-    public final int start, end;
+    public final int start, end, sourceStart, sourceEnd;
     public final Ref ref;
-    private Piece(int start, int end, Ref ref) { this.start=start; this.end=end; this.ref=ref; }
+    private Piece(int start,int end,int sourceStart,int sourceEnd,Ref ref)
+    { this.start=start; this.end=end; this.sourceStart=sourceStart; this.sourceEnd=sourceEnd; this.ref=ref; }
   }
 
   public static final class Plan
@@ -134,6 +135,7 @@ public final class MarkdownNoteLinks
     }
     List<String> literals=new ArrayList<>();
     List<Ref> refs=new ArrayList<>();
+    List<int[]> offsets=new ArrayList<>();
     String prefix="ESWikiSourceTokenQ";
     while (source.contains(prefix))
     {
@@ -151,17 +153,18 @@ public final class MarkdownNoteLinks
       tagged.append(source,last,matches.start()).append(prefix).append(refs.size()).append('Z');
       last=matches.end();
       refs.add(ref); literals.add(matches.group().replace("\\|","|"));
+      offsets.add(new int[]{matches.start(),matches.end()});
     }
     if (refs.isEmpty()) return new Plan(Map.of(),normal);
     tagged.append(source,last,source.length());
     Map<Text,List<Piece>> verified=new IdentityHashMap<>();
     if (!pair(document,parser.apply(tagged.toString()),literals,refs,
-        Pattern.compile(Pattern.quote(prefix)+"([0-9]+)Z"),verified,0)) verified.clear();
+        offsets,Pattern.compile(Pattern.quote(prefix)+"([0-9]+)Z"),verified,0)) verified.clear();
     return new Plan(verified,normal);
   }
 
   private static boolean pair(Node original, Node tagged, List<String> literals, List<Ref> refs,
-      Pattern tokens, Map<Text,List<Piece>> verified, int depth)
+      List<int[]> offsets,Pattern tokens, Map<Text,List<Piece>> verified, int depth)
   {
     if (depth>256 || !original.getClass().equals(tagged.getClass())) return false;
     if (original instanceof Text a && tagged instanceof Text b)
@@ -178,7 +181,7 @@ public final class MarkdownNoteLinks
         restored.append(marked,last,m.start());
         int start=restored.length();
         restored.append(literals.get(i));
-        pieces.add(new Piece(start,restored.length(),refs.get(i)));
+        pieces.add(new Piece(start,restored.length(),offsets.get(i)[0],offsets.get(i)[1],refs.get(i)));
         last=m.end();
       }
       restored.append(marked,last,marked.length());
@@ -188,10 +191,90 @@ public final class MarkdownNoteLinks
     Node a=original.getFirstChild(), b=tagged.getFirstChild();
     while (a!=null && b!=null)
     {
-      if (!pair(a,b,literals,refs,tokens,verified,depth+1)) return false;
+      if (!pair(a,b,literals,refs,offsets,tokens,verified,depth+1)) return false;
       a=a.getNext(); b=b.getNext();
     }
     return a==null && b==null;
+  }
+
+  /** Verified source intervals for the live editor. Simple inline links are
+   * proven by a paired parse; unsupported labels stay editable as source. */
+  public record Inline(int start,int end,String label,Ref ref) {}
+  private static final Pattern SIMPLE_LINK=Pattern.compile(
+      "(?<![!\\\\])\\[([^\\[\\]\\\\\\r\\n]{1,512})\\]\\(([^()\\s\\\\<>]{1,2048})\\)");
+
+  public static List<Inline> inline(String source,Function<String,Node> parser)
+  {
+    if(source==null || source.length()>WorkspaceNote.MAX_CHARS) return List.of();
+    Node original=parser.apply(source);
+    Plan plan=prepare(source,original,parser);
+    List<Inline> result=new ArrayList<>();
+    for(var pieces:plan.wiki.values())
+      for(var piece:pieces)
+        result.add(new Inline(piece.sourceStart,piece.sourceEnd,piece.ref.label,piece.ref));
+    String prefix="ESLiveLinkSourceQ";
+    while(source.contains(prefix))
+    {
+      prefix+="Q";
+      if(prefix.length()>64) return List.of();
+    }
+    List<Inline> candidates=new ArrayList<>();
+    Matcher matcher=SIMPLE_LINK.matcher(source);
+    StringBuilder tagged=new StringBuilder();
+    int last=0;
+    while(matcher.find())
+    {
+      Ref ref=markdown(matcher.group(2));
+      if(ref==null) continue;
+      if(candidates.size()>=MAX_LINKS) return List.of();
+      tagged.append(source,last,matcher.start(1)).append(prefix).append(candidates.size()).append('Z');
+      last=matcher.start(1);
+      candidates.add(new Inline(matcher.start(),matcher.end(),matcher.group(1),ref));
+    }
+    if(!candidates.isEmpty())
+    {
+      tagged.append(source,last,source.length());
+      List<Inline> verified=new ArrayList<>();
+      if(pairInline(original,parser.apply(tagged.toString()),plan,candidates,
+          Pattern.compile(Pattern.quote(prefix)+"([0-9]+)Z"),verified,0))
+        result.addAll(verified);
+    }
+    result.sort(java.util.Comparator.comparingInt(Inline::start));
+    for(int i=1;i<result.size();i++)
+      if(result.get(i-1).end()>result.get(i).start()) return List.of();
+    return List.copyOf(result);
+  }
+
+  private static boolean pairInline(Node a,Node b,Plan plan,List<Inline> candidates,
+      Pattern tokens,List<Inline> verified,int depth)
+  {
+    if(depth>256 || !a.getClass().equals(b.getClass())) return false;
+    if(a instanceof Text x && b instanceof Text y)
+    {
+      Matcher m=tokens.matcher(y.getLiteral());
+      String restored=m.replaceAll("");
+      if(!x.getLiteral().equals(restored)) return false;
+      m.reset();
+      if(m.find() && m.start()==0 && a.getParent() instanceof Link link &&
+          b.getParent() instanceof Link marked && a.getNext()==null && link.getFirstChild()==a)
+      {
+        int i=Integer.parseInt(m.group(1));
+        if(i<0 || i>=candidates.size()) return false;
+        Inline candidate=candidates.get(i);
+        Ref ref=plan.links.get(link);
+        if(!m.find() && ref!=null && ref.target.equals(candidate.ref.target) &&
+            link.getDestination().equals(marked.getDestination()) &&
+            x.getLiteral().equals(candidate.label))
+          verified.add(new Inline(candidate.start,candidate.end,candidate.label,ref));
+      }
+    }
+    Node x=a.getFirstChild(),y=b.getFirstChild();
+    while(x!=null && y!=null)
+    {
+      if(!pairInline(x,y,plan,candidates,tokens,verified,depth+1)) return false;
+      x=x.getNext();y=y.getNext();
+    }
+    return x==null && y==null;
   }
 
   public enum Status { FOUND, MISSING, AMBIGUOUS }
