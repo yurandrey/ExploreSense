@@ -65,7 +65,8 @@ public final class HgtTerrainSource implements TerrainSurface
   @Override public TerrainSurface.Info info()
   {
     double spacing=1.0/(metadata.side()-1);
-    return new TerrainSurface.Info(metadata.dataset(),metadata.release(),metadata.datum(),spacing,spacing);
+    return new TerrainSurface.Info(metadata.dataset(),metadata.release(),metadata.datum(),
+        store==null?"":store.description().attribution(),spacing,spacing);
   }
 
   @Override public TerrainSurface.Reading elevation(TerrainGeometry.Point point) throws IOException
