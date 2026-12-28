@@ -40,7 +40,10 @@ public class LayersAdapter extends RecyclerView.Adapter<LayerHolder>
     boolean isEnabled = item.getMode().isEnabled(context);
 
     holder.mButton.setSelected(isEnabled);
-    holder.mButton.setContentDescription(context.getString(item.getTitle()));
+    holder.itemView.setContentDescription(context.getString(item.getTitle()));
+    holder.mToggle.setChecked(isEnabled);
+    androidx.core.view.ViewCompat.setStateDescription(holder.itemView,
+        context.getString(isEnabled ? R.string.es_ui_layer_enabled : R.string.es_ui_layer_disabled));
     holder.mTitle.setSelected(isEnabled);
     holder.mTitle.setText(item.getTitle());
     boolean isNewLayer = SharedPropertiesUtils.shouldShowNewMarkerForLayerMode(item.getMode());
