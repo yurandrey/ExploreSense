@@ -10,9 +10,9 @@ Use the successful WebBeta ARM64 APK from run 52200573492, source b4d533ed4b13de
 |---|---|---|
 | S01 | Upgrade/install, launch, verify existing maps/settings, reopen offline | OK on previous APK |
 | S02 | Create folders and notes including duplicate titles, rename/move, restart | OK on previous APK |
-| S03 | Four editor modes, formatting, quick headings/lists/tables/links/code, undo/redo | OK on previous APK |
-| S04 | Toggle tasks in lists and tables in preview/read mode; fold callout; reopen and verify tasks | OK on previous APK |
-| S05 | Insert local JPEG/PNG, reopen offline, cancel another insertion | Pending |
+| S03 | Four editor modes, formatting, quick headings/lists/tables/links/code, undo/redo | OK on previous APK; live editing UX follow-up |
+| S04 | Toggle tasks in lists and tables in preview/read mode; fold callout; reopen and verify tasks | UI issue: ordinary checkbox undiscoverable; follow-up required |
+| S05 | Insert local JPEG/PNG, reopen offline, cancel another insertion | OK on previous APK |
 | S06 | Note links, backlinks, search/tags, attach to test point/track/route and open targets | Pending |
 | S07 | Portable note ZIP export including images; import and repeat, verify content/identity | Pending |
 | S08 | Create/connect separate local SAF workspace, save a test note, sync and reopen | Pending |
