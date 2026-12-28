@@ -26,19 +26,23 @@ public final class GeodesyFragment extends Fragment
       @Nullable ViewGroup parent, @Nullable Bundle state)
   {
     InstrumentPage page = new InstrumentPage(requireContext());
-    page.text(page.body, 15, false).setText(R.string.es_geo_help);
-    lat1 = field(page.body, R.string.es_geo_start_lat, state, "lat1", true);
-    lon1 = field(page.body, R.string.es_geo_start_lon, state, "lon1", true);
-    page.text(page.body, 19, false).setText(R.string.es_geo_inverse);
-    lat2 = field(page.body, R.string.es_geo_end_lat, state, "lat2", true);
-    lon2 = field(page.body, R.string.es_geo_end_lon, state, "lon2", true);
-    page.button(page.body, R.string.es_astro_calculate).setOnClickListener(v -> inverse());
-    inverseResult = page.text(page.body, 16, false);
-    page.text(page.body, 19, false).setText(R.string.es_geo_direct);
-    azimuth = field(page.body, R.string.es_geo_azimuth, state, "azimuth", false);
-    distance = field(page.body, R.string.es_geo_distance, state, "distance", false);
-    page.button(page.body, R.string.es_astro_calculate).setOnClickListener(v -> direct());
-    directResult = page.text(page.body, 16, false);
+    LinearLayout origin=page.card(page.body);
+    page.heading(origin,R.string.es_ui_geo_origin);
+    lat1 = field(origin, R.string.es_geo_start_lat, state, "lat1", true);
+    lon1 = field(origin, R.string.es_geo_start_lon, state, "lon1", true);
+    LinearLayout inverse=page.card(page.body);
+    page.heading(inverse,R.string.es_geo_inverse);
+    lat2 = field(inverse, R.string.es_geo_end_lat, state, "lat2", true);
+    lon2 = field(inverse, R.string.es_geo_end_lon, state, "lon2", true);
+    page.primaryButton(inverse, R.string.es_astro_calculate).setOnClickListener(v -> inverse());
+    inverseResult = page.text(inverse, 16, false);
+    LinearLayout direct=page.card(page.body);
+    page.heading(direct,R.string.es_geo_direct);
+    azimuth = field(direct, R.string.es_geo_azimuth, state, "azimuth", false);
+    distance = field(direct, R.string.es_geo_distance, state, "distance", false);
+    page.primaryButton(direct, R.string.es_astro_calculate).setOnClickListener(v -> direct());
+    directResult = page.text(direct, 16, false);
+    page.description(page.body,R.string.es_geo_help);
     android.text.TextWatcher watcher = new android.text.TextWatcher() {
       @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
       @Override public void onTextChanged(CharSequence s, int start, int before, int count)
@@ -56,8 +60,15 @@ public final class GeodesyFragment extends Fragment
   private EditText field(LinearLayout body, int hint, Bundle state, String key, boolean signed)
   {
     Context context = body.getContext();
+    TextView label=new TextView(context);
+    label.setText(hint);
+    label.setTextSize(14);
+    body.addView(label,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT));
     EditText field = new EditText(context);
-    field.setHint(hint);
+    field.setId(View.generateViewId());
+    field.setSaveEnabled(false);
+    label.setLabelFor(field.getId());
     field.setSingleLine(true);
     field.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL |
         (signed ? InputType.TYPE_NUMBER_FLAG_SIGNED : 0));
