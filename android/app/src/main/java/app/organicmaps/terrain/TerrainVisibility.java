@@ -46,19 +46,19 @@ public final class TerrainVisibility
     { return lowestClearanceIndex>=0 && minimumInteriorClearanceMeters()<=0; }
   }
 
-  private static void check(BooleanSupplier stop) throws InterruptedIOException
+  static void check(BooleanSupplier stop) throws InterruptedIOException
   {
     if(Thread.currentThread().isInterrupted() || stop.getAsBoolean())
       throw new InterruptedIOException("Terrain visibility cancelled");
   }
 
-  private static void requireOffset(double offset)
+  static void requireOffset(double offset)
   {
     if(!(offset>=0 && offset<=MAX_OFFSET_METERS))
       throw new IllegalArgumentException("Invalid above-ground height");
   }
 
-  private static TerrainSurface.Reading read(TerrainSurface surface,TerrainGeometry.Point point,
+  static TerrainSurface.Reading read(TerrainSurface surface,TerrainGeometry.Point point,
       BooleanSupplier stop) throws IOException
   {
     check(stop);
@@ -84,6 +84,16 @@ public final class TerrainVisibility
     double r0=radius+h0,r1=radius+h1;
     double deficit=-2*Math.sin(theta*(1-f)/2)*Math.sin(theta*f/2)/Math.cos(theta/2);
     return (u*r1*h0+v*r0*h1+r0*r1*deficit)/(u*r1+v*r0);
+  }
+
+  /** Tangent of elevation angle at observer, on the same effective sphere
+   * as rayHeight. Positive distances only. Stable near the observer. */
+  static double apparentSlope(double distance,double observerHeight,double height,double radius)
+  {
+    double theta=distance/radius;
+    double half=Math.sin(theta/2);
+    return ((height-observerHeight)-2*(radius+height)*half*half)/
+        ((radius+height)*Math.sin(theta));
   }
 
   /** Requires distinct points within 500 km, includes endpoints and at least
