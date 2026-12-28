@@ -147,6 +147,14 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
     mTvBookmarkGroup.setOnClickListener(this);
     mIvColor = view.findViewById(R.id.iv__bookmark_color);
     mIvColor.setOnClickListener(this);
+    view.findViewById(R.id.es_object_color_label).setOnClickListener(v -> selectBookmarkColor());
+    View scroll = view.findViewById(R.id.es_object_editor_scroll);
+    ViewCompat.setOnApplyWindowInsetsListener(scroll, (v, insets) -> {
+      var safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout() |
+          WindowInsetsCompat.Type.ime());
+      v.setPadding(safe.left, 0, safe.right, safe.bottom);
+      return insets;
+    });
 
     // For tracks and bookmarks, the same category is used, so this portion is common for both.
     mBookmarkCategory = Utils.getParcelable(savedInstanceState, STATE_BOOKMARK_CATEGORY,
@@ -172,6 +180,7 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
     case TYPE_TRACK ->
     {
       mTrack = BookmarkManager.INSTANCE.getTrack(id);
+      if (mTrack == null) { dismiss(); return; }
       mColor = mTrack.getColor();
       if (savedInstanceState != null)
         mColor = savedInstanceState.getInt(STATE_COLOR, mColor);
@@ -224,17 +233,17 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
 
     ViewCompat.setOnApplyWindowInsetsListener(toolbar, PaddingInsetsListener.excludeBottom());
 
-    final ShapeableImageView imageView = toolbar.findViewById(R.id.save);
+    final View saveButton = toolbar.findViewById(R.id.save);
     switch (mType)
     {
     case TYPE_BOOKMARK ->
     {
-      imageView.setOnClickListener(v -> saveBookmark());
+      saveButton.setOnClickListener(v -> saveBookmark());
       toolbar.setTitle(R.string.placepage_edit_bookmark_button);
     }
     case TYPE_TRACK ->
     {
-      imageView.setOnClickListener(v -> saveTrack());
+      saveButton.setOnClickListener(v -> saveTrack());
       toolbar.setTitle(R.string.edit_track);
     }
     }
@@ -370,7 +379,7 @@ public class EditBookmarkFragment extends DialogFragment implements View.OnClick
       });
     case TYPE_TRACK ->
       dialogFragment.setOnColorSetListener(colorPos -> {
-        int from = mTrack.getColor();
+        int from = mColor;
         int to = PredefinedColors.getColor(colorPos);
         if (from == to)
           return;
