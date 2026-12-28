@@ -16,7 +16,6 @@ import app.organicmaps.sdk.maplayer.Mode;
 import app.organicmaps.sdk.util.SharedPropertiesUtils;
 import app.organicmaps.util.ThemeSwitcher;
 import app.organicmaps.util.bottomsheet.MenuBottomSheetFragment;
-import app.organicmaps.widget.recycler.SpanningLinearLayoutManager;
 import com.google.android.material.button.MaterialButton;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,11 +47,11 @@ public class ToggleMapLayerFragment extends Fragment
   {
     RecyclerView recycler = root.findViewById(R.id.recycler);
     RecyclerView.LayoutManager layoutManager =
-        new SpanningLinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false);
+        new LinearLayoutManager(requireContext(), LinearLayoutManager.VERTICAL, false);
     recycler.setLayoutManager(layoutManager);
     mAdapter = new LayersAdapter(getLayersItems());
     recycler.setAdapter(mAdapter);
-    recycler.setNestedScrollingEnabled(false);
+    recycler.setNestedScrollingEnabled(true);
   }
 
   private List<LayerBottomSheetItem> getLayersItems()
@@ -76,7 +75,7 @@ public class ToggleMapLayerFragment extends Fragment
     if (mode == Mode.OUTDOORS)
       ThemeSwitcher.INSTANCE.restart(true);
     mAdapter.notifyDataSetChanged();
-    mMapButtonsController.updateLayerButton();
+    if (mMapButtonsController != null) mMapButtonsController.updateLayerButton();
     if (mode == Mode.ISOLINES && mode.isEnabled(context))
     {
       int message = MwmApplication.from(context).getIsolinesManager().shouldShowNotification()
