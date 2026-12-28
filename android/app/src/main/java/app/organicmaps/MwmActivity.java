@@ -3661,12 +3661,12 @@ public class MwmActivity extends BaseMwmFragmentActivity
     android.widget.Button fieldsButton=(android.widget.Button) getLayoutInflater().inflate(
         R.layout.es_instrument_button_secondary,body,false);
     body.addView(fieldsButton,new android.widget.LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        android.view.ViewGroup.LayoutParams.MATCH_PARENT,android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
     android.widget.LinearLayout fieldPanel=new android.widget.LinearLayout(this);
     fieldPanel.setOrientation(android.widget.LinearLayout.VERTICAL);
     fieldPanel.setVisibility(View.GONE);
     body.addView(fieldPanel,new android.widget.LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        android.view.ViewGroup.LayoutParams.MATCH_PARENT,android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
     int[] fieldLabels={R.string.es_track_field_pressure,R.string.es_track_field_temperature,
         R.string.es_track_field_humidity,R.string.es_track_field_light,R.string.es_track_field_vertical_speed,
         R.string.es_track_field_pressure_altitude,R.string.es_track_field_calibrated_altitude,
@@ -3867,6 +3867,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
       items.add(MenuBottomSheetItem.section(R.string.es_ui_menu_field));
       items.add(new MenuBottomSheetItem(R.string.es_live_instruments, R.drawable.ic_es_instruments,
                                         () -> onMapButtonClick(MapButtonsController.MapButtons.instruments)));
+      items.add(new MenuBottomSheetItem(R.string.es_astro_title, R.drawable.ic_coordinates,
+                                        () -> startActivity(new Intent(this, app.organicmaps.settings.AstronomyActivity.class))));
       items.add(new MenuBottomSheetItem(R.string.es_weather, R.drawable.ic_es_weather,
                                         () -> getWindow().getDecorView().post(
                                             () -> onMapButtonClick(MapButtonsController.MapButtons.weather))));
