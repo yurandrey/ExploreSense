@@ -60,7 +60,7 @@ public final class AstronomyFragment extends Fragment
   private SolarRose solarRose;
   private AstronomyDayChart dayChart;
   private LinearLayout timelinePanel, momentPanel;
-  private TextView prompt;
+  private TextView prompt, timelineMoment;
   private Button play;
   private ValueAnimator playback;
   private long timelineStart, timelineEnd, lastMomentUpdate;
@@ -121,6 +121,7 @@ public final class AstronomyFragment extends Fragment
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     timelinePanel=page.card(momentPanel);
     page.heading(timelinePanel,R.string.es_astro_day_chart);
+    timelineMoment=page.readout(timelinePanel,22,true);
     dayChart = new AstronomyDayChart(context);
     timelinePanel.addView(dayChart, new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, page.dp(300)));
@@ -219,6 +220,7 @@ public final class AstronomyFragment extends Fragment
     df.setTimeZone(zone());
     date.setText(df.format(new Date(selected)));
     time.setText(format(selected, "HH:mm:ss"));
+    if(timelineMoment!=null) timelineMoment.setText(format(selected,"HH:mm:ss Z"));
     zoneLabel.setText(getString(R.string.es_astro_zone, zone().getID(), format(selected, "Z")));
   }
 
@@ -549,7 +551,7 @@ public final class AstronomyFragment extends Fragment
     stopPlayback();
     dayChart = null;
     timelinePanel = momentPanel = null;
-    prompt=null;
+    prompt=timelineMoment=null;
     play = null;
     latitude = longitude = height = null;
     date = time = null;
