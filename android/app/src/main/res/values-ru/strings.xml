@@ -2006,4 +2006,5 @@
     <string name="es_ui_instruments_altitude">Высота и давление</string>
     <string name="es_ui_instruments_environment">Окружающая среда</string>
     <string name="es_ui_instruments_help">О показаниях датчиков</string>
+    <string name="es_ui_geo_origin">Начальная точка</string>
 </resources>
