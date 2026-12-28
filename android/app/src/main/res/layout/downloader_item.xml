@@ -4,7 +4,7 @@
   xmlns:tools="http://schemas.android.com/tools"
   android:layout_width="match_parent"
   android:layout_height="wrap_content"
-  android:minHeight="@dimen/height_item_multiline"
+  android:minHeight="72dp"
   android:paddingStart="@dimen/margin_base"
   android:paddingEnd="@dimen/margin_base"
   android:background="?clickableBackground"
@@ -15,7 +15,7 @@
     layout="@layout/downloader_status"
     android:layout_width="@dimen/downloader_status_size"
     android:layout_height="@dimen/downloader_status_size"
-    android:layout_marginEnd="@dimen/margin_base"
+    android:layout_marginEnd="12dp"
     android:layout_centerVertical="true"/>
 
   <com.google.android.material.textview.MaterialTextView
@@ -24,6 +24,7 @@
     android:layout_height="wrap_content"
     android:layout_alignParentEnd="true"
     android:layout_centerVertical="true"
+    android:layout_marginStart="8dp"
     android:textAppearance="@style/MwmTextAppearance.Body3"
     tools:text="5000 MB"
     tools:background="#80008000"/>
@@ -53,6 +54,7 @@
       android:layout_height="wrap_content"
       android:textAlignment="viewStart"
       android:textAppearance="@style/MwmTextAppearance.Body1"
+      android:textStyle="bold"
       tools:text="Донецкая область"
       tools:background="#40FF0000"/>
 
