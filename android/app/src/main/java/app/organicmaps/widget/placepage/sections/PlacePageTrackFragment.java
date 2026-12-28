@@ -44,6 +44,8 @@ public class PlacePageTrackFragment extends Fragment
   private Button mGraph;
   private boolean mShowingMeasurement;
   private TrackMeasurementGraph mOriginalProfile;
+  private androidx.appcompat.app.AlertDialog mGraphDialog;
+  private long mSelectionGeneration;
 
   @Nullable
   @Override
@@ -101,6 +103,7 @@ public class PlacePageTrackFragment extends Fragment
     // This callback would be called before the fragment had time to be destroyed
     if (mapObject == null || !mapObject.isTrack())
     {
+      invalidateGraphReview();
       mTrack = null;
       mOriginalProfile = null;
       mShowingMeasurement = false;
@@ -122,6 +125,7 @@ public class PlacePageTrackFragment extends Fragment
     mGraph.setVisibility(hasMeasurements?View.VISIBLE:View.GONE);
     mGraph.setOnClickListener(v->chooseGraph(track));
     boolean changed = mTrack == null || mTrack.getTrackId() != track.getTrackId();
+    if(changed) invalidateGraphReview();
     mTrack = track;
     if (changed)
     {
@@ -157,6 +161,9 @@ public class PlacePageTrackFragment extends Fragment
   private void chooseGraph(Track track)
   {
     if (!isResumed() || mTrack == null || mTrack.getTrackId() != track.getTrackId()) return;
+    invalidateGraphReview();
+    final long token=mSelectionGeneration;
+    final View reviewedView=getView();
     double[] summary = TrackRecorder.nativeSavedMeasurementSummary(track.getTrackId());
     var fields = TrackMeasurements.Field.values();
     if (summary == null || summary.length != fields.length * 7)
@@ -188,9 +195,10 @@ public class PlacePageTrackFragment extends Fragment
         choices.add(field);
         byDistance.add(false);
       }
-    new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_track_graph_choose)
+    mGraphDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_track_graph_choose)
         .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> {
-          if (!isResumed() || mTrack == null || mTrack.getTrackId() != track.getTrackId()) return;
+          if (!isResumed() || getView()!=reviewedView || token!=mSelectionGeneration ||
+              mGraphDialog!=dialog || mTrack == null || mTrack.getTrackId() != track.getTrackId()) return;
           var field = choices.get(which);
           if (field == null) { showElevation(mTrack); return; }
           try
@@ -210,12 +218,32 @@ public class PlacePageTrackFragment extends Fragment
             new PaletteAlertDialogBuilder(requireContext()).setMessage(R.string.es_track_measurements_invalid)
                 .setPositiveButton(android.R.string.ok, null).show();
           }
-        }).setNegativeButton(android.R.string.cancel, null).show();
+        }).setNegativeButton(android.R.string.cancel, null).create();
+    mGraphDialog.setOnDismissListener(dialog->{
+      if(mGraphDialog==dialog) invalidateGraphReview();
+    });
+    mGraphDialog.show();
+  }
+
+  private void invalidateGraphReview()
+  {
+    mSelectionGeneration++;
+    var old=mGraphDialog;
+    mGraphDialog=null;
+    if(old!=null && old.isShowing()) old.dismiss();
+  }
+
+  @Override
+  public void onPause()
+  {
+    invalidateGraphReview();
+    super.onPause();
   }
 
   @Override
   public void onDestroyView()
   {
+    invalidateGraphReview();
     mElevationProfileViewRenderer.clear();
     mTrack = null;
     mOriginalProfile = null;
