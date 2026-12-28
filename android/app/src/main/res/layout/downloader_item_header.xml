@@ -10,11 +10,13 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:paddingStart="@dimen/margin_base"
-    android:paddingTop="@dimen/margin_half"
+    android:paddingTop="16dp"
     android:paddingBottom="@dimen/margin_half"
     android:layout_marginEnd="@dimen/margin_base"
     android:textAlignment="viewStart"
     android:textAppearance="@style/MwmTextAppearance.Caption"
+    android:textStyle="bold"
+    android:textSize="14sp"
     tools:text="Downloaded"
     tools:background="#80FF0000"/>
 </FrameLayout>
