@@ -126,11 +126,20 @@ public final class TerrainContours
    * Reject ambiguous exact edges, poles or a mark crossing tile dateline. */
   public static Optional<Hachure> hachure(Segment segment,double lengthMeters)
   {
-    if(segment==null || !(lengthMeters>0 && lengthMeters<=1000))
+    return hachureAt(segment,0.5,lengthMeters);
+  }
+
+  /** Interior position on the original directed segment. Exact vertices
+   * are omitted because adjacent segments may have different downhill normals. */
+  public static Optional<Hachure> hachureAt(Segment segment,double fraction,double lengthMeters)
+  {
+    if(segment==null || !(lengthMeters>0 && lengthMeters<=1000) ||
+        !(fraction>=0 && fraction<=1))
       throw new IllegalArgumentException("Invalid hachure");
-    if(!segment.hachureEligible) return Optional.empty();
+    if(!segment.hachureEligible || fraction==0 || fraction==1) return Optional.empty();
     Point a=segment.from,b=segment.to;
-    double lat=(a.latitude+b.latitude)/2,lon=(a.longitude+b.longitude)/2;
+    double lat=a.latitude+fraction*(b.latitude-a.latitude),
+        lon=a.longitude+fraction*(b.longitude-a.longitude);
     double phi=Math.toRadians(lat),sin=Math.sin(phi),w=Math.sqrt(1-E2*sin*sin);
     double east=A/w*Math.cos(phi)*Math.PI/180,north=A*(1-E2)/(w*w*w)*Math.PI/180;
     if(Math.abs(lat)>=90 || !(east>0 && north>0)) return Optional.empty();
