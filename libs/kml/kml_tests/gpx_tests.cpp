@@ -560,8 +560,10 @@ UNIT_TEST(ExploreSense_GeometryProfileWithoutTime)
 
 UNIT_TEST(ExploreSense_TrackAnalysis)
 {
+  // The sub-meter edge must survive import to exercise stationary-time analysis.
   auto const data = LoadGpxFromString(
-      "<gpx><trk><trkseg><trkpt lat=\"1\" lon=\"2\"><time>2024-01-01T00:00:00Z</time></trkpt>"
+      "<gpx xmlns:es=\"urn:exploresense:track:1\"><trk><extensions>"
+      "<es:preserveSamples>1</es:preserveSamples></extensions><trkseg><trkpt lat=\"1\" lon=\"2\"><time>2024-01-01T00:00:00Z</time></trkpt>"
       "<trkpt lat=\"1\" lon=\"2.0001\"><time>2024-01-01T00:00:10Z</time></trkpt></trkseg>"
       "<trkseg><trkpt lat=\"40\" lon=\"50\"><time>2024-01-01T00:01:00Z</time></trkpt>"
       "<trkpt lat=\"40\" lon=\"50.000001\"><time>2024-01-01T00:01:10Z</time></trkpt></trkseg></trk></gpx>");
