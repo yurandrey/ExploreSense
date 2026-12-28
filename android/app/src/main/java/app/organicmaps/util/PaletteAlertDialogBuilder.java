@@ -31,6 +31,15 @@ public final class PaletteAlertDialogBuilder extends MaterialAlertDialogBuilder
     if (window == null)
       return dialog;
     View decor = window.getDecorView();
+    // Preserve each caller's actions while allowing the system to resize
+    // ordinary input dialogs when the keyboard appears.
+    int adjust=window.getAttributes().softInputMode & android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST;
+    if(adjust==android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_UNSPECIFIED)
+    {
+      int mode=window.getAttributes().softInputMode;
+      window.setSoftInputMode((mode & ~android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST) |
+          android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+    }
     Runnable apply = () -> {
       if (MwmApplication.from(getContext()).getOrganicMaps().arePlatformAndCoreInitialized())
         DisplayPalette.applyDialog(window, Config.UiTheme.getCurrent());
