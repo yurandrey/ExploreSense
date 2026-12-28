@@ -5,8 +5,10 @@
   android:layout_width="match_parent"
   android:layout_height="wrap_content"
   android:minHeight="65dp"
-  android:paddingHorizontal="8dp"
-  android:paddingVertical="6dp"
+  android:paddingStart="8dp"
+  android:paddingEnd="8dp"
+  android:paddingTop="6dp"
+  android:paddingBottom="6dp"
   android:baselineAligned="false"
   android:gravity="center_vertical"
   android:orientation="horizontal"
@@ -19,7 +21,8 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:gravity="center"
-    android:paddingHorizontal="2dp">
+    android:paddingStart="2dp"
+    android:paddingEnd="2dp">
 
     <LinearLayout
       android:layout_width="wrap_content"
@@ -91,7 +94,8 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:gravity="center"
-    android:paddingHorizontal="2dp">
+    android:paddingStart="2dp"
+    android:paddingEnd="2dp">
     <LinearLayout
       android:id="@+id/time_values_container"
       android:layout_width="wrap_content"
@@ -169,7 +173,8 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:gravity="center"
-    android:paddingHorizontal="2dp">
+    android:paddingStart="2dp"
+    android:paddingEnd="2dp">
 
     <com.google.android.material.textview.MaterialTextView
       android:id="@+id/distance_value"
