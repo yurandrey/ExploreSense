@@ -253,6 +253,29 @@ for token in ("reviewed.inventory.entries()", "MapManager.nativeListWorkspaceIns
               "markdownOverview()", "markdownAutomaticMode()"):
     assert token in workspace, token
 
+# Notes: keep one editable source, explicit link navigation and full-reader fallback.
+notes = java("settings/NotesFragment.java")
+for token in ("setNoteMode(NoteMode.INLINE)", "NoteMode.SOURCE", "NoteMode.READ", "NoteMode.PREVIEW",
+              "MarkdownSourceEdit.Command.TASK", "chooseTable", "chooseImage", "chooseCallout",
+              "chooseLiveLink", "openNoteLink(reviewed,link.ref())", "editor.setSelection(link.start(),link.end())",
+              "MarkdownTasks.toggle(current,reviewedSource,offset)", "MarkdownMapLinks.parse(ref.target)",
+              "showBacklinks()", "moveHistory(true)", "moveHistory(false)", "currentLink(token,expected,reviewed)"):
+    assert token in notes, token
+inline = java("settings/MarkdownInlineEditor.java")
+for token in ("MarkdownNoteLinks.inline(source,parser::parse)", "MarkdownCallouts.prepare",
+              "new LinkMarker", "new CalloutMarker", "verifiedSource.contentEquals(editor.getText())",
+              "generation!=hit.generation()", "composing()", "linkAction.open(hit.source(),hit.link())",
+              "row.taskOffset", "new MarkdownBlockSpans.Photo", "new MarkdownBlockSpans.TableLine"):
+    assert token in inline, token
+table = java("settings/MarkdownBlockSpans.java")
+for token in ("StaticLayout.Builder.obtain", "height(Paint paint)", "fm.ascent=Math.min",
+              "text.getLineLeft(0)", "text.getLineRight(0)", "task.table"):
+    assert token in table, token
+reader = java("settings/MarkdownPreview.java")
+for token in ("MarkdownCallouts.FoldState", "folds.toggle", "callout.collapsed", "MarkdownNoteLinks.prepare",
+              "MarkdownTasks", "builder.linkResolver((target, link) -> {})"):
+    assert token in reader, token
+
 # Functional preference attributes and types are frozen to the source before
 # the redesign. Display title, summary and icon may be changed deliberately.
 snapshot = json.loads((REPO / "tools/unix/exploresense_ui_preferences.json").read_text(encoding="utf-8"))
@@ -308,4 +331,4 @@ for cls in ("DiagnosticChartPreference", "InstrumentDisplayPreference"):
         assert len(tag) <= 23, f"Overlong log tag: {tag}"
 
 print(f"ExploreSense UI source checks passed: {count} preserved preference entries, "
-      f"{len(refs)} localized UI labels, map/menu/route/layer/search/download/place/editor/chart/track/instrument/astronomy/diagnostic/QR/coordinate/workspace controls")
+      f"{len(refs)} localized UI labels, map/menu/route/layer/search/download/place/editor/chart/track/instrument/astronomy/diagnostic/QR/coordinate/workspace/notes controls")
