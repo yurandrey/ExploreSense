@@ -77,7 +77,7 @@
     <!-- Should be used in the Favorites-only context, see bookmarks_and_tracks if tracks are also implied. -->
     <string name="bookmarks">Places</string>
     <!-- "Favorites" dialog title -->
-    <string name="bookmarks_and_tracks">Favorites</string>
+    <string name="bookmarks_and_tracks">Places and tracks</string>
     <!-- Add Favorite dialog - Favorite's name -->
     <string name="name">Name</string>
     <!-- Editor title above street and house number, duplicates [type.building.address] in types_strings.txt -->
@@ -1490,7 +1490,7 @@
     <string name="es_timer_save_failed">Could not save timer state.</string>
     <string name="es_astro_calendar_title">Astronomical calendar</string>
     <string name="es_astro_calendar_date">Calendar for selected date</string>
-    <string name="es_route_center_point">Crosshair point</string>
+    <string name="es_route_center_point">Center point</string>
     <string name="es_route_waypoints">Waypoints</string>
     <string name="es_route_edit_unavailable">Finish route calculation or exit preview before editing.</string>
     <string name="es_route_center_coordinates">%1$.6f°, %2$.6f°</string>
@@ -2094,4 +2094,12 @@
     <string name="es_ui_instruments_environment">Environment</string>
     <string name="es_ui_instruments_help">About sensor readings</string>
     <string name="es_ui_geo_origin">Starting point</string>
+    <string name="es_ui_route_mixed_short">Mixed route</string>
+    <string name="es_ui_route_saved_short">Saved routes</string>
+    <string name="es_ui_layer_enabled">On</string>
+    <string name="es_ui_layer_disabled">Off</string>
+    <string name="es_ui_track_sampling">Recording points</string>
+    <string name="es_ui_track_fields">Sensors (%1$d selected)</string>
+    <string name="es_ui_expanded">Expanded</string>
+    <string name="es_ui_collapsed">Collapsed</string>
 </resources>
