@@ -1040,16 +1040,24 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private void updateHistoryButtons()
   {
     if (undoButton == null || redoButton == null || editor == null || titleEditor == null) return;
-    var state = currentEditState();
+    updateHistoryButtons(currentEditState());
+  }
+
+  private void updateHistoryButtons(MarkdownEditHistory.State state)
+  {
+    if(undoButton==null || redoButton==null) return;
     undoButton.setEnabled(history.canUndo(state));
     redoButton.setEnabled(history.canRedo(state));
   }
 
-  private void refreshEditedSource()
+  private void refreshEditedSource() { refreshEditedSource(null); }
+
+  private void refreshEditedSource(MarkdownEditHistory.State snapshot)
   {
-    updateHistoryButtons();
+    if(snapshot==null) updateHistoryButtons();
+    else updateHistoryButtons(snapshot);
     if (markdownPreview != null && (mode == NoteMode.READ || mode == NoteMode.PREVIEW))
-      markdownPreview.request(editor.getText().toString());
+      markdownPreview.request(snapshot==null?editor.getText().toString():snapshot.body);
     if (inlineEditor != null && mode == NoteMode.INLINE) inlineEditor.request();
   }
 
@@ -1076,13 +1084,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         editorRevision++;
         invalidateLinks();
         if (replayingEdit) return;
+        var after=editState(field,changedEnd,changedEnd);
         if (before != null)
         {
-          history.record(before,editState(field,changedEnd,changedEnd),kind,SystemClock.uptimeMillis());
+          history.record(before,after,kind,SystemClock.uptimeMillis());
           before = null;
         }
-        if (field == MarkdownEditHistory.Field.BODY) refreshEditedSource();
-        else updateHistoryButtons();
+        if (field == MarkdownEditHistory.Field.BODY) refreshEditedSource(after);
+        else updateHistoryButtons(after);
       }
     });
   }
