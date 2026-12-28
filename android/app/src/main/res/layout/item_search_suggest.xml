@@ -3,6 +3,8 @@
           xmlns:app="http://schemas.android.com/apk/res-auto"
           xmlns:tools="http://schemas.android.com/tools"
           style="@style/MwmWidget.TextView.Search"
+          android:minHeight="48dp"
+          android:gravity="center_vertical"
           android:textColor="?colorSecondary"
           android:textAlignment="viewStart"
           app:drawableStartCompat="@drawable/ic_search"
