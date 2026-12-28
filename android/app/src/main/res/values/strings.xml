@@ -2093,4 +2093,5 @@
     <string name="es_ui_instruments_altitude">Altitude and pressure</string>
     <string name="es_ui_instruments_environment">Environment</string>
     <string name="es_ui_instruments_help">About sensor readings</string>
+    <string name="es_ui_geo_origin">Starting point</string>
 </resources>
