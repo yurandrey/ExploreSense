@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/markdown-core-check.yaml'
       - 'tools/check-markdown-core.sh'
+      - 'tools/check-terrain-core.sh'
+      - 'android/app/src/main/java/app/organicmaps/terrain/**'
+      - 'android/app/src/test/java/app/organicmaps/terrain/**'
       - 'tools/unix/check_exploresense_ui.py'
       - 'tools/unix/audit_exploresense_ui_delta.py'
       - 'tools/unix/CheckJavaSyntax.java'
@@ -150,3 +153,8 @@ jobs:
           export COMMONMARK_TABLES_JAR="$HOME/.m2/repository/com/atlassian/commonmark/commonmark-ext-gfm-tables/0.13.0/commonmark-ext-gfm-tables-0.13.0.jar"
           export COMMONMARK_STRIKE_JAR="$HOME/.m2/repository/com/atlassian/commonmark/commonmark-ext-gfm-strikethrough/0.13.0/commonmark-ext-gfm-strikethrough-0.13.0.jar"
           bash tools/check-markdown-core.sh
+      - name: Compile and run standalone terrain tests
+        run: |
+          export JUNIT_JAR="$HOME/.m2/repository/junit/junit/4.13.2/junit-4.13.2.jar"
+          export HAMCREST_JAR="$HOME/.m2/repository/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar"
+          bash tools/check-terrain-core.sh
