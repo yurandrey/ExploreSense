@@ -203,6 +203,7 @@ jobs:
               --tests 'app.organicmaps.routing.MixedRouteLibraryTest' \
               --tests 'app.organicmaps.settings.NotesStoreTest' \
               --tests 'app.organicmaps.widget.AdaptiveActionRowTest' \
+              --tests 'app.organicmaps.terrain.*' \
               --tests 'app.organicmaps.workspace.*' \
               :sdk:testBetaUnitTest --tests 'app.organicmaps.sdk.widget.placepage.ExploreCoordinatesTest' \
               --tests 'app.organicmaps.sdk.util.ExploreNetworkPolicyTest' \
