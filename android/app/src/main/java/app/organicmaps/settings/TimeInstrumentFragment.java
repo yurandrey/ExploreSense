@@ -73,7 +73,7 @@ public final class TimeInstrumentFragment extends Fragment
       if (countdown) page.text(body, 18, false).setText(getString(R.string.es_timer_number, index + 1));
       value = page.readout(body, 32, true);
       status = page.text(body, 15, true);
-      LinearLayout row = page.row(body);
+      LinearLayout row = page.buttonRow(body);
       toggle = page.primaryButton(row, R.string.es_instrument_start);
       reset = page.button(row, R.string.es_instrument_reset);
       toggle.setOnClickListener(v -> {
