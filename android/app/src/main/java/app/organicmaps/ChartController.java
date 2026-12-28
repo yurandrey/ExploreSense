@@ -131,7 +131,8 @@ public class ChartController implements OnChartValueSelectedListener
     y.setLabelCount(CHART_Y_LABEL_COUNT, false);
     y.setPosition(YAxis.YAxisLabelPosition.INSIDE_CHART);
     y.setDrawGridLines(true);
-    y.setGridColor(ContextCompat.getColor(mContext, R.color.black_12));
+    y.setGridColor(androidx.core.graphics.ColorUtils.setAlphaComponent(
+        ThemeUtils.getColor(mContext, R.attr.elevationProfileAxisLabelColor), 48));
     y.setEnabled(true);
     y.setTextColor(Color.TRANSPARENT);
     y.setAxisLineColor(Color.TRANSPARENT);
