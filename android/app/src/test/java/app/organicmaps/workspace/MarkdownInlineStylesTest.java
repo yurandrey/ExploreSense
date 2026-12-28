@@ -163,4 +163,17 @@ public final class MarkdownInlineStylesTest
     }
   }
 
+
+  @Test public void liveDocumentWithoutFocusedLineHidesAllVerifiedDelimiters()
+  {
+    String source="**one**\n# Two";
+    var result=ranges(source);
+    assertEquals(2,result.size());
+    var inactive=MarkdownInlineStyles.inactiveLines();
+    for(var range:result) assertTrue(inactive.hides(range));
+    var active=MarkdownInlineStyles.activeLines(source,2,2,true);
+    assertFalse(active.hides(result.get(0)));
+    assertTrue(active.hides(result.get(1)));
+  }
+
 }
