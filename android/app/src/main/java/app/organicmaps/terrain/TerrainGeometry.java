@@ -44,6 +44,26 @@ public final class TerrainGeometry
     return EARTH_RADIUS_METERS*Math.atan2(a.cross(b).norm(),a.dot(b));
   }
 
+  /** Destination along a spherical great circle, bearing clockwise from
+   * true north. At exact poles a geographic initial bearing is undefined. */
+  public static Point destination(Point origin,double bearingDegrees,double distanceMeters)
+  {
+    if(origin==null || Math.abs(origin.latitude())==90 ||
+        !(bearingDegrees>=0 && bearingDegrees<=360) ||
+        !(distanceMeters>=0 && distanceMeters<Math.PI*EARTH_RADIUS_METERS))
+      throw new IllegalArgumentException("Invalid geographic destination");
+    if(distanceMeters==0) return origin;
+    double lat=Math.toRadians(origin.latitude()),lon=Math.toRadians(origin.longitude());
+    double az=Math.toRadians(bearingDegrees==360?0:bearingDegrees);
+    Vector north=new Vector(-Math.sin(lat)*Math.cos(lon),-Math.sin(lat)*Math.sin(lon),Math.cos(lat));
+    Vector east=new Vector(-Math.sin(lon),Math.cos(lon),0);
+    Vector direction=north.scale(Math.cos(az)).plus(east.scale(Math.sin(az)));
+    double theta=distanceMeters/EARTH_RADIUS_METERS;
+    Vector p=vector(origin).scale(Math.cos(theta)).plus(direction.scale(Math.sin(theta)));
+    return new Point(Math.toDegrees(Math.atan2(p.z,Math.hypot(p.x,p.y))),
+        Math.toDegrees(Math.atan2(p.y,p.x)));
+  }
+
   /** Unique shortest arc. Antipodal or numerically ambiguous endpoints
    * require an intermediate point; do not choose an arbitrary hemisphere. */
   public static final class Arc
