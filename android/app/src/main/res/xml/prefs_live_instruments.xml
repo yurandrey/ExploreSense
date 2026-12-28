@@ -1,61 +1,75 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto">
-  <Preference android:persistent="false" android:selectable="false"
-    android:summary="@string/es_instruments_explanation" app:singleLineTitle="false" />
-  <Preference android:key="instrument_inclinometer" android:persistent="false"
-    android:title="@string/es_inclinometer" />
-  <Preference android:key="instrument_level" android:persistent="false"
-    android:title="@string/es_level" />
-  <Preference android:key="instrument_steps" android:persistent="false"
-    android:title="@string/es_steps_title" />
-  <Preference android:key="instrument_stopwatch" android:persistent="false"
-    android:title="@string/es_stopwatch_title" />
-  <Preference android:key="instrument_timers" android:persistent="false"
-    android:title="@string/es_timers_title" />
-  <Preference android:key="instrument_speedometer" android:persistent="false"
-    android:title="@string/es_speedometer_title" />
-  <Preference android:key="instrument_geodesy" android:persistent="false"
-    android:title="@string/es_geo_title" />
-  <app.organicmaps.settings.InstrumentDisplayPreference android:layout="@layout/preference_diagnostic_chart"
-    android:key="instrument_display"
-    android:persistent="false" android:selectable="false"/>
-  <Preference android:key="instrument_MAGNETIC_HEADING_DEG" android:persistent="false"
-    android:selectable="false" android:title="@string/es_instrument_magnetic"
-    android:summary="—" app:singleLineTitle="false" />
-  <Preference android:key="instrument_TRUE_HEADING_DEG" android:persistent="false"
-    android:selectable="false" android:title="@string/es_instrument_true"
-    android:summary="—" app:singleLineTitle="false" />
-  <Preference android:key="instrument_compass_quality" android:persistent="false"
-    android:selectable="false" android:title="@string/es_compass_quality"
-    android:summary="—" app:singleLineTitle="false" />
-  <Preference android:key="instrument_PRESSURE_PA" android:persistent="false"
-    android:selectable="false" android:title="@string/es_instrument_pressure"
-    android:summary="—" app:singleLineTitle="false" />
-  <Preference android:key="instrument_PRESSURE_ALTITUDE_M" android:persistent="false"
-    android:selectable="false" android:title="@string/es_instrument_pressure_altitude"
-    android:summary="—" app:singleLineTitle="false" />
-  <Preference android:key="instrument_CALIBRATED_ALTITUDE_M" android:persistent="false"
-    android:selectable="false" android:title="@string/es_instrument_calibrated_altitude"
-    android:summary="—" app:singleLineTitle="false" />
-  <Preference android:key="instrument_AUTO_ALTITUDE_M" android:persistent="false"
-    android:selectable="false" android:title="@string/es_auto_altitude"
-    android:summary="—" app:singleLineTitle="false" />
-  <Preference android:key="instrument_auto_reference" android:persistent="false"
-    android:selectable="false" android:title="@string/es_auto_reference"
-    android:summary="@string/es_auto_altitude_wait" app:singleLineTitle="false" />
-  <Preference android:key="instrument_VERTICAL_SPEED_MPS" android:persistent="false"
-    android:selectable="false" android:title="@string/es_instrument_vertical_speed"
-    android:summary="—" app:singleLineTitle="false" />
-  <Preference android:key="instrument_TEMPERATURE_C" android:persistent="false"
-    android:selectable="false" android:title="@string/es_instrument_temperature"
-    android:summary="—" app:singleLineTitle="false" />
-  <Preference android:key="instrument_HUMIDITY_PERCENT" android:persistent="false"
-    android:selectable="false" android:title="@string/es_instrument_humidity"
-    android:summary="—" app:singleLineTitle="false" />
-  <Preference android:key="instrument_LIGHT_LX" android:persistent="false"
-    android:selectable="false" android:title="@string/es_instrument_light"
-    android:summary="—" app:singleLineTitle="false" />
+
+  <PreferenceCategory android:title="@string/es_ui_instruments_orientation">
+    <app.organicmaps.settings.InstrumentDisplayPreference android:layout="@layout/preference_diagnostic_chart"
+      android:key="instrument_display"
+      android:persistent="false" android:selectable="false"/>
+    <Preference android:key="instrument_TRUE_HEADING_DEG" android:persistent="false"
+      android:selectable="false" android:title="@string/es_instrument_true"
+      android:summary="—" app:singleLineTitle="false" />
+    <Preference android:key="instrument_MAGNETIC_HEADING_DEG" android:persistent="false"
+      android:selectable="false" android:title="@string/es_instrument_magnetic"
+      android:summary="—" app:singleLineTitle="false" />
+    <Preference android:key="instrument_compass_quality" android:persistent="false"
+      android:selectable="false" android:title="@string/es_compass_quality"
+      android:summary="—" app:singleLineTitle="false" />
+  </PreferenceCategory>
+
+  <PreferenceCategory android:title="@string/es_ui_instruments_tools">
+    <Preference android:key="instrument_speedometer" android:persistent="false"
+      android:title="@string/es_speedometer_title" />
+    <Preference android:key="instrument_geodesy" android:persistent="false"
+      android:title="@string/es_geo_title" />
+    <Preference android:key="instrument_inclinometer" android:persistent="false"
+      android:title="@string/es_inclinometer" />
+    <Preference android:key="instrument_level" android:persistent="false"
+      android:title="@string/es_level" />
+    <Preference android:key="instrument_steps" android:persistent="false"
+      android:title="@string/es_steps_title" />
+  </PreferenceCategory>
+
+  <PreferenceCategory android:title="@string/es_ui_instruments_time">
+    <Preference android:key="instrument_stopwatch" android:persistent="false"
+      android:title="@string/es_stopwatch_title" />
+    <Preference android:key="instrument_timers" android:persistent="false"
+      android:title="@string/es_timers_title" />
+  </PreferenceCategory>
+
+  <PreferenceCategory android:title="@string/es_ui_instruments_altitude">
+    <Preference android:key="instrument_AUTO_ALTITUDE_M" android:persistent="false"
+      android:selectable="false" android:title="@string/es_auto_altitude"
+      android:summary="—" app:singleLineTitle="false" />
+    <Preference android:key="instrument_CALIBRATED_ALTITUDE_M" android:persistent="false"
+      android:selectable="false" android:title="@string/es_instrument_calibrated_altitude"
+      android:summary="—" app:singleLineTitle="false" />
+    <Preference android:key="instrument_PRESSURE_ALTITUDE_M" android:persistent="false"
+      android:selectable="false" android:title="@string/es_instrument_pressure_altitude"
+      android:summary="—" app:singleLineTitle="false" />
+    <Preference android:key="instrument_PRESSURE_PA" android:persistent="false"
+      android:selectable="false" android:title="@string/es_instrument_pressure"
+      android:summary="—" app:singleLineTitle="false" />
+    <Preference android:key="instrument_VERTICAL_SPEED_MPS" android:persistent="false"
+      android:selectable="false" android:title="@string/es_instrument_vertical_speed"
+      android:summary="—" app:singleLineTitle="false" />
+    <Preference android:key="instrument_auto_reference" android:persistent="false"
+      android:selectable="false" android:title="@string/es_auto_reference"
+      android:summary="@string/es_auto_altitude_wait" app:singleLineTitle="false" />
+  </PreferenceCategory>
+
+  <PreferenceCategory android:title="@string/es_ui_instruments_environment">
+    <Preference android:key="instrument_TEMPERATURE_C" android:persistent="false"
+      android:selectable="false" android:title="@string/es_instrument_temperature"
+      android:summary="—" app:singleLineTitle="false" />
+    <Preference android:key="instrument_HUMIDITY_PERCENT" android:persistent="false"
+      android:selectable="false" android:title="@string/es_instrument_humidity"
+      android:summary="—" app:singleLineTitle="false" />
+    <Preference android:key="instrument_LIGHT_LX" android:persistent="false"
+      android:selectable="false" android:title="@string/es_instrument_light"
+      android:summary="—" app:singleLineTitle="false" />
+  </PreferenceCategory>
+
   <PreferenceCategory android:title="@string/es_calibration_group">
     <Preference android:key="instrument_calibration_status" android:persistent="false"
       android:selectable="false" android:title="@string/es_calibration_group"
@@ -67,4 +81,8 @@
     <Preference android:key="instrument_calibration_reset" android:persistent="false"
       android:title="@string/es_calibration_reset" />
   </PreferenceCategory>
+
+  <Preference android:persistent="false" android:selectable="false"
+    android:summary="@string/es_instruments_explanation" app:singleLineTitle="false" />
+
 </androidx.preference.PreferenceScreen>
