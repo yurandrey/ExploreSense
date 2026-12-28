@@ -2102,4 +2102,5 @@
     <string name="es_ui_track_fields">Sensors (%1$d selected)</string>
     <string name="es_ui_expanded">Expanded</string>
     <string name="es_ui_collapsed">Collapsed</string>
+    <string name="es_ui_list_actions">List actions</string>
 </resources>
