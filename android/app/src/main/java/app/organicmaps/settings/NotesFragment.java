@@ -73,11 +73,11 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private LinearLayout formatting;
   private MarkdownPreview markdownPreview;
   private MarkdownInlineEditor inlineEditor;
-  private Button readMode, editMode, previewMode, inlineMode, undoButton, redoButton;
+  private Button modeButton, undoButton, redoButton;
   private final MarkdownEditHistory history = new MarkdownEditHistory();
   private boolean replayingEdit;
   private enum NoteMode { READ, SOURCE, INLINE, PREVIEW }
-  private NoteMode mode = NoteMode.SOURCE;
+  private NoteMode mode = NoteMode.INLINE;
   private String editingId, savedText, savedTitle;
   private boolean existing;
   private MarkdownDraftStore.Saved emergencyDraft;
@@ -670,7 +670,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       { linkMessage(R.string.es_notes_link_changed); return; }
       folder=note.folder;
       showEditor(id,current,current);
-      setNoteMode(NoteMode.READ);
+      setNoteMode(NoteMode.INLINE);
     }
     catch(IOException ex) { error(); }
   }
@@ -783,59 +783,51 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       try { savedTitle=store.titleOf(id); }
       catch (IOException ex) { error(); renderList(); return; }
     page.body.removeAllViews();
-    if (existing)
-    {
-      TextView assignments = page.text(page.body,14,false);
-      try
-      {
-        var links = NoteLinks.assignedObjects(requireContext(),id);
-        assignments.setText(links.isEmpty() ? getString(R.string.es_note_unassigned) :
-            getString(R.string.es_note_assignments,android.text.TextUtils.join("\n",links)));
-      }
-      catch (Exception ex) { assignments.setText(R.string.es_note_assignments_unavailable); }
-    }
+    // Keep navigation and actions above the document, not below a long note.
+    page.body.setFocusableInTouchMode(true);
+    page.body.requestFocus();
+    LinearLayout actions=page.row(page.body);
+    compactButton(actions,R.string.es_notes_done,null,()->{ if(save()) leaveEditor(); });
+    modeButton=compactButton(actions,R.string.es_notes_inline_mode,null,this::chooseNoteMode);
+    compactButton(actions,R.string.es_notes_actions,"⋮",()->chooseEditorActions(id));
+
     titleEditor = new EditText(requireContext());
     titleEditor.setSingleLine(true);
+    titleEditor.setTextSize(22);
     titleEditor.setSaveEnabled(false);
     titleEditor.setFilters(new InputFilter[]{new InputFilter.LengthFilter(NotesStore.MAX_TITLE)});
     titleEditor.setHint(R.string.es_note_title_hint);
     titleEditor.setText(savedTitle);
     page.body.addView(titleEditor,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
-    LinearLayout modes = page.row(page.body);
-    readMode = page.button(modes, R.string.es_notes_read_mode);
-    editMode = page.button(modes, R.string.es_notes_source_mode);
-    previewMode = page.button(modes, R.string.es_notes_preview_mode);
-    readMode.setOnClickListener(v -> setNoteMode(NoteMode.READ));
-    editMode.setOnClickListener(v -> setNoteMode(NoteMode.SOURCE));
-    previewMode.setOnClickListener(v -> setNoteMode(NoteMode.PREVIEW));
-
-    LinearLayout historyRow = page.row(page.body);
-    inlineMode = page.button(historyRow,R.string.es_notes_inline_mode);
-    inlineMode.setOnClickListener(v -> setNoteMode(NoteMode.INLINE));
-    undoButton = page.button(historyRow,R.string.es_notes_undo);
-    redoButton = page.button(historyRow,R.string.es_notes_redo);
-    undoButton.setOnClickListener(v -> moveHistory(true));
-    redoButton.setOnClickListener(v -> moveHistory(false));
 
     formatting = new LinearLayout(requireContext());
     formatting.setOrientation(LinearLayout.VERTICAL);
-    page.body.addView(formatting, new LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-    LinearLayout firstRow = page.row(formatting);
-    formatButton(firstRow, R.string.es_notes_format_bold, MarkdownSourceEdit.Command.BOLD);
-    formatButton(firstRow, R.string.es_notes_format_italic, MarkdownSourceEdit.Command.ITALIC);
-    formatButton(firstRow, R.string.es_notes_format_strike, MarkdownSourceEdit.Command.STRIKE);
-    formatButton(firstRow, R.string.es_notes_format_code, MarkdownSourceEdit.Command.CODE);
-    LinearLayout secondRow = page.row(formatting);
-    formatButton(secondRow, R.string.es_notes_format_heading, MarkdownSourceEdit.Command.HEADING);
-    formatButton(secondRow, R.string.es_notes_format_quote, MarkdownSourceEdit.Command.QUOTE);
-    formatButton(secondRow, R.string.es_notes_format_list, MarkdownSourceEdit.Command.BULLET);
-    formatButton(secondRow, R.string.es_notes_format_task, MarkdownSourceEdit.Command.TASK);
-    LinearLayout inserts = page.row(formatting);
-    page.button(inserts, R.string.es_notes_insert_table).setOnClickListener(v -> chooseTable());
-    page.button(inserts, R.string.es_notes_insert_image).setOnClickListener(v -> chooseImage());
-    page.button(inserts, R.string.es_notes_insert_more).setOnClickListener(v -> chooseQuickInsert());
+    page.body.addView(formatting,new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+    android.widget.HorizontalScrollView strip=new android.widget.HorizontalScrollView(requireContext());
+    strip.setHorizontalScrollBarEnabled(false);
+    strip.setFillViewport(false);
+    formatting.addView(strip,new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+    LinearLayout tools=new LinearLayout(requireContext());
+    tools.setOrientation(LinearLayout.HORIZONTAL);
+    strip.addView(tools,new android.widget.HorizontalScrollView.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+    // The checkbox is a first-class command, not hidden under table insertion.
+    toolButton(tools,R.string.es_notes_format_task,"☐",()->format(MarkdownSourceEdit.Command.TASK));
+    toolButton(tools,R.string.es_notes_insert_table,"▦",this::chooseTable);
+    toolButton(tools,R.string.es_notes_insert_image,"▧",this::chooseImage);
+    toolButton(tools,R.string.es_notes_insert_more,"+",this::chooseQuickInsert);
+    toolButton(tools,R.string.es_notes_format_bold,"B",()->format(MarkdownSourceEdit.Command.BOLD));
+    toolButton(tools,R.string.es_notes_format_italic,"I",()->format(MarkdownSourceEdit.Command.ITALIC));
+    toolButton(tools,R.string.es_notes_format_strike,"S̶",()->format(MarkdownSourceEdit.Command.STRIKE));
+    toolButton(tools,R.string.es_notes_format_heading,"H",()->format(MarkdownSourceEdit.Command.HEADING));
+    toolButton(tools,R.string.es_notes_format_list,"•",()->format(MarkdownSourceEdit.Command.BULLET));
+    toolButton(tools,R.string.es_notes_format_quote,"❯",()->format(MarkdownSourceEdit.Command.QUOTE));
+    toolButton(tools,R.string.es_notes_format_code,"<>",()->format(MarkdownSourceEdit.Command.CODE));
+    undoButton=toolButton(tools,R.string.es_notes_undo,"↶",()->moveHistory(true));
+    redoButton=toolButton(tools,R.string.es_notes_redo,"↷",()->moveHistory(false));
 
     MarkdownInlineEditor.SourceView sourceEditor = new MarkdownInlineEditor.SourceView(requireContext());
     editor = sourceEditor;
@@ -844,10 +836,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
     editor.setFilters(new InputFilter[]{new InputFilter.LengthFilter(NotesStore.MAX_CHARS)});
     editor.setSaveEnabled(false);
-    editor.setMinLines(8);
+    editor.setMinLines(12);
+    editor.setTextSize(16);
+    editor.setBackground(null);
+    editor.setPadding(page.dp(4),page.dp(12),page.dp(4),page.dp(16));
     editor.setHint(R.string.es_notes_hint);
     editor.setText(draft);
-    inlineEditor = new MarkdownInlineEditor(sourceEditor);
+    editor.setSelection(0);
+    inlineEditor = new MarkdownInlineEditor(sourceEditor,this::toggleTask);
     page.body.addView(editor,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     renderedNote = page.text(page.body, 16, false);
@@ -857,41 +853,116 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     watchHistory(editor, MarkdownEditHistory.Field.BODY);
     watchHistory(titleEditor, MarkdownEditHistory.Field.TITLE);
     updateHistoryButtons();
-    setNoteMode(existing && !directEditor ? NoteMode.READ : NoteMode.SOURCE);
-
-    LinearLayout actions = page.row(page.body);
-    page.button(actions,R.string.es_notes_done).setOnClickListener(v -> {
-      if (save()) leaveEditor();
-    });
-    page.button(actions,R.string.es_notes_copy).setOnClickListener(v -> {
-      ClipboardManager clipboard = (ClipboardManager) requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
-      if (clipboard != null)
-      {
-        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.es_notes_title),editor.getText().toString()));
-        Toast.makeText(requireContext(),R.string.es_notes_copied,Toast.LENGTH_SHORT).show();
-      }
-    });
-    page.button(page.body,R.string.es_notes_backlinks).setOnClickListener(v -> showBacklinks());
-    page.button(page.body,R.string.es_notes_move).setOnClickListener(v -> chooseMove());
-    page.button(page.body,R.string.es_notes_delete).setOnClickListener(v -> confirmDelete(id));
+    setNoteMode(NoteMode.INLINE);
   }
 
-  private void formatButton(LinearLayout row, int label, MarkdownSourceEdit.Command command)
+  private Button compactButton(LinearLayout row,int label,@Nullable String symbol,Runnable action)
   {
-    Button button = page.button(row, label);
+    Button button=new Button(requireContext(),null,android.R.attr.borderlessButtonStyle);
     button.setAllCaps(false);
-    button.setOnClickListener(v -> {
-      if (editor == null || mode == NoteMode.READ) return;
-      Editable value = editor.getText();
-      var edit = MarkdownSourceEdit.prepare(value.toString(), editor.getSelectionStart(),
-          editor.getSelectionEnd(), command);
-      if (edit == null)
-      {
-        Toast.makeText(requireContext(), R.string.es_notes_format_unavailable, Toast.LENGTH_SHORT).show();
-        return;
-      }
-      applyBodyEdit(edit.start,edit.end,edit.replacement,edit.selectionStart,edit.selectionEnd,false);
-    });
+    button.setText(symbol==null?getString(label):symbol);
+    button.setContentDescription(getString(label));
+    button.setTooltipText(getString(label));
+    button.setMinHeight(page.dp(48));
+    button.setMinimumHeight(page.dp(48));
+    button.setMinWidth(page.dp(48));
+    button.setMinimumWidth(page.dp(48));
+    row.addView(button,new LinearLayout.LayoutParams(symbol==null?0:page.dp(48),
+        ViewGroup.LayoutParams.WRAP_CONTENT,symbol==null?1:0));
+    button.setOnClickListener(v->action.run());
+    return button;
+  }
+
+  private Button toolButton(LinearLayout row,int label,String symbol,Runnable action)
+  {
+    Button button=compactButton(row,label,symbol,action);
+    button.setTextSize(19);
+    button.setPadding(0,0,0,0);
+    return button;
+  }
+
+  private void chooseNoteMode()
+  {
+    if(editor==null) return;
+    EditText expected=editor;
+    String source=editor.getText().toString();
+    long token=beginLinkReview();
+    NoteMode[] modes={NoteMode.INLINE,NoteMode.SOURCE,NoteMode.READ,NoteMode.PREVIEW};
+    int[] labels={R.string.es_notes_inline_mode,R.string.es_notes_source_mode,
+        R.string.es_notes_read_mode,R.string.es_notes_preview_mode};
+    CharSequence[] choices=new CharSequence[labels.length];
+    int selected=0;
+    for(int i=0;i<labels.length;i++)
+    {
+      choices[i]=getText(labels[i]);
+      if(modes[i]==mode) selected=i;
+    }
+    linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_editor_mode)
+        .setSingleChoiceItems(choices,selected,(d,w)->{
+          if(!currentLink(token,expected,source)) return;
+          d.dismiss();
+          setNoteMode(modes[w]);
+        }).setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private void chooseEditorActions(String id)
+  {
+    if(editor==null || !id.equals(editingId)) return;
+    EditText expected=editor;
+    String source=editor.getText().toString();
+    long token=beginLinkReview();
+    int[] labels={R.string.es_notes_copy,R.string.es_notes_backlinks,R.string.es_notes_assignments_action,
+        R.string.es_notes_move,R.string.es_notes_delete};
+    CharSequence[] choices=new CharSequence[labels.length];
+    for(int i=0;i<labels.length;i++) choices[i]=getText(labels[i]);
+    linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_actions)
+        .setItems(choices,(d,w)->{
+          if(!currentLink(token,expected,source) || !id.equals(editingId)) return;
+          switch(w)
+          {
+            case 0 -> {
+              ClipboardManager clipboard=(ClipboardManager)requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
+              if(clipboard!=null)
+              {
+                clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.es_notes_title),source));
+                linkMessage(R.string.es_notes_copied);
+              }
+            }
+            case 1 -> showBacklinks();
+            case 2 -> showAssignments(id);
+            case 3 -> chooseMove();
+            case 4 -> confirmDelete(id);
+          }
+        }).setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private void showAssignments(String id)
+  {
+    if(editor==null || !id.equals(editingId)) return;
+    String message;
+    try
+    {
+      var links=NoteLinks.assignedObjects(requireContext(),id);
+      message=links.isEmpty()?getString(R.string.es_note_unassigned):
+          getString(R.string.es_note_assignments,android.text.TextUtils.join("\n",links));
+    }
+    catch(Exception ex) { message=getString(R.string.es_note_assignments_unavailable); }
+    beginLinkReview();
+    linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_assignments_action)
+        .setMessage(message).setPositiveButton(android.R.string.ok,null).show();
+  }
+
+  private void format(MarkdownSourceEdit.Command command)
+  {
+    if(editor==null || mode==NoteMode.READ) return;
+    Editable value=editor.getText();
+    var edit=MarkdownSourceEdit.prepare(value.toString(),editor.getSelectionStart(),editor.getSelectionEnd(),command);
+    if(edit==null)
+    {
+      linkMessage(R.string.es_notes_format_unavailable);
+      return;
+    }
+    applyBodyEdit(edit.start,edit.end,edit.replacement,edit.selectionStart,edit.selectionEnd,false);
   }
 
   private MarkdownEditHistory.State editState(MarkdownEditHistory.Field field, int start, int end)
@@ -1025,7 +1096,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private void toggleTask(String reviewedSource, int offset)
   {
     if (!isAdded() || !isResumed() || editor == null || markdownPreview == null ||
-        (mode != NoteMode.READ && mode != NoteMode.PREVIEW) || editingId == null) return;
+        (mode != NoteMode.READ && mode != NoteMode.PREVIEW && mode != NoteMode.INLINE) || editingId == null) return;
     String current = editor.getText().toString();
     String changed = MarkdownTasks.toggle(current,reviewedSource,offset);
     if (changed == null)
@@ -1438,7 +1509,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     noteTrail.addLast(editingId);
     folder=note.folder;
     showEditor(id,current,current);
-    setNoteMode(NoteMode.READ);
+    setNoteMode(NoteMode.INLINE);
   }
 
   private void showBacklinks()
@@ -1555,7 +1626,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
             return;
           }
           applyQuickEdit(prepared);
-          setNoteMode(NoteMode.PREVIEW);
+          if(mode==NoteMode.SOURCE) setNoteMode(NoteMode.INLINE);
         };
         // ActivityResult may be delivered while STARTED, before RESUMED.
         // Keep only this verified insertion, never a reference to a replacement editor.
@@ -1585,10 +1656,13 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     editor.setVisibility(editing ? View.VISIBLE : View.GONE);
     formatting.setVisibility(editing ? View.VISIBLE : View.GONE);
     renderedNote.setVisibility(showPreview ? View.VISIBLE : View.GONE);
-    readMode.setEnabled(next != NoteMode.READ);
-    editMode.setEnabled(next != NoteMode.SOURCE);
-    previewMode.setEnabled(next != NoteMode.PREVIEW);
-    inlineMode.setEnabled(next != NoteMode.INLINE);
+    modeButton.setText(switch(next)
+    {
+      case INLINE -> R.string.es_notes_inline_mode;
+      case SOURCE -> R.string.es_notes_source_mode;
+      case READ -> R.string.es_notes_read_mode;
+      case PREVIEW -> R.string.es_notes_preview_mode;
+    });
     if (inlineEditor != null)
     {
       if (next == NoteMode.INLINE) inlineEditor.request();
@@ -1612,7 +1686,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     markdownPreview = null;
     renderedNote = null;
     formatting = null;
-    readMode = editMode = previewMode = inlineMode = undoButton = redoButton = null;
+    modeButton = undoButton = redoButton = null;
     history.clear();
   }
 
@@ -1809,7 +1883,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         if (value==null) continue;
         folder=store.folderOf(id);
         showEditor(id,value,value);
-        setNoteMode(NoteMode.READ);
+        setNoteMode(NoteMode.INLINE);
         return;
       }
       catch (IOException ex) { error(); break; }
