@@ -2121,4 +2121,6 @@
     <string name="es_ui_ws_page">%1$d–%2$d of %3$d</string>
     <string name="es_ui_notes_open_link">Open linked note or map object</string>
     <string name="es_ui_notes_edit_link">Edit link</string>
+    <string name="es_ui_nav_actions">Navigation actions</string>
+    <string name="es_ui_nav_switch_target">Switch between next stop and destination</string>
 </resources>
