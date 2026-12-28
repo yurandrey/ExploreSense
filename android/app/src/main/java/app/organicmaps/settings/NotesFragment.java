@@ -289,7 +289,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
   private void startMarkdownImport(Uri source, String destination)
   {
     if (importBusy || importExecutor == null || page==null || editor!=null || !folder.equals(destination)) return;
-    long review=linkGeneration;
+    long reviewGeneration=linkGeneration;
     InstrumentPage expectedPage=page;
     importBusy = true;
     Toast.makeText(requireContext(), R.string.es_notes_import_scanning, Toast.LENGTH_SHORT).show();
@@ -303,7 +303,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         MarkdownImportSummary summary = reviewMarkdownImport(expected, plan);
         importHandler.post(() -> {
           importBusy = false;
-          if (!isAdded() || !isResumed() || page!=expectedPage || review!=linkGeneration || editor != null || !folder.equals(destination)) return;
+          if (!isAdded() || !isResumed() || page!=expectedPage || reviewGeneration!=linkGeneration || editor != null || !folder.equals(destination)) return;
           if (plan.paths.isEmpty() && summary.newFolders == 0)
           {
             Toast.makeText(requireContext(), R.string.es_notes_import_empty, Toast.LENGTH_LONG).show();
