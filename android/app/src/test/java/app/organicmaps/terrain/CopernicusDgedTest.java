@@ -116,8 +116,7 @@ public final class CopernicusDgedTest
     patch(f,10+3*12+8,new byte[]{1,0});
     patch(f,516,ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(PIXELS).array());
     assertThrows(IOException.class,()->CopernicusDged.read(f,KEY,PRODUCT));
-    f=fixture(f.getParentFile(),KEY,ByteOrder.LITTLE_ENDIAN,false);
-    final File truncated=f;
+    File truncated=fixture(f.getParentFile(),KEY,ByteOrder.LITTLE_ENDIAN,false);
     try(var out=new RandomAccessFile(truncated,"rw")) {out.setLength(out.length()-1);}
     assertThrows(IOException.class,()->CopernicusDged.read(truncated,KEY,PRODUCT));
   }
