@@ -2103,4 +2103,6 @@
     <string name="es_ui_expanded">Expanded</string>
     <string name="es_ui_collapsed">Collapsed</string>
     <string name="es_ui_list_actions">List actions</string>
+    <string name="es_ui_add_maps">Add maps</string>
+    <string name="es_ui_contact_address">Search by contact address</string>
 </resources>
