@@ -53,7 +53,7 @@ menu = menu.split("return items;", 1)[0]
 for callback in ("MapButtonsController.MapButtons.instruments",
                  "MapButtonsController.MapButtons.weather", "AstronomyActivity.class",
                  "NotesActivity.class", "this::onDownloadMapsOptionSelected",
-                 "this::onTrackRecordingOptionSelected", "this::scanQrCode",
+                 "this::onTrackRecordingOptionSelected", "this::showQrActions",
                  "this::onShareLocationOptionSelected", "this::lockMapTouches",
                  "this::onSettingsOptionSelected"):
     assert callback in menu, f"Map menu lost {callback}"
@@ -218,6 +218,41 @@ instrument = java("settings/InstrumentDisplayPreference.java")
 for token in ("CompassRose.draw", "HeadingAnimation", "sample.isFresh(now)", "Math.abs(speed.value)"):
     assert token in instrument, token
 
+# QR exchange, coordinate formats and workspace inventory reachability.
+for token in ("showQrActions()", "R.string.es_qr_scan", "R.string.es_qr_my_location",
+              "R.string.es_qr_map_center", "scanQrCode()", "showCurrentPositionQr()",
+              "beginQrCenterSelection()", "mQrCenterSelection=true", "PointQrDialog.show",
+              "Framework.nativeGetLatLonAtScreenPixel(x,y)", "QrPointPayload.normalize",
+              "R.string.es_qr_confirm_title"):
+    assert token in activity, token
+qr = java("maplayer/PointQrDialog.java")
+for token in ("ExploreCoordinates.geoUri", "EncodeHintType.MARGIN, 4",
+              "ErrorCorrectionLevel.M", "canvas.drawColor(Color.WHITE)",
+              "Utils.copyTextToClipboard(requireContext(),uri)"):
+    assert token in qr, token
+scanner = java("maplayer/QrScannerActivity.java")
+for token in ("RequestPermission()", "Manifest.permission.CAMERA", "OpenDocument()",
+              "mImagePicker.launch", "QrPointPayload.normalize", "bindToLifecycle",
+              "mProvider.unbind", "mAcceptFrames", "mGeneration", "image.close()"):
+    assert token in scanner, token
+place = java("widget/placepage/PlacePageView.java")
+for token in ("CoordinatesFormat.LatLonDecimal", "CoordinatesFormat.LatLonDDM",
+              "CoordinatesFormat.LatLonDMS", "CoordinatesFormat.UTM", "CoordinatesFormat.MGRS",
+              "CoordinatesFormat.SK42Decimal", "CoordinatesFormat.SK42GaussKruger",
+              "CoordinatesFormat.OLCFull", "CoordinatesFormat.OSMLink", "CoordinatesFormat.CoMapsLink",
+              "PREF_COORDINATES_FORMAT", "showCoordinateFormats", "showCoordinateCopies",
+              "PlacePageUtils.copyToClipboard", "format.isLink()"):
+    assert token in place, token
+workspace = java("settings/WorkspaceSettingsFragment.java")
+for token in ("reviewed.inventory.entries()", "MapManager.nativeListWorkspaceInstalledMaps(installed)",
+              "registered.contains(key.id())", "PAGE_SIZE=30", "add.accept(rows.get(i))",
+              "select.accept(start-PAGE_SIZE)", "select.accept(end)", "session==reviewed",
+              "actions(entry)", "adopt(key)", "WorkspaceHistory.State.CONFLICT",
+              "current.mergeAdditions", "current.synchronize", "current.remove",
+              "current.reviewRemoval", "current.adoptMap", "current.previewNoteSync",
+              "markdownOverview()", "markdownAutomaticMode()"):
+    assert token in workspace, token
+
 # Functional preference attributes and types are frozen to the source before
 # the redesign. Display title, summary and icon may be changed deliberately.
 snapshot = json.loads((REPO / "tools/unix/exploresense_ui_preferences.json").read_text(encoding="utf-8"))
@@ -273,4 +308,4 @@ for cls in ("DiagnosticChartPreference", "InstrumentDisplayPreference"):
         assert len(tag) <= 23, f"Overlong log tag: {tag}"
 
 print(f"ExploreSense UI source checks passed: {count} preserved preference entries, "
-      f"{len(refs)} localized UI labels, map/menu/route/layer/search/download/place/editor/chart/track/instrument/astronomy/diagnostic controls")
+      f"{len(refs)} localized UI labels, map/menu/route/layer/search/download/place/editor/chart/track/instrument/astronomy/diagnostic/QR/coordinate/workspace controls")
