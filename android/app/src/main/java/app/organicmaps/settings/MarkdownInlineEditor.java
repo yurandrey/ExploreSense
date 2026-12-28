@@ -75,13 +75,17 @@ final class MarkdownInlineEditor
             tracking=false; pressed=null;
             if(hit!=null && inline!=null && hit.equals(inline.hit(event)))
             {
+              MarkdownInlineEditor target=inline;
               performClick();
-              inline.toggle.toggle(hit.source(),hit.offset());
+              if(inline==target) target.toggle.toggle(hit.source(),hit.offset());
             }
             return true;
           }
         }
-        case MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_POINTER_DOWN -> {
+        case MotionEvent.ACTION_POINTER_DOWN -> {
+          if(tracking) { pressed=null; return true; }
+        }
+        case MotionEvent.ACTION_CANCEL -> {
           if(tracking) { tracking=false; pressed=null; return true; }
         }
       }
@@ -299,16 +303,23 @@ final class MarkdownInlineEditor
    * the nearest character or a stale source position. */
   private TaskHit hit(MotionEvent event)
   {
+    try { return findTask(event); }
+    catch(RuntimeException ignored) { return null; } // Layout may be replaced during a text update.
+  }
+
+  private TaskHit findTask(MotionEvent event)
+  {
     if(!active || closed || composing() || verifiedSource==null ||
         !verifiedSource.contentEquals(editor.getText())) return null;
     var layout=editor.getLayout();
-    if(layout==null) return null;
+    if(layout==null || !verifiedSource.contentEquals(layout.getText())) return null;
     float x=event.getX()-editor.getTotalPaddingLeft()+editor.getScrollX();
     float y=event.getY()-editor.getTotalPaddingTop()+editor.getScrollY();
     if(x<0 || y<0 || y>=layout.getHeight()) return null;
     int line=layout.getLineForVertical((int)y);
     int lineStart=layout.getLineStart(line),lineEnd=layout.getLineEnd(line);
     Editable value=editor.getText();
+    if(lineStart<0 || lineEnd>value.length() || lineStart>=lineEnd) return null;
     for(var marker:value.getSpans(lineStart,lineEnd,TaskMarker.class))
     {
       int start=value.getSpanStart(marker),end=value.getSpanEnd(marker);
