@@ -15,9 +15,11 @@
     app:layout_constraintTop_toTopOf="parent" />
   <LinearLayout
     android:id="@+id/street_frame"
-    android:layout_width="match_parent"
+    android:layout_width="0dp"
     android:layout_height="wrap_content"
-    android:layout_marginStart="@dimen/nav_street_left"
+    android:layout_marginStart="4dp"
+    app:layout_constraintStart_toEndOf="@id/nav_next_turn_container"
+    app:layout_constraintEnd_toEndOf="parent"
     android:layout_marginEnd="@dimen/margin_quarter"
     android:elevation="@dimen/nav_elevation"
     app:layout_constraintTop_toBottomOf="@+id/statutbar"
@@ -49,7 +51,6 @@
     android:id="@+id/nav_next_turn_container"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    app:layout_constraintEnd_toStartOf="@+id/street_frame"
     app:layout_constraintStart_toStartOf="parent"
     app:layout_constraintTop_toBottomOf="@+id/statutbar"
     android:layout_marginStart="@dimen/margin_half"
@@ -57,7 +58,8 @@
     android:elevation="@dimen/nav_elevation">
     <LinearLayout
       android:id="@+id/nav_next_turn_frame"
-      android:layout_width="@dimen/nav_next_turn_frame"
+      android:layout_width="wrap_content"
+      android:minWidth="@dimen/nav_next_turn_frame"
       android:layout_height="wrap_content"
       android:layout_marginBottom="@dimen/margin_half"
       android:layout_marginEnd="@dimen/margin_half"
@@ -96,6 +98,8 @@
         android:layout_marginBottom="@dimen/nav_next_turn_bottom"
         android:layout_gravity="center_horizontal"
         android:gravity="center_horizontal"
+        android:paddingHorizontal="6dp"
+        android:maxLines="2"
         android:textColor="@android:color/white"
         tools:text="9999 ft"/>
     </LinearLayout>
