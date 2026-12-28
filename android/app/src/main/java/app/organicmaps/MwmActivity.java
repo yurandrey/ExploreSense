@@ -3838,25 +3838,28 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     if (id.equals(MAIN_MENU_ID))
     {
-      final String activeLeftButton = buttonsHolder.getActiveButtonCode();
       ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
-
+      items.add(MenuBottomSheetItem.section(R.string.es_ui_menu_field));
+      items.add(new MenuBottomSheetItem(R.string.es_live_instruments, R.drawable.ic_es_instruments,
+                                        () -> onMapButtonClick(MapButtonsController.MapButtons.instruments)));
+      items.add(new MenuBottomSheetItem(R.string.es_weather, R.drawable.ic_es_weather,
+                                        () -> getWindow().getDecorView().post(
+                                            () -> onMapButtonClick(MapButtonsController.MapButtons.weather))));
+      items.add(new MenuBottomSheetItem(R.string.start_track_recording, R.drawable.ic_track_recording_off, -1,
+                                        this::onTrackRecordingOptionSelected));
+      items.add(MenuBottomSheetItem.section(R.string.es_ui_menu_data));
+      items.add(new MenuBottomSheetItem(R.string.es_notes_title, R.drawable.ic_bookmarks,
+                                        () -> startActivity(new Intent(this, app.organicmaps.settings.NotesActivity.class))));
       items.add(new MenuBottomSheetItem(R.string.download_maps, R.drawable.ic_download, getDownloadMapsCounter(),
                                         this::onDownloadMapsOptionSelected));
-
-      items.add(new MenuBottomSheetItem(R.string.settings, R.drawable.ic_settings, this::onSettingsOptionSelected));
-
-      if (!BUTTON_RECORD_TRACK_CODE.equals(activeLeftButton))
-        items.add(new MenuBottomSheetItem(R.string.start_track_recording, R.drawable.ic_track_recording_off, -1,
-                                          this::onTrackRecordingOptionSelected));
-
-      items.add(new MenuBottomSheetItem(R.string.es_glove_lock, R.drawable.ic_mobile_lock_portrait,
-                                        () -> getWindow().getDecorView().post(this::lockMapTouches)));
-
-      items.add(new MenuBottomSheetItem(R.string.es_qr_scan, R.drawable.es_ic_qr,
-                                        this::scanQrCode));
+      items.add(MenuBottomSheetItem.section(R.string.es_ui_menu_actions));
+      items.add(new MenuBottomSheetItem(R.string.es_qr_scan, R.drawable.es_ic_qr, this::scanQrCode));
       items.add(new MenuBottomSheetItem(R.string.share_my_location, R.drawable.ic_share,
                                         this::onShareLocationOptionSelected));
+      items.add(new MenuBottomSheetItem(R.string.es_glove_lock, R.drawable.ic_mobile_lock_portrait,
+                                        () -> getWindow().getDecorView().post(this::lockMapTouches)));
+      items.add(MenuBottomSheetItem.section(R.string.es_ui_menu_app));
+      items.add(new MenuBottomSheetItem(R.string.settings, R.drawable.ic_settings, this::onSettingsOptionSelected));
 
       return items;
     }
