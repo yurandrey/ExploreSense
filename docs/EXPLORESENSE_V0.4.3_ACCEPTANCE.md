@@ -40,7 +40,7 @@ The prior S01–S10 results apply only to the old APK. All ten groups must be re
 | S09 | Background/resume and screen recreation; verify no text or selection loss. Enable/disable accessibility service if available; source remains reachable. |
 | S10 | Search, map downloads, coordinate selection/copy, point QR (camera/image/current position/crosshair), route type and progress, navigation actions and stop, graph zoom/reset, track report, instruments/astronomy/diagnostics and timer; check map interaction with system bars and keyboard. |
 
-A02 next checkpoint: require all 25 app regression classes, including AdaptiveActionRowTest; full Lint remains open. Standalone syntax parse and XML comparison do not replace Android compilation, resource linking or runtime tests. Route QR exchange and inherited transit disablement are open functional-scope findings, not counted as passing. Do not mark the new device acceptance complete until the actual APK has been tested. Previously deferred deep checks remain deferred.
+A02 next checkpoint: require all 25 app regression classes, including AdaptiveActionRowTest; full Lint remains open. Standalone syntax parse and XML comparison do not replace Android compilation, resource linking or runtime tests. Route QR exchange and inherited transit disablement are explicitly deferred by the user; both remain open roadmap items, not required for this milestone and not counted as passing. Test the existing point QR and supported route types. Do not mark the new device acceptance complete until the actual APK has been tested. Previously deferred deep checks remain deferred.
 
 ## A. Compilation and automated regression gates
 
