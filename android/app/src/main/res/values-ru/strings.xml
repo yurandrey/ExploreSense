@@ -2032,4 +2032,6 @@
     <string name="es_ui_ws_device_details">Сведения об устройстве</string>
     <string name="es_ui_ws_count">%1$s (%2$d)</string>
     <string name="es_ui_ws_page">%1$d–%2$d из %3$d</string>
+    <string name="es_ui_notes_open_link">Открыть заметку или объект карты</string>
+    <string name="es_ui_notes_edit_link">Редактировать ссылку</string>
 </resources>
