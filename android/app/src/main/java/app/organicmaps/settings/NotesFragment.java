@@ -67,6 +67,7 @@ import java.util.concurrent.Executors;
 public final class NotesFragment extends Fragment implements app.organicmaps.base.OnBackPressListener
 {
   private InstrumentPage page;
+  private LinearLayout notesRoot, notesHeader;
   private NotesStore store;
   private EditText editor, titleEditor;
   private TextView renderedNote;
@@ -149,6 +150,15 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     NotesStore.openWorkspaceView();
     workspaceViewRegistered = true;
     page = new InstrumentPage(context);
+    notesRoot=new LinearLayout(context);
+    notesRoot.setOrientation(LinearLayout.VERTICAL);
+    notesHeader=new LinearLayout(context);
+    notesHeader.setOrientation(LinearLayout.VERTICAL);
+    notesHeader.setPadding(page.dp(8),0,page.dp(8),0);
+    notesRoot.addView(notesHeader,new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+    notesRoot.addView(page.root,new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,0,1));
     store = NotesStore.open(context);
     folder = state == null ? "" : state.getString("notes_folder","");
     importDestinationFolder = state == null ? folder :
@@ -170,7 +180,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
         restoreEmergencyDraft(saved);
       }
       catch(IOException | IllegalArgumentException ex) { linkMessage(R.string.es_notes_draft_error); }
-      return page.root;
+      return notesRoot;
     }
     String id = state == null ? requested : state.getString("note_id",requested);
     if (id != null)
@@ -218,7 +228,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       }
       catch (IOException | IllegalArgumentException ex) { error(); }
     }
-    return page.root;
+    return notesRoot;
   }
 
   private void error()
@@ -503,12 +513,14 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     editor = titleEditor = null;
     existing = false;
     page.body.removeAllViews();
+    notesHeader.removeAllViews();
+    page.root.scrollTo(0,0);
     emergencyDraft=null;
     try
     {
       var folders = store.folders();
       if (!folder.isEmpty() && !folders.contains(folder)) folder = "";
-      LinearLayout actions=page.row(page.body);
+      LinearLayout actions=page.row(notesHeader);
       if(!folder.isEmpty())
         compactButton(actions,R.string.es_notes_parent,"↑",()->{
           folder=NotesStore.parent(folder); renderList();
@@ -806,10 +818,12 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
       try { savedTitle=store.titleOf(id); }
       catch (IOException ex) { error(); renderList(); return; }
     page.body.removeAllViews();
+    notesHeader.removeAllViews();
+    page.root.scrollTo(0,0);
     // Keep navigation and actions above the document, not below a long note.
     page.body.setFocusableInTouchMode(true);
     page.body.requestFocus();
-    LinearLayout actions=page.row(page.body);
+    LinearLayout actions=page.row(notesHeader);
     compactButton(actions,R.string.es_notes_done,null,()->{ if(save()) leaveEditor(); });
     modeButton=compactButton(actions,R.string.es_notes_inline_mode,null,this::chooseNoteMode);
     compactButton(actions,R.string.es_notes_actions,"⋮",()->chooseEditorActions(id));
@@ -827,7 +841,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
 
     formatting = new LinearLayout(requireContext());
     formatting.setOrientation(LinearLayout.VERTICAL);
-    page.body.addView(formatting,new LinearLayout.LayoutParams(
+    notesHeader.addView(formatting,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     android.widget.HorizontalScrollView strip=new android.widget.HorizontalScrollView(requireContext());
     strip.setHorizontalScrollBarEnabled(true);
@@ -839,7 +853,12 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     strip.addView(tools,new android.widget.HorizontalScrollView.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     // The checkbox is a first-class command, not hidden under table insertion.
-    toolButton(tools,R.string.es_notes_format_task,"☐",()->format(MarkdownSourceEdit.Command.TASK));
+    Button taskButton=toolButton(tools,R.string.es_notes_format_task,"☐",()->format(MarkdownSourceEdit.Command.TASK));
+    taskButton.setText("☐ "+getString(R.string.es_notes_format_task));
+    taskButton.setTextSize(14);
+    taskButton.setPadding(page.dp(8),0,page.dp(8),0);
+    taskButton.setLayoutParams(new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     toolButton(tools,R.string.es_notes_insert_table,"▦",this::chooseTable);
     toolButton(tools,R.string.es_notes_insert_image,"▧",this::chooseImage);
     toolButton(tools,R.string.es_notes_insert_more,"+",this::chooseQuickInsert);
@@ -891,6 +910,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     button.setMinimumHeight(page.dp(48));
     button.setMinWidth(page.dp(48));
     button.setMinimumWidth(page.dp(48));
+    if(symbol!=null) button.setPadding(0,0,0,0);
     row.addView(button,new LinearLayout.LayoutParams(symbol==null?0:page.dp(48),
         ViewGroup.LayoutParams.WRAP_CONTENT,symbol==null?1:0));
     button.setOnClickListener(v->action.run());
@@ -1680,13 +1700,15 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     editor.setVisibility(editing ? View.VISIBLE : View.GONE);
     formatting.setVisibility(editing ? View.VISIBLE : View.GONE);
     renderedNote.setVisibility(showPreview ? View.VISIBLE : View.GONE);
-    modeButton.setText(switch(next)
+    int modeLabel=switch(next)
     {
       case INLINE -> R.string.es_notes_inline_mode;
       case SOURCE -> R.string.es_notes_source_mode;
       case READ -> R.string.es_notes_read_mode;
       case PREVIEW -> R.string.es_notes_preview_mode;
-    });
+    };
+    modeButton.setText(getString(modeLabel)+" ▾");
+    modeButton.setContentDescription(getString(R.string.es_notes_editor_mode)+": "+getString(modeLabel));
     if (inlineEditor != null)
     {
       if (next == NoteMode.INLINE) inlineEditor.request();
@@ -2058,6 +2080,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     closeMarkdownPreview();
     editor = titleEditor = null;
     page = null;
+    notesRoot=notesHeader=null;
     if (workspaceViewRegistered)
     {
       workspaceViewRegistered = false;
