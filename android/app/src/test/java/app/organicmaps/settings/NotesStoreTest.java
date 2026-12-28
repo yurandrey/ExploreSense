@@ -16,6 +16,18 @@ public class NotesStoreTest
 {
   @Rule public TemporaryFolder folder = new TemporaryFolder();
 
+  // Android's compile-time java.nio.file.Files API lacks the Java 11
+  // readString/writeString convenience methods. Preserve exact UTF-8 bytes.
+  private static String readUtf8(java.nio.file.Path path) throws IOException
+  {
+    return new String(java.nio.file.Files.readAllBytes(path), java.nio.charset.StandardCharsets.UTF_8);
+  }
+
+  private static void writeUtf8(java.nio.file.Path path, String text) throws IOException
+  {
+    java.nio.file.Files.write(path, text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  }
+
   @Test public void independentUnicodeNotesSurviveNewStore() throws Exception
   {
     File directory = folder.newFolder();
@@ -313,16 +325,16 @@ public class NotesStoreTest
     store.deleteReviewed(store.deletionCandidate(id), java.util.UUID.randomUUID(), java.util.UUID.randomUUID());
     String hash = store.deletionEvidence().get(0).contentHash;
     File catalog = new File(directory, "catalog.json");
-    String original = java.nio.file.Files.readString(catalog.toPath());
+    String original = readUtf8(catalog.toPath());
     String corrupt = original.replace(hash, "invalid");
     assertNotEquals(original, corrupt);
-    java.nio.file.Files.writeString(catalog.toPath(), corrupt);
+    writeUtf8(catalog.toPath(), corrupt);
     NotesStore restored = new NotesStore(directory);
     try { restored.workspaceSnapshot(); fail(); }
     catch (IOException expected) {}
     try { restored.write(other, "unexpected"); fail(); }
     catch (IOException expected) {}
-    assertEquals(corrupt, java.nio.file.Files.readString(catalog.toPath()));
+    assertEquals(corrupt, readUtf8(catalog.toPath()));
   }
 
   @Test public void workspaceImportOfReviewedLiveVersionRevokesPriorLocalEvidence() throws Exception
@@ -443,7 +455,7 @@ public class NotesStoreTest
     assertTrue(file.isFile());
     assertArrayEquals(body.getBytes(java.nio.charset.StandardCharsets.UTF_8),
         java.nio.file.Files.readAllBytes(file.toPath()));
-    String index = java.nio.file.Files.readString(new File(directory, "catalog.json").toPath());
+    String index = readUtf8(new File(directory, "catalog.json").toPath());
     assertFalse(index.contains("Markdown body sentinel"));
     assertTrue(index.contains(MarkdownBodyStore.digest(body)));
     assertEquals(body, new NotesStore(directory).read(id));
@@ -483,14 +495,14 @@ public class NotesStoreTest
         .put("version", 1).put("catalog", inline)
         .put("deletions", new org.json.JSONArray().put(evidence));
     File index = new File(directory, "catalog.json");
-    java.nio.file.Files.writeString(index.toPath(), legacy.toString());
+    writeUtf8(index.toPath(), legacy.toString());
     NotesStore store = new NotesStore(directory);
     assertEquals(body, store.read(id));
     assertEquals("Old title", store.titleOf(id));
     assertEquals("Trip", store.folderOf(id));
     assertTrue(store.folders().contains("Empty"));
     assertTrue(markdownBody(directory, id, body).isFile());
-    assertFalse(java.nio.file.Files.readString(index.toPath()).contains("Original body"));
+    assertFalse(readUtf8(index.toPath()).contains("Original body"));
     var restored = new NotesStore(directory).deletionEvidence().get(0);
     assertEquals(deleted, restored.noteId.toString());
     assertEquals(workspace, restored.workspaceId.toString());
@@ -508,11 +520,11 @@ public class NotesStoreTest
     File index = new File(directory, "catalog.json");
     java.nio.file.Files.write(index.toPath(), legacy);
     File blocker = new File(directory, "markdown");
-    java.nio.file.Files.writeString(blocker.toPath(), "block directory");
+    writeUtf8(blocker.toPath(), "block directory");
     try { new NotesStore(directory).read(id); fail(); }
     catch (IOException expected) {}
     assertArrayEquals(legacy, java.nio.file.Files.readAllBytes(index.toPath()));
-    assertEquals("block directory", java.nio.file.Files.readString(blocker.toPath()));
+    assertEquals("block directory", readUtf8(blocker.toPath()));
     assertTrue(blocker.delete());
     assertEquals("legacy", new NotesStore(directory).read(id));
     assertTrue(markdownBody(directory, id, "legacy").isFile());
@@ -527,18 +539,18 @@ public class NotesStoreTest
     File body = markdownBody(directory, id, "base");
     File index = new File(directory, "catalog.json");
     byte[] before = java.nio.file.Files.readAllBytes(index.toPath());
-    java.nio.file.Files.writeString(body.toPath(), "external edit");
+    writeUtf8(body.toPath(), "external edit");
     try { store.workspaceSnapshot(); fail(); }
     catch (IOException expected) {}
     try { store.write(id, "overwrite"); fail(); }
     catch (IOException expected) {}
-    assertEquals("external edit", java.nio.file.Files.readString(body.toPath()));
+    assertEquals("external edit", readUtf8(body.toPath()));
     assertArrayEquals(before, java.nio.file.Files.readAllBytes(index.toPath()));
     assertTrue(body.delete());
     try { store.workspaceSnapshot(); fail(); }
     catch (IOException expected) {}
     assertArrayEquals(before, java.nio.file.Files.readAllBytes(index.toPath()));
-    java.nio.file.Files.writeString(body.toPath(), "base");
+    writeUtf8(body.toPath(), "base");
     assertEquals("base", store.read(id));
     assertTrue(store.deletionEvidence().isEmpty());
   }
