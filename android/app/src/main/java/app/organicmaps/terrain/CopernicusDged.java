@@ -65,6 +65,30 @@ public final class CopernicusDged
     private static double weighted(float z,double w) { return w==0?0:z*w; }
   }
 
+  /** Internal canonical float payload; caller verifies the record digest. */
+  static Tile readPayload(java.io.DataInputStream in,TerrainTileKey key,Product product)
+      throws IOException
+  {
+    int rows=product.rows,cols=product.columns(key);
+    float[] values=new float[rows*cols];
+    byte[] row=new byte[4*cols];
+    for(int r=0;r<rows;r++)
+    {
+      if(Thread.currentThread().isInterrupted())
+        throw new java.io.InterruptedIOException("DGED record read cancelled");
+      in.readFully(row);
+      ByteBuffer b=ByteBuffer.wrap(row);
+      for(int c=0;c<cols;c++)
+      {
+        float z=b.getFloat();
+        if(!Float.isNaN(z) && Math.abs(z)>100000)
+          throw new IOException("Invalid stored DGED elevation");
+        values[r*cols+c]=z;
+      }
+    }
+    return new Tile(key,rows,cols,values);
+  }
+
   private record Tag(int type,long count,byte[] field) {}
   private static final long MAX_FILE=128L*1024*1024;
 
