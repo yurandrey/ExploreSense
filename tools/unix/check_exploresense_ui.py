@@ -133,6 +133,50 @@ for action in ("mView.setOnClickListener(v -> onConfigure.run())", "mMeasurement
                "mSubscription.close()", "es_panel_last_fix"):
     assert action in panel, action
 
+# Object editor and interactive track/route charts.
+for name, expected_ids in (
+        ("fragment_edit_bookmark.xml", ("toolbar", "save", "es_object_editor_scroll")),
+        ("edit_bookmark_common.xml", ("rl__bookmark_details", "ll__bookmark_name", "edit_bookmark_name_input",
+                                      "et__bookmark_name", "rl__bookmark_set", "tv__bookmark_set_title",
+                                      "tv__bookmark_set", "divideerrr", "iv__bookmark_color",
+                                      "es_object_color_label", "et__description")),
+        ("elevation_profile_internal.xml", ("title_container", "title", "es_elevation_statistics",
+                                           "ascent_container", "ascent", "descent_container", "descent",
+                                           "max_height_container", "max_altitude", "min_elevation_container",
+                                           "min_altitude", "chart_container", "es_chart_reset_zoom",
+                                           "difficulty_container", "difficulty_level_1", "difficulty_level_2",
+                                           "difficulty_level_3", "time_container", "time")),
+        ("elevation_profile.xml", ("elevation_profile_chart", "floating_marker", "highest_altitude", "lowest_altitude"))):
+    assert all(ids(xml("layout/" + name))[i] == 1 for i in expected_ids), name
+editor = java("widget/placepage/EditBookmarkFragment.java")
+for action in ("saveButton.setOnClickListener(v -> saveBookmark())", "saveButton.setOnClickListener(v -> saveTrack())",
+               "selectBookmarkSet()", "selectBookmarkColor()", "clearAndFocus(mEtName)",
+               "NoteLinks.withEditedDescription", "notifyCategoryChanging", "notifyParametersUpdating"):
+    assert action in editor, action
+assert "int from = mColor;" in editor
+renderer = java("widget/placepage/ElevationProfileViewRenderer.java")
+for action in ("chart.fitScreen()", "mChartController.setRouteData(profile)",
+               "mChartController.setMeasurementData(trackId, graph)", "onChartElevationActivePointChanged",
+               "onChartCurrentPositionChanged"):
+    assert action in renderer, action
+chart = java("ChartController.java")
+assert "mChart.setScaleXEnabled(true)" in chart and "mChart.setTouchEnabled(true)" in chart
+track = java("widget/placepage/sections/PlacePageTrackFragment.java")
+for action in ("TrackAnalysisPresentation.show", "TrackRestPresentation.show", "TrackMeasurementPresentation.show",
+               "TrackRecorder.nativeSavedElevationGraph", "TrackRecorder.nativeSavedMeasurementGraph",
+               "TrackMeasurementGraph.altitudeProfile", "renderOriginalProfile", "renderMeasurements"):
+    assert action in track, action
+analysis = java("location/TrackAnalysisPresentation.java")
+for field in ("geometry", "span", "gaps", "coverage", "recorded", "moving", "slow",
+              "avg", "moving_avg", "max", "help"):
+    assert "R.string.es_track_analysis_" + field in analysis, field
+assert "TrackRestPresentation.summary" in analysis
+measurement = java("location/TrackMeasurementPresentation.java")
+for field in ("count", "range", "mean", "sources", "quality"):
+    assert "R.string.es_track_measurement_" + field in measurement, field
+assert "fields.length * STRIDE" in measurement and "field.id - 1" in measurement
+assert "R.string.es_track_measurements_statistics_help" in measurement
+
 # Functional preference attributes and types are frozen to the source before
 # the redesign. Display title, summary and icon may be changed deliberately.
 snapshot = json.loads((REPO / "tools/unix/exploresense_ui_preferences.json").read_text(encoding="utf-8"))
@@ -188,4 +232,4 @@ for cls in ("DiagnosticChartPreference", "InstrumentDisplayPreference"):
         assert len(tag) <= 23, f"Overlong log tag: {tag}"
 
 print(f"ExploreSense UI source checks passed: {count} preserved preference entries, "
-      f"{len(refs)} localized UI labels, map/menu/route/layer/search/download/place/saved-object controls")
+      f"{len(refs)} localized UI labels, map/menu/route/layer/search/download/place/editor/chart/track controls")
