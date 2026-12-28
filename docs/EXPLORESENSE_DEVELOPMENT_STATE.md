@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.4.3 application-wide UI redesign, broad first pass (2026-12-28)
+
+User authorizes comprehensive interface redesign with freedom over labels, layout and interaction, but preservation of all agreed features; full audit and repeated acceptance afterward. See docs/EXPLORESENSE_UI_REDESIGN.md for actual implemented scope, rules and remaining screens. Source/CI checkpoint 7ad4a7c5b2570ad205aaa6900e331a1859eb8b96. Main map and grouped menu, layer selector, six preference screens, instrument cards, routing controls/mixed legs, track setup and saved-list controls revised. Original preference inventory captured from d9a6149. Standalone run 52351052678/job 161918514695 successful: 69 preserved keyed settings, 33 UI labels, 203 Java tests, 204 EN/RU notes/workspace references, 39 pure Java classes. No Android compile or APK request. Continue remaining screens before comprehensive audit; do not transition to V0.5 yet. Prior working APK, smoke feedback, pending full Lint and V1.0 deferred checks retained.
+
 ## V0.4.3 device-feedback UI revision: compact notes and default live editing (2026-12-28)
 
 User's one-device acceptance feedback for WebBeta b4d533ed, run 52200573492, artifact 18013386557: requested editing formatted text directly as in Obsidian, could not find a checkbox outside tables, reported the rest OK but found the interface cumbersome. Four explicit checklist passes (S01, S02, S03, S05) and remaining general feedback recorded in acceptance document; S04 requires follow-up. Previous WebBeta Android/24 required test class gate and all native suites passed; full Lint was cancelled while stuck on lintAnalyzeFdroidDebug, vital WebBeta Lint passed. Deep device tests remain deferred to V1.0, not waived. Do not mark the revised interface accepted yet.
