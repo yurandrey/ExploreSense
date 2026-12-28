@@ -47,6 +47,7 @@ public final class TimeInstrumentFragment extends Fragment
   private TextView alarmStatus;
   private Button exactAccess;
   private long nextStatusRefresh;
+  private androidx.appcompat.app.AlertDialog configureDialog;
   private final ActivityResultLauncher<String> notificationPermission =
       registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
         if (isAdded()) message(granted ? R.string.es_timer_press_start : R.string.es_timer_notifications_required);
@@ -221,7 +222,8 @@ public final class TimeInstrumentFragment extends Fragment
 
   private void configure(int index)
   {
-    if (!isResumed()) return;
+    if (!isResumed() || getView()==null || configureDialog!=null) return;
+    final View reviewedView=getView();
     Context context = requireContext();
     DeadlineCountdown timer = TimerAlarms.read(context, index);
     if (timer.running(SystemClock.elapsedRealtime())) return;
@@ -237,9 +239,16 @@ public final class TimeInstrumentFragment extends Fragment
         .setView(content)
         .setNegativeButton(android.R.string.cancel, null)
         .setPositiveButton(android.R.string.ok, null).create();
+    configureDialog=dialog;
+    dialog.setOnDismissListener(d->{ if(configureDialog==dialog) configureDialog=null; });
     dialog.show();
     dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-      if (!isResumed()) { dialog.dismiss(); return; }
+      if (!isResumed() || getView()!=reviewedView || configureDialog!=dialog)
+      { dialog.dismiss(); return; }
+      DeadlineCountdown current=TimerAlarms.read(context,index);
+      if(current.running(SystemClock.elapsedRealtime()) || current.durationMs!=timer.durationMs ||
+          current.remainingMs!=timer.remainingMs || current.deadlineMs!=timer.deadlineMs)
+      { dialog.dismiss(); render(); return; }
       hours.clearFocus();
       minutes.clearFocus();
       secs.clearFocus();
@@ -290,14 +299,24 @@ public final class TimeInstrumentFragment extends Fragment
     handler.postDelayed(refresh, 100);
   }
 
+  private void dismissConfigureDialog()
+  {
+    var old=configureDialog;
+    configureDialog=null;
+    if(old!=null) old.dismiss();
+  }
+
   @Override public void onPause()
   {
+    dismissConfigureDialog();
     handler.removeCallbacks(refresh);
     super.onPause();
   }
 
   @Override public void onDestroyView()
   {
+    dismissConfigureDialog();
+    handler.removeCallbacks(refresh);
     cards.clear();
     alarmStatus = null;
     exactAccess = null;
