@@ -33,8 +33,12 @@ public final class CopernicusCompressedTest
 
   private File fixture(boolean cropped,boolean tiled,boolean predictor,ByteOrder order,
       boolean area,int fault) throws IOException
+  { return writeFixture(folder.newFile(),KEY,cropped,tiled,predictor,order,area,fault); }
+
+  static File writeFixture(File file,TerrainTileKey key,boolean cropped,boolean tiled,
+      boolean predictor,ByteOrder order,boolean area,int fault) throws IOException
   {
-    int rows=PRODUCT.rows-(cropped?1:0),cols=PRODUCT.columns(KEY)-(cropped?1:0);
+    int rows=PRODUCT.rows-(cropped?1:0),cols=PRODUCT.columns(key)-(cropped?1:0);
     int width=tiled?BLOCK:cols,height=tiled?BLOCK:100;
     int across=(cols+width-1)/width,down=(rows+height-1)/height;
     List<byte[]> blocks=new ArrayList<>();
@@ -96,14 +100,13 @@ public final class CopernicusCompressedTest
     b.position(512);int offset=HEADER;
     for(byte[] block:blocks) { b.putInt(offset);offset+=block.length; }
     b.position(1024);for(byte[] block:blocks) b.putInt(block.length);
-    double dx=1.0/(PRODUCT.columns(KEY)-1),dy=1.0/(PRODUCT.rows-1);
+    double dx=1.0/(PRODUCT.columns(key)-1),dy=1.0/(PRODUCT.rows-1);
     b.position(2048);b.putDouble(dx).putDouble(dy).putDouble(0);
     b.position(2080);b.putDouble(0).putDouble(0).putDouble(0)
-        .putDouble(KEY.west()-(area?dx/2:0)).putDouble(KEY.south()+1+(area?dy/2:0)).putDouble(0);
+        .putDouble(key.west()-(area?dx/2:0)).putDouble(key.south()+1+(area?dy/2:0)).putDouble(0);
     b.position(2200);
     for(int v:new int[]{1,1,0,4,1024,0,1,2,1025,0,1,area?1:2,2048,0,1,4326,4096,0,1,3855})
       b.putShort((short)v);
-    File file=folder.newFile();
     try(var out=new FileOutputStream(file))
     {
       out.write(b.array());for(byte[] block:blocks) out.write(block);
