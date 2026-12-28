@@ -92,4 +92,38 @@ public final class MarkdownInlineBlocksTest
     assertTrue(blocks("| A |\n| --- |\n| 1 |\nFollowing text").isEmpty());
     assertTrue(blocks("| A |\n| --- |\n| "+"x".repeat(257)+" |").isEmpty());
   }
+  @Test public void proofPassesCanShareUnmodifiedOriginalTree()
+  {
+    String source="# Heading\n\n**bold** and [[Camp]]\n\n- [ ] Task\n\n"+
+        "> [!NOTE]\n> Body\n\n| A | B |\n| --- | --- |\n| 1 | [x] |\n\n![]("+REF+")";
+    var parser=Parser.builder().extensions(
+        List.of(TablesExtension.create(),StrikethroughExtension.create())).build();
+    org.commonmark.node.Node[] original={null};
+    int[] originalParses={0};
+    java.util.function.Function<String,org.commonmark.node.Node> shared=input->{
+      if(!source.equals(input)) return parser.parse(input);
+      if(original[0]==null) { original[0]=parser.parse(source); originalParses[0]++; }
+      return original[0];
+    };
+    var before=MarkdownInlineBlocks.prepare(source,parser::parse);
+    assertEquals(2,before.size());
+    assertEquals(before,MarkdownInlineBlocks.prepare(source,shared));
+    assertEquals(MarkdownTasks.prepare(source,parser::parse).tasks.size(),
+        MarkdownTasks.prepare(source,shared).tasks.size());
+    assertEquals(1,MarkdownNoteLinks.inline(source,shared).size());
+    assertEquals(MarkdownCallouts.prepare(source,parser.parse(source),parser::parse).blocks.size(),
+        MarkdownCallouts.prepare(source,shared.apply(source),shared).blocks.size());
+    var expected=MarkdownInlineStyles.prepare(source,parser::parse);
+    var actual=MarkdownInlineStyles.prepare(source,shared);
+    assertEquals(expected.size(),actual.size());
+    for(int n=0;n<expected.size();n++)
+    {
+      assertEquals(expected.get(n).kind,actual.get(n).kind);
+      assertEquals(expected.get(n).opening,actual.get(n).opening);
+      assertEquals(expected.get(n).closing,actual.get(n).closing);
+    }
+    assertEquals(before,MarkdownInlineBlocks.prepare(source,shared));
+    assertEquals(1,originalParses[0]);
+  }
+
 }
