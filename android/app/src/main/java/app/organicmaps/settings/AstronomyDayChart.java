@@ -23,7 +23,7 @@ import java.util.TimeZone;
 final class AstronomyDayChart extends View
 {
   private static final int SAMPLES = 145;
-  private static final int[] CURVES = {0xffffb341,0xff66b9ec};
+  private final int[] curves;
   private static final int[] SKY = {0xff16223c,0xff2b365b,0xff505777,0xff956b74,0xffdfb66a};
   private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Path path = new Path();
@@ -44,6 +44,10 @@ final class AstronomyDayChart extends View
   {
     super(context);
     ink = new TextView(context).getCurrentTextColor();
+    int surface=app.organicmaps.util.ThemeUtils.getColor(context,
+        com.google.android.material.R.attr.colorSurfaceContainerLow);
+    curves=androidx.core.graphics.ColorUtils.calculateLuminance(surface)<0.5?
+        new int[]{0xffffc05b,0xff85c9ff}:new int[]{0xffa65e00,0xff125d9d};
     setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     setContentDescription(context.getString(R.string.es_astro_timeline));
     setFocusable(true);
@@ -198,7 +202,7 @@ final class AstronomyDayChart extends View
     {
       float eventX=l+w*(solarEvents.get(i)-start)/(float)(end-start);
       if (eventX<l || eventX>r) continue;
-      style(CURVES[0],dp(1),Paint.Style.STROKE);
+      style(curves[0],dp(1),Paint.Style.STROKE);
       paint.setPathEffect(new DashPathEffect(new float[]{dp(3),dp(3)},0));
       canvas.drawLine(eventX,t,eventX,b,paint);
       paint.setPathEffect(null);
@@ -212,7 +216,7 @@ final class AstronomyDayChart extends View
     canvas.clipRect(l,t,r,b);
     for (int body=0;body<bodies.length;body++)
     {
-      style(CURVES[body],dp(body==0?2.8f:2),Paint.Style.STROKE);
+      style(curves[body],dp(body==0?2.8f:2),Paint.Style.STROKE);
       path.reset();
       path.moveTo(l,y(altitude[body][0],t,b));
       for (int i=1;i<SAMPLES;i++) path.lineTo(l+w*i/(SAMPLES-1),y(altitude[body][i],t,b));
@@ -225,7 +229,7 @@ final class AstronomyDayChart extends View
     {
       double elevation=Astronomy.position(bodies[body],lat,lon,moment).altitudeDeg;
       float radius=dp(body==0?6:4.5f),cy=y(elevation,t,b);
-      style(CURVES[body],1,Paint.Style.FILL);
+      style(curves[body],1,Paint.Style.FILL);
       canvas.drawCircle(x,cy,radius,paint);
       style(ink,dp(1),Paint.Style.STROKE);
       canvas.drawCircle(x,cy,radius,paint);
