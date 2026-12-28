@@ -2023,4 +2023,8 @@
     <string name="es_ui_track_time">Время</string>
     <string name="es_ui_track_speed">Скорость</string>
     <string name="es_ui_track_rests">Стоянки</string>
+    <string name="es_ui_astro_position">Местоположение</string>
+    <string name="es_ui_astro_moment">Дата и время</string>
+    <string name="es_ui_astro_help">Особенности расчётов</string>
+    <string name="es_ui_diagnostics_help">О показаниях</string>
 </resources>
