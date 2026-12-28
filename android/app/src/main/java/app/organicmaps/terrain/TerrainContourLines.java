@@ -3,7 +3,6 @@ package app.organicmaps.terrain;
 import java.io.InterruptedIOException;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -183,8 +182,8 @@ public final class TerrainContourLines
       double markSpacing,double markLength,int limit,BooleanSupplier stop) throws InterruptedIOException
   {
     if(paths==null || stop==null || paths.size()>MAX_EDGES || majorInterval<1 ||
-        !(labelSpacing>=1 && Double.isFinite(labelSpacing)) ||
-        !(markSpacing>=1 && Double.isFinite(markSpacing)) ||
+        !(labelSpacing>=1 && !Double.isInfinite(labelSpacing)) ||
+        !(markSpacing>=1 && !Double.isInfinite(markSpacing)) ||
         !(markLength>0 && markLength<=1000) || limit<1 || limit>MAX_CANDIDATES)
       throw new IllegalArgumentException("Invalid contour mark request");
     List<Label> labels=new ArrayList<>();
