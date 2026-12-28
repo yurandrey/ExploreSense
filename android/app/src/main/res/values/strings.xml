@@ -1633,9 +1633,9 @@
     <string name="es_astro_previous_hour">−1 h</string>
     <string name="es_astro_next_hour">+1 h</string>
     <string name="es_notes_title">Notes</string>
-    <string name="es_notes_read_mode">Read</string>
-    <string name="es_notes_source_mode">Edit</string>
-    <string name="es_notes_preview_mode">Preview</string>
+    <string name="es_notes_read_mode">Reading</string>
+    <string name="es_notes_source_mode">Markdown</string>
+    <string name="es_notes_preview_mode">Split view</string>
     <string name="es_notes_format_bold">Bold</string>
     <string name="es_notes_format_italic">Italic</string>
     <string name="es_notes_format_strike">Strike</string>
@@ -1643,7 +1643,7 @@
     <string name="es_notes_format_heading">Heading</string>
     <string name="es_notes_format_quote">Quote</string>
     <string name="es_notes_format_list">List</string>
-    <string name="es_notes_format_task">Task</string>
+    <string name="es_notes_format_task">Checkbox</string>
     <string name="es_notes_format_unavailable">This formatting command is not available for the selected text.</string>
     <string name="es_notes_new">New note</string>
     <string name="es_notes_empty">No notes yet.</string>
@@ -2002,7 +2002,7 @@
     <string name="es_notes_insert_checkbox">Checkbox in a table cell</string>
     <string name="es_notes_undo">Undo</string>
     <string name="es_notes_redo">Redo</string>
-    <string name="es_notes_inline_mode">Inline style</string>
+    <string name="es_notes_inline_mode">Live editor</string>
     <string name="es_notes_insert_note_link">Link to a note</string>
     <string name="es_notes_links_empty">No saved notes to link.</string>
     <string name="es_notes_backlinks">Backlinks</string>
@@ -2066,4 +2066,8 @@
     <string name="es_notes_draft_preserved">Could not save the note. An emergency draft was saved locally and can be recovered from the notes list.</string>
     <string name="es_notes_draft_write_failed">Could not save the note or emergency draft. Keep the editor open and copy the text before leaving.</string>
     <string name="es_notes_draft_catalog_unavailable">The notes catalog is unavailable. You can read and copy this recovered text; its emergency file is retained.</string>
+    <string name="es_notes_actions">Actions</string>
+    <string name="es_notes_editor_mode">Editing mode</string>
+    <string name="es_notes_assignments_action">Linked map objects</string>
+    <string name="es_notes_list_actions">Note and folder actions</string>
 </resources>
