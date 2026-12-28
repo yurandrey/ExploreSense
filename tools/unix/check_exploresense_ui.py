@@ -80,6 +80,44 @@ for name, expected_ids in (
         ("item_bookmark_group_list_header.xml", ("text_message", "button"))):
     assert all(ids(xml("layout/" + name))[i] == 1 for i in expected_ids), name
 
+# Search, downloader and place pages: stable view IDs and action callbacks.
+for name, expected_ids in (
+        ("item_search_result.xml", ("title", "description", "region", "distance", "open", "es_search_result_meta")),
+        ("fragment_search.xml", ("toolbar", "tabs", "pages", "tab_frame", "results_frame", "recycler",
+                                 "placeholder", "download_suggest_frame", "open_contact_picker")),
+        ("toolbar_search_controls.xml", ("back", "query", "progress", "clear", "voice_input")),
+        ("fragment_downloader.xml", ("fab", "action", "check_updates", "recycler", "placeholder")),
+        ("downloader_item.xml", ("downloader_status_frame", "name", "found_name", "subtitle", "size")),
+        ("place_page_preview.xml", ("tv__title", "tv__secondary_title", "tv__subtitle", "tv__address",
+                                    "tv__open_state", "rating_container", "tv__rating_num", "rating_stars",
+                                    "tv__num_reviews", "downloader_status_frame", "tv__downloader_details",
+                                    "es_place_qr_button", "share_button", "close_button", "es_place_compass",
+                                    "direction_frame", "av__direction", "tv__straight_distance",
+                                    "category_container", "item_icon", "tv__category", "edit_Bookmark",
+                                    "place_page_bookmark_fragment", "osm_description_container",
+                                    "tv__osm_description", "place_page_track_fragment")),
+        ("place_page_latlon.xml", ("ll__place_latlon", "iv__place_latlon", "tv__place_latlon", "es_coordinate_format_button")),
+        ("place_page_bookmark_fragment.xml", ("tv__bookmark_notes", "es_attach_note", "es_linked_note_text",
+                                              "es_edit_linked_note", "es_detach_note")),
+        ("placepage_track_fragment.xml", ("es_saved_track_analysis", "es_saved_track_rests",
+                                          "es_saved_track_measurements", "es_saved_track_graph", "elevation_profile"))):
+    assert all(ids(xml("layout/" + name))[i] == 1 for i in expected_ids), name
+
+downloader = xml("layout/fragment_downloader.xml")
+nodes = {v.get(A + "id"): v for v in downloader if v.get(A + "id")}
+assert nodes["@+id/fab"].tag == "com.google.android.material.button.MaterialButton"
+assert nodes["@+id/fab"].get(A + "text") == "@string/es_ui_add_maps"
+for upper, lower in (("recycler", "fab"), ("placeholder", "fab"), ("fab", "action"), ("action", "check_updates")):
+    assert nodes["@+id/" + upper].get(A + "layout_above") == "@id/" + lower
+for action in ("setAvailableMapsMode()", "warn3gAndDownload", "startUpdate(country)", "nativeCancel", "warn3gAndRetry", "startCheckUpdates()"):
+    assert action in java("downloader/BottomPanel.java"), action
+for action in ("showSingleResultOnMap", "setQuery(result.suggestion", "formatOpeningHours"):
+    assert action in java("search/SearchAdapter.java"), action
+for action in ("showAllResultsOnMap()", "mContactPickerLauncher.launch"):
+    assert action in java("search/SearchFragment.java"), action
+for action in ("showSelectedPointQr()", "showBigDirection()", "showCoordinateFormats"):
+    assert action in java("widget/placepage/PlacePageView.java"), action
+
 # Functional preference attributes and types are frozen to the source before
 # the redesign. Display title, summary and icon may be changed deliberately.
 snapshot = json.loads((REPO / "tools/unix/exploresense_ui_preferences.json").read_text(encoding="utf-8"))
@@ -135,4 +173,4 @@ for cls in ("DiagnosticChartPreference", "InstrumentDisplayPreference"):
         assert len(tag) <= 23, f"Overlong log tag: {tag}"
 
 print(f"ExploreSense UI source checks passed: {count} preserved preference entries, "
-      f"{len(refs)} localized UI labels, map/menu/route/layer/saved-object controls")
+      f"{len(refs)} localized UI labels, map/menu/route/layer/search/download/place/saved-object controls")
