@@ -503,34 +503,21 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     editor = titleEditor = null;
     existing = false;
     page.body.removeAllViews();
-    page.text(page.body,14,false).setText(R.string.es_notes_help);
     emergencyDraft=null;
-    page.button(page.body,R.string.es_notes_drafts).setOnClickListener(v->chooseEmergencyDraft());
     try
     {
       var folders = store.folders();
       if (!folder.isEmpty() && !folders.contains(folder)) folder = "";
-      page.text(page.body,18,false).setText(folder.isEmpty() ? getString(R.string.es_notes_root) :
-          getString(R.string.es_notes_folder_path,folder));
-      if (!folder.isEmpty())
-      {
-        page.button(page.body,R.string.es_notes_parent).setOnClickListener(v -> {
-          folder = NotesStore.parent(folder);
-          renderList();
+      LinearLayout actions=page.row(page.body);
+      if(!folder.isEmpty())
+        compactButton(actions,R.string.es_notes_parent,"↑",()->{
+          folder=NotesStore.parent(folder); renderList();
         });
-        LinearLayout folderActions = page.row(page.body);
-        page.button(folderActions,R.string.es_notes_rename_folder).setOnClickListener(v -> editFolder(true));
-        page.button(folderActions,R.string.es_notes_delete_folder).setOnClickListener(v -> confirmDeleteFolder());
-      }
-      LinearLayout actions = page.row(page.body);
-      page.button(actions,R.string.es_notes_new).setOnClickListener(v -> showEditor(NotesStore.newId(),null,""));
-      page.button(actions,R.string.es_notes_new_folder).setOnClickListener(v -> editFolder(false));
-      LinearLayout searchActions=page.row(page.body);
-      page.button(searchActions,R.string.es_notes_search).setOnClickListener(v -> chooseSearch(""));
-      page.button(searchActions,R.string.es_notes_tags).setOnClickListener(v -> runNoteSearch("",true));
-      page.button(page.body,R.string.es_notes_import_markdown).setOnClickListener(v -> chooseMarkdownImport());
-      page.button(page.body,R.string.es_notes_import_package).setOnClickListener(v -> choosePortablePackage(false));
-      page.button(page.body,R.string.es_notes_export_package).setOnClickListener(v -> choosePortablePackage(true));
+      compactButton(actions,R.string.es_notes_new,null,()->showEditor(NotesStore.newId(),null,""));
+      toolButton(actions,R.string.es_notes_search,"⌕",()->chooseSearch(""));
+      toolButton(actions,R.string.es_notes_list_actions,"⋮",this::chooseListActions);
+      page.text(page.body,18,false).setText(folder.isEmpty()?getString(R.string.es_notes_root):
+          getString(R.string.es_notes_folder_path,folder));
       boolean any = false;
       for (String path : folders)
       {
@@ -675,10 +662,46 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     catch(IOException ex) { error(); }
   }
 
+  private void chooseListActions()
+  {
+    if(editor!=null || page==null) return;
+    InstrumentPage expectedPage=page;
+    String reviewedFolder=folder;
+    long token=beginLinkReview();
+    int[] labels=folder.isEmpty()?new int[]{R.string.es_notes_new_folder,R.string.es_notes_tags,
+        R.string.es_notes_import_markdown,R.string.es_notes_import_package,
+        R.string.es_notes_export_package,R.string.es_notes_drafts}:
+        new int[]{R.string.es_notes_new_folder,R.string.es_notes_tags,
+        R.string.es_notes_import_markdown,R.string.es_notes_import_package,
+        R.string.es_notes_export_package,R.string.es_notes_drafts,
+        R.string.es_notes_rename_folder,R.string.es_notes_delete_folder};
+    CharSequence[] choices=new CharSequence[labels.length];
+    for(int i=0;i<labels.length;i++) choices[i]=getText(labels[i]);
+    linkDialog=new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_notes_list_actions)
+        .setItems(choices,(d,w)->{
+          if(token!=linkGeneration || !isResumed() || page!=expectedPage ||
+              editor!=null || !folder.equals(reviewedFolder)) return;
+          switch(w)
+          {
+            case 0 -> editFolder(false);
+            case 1 -> runNoteSearch("",true);
+            case 2 -> chooseMarkdownImport();
+            case 3 -> choosePortablePackage(false);
+            case 4 -> choosePortablePackage(true);
+            case 5 -> chooseEmergencyDraft();
+            case 6 -> editFolder(true);
+            case 7 -> confirmDeleteFolder();
+          }
+        }).setNegativeButton(android.R.string.cancel,null).show();
+  }
+
   private Button listButton(String label)
   {
-    Button button = new Button(requireContext());
+    Button button = new Button(requireContext(),null,android.R.attr.borderlessButtonStyle);
     button.setAllCaps(false);
+    button.setTextSize(16);
+    button.setMinHeight(page.dp(48));
+    button.setMinimumHeight(page.dp(48));
     button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
     button.setMaxLines(2);
     button.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -794,6 +817,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     titleEditor = new EditText(requireContext());
     titleEditor.setSingleLine(true);
     titleEditor.setTextSize(22);
+    titleEditor.setBackground(null);
     titleEditor.setSaveEnabled(false);
     titleEditor.setFilters(new InputFilter[]{new InputFilter.LengthFilter(NotesStore.MAX_TITLE)});
     titleEditor.setHint(R.string.es_note_title_hint);
@@ -806,7 +830,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     page.body.addView(formatting,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     android.widget.HorizontalScrollView strip=new android.widget.HorizontalScrollView(requireContext());
-    strip.setHorizontalScrollBarEnabled(false);
+    strip.setHorizontalScrollBarEnabled(true);
     strip.setFillViewport(false);
     formatting.addView(strip,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -862,7 +886,7 @@ public final class NotesFragment extends Fragment implements app.organicmaps.bas
     button.setAllCaps(false);
     button.setText(symbol==null?getString(label):symbol);
     button.setContentDescription(getString(label));
-    button.setTooltipText(getString(label));
+    androidx.appcompat.widget.TooltipCompat.setTooltipText(button,getString(label));
     button.setMinHeight(page.dp(48));
     button.setMinimumHeight(page.dp(48));
     button.setMinWidth(page.dp(48));
