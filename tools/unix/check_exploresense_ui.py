@@ -262,7 +262,7 @@ for token in ("setNoteMode(NoteMode.INLINE)", "NoteMode.SOURCE", "NoteMode.READ"
               "showBacklinks()", "moveHistory(true)", "moveHistory(false)", "currentLink(token,expected,reviewed)"):
     assert token in notes, token
 inline = java("settings/MarkdownInlineEditor.java")
-for token in ("MarkdownNoteLinks.inline(source,parser::parse)", "MarkdownCallouts.prepare",
+for token in ("MarkdownNoteLinks.inline(source,parse)", "MarkdownCallouts.prepare",
               "new LinkMarker", "new CalloutMarker", "verifiedSource.contentEquals(editor.getText())",
               "generation!=hit.generation()", "composing()", "linkAction.open(hit.source(),hit.link())",
               "row.taskOffset", "new MarkdownBlockSpans.Photo", "new MarkdownBlockSpans.TableLine"):
@@ -368,6 +368,22 @@ assert "getParentFragment() instanceof OnBookmarkColorChangeListener parentListe
 for token in ("token!=mSelectionGeneration", "getView()!=reviewedView",
               "mGraphDialog!=dialog", "invalidateGraphReview();"):
     assert token in track, token
+
+# Post-redesign phone feedback: theme-safe icons and reduced editor churn.
+menu_adapter = java("util/bottomsheet/MenuAdapter.java")
+assert "iv.setColorFilter(viewHolder.getTitleTextView().getCurrentTextColor(),PorterDuff.Mode.SRC_IN)" in menu_adapter
+assert menu_adapter.index("iv.setImageResource(item.iconRes)") < menu_adapter.index("iv.setColorFilter(")
+assert "iv.clearColorFilter();" in menu_adapter
+for token in ("boolean pending;", "String source = editor.getText().toString();",
+              "editor.setSelectionListener(this::scheduleMarkers)",
+              "if(visible==marker.attached) continue;", "planMarkers(value,width)",
+              "if(original[0]==null) original[0]=parser.parse(source)",
+              "generation==token && block.image()", "editor.beginBatchEdit()"):
+    assert token in inline, token
+for token in ("equalsForTextMeasurement(paint)", "if(matchesPaint(paint)) return;",
+              "layouts[i].draw(canvas)", "StaticLayout text=layouts[cell]"):
+    assert token in table, token
+assert "refreshEditedSource(after)" in notes
 
 # Functional preference attributes and types are frozen to the source before
 # the redesign. Display title, summary and icon may be changed deliberately.
