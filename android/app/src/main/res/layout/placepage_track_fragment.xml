@@ -6,27 +6,39 @@
   android:layout_height="match_parent"
   android:orientation="vertical">
   <include layout="@layout/place_page_shadow_gap" />
-  <Button
+  <com.google.android.material.button.MaterialButton
     android:id="@+id/es_saved_track_analysis"
+    style="@style/MwmWidget.M3.Button.Secondary"
+    android:minHeight="48dp"
+    android:textAllCaps="false"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="16dp"
     android:text="@string/es_track_analysis" />
-  <Button
+  <com.google.android.material.button.MaterialButton
     android:id="@+id/es_saved_track_rests"
+    style="@style/MwmWidget.M3.Button.Secondary"
+    android:minHeight="48dp"
+    android:textAllCaps="false"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="16dp"
     android:visibility="gone" />
-  <Button
+  <com.google.android.material.button.MaterialButton
     android:id="@+id/es_saved_track_measurements"
+    style="@style/MwmWidget.M3.Button.Secondary"
+    android:minHeight="48dp"
+    android:textAllCaps="false"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="16dp"
     android:text="@string/es_track_measurements_summary"
     android:visibility="gone" />
-  <Button
+  <com.google.android.material.button.MaterialButton
     android:id="@+id/es_saved_track_graph"
+    style="@style/MwmWidget.M3.Button.Secondary"
+    android:minHeight="48dp"
+    android:textAllCaps="false"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="16dp"
