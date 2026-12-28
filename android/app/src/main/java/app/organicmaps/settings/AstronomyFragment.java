@@ -64,6 +64,7 @@ public final class AstronomyFragment extends Fragment
   private Button play;
   private ValueAnimator playback;
   private android.app.Dialog momentPicker;
+  private long pickerGeneration;
   private Bundle lastViewState;
   private long selectedCalendarInstant, weekCalendarInstant;
   private long timelineStart, timelineEnd, lastMomentUpdate;
@@ -242,8 +243,9 @@ public final class AstronomyFragment extends Fragment
     if(!isResumed()) return;
     dismissMomentPicker();
     final Button reviewed=date;
+    final long token=pickerGeneration;
     DatePickerDialog dialog=new DatePickerDialog(requireContext(), (view, year, month, day) -> {
-      if(isResumed() && date==reviewed)
+      if(isResumed() && date==reviewed && token==pickerGeneration && momentPicker!=null)
         setMoment(year, month, day, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
     }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
     showMomentPicker(dialog);
@@ -255,8 +257,9 @@ public final class AstronomyFragment extends Fragment
     if(!isResumed()) return;
     dismissMomentPicker();
     final Button reviewed=time;
+    final long token=pickerGeneration;
     TimePickerDialog dialog=new TimePickerDialog(requireContext(), (view, hour, minute) -> {
-      if(isResumed() && time==reviewed)
+      if(isResumed() && time==reviewed && token==pickerGeneration && momentPicker!=null)
         setMoment(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH), hour, minute);
     }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true);
     showMomentPicker(dialog);
@@ -265,7 +268,7 @@ public final class AstronomyFragment extends Fragment
   private void showMomentPicker(android.app.Dialog dialog)
   {
     momentPicker=dialog;
-    dialog.setOnDismissListener(d->{ if(momentPicker==dialog) momentPicker=null; });
+    dialog.setOnDismissListener(d->{ if(momentPicker==dialog) { momentPicker=null; pickerGeneration++; } });
     dialog.show();
   }
 
@@ -273,6 +276,7 @@ public final class AstronomyFragment extends Fragment
   {
     android.app.Dialog old=momentPicker;
     momentPicker=null;
+    pickerGeneration++;
     if(old!=null) old.dismiss();
   }
 
