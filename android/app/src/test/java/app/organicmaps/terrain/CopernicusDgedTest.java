@@ -25,7 +25,7 @@ public final class CopernicusDgedTest
     else b.putInt(value);
   }
 
-  private static File fixture(File dir,TerrainTileKey key,ByteOrder order,boolean voidLast)
+  static File fixture(File dir,TerrainTileKey key,ByteOrder order,boolean voidLast)
       throws IOException
   {
     int rows=PRODUCT.rows,cols=PRODUCT.columns(key),firstRows=601;
