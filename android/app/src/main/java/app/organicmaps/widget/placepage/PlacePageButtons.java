@@ -114,6 +114,8 @@ public final class PlacePageButtons extends Fragment implements Observer<List<Pl
 
     title.setText(current.getTitle());
     parent.setContentDescription(getString(current.getTitle()));
+    parent.setFocusable(true);
+    parent.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
     @AttrRes
     final int tint;
     if (current.getType() == ButtonType.BOOKMARK_DELETE)
