@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 python3 tools/unix/check_exploresense_acceptance_reports.py --self-test
+python3 tools/unix/check_exploresense_ui.py
 # Validate the localized workspace UI references without an Android build.
 python3 - <<'PY'
 from pathlib import Path
