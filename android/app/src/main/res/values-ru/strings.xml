@@ -1547,8 +1547,8 @@
     <string name="es_astro_next_hour">+1 ч</string>
     <string name="es_notes_title">Заметки</string>
     <string name="es_notes_read_mode">Чтение</string>
-    <string name="es_notes_source_mode">Правка</string>
-    <string name="es_notes_preview_mode">Просмотр</string>
+    <string name="es_notes_source_mode">Markdown</string>
+    <string name="es_notes_preview_mode">С текстом</string>
     <string name="es_notes_format_bold">Жирный</string>
     <string name="es_notes_format_italic">Курсив</string>
     <string name="es_notes_format_strike">Зачёрк.</string>
@@ -1556,7 +1556,7 @@
     <string name="es_notes_format_heading">Заголовок</string>
     <string name="es_notes_format_quote">Цитата</string>
     <string name="es_notes_format_list">Список</string>
-    <string name="es_notes_format_task">Задача</string>
+    <string name="es_notes_format_task">Чекбокс</string>
     <string name="es_notes_format_unavailable">Команда форматирования недоступна для выделенного текста.</string>
     <string name="es_notes_new">Новая заметка</string>
     <string name="es_notes_empty">Заметок пока нет.</string>
@@ -1915,7 +1915,7 @@
     <string name="es_notes_insert_checkbox">Чекбокс в ячейке таблицы</string>
     <string name="es_notes_undo">Отменить</string>
     <string name="es_notes_redo">Повторить</string>
-    <string name="es_notes_inline_mode">В тексте</string>
+    <string name="es_notes_inline_mode">Редактор</string>
     <string name="es_notes_insert_note_link">Ссылка на заметку</string>
     <string name="es_notes_links_empty">Нет сохранённых заметок для ссылки.</string>
     <string name="es_notes_backlinks">Обратные ссылки</string>
@@ -1979,4 +1979,8 @@
     <string name="es_notes_draft_preserved">Не удалось сохранить заметку. Аварийный черновик сохранён локально; его можно восстановить из списка заметок.</string>
     <string name="es_notes_draft_write_failed">Не удалось сохранить заметку и аварийный черновик. Не закрывайте редактор и скопируйте текст перед выходом.</string>
     <string name="es_notes_draft_catalog_unavailable">Каталог заметок недоступен. Восстановленный текст можно прочитать и скопировать; аварийный файл сохранён.</string>
+    <string name="es_notes_actions">Действия</string>
+    <string name="es_notes_editor_mode">Режим редактора</string>
+    <string name="es_notes_assignments_action">Связанные объекты карты</string>
+    <string name="es_notes_list_actions">Действия с заметками и папками</string>
 </resources>
