@@ -72,7 +72,7 @@
     <!-- Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. -->
     <string name="bookmarks">Места</string>
     <!-- "Bookmarks and Tracks" dialog title, also sync it with iphone/plist.txt -->
-    <string name="bookmarks_and_tracks">Избранное</string>
+    <string name="bookmarks_and_tracks">Точки и треки</string>
     <!-- Add bookmark dialog - bookmark name -->
     <string name="name">Название</string>
     <!-- Editor title above street and house number, duplicates [type.building.address] in types_strings.txt -->
@@ -1403,8 +1403,8 @@
     <string name="es_timer_save_failed">Не удалось сохранить состояние таймера.</string>
     <string name="es_astro_calendar_title">Астрономический календарь</string>
     <string name="es_astro_calendar_date">Календарь на выбранную дату</string>
-    <string name="es_route_center_point">Точка в прицеле</string>
-    <string name="es_route_waypoints">Точки маршрута</string>
+    <string name="es_route_center_point">Точка в центре</string>
+    <string name="es_route_waypoints">Точки</string>
     <string name="es_route_edit_unavailable">Дождитесь расчёта маршрута или выйдите из просмотра манёвра.</string>
     <string name="es_route_center_coordinates">%1$.6f°, %2$.6f°</string>
     <string name="es_route_center_start">Назначить началом</string>
@@ -2007,4 +2007,12 @@
     <string name="es_ui_instruments_environment">Окружающая среда</string>
     <string name="es_ui_instruments_help">О показаниях датчиков</string>
     <string name="es_ui_geo_origin">Начальная точка</string>
+    <string name="es_ui_route_mixed_short">Комб. маршрут</string>
+    <string name="es_ui_route_saved_short">Маршруты</string>
+    <string name="es_ui_layer_enabled">Включён</string>
+    <string name="es_ui_layer_disabled">Выключен</string>
+    <string name="es_ui_track_sampling">Запись точек</string>
+    <string name="es_ui_track_fields">Датчики (выбрано: %1$d)</string>
+    <string name="es_ui_expanded">Развёрнуто</string>
+    <string name="es_ui_collapsed">Свёрнуто</string>
 </resources>
