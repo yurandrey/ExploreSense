@@ -60,25 +60,36 @@ public final class TrackMeasurementPresentation
     }
     NumberFormat number = NumberFormat.getNumberInstance();
     number.setMaximumFractionDigits(3);
-    StringBuilder body = new StringBuilder(context.getString(R.string.es_track_measurements_statistics_help));
+    TrackReportView report=new TrackReportView(context);
+    boolean any=false;
     for (var field : fields)
     {
       int i = (field.id - 1) * STRIDE;
       long count = (long)data[i];
       if (count == 0) continue;
-      body.append("\n\n").append(context.getString(label(field))).append("\n")
-          .append(context.getString(R.string.es_track_measurement_count, count));
+      any=true;
+      ArrayList<String> rows=new ArrayList<>();
+      rows.add(context.getString(R.string.es_track_measurement_count,count));
       if (field != TrackMeasurements.Field.MAGNETIC_HEADING && field != TrackMeasurements.Field.TRUE_HEADING)
-        body.append("\n").append(context.getString(R.string.es_track_measurement_range,
-            number.format(data[i+1]), number.format(data[i+2]), field.unit))
-            .append("\n").append(context.getString(R.string.es_track_measurement_mean,
-            number.format(data[i+3]), field.unit));
-      body.append("\n").append(context.getString(R.string.es_track_measurement_sources,
-          sources(context, (int)data[i+6])));
-      body.append("\n").append(context.getString(R.string.es_track_measurement_quality,
-          (long)data[i+4], (long)data[i+5]));
+      {
+        rows.add(context.getString(R.string.es_track_measurement_range,
+            number.format(data[i+1]),number.format(data[i+2]),field.unit));
+        rows.add(context.getString(R.string.es_track_measurement_mean,
+            number.format(data[i+3]),field.unit));
+      }
+      rows.add(context.getString(R.string.es_track_measurement_sources,
+          sources(context,(int)data[i+6])));
+      rows.add(context.getString(R.string.es_track_measurement_quality,
+          (long)data[i+4],(long)data[i+5]));
+      report.section(label(field),rows.toArray(new String[0]));
     }
-    builder.setMessage(body.toString()).show();
+    if(!any)
+    {
+      builder.setMessage(R.string.es_track_measurements_empty).show();
+      return;
+    }
+    report.help(R.string.es_track_measurements_statistics_help);
+    builder.setView(report.root).show();
   }
 
   private TrackMeasurementPresentation() {}
