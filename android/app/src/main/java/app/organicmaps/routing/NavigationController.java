@@ -119,6 +119,14 @@ public class NavigationController implements TrafficManager.TrafficCallback, Nav
     // Show a blank view below the navbar to hide the menu content
     final View navigationBarBackground = mFrame.findViewById(R.id.nav_bottom_sheet_nav_bar);
     final View nextTurnContainer = mFrame.findViewById(R.id.nav_next_turn_container);
+    mFrame.findViewById(R.id.nav_bottom_sheet).addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+      int width=r-l;
+      if(navigationBarBackground.getLayoutParams().width!=width)
+      {
+        navigationBarBackground.getLayoutParams().width=width;
+        navigationBarBackground.requestLayout();
+      }
+    });
     ViewCompat.setOnApplyWindowInsetsListener(mStreetFrame, (v, windowInsets) -> {
       UiUtils.setViewInsetsPaddingNoTopNoBottom(v, windowInsets);
 
@@ -129,6 +137,7 @@ public class NavigationController implements TrafficManager.TrafficCallback, Nav
       // The gesture navigation bar stays at the bottom in landscape
       // We need to add a background only above the nav menu
       navigationBarBackground.getLayoutParams().width = mFrame.findViewById(R.id.nav_bottom_sheet).getWidth();
+      navigationBarBackground.requestLayout();
       return windowInsets;
     });
   }
@@ -157,6 +166,9 @@ public class NavigationController implements TrafficManager.TrafficCallback, Nav
     mNextTurnDistance.setText(Utils.formatDistance(mFrame.getContext(), info.distToTurn));
 
     info.pedestrianTurnDirection.setTurnDrawable(mNextTurnImage);
+    UiUtils.hide(mCircleExit);
+    UiUtils.invisible(mNextNextTurnFrame);
+    mLanesView.setLanes(info.lanes);
     updateSpeedWidgets(info);
   }
 
