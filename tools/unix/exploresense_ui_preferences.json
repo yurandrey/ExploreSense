@@ -1,0 +1,460 @@
+{
+  "baseline": "d9a6149b9549c3045eaf1081ce336852bc34ba05",
+  "preferences": {
+    "prefs_main.xml": {
+      "pref_screen_map_appearance": {
+        "tag": "PreferenceScreen",
+        "attrs": {
+          "app:fragment": "app.organicmaps.settings.MapAppearanceSettingsFragment"
+        }
+      },
+      "pref_screen_interface": {
+        "tag": "PreferenceScreen",
+        "attrs": {
+          "app:fragment": "app.organicmaps.settings.InterfaceSettingsFragment"
+        }
+      },
+      "pref_screen_nav": {
+        "tag": "PreferenceScreen",
+        "attrs": {
+          "app:fragment": "app.organicmaps.settings.NavigationSettingsFragment"
+        }
+      },
+      "pref_screen_positioning": {
+        "tag": "PreferenceScreen",
+        "attrs": {
+          "app:fragment": "app.organicmaps.settings.PositioningSettingsFragment"
+        }
+      },
+      "pref_screen_external_devices": {
+        "tag": "PreferenceScreen",
+        "attrs": {
+          "app:fragment": "app.organicmaps.settings.ExternalDevicesSettingsFragment"
+        }
+      },
+      "pref_screen_map_storage": {
+        "tag": "PreferenceScreen",
+        "attrs": {
+          "app:fragment": "app.organicmaps.settings.MapStorageSettingsFragment"
+        }
+      },
+      "pref_screen_data_management": {
+        "tag": "PreferenceScreen",
+        "attrs": {
+          "app:fragment": "app.organicmaps.settings.DataManagementSettingsFragment"
+        }
+      },
+      "pref_screen_power": {
+        "tag": "PreferenceScreen",
+        "attrs": {
+          "app:fragment": "app.organicmaps.settings.PowerSettingsFragment"
+        }
+      },
+      "pref_screen_privacy": {
+        "tag": "PreferenceScreen",
+        "attrs": {
+          "app:fragment": "app.organicmaps.settings.PrivacySettingsFragment"
+        }
+      },
+      "pref_screen_advanced": {
+        "tag": "PreferenceScreen",
+        "attrs": {
+          "app:fragment": "app.organicmaps.settings.AdvancedSettingsFragment"
+        }
+      },
+      "@string/pref_about": {
+        "tag": "Preference",
+        "attrs": {}
+      }
+    },
+    "prefs_map_appearance.xml": {
+      "exploresense_downloaded_areas": {
+        "tag": "SwitchPreferenceCompat",
+        "attrs": {
+          "android:persistent": "false",
+          "android:widgetLayout": "@layout/preference_switch"
+        }
+      },
+      "exploresense_coverage_max_zoom": {
+        "tag": "SeekBarPreference",
+        "attrs": {
+          "android:persistent": "false",
+          "app:min": "1",
+          "android:max": "17",
+          "app:showSeekBarValue": "true",
+          "app:updatesContinuously": "false"
+        }
+      },
+      "exploresense_coverage_diagnostics": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "app:isPreferenceVisible": "false"
+        }
+      },
+      "@string/pref_3d_buildings": {
+        "tag": "SwitchPreferenceCompat",
+        "attrs": {
+          "android:widgetLayout": "@layout/preference_switch"
+        }
+      },
+      "@string/pref_font_scale_factor": {
+        "tag": "SeekBarPreference",
+        "attrs": {
+          "android:defaultValue": "1.0",
+          "android:id": "@+id/pref_font_scale_factor",
+          "app:defaultValue": "4",
+          "app:min": "4",
+          "android:max": "16",
+          "app:seekBarIncrement": "1",
+          "app:updatesContinuously": "false"
+        }
+      },
+      "@string/pref_map_locale": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "@string/pref_bookmarks_text_placement": {
+        "tag": "SwitchPreferenceCompat",
+        "attrs": {
+          "android:defaultValue": "false",
+          "android:widgetLayout": "@layout/preference_switch"
+        }
+      },
+      "@string/pref_alt_map_lang_handling_key": {
+        "tag": "ListPreference",
+        "attrs": {
+          "android:defaultValue": "2",
+          "android:entries": "@array/pref_alt_map_lang_handling_options",
+          "android:entryValues": "@array/pref_alt_map_lang_handling_options_values"
+        }
+      },
+      "@string/pref_transliteration": {
+        "tag": "SwitchPreferenceCompat",
+        "attrs": {
+          "android:defaultValue": "false",
+          "android:widgetLayout": "@layout/preference_switch"
+        }
+      }
+    },
+    "prefs_navigation.xml": {
+      "@string/pref_munits": {
+        "tag": "ListPreference",
+        "attrs": {
+          "android:entries": "@array/measument_units",
+          "android:entryValues": "@array/measument_units_values"
+        }
+      },
+      "@string/prefs_routing": {
+        "tag": "PreferenceScreen",
+        "attrs": {}
+      },
+      "@string/pref_3d": {
+        "tag": "SwitchPreferenceCompat",
+        "attrs": {
+          "android:widgetLayout": "@layout/preference_switch"
+        }
+      },
+      "@string/pref_auto_zoom": {
+        "tag": "SwitchPreferenceCompat",
+        "attrs": {
+          "android:widgetLayout": "@layout/preference_switch"
+        }
+      },
+      "@string/pref_speedlimit": {
+        "tag": "SwitchPreferenceCompat",
+        "attrs": {
+          "android:defaultValue": "true",
+          "android:widgetLayout": "@layout/preference_switch"
+        }
+      },
+      "@string/pref_enable_auto_reroute": {
+        "tag": "SwitchPreferenceCompat",
+        "attrs": {
+          "android:defaultValue": "true",
+          "android:widgetLayout": "@layout/preference_switch"
+        }
+      }
+    },
+    "prefs_power.xml": {
+      "@string/pref_use_mobile_data": {
+        "tag": "ListPreference",
+        "attrs": {
+          "android:entries": "@array/mobile_data_options",
+          "android:entryValues": "@array/mobile_data_options_values"
+        }
+      },
+      "@string/pref_power_management": {
+        "tag": "ListPreference",
+        "attrs": {
+          "android:entries": "@array/power_management_scheme",
+          "android:entryValues": "@array/power_management_scheme_values"
+        }
+      },
+      "@string/pref_keep_screen_on": {
+        "tag": "SwitchPreferenceCompat",
+        "attrs": {
+          "android:persistent": "false",
+          "android:widgetLayout": "@layout/preference_switch"
+        }
+      },
+      "@string/pref_show_on_lock_screen": {
+        "tag": "SwitchPreferenceCompat",
+        "attrs": {
+          "android:defaultValue": "true",
+          "android:widgetLayout": "@layout/preference_switch"
+        }
+      }
+    },
+    "prefs_workspace.xml": {
+      "es_ws_status": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "es_ws_create": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "es_ws_open": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "es_ws_disconnect": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "es_ws_name": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "es_ws_refresh": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "es_ws_restore_known": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "es_ws_apply": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "es_ws_resume_paused": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "es_ws_sync_notes": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "es_ws_markdown": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "es_md_auto": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "es_ws_devices": {
+        "tag": "PreferenceCategory",
+        "attrs": {}
+      },
+      "es_ws_resources": {
+        "tag": "PreferenceCategory",
+        "attrs": {}
+      },
+      "es_ws_unregistered": {
+        "tag": "PreferenceCategory",
+        "attrs": {}
+      }
+    },
+    "prefs_live_instruments.xml": {
+      "instrument_inclinometer": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "instrument_level": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "instrument_steps": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "instrument_stopwatch": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "instrument_timers": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "instrument_speedometer": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "instrument_geodesy": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "instrument_display": {
+        "tag": "app.organicmaps.settings.InstrumentDisplayPreference",
+        "attrs": {
+          "android:layout": "@layout/preference_diagnostic_chart",
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "instrument_MAGNETIC_HEADING_DEG": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "instrument_TRUE_HEADING_DEG": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "instrument_compass_quality": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "instrument_PRESSURE_PA": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "instrument_PRESSURE_ALTITUDE_M": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "instrument_CALIBRATED_ALTITUDE_M": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "instrument_AUTO_ALTITUDE_M": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "instrument_auto_reference": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "instrument_VERTICAL_SPEED_MPS": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "instrument_TEMPERATURE_C": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "instrument_HUMIDITY_PERCENT": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "instrument_LIGHT_LX": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "instrument_calibration_status": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false",
+          "android:selectable": "false"
+        }
+      },
+      "instrument_calibration_height": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "instrument_calibration_pressure": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      },
+      "instrument_calibration_reset": {
+        "tag": "Preference",
+        "attrs": {
+          "android:persistent": "false"
+        }
+      }
+    }
+  }
+}
