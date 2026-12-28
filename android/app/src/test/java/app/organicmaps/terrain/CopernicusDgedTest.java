@@ -28,7 +28,7 @@ public final class CopernicusDgedTest
   private static File fixture(File dir,TerrainTileKey key,ByteOrder order,boolean voidLast)
       throws IOException
   {
-    int rows=PRODUCT.rows,cols=PRODUCT.columns(key),firstRows=600;
+    int rows=PRODUCT.rows,cols=PRODUCT.columns(key),firstRows=601;
     int firstBytes=4*cols*firstRows,secondBytes=4*cols*(rows-firstRows);
     ByteBuffer b=ByteBuffer.allocate(PIXELS).order(order);
     byte endian=(byte)(order==ByteOrder.LITTLE_ENDIAN?'I':'M');
