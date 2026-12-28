@@ -1,14 +1,33 @@
 # ExploreSense V0.4.3 — acceptance checklist
 
-Status: **prepared; standalone Java gate passed, Android/native/device acceptance not executed**. Use disposable test data and a dedicated local SAF tree; never inject errors into real user data. APK build requires explicit user authorization. Record exact APK/source SHA, device/Android version, provider, result and evidence for each group. A skipped group is not a pass. Existing V0.4.2 outdoor acceptance remains deferred to final application acceptance, not waived. Use an emulator or second Android device for synchronization and fault scenarios where the primary device is unsuitable. No external online service is required.
+Status: **standalone Java, WebBeta ARM64 build, required 24-class Android regression report gate and native suites passed; full Lint incomplete; simplified one-device acceptance pending.** Use disposable test data and a dedicated local SAF tree; never inject errors into real user data. APK build requires explicit user authorization. Record exact APK/source SHA, device/Android version, provider, result and evidence for each group. A skipped group is not a pass. Existing V0.4.2 outdoor acceptance remains deferred to final application acceptance, not waived. Use an emulator or second Android device for synchronization and fault scenarios where the primary device is unsuitable. No external online service is required.
+
+## Current milestone gate: simplified one-phone acceptance (user decision, 2026-12-28)
+
+Use the successful WebBeta ARM64 APK from run 52200573492, source b4d533ed4b13de65ff72a177a8e58ae4fc371418, artifact 18013386557. Full Android Lint was cancelled after stalling in lintAnalyzeFdroidDebug; lintVitalWebBeta passed. Do not describe full Lint as passed. Test on Pixel 9a with disposable data and a dedicated local SAF folder. The following ten smoke-test groups replace the exhaustive device gate for this milestone, not the final acceptance:
+
+| ID | Minimal procedure | Status |
+|---|---|---|
+| S01 | Upgrade/install, launch, verify existing maps/settings, reopen offline | Pending |
+| S02 | Create folders and notes including duplicate titles, rename/move, restart | Pending |
+| S03 | Four editor modes, formatting, quick headings/lists/tables/links/code, undo/redo | Pending |
+| S04 | Toggle tasks in lists and tables in preview/read mode; fold callout; reopen and verify tasks | Pending |
+| S05 | Insert local JPEG/PNG, reopen offline, cancel another insertion | Pending |
+| S06 | Note links, backlinks, search/tags, attach to test point/track/route and open targets | Pending |
+| S07 | Portable note ZIP export including images; import and repeat, verify content/identity | Pending |
+| S08 | Create/connect separate local SAF workspace, save a test note, sync and reopen | Pending |
+| S09 | Edit, background/resume, rotate if supported, confirm no text loss | Pending |
+| S10 | Map, theme, zoom, compass, instruments, timer, route, track record/pause/resume/save | Pending |
+
+All unexercised portions of the original A–E plan below, especially multi-device synchronization, conflict resolution, provider faults, deliberate corruption, storage exhaustion, all-format archive round trips, lifecycle edge cases, large-data stress and outdoor checks, are deferred to final V1.0 acceptance, not waived or marked passed. A smoke-test pass is not equivalent to a full original-group pass. Full Lint remains an unresolved automated check, not a device-test result. Resolve observed crashes, loss of data, wrong-target navigation and blocking regressions before milestone progression. Record each smoke result and any unavailable scenario explicitly. No further build is authorized by this test-plan revision.
 
 ## A. Compilation and automated regression gates
 
 | ID | Check | Required result | Status |
 |---|---|---|---|
 | A01 | Standalone Markdown Core Check | Exact checkout; all pure Java tests and EN/RU references pass | Passed: run 52190420428, exact source 8bb49eed903470852db257def877152102bd4aa2, 201 tests / 201 EN-RU references / 5 report-verifier self-checks |
-| A02 | Authorized Android Check | Android lint, compilation, Java/Robolectric tests (all workspace test classes, including SAF cursors, all core regression classes and route merge), native build/test jobs pass; required 24 app test classes have nonempty successful XML reports | Not run |
-| A03 | Native serialization | ExploreSense_KmlMapNoteIdentityRoundTrip and ExploreSense_GpxMapNoteIdentityRoundTrip pass in kml_tests; existing GPX/KML/KMB and track measurement tests pass | Not run |
+| A02 | Authorized Android Check | Android lint, compilation, Java/Robolectric tests (all workspace test classes, including SAF cursors, all core regression classes and route merge), native build/test jobs pass; required 24 app test classes have nonempty successful XML reports | Partial: run 52200573492, build and test jobs passed; full Lint cancelled, vital WebBeta Lint passed |
+| A03 | Native serialization | ExploreSense_KmlMapNoteIdentityRoundTrip and ExploreSense_GpxMapNoteIdentityRoundTrip pass in kml_tests; existing GPX/KML/KMB and track measurement tests pass | Passed: run 52200573492, native job 161421176565 |
 | A04 | Install/launch/offline | APK installs on Pixel 9a, starts without crash, usable without network; no unexpected permissions or unrelated network requests | Not run |
 
 ## B. Notes and editing
@@ -66,4 +85,4 @@ Status: **prepared; standalone Java gate passed, Android/native/device acceptanc
 | E03 | Track record/pause/resume/save, measurements, GPX/KML round trip; process death | Segments preserved, no bridge across pause, no hidden restart or unapproved data collection | Not run |
 | E04 | Prior outdoor acceptance groups | Deferred to final acceptance per user decision; record as deferred, not passed | Deferred |
 
-Acceptance: resolve build failures, regressions, data-loss or wrong-object navigation before proceeding to V0.5. Do not mark native or Android behavior as verified from the standalone Java suite. If a hardware/provider scenario cannot be reproduced, record it as unverified. Confirm build authorization separately. V1.0 must still include the detailed offline in-app usage guide.
+Acceptance: for the current milestone apply the S01–S10 gate above; retain the exhaustive A–E plan for final acceptance. Resolve build failures, observed regressions, data-loss or wrong-object navigation before proceeding to V0.5. Do not mark native or Android behavior as verified from the standalone Java suite. If a hardware/provider scenario cannot be reproduced, record it as unverified. Confirm build authorization separately. V1.0 must still include the detailed offline in-app usage guide.
