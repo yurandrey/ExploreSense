@@ -35,23 +35,26 @@ public final class TrackAnalysisPresentation
       dialog.setMessage(R.string.es_track_analysis_unknown).show();
       return;
     }
-    StringBuilder body = new StringBuilder(c.getString(R.string.es_track_analysis_geometry,
+    TrackReportView report=new TrackReportView(c);
+    report.section(R.string.es_ui_track_geometry,c.getString(R.string.es_track_analysis_geometry,
         (long)a[0],(long)a[1],StringUtils.nativeFormatDistance(a[4]).toString(c)));
-    body.append("\n\n").append(c.getString(R.string.es_track_analysis_span,time(c,a[10])))
-        .append("\n").append(c.getString(R.string.es_track_analysis_gaps,time(c,a[11])));
     boolean timed = a[3] > 0;
-    body.append("\n\n").append(c.getString(R.string.es_track_analysis_coverage,(long)a[3],(long)a[2]))
-        .append("\n").append(c.getString(R.string.es_track_analysis_recorded,time(c,timed?a[6]:-1)))
-        .append("\n").append(c.getString(R.string.es_track_analysis_moving,time(c,timed?a[7]:-1)))
-        .append("\n").append(c.getString(R.string.es_track_analysis_slow,time(c,timed?Math.max(0,a[6]-a[7]):-1)))
-        .append("\n").append(c.getString(R.string.es_track_analysis_avg,speed(c,a[6]>0?a[5]/a[6]:-1)))
-        .append("\n").append(c.getString(R.string.es_track_analysis_moving_avg,speed(c,a[7]>0?a[8]/a[7]:-1)))
-        .append("\n").append(c.getString(R.string.es_track_analysis_max,speed(c,timed?a[9]:-1)));
+    report.section(R.string.es_ui_track_time,
+        c.getString(R.string.es_track_analysis_span,time(c,a[10])),
+        c.getString(R.string.es_track_analysis_gaps,time(c,a[11])),
+        c.getString(R.string.es_track_analysis_coverage,(long)a[3],(long)a[2]),
+        c.getString(R.string.es_track_analysis_recorded,time(c,timed?a[6]:-1)),
+        c.getString(R.string.es_track_analysis_moving,time(c,timed?a[7]:-1)),
+        c.getString(R.string.es_track_analysis_slow,time(c,timed?Math.max(0,a[6]-a[7]):-1)));
+    report.section(R.string.es_ui_track_speed,
+        c.getString(R.string.es_track_analysis_avg,speed(c,a[6]>0?a[5]/a[6]:-1)),
+        c.getString(R.string.es_track_analysis_moving_avg,speed(c,a[7]>0?a[8]/a[7]:-1)),
+        c.getString(R.string.es_track_analysis_max,speed(c,timed?a[9]:-1)));
     String rests = TrackRecorder.nativeSavedRestInfo(trackId);
     if (!rests.isEmpty())
-      body.append("\n\n").append(TrackRestPresentation.summary(c,rests,false));
-    body.append("\n\n").append(c.getString(R.string.es_track_analysis_help));
-    dialog.setMessage(body.toString()).show();
+      report.section(R.string.es_ui_track_rests,TrackRestPresentation.summary(c,rests,false));
+    report.help(R.string.es_track_analysis_help);
+    dialog.setView(report.root).show();
   }
 
   private TrackAnalysisPresentation() {}
