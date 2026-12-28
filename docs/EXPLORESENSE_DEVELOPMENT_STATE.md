@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.4.3 application-wide UI redesign, third pass (2026-12-28)
+
+Object editor scrollable labeled fields and Save, corrected pending track color comparison, elevation statistics 2×2, explicit zoom reset and theme-relative grid, graph selector placement, stale track view guard, card-based track analysis and recorded measurement reports. Source checkpoint 356bdd5ba89a4d4c3a62c87b4a5ad121fd52e68b; exact lightweight CI run 52355341125/job 161933226638 passed (203 pure Java tests, 39 classes, 69 preserved preference entries, 40 UI labels, 204 workspace/notes references). Existing calculations, source/measurement graph variants, route/track chart selection and metadata retained. No Android compile or APK request. Continue astronomy, diagnostic/instrument screens, QR/coordinates, workspace dynamic rows, notes and remaining adaptive navigation UI; then comprehensive feature audit and repeated acceptance. Full Lint and V1.0 deferred checks remain pending.
+
 ## V0.4.3 application-wide UI redesign, second pass (2026-12-28)
 
 Search results and fixed query controls, map downloader labeled Add maps and safe action insets, place preview title/action layout, coordinate wrapping, note and saved-track actions, and map data overlay presentation revised. Source checkpoint 6f663e9931c5779c5964280d7e09b0cec9ce6b06; exact lightweight CI run 52353616788/job 161927305869 passed (203 pure Java tests, 39 classes, 69 preserved preference entries, 35 UI labels, 204 workspace/notes references). Existing 18 map overlay fields, controls and subscription logic retained; source checks extended to search/download/place/overlay inventory. Android compilation and runtime appearance not checked; no APK build. Continue remaining UI areas in docs/EXPLORESENSE_UI_REDESIGN.md, then full functional preservation audit and repeated acceptance; full Lint remains pending, no V0.5 transition yet.
