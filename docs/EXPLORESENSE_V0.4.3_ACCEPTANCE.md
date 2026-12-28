@@ -8,16 +8,22 @@ Use the successful WebBeta ARM64 APK from run 52200573492, source b4d533ed4b13de
 
 | ID | Minimal procedure | Status |
 |---|---|---|
-| S01 | Upgrade/install, launch, verify existing maps/settings, reopen offline | Pending |
-| S02 | Create folders and notes including duplicate titles, rename/move, restart | Pending |
-| S03 | Four editor modes, formatting, quick headings/lists/tables/links/code, undo/redo | Pending |
-| S04 | Toggle tasks in lists and tables in preview/read mode; fold callout; reopen and verify tasks | Pending |
+| S01 | Upgrade/install, launch, verify existing maps/settings, reopen offline | OK on previous APK |
+| S02 | Create folders and notes including duplicate titles, rename/move, restart | OK on previous APK |
+| S03 | Four editor modes, formatting, quick headings/lists/tables/links/code, undo/redo | OK on previous APK |
+| S04 | Toggle tasks in lists and tables in preview/read mode; fold callout; reopen and verify tasks | OK on previous APK |
 | S05 | Insert local JPEG/PNG, reopen offline, cancel another insertion | Pending |
 | S06 | Note links, backlinks, search/tags, attach to test point/track/route and open targets | Pending |
 | S07 | Portable note ZIP export including images; import and repeat, verify content/identity | Pending |
 | S08 | Create/connect separate local SAF workspace, save a test note, sync and reopen | Pending |
 | S09 | Edit, background/resume, rotate if supported, confirm no text loss | Pending |
 | S10 | Map, theme, zoom, compass, instruments, timer, route, track record/pause/resume/save | Pending |
+
+### Device feedback and follow-up (2026-12-28)
+
+User reported that the previously distributed APK generally works, but requested editing formatted text directly as in Obsidian, could not find a checkbox outside tables, and found the interface cumbersome. The submitted checklist explicitly marked S01, S02, S03 and S05 OK on the old APK; the remaining groups were not individually marked, although the user reported the rest was OK. Keep the editor/UI issue open; do not infer exhaustive device results.
+
+Follow-up on a newly authorized APK: (1) default live editable document, tap-to-edit and source delimiters revealed on the active line, source/reading/dual modes via one menu, preservation after switching; (2) fixed compact navigation and scrollable formatting bar, compact folder/note list and overflow actions, including keyboard/rotation and a long note; (3) visible ordinary checkbox command (creates list task), direct taps on rendered list and simple table-cell checkboxes, checked state after reopening, no change from code/literal markers or a stale touch; (4) verify image insertion, note/map links and callouts in their supported modes, undo/redo and normal save. Full reader remains available for complete Markdown rendering and complex callouts/links, while live editor currently renders only conservatively verified constructs. Do not equate this with a complete Obsidian implementation.
 
 All unexercised portions of the original A–E plan below, especially multi-device synchronization, conflict resolution, provider faults, deliberate corruption, storage exhaustion, all-format archive round trips, lifecycle edge cases, large-data stress and outdoor checks, are deferred to final V1.0 acceptance, not waived or marked passed. A smoke-test pass is not equivalent to a full original-group pass. Full Lint remains an unresolved automated check, not a device-test result. Resolve observed crashes, loss of data, wrong-target navigation and blocking regressions before milestone progression. Record each smoke result and any unavailable scenario explicitly. No further build is authorized by this test-plan revision.
 
