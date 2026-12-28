@@ -201,7 +201,29 @@ public final class MarkdownNoteLinks
    * proven by a paired parse; unsupported labels stay editable as source. */
   public record Inline(int start,int end,String label,Ref ref) {}
   private static final Pattern SIMPLE_LINK=Pattern.compile(
-      "(?<![!\\\\])\\[([^\\[\\]\\\\\\r\\n]{1,512})\\]\\(([^()\\s\\\\<>]{1,2048})\\)");
+      "(?<![!\\\\])\\[((?:\\\\[^\\r\\n]|[^\\[\\]\\\\\\r\\n]){1,512})\\]\\(([^()\\s\\\\<>]{1,2048})\\)");
+
+  private static String literalLabel(String source)
+  {
+    StringBuilder label=new StringBuilder();
+    for(int i=0;i<source.length();i++)
+    {
+      char c=source.charAt(i);
+      if(c=='\\' && i+1<source.length())
+      {
+        char next=source.charAt(i+1);
+        if(next>=33 && next<=47 || next>=58 && next<=64 ||
+            next>=91 && next<=96 || next>=123 && next<=126)
+        {
+          label.append(next);
+          i++;
+          continue;
+        }
+      }
+      label.append(c);
+    }
+    return label.toString();
+  }
 
   public static List<Inline> inline(String source,Function<String,Node> parser)
   {
@@ -229,7 +251,7 @@ public final class MarkdownNoteLinks
       if(candidates.size()>=MAX_LINKS) return List.of();
       tagged.append(source,last,matcher.start(1)).append(prefix).append(candidates.size()).append('Z');
       last=matcher.start(1);
-      candidates.add(new Inline(matcher.start(),matcher.end(),matcher.group(1),ref));
+      candidates.add(new Inline(matcher.start(),matcher.end(),literalLabel(matcher.group(1)),ref));
     }
     if(!candidates.isEmpty())
     {
