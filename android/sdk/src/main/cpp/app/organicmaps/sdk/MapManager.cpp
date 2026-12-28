@@ -109,6 +109,10 @@ static storage::CountryId const GetRootId(JNIEnv * env, jstring root)
 
 extern "C"
 {
+// Workspace entry points use the same batching helpers as the ordinary downloader.
+static void StartBatchingCallbacks();
+static void EndBatchingCallbacks(JNIEnv * env);
+
 // static String nativeGetRoot();
 JNIEXPORT jstring JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeGetRoot(JNIEnv * env, jclass clazz)
 {
