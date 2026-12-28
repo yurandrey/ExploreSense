@@ -130,8 +130,16 @@ public final class TerrainRaster
         System.arraycopy(top,c,stencil,0,3);
         System.arraycopy(middle,c,stencil,3,3);
         System.arraycopy(bottom,c,stencil,6,3);
-        var result=TerrainDerivatives.evaluate(info,raster.coordinate(r,c),stencil,z);
         int i=r*columns+c;
+        // A rounded halo latitude may coincide with a pole even if a
+        // separately computed center +/- spacing is a fraction below it.
+        if(top[c+1]==null || middle[c+1]==null || bottom[c+1]==null)
+        {
+          raster.status[i]=(byte)TerrainDerivatives.Status.UNSUPPORTED_GEOMETRY.ordinal();
+          raster.slope[i]=raster.aspect[i]=raster.shade[i]=Float.NaN;
+          continue;
+        }
+        var result=TerrainDerivatives.evaluate(info,raster.coordinate(r,c),stencil,z);
         raster.status[i]=(byte)result.status().ordinal();
         raster.slope[i]=(float)result.slopeDegrees();
         raster.aspect[i]=(float)result.aspectDegrees();
