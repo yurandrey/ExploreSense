@@ -156,7 +156,18 @@ final class MarkdownInlineEditor
   private final List<CharacterStyle> applied = new ArrayList<>();
   private final Runnable tick = this::start;
   private final Runnable selectionTick = this::refreshMarkers;
-  private final List<ReplacementSpan> markers = new ArrayList<>();
+  private static final class MarkerSlot
+  {
+    final ReplacementSpan span;
+    final int start,end,revealStart,revealEnd;
+    boolean attached;
+    MarkerSlot(ReplacementSpan span,int start,int end,int revealStart,int revealEnd)
+    {
+      this.span=span; this.start=start; this.end=end;
+      this.revealStart=revealStart; this.revealEnd=revealEnd;
+    }
+  }
+  private final List<MarkerSlot> markers = new ArrayList<>();
   private List<MarkdownInlineBlocks.Block> verifiedBlocks=List.of();
   private java.util.Map<String,Bitmap> bitmaps=java.util.Map.of();
   private int renderedWidth=-1;
@@ -164,8 +175,8 @@ final class MarkdownInlineEditor
   private String verifiedSource;
   private int revealedStart = -1, revealedEnd = -1;
   private boolean updatingMarkers;
-  private String pending;
-  private long generation;
+  private boolean pending;
+  private volatile long generation;
   private boolean active, running, closed;
 
   MarkdownInlineEditor(SourceView editor,Toggle toggle,LinkAction linkAction)
@@ -174,10 +185,10 @@ final class MarkdownInlineEditor
     this.toggle=toggle;
     this.linkAction=linkAction;
     editor.inline=this;
-    editor.setSelectionListener(this::refreshMarkers);
-    editor.setWidthListener(()->main.post(selectionTick));
+    editor.setSelectionListener(this::scheduleMarkers);
+    editor.setWidthListener(this::scheduleMarkers);
     accessibility=(AccessibilityManager)editor.getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
-    accessibilityChanged=enabled->main.post(selectionTick);
+    accessibilityChanged=enabled->scheduleMarkers();
     if(accessibility!=null) accessibility.addAccessibilityStateChangeListener(accessibilityChanged);
   }
 
@@ -186,19 +197,26 @@ final class MarkdownInlineEditor
     if (closed) return;
     active = true;
     generation++;
-    pending = editor.getText().toString();
-    if (!pending.equals(verifiedSource))
+    pending = true;
+    if (verifiedSource!=null && verifiedSource.contentEquals(editor.getText()))
     {
-      invalidateMarkers();
-      clearStyles();
+      pending=false;
+      scheduleMarkers();
     }
-    else
+    else if(verifiedSource!=null || !markers.isEmpty() || !applied.isEmpty())
     {
-      pending = null;
-      refreshMarkers();
+      editor.beginBatchEdit();
+      try { invalidateMarkers(); clearStyles(); }
+      finally { editor.endBatchEdit(); }
     }
     main.removeCallbacks(tick);
     main.postDelayed(tick,250);
+  }
+
+  private void scheduleMarkers()
+  {
+    main.removeCallbacks(selectionTick);
+    main.post(selectionTick);
   }
 
   private boolean composing()
@@ -223,42 +241,55 @@ final class MarkdownInlineEditor
   private void clearMarkers()
   {
     Editable value = editor.getText();
-    for (ReplacementSpan span : markers) value.removeSpan(span);
+    for (MarkerSlot marker : markers) if(marker.attached) value.removeSpan(marker.span);
     markers.clear();
     revealedStart = revealedEnd = renderedWidth = -1;
   }
 
-  private void addMarker(Editable value, int start, int end)
-  {
-    if (start >= end) return;
-    addVisual(value,new HiddenMarker(),start,end);
-  }
-
-  private void addVisual(Editable value,ReplacementSpan span,int start,int end)
+  private void planVisual(Editable value,ReplacementSpan span,int start,int end,int revealStart,int revealEnd)
   {
     if(start<0 || end>value.length() || start>=end) return;
-    value.setSpan(span,start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-    markers.add(span);
+    markers.add(new MarkerSlot(span,start,end,revealStart,revealEnd));
   }
 
-  private void addBlocks(Editable value,MarkdownInlineStyles.ActiveLines lines,int width)
+  private void planMarkers(Editable value,int width)
   {
-    if(width<32) return;
-    for(var block:verifiedBlocks)
+    for(var range:verifiedRanges)
     {
-      if(!block.hidden(lines)) continue;
-      if(block.image())
+      planVisual(value,new HiddenMarker(),range.opening,range.start,range.opening,range.closing);
+      planVisual(value,new HiddenMarker(),range.end,range.closing,range.opening,range.closing);
+    }
+    if(width>=32)
+      for(var block:verifiedBlocks)
       {
-        Bitmap bitmap=bitmaps.get(block.reference());
-        if(bitmap!=null) addVisual(value,new MarkdownBlockSpans.Photo(bitmap,width),block.start(),block.end());
+        if(block.image())
+        {
+          Bitmap bitmap=bitmaps.get(block.reference());
+          if(bitmap!=null) planVisual(value,new MarkdownBlockSpans.Photo(bitmap,width),
+              block.start(),block.end(),block.start(),block.end());
+        }
+        else
+        {
+          var align=block.rows().get(1).cells();
+          if(width/align.size()<24) continue;
+          for(var row:block.rows())
+            planVisual(value,new MarkdownBlockSpans.TableLine(row,align,width),
+                row.start(),row.end(),block.start(),block.end());
+        }
       }
-      else
-      {
-        var align=block.rows().get(1).cells();
-        if(width/align.size()<24) continue;
-        for(var row:block.rows())
-          addVisual(value,new MarkdownBlockSpans.TableLine(row,align,width),row.start(),row.end());
-      }
+    for(var task:verifiedTasks)
+      if(!task.table) planVisual(value,new TaskMarker(task),task.offset-1,task.offset+2,
+          task.offset-1,task.offset+2);
+    int accent=app.organicmaps.util.ThemeUtils.getColor(editor.getContext(),
+        com.google.android.material.R.attr.colorPrimary);
+    for(var link:verifiedLinks)
+      if(width>=32) planVisual(value,new LinkMarker(link,accent,width),link.start(),link.end(),
+          link.start(),link.end());
+    for(var callout:verifiedCallouts)
+    {
+      int end=callout.offset+callout.markerLength;
+      if(width>=32) planVisual(value,new CalloutMarker(MarkdownPreview.calloutLabel(editor.getContext(),
+          callout.kind),accent,width),callout.offset,end,callout.offset,end);
     }
   }
 
@@ -290,30 +321,27 @@ final class MarkdownInlineEditor
       int width=editor.getWidth()-editor.getCompoundPaddingLeft()-editor.getCompoundPaddingRight();
       if (revealedStart != lines.start || revealedEnd != lines.end || renderedWidth!=width)
       {
-        clearMarkers();
-        Editable value = editor.getText();
-        for (var range : verifiedRanges)
-          if (lines.hides(range))
-          {
-            addMarker(value,range.opening,range.start);
-            addMarker(value,range.end,range.closing);
-          }
-        addBlocks(value,lines,width);
-        for(var task:verifiedTasks)
-          if(!task.table && (task.offset+2<lines.start || task.offset-1>lines.end))
-            addVisual(value,new TaskMarker(task),task.offset-1,task.offset+2);
-        int accent=app.organicmaps.util.ThemeUtils.getColor(editor.getContext(),
-            com.google.android.material.R.attr.colorPrimary);
-        for(var link:verifiedLinks)
-          if(width>=32 && (link.end()<lines.start || link.start()>lines.end))
-            addVisual(value,new LinkMarker(link,accent,width),link.start(),link.end());
-        for(var callout:verifiedCallouts)
+        Editable value=editor.getText();
+        editor.beginBatchEdit();
+        try
         {
-          int end=callout.offset+callout.markerLength;
-          if(width>=32 && (end<lines.start || callout.offset>lines.end))
-            addVisual(value,new CalloutMarker(MarkdownPreview.calloutLabel(editor.getContext(),callout.kind),
-                accent,width),callout.offset,end);
+          if(renderedWidth!=width)
+          {
+            clearMarkers();
+            planMarkers(value,width);
+          }
+          // Keep unrelated spans attached and retain table layout caches when
+          // revealing a different source line. No full-document span churn.
+          for(var marker:markers)
+          {
+            boolean visible=marker.revealEnd<lines.start || marker.revealStart>lines.end;
+            if(visible==marker.attached) continue;
+            if(visible) value.setSpan(marker.span,marker.start,marker.end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            else value.removeSpan(marker.span);
+            marker.attached=visible;
+          }
         }
+        finally { editor.endBatchEdit(); }
         renderedWidth=width;
         revealedStart = lines.start;
         revealedEnd = lines.end;
@@ -469,15 +497,15 @@ final class MarkdownInlineEditor
 
   private void start()
   {
-    if (closed || !active || running || pending == null) return;
+    if (closed || !active || running || !pending) return;
     if (composing())
     {
       main.postDelayed(tick,250);
       return;
     }
-    String source = pending;
+    String source = editor.getText().toString();
     Context context=editor.getContext().getApplicationContext();
-    pending = null;
+    pending = false;
     long token = generation;
     running = true;
     worker.execute(() -> {
@@ -489,24 +517,32 @@ final class MarkdownInlineEditor
       java.util.Map<String,Bitmap> decoded=new java.util.HashMap<>();
       try
       {
-        blocks=MarkdownInlineBlocks.prepare(source,parser::parse);
-        tasks=List.copyOf(MarkdownTasks.prepare(source,parser::parse).tasks.values());
+        // All five proof passes read the original AST without modifying it.
+        // Tagged variants still receive independent parses.
+        org.commonmark.node.Node[] original={null};
+        java.util.function.Function<String,org.commonmark.node.Node> parse=input->{
+          if(!source.equals(input)) return parser.parse(input);
+          if(original[0]==null) original[0]=parser.parse(source);
+          return original[0];
+        };
+        blocks=MarkdownInlineBlocks.prepare(source,parse);
+        tasks=List.copyOf(MarkdownTasks.prepare(source,parse).tasks.values());
         // Keep image decode work bounded; table previews do not decode images.
         int count=0;
         var seen=new java.util.HashSet<String>();
         for(var block:blocks)
-          if(block.image() && seen.add(block.reference()) && count++<4)
+          if(generation==token && block.image() && seen.add(block.reference()) && count++<4)
           {
             Bitmap bitmap=MarkdownImages.inlineBitmap(context,block.reference());
             if(bitmap!=null) decoded.put(block.reference(),bitmap);
           }
         var exactBlocks=blocks;
-        links=MarkdownNoteLinks.inline(source,parser::parse).stream()
+        links=MarkdownNoteLinks.inline(source,parse).stream()
             .filter(l->exactBlocks.stream().noneMatch(b->l.start()<b.end() && l.end()>b.start())).toList();
         var linkRanges=links;
-        callouts=List.copyOf(MarkdownCallouts.prepare(source,parser.parse(source),parser::parse).blocks.values());
+        callouts=List.copyOf(MarkdownCallouts.prepare(source,parse.apply(source),parse).blocks.values());
         var calloutRanges=callouts;
-        ranges=MarkdownInlineStyles.prepare(source,parser::parse).stream()
+        ranges=MarkdownInlineStyles.prepare(source,parse).stream()
             .filter(r->!overlaps(r,exactBlocks))
             .filter(r->linkRanges.stream().noneMatch(l->r.opening<l.end() && r.closing>l.start()))
             .filter(r->calloutRanges.stream().noneMatch(c->r.opening<c.offset+c.markerLength && r.closing>c.offset))
@@ -524,9 +560,11 @@ final class MarkdownInlineEditor
         if (closed || !active) return;
         if (generation == token && source.contentEquals(editor.getText()))
         {
-          if (composing()) pending = source;
+          if (composing()) pending = true;
           else
           {
+            editor.beginBatchEdit();
+            try {
             invalidateMarkers();
             apply(result);
             verifiedSource = source;
@@ -537,9 +575,10 @@ final class MarkdownInlineEditor
             verifiedCallouts=calloutResult;
             bitmaps=bitmapResult;
             refreshMarkers();
+            } finally { editor.endBatchEdit(); }
           }
         }
-        if (pending != null)
+        if (pending)
         {
           main.removeCallbacks(tick);
           main.postDelayed(tick,250);
@@ -552,7 +591,7 @@ final class MarkdownInlineEditor
   {
     active = false;
     generation++;
-    pending = null;
+    pending = false;
     main.removeCallbacks(tick);
     main.removeCallbacks(selectionTick);
     invalidateMarkers();
