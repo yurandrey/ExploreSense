@@ -6,6 +6,8 @@ on:
       - '.github/workflows/markdown-core-check.yaml'
       - 'tools/check-markdown-core.sh'
       - 'tools/unix/check_exploresense_ui.py'
+      - 'tools/unix/audit_exploresense_ui_delta.py'
+      - 'tools/unix/CheckJavaSyntax.java'
       - 'tools/unix/exploresense_ui_preferences.json'
       - 'android/app/src/main/res/layout*/**'
       - 'android/app/src/main/res/xml/prefs_*.xml'
@@ -129,6 +131,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Audit UI delta against last working checkpoint
+        run: |
+          git fetch --no-tags --depth=1 origin b4d533ed4b13de65ff72a177a8e58ae4fc371418
+          python3 tools/unix/audit_exploresense_ui_delta.py
       - name: Resolve pinned JUnit dependencies
         run: |
           mvn -B -q dependency:get -Dartifact=junit:junit:4.13.2
