@@ -8,8 +8,9 @@
   android:layout_height="wrap_content"
   android:orientation="vertical"
   android:clipToPadding="false">
-  <FrameLayout android:layout_width="match_parent"
-               android:layout_height="wrap_content">
+  <LinearLayout android:layout_width="match_parent"
+               android:layout_height="wrap_content"
+               android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
       android:id="@+id/toolbar"
@@ -33,29 +34,52 @@
             app:srcCompat="?homeAsUpIndicator"
             android:scaleType="center" />
 
+        <com.google.android.material.imageview.ShapeableImageView
+          android:id="@+id/routing_options_btn"
+          android:layout_width="?attr/actionBarSize"
+          android:layout_height="?attr/actionBarSize"
+          android:layout_alignParentEnd="true"
+          android:layout_centerVertical="true"
+          android:scaleType="center"
+          android:contentDescription="@string/routing_options_title"
+          app:srcCompat="@drawable/ic_settings" />
+      </RelativeLayout>
+
+    </com.google.android.material.appbar.MaterialToolbar>
+    <HorizontalScrollView
+      android:id="@+id/es_route_modes_scroll"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:fillViewport="true"
+      android:scrollbars="none">
+      <RelativeLayout
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:gravity="center">
         <RadioGroup
             android:id="@+id/route_type"
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
+            android:layout_height="48dp"
             android:layout_centerInParent="true"
+            android:gravity="center"
             android:contentDescription="@string/route_type"
             android:orientation="horizontal">
 
           <app.organicmaps.widget.RoutingToolbarButton
               android:id="@+id/vehicle"
-              android:layout_width="@dimen/routing_toolbar_button"
-              android:layout_height="@dimen/routing_toolbar_button"
-              android:layout_marginStart="@dimen/routing_selector_wheel_margin"
+              android:layout_width="48dp"
+              android:layout_height="48dp"
+              android:layout_marginStart="0dp"
               android:contentDescription="@string/vehicle"
               tools:button="@drawable/ic_car"
               tools:buttonTint="?colorSecondary" />
 
           <app.organicmaps.widget.RoutingToolbarButton
               android:id="@+id/pedestrian"
-              android:layout_width="@dimen/routing_toolbar_button"
-              android:layout_height="@dimen/routing_toolbar_button"
-              android:layout_marginStart="12dp"
-              android:layout_marginEnd="12dp"
+              android:layout_width="48dp"
+              android:layout_height="48dp"
+              android:layout_marginStart="0dp"
+              android:layout_marginEnd="0dp"
               android:contentDescription="@string/pedestrian"
               tools:button="@drawable/ic_pedestrian"
               tools:buttonTint="?iconTintLight" />
@@ -63,27 +87,27 @@
           <app.organicmaps.widget.RoutingToolbarButton
               android:id="@+id/transit"
               android:visibility="gone"
-              android:layout_width="@dimen/routing_toolbar_button"
-              android:layout_height="@dimen/routing_toolbar_button"
-              android:layout_marginEnd="@dimen/margin_half_plus"
+              android:layout_width="48dp"
+              android:layout_height="48dp"
+              android:layout_marginEnd="0dp"
               android:contentDescription="@string/subway"
               tools:button="@drawable/ic_route_planning_metro_40px"
               tools:buttonTint="?iconTintLight" />
 
           <app.organicmaps.widget.RoutingToolbarButton
               android:id="@+id/bicycle"
-              android:layout_width="@dimen/routing_toolbar_button"
-              android:layout_height="@dimen/routing_toolbar_button"
-              android:layout_marginEnd="12dp"
+              android:layout_width="48dp"
+              android:layout_height="48dp"
+              android:layout_marginEnd="0dp"
               android:contentDescription="@string/bicycle"
               tools:button="@drawable/ic_bike"
               tools:buttonTint="?iconTintLight" />
 
           <app.organicmaps.widget.RoutingToolbarButton
               android:id="@+id/ruler"
-              android:layout_width="@dimen/routing_toolbar_button"
-              android:layout_height="@dimen/routing_toolbar_button"
-              android:layout_marginEnd="12dp"
+              android:layout_width="48dp"
+              android:layout_height="48dp"
+              android:layout_marginEnd="0dp"
               android:contentDescription="@string/ruler"
               tools:button="@drawable/ic_ruler_route"
               tools:buttonTint="?iconTintLight" />
@@ -100,7 +124,8 @@
           <app.organicmaps.widget.WheelProgressView
             android:id="@+id/progress_vehicle"
             style="@style/MwmWidget.ProgressWheel.RoutingPlan"
-            android:layout_marginStart="@dimen/routing_selector_wheel_margin"
+            android:layout_marginEnd="4dp"
+            android:layout_marginStart="4dp"
             android:layout_marginTop="@dimen/routing_selector_wheel_margin"
             android:layout_marginBottom="@dimen/routing_selector_wheel_margin"
             tools:visibility="visible"/>
@@ -110,44 +135,38 @@
             style="@style/MwmWidget.ProgressWheel.RoutingPlan"
             android:layout_marginTop="@dimen/routing_selector_wheel_margin"
             android:layout_marginBottom="@dimen/routing_selector_wheel_margin"
-            android:layout_marginStart="12dp"
-            android:layout_marginEnd="12dp"/>
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"/>
 
           <app.organicmaps.widget.WheelProgressView
             android:id="@+id/progress_transit"
             style="@style/MwmWidget.ProgressWheel.RoutingPlan"
+            android:layout_marginStart="4dp"
             android:layout_marginTop="@dimen/routing_selector_wheel_margin"
             android:layout_marginBottom="@dimen/routing_selector_wheel_margin"
-            android:layout_marginEnd="12dp"/>
+            android:layout_marginEnd="4dp"/>
 
           <app.organicmaps.widget.WheelProgressView
             android:id="@+id/progress_bicycle"
             style="@style/MwmWidget.ProgressWheel.RoutingPlan"
+            android:layout_marginStart="4dp"
             android:layout_marginTop="@dimen/routing_selector_wheel_margin"
             android:layout_marginBottom="@dimen/routing_selector_wheel_margin"
-            android:layout_marginEnd="12dp"/>
+            android:layout_marginEnd="4dp"/>
 
           <app.organicmaps.widget.WheelProgressView
             android:id="@+id/progress_ruler"
             style="@style/MwmWidget.ProgressWheel.RoutingPlan"
+            android:layout_marginStart="4dp"
             android:layout_marginTop="@dimen/routing_selector_wheel_margin"
             android:layout_marginBottom="@dimen/routing_selector_wheel_margin"
-            android:layout_marginEnd="12dp"/>
+            android:layout_marginEnd="4dp"/>
         </LinearLayout>
 
-        <com.google.android.material.imageview.ShapeableImageView
-          android:id="@+id/routing_options_btn"
-          android:layout_width="?attr/actionBarSize"
-          android:layout_height="?attr/actionBarSize"
-          android:layout_alignParentEnd="true"
-          android:layout_centerVertical="true"
-          android:scaleType="center"
-          android:contentDescription="@string/routing_options_title"
-          app:srcCompat="@drawable/ic_settings" />
-      </RelativeLayout>
 
-    </com.google.android.material.appbar.MaterialToolbar>
-  </FrameLayout>
+      </RelativeLayout>
+    </HorizontalScrollView>
+  </LinearLayout>
   <LinearLayout
     android:id="@+id/es_route_point_actions"
     android:layout_width="match_parent"
