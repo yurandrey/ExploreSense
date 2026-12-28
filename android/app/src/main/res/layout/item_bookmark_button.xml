@@ -7,19 +7,23 @@
   android:layout_width="match_parent"
   android:layout_height="wrap_content"
   android:background="@drawable/bg_clickable_card"
-  android:paddingStart="@dimen/margin_quarter"
-  android:paddingEnd="@dimen/dp_0"
+  android:minHeight="52dp"
+  android:gravity="center_vertical"
+  android:paddingStart="16dp"
+  android:paddingEnd="16dp"
   android:paddingVertical="@dimen/margin_half_plus">
   <com.google.android.material.imageview.ShapeableImageView
     android:id="@+id/image"
-    android:layout_width="@dimen/nav_icon_size"
-    android:layout_height="wrap_content"
+    android:layout_width="24dp"
+    android:layout_height="24dp"
     android:layout_gravity="center_vertical"
     app:tint="?colorSecondary"
     tools:srcCompat="@drawable/ic_import" />
   <com.google.android.material.textview.MaterialTextView
     android:id="@+id/text"
-    android:layout_width="wrap_content"
+    android:layout_width="0dp"
+    android:layout_weight="1"
+    android:layout_marginStart="16dp"
     android:layout_height="wrap_content"
     android:layout_gravity="center_vertical"
     android:fontFamily="@string/robotoMedium"
