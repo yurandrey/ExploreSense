@@ -160,4 +160,28 @@ public final class HgtTerrainSourceTest
     assertThrows(IllegalArgumentException.class,()->new HgtTerrainSource(dir,META,
         HgtTerrainSource.MAX_CACHE_BYTES+1));
   }
+  @Test public void actualOneArcSecondTileReadsFullSize() throws IOException
+  {
+    File dir=folder.newFolder();
+    var key=new TerrainTileKey(47,38);
+    File file=new File(dir,key.fileName());
+    int n=3601;
+    long bytes=2L*n*n;
+    try(var out=new java.io.RandomAccessFile(file,"rw"))
+    {
+      out.setLength(bytes);
+      out.seek(0);
+      out.writeShort(1234);
+      out.seek(bytes-2);
+      out.writeShort(-56);
+    }
+    var metadata=new HgtTerrainSource.Metadata("synthetic-one-second","1",
+        TerrainGrid.Datum.EGM96,n);
+    var source=new HgtTerrainSource(dir,metadata,32L*1024*1024);
+    assertEquals(1234,source.sample(48,38).heightMeters(),0);
+    // Primary at the east/south vertex may be absent; use this tile.
+    assertEquals(-56,source.sample(47,39).heightMeters(),0);
+    assertEquals(bytes,source.cachedSampleBytes());
+  }
+
 }
