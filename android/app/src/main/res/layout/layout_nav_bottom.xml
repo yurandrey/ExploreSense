@@ -18,7 +18,14 @@
     android:clickable="true"
     android:focusable="true">
 
-    <include layout="@layout/bottom_sheet_handle" />
+    <com.google.android.material.button.MaterialButton
+      android:id="@+id/es_nav_actions"
+      style="@style/MwmWidget.M3.Button.Secondary"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:minHeight="48dp"
+      android:textAllCaps="false"
+      android:text="@string/es_ui_nav_actions" />
     <include layout="@layout/layout_nav_bottom_numbers" />
 
     <app.organicmaps.widget.RouteProgressBar
@@ -34,7 +41,8 @@
   <LinearLayout
     android:id="@+id/content_frame"
     android:layout_width="match_parent"
-    android:layout_height="@dimen/nav_menu_content_height"
+    android:layout_height="wrap_content"
+    android:minHeight="48dp"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="@dimen/nav_bottom_gap"
@@ -77,12 +85,13 @@
     <com.google.android.material.button.MaterialButton
       android:id="@+id/stop"
       android:layout_width="0dp"
-      android:layout_height="@dimen/nav_button_height"
+      android:layout_height="wrap_content"
+      android:minHeight="48dp"
       android:layout_weight="0.4"
-      android:minWidth="@dimen/start_button_width"
+      android:minWidth="48dp"
       style="@style/MwmWidget.M3.Button"
       android:text="@string/navigation_stop_button"
-      android:textAllCaps="true"
+      android:textAllCaps="false"
       android:textColor="@color/button_red_text"
       android:textStyle="bold"
       app:backgroundTint="@color/base_red" />
