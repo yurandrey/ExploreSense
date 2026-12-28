@@ -1,5 +1,7 @@
 package app.organicmaps.util.bottomsheet;
 
+import android.content.res.ColorStateList;
+import android.graphics.PorterDuff;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -28,16 +30,24 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
 
   private void onMenuItemClick(MenuBottomSheetItem item)
   {
+    if (item.section) return;
     if (onClickListener != null)
       onClickListener.onClick();
     item.onClickListener.onClick();
+  }
+
+  @Override
+  public int getItemViewType(int position)
+  {
+    return dataSet.get(position).section ? 1 : 0;
   }
 
   @NonNull
   @Override
   public ViewHolder onCreateViewHolder(ViewGroup viewGroup, int viewType)
   {
-    View view = LayoutInflater.from(viewGroup.getContext()).inflate(R.layout.bottom_sheet_menu_item, viewGroup, false);
+    View view = LayoutInflater.from(viewGroup.getContext()).inflate(
+        viewType == 1 ? R.layout.es_bottom_sheet_section : R.layout.bottom_sheet_menu_item, viewGroup, false);
     return new ViewHolder(view);
   }
 
@@ -45,7 +55,15 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
   public void onBindViewHolder(ViewHolder viewHolder, final int position)
   {
     final MenuBottomSheetItem item = dataSet.get(position);
+    viewHolder.getTitleTextView().setText(item.titleRes);
+    if (item.section)
+    {
+      androidx.core.view.ViewCompat.setAccessibilityHeading(viewHolder.itemView, true);
+      return;
+    }
     final ShapeableImageView iv = viewHolder.getIconImageView();
+    iv.setImageTintMode(viewHolder.iconTintMode);
+    iv.setImageTintList(viewHolder.iconTint);
     iv.setImageResource(item.iconRes);
     viewHolder.getContainer().setOnClickListener((v) -> onMenuItemClick(item));
     viewHolder.getTitleTextView().setText(item.titleRes);
@@ -64,7 +82,7 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
     {
       iv.setImageResource(R.drawable.ic_track_recording_on);
       iv.setImageTintMode(null);
-      viewHolder.getTitleTextView().setText(R.string.stop_track_recording);
+      viewHolder.getTitleTextView().setText(R.string.track_recording);
     }
   }
 
@@ -80,6 +98,8 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
     private final ShapeableImageView iconImageView;
     private final MaterialTextView titleTextView;
     private final MaterialTextView badgeTextView;
+    private final ColorStateList iconTint;
+    private final PorterDuff.Mode iconTintMode;
 
     public ViewHolder(View view)
     {
@@ -88,6 +108,8 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
       iconImageView = view.findViewById(R.id.bottom_sheet_menu_item_icon);
       titleTextView = view.findViewById(R.id.bottom_sheet_menu_item_text);
       badgeTextView = view.findViewById(R.id.bottom_sheet_menu_item_badge);
+      iconTint = iconImageView == null ? null : iconImageView.getImageTintList();
+      iconTintMode = iconImageView == null ? null : iconImageView.getImageTintMode();
     }
 
     public ShapeableImageView getIconImageView()
