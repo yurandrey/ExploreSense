@@ -1,6 +1,5 @@
 package app.organicmaps.util.bottomsheet;
 
-import android.content.res.ColorStateList;
 import android.graphics.PorterDuff;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -62,9 +61,12 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
       return;
     }
     final ShapeableImageView iv = viewHolder.getIconImageView();
-    iv.setImageTintMode(viewHolder.iconTintMode);
-    iv.setImageTintList(viewHolder.iconTint);
+    iv.clearColorFilter();
+    iv.setImageTintList(null);
     iv.setImageResource(item.iconRes);
+    // All ordinary glyphs use the actual row text color, including vectors
+    // with fixed black fills/strokes or their own tint.
+    iv.setColorFilter(viewHolder.getTitleTextView().getCurrentTextColor(),PorterDuff.Mode.SRC_IN);
     viewHolder.getContainer().setOnClickListener((v) -> onMenuItemClick(item));
     viewHolder.getTitleTextView().setText(item.titleRes);
     MaterialTextView badge = viewHolder.getBadgeTextView();
@@ -80,8 +82,9 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
 
     if (item.iconRes == R.drawable.ic_track_recording_off && TrackRecorder.nativeIsTrackRecordingEnabled())
     {
+      iv.clearColorFilter();
+      iv.setImageTintList(null);
       iv.setImageResource(R.drawable.ic_track_recording_on);
-      iv.setImageTintMode(null);
       viewHolder.getTitleTextView().setText(R.string.track_recording);
     }
   }
@@ -98,8 +101,6 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
     private final ShapeableImageView iconImageView;
     private final MaterialTextView titleTextView;
     private final MaterialTextView badgeTextView;
-    private final ColorStateList iconTint;
-    private final PorterDuff.Mode iconTintMode;
 
     public ViewHolder(View view)
     {
@@ -108,8 +109,6 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
       iconImageView = view.findViewById(R.id.bottom_sheet_menu_item_icon);
       titleTextView = view.findViewById(R.id.bottom_sheet_menu_item_text);
       badgeTextView = view.findViewById(R.id.bottom_sheet_menu_item_badge);
-      iconTint = iconImageView == null ? null : iconImageView.getImageTintList();
-      iconTintMode = iconImageView == null ? null : iconImageView.getImageTintMode();
     }
 
     public ShapeableImageView getIconImageView()
