@@ -105,10 +105,12 @@ public class PlacePageTrackFragment extends Fragment
       mOriginalProfile = null;
       mShowingMeasurement = false;
       mElevationProfileViewRenderer.clear();
+      UiUtils.hide(mElevationProfileView,mAnalysis,mRestStops,mMeasurements,mGraph);
       return;
     }
 
     Track track = (Track) mapObject;
+    UiUtils.show(mAnalysis);
     mAnalysis.setOnClickListener(v->TrackAnalysisPresentation.show(requireContext(),track.getTrackId()));
     String rests=TrackRecorder.nativeSavedRestInfo(track.getTrackId());
     mRestStops.setVisibility(rests.isEmpty()?View.GONE:View.VISIBLE);
@@ -154,7 +156,7 @@ public class PlacePageTrackFragment extends Fragment
 
   private void chooseGraph(Track track)
   {
-    if (mTrack == null || mTrack.getTrackId() != track.getTrackId()) return;
+    if (!isResumed() || mTrack == null || mTrack.getTrackId() != track.getTrackId()) return;
     double[] summary = TrackRecorder.nativeSavedMeasurementSummary(track.getTrackId());
     var fields = TrackMeasurements.Field.values();
     if (summary == null || summary.length != fields.length * 7)
@@ -188,7 +190,7 @@ public class PlacePageTrackFragment extends Fragment
       }
     new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_track_graph_choose)
         .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> {
-          if (mTrack == null || mTrack.getTrackId() != track.getTrackId() || !isAdded()) return;
+          if (!isResumed() || mTrack == null || mTrack.getTrackId() != track.getTrackId()) return;
           var field = choices.get(which);
           if (field == null) { showElevation(mTrack); return; }
           try
