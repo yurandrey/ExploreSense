@@ -1504,10 +1504,19 @@ public class MwmActivity extends BaseMwmFragmentActivity
         if (mMapController == null || !mMapController.isRenderingActive())
           return;
         View map = mMapController.getView();
-        double[] center = Framework.nativeGetLatLonAtScreenPixel(map.getWidth() / 2.0, map.getHeight() / 2.0);
+        View crosshair=findViewById(R.id.es_map_crosshair);
+        if(crosshair==null || !crosshair.isShown() || crosshair.getWidth()==0 ||
+            map.getWidth()==0 || map.getHeight()==0) return;
+        int[] mapLocation=new int[2], markLocation=new int[2];
+        map.getLocationInWindow(mapLocation);
+        crosshair.getLocationInWindow(markLocation);
+        double x=markLocation[0]-mapLocation[0]+crosshair.getWidth()/2.0;
+        double y=markLocation[1]-mapLocation[1]+crosshair.getHeight()/2.0;
+        double[] center=Framework.nativeGetLatLonAtScreenPixel(x,y);
+        if(center==null || center.length<2 ||
+            !app.organicmaps.sdk.widget.placepage.ExploreCoordinates.valid(center[0],center[1])) return;
         hidePositionChooser();
-        if (center != null && center.length >= 2)
-          PointQrDialog.show(getSupportFragmentManager(), center[0], center[1]);
+        PointQrDialog.show(getSupportFragmentManager(),center[0],center[1]);
         return;
       }
       switch (ChoosePositionMode.get())
@@ -3851,6 +3860,56 @@ public class MwmActivity extends BaseMwmFragmentActivity
     mQrScanner.launch(new Intent(this, QrScannerActivity.class));
   }
 
+  private void showQrActions()
+  {
+    if (!noteMapReady() || getSupportFragmentManager().isStateSaved()) return;
+    CharSequence[] labels={getText(R.string.es_qr_scan),getText(R.string.es_qr_my_location),
+        getText(R.string.es_qr_map_center)};
+    new PaletteAlertDialogBuilder(this).setTitle(R.string.es_qr_menu)
+        .setItems(labels,(d,w)->{
+          if (!noteMapReady()) return;
+          switch(w)
+          {
+            case 0 -> scanQrCode();
+            case 1 -> showCurrentPositionQr();
+            case 2 -> beginQrCenterSelection();
+          }
+        }).setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private void showCurrentPositionQr()
+  {
+    var helper=MwmApplication.from(this).getLocationHelper();
+    Location fix=helper.isActive()?helper.getSavedLocation():null;
+    long age=fix==null?Long.MAX_VALUE:
+        android.os.SystemClock.elapsedRealtimeNanos()-fix.getElapsedRealtimeNanos();
+    if(fix==null || age<0 || age>30_000_000_000L ||
+        !app.organicmaps.sdk.widget.placepage.ExploreCoordinates.valid(fix.getLatitude(),fix.getLongitude()))
+    {
+      Toast.makeText(this,R.string.unknown_current_position,Toast.LENGTH_SHORT).show();
+      return;
+    }
+    PointQrDialog.show(getSupportFragmentManager(),fix.getLatitude(),fix.getLongitude());
+  }
+
+  private void beginQrCenterSelection()
+  {
+    var routing=RoutingController.get();
+    if(!noteMapReady() || mMapTouchesLocked || routing.isPlanning() || routing.isNavigating() ||
+        routing.isBuilding() || routing.isMixedJourney() || routing.isPreviewingTurn() ||
+        ChoosePositionMode.get()!=ChoosePositionMode.None || mQrCenterSelection || mPointChooser==null)
+    {
+      Toast.makeText(this,R.string.es_ui_qr_center_unavailable,Toast.LENGTH_SHORT).show();
+      return;
+    }
+    closeFloatingToolbarsAndPanels(false);
+    mQrCenterSelection=true;
+    mPointChooserToolbar.setTitle(R.string.es_qr_map_center);
+    UiUtils.show(mPointChooser);
+    mMapButtonsViewModel.setButtonsHidden(true);
+    refreshLightStatusBar();
+  }
+
   public void onShareLocationOptionSelected()
   {
     closeFloatingPanels();
@@ -3880,7 +3939,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
       items.add(new MenuBottomSheetItem(R.string.download_maps, R.drawable.ic_download, getDownloadMapsCounter(),
                                         this::onDownloadMapsOptionSelected));
       items.add(MenuBottomSheetItem.section(R.string.es_ui_menu_actions));
-      items.add(new MenuBottomSheetItem(R.string.es_qr_scan, R.drawable.es_ic_qr, this::scanQrCode));
+      items.add(new MenuBottomSheetItem(R.string.es_qr_menu, R.drawable.es_ic_qr,
+                                        () -> getWindow().getDecorView().post(this::showQrActions)));
       items.add(new MenuBottomSheetItem(R.string.share_my_location, R.drawable.ic_share,
                                         this::onShareLocationOptionSelected));
       items.add(new MenuBottomSheetItem(R.string.es_glove_lock, R.drawable.ic_mobile_lock_portrait,
