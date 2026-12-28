@@ -963,7 +963,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     {
       registered.add(entry.key.id());
       titles.put(entry.key.id(),MapResourceAdapter.supports(entry.key)?
-          MapManager.nativeGetName(entry.key.resource):entry.key.resource);
+          resourceTitle(entry.key.resource):entry.key.resource);
     }
     resourceRows.sort(java.util.Comparator
         .comparing((ResourceInventory.Entry entry)->titles.get(entry.key.id()),collator)
@@ -992,7 +992,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
       catch(IllegalArgumentException ex) { continue; }
       if(registered.contains(key.id())) continue;
       localRows.add(key);
-      localTitles.put(key.id(),MapManager.nativeGetName(id));
+      localTitles.put(key.id(),resourceTitle(id));
     }
     localRows.sort(java.util.Comparator
         .comparing((ResourceIntent.Key key)->localTitles.get(key.id()),collator)
@@ -1048,15 +1048,29 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
     category.addPreference(row);
   }
 
+  private boolean currentResourceReview(WorkspaceSession reviewed)
+  {
+    return isResumed() && getView()!=null && !busy && !pickerPending &&
+        reviewed!=null && session==reviewed && reviewed.binding.equals(binding) &&
+        reviewed.inventory.complete();
+  }
+
+  private static String resourceTitle(String id)
+  {
+    String name=MapManager.nativeGetName(id);
+    return name==null || name.isEmpty()?id:name;
+  }
+
   private void adopt(ResourceIntent.Key key)
   {
     WorkspaceSession current = session;
-    if (current == null || busy || !current.inventory.complete() || !MapResourceAdapter.supports(key) ||
+    if (!currentResourceReview(current) || !MapResourceAdapter.supports(key) ||
         !MapManager.nativeCanDeleteWorkspaceMap(key.resource)) return;
     CharSequence[] labels = {getString(R.string.es_ws_sync_all), getString(R.string.es_ws_sync_here)};
-    new PaletteAlertDialogBuilder(requireContext()).setTitle(MapManager.nativeGetName(key.resource))
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(resourceTitle(key.resource))
         .setItems(labels, (d,w) -> {
-          if (MapResourceAdapter.supports(key) && MapManager.nativeCanDeleteWorkspaceMap(key.resource))
+          if (currentResourceReview(current) && MapResourceAdapter.supports(key) &&
+              MapManager.nativeCanDeleteWorkspaceMap(key.resource))
             run(context -> current.adoptMap(context, key, w == 0), false);
         }).show();
   }
@@ -1095,12 +1109,14 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
   private void actions(ResourceInventory.Entry entry)
   {
     WorkspaceSession current = session;
-    if (current == null || busy || !current.inventory.complete()) return;
+    if (!currentResourceReview(current)) return;
     if (entry.evaluation.canMergeAdditions())
     {
       new PaletteAlertDialogBuilder(requireContext()).setMessage(R.string.es_ws_merge_confirm)
           .setNegativeButton(android.R.string.cancel, null)
-          .setPositiveButton(android.R.string.ok, (d,w) -> run(context -> current.mergeAdditions(context, entry), false)).show();
+          .setPositiveButton(android.R.string.ok, (d,w) -> {
+            if(currentResourceReview(current)) run(context -> current.mergeAdditions(context, entry), false);
+          }).show();
       return;
     }
     if (entry.evaluation.state() != ResourceIntent.State.READY)
@@ -1137,8 +1153,10 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
       }
     }
     catch (java.io.IOException ex) { message(R.string.es_ws_failed); return; }
-    new PaletteAlertDialogBuilder(requireContext()).setTitle(MapManager.nativeGetName(entry.key.resource))
-        .setItems(labels.toArray(new CharSequence[0]), (d,w) -> choices.get(w).run()).show();
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(resourceTitle(entry.key.resource))
+        .setItems(labels.toArray(new CharSequence[0]), (d,w) -> {
+          if(currentResourceReview(current)) choices.get(w).run();
+        }).show();
   }
 
   private void showAvailability(WorkspaceSession current, ResourceInventory.Entry entry)
@@ -1194,6 +1212,7 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
         getString(R.string.es_ws_retain_only)};
     new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ws_remove_scope)
         .setItems(labels, (d,w) -> {
+          if (!currentResourceReview(current)) return;
           if (w == 2) chooseRecipients(current, entry);
           else confirmScope(current, entry, w == 0 ? ResourceRemoval.Mode.HERE : ResourceRemoval.Mode.ALL,
               java.util.Collections.emptySet());
@@ -1234,17 +1253,19 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
             R.string.es_ws_retain_confirm;
     new PaletteAlertDialogBuilder(requireContext()).setMessage(text)
         .setNegativeButton(android.R.string.cancel, null)
-        .setPositiveButton(android.R.string.ok, (d,w) ->
-            run(context -> current.remove(context, entry, mode, selected), false)).show();
+        .setPositiveButton(android.R.string.ok, (d,w) -> {
+          if(currentResourceReview(current)) run(context -> current.remove(context, entry, mode, selected), false);
+        }).show();
   }
 
   private void confirmLocalRemoval(WorkspaceSession current, ResourceInventory.Entry entry, String directive)
   {
-    new PaletteAlertDialogBuilder(requireContext()).setTitle(MapManager.nativeGetName(entry.key.resource))
+    new PaletteAlertDialogBuilder(requireContext()).setTitle(resourceTitle(entry.key.resource))
         .setMessage(R.string.es_ws_apply_removal_confirm)
         .setNegativeButton(android.R.string.cancel, null)
-        .setPositiveButton(android.R.string.ok, (d,w) -> run(
-            context -> current.reviewRemoval(context, entry, directive), false, fresh -> {
+        .setPositiveButton(android.R.string.ok, (d,w) -> {
+          if(!currentResourceReview(current)) return;
+          run(context -> current.reviewRemoval(context, entry, directive), false, fresh -> {
               try
               {
                 MapResourceAdapter.RemovalResult result =
@@ -1260,7 +1281,8 @@ public final class WorkspaceSettingsFragment extends BaseXmlSettingsFragment
                 message(text);
               }
               catch (Exception ex) { render(); message(R.string.es_ws_failed); }
-            })).show();
+            });
+        }).show();
   }
 
   /** Explicit foreground action only; no hidden automatic downloads yet. */
