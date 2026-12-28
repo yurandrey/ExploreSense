@@ -2,12 +2,10 @@ package app.organicmaps.widget.menu;
 
 import static androidx.core.content.ContextCompat.getString;
 
-import android.annotation.SuppressLint;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
 import android.util.Pair;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Toast;
@@ -92,9 +90,6 @@ public class NavMenu
 
   private final OnMenuSizeChangedListener mOnMenuSizeChangedListener;
 
-  private float mLastTouchCoordY;
-
-  @SuppressLint("ClickableViewAccessibility")
   public NavMenu(AppCompatActivity activity, NavMenuListener navMenuListener,
                  OnMenuSizeChangedListener onMenuSizeChangedListener)
   {
@@ -199,29 +194,19 @@ public class NavMenu
       return windowInsets;
     });
 
-    // Set OnTouchListener on header frame to collect vertical click coordinate.
-    mHeaderFrame.setOnTouchListener((view, motionEvent) -> {
-      if (motionEvent.getActionMasked() == MotionEvent.ACTION_DOWN)
-      {
-        // Save the Y coordinate.
-        mLastTouchCoordY = motionEvent.getY();
-      }
-      return false;
-    });
-    mHeaderFrame.setOnClickListener(v -> {
-      if (mLastTouchCoordY < mTimeValuesContainer.getBottom())
-      {
-        // Clicked on the top part of the header frame.
-        // Toggle nav menu bottom sheet visibility.
-        toggleNavMenu();
-      }
-      else
-      {
-        // Clicked on the bottom part of the header frame.
-        // Toggle display info between next intermediate stop or final destination.
-        toggleInfoDisplay();
-      }
-    });
+    // Explicit controls do not depend on comparing coordinates from different views.
+    mHeaderFrame.setOnClickListener(v->toggleNavMenu());
+    bottomFrame.findViewById(R.id.es_nav_actions).setOnClickListener(v->toggleNavMenu());
+    View summaryTime=bottomFrame.findViewById(R.id.es_nav_time_summary);
+    for(View summary:new View[]{mEtaViewContainer,summaryTime,mDistanceViewContainer})
+    {
+      summary.setFocusable(true);
+      summary.setOnClickListener(v->toggleNavMenu());
+    }
+    mRouteProgress.setContentDescription(getString(mActivity,R.string.es_ui_nav_switch_target));
+    mEtaViewContainer.setOnLongClickListener(v->{ toggleInfoDisplay(); return true; });
+    summaryTime.setOnLongClickListener(v->{ toggleInfoDisplay(); return true; });
+    mDistanceViewContainer.setOnLongClickListener(v->{ toggleInfoDisplay(); return true; });
 
     // Get preferences for the display of distance and time info (to the final
     // destination or to the next intermediate stop).
