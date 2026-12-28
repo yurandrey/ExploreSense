@@ -50,6 +50,17 @@ public final class SpeedometerDialog extends DialogFragment
     content.setGravity(Gravity.CENTER_HORIZONTAL);
     int padding = dp(20);
     content.setPadding(padding, padding, padding, padding);
+    LinearLayout readout=new LinearLayout(requireContext());
+    readout.setOrientation(LinearLayout.VERTICAL);
+    readout.setGravity(Gravity.CENTER_HORIZONTAL);
+    readout.setPadding(dp(12),dp(10),dp(12),dp(12));
+    android.graphics.drawable.GradientDrawable surface=new android.graphics.drawable.GradientDrawable();
+    surface.setColor(app.organicmaps.util.ThemeUtils.getColor(requireContext(),
+        com.google.android.material.R.attr.colorSurfaceContainerLow));
+    surface.setCornerRadius(dp(16));
+    readout.setBackground(surface);
+    content.addView(readout,new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
 
     mSpeed = new androidx.appcompat.widget.AppCompatTextView(requireContext());
     mSpeed.setTextSize(64);
@@ -59,24 +70,25 @@ public final class SpeedometerDialog extends DialogFragment
     TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(mSpeed, 32, 96, 2,
         android.util.TypedValue.COMPLEX_UNIT_SP);
     mSpeed.setText("—");
-    content.addView(mSpeed, new LinearLayout.LayoutParams(
+    readout.addView(mSpeed, new LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, dp(120)));
 
     mUnit = new TextView(requireContext());
     mUnit.setGravity(Gravity.CENTER);
-    mUnit.setTextSize(24);
-    content.addView(mUnit, new LinearLayout.LayoutParams(
+    mUnit.setTextSize(20);
+    readout.addView(mUnit, new LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
     mDetails = new TextView(requireContext());
     mDetails.setGravity(Gravity.CENTER);
     mDetails.setTextSize(16);
     mDetails.setPadding(0, dp(16), 0, dp(8));
-    content.addView(mDetails, new LinearLayout.LayoutParams(
+    readout.addView(mDetails, new LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
     com.google.android.material.button.MaterialButton enable =
-        new com.google.android.material.button.MaterialButton(requireContext());
+        (com.google.android.material.button.MaterialButton)getLayoutInflater().inflate(
+            R.layout.es_instrument_button_primary,content,false);
     enable.setText(getActivity() instanceof MwmActivity ? R.string.es_speedometer_enable_location :
         R.string.es_speedometer_return_map);
     enable.setOnClickListener(v -> {
@@ -97,7 +109,10 @@ public final class SpeedometerDialog extends DialogFragment
       }
     });
     mEnableLocation = enable;
-    content.addView(enable);
+    LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT);
+    actionParams.topMargin=dp(12);
+    content.addView(enable,actionParams);
     ScrollView scroll = new ScrollView(requireContext());
     scroll.setFillViewport(true);
     scroll.addView(content);
