@@ -35,6 +35,19 @@ final class InstrumentPage
     body.setPadding(pad, pad, pad, pad);
     root.addView(body, new ScrollView.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    // Keep instrument forms readable on wide windows without shrinking on phones.
+    root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+      int available=r-l-root.getPaddingLeft()-root.getPaddingRight();
+      if(available<=0) return;
+      int target=Math.min(available,dp(680));
+      ScrollView.LayoutParams params=(ScrollView.LayoutParams)body.getLayoutParams();
+      if(params.width!=target)
+      {
+        params.width=target;
+        params.gravity=Gravity.CENTER_HORIZONTAL;
+        body.setLayoutParams(params);
+      }
+    });
   }
 
   int dp(float value)
@@ -61,6 +74,17 @@ final class InstrumentPage
     row.setGravity(Gravity.CENTER_VERTICAL);
     parent.addView(row, new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    return row;
+  }
+
+  /** Short action groups stack when actual text no longer fits side by side. */
+  LinearLayout buttonRow(LinearLayout parent)
+  {
+    LinearLayout row=new app.organicmaps.widget.AdaptiveActionRow(context);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    row.setBaselineAligned(false);
+    parent.addView(row,new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
     return row;
   }
 
