@@ -87,7 +87,7 @@ public final class SpeedometerDialog extends DialogFragment
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
     com.google.android.material.button.MaterialButton enable =
-        (com.google.android.material.button.MaterialButton)getLayoutInflater().inflate(
+        (com.google.android.material.button.MaterialButton)android.view.LayoutInflater.from(requireContext()).inflate(
             R.layout.es_instrument_button_primary,content,false);
     enable.setText(getActivity() instanceof MwmActivity ? R.string.es_speedometer_enable_location :
         R.string.es_speedometer_return_map);
