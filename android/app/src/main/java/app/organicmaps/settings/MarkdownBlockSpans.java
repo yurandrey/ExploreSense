@@ -58,6 +58,9 @@ final class MarkdownBlockSpans
     private final MarkdownInlineBlocks.Row row;
     private final List<String> align;
     private final int width;
+    private Paint layoutPaint;
+    private StaticLayout[] layouts;
+    private int measuredHeight;
     TableLine(MarkdownInlineBlocks.Row row,List<String> align,int width)
     { this.row=row; this.align=align; this.width=width; }
 
@@ -76,7 +79,7 @@ final class MarkdownBlockSpans
       };
     }
 
-    private StaticLayout layout(Paint paint,int cell)
+    private StaticLayout buildLayout(Paint paint,int cell)
     {
       TextPaint text=new TextPaint(paint);
       if(row.header()) text.setTypeface(Typeface.create(paint.getTypeface(),Typeface.BOLD));
@@ -100,12 +103,33 @@ final class MarkdownBlockSpans
       return new StaticLayout(value,paint,width,alignment,1f,0f,false);
     }
 
+    private boolean matchesPaint(Paint paint)
+    {
+      if(layoutPaint==null || layoutPaint.getColor()!=paint.getColor() ||
+          layoutPaint.getFlags()!=paint.getFlags()) return false;
+      // On old Android there is no complete text-measurement comparison.
+      // Keep that path conservative instead of reusing potentially stale layout.
+      return android.os.Build.VERSION.SDK_INT>=28 && layoutPaint.equalsForTextMeasurement(paint);
+    }
+
+    private void prepareLayouts(Paint paint)
+    {
+      if(matchesPaint(paint)) return;
+      layoutPaint=new Paint(paint);
+      layouts=new StaticLayout[row.cells().size()];
+      int maxHeight=0;
+      for(int cell=0;cell<layouts.length;cell++)
+      {
+        layouts[cell]=buildLayout(paint,cell);
+        maxHeight=Math.max(maxHeight,layouts[cell].getHeight());
+      }
+      measuredHeight=maxHeight+2*padding(paint);
+    }
+
     private int height(Paint paint)
     {
-      int height=0;
-      for(int cell=0;cell<row.cells().size();cell++)
-        height=Math.max(height,layout(paint,cell).getHeight());
-      return height+2*padding(paint);
+      prepareLayouts(paint);
+      return measuredHeight;
     }
 
     /** Test exactly the painted checkbox inside its wrapped cell. */
@@ -117,7 +141,8 @@ final class MarkdownBlockSpans
       int cell=Math.min(columns-1,(int)(x/cellWidth));
       String raw=row.cells().get(cell);
       if(!raw.equals("[ ]") && !raw.equals("[x]") && !raw.equals("[X]")) return -1;
-      StaticLayout text=layout(paint,cell);
+      prepareLayouts(paint);
+      StaticLayout text=layouts[cell];
       int pad=Math.min((int)(cellWidth/4),padding(paint));
       if(text.getLineCount()!=1 || y<padding(paint) ||
           y>=padding(paint)+text.getHeight()) return -1;
@@ -160,6 +185,7 @@ final class MarkdownBlockSpans
         canvas.drawLine(x,(top+bottom)/2f,x+width,(top+bottom)/2f,copy);
         return;
       }
+      prepareLayouts(paint);
       int columns=row.cells().size();
       float cellWidth=(float)width/columns;
       int pad=Math.min((int)(cellWidth/4),padding(paint));
@@ -177,7 +203,7 @@ final class MarkdownBlockSpans
         int saved=canvas.save();
         canvas.clipRect(left,top,right,bottom);
         canvas.translate(left+pad,top+padding(paint));
-        layout(paint,i).draw(canvas);
+        layouts[i].draw(canvas);
         canvas.restoreToCount(saved);
       }
       copy.setColor((color&0xffffff)|0x55000000);
