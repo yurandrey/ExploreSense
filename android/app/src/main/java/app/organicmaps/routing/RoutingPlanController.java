@@ -219,7 +219,7 @@ public class RoutingPlanController extends ToolbarController
         RoutingController.get().getStartPoint() != null && RoutingController.get().getEndPoint() != null);
     android.widget.TextView button = mPointActions.findViewById(R.id.es_route_mixed);
     if (mixed || mMixedControlsShown)
-      button.setText(mixed ? R.string.es_mixed_journey_title : R.string.es_mixed_title);
+      button.setText(mixed ? R.string.es_mixed_journey_title : R.string.es_ui_route_mixed_short);
     mMixedControlsShown = mixed;
   }
 
