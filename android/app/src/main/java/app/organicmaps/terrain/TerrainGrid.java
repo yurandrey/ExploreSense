@@ -40,6 +40,27 @@ public final class TerrainGrid
   public double latitudeSpacing() { return (north-south)/(rows-1); }
   public double longitudeSpacing() { return (east-west)/(columns-1); }
 
+  /** Exact node access for contour extraction; retain closed tile endpoints. */
+  public double latitudeAt(int row)
+  {
+    if(row<0 || row>=rows) throw new IndexOutOfBoundsException("DEM row");
+    return row==rows-1?south:north-row*latitudeSpacing();
+  }
+
+  public double longitudeAt(int column)
+  {
+    if(column<0 || column>=columns) throw new IndexOutOfBoundsException("DEM column");
+    return column==columns-1?east:west+column*longitudeSpacing();
+  }
+
+  public short sampleAt(int row,int column)
+  {
+    if(row<0 || row>=rows || column<0 || column>=columns)
+      throw new IndexOutOfBoundsException("DEM node");
+    return heights[row*columns+column];
+  }
+
+
   public boolean contains(double latitude,double longitude)
   {
     return finite(latitude) && finite(longitude) &&
