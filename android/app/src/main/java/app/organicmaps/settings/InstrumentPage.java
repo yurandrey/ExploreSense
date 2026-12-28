@@ -25,7 +25,20 @@ final class InstrumentPage
   InstrumentPage(Context context)
   {
     this.context = context;
-    root = new ScrollView(context);
+    root = new ScrollView(context)
+    {
+      @Override protected void onMeasure(int widthSpec,int heightSpec)
+      {
+        if(getChildCount()==1 && MeasureSpec.getMode(widthSpec)!=MeasureSpec.UNSPECIFIED)
+        {
+          int available=Math.max(0,MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight());
+          ScrollView.LayoutParams params=(ScrollView.LayoutParams)getChildAt(0).getLayoutParams();
+          params.width=Math.min(available,dp(680));
+          params.gravity=Gravity.CENTER_HORIZONTAL;
+        }
+        super.onMeasure(widthSpec,heightSpec);
+      }
+    };
     root.setFillViewport(true);
     root.setClipToPadding(false);
     ViewCompat.setOnApplyWindowInsetsListener(root, new ScrollableContentInsetsListener(root));
@@ -35,19 +48,7 @@ final class InstrumentPage
     body.setPadding(pad, pad, pad, pad);
     root.addView(body, new ScrollView.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-    // Keep instrument forms readable on wide windows without shrinking on phones.
-    root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-      int available=r-l-root.getPaddingLeft()-root.getPaddingRight();
-      if(available<=0) return;
-      int target=Math.min(available,dp(680));
-      ScrollView.LayoutParams params=(ScrollView.LayoutParams)body.getLayoutParams();
-      if(params.width!=target)
-      {
-        params.width=target;
-        params.gravity=Gravity.CENTER_HORIZONTAL;
-        body.setLayoutParams(params);
-      }
-    });
+
   }
 
   int dp(float value)
