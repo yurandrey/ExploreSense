@@ -168,4 +168,16 @@ public final class MarkdownNoteLinksTest
     assertEquals("Real",result.get(0).ref().target);
   }
 
+  @Test public void liveMapLinksKeepTypedIdentityAndRouteFingerprint()
+  {
+    var point=new MarkdownMapLinks.Ref(MarkdownMapLinks.Kind.BOOKMARK,A);
+    var route=new MarkdownMapLinks.Ref(MarkdownMapLinks.Kind.ROUTE,B,"a".repeat(64));
+    String source=MarkdownMapLinks.link(point,"Same")+" and "+MarkdownMapLinks.link(route,"Same");
+    var result=MarkdownNoteLinks.inline(source,parser()::parse);
+    assertEquals(2,result.size());
+    assertEquals(point,MarkdownMapLinks.parse(result.get(0).ref().target));
+    assertEquals(route,MarkdownMapLinks.parse(result.get(1).ref().target));
+    assertTrue(result.get(0).end()<result.get(1).start());
+  }
+
 }
