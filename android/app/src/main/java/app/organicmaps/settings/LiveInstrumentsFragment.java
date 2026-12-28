@@ -93,6 +93,12 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
   @Override public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState)
   {
     super.onViewCreated(view, savedInstanceState);
+    getPreference("instrument_help").setOnPreferenceClickListener(pref -> {
+      new PaletteAlertDialogBuilder(requireContext()).setTitle(R.string.es_ui_instruments_help)
+          .setMessage(R.string.es_instruments_explanation)
+          .setPositiveButton(android.R.string.ok,null).show();
+      return true;
+    });
     getPreference("instrument_inclinometer").setOnPreferenceClickListener(pref -> openTilt(false));
     getPreference("instrument_level").setOnPreferenceClickListener(pref -> openTilt(true));
     getPreference("instrument_steps").setOnPreferenceClickListener(pref ->
