@@ -47,6 +47,14 @@ public final class TerrainDerivatives
     return lon;
   }
 
+  static boolean supported(TerrainSurface.Info info,TerrainGeometry.Point center)
+  {
+    double dy=info.latitudeSpacingDegrees(),dx=info.longitudeSpacingDegrees();
+    double lat=center.latitude(),lon=center.longitude();
+    return dy<=1 && dx<=1 && lat+dy<90 && lat-dy>-90 &&
+        lat+dy!=lat && lat-dy!=lat && lon+dx!=lon && lon-dx!=lon;
+  }
+
   /** Requires all nine readings, including center. Rejects a stencil touching
    * a pole or with unsupported coarse/degenerate spacing. Do not silently
    * replace missing cells or use one-sided gradients. Call off UI thread. */
@@ -55,35 +63,43 @@ public final class TerrainDerivatives
     if(surface==null || center==null) throw new IllegalArgumentException("Missing terrain input");
     var info=surface.info();
     if(info==null) throw new IOException("Missing terrain provenance");
-    double dyDegrees=info.latitudeSpacingDegrees(),dxDegrees=info.longitudeSpacingDegrees();
-    double lat=center.latitude(),lon=center.longitude();
-    if(dyDegrees>1 || dxDegrees>1 || lat+dyDegrees>=90 || lat-dyDegrees<=-90 ||
-        lat+dyDegrees==lat || lat-dyDegrees==lat || lon+dxDegrees==lon || lon-dxDegrees==lon)
-      return unknown(info,Status.UNSUPPORTED_GEOMETRY);
-
-    double phi=Math.toRadians(lat),sin=Math.sin(phi);
-    double w=Math.sqrt(1-E2*sin*sin);
-    double dx=A/w*Math.cos(phi)*Math.toRadians(dxDegrees);
-    double dy=A*(1-E2)/(w*w*w)*Math.toRadians(dyDegrees);
-    if(!(dx>0 && dy>0)) return unknown(info,Status.UNSUPPORTED_GEOMETRY);
-    double[] z=new double[9];
-    boolean voids=false,missing=false;
+    if(!supported(info,center)) return unknown(info,Status.UNSUPPORTED_GEOMETRY);
+    double dy=info.latitudeSpacingDegrees(),dx=info.longitudeSpacingDegrees();
+    TerrainSurface.Reading[] readings=new TerrainSurface.Reading[9];
     for(int r=0;r<3;r++)
       for(int c=0;c<3;c++)
       {
         if(Thread.currentThread().isInterrupted())
           throw new java.io.InterruptedIOException("Terrain derivative cancelled");
-        var point=new TerrainGeometry.Point(lat+(1-r)*dyDegrees,wrap(lon+(c-1)*dxDegrees));
-        var reading=surface.elevation(point);
-        if(reading==null) throw new IOException("Missing terrain reading");
-        switch(reading.status())
-        {
-          case AVAILABLE -> z[r*3+c]=reading.heightMeters();
-          case NO_DATA -> voids=true;
-          case NO_TILE -> missing=true;
-        }
+        readings[r*3+c]=surface.elevation(new TerrainGeometry.Point(
+            center.latitude()+(1-r)*dy,wrap(center.longitude()+(c-1)*dx)));
       }
     if(!info.equals(surface.info())) throw new IOException("Terrain source changed during derivative");
+    return evaluate(info,center,readings,new double[9]);
+  }
+
+  /** Shared stencil evaluation for point and raster tools; buffers are caller-owned scratch. */
+  static Result evaluate(TerrainSurface.Info info,TerrainGeometry.Point center,
+      TerrainSurface.Reading[] readings,double[] z) throws IOException
+  {
+    if(!supported(info,center)) return unknown(info,Status.UNSUPPORTED_GEOMETRY);
+    double phi=Math.toRadians(center.latitude()),sin=Math.sin(phi);
+    double w=Math.sqrt(1-E2*sin*sin);
+    double dx=A/w*Math.cos(phi)*Math.toRadians(info.longitudeSpacingDegrees());
+    double dy=A*(1-E2)/(w*w*w)*Math.toRadians(info.latitudeSpacingDegrees());
+    if(!(dx>0 && dy>0)) return unknown(info,Status.UNSUPPORTED_GEOMETRY);
+    boolean voids=false,missing=false;
+    for(int i=0;i<9;i++)
+    {
+      var reading=readings[i];
+      if(reading==null) throw new IOException("Missing terrain reading");
+      switch(reading.status())
+      {
+        case AVAILABLE -> z[i]=reading.heightMeters();
+        case NO_DATA -> voids=true;
+        case NO_TILE -> missing=true;
+      }
+    }
     if(missing || voids) return unknown(info,missing?Status.NO_TILE:Status.NO_DATA);
 
     // Differences first avoid overflow from summing large common offsets.
