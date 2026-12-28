@@ -21,7 +21,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
-import android.widget.PopupMenu;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.IdRes;
@@ -323,6 +322,7 @@ public class PlacePageView extends Fragment
 
     LinearLayout latlon = mFrame.findViewById(R.id.ll__place_latlon);
     latlon.setOnClickListener(this);
+    latlon.setOnLongClickListener(v -> { showCoordinateCopies(); return true; });
     LinearLayout openIn = mFrame.findViewById(R.id.ll__place_open_in);
     openIn.setOnClickListener(this);
     openIn.setOnLongClickListener(this);
@@ -910,25 +910,59 @@ public class PlacePageView extends Fragment
 
   private void showCoordinateFormats(View anchor)
   {
-    if (mMapObject == null)
-      return;
-    PopupMenu popup = new PopupMenu(requireContext(), anchor);
-    for (CoordinatesFormat format : visibleCoordsFormat)
+    if (mMapObject == null || mMapObject.isTrack() || !isResumed()) return;
+    final var reviewed=mMapObject;
+    final double lat=reviewed.getLat(), lon=reviewed.getLon();
+    final String name=reviewed.getName();
+    List<CoordinatesFormat> formats=new ArrayList<>();
+    List<CharSequence> labels=new ArrayList<>();
+    int selected=-1;
+    for(CoordinatesFormat format:visibleCoordsFormat)
     {
-      if (format.isLink())
-        continue;
-      String value = format.format(mMapObject.getLat(), mMapObject.getLon(), mMapObject.getName());
-      popup.getMenu().add(1, format.getId(), 0, format.getLabel())
-          .setCheckable(true).setChecked(format == mCoordsFormat).setEnabled(value != null);
+      if(format.isLink()) continue;
+      String value=format.format(lat,lon,name);
+      if(value==null) continue;
+      if(format==mCoordsFormat) selected=formats.size();
+      formats.add(format);
+      labels.add(format.getLabel()+"\n"+value);
     }
-    popup.getMenu().setGroupCheckable(1, true, true);
-    popup.setOnMenuItemClickListener(item -> {
-      mCoordsFormat = CoordinatesFormat.displayFromId(item.getItemId());
-      MwmApplication.prefs(requireContext()).edit().putInt(PREF_COORDINATES_FORMAT, mCoordsFormat.getId()).apply();
-      refreshLatLon();
-      return true;
-    });
-    popup.show();
+    new app.organicmaps.util.PaletteAlertDialogBuilder(requireContext())
+        .setTitle(R.string.es_coordinate_format)
+        .setSingleChoiceItems(labels.toArray(new CharSequence[0]),selected,(dialog,which)->{
+          if(!isResumed() || mMapObject!=reviewed) { dialog.dismiss(); return; }
+          mCoordsFormat=formats.get(which);
+          MwmApplication.prefs(requireContext()).edit()
+              .putInt(PREF_COORDINATES_FORMAT,mCoordsFormat.getId()).apply();
+          refreshLatLon();
+          dialog.dismiss();
+        })
+        .setNeutralButton(R.string.es_ui_coordinate_copy_formats,(dialog,which)->{
+          if(isResumed() && mMapObject==reviewed) showCoordinateCopies();
+        })
+        .setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private void showCoordinateCopies()
+  {
+    if(mMapObject==null || mMapObject.isTrack() || !isResumed()) return;
+    final var reviewed=mMapObject;
+    final double lat=reviewed.getLat(),lon=reviewed.getLon();
+    final String name=reviewed.getName();
+    List<String> values=new ArrayList<>();
+    List<CharSequence> labels=new ArrayList<>();
+    for(CoordinatesFormat format:visibleCoordsFormat)
+    {
+      String value=format.format(lat,lon,name);
+      if(value==null) continue;
+      values.add(value);
+      labels.add(format.getLabel()+"\n"+value);
+    }
+    new app.organicmaps.util.PaletteAlertDialogBuilder(requireContext())
+        .setTitle(R.string.es_ui_coordinate_copy_formats)
+        .setItems(labels.toArray(new CharSequence[0]),(dialog,which)->{
+          if(isResumed() && mMapObject==reviewed)
+            PlacePageUtils.copyToClipboard(requireContext(),mFrame,values.get(which));
+        }).setNegativeButton(android.R.string.cancel,null).show();
   }
 
   Runnable updateOpenState = this::refreshOpenState;
