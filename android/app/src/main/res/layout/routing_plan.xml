@@ -142,6 +142,7 @@
           android:layout_alignParentEnd="true"
           android:layout_centerVertical="true"
           android:scaleType="center"
+          android:contentDescription="@string/routing_options_title"
           app:srcCompat="@drawable/ic_settings" />
       </RelativeLayout>
 
@@ -154,53 +155,91 @@
     android:orientation="vertical"
     android:background="?attr/cardBackground"
     android:paddingStart="8dp"
-    android:paddingEnd="8dp">
+    android:paddingEnd="8dp"
+    android:paddingBottom="4dp">
     <LinearLayout
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
+      android:gravity="center_vertical"
       android:orientation="horizontal">
-    <com.google.android.material.button.MaterialButton
-      android:id="@+id/es_route_center_point"
-      android:layout_width="0dp"
-      android:layout_height="wrap_content"
-      android:layout_weight="1"
-      android:textAllCaps="false"
-      android:text="@string/es_route_center_point" />
-    <com.google.android.material.button.MaterialButton
-      android:id="@+id/es_route_edit_waypoints"
-      android:layout_width="0dp"
-      android:layout_height="wrap_content"
-      android:layout_weight="1"
-      android:layout_marginStart="8dp"
-      android:textAllCaps="false"
-      android:text="@string/es_route_waypoints" />
-    <com.google.android.material.button.MaterialButton
-      android:id="@+id/es_route_analysis"
-      android:layout_width="0dp"
-      android:layout_height="wrap_content"
-      android:layout_weight="1"
-      android:layout_marginStart="8dp"
-      android:textAllCaps="false"
-      android:text="@string/es_route_analysis" />
+      <com.google.android.material.button.MaterialButton
+        android:id="@+id/es_route_center_point"
+        style="@style/MwmWidget.M3.Button.Secondary"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginHorizontal="3dp"
+        android:minHeight="48dp"
+        android:paddingHorizontal="8dp"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:text="@string/es_route_center_point" />
+      <com.google.android.material.button.MaterialButton
+        android:id="@+id/es_route_edit_waypoints"
+        style="@style/MwmWidget.M3.Button.Secondary"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginHorizontal="3dp"
+        android:minHeight="48dp"
+        android:paddingHorizontal="8dp"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:text="@string/es_route_waypoints" />
+      <com.google.android.material.button.MaterialButton
+        android:id="@+id/es_route_analysis"
+        style="@style/MwmWidget.M3.Button.Secondary"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginHorizontal="3dp"
+        android:minHeight="48dp"
+        android:paddingHorizontal="8dp"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:text="@string/es_route_analysis" />
     </LinearLayout>
-    <com.google.android.material.button.MaterialButton
-      android:id="@+id/es_route_calculate"
+      <com.google.android.material.button.MaterialButton
+        android:id="@+id/es_route_calculate"
+        style="@style/MwmWidget.M3.Button.Primary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="3dp"
+        android:minHeight="48dp"
+        android:paddingHorizontal="8dp"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:text="@string/es_route_calculate" />
+    <LinearLayout
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:textAllCaps="false"
-      android:text="@string/es_route_calculate" />
-    <com.google.android.material.button.MaterialButton
-      android:id="@+id/es_route_mixed"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:textAllCaps="false"
-      android:text="@string/es_mixed_title" />
-    <com.google.android.material.button.MaterialButton
-      android:id="@+id/es_route_saved_mixed"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:textAllCaps="false"
-      android:text="@string/es_mixed_saved_routes" />
+      android:gravity="center_vertical"
+      android:orientation="horizontal">
+      <com.google.android.material.button.MaterialButton
+        android:id="@+id/es_route_mixed"
+        style="@style/MwmWidget.M3.Button.Secondary"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginHorizontal="3dp"
+        android:minHeight="48dp"
+        android:paddingHorizontal="8dp"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:text="@string/es_ui_route_mixed_short" />
+      <com.google.android.material.button.MaterialButton
+        android:id="@+id/es_route_saved_mixed"
+        style="@style/MwmWidget.M3.Button.Secondary"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginHorizontal="3dp"
+        android:minHeight="48dp"
+        android:paddingHorizontal="8dp"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:text="@string/es_ui_route_saved_short" />
+    </LinearLayout>
   </LinearLayout>
   <FrameLayout
     android:id="@+id/routing_options_banner"
