@@ -32,6 +32,15 @@ import java.util.function.Consumer;
 public final class TerrainDataFragment extends Fragment
 {
   public static final String EXTRA_REGION="es_dem_map_region";
+  public static final String EXTRA_MAP_ROOT="es_dem_map_root",EXTRA_MAP_NAME="es_dem_map_name",
+      EXTRA_MAP_BYTES="es_dem_map_bytes",EXTRA_MAP_BOUNDS="es_dem_map_bounds",
+      EXTRA_MAP_WORKSPACE="es_dem_map_workspace";
+  private String mapRoot,mapName;
+  private long mapBytes;
+  private boolean mapWorkspace,mapSubmitted;
+  private double[] mapBounds;
+  private java.util.List<TerrainRegion> mapRegions=java.util.List.of();
+  private long mapApproval;
   private static final long MIB=1024L*1024;
   private TerrainRegion mapRegion;
   private final Handler main=new Handler(Looper.getMainLooper());
@@ -51,6 +60,23 @@ public final class TerrainDataFragment extends Fragment
     Bundle args=getArguments();
     if(args!=null)
     {
+      mapRoot=args.getString(EXTRA_MAP_ROOT);
+      mapName=args.getString(EXTRA_MAP_NAME);
+      mapBytes=Math.max(0,args.getLong(EXTRA_MAP_BYTES));
+      mapWorkspace=args.getBoolean(EXTRA_MAP_WORKSPACE);
+      mapBounds=args.getDoubleArray(EXTRA_MAP_BOUNDS);
+      if(mapRoot!=null && mapBounds!=null && mapBounds.length>0 &&
+          mapBounds.length<=2048 && mapBounds.length%4==0)
+      {
+        try
+        {
+          var regions=new java.util.ArrayList<TerrainRegion>();
+          for(int i=0;i<mapBounds.length;i+=4)
+            regions.add(new TerrainRegion(mapBounds[i],mapBounds[i+1],mapBounds[i+2],mapBounds[i+3]));
+          mapRegions=java.util.List.copyOf(regions);
+        }
+        catch(IllegalArgumentException e) { mapRegions=java.util.List.of(); }
+      }
       double[] bounds=args.getDoubleArray(EXTRA_REGION);
       if(bounds!=null && bounds.length==4)
         try { mapRegion=new TerrainRegion(bounds[0],bounds[1],bounds[2],bounds[3]); }
@@ -58,6 +84,7 @@ public final class TerrainDataFragment extends Fragment
     }
     if(state!=null)
     {
+      mapSubmitted=state.getBoolean("dem_maps_submitted");
       pendingId=state.getString("dem_id");
       pendingKey=state.getString("dem_key");
       String format=state.getString("dem_format");
@@ -76,6 +103,7 @@ public final class TerrainDataFragment extends Fragment
   @Override public void onSaveInstanceState(@NonNull Bundle out)
   {
     super.onSaveInstanceState(out);
+    out.putBoolean("dem_maps_submitted",mapSubmitted);
     out.putString("dem_id",pendingId);out.putString("dem_key",pendingKey);
     if(pendingFormat!=null) out.putString("dem_format",pendingFormat.name());
   }
@@ -110,7 +138,7 @@ public final class TerrainDataFragment extends Fragment
   {
     if(downloadStop!=null) downloadStop.set(true);
     downloadStop=null;
-    generation++;dismissDialog();page=null;busy=false;
+    generation++;mapApproval++;dismissDialog();page=null;busy=false;
     super.onDestroyView();
   }
 
@@ -149,6 +177,8 @@ public final class TerrainDataFragment extends Fragment
           page.body.removeAllViews();
           page.heading(page.body,R.string.es_ui_dem_error);
           page.text(page.body,14,false).setText(e.getMessage());
+          if(mapRoot!=null && !mapSubmitted)
+            page.button(page.body,R.string.es_ui_dem_bundle_map_only).setOnClickListener(v->submitMaps(null));
           page.button(page.body,R.string.es_ui_dem_refresh).setOnClickListener(v->refresh());
           deliverImport();
         });
@@ -158,8 +188,69 @@ public final class TerrainDataFragment extends Fragment
 
   private void refresh()
   {
+    if(mapRoot!=null) { renderMapOptions();return; }
     Context context=app();
     run(()->TerrainData.inventory(context),this::render);
+  }
+
+  /** The normal map-only path stays available even if DEM is unavailable.
+   * No DEM job is submitted until the existing map download consent and
+   * optional workspace scope have been accepted. */
+  private void renderMapOptions()
+  {
+    if(page==null) return;
+    page.body.removeAllViews();
+    var card=page.card(page.body);
+    page.heading(card,R.string.es_ui_dem_bundle_title);
+    page.text(card,18,false).setText(mapName==null?mapRoot:mapName);
+    page.text(card,14,false).setText(getString(R.string.es_ui_dem_bundle_map_size,(mapBytes+MIB-1)/MIB));
+    page.description(card,R.string.es_ui_dem_bundle_intro);
+    if(mapSubmitted) page.description(card,R.string.es_ui_dem_bundle_map_queued);
+    else page.button(card,R.string.es_ui_dem_bundle_map_only).setOnClickListener(v->submitMaps(null));
+    if(mapRegions.isEmpty())
+    {
+      page.description(card,R.string.es_ui_dem_region_unavailable);
+      return;
+    }
+    for(var provider:TerrainDownload.Provider.values())
+    {
+      int label=provider==TerrainDownload.Provider.GLO30?
+          R.string.es_ui_dem_bundle_30:R.string.es_ui_dem_bundle_90;
+      page.primaryButton(card,label).setOnClickListener(v->{
+        if(!isResumed() || busy) return;
+        Context context=app();
+        run(()->TerrainData.prepareDownload(context,provider,mapRegions,TerrainDownload.DEFAULT_BUDGET),
+            this::reviewDownload);
+      });
+    }
+  }
+
+  private void submitMaps(@Nullable TerrainDownload.Review review)
+  {
+    if(page==null || busy || !isResumed() || mapRoot==null) return;
+    if(review!=null && !review.allowed()) return;
+    if(mapSubmitted)
+    {
+      if(review!=null && review.missingCount()>0) startDownload(review);
+      return;
+    }
+    if(review!=null && (!review.regions().equals(mapRegions) ||
+        !java.util.Arrays.equals(mapBounds,
+            app.organicmaps.sdk.downloader.MapManager.nativeGetTerrainLeafBounds(mapRoot))))
+    {
+      android.widget.Toast.makeText(requireContext(),R.string.es_ui_dem_bundle_changed,
+          android.widget.Toast.LENGTH_LONG).show();
+      return;
+    }
+    long token=generation,approval=++mapApproval;
+    app.organicmaps.downloader.MapTerrainDownloads.enqueueMaps(requireActivity(),mapRoot,mapWorkspace,()->
+        main.post(()->{
+          if(page==null || token!=generation || approval!=mapApproval || !isResumed() || busy) return;
+          mapApproval++;
+          mapSubmitted=true;
+          if(review!=null && review.missingCount()>0) startDownload(review);
+          else renderMapOptions();
+        }));
   }
 
   private void mutate(Callable<?> work)
@@ -318,26 +409,46 @@ public final class TerrainDataFragment extends Fragment
     var card=page.card(page.body);
     page.heading(card,R.string.es_ui_dem_plan);
     page.text(card,16,false).setText("Copernicus "+review.provider().name());
-    var bounds=review.region();
-    page.text(card,14,false).setText(getString(R.string.es_ui_dem_map_bounds,
-        coordinate(bounds.south()),coordinate(bounds.west()),coordinate(bounds.north()),coordinate(bounds.east())));
+    if(review.regions().size()==1)
+    {
+      var bounds=review.regions().get(0);
+      page.text(card,14,false).setText(getString(R.string.es_ui_dem_map_bounds,
+          coordinate(bounds.south()),coordinate(bounds.west()),coordinate(bounds.north()),coordinate(bounds.east())));
+    }
+    else page.text(card,14,false).setText(getString(R.string.es_ui_dem_bundle_regions,review.regions().size()));
     var plan=review.coverage();
     page.text(card,15,false).setText(getString(R.string.es_ui_dem_plan_counts,
         plan.missingPrimary().size(),plan.missingHalo().size(),
         (plan.missingRecordBytes()+MIB-1)/MIB,plan.remainingBudget()/MIB));
+    if(mapRoot!=null)
+    {
+      page.text(card,16,false).setText(getString(R.string.es_ui_dem_bundle_total,
+          (mapBytes+MIB-1)/MIB,(plan.missingRecordBytes()+MIB-1)/MIB,
+          (mapBytes+plan.missingRecordBytes()+MIB-1)/MIB));
+      page.description(card,R.string.es_ui_dem_bundle_estimate);
+      if(!mapSubmitted) page.button(card,R.string.es_ui_dem_bundle_map_only)
+          .setOnClickListener(v->submitMaps(null));
+    }
     page.description(card,R.string.es_ui_dem_download_notice);
     page.text(card,14,false).setText(review.provider().attribution());
     if(review.missingCount()==0)
     {
       page.description(card,R.string.es_ui_dem_already);
+      if(mapRoot!=null && !mapSubmitted)
+        page.primaryButton(card,R.string.es_ui_dem_bundle_start).setOnClickListener(v->submitMaps(review));
       if(review.existing()) page.primaryButton(card,R.string.es_ui_dem_select).setOnClickListener(v->{
         Context context=app();
         mutate(()->{ TerrainData.select(context,review.provider().id());return null; });
       });
     }
     else if(!review.allowed()) page.description(card,R.string.es_ui_dem_plan_blocked);
-    else page.primaryButton(card,R.string.es_ui_dem_download).setOnClickListener(v->{
-      if(isResumed() && !busy) startDownload(review);
+    else page.primaryButton(card,mapRoot!=null && !mapSubmitted?
+        R.string.es_ui_dem_bundle_start:R.string.es_ui_dem_download).setOnClickListener(v->{
+      if(isResumed() && !busy)
+      {
+        if(mapRoot!=null) submitMaps(review);
+        else startDownload(review);
+      }
     });
     page.button(card,R.string.es_ui_dem_refresh).setOnClickListener(v->refresh());
   }
