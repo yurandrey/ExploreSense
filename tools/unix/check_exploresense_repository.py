@@ -33,9 +33,21 @@ match = re.search(r'<div class="section" id="exploresense-gpl-text">[\s\S]*?<pre
 require(match is not None and html.unescape(match.group(1)) == license_text,
         "Offline GPL text differs from root LICENSE")
 require('id="apache2-license"' in page, "Original Apache legal page missing")
+require(read("android/app/src/main/assets/copyright.html") == page,
+        "Android legal asset does not match shared legal page")
+# The build-request marker is deliberately NOT pinned forever: later explicit
+# checkpoint requests are permitted. Ensure the workflow retains path gating.
+android_workflow = read(".github/workflows/android-check.yaml")
+require("branches:\n      - main\n    paths:\n      - '.github/exploresense-build-request.txt'" in
+        android_workflow, "Android checkpoint push gate changed")
+ios = read(".github/workflows/ios-check.yaml").split("\njobs:", 1)[0]
+require("workflow_dispatch:" in ios and not re.search(r"^  push:", ios, re.M),
+        "iOS automatic build unexpectedly enabled")
+require(not (ROOT / ".github/FUNDING.yml").exists() and
+        not (ROOT / "funding.json").exists(), "Inherited funding metadata restored")
 require("GPL-3.0-or-later" in read("README.md"), "README GPL scope missing")
 require("GPL-3.0-or-later" in read("LICENSES/README.md"), "GPL scope missing")
-for name in ("README.md", "CONTRIBUTING.md", "LICENSES/README.md",
+for name in ("README.md", "CONTRIBUTING.md", "INSTALL.md", "SECURITY.md", "LICENSES/README.md",
              "docs/EXPLORESENSE_INDEX.md", "docs/EXPLORESENSE_STATUS.md",
              "docs/EXPLORESENSE_BUILD.md", "docs/EXPLORESENSE_LICENSE_AUDIT.md"):
     for target in re.findall(r"\]\(([^)]+)\)", read(name)):
@@ -77,4 +89,16 @@ for path in sorted(files):
     if path.lower().endswith((".apk", ".aab", ".jks", ".keystore", ".p12", ".pfx")):
         print("REVIEW", path)
 print("Top-level paths:", ", ".join(sorted(set(p.split("/")[0] for p in files))))
+print("Potentially restricted asset/data references (paths only):")
+for token in ("Freepik", "gb-postcode-data"):
+    result = subprocess.run(["git", "grep", "-I", "-l", "-F", token, "--",
+                             "data", "android", "3party", "libs", "tools", "generator"],
+                            cwd=ROOT, capture_output=True, text=True)
+    require(result.returncode in (0, 1), "Provenance search failed")
+    for path in result.stdout.splitlines():
+        print("PROVENANCE", token, path)
+print("Tracked packaging metadata:")
+for path in sorted(p for p in files if p.startswith("packaging/") and
+                   p.endswith((".xml", ".desktop", ".json", ".yaml", ".yml"))):
+    print("PACKAGE", path)
 print("No build, dependency resolution, licence inference or automatic deletion was performed.")
