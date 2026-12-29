@@ -597,7 +597,7 @@ public final class AstronomyFragment extends Fragment
       DayEvents lunar = Astronomy.events(Body.MOON, lat, lon, start, end, Astronomy.MOON_HORIZON);
       var directions=SolarEventDirections.ordinary(new TerrainGeometry.Point(lat,lon),solar);
       ordinaryRose.show(directions);
-      solarDetails = eventDirections(directions)
+      solarDetails = getString(R.string.es_ui_astro_ordinary_events)+"\n"+eventDirections(directions)
           + (solar.aboveMs==duration ? "\n"+getString(R.string.es_astro_above_all_day) :
               solar.aboveMs==0 ? "\n"+getString(R.string.es_astro_below_all_day) : "")
           + "\n" + daylight(solar)
@@ -764,6 +764,8 @@ public final class AstronomyFragment extends Fragment
         DayEvents moon = Astronomy.events(Body.MOON, lat, lon, start, end, Astronomy.MOON_HORIZON);
         text.append(format(start, "yyyy-MM-dd")).append("\n")
             .append(eventDirections(SolarEventDirections.ordinary(new TerrainGeometry.Point(lat,lon),sun))).append("\n")
+            .append(sun.aboveMs==duration?getString(R.string.es_astro_above_all_day)+"\n":
+                sun.aboveMs==0?getString(R.string.es_astro_below_all_day)+"\n":"")
             .append(daylight(sun)).append("\n")
             .append(crossings(R.string.es_astro_civil, Astronomy.events(Body.SUN, lat, lon, start, end, -6), duration)).append("\n")
             .append(crossings(R.string.es_astro_nautical, Astronomy.events(Body.SUN, lat, lon, start, end, -12), duration)).append("\n")
