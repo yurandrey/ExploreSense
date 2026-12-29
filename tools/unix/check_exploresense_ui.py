@@ -431,6 +431,17 @@ for token in ("ActivityResultContracts.OpenDocument()", "token!=generation",
 assert xml("xml/prefs_main.xml").find(".//*[@"+A+"key=\'pref_screen_terrain_data\']").get(APP+"fragment") == \
        "app.organicmaps.settings.TerrainDataFragment"
 
+# Map-driven DEM selection is reachable and only prepares editable bounds.
+assert "this::openTerrainForMap" in menu
+assert "TerrainMapRegion.envelope(center,points)" in activity
+assert "TerrainDataFragment.EXTRA_REGION" in activity
+assert "getDoubleArray(EXTRA_REGION)" in dem
+assert "review.region()" in dem
+assert "TerrainDataFragment.class" in java("settings/TerrainDataActivity.java")
+manifest = ET.parse(ROOT.parent / "AndroidManifest.xml").getroot()
+dem_activity = manifest.find(".//activity[@"+A+"name='app.organicmaps.settings.TerrainDataActivity']")
+assert dem_activity is not None and dem_activity.get(A+"exported") == "false"
+
 # All new UI strings must exist exactly once in both languages.
 refs = set()
 for path in JAVA.rglob("*.java"):
