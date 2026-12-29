@@ -494,6 +494,16 @@ assert "stopObserverMeasurements();" in astro
 assert "TerrainGrid.Datum.EGM2008" in astro
 assert "Astronomy.events(Body.SUN" in astro
 
+# Event azimuths are derived from each crossing and use independent roses.
+assert "SolarEventDirections.ordinary(" in astro
+assert "SolarEventDirections.terrain(solar)" in astro
+assert "ordinaryRose.show(directions)" in astro and "terrainRose.show(directions)" in astro
+assert "terrainRose.show(null)" in astro and "ordinaryRose.show(null)" in astro
+assert "R.string.es_ui_astro_unknown_rise" in astro
+assert "R.string.es_ui_astro_unknown_set" in astro
+assert "event.azimuthDegrees()" in astro
+assert "DashPathEffect" in astro
+
 # All new UI strings must exist exactly once in both languages.
 refs = set()
 for path in JAVA.rglob("*.java"):
