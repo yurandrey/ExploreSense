@@ -25,7 +25,7 @@ The application is designed to work offline after required resources have been d
 | [Development log](docs/EXPLORESENSE_DEVELOPMENT_STATE.md) | Detailed historical checkpoints |
 | [Terrain design](docs/EXPLORESENSE_TERRAIN_PLAN.md) | V0.5 algorithms, storage and data sources |
 | [Acceptance checklist](docs/EXPLORESENSE_V0.4.3_ACCEPTANCE.md) | Device verification and deferred tests |
-| [Licence assessment](docs/EXPLORESENSE_LICENSE_AUDIT.md) | Proposed GPL migration (not yet effective) |
+| [Licence assessment](docs/EXPLORESENSE_LICENSE_AUDIT.md) | GPL policy and outstanding distribution audit |
 
 ## Source and verification
 
@@ -40,7 +40,7 @@ Ordinary development pushes run selected lightweight checks. Android APK builds 
 
 ## Licence and acknowledgements
 
-The current repository licence is [Apache License 2.0](LICENSE). A transition to GPL-3.0-or-later is under assessment, not yet in effect. See [NOTICE](NOTICE), [third-party and data credits](data/copyright.html), and the [licence assessment](docs/EXPLORESENSE_LICENSE_AUDIT.md).
+ExploreSense is licensed as a combined program under [GPL-3.0-or-later](LICENSE). Original Apache-2.0 grants and third-party terms remain in effect. See the [licence scope](LICENSES/README.md), [original Apache licence](LICENSES/Apache-2.0.txt), [NOTICE](NOTICE), [third-party and data credits](data/copyright.html) and [distribution audit](docs/EXPLORESENSE_LICENSE_AUDIT.md). The project licence has been adopted; the complete binary distribution audit is still open.
 
 CoMaps, Organic Maps, Maps.ME and all upstream contributors are acknowledged for the inherited code and resources. Third-party components, map data, elevation models and other resources retain their applicable licences and attribution requirements.
 
