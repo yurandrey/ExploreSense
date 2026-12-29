@@ -69,12 +69,12 @@ public final class TerrainData
     return new TerrainCatalog(root);
   }
 
-  public record Inventory(String selected,List<TerrainCatalog.Entry> entries,long usableBytes)
+  public record Inventory(String selected,List<TerrainCatalog.Entry> entries,long usableBytes,GeoidData.State geoid)
   { public Inventory { entries=List.copyOf(entries); } }
 
   public static synchronized Inventory inventory(Context context) throws IOException
   {
-    return new Inventory(selectedId(context),catalog(context).list(),context.getFilesDir().getUsableSpace());
+    return new Inventory(selectedId(context),catalog(context).list(),context.getFilesDir().getUsableSpace(),GeoidData.state(context));
   }
 
   public static synchronized void select(Context context,String id) throws IOException
