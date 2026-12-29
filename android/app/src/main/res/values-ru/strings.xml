@@ -2132,4 +2132,12 @@
     <string name="es_ui_astro_observer_raised">Исходная высота: %1$.1f м. Повышена только для расчёта.</string>
     <string name="es_ui_astro_terrain_partial">Данные горизонта неполные. События показаны частично; продолжительность дня неизвестна.</string>
     <string name="es_ui_astro_terrain_unavailable">Расчёт рельефа недоступен. Проверьте выбранный набор EGM2008 и покрытие в настройках рельефа. Обычная астрономия остаётся доступной.</string>
+    <string name="es_ui_astro_event_legend">Истинный север сверху. Сплошная стрелка — восход, пунктирная — закат. Восход — появление верхнего края диска, закат — его окончательное исчезновение (приближённая стандартная рефракция).</string>
+    <string name="es_ui_astro_event_rise">Восход: %1$s · азимут %2$s</string>
+    <string name="es_ui_astro_event_set">Закат: %1$s · азимут %2$s</string>
+    <string name="es_ui_astro_no_rise">В этот день восход не найден.</string>
+    <string name="es_ui_astro_no_set">В этот день закат не найден.</string>
+    <string name="es_ui_astro_unknown_rise">Восход не определён (неполные данные рельефа).</string>
+    <string name="es_ui_astro_unknown_set">Закат не определён (неполные данные рельефа).</string>
+    <string name="es_ui_astro_ordinary_events">Восход и закат без учёта рельефа</string>
 </resources>
