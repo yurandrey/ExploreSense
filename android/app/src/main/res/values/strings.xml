@@ -1376,7 +1376,7 @@
     <string name="es_auto_reference">Automatic pressure reference</string>
     <string name="es_auto_altitude_held">%1$s (held reference)</string>
     <string name="es_auto_altitude_provisional">%1$s (provisional)</string>
-    <string name="es_auto_altitude_unsupported">EGM2008 model unavailable. Download or check it in terrain data settings.</string>
+    <string name="es_auto_altitude_unsupported">Android 8 or newer is required for GPS vertical accuracy.</string>
     <string name="es_auto_altitude_wait">Waiting for fresh GPS heights, the EGM2008 model and paired pressure readings. Fused and network fixes are not used.</string>
     <string name="es_auto_altitude_status">Reference: %1$.2f hPa; age: %2$d s; samples: %3$d; median input vertical uncertainty: %4$.1f m (not output accuracy).</string>
     <string name="es_diag_test_start">Start independent test</string>
@@ -2203,4 +2203,5 @@
     <string name="es_ui_geoid_working">Downloading and verifying geoid…</string>
     <string name="es_ui_gnss_egm2008">GPS height above sea level (EGM2008)</string>
     <string name="es_ui_gnss_egm2008_value">%1$.1f m · GPS input uncertainty: %2$.1f m</string>
+    <string name="es_ui_geoid_altitude_missing">EGM2008 model unavailable. Download or check it in terrain data settings.</string>
 </resources>
