@@ -14,7 +14,7 @@ public final class TerrainDerivatives
   public enum Status { AVAILABLE, NO_DATA, NO_TILE, UNSUPPORTED_GEOMETRY }
 
   public record Result(TerrainSurface.Info source,Status status,double eastGradient,
-      double northGradient,double slopeDegrees,double aspectDegrees)
+      double northGradient,double slopeDegrees,double aspectDegrees,TerrainSurface.Spacing spacing)
   {
     /** Aspect is clockwise from true north, downhill; flat surfaces have no aspect. */
     public boolean available() { return status==Status.AVAILABLE; }
@@ -37,8 +37,8 @@ public final class TerrainDerivatives
     }
   }
 
-  private static Result unknown(TerrainSurface.Info info,Status status)
-  { return new Result(info,status,Double.NaN,Double.NaN,Double.NaN,Double.NaN); }
+  private static Result unknown(TerrainSurface.Info info,TerrainSurface.Spacing spacing,Status status)
+  { return new Result(info,status,Double.NaN,Double.NaN,Double.NaN,Double.NaN,spacing); }
 
   private static double wrap(double lon)
   {
@@ -64,7 +64,7 @@ public final class TerrainDerivatives
     var info=surface.info();
     if(info==null) throw new IOException("Missing terrain provenance");
     var spacing=surface.spacingAt(center);
-    if(!supported(spacing,center)) return unknown(info,Status.UNSUPPORTED_GEOMETRY);
+    if(!supported(spacing,center)) return unknown(info,spacing,Status.UNSUPPORTED_GEOMETRY);
     double dy=spacing.latitudeDegrees(),dx=spacing.longitudeDegrees();
     TerrainSurface.Reading[] readings=new TerrainSurface.Reading[9];
     for(int r=0;r<3;r++)
@@ -83,12 +83,12 @@ public final class TerrainDerivatives
   static Result evaluate(TerrainSurface.Info info,TerrainSurface.Spacing spacing,TerrainGeometry.Point center,
       TerrainSurface.Reading[] readings,double[] z) throws IOException
   {
-    if(!supported(spacing,center)) return unknown(info,Status.UNSUPPORTED_GEOMETRY);
+    if(!supported(spacing,center)) return unknown(info,spacing,Status.UNSUPPORTED_GEOMETRY);
     double phi=Math.toRadians(center.latitude()),sin=Math.sin(phi);
     double w=Math.sqrt(1-E2*sin*sin);
     double dx=A/w*Math.cos(phi)*Math.toRadians(spacing.longitudeDegrees());
     double dy=A*(1-E2)/(w*w*w)*Math.toRadians(spacing.latitudeDegrees());
-    if(!(dx>0 && dy>0)) return unknown(info,Status.UNSUPPORTED_GEOMETRY);
+    if(!(dx>0 && dy>0)) return unknown(info,spacing,Status.UNSUPPORTED_GEOMETRY);
     boolean voids=false,missing=false;
     for(int i=0;i<9;i++)
     {
@@ -101,7 +101,7 @@ public final class TerrainDerivatives
         case NO_TILE -> missing=true;
       }
     }
-    if(missing || voids) return unknown(info,missing?Status.NO_TILE:Status.NO_DATA);
+    if(missing || voids) return unknown(info,spacing,missing?Status.NO_TILE:Status.NO_DATA);
 
     // Differences first avoid overflow from summing large common offsets.
     double east=((z[2]-z[0])+2*(z[5]-z[3])+(z[8]-z[6]))/(8*dx);
@@ -114,6 +114,6 @@ public final class TerrainDerivatives
     double slope=Math.toDegrees(Math.atan(magnitude));
     double aspect=magnitude==0?Double.NaN:
         (Math.toDegrees(Math.atan2(-east,-north))+360)%360;
-    return new Result(info,Status.AVAILABLE,east,north,slope,aspect);
+    return new Result(info,Status.AVAILABLE,east,north,slope,aspect,spacing);
   }
 }
