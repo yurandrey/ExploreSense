@@ -1,9 +1,8 @@
 name: Repository Check
 on:
   push:
-    branches: [v0.0-baseline]
+    branches: [main]
     paths:
-      - '.github/workflows/repository-check.yaml'
       - '.github/workflows/**'
       - 'tools/unix/check_exploresense_repository.py'
       - 'LICENSE'
@@ -11,6 +10,8 @@ on:
       - 'NOTICE'
       - 'README.md'
       - 'CONTRIBUTING.md'
+      - 'INSTALL.md'
+      - 'SECURITY.md'
       - 'docs/EXPLORESENSE_*.md'
       - 'data/copyright.html'
       - '.gitmodules'
