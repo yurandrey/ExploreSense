@@ -36,8 +36,26 @@ public interface TerrainSurface
     public boolean available() { return status==Status.AVAILABLE; }
   }
 
-  /** Nominal spacing in degrees; a future variable-resolution source may
-   * need finer local spacing metadata. No datum conversion implied. */
+  record Spacing(double latitudeDegrees,double longitudeDegrees)
+  {
+    public Spacing
+    {
+      if(!(latitudeDegrees>0 && latitudeDegrees<=180) ||
+          !(longitudeDegrees>0 && longitudeDegrees<=180))
+        throw new IllegalArgumentException("Invalid terrain spacing");
+    }
+  }
+
+  /** Nominal source metadata, not necessarily native spacing everywhere. */
   Info info();
+
+  /** Angular stencil spacing at a point. Variable-width sources may use
+   * a conservative coarser spacing across a latitude-band boundary. */
+  default Spacing spacingAt(TerrainGeometry.Point point)
+  {
+    if(point==null) throw new IllegalArgumentException("Missing terrain point");
+    var info=info();
+    return new Spacing(info.latitudeSpacingDegrees(),info.longitudeSpacingDegrees());
+  }
   Reading elevation(TerrainGeometry.Point point) throws IOException;
 }
