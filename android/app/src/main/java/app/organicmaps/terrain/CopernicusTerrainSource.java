@@ -56,6 +56,21 @@ public final class CopernicusTerrainSource implements TerrainSurface
   public CopernicusStore.Layout layout() { return layout; }
   public double nativeLongitudeSpacing(TerrainTileKey key)
   { return 1.0/(product.columns(key)-1); }
+  @Override public Spacing spacingAt(TerrainGeometry.Point point)
+  {
+    if(point==null) throw new IllegalArgumentException("Missing terrain point");
+    double dy=1.0/(product.rows-1);
+    // Use the coarsest native longitude interval touched by the stencil,
+    // including both owners of an exact integer latitude boundary.
+    double lo=Math.max(-90,point.latitude()-dy),hi=Math.min(90,point.latitude()+dy);
+    int first=Math.max(-90,(int)Math.ceil(lo)-1);
+    int last=Math.min(89,(int)Math.floor(hi));
+    double dx=0;
+    for(int south=first;south<=last;south++)
+      dx=Math.max(dx,nativeLongitudeSpacing(new TerrainTileKey(south,0)));
+    return new Spacing(dy,dx);
+  }
+
   public synchronized long cachedSampleBytes() { return bytes; }
   public synchronized void clearCache() { cache.clear();bytes=0; }
 
