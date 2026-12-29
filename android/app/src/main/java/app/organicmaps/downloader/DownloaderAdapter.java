@@ -94,7 +94,8 @@ class DownloaderAdapter extends RecyclerView.Adapter<DownloaderAdapter.ViewHolde
 
   private void onDownloadActionSelected(final CountryItem item, DownloaderAdapter adapter)
   {
-    app.organicmaps.workspace.WorkspaceMapDownloads.request(adapter.mActivity, item.id, null);
+    item.update();
+    MapTerrainDownloads.request(adapter.mActivity,item.id,item.name,item.bytesToDownload,true);
   }
 
   private void onUpdateActionSelected(final CountryItem item, DownloaderAdapter adapter)
