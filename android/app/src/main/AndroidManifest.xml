@@ -420,6 +420,12 @@
         android:windowSoftInputMode="stateVisible|adjustResize" />
 
     <activity
+        android:name="app.organicmaps.settings.TerrainDataActivity"
+        android:exported="false"
+        android:screenOrientation="fullUser"
+        android:windowSoftInputMode="adjustResize" />
+
+    <activity
         android:name="app.organicmaps.settings.AstronomyActivity"
         android:exported="false"
         android:screenOrientation="fullUser"
