@@ -120,6 +120,10 @@ public final class TerrainData
       TerrainDownload.Provider provider,TerrainRegion region,long budget) throws IOException
   { return TerrainDownload.prepare(catalog(context),provider,region,budget); }
 
+  public static synchronized TerrainDownload.Review prepareDownload(Context context,
+      TerrainDownload.Provider provider,List<TerrainRegion> regions,long budget) throws IOException
+  { return TerrainDownload.prepare(catalog(context),provider,regions,budget); }
+
   public static synchronized TerrainDownload.Result download(Context context,TerrainDownload.Review review,
       TerrainDownload.Progress progress,java.util.function.BooleanSupplier stop) throws IOException
   {
