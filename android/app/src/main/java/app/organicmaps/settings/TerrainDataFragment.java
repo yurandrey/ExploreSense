@@ -326,6 +326,18 @@ public final class TerrainDataFragment extends Fragment
     page.button(overview,R.string.es_ui_dem_create).setOnClickListener(v->create());
     page.button(overview,R.string.es_ui_dem_refresh).setOnClickListener(v->refresh());
 
+    var geoid=page.card(page.body);
+    page.heading(geoid,R.string.es_ui_geoid_title);
+    page.description(geoid,R.string.es_ui_geoid_info);
+    page.description(geoid,switch(inventory.geoid())
+    {
+      case MISSING -> R.string.es_ui_geoid_missing;
+      case READY -> R.string.es_ui_geoid_ready;
+      case DAMAGED -> R.string.es_ui_geoid_damaged;
+    });
+    if(inventory.geoid()==GeoidData.State.MISSING)
+      page.primaryButton(geoid,R.string.es_ui_geoid_download).setOnClickListener(v->confirmGeoidDownload());
+
     for(var entry:inventory.entries())
     {
       var card=page.card(page.body);
@@ -361,6 +373,35 @@ public final class TerrainDataFragment extends Fragment
         page.button(card,R.string.es_ui_dem_cleanup).setOnClickListener(v->confirmCleanup(d));
       }
     }
+  }
+
+  private void confirmGeoidDownload()
+  {
+    if(page==null || busy || !isResumed()) return;
+    dismissDialog();
+    dialog=new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.es_ui_geoid_download)
+        .setMessage(R.string.es_ui_geoid_consent)
+        .setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(android.R.string.ok,(d,w)->{
+          if(dialog==d && isResumed() && !busy) startGeoidDownload();
+        }).create();
+    var reviewed=dialog;
+    reviewed.setOnDismissListener(d->{ if(dialog==reviewed) dialog=null; });
+    reviewed.show();
+  }
+
+  private void startGeoidDownload()
+  {
+    if(page==null || busy || !isResumed()) return;
+    var stop=new java.util.concurrent.atomic.AtomicBoolean();
+    downloadStop=stop;
+    Context context=app();
+    run(()->GeoidData.install(context,stop::get),result->{
+      downloadStop=null;refresh();
+    });
+    page.description(page.body,R.string.es_ui_geoid_working);
+    page.button(page.body,android.R.string.cancel).setOnClickListener(v->stop.set(true));
   }
 
   private String policyLabel(TerrainData.MapDownloadMode mode)
