@@ -65,9 +65,10 @@ public final class TerrainDownload
     return false;
   }
 
-  public record Review(Provider provider,TerrainRegion region,TerrainCoverage.Plan coverage,
+  public record Review(Provider provider,List<TerrainRegion> regions,TerrainCoverage.Plan coverage,
       long budget,boolean existing)
   {
+    public Review { regions=List.copyOf(regions); }
     public int missingCount() { return coverage.missingPrimary().size()+coverage.missingHalo().size(); }
     public boolean allowed()
     { return missingCount()<=MAX_TILES && coverage.canImport(); }
@@ -78,7 +79,16 @@ public final class TerrainDownload
   public static Review prepare(TerrainCatalog catalog,Provider provider,TerrainRegion region,
       long budget) throws IOException
   {
-    if(catalog==null || provider==null || region==null) throw new IllegalArgumentException("Missing download input");
+    if(region==null) throw new IllegalArgumentException("Missing download region");
+    return prepare(catalog,provider,List.of(region),budget);
+  }
+
+  public static Review prepare(TerrainCatalog catalog,Provider provider,List<TerrainRegion> regions,
+      long budget) throws IOException
+  {
+    if(catalog==null || provider==null || regions==null || regions.isEmpty() || regions.size()>512)
+      throw new IllegalArgumentException("Missing or excessive download regions");
+    regions=List.copyOf(regions);
     provider.description(budget);
     for(var entry:catalog.list())
       if(entry.id().equals(provider.id()))
@@ -90,10 +100,10 @@ public final class TerrainDownload
             !d.info().release().equals("2021 AWS") || !d.info().attribution().equals(provider.attribution()) ||
             d.info().datum()!=TerrainGrid.Datum.EGM2008)
           throw new IOException("Built-in DEM dataset identity conflict");
-        return new Review(provider,region,catalog.plan(d.id(),region,TerrainCoverage.Purpose.DERIVATIVES),
+        return new Review(provider,regions,catalog.plan(d.id(),regions,TerrainCoverage.Purpose.DERIVATIVES),
             d.budget(),true);
       }
-    return new Review(provider,region,TerrainCoverage.calculate(region,true,TerrainCoverage.Purpose.DERIVATIVES,
+    return new Review(provider,regions,TerrainCoverage.calculate(regions,true,TerrainCoverage.Purpose.DERIVATIVES,
         List.of(),provider::recordBytes,budget,0),budget,false);
   }
 
@@ -152,7 +162,7 @@ public final class TerrainDownload
         transport==null || progress==null || stop==null)
       throw new IllegalArgumentException("Invalid DEM download");
     TerrainVisibility.check(stop);
-    if(!review.equals(prepare(catalog,review.provider(),review.region(),review.budget())))
+    if(!review.equals(prepare(catalog,review.provider(),review.regions(),review.budget())))
       throw new IOException("DEM coverage changed; review again");
     if(!review.allowed()) throw new IOException("DEM download exceeds budget or tile limit");
     if(review.missingCount()==0) return new Result(0,0,List.of());
