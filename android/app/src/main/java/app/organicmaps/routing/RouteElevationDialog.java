@@ -11,11 +11,13 @@ import app.organicmaps.R;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.routing.RoutingController;
 import app.organicmaps.terrain.RouteTerrainProfile;
+import app.organicmaps.terrain.MwmRouteProfile;
 import app.organicmaps.terrain.TerrainData;
 import app.organicmaps.terrain.TerrainGeometry;
 import app.organicmaps.util.PaletteAlertDialogBuilder;
 import app.organicmaps.widget.placepage.ElevationProfileViewRenderer;
 import java.util.List;
+import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -70,10 +72,16 @@ public final class RouteElevationDialog
         var result=TerrainData.routeProfile(context,selected,vertices,stop::get);
         main.post(()->{
           if(!valid(activity,dialog,id,selected,stop)) return;
+          if(result.permitsMwmFallback())
+          {
+            status.setText(result.state()==RouteTerrainProfile.State.NO_SELECTION?
+                R.string.es_ui_route_dem_no_selection:R.string.es_ui_route_dem_absent);
+            readMwm(activity,dialog,id,selected,stop,main,panel,status,renderer);
+            return;
+          }
           switch(result.state())
           {
-            case NO_SELECTION -> status.setText(R.string.es_ui_route_dem_no_selection);
-            case ABSENT -> status.setText(R.string.es_ui_route_dem_absent);
+            case NO_SELECTION,ABSENT -> throw new IllegalStateException("Missing fallback dispatch");
             case ALL_MISSING -> status.setText(R.string.es_ui_route_dem_error);
             case INCOMPLETE -> {
               var p=result.profile();
@@ -112,6 +120,69 @@ public final class RouteElevationDialog
         main.post(()->{
           if(valid(activity,dialog,id,selected,stop))
             status.setText(R.string.es_ui_route_dem_error);
+        });
+      }
+    });
+  }
+
+  /** Only called on GUI after DEM explicitly permitted fallback. Snapshot
+   * route references here, read immutable request on the terrain worker. */
+  private static void readMwm(Activity activity,androidx.appcompat.app.AlertDialog dialog,long id,
+      String selected,AtomicBoolean stop,Handler main,LinearLayout panel,TextView status,
+      ElevationProfileViewRenderer[] renderer)
+  {
+    if(!valid(activity,dialog,id,selected,stop)) return;
+    Object[] snapshot=Framework.nativeGetMwmRouteSnapshot();
+    if(snapshot==null || snapshot.length!=3 ||
+        !(snapshot[0] instanceof String[] names) ||
+        !(snapshot[1] instanceof long[] refs) ||
+        !(snapshot[2] instanceof double[] edges))
+    {
+      status.append("\n"+activity.getString(R.string.es_ui_route_mwm_unavailable));
+      return;
+    }
+    status.append("\n"+activity.getString(R.string.es_ui_route_mwm_working));
+    TerrainData.execute(()->{
+      try
+      {
+        if(stop.get()) return;
+        double[] samples=Framework.nativeReadMwmRouteProfile(names,refs,edges,stop);
+        if(stop.get()) return;
+        var profile=new MwmRouteProfile(samples);
+        main.post(()->{
+          if(!valid(activity,dialog,id,selected,stop)) return;
+          // Route ID alone does not detect map replacement. Recheck the
+          // bounded wire snapshot before showing results from the worker.
+          if(!Arrays.deepEquals(snapshot,Framework.nativeGetMwmRouteSnapshot()))
+          {
+            status.setText(R.string.es_ui_route_mwm_changed);
+            return;
+          }
+          if(profile.knownEdges==0)
+          {
+            status.setText(R.string.es_ui_route_mwm_unavailable);
+            return;
+          }
+          status.setText(activity.getString(R.string.es_ui_route_mwm_source,
+              100.0*profile.knownDistanceMeters/profile.distanceMeters,profile.discontinuities));
+          if(profile.runs.size()>RouteTerrainProfile.MAX_DRAWABLE_RUNS)
+          {
+            status.append("\n"+activity.getString(R.string.es_ui_route_dem_fragmented));
+            return;
+          }
+          View content=LayoutInflater.from(activity).inflate(R.layout.elevation_profile_bottom_sheet,panel,false);
+          renderer[0]=new ElevationProfileViewRenderer();
+          renderer[0].initialize(content);
+          renderer[0].renderMwmRoute(profile);
+          panel.addView(content);
+        });
+      }
+      catch(Exception ex)
+      {
+        android.util.Log.w("RouteElevation","MWM route profile failed",ex);
+        main.post(()->{
+          if(valid(activity,dialog,id,selected,stop))
+            status.setText(R.string.es_ui_route_mwm_unavailable);
         });
       }
     });

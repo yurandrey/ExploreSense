@@ -2237,10 +2237,14 @@
     <string name="es_ui_astro_sun_now_unavailable">Current solar position unavailable</string>
     <string name="es_ui_dem_legacy_inactive">Legacy HGT dataset. Files are preserved for inspection, but cannot be selected or extended. Use Copernicus EGM2008 for terrain calculations.</string>
     <string name="es_ui_route_dem_working">Calculating offline terrain profile…</string>
-    <string name="es_ui_route_dem_no_selection">No active terrain dataset. Select Copernicus in terrain data settings. The verified MWM fallback is not available yet.</string>
-    <string name="es_ui_route_dem_absent">The selected DEM has no tiles at the sampled route points. No verified MWM fallback is available yet.</string>
+    <string name="es_ui_route_dem_no_selection">No active terrain dataset. Trying stored MWM road heights.</string>
+    <string name="es_ui_route_dem_absent">No DEM coverage near sampled route points. Trying stored MWM road heights.</string>
     <string name="es_ui_route_dem_incomplete">Incomplete terrain coverage: %1$d of %2$d samples available. Gaps are not connected. Height statistics cover known samples and intervals only.</string>
     <string name="es_ui_route_dem_source">%1$s · %2$s · EGM2008\nDSM surface, sampling step ≤ %3$.0f m. Bridges and tunnels may differ from actual road heights.</string>
     <string name="es_ui_route_dem_error">Unable to calculate the terrain profile. Check the dataset and route length (maximum 20,000 samples).</string>
     <string name="es_ui_route_dem_fragmented">Too many separate known sections to render the chart. Download the missing DEM tiles.</string>
+    <string name="es_ui_route_mwm_working">Reading stored road heights offline…</string>
+    <string name="es_ui_route_mwm_unavailable">No usable stored MWM road heights for this route. Select and download Copernicus terrain data.</string>
+    <string name="es_ui_route_mwm_changed">Map data changed during calculation. Open the profile again.</string>
+    <string name="es_ui_route_mwm_source">Approximate MWM road heights; vertical datum unknown. Known length: %1$.1f%%; mismatched junction heights: %2$d. Statistics cover known edges only. Not combined with DEM.</string>
 </resources>

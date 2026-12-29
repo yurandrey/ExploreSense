@@ -526,6 +526,12 @@ assert "RouteTerrainProfile.knownRuns(p)" in route_profile
 assert "MAX_DRAWABLE_RUNS" in route_profile
 assert "setTerrainRouteData(profile,runs)" in java("widget/placepage/ElevationProfileViewRenderer.java")
 assert "Framework.nativeGetRouteElevationSamples()" not in route_profile
+assert "if(result.permitsMwmFallback())" in route_profile
+assert "Framework.nativeGetMwmRouteSnapshot()" in route_profile
+assert "Framework.nativeReadMwmRouteProfile(names,refs,edges,stop)" in route_profile
+assert "Arrays.deepEquals(snapshot,Framework.nativeGetMwmRouteSnapshot())" in route_profile
+assert "renderer[0].renderMwmRoute(profile)" in route_profile
+assert "setMwmRouteData(profile)" in java("widget/placepage/ElevationProfileViewRenderer.java")
 assert "Framework.generateRouteAltitudeChart(" not in java("routing/RoutingBottomMenuController.java")
 
 # All new UI strings must exist exactly once in both languages.

@@ -198,6 +198,34 @@ public class ChartController implements OnChartValueSelectedListener
     mChart.invalidate();
   }
 
+  /** MWM is a separate, approximate source; never combine it with DSM. */
+  public void setMwmRouteData(app.organicmaps.terrain.MwmRouteProfile profile)
+  {
+    resetMeasurementMode();
+    mTrackId=Utils.INVALID_ID;
+    mCurrentPositionOutOfTrack=true;
+    mChart.highlightValues(Collections.emptyList(),Collections.emptyList());
+    List<ILineDataSet> sets=new ArrayList<>();
+    for(var run:profile.runs)
+    {
+      List<Entry> values=new ArrayList<>(run.size());
+      for(var p:run)
+        values.add(new Entry((float)p.distanceMeters(),(float)p.heightMeters()));
+      var set=new LineDataSet(values,ELEVATION_PROFILE_POINTS);
+      styleDataSet(set,true,run.size()==1);
+      sets.add(set);
+    }
+    var data=new LineData(sets);
+    data.setDrawValues(false);
+    mChart.getXAxis().setAxisMinimum(0);
+    mChart.getXAxis().setAxisMaximum((float)profile.distanceMeters);
+    mChart.setData(data);
+    mChart.fitScreen();
+    mMinAltitude.setText(Framework.nativeFormatAltitude(profile.minimumMeters));
+    mMaxAltitude.setText(Framework.nativeFormatAltitude(profile.maximumMeters));
+    mChart.invalidate();
+  }
+
   private void resetMeasurementMode()
   {
     mChart.getXAxis().resetAxisMinimum();

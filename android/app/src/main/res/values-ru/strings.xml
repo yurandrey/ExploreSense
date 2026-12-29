@@ -2150,10 +2150,14 @@
     <string name="es_ui_astro_sun_now_unavailable">Текущее положение Солнца недоступно</string>
     <string name="es_ui_dem_legacy_inactive">Устаревший набор HGT. Файлы сохранены для проверки, но выбор и добавление данных отключены. Для расчётов используйте Copernicus EGM2008.</string>
     <string name="es_ui_route_dem_working">Расчёт профиля рельефа офлайн…</string>
-    <string name="es_ui_route_dem_no_selection">Активный набор рельефа не выбран. Выберите Copernicus в настройках данных рельефа. Проверенный резервный профиль MWM пока недоступен.</string>
-    <string name="es_ui_route_dem_absent">В выбранном DEM отсутствуют тайлы в точках маршрута. Проверенный резервный профиль MWM пока недоступен.</string>
+    <string name="es_ui_route_dem_no_selection">Активный набор рельефа не выбран. Проверка высот дорог из карт MWM.</string>
+    <string name="es_ui_route_dem_absent">Рядом с точками маршрута нет установленных тайлов DEM. Проверка высот дорог из карт MWM.</string>
     <string name="es_ui_route_dem_incomplete">Неполное покрытие рельефа: доступно %1$d из %2$d точек. Пробелы не соединяются. Статистика высот относится только к известным точкам и участкам.</string>
     <string name="es_ui_route_dem_source">%1$s · %2$s · EGM2008\nПоверхность DSM, шаг ≤ %3$.0f м. Высоты мостов и тоннелей могут отличаться от высот дороги.</string>
     <string name="es_ui_route_dem_error">Не удалось рассчитать профиль рельефа. Проверьте набор данных и длину маршрута (не более 20 000 точек).</string>
     <string name="es_ui_route_dem_fragmented">Слишком много разрозненных участков для отображения графика. Загрузите недостающие тайлы рельефа.</string>
+    <string name="es_ui_route_mwm_working">Чтение высот дорог офлайн…</string>
+    <string name="es_ui_route_mwm_unavailable">Нет пригодных записанных высот MWM для этого маршрута. Выберите и загрузите данные рельефа Copernicus.</string>
+    <string name="es_ui_route_mwm_changed">Во время расчёта изменились данные карты. Откройте профиль повторно.</string>
+    <string name="es_ui_route_mwm_source">Приблизительные высоты дорог MWM; система высот неизвестна. Известная длина: %1$.1f%%; несовпадения высот на стыках: %2$d. Статистика только по известным участкам. Не смешиваются с DEM.</string>
 </resources>

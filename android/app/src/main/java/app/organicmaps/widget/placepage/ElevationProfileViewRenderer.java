@@ -106,6 +106,18 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
     mMinAltitude.setText(Framework.nativeFormatAltitude(s.minimumMeters()));
   }
 
+  public void renderMwmRoute(app.organicmaps.terrain.MwmRouteProfile profile)
+  {
+    UiUtils.show(mAltitudeStats);
+    mElevationInfo=null;
+    mChartController.setMwmRouteData(profile);
+    UiUtils.hide(mTitleContainer,mDifficultyContainer,mTimeContainer);
+    mAscent.setText(Framework.nativeFormatAltitude(profile.ascentMeters));
+    mDescent.setText(Framework.nativeFormatAltitude(profile.descentMeters));
+    mMaxAltitude.setText(Framework.nativeFormatAltitude(profile.maximumMeters));
+    mMinAltitude.setText(Framework.nativeFormatAltitude(profile.minimumMeters));
+  }
+
   public void renderOriginalProfile(Track track, app.organicmaps.sdk.location.TrackMeasurementGraph graph)
   {
     mElevationInfo = null;
