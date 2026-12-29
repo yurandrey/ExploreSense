@@ -116,6 +116,11 @@ public class Framework
   /** Interleaved cumulative distance/altitude in metres, null when unavailable. */
   @Nullable public static native double[] nativeGetRouteElevationSamples();
 
+  /** Bounded full route polyline as WGS84 latitude/longitude pairs, including start. GUI thread only. */
+  @Nullable public static native double[] nativeGetRouteTerrainGeometry();
+  /** Exact native route identity, zero when no valid route. GUI thread only. */
+  public static native long nativeGetRouteTerrainId();
+
   /** Rebuild native overview tiles when the coverage setting changes. */
   public static native void nativeSetDownloadedAreasEnabled(boolean enabled);
   public static native void nativeSetDownloadedAreasMaxZoom(int zoom);

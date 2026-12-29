@@ -227,6 +227,17 @@ public final class TerrainData
     }
   }
 
+  /** Bind the requested profile to the explicitly selected dataset before reading. */
+  public static synchronized RouteTerrainProfile.Result routeProfile(Context context,String expectedId,
+      List<TerrainGeometry.Point> vertices,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(!java.util.Objects.equals(expectedId,selectedId(context)))
+      throw new IOException("Terrain selection changed");
+    if(stop.getAsBoolean()) throw new java.io.InterruptedIOException("Route profile cancelled");
+    if(expectedId==null) return RouteTerrainProfile.noSelection();
+    return calculate(context,16L*1024*1024,source->RouteTerrainProfile.calculate(source,vertices,stop));
+  }
+
   /** Revalidate persisted ID on every operation; missing/corrupt selection
    * fails rather than falling back to another datum or dataset. */
   public static synchronized <T> T calculate(Context context,long cacheBytes,

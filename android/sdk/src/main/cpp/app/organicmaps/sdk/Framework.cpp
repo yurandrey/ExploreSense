@@ -1807,6 +1807,46 @@ JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetRoute
   return CreateJunctionInfoArray(env, result);
 }
 
+// Copy bounded horizontal geometry on the GUI thread; no DEM reads here.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetRouteTerrainGeometry(
+    JNIEnv * env, jclass)
+{
+  auto & session = frm()->GetRoutingManager().RoutingSession();
+  if (!session.IsRouteValid())
+    return nullptr;
+  std::vector<jdouble> pairs;
+  session.RouteCall([&pairs](routing::Route const & route)
+  {
+    auto const & points = route.GetPoly().GetPoints();
+    if (points.size() < 2 || points.size() > 20000)
+      return;
+    pairs.reserve(points.size() * 2);
+    for (auto const & p : points)
+    {
+      auto const ll = mercator::ToLatLon(p);
+      pairs.push_back(ll.m_lat);
+      pairs.push_back(ll.m_lon);
+    }
+  });
+  if (pairs.empty())
+    return nullptr;
+  auto const count = static_cast<jsize>(pairs.size());
+  auto array = env->NewDoubleArray(count);
+  if (array)
+    env->SetDoubleArrayRegion(array, 0, count, pairs.data());
+  return array;
+}
+
+JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_Framework_nativeGetRouteTerrainId(JNIEnv *, jclass)
+{
+  auto & session = frm()->GetRoutingManager().RoutingSession();
+  if (!session.IsRouteValid())
+    return 0;
+  uint64_t id = 0;
+  session.RouteCall([&id](routing::Route const & route) { id = route.GetRouteId(); });
+  return static_cast<jlong>(id);
+}
+
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetRouteElevationSamples(
     JNIEnv * env, jclass)
 {
