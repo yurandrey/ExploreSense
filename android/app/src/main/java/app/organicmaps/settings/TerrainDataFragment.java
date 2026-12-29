@@ -204,7 +204,8 @@ public final class TerrainDataFragment extends Fragment
           Context context=app();
           mutate(()->{ TerrainData.select(context,d.id());return null; });
         });
-      page.button(card,R.string.es_ui_dem_import).setOnClickListener(v->importDialog(d));
+      if(!TerrainDownload.reservedId(d.id()))
+        page.button(card,R.string.es_ui_dem_import).setOnClickListener(v->importDialog(d));
       page.button(card,R.string.es_ui_dem_verify).setOnClickListener(v->{
         Context context=app();
         mutate(()->{ TerrainData.verify(context,d.id());return null; });
@@ -300,7 +301,14 @@ public final class TerrainDataFragment extends Fragment
         (plan.missingRecordBytes()+MIB-1)/MIB,plan.remainingBudget()/MIB));
     page.description(card,R.string.es_ui_dem_download_notice);
     page.text(card,14,false).setText(review.provider().attribution());
-    if(review.missingCount()==0) page.description(card,R.string.es_ui_dem_already);
+    if(review.missingCount()==0)
+    {
+      page.description(card,R.string.es_ui_dem_already);
+      if(review.existing()) page.primaryButton(card,R.string.es_ui_dem_select).setOnClickListener(v->{
+        Context context=app();
+        mutate(()->{ TerrainData.select(context,review.provider().id());return null; });
+      });
+    }
     else if(!review.allowed()) page.description(card,R.string.es_ui_dem_plan_blocked);
     else page.primaryButton(card,R.string.es_ui_dem_download).setOnClickListener(v->{
       if(isResumed() && !busy) startDownload(review);
@@ -380,7 +388,7 @@ public final class TerrainDataFragment extends Fragment
       if(dialog!=reviewed || !isResumed() || busy) return;
       String name=id.getText().toString().trim(),version=release.getText().toString().trim(),
           credit=attribution.getText().toString().trim();
-      if(!name.matches("[a-z0-9][a-z0-9_-]{0,63}"))
+      if(TerrainDownload.reservedId(name) || !name.matches("[a-z0-9][a-z0-9_-]{0,63}"))
       { id.setError(getString(R.string.es_ui_dem_id_error));return; }
       long bytes;
       try
