@@ -205,6 +205,10 @@ public final class MapManager
   /** Expand a known catalogue node into unique downloadable leaf IDs. */
   public static native boolean nativeListWorkspaceMapLeaves(String countryId, List<String> result);
 
+  /** Local geographic envelopes of all downloadable leaves, packed as
+   * south, west, north, east. Null for an unknown/unsupported node. */
+  public static native @Nullable double[] nativeGetTerrainLeafBounds(String countryId);
+
   /**
    * Returns downloading error for given {@code root} node.
    */
