@@ -453,6 +453,17 @@ assert "submitMaps(null)" in dem and "submitMaps(review)" in dem
 assert "mapSubmitted=true;" in dem and "review.regions().equals(mapRegions)" in dem
 assert "nativeGetTerrainLeafBounds(mapRoot)" in dem
 
+# Global map policy is separate from the active DEM and explicit regional download.
+assert "TerrainData.mapDownloadMode(activity)" in bundle
+assert "MapDownloadMode.OFF" in bundle
+assert "requestTerrain(" in bundle and "EXTRA_TERRAIN_ONLY" in bundle
+assert "MapTerrainDownloads.requestTerrain(mActivity,id,name)" in java("downloader/DownloaderAdapter.java")
+assert "TerrainData.setMapDownloadMode(context,mode)" in dem
+assert "prepareMapReview(preferredProvider)" in dem
+assert "if(terrainOnly || mapSubmitted)" in dem
+assert "if(mapRoot!=null && !terrainOnly)" in dem
+assert "es_ui_dem_change_resolution" in dem
+
 # All new UI strings must exist exactly once in both languages.
 refs = set()
 for path in JAVA.rglob("*.java"):
