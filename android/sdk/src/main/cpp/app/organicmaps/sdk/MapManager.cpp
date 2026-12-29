@@ -442,6 +442,52 @@ JNIEXPORT jstring JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeG
   return jni::ToJavaString(env, GetStorage().GetNodeLocalName(jni::ToNativeString(env, root)));
 }
 
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeGetTerrainLeafBounds(
+    JNIEnv * env, jclass, jstring id)
+{
+  if (id == nullptr || g_framework == nullptr)
+    return nullptr;
+  auto const root = jni::ToNativeString(env, id);
+  auto & catalogue = GetStorage();
+  if (root.empty() || !catalogue.IsNode(root))
+    return nullptr;
+  std::set<storage::CountryId> leaves;
+  catalogue.ForEachInSubtree(root, [&](storage::CountryId const & country, bool)
+  {
+    if (!country.starts_with("World") && catalogue.IsLeaf(country))
+      leaves.insert(country);
+  });
+  if (leaves.empty() || leaves.size() > 512)
+    return nullptr;
+
+  auto const & getter = g_framework->NativeFramework()->GetCountryInfoGetter();
+  std::vector<jdouble> bounds;
+  bounds.reserve(leaves.size() * 4);
+  for (auto const & leaf : leaves)
+  {
+    // GetLimitRectForLeaf returns the world for unknown IDs. Reject
+    // missing polygon metadata instead of asking for a global DEM.
+    if (getter.GetRegionId(leaf) == storage::CountryInfoGetterBase::kInvalidId)
+      return nullptr;
+    auto const rect = getter.GetLimitRectForLeaf(leaf);
+    if (!rect.IsValid() || rect.IsEmptyInterior())
+      return nullptr;
+    jdouble const south = mercator::YToLat(rect.minY());
+    jdouble const west = mercator::XToLon(rect.minX());
+    jdouble const north = mercator::YToLat(rect.maxY());
+    jdouble const east = mercator::XToLon(rect.maxX());
+    if (!(south >= -90 && north <= 90 && south < north &&
+          west >= -180 && east <= 180 && west < east))
+      return nullptr;
+    bounds.insert(bounds.end(), {south, west, north, east});
+  }
+  auto const count = static_cast<jsize>(bounds.size());
+  auto result = env->NewDoubleArray(count);
+  if (result != nullptr)
+    env->SetDoubleArrayRegion(result, 0, count, bounds.data());
+  return result;
+}
+
 // static @Nullable String nativeFindCountry(double lat, double lon);
 JNIEXPORT jstring JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeFindCountry(JNIEnv * env, jclass clazz,
                                                                                            jdouble lat, jdouble lon)
