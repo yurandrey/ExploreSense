@@ -37,10 +37,30 @@ public final class TerrainCoverage
       List<TerrainTileKey> installed,ToLongFunction<TerrainTileKey> recordBytes,
       long remainingBudget,int interrupted)
   {
-    if(region==null || purpose==null || installed==null || recordBytes==null ||
-        remainingBudget<0 || interrupted<0)
+    if(region==null) throw new IllegalArgumentException("Missing terrain region");
+    return calculate(List.of(region),cropped,purpose,installed,recordBytes,remainingBudget,interrupted);
+  }
+
+  /** Union independent map-leaf envelopes before adding halos. No giant
+   * bounding rectangle across disjoint regions, no duplicated records. */
+  static Plan calculate(List<TerrainRegion> regions,boolean cropped,Purpose purpose,
+      List<TerrainTileKey> installed,ToLongFunction<TerrainTileKey> recordBytes,
+      long remainingBudget,int interrupted)
+  {
+    if(regions==null || regions.isEmpty() || regions.size()>512 ||
+        purpose==null || installed==null || recordBytes==null || remainingBudget<0 || interrupted<0)
       throw new IllegalArgumentException("Invalid coverage request");
-    List<TerrainTileKey> primary=region.tiles();
+    Set<TerrainTileKey> unique=new HashSet<>();
+    boolean northPole=false,southPole=false;
+    for(var region:regions)
+    {
+      if(region==null) throw new IllegalArgumentException("Missing terrain region");
+      unique.addAll(region.tiles());
+      northPole|=region.north()==90;southPole|=region.south()==-90;
+    }
+    List<TerrainTileKey> primary=new ArrayList<>(unique);
+    primary.sort(java.util.Comparator.comparingInt(TerrainTileKey::south)
+        .thenComparingInt(TerrainTileKey::west));
     Set<TerrainTileKey> required=new HashSet<>(primary);
     if(purpose!=Purpose.INTERIOR)
     {
@@ -61,8 +81,8 @@ public final class TerrainCoverage
       }
       // Exact polar points use canonical longitude zero. The cropped
       // global south row is absent regardless of installed records.
-      if(region.north()==90) add(required,89,0);
-      if(region.south()==-90 && !cropped) add(required,-90,0);
+      if(northPole) add(required,89,0);
+      if(southPole && !cropped) add(required,-90,0);
     }
     required.removeAll(primary);
     List<TerrainTileKey> halo=new ArrayList<>(required);
