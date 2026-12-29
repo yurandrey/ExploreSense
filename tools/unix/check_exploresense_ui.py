@@ -112,7 +112,7 @@ assert nodes["@+id/fab"].tag == "com.google.android.material.button.MaterialButt
 assert nodes["@+id/fab"].get(A + "text") == "@string/es_ui_add_maps"
 for upper, lower in (("recycler", "fab"), ("placeholder", "fab"), ("fab", "action"), ("action", "check_updates")):
     assert nodes["@+id/" + upper].get(A + "layout_above") == "@id/" + lower
-for action in ("setAvailableMapsMode()", "warn3gAndDownload", "startUpdate(country)", "nativeCancel", "warn3gAndRetry", "startCheckUpdates()"):
+for action in ("setAvailableMapsMode()", "MapTerrainDownloads.request(", "startUpdate(country)", "nativeCancel", "warn3gAndRetry", "startCheckUpdates()"):
     assert action in java("downloader/BottomPanel.java"), action
 for action in ("showSingleResultOnMap", "setQuery(result.suggestion", "formatOpeningHours"):
     assert action in java("search/SearchAdapter.java"), action
@@ -436,11 +436,22 @@ assert "this::openTerrainForMap" in menu
 assert "TerrainMapRegion.envelope(center,points)" in activity
 assert "TerrainDataFragment.EXTRA_REGION" in activity
 assert "getDoubleArray(EXTRA_REGION)" in dem
-assert "review.region()" in dem
+assert "review.regions()" in dem
 assert "TerrainDataFragment.class" in java("settings/TerrainDataActivity.java")
 manifest = ET.parse(ROOT.parent / "AndroidManifest.xml").getroot()
 dem_activity = manifest.find(".//activity[@"+A+"name='app.organicmaps.settings.TerrainDataActivity']")
 assert dem_activity is not None and dem_activity.get(A+"exported") == "false"
+
+# Explicit combined region download retains independent map consent.
+bundle = java("downloader/MapTerrainDownloads.java")
+assert "MapTerrainDownloads.request(" in java("downloader/DownloaderAdapter.java")
+assert "MapTerrainDownloads.request(" in java("downloader/BottomPanel.java")
+assert "WorkspaceMapDownloads.request(activity,root,onAccept)" in bundle
+assert "MapManagerHelper.warn3gAndDownload(activity,root,onAccept)" in bundle
+assert "nativeGetTerrainLeafBounds(root)" in bundle
+assert "submitMaps(null)" in dem and "submitMaps(review)" in dem
+assert "mapSubmitted=true;" in dem and "review.regions().equals(mapRegions)" in dem
+assert "nativeGetTerrainLeafBounds(mapRoot)" in dem
 
 # All new UI strings must exist exactly once in both languages.
 refs = set()
