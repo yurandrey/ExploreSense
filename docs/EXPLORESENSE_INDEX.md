@@ -6,7 +6,7 @@
 - [Development log](EXPLORESENSE_DEVELOPMENT_STATE.md): detailed historical checkpoints, exact source and CI evidence. Kept for traceability; not a user manual.
 - [Offline terrain design](EXPLORESENSE_TERRAIN_PLAN.md): V0.5 architecture and historical decisions; newer approved decisions supersede older proposals.
 - [V0.4.3 acceptance checklist](EXPLORESENSE_V0.4.3_ACCEPTANCE.md): device tests and deferred final acceptance.
-- [Licence migration assessment](EXPLORESENSE_LICENSE_AUDIT.md): proposed GPL migration and outstanding inventory.
+- [Licence migration assessment](EXPLORESENSE_LICENSE_AUDIT.md): adopted GPL policy and outstanding distribution inventory.
 
 ## Source and build
 
@@ -14,6 +14,9 @@ The active branch is `v0.0-baseline`. The repository default `main` was an older
 
 The inherited upstream documents remain useful for shared architecture and prerequisites but are **not** ExploreSense release instructions. In particular, use the ExploreSense clone URL and active branch, not the CoMaps clone/store links.
 
+- [ExploreSense build and verification](EXPLORESENSE_BUILD.md)
+- [ExploreSense contribution rules](../CONTRIBUTING.md)
+- [Licence scope](../LICENSES/README.md)
 - [Upstream build reference](INSTALL.md)
 - [Directory structure](STRUCTURE.md)
 - [Upstream contribution reference](CONTRIBUTING.md)
