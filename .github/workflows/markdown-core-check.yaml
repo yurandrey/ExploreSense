@@ -14,6 +14,9 @@ on:
       - 'tools/check-terrain-core.sh'
       - 'libs/indexer/altitude_loader.*'
       - 'libs/indexer/stored_altitude_decoder.hpp'
+      - 'libs/map/stored_route_edge.hpp'
+      - 'libs/map/routing_manager.*'
+      - 'tools/tests/stored_route_edge_test.cpp'
       - 'tools/tests/stored_altitude_decoder_test.cpp'
       - 'android/app/src/main/java/app/organicmaps/measurements/**'
       - 'android/app/src/main/java/app/organicmaps/terrain/**'
@@ -168,6 +171,8 @@ jobs:
           trap 'rm -rf "$work"' EXIT
           c++ -std=c++17 -Wall -Wextra -Werror -Ilibs tools/tests/stored_altitude_decoder_test.cpp -o "$work/mwm-altitude-test"
           "$work/mwm-altitude-test"
+          c++ -std=c++17 -Wall -Wextra -Werror -Ilibs tools/tests/stored_route_edge_test.cpp -o "$work/mwm-edge-test"
+          "$work/mwm-edge-test"
       - name: Compile and run standalone terrain tests
         run: |
           export JUNIT_JAR="$HOME/.m2/repository/junit/junit/4.13.2/junit-4.13.2.jar"

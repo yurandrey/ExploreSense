@@ -67,6 +67,7 @@
 
 #include "base/assert.hpp"
 #include "base/file_name_utils.hpp"
+#include "base/exception.hpp"
 #include "base/logging.hpp"
 #include "base/math.hpp"
 #include "base/sunrise_sunset.hpp"
@@ -1907,9 +1908,9 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeReadMwmR
   if (!get)
     return nullptr;
   std::vector<jlong> metadata(count);
-  std::vector<jdouble> geometry((count / 4) * 6);
+  std::vector<jdouble> wireEdges((count / 4) * 6);
   env->GetLongArrayRegion(refs, 0, count, metadata.data());
-  env->GetDoubleArrayRegion(edges, 0, static_cast<jsize>(geometry.size()), geometry.data());
+  env->GetDoubleArrayRegion(edges, 0, static_cast<jsize>(wireEdges.size()), wireEdges.data());
   if (env->ExceptionCheck())
     return nullptr;
 
@@ -1922,7 +1923,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeReadMwmR
   MwmSet::MwmHandle handle;
   std::unique_ptr<FeatureSource> source;
   std::unique_ptr<feature::AltitudeLoaderBase> loader;
-  std::unique_ptr<FeatureType> feature;
+  std::unique_ptr<FeatureType> roadFeature;
   geometry::Altitudes heights;
   int64_t activeMap = -2, activeVersion = 0, activeFeature = -1;
   std::string activeName;
@@ -1940,10 +1941,12 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeReadMwmR
     if (env->CallBooleanMethod(stop, get) || env->ExceptionCheck())
       return nullptr;
     auto const * ref = metadata.data() + i * 4;
-    auto const * edge = geometry.data() + i * 6;
-    if (!std::isfinite(edge[4]) || !std::isfinite(edge[5]) || edge[4] < 0 ||
+    auto const * edge = wireEdges.data() + i * 6;
+    if (!mercator::ValidX(edge[0]) || !mercator::ValidY(edge[1]) ||
+        !mercator::ValidX(edge[2]) || !mercator::ValidY(edge[3]) ||
+        !std::isfinite(edge[4]) || !std::isfinite(edge[5]) || edge[4] < 0 ||
         edge[5] < edge[4] || edge[5] > 100000000 ||
-        (i == 0 ? edge[4] != 0 : edge[4] != geometry[(i-1)*6+5]))
+        (i == 0 ? edge[4] != 0 : edge[4] != wireEdges[(i-1)*6+5]))
       return nullptr;
     result.insert(result.end(), {edge[4], edge[5], missing, missing});
     if (ref[0] == -1 || edge[4] == edge[5])
@@ -1956,7 +1959,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeReadMwmR
     {
       if (ref[0] != activeMap || ref[1] != activeVersion)
       {
-        feature.reset();
+        roadFeature.reset();
         heights.clear();
         loader.reset();
         source.reset();
@@ -1988,22 +1991,25 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeReadMwmR
       if (activeFeature != ref[2])
       {
         activeFeature = ref[2];
-        feature.reset();
+        roadFeature.reset();
         heights.clear();
         auto const fid = static_cast<uint32_t>(activeFeature);
         if (fid >= source->GetNumFeatures())
           continue;
-        feature = source->GetOriginalFeature(fid);
-        if (!feature)
+        roadFeature = source->GetOriginalFeature(fid);
+        if (!roadFeature)
           continue;
-        feature->ParseGeometry(FeatureType::BEST_GEOMETRY);
-        heights = loader->GetStoredAltitudes(fid, feature->GetPointsCount());
+        roadFeature->ParseGeometry(FeatureType::BEST_GEOMETRY);
+        heights = loader->GetStoredAltitudes(fid, roadFeature->GetPointsCount());
       }
       auto const index = static_cast<size_t>((ref[3] > 0 ? ref[3] : -ref[3]) - 1);
-      if (!feature || index >= heights.size() || heights.size() - index < 2)
+      if (!roadFeature || index >= heights.size() || heights.size() - index < 2)
         continue;
-      auto const a = feature->GetPoint(index);
-      auto const b = feature->GetPoint(index + 1);
+      auto const a = roadFeature->GetPoint(index);
+      auto const b = roadFeature->GetPoint(index + 1);
+      if (!mercator::ValidX(a.x) || !mercator::ValidY(a.y) ||
+          !mercator::ValidX(b.x) || !mercator::ValidY(b.y))
+        continue;
       bool const forward = ref[3] > 0;
       auto const from = forward ? a : b;
       auto const to = forward ? b : a;
@@ -2022,7 +2028,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeReadMwmR
     catch (RootException const & e)
     {
       LOG(LWARNING, ("Stored route height unavailable", e.what()));
-      feature.reset();
+      roadFeature.reset();
       heights.clear();
       loader.reset();
       source.reset();
