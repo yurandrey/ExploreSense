@@ -55,6 +55,8 @@ public final class TerrainDownload
     public URL index() throws IOException { return java.net.URI.create("https://"+host()+"/tileList.txt").toURL(); }
     public URL tile(TerrainTileKey key) throws IOException
     { String name=name(key);return java.net.URI.create("https://"+host()+"/"+name+"/"+name+".tif").toURL(); }
+    public CopernicusDged.Product product() { return product; }
+    public double routeStepMeters() { return this==GLO30?30:90; }
     public long recordBytes(TerrainTileKey key)
     { return CopernicusStore.maximumRecordBytes(product,key,CopernicusStore.Encoding.UINT16_BLOCKS); }
   }
@@ -66,9 +68,16 @@ public final class TerrainDownload
   }
 
   public record Review(Provider provider,List<TerrainRegion> regions,TerrainCoverage.Plan coverage,
-      long budget,boolean existing)
+      long budget,boolean existing,TerrainCoverage.Purpose purpose)
   {
-    public Review { regions=List.copyOf(regions); }
+    public Review
+    {
+      regions=List.copyOf(regions);
+      if(purpose==null) throw new IllegalArgumentException("Missing coverage purpose");
+    }
+    public Review(Provider provider,List<TerrainRegion> regions,TerrainCoverage.Plan coverage,
+        long budget,boolean existing)
+    { this(provider,regions,coverage,budget,existing,TerrainCoverage.Purpose.DERIVATIVES); }
     public int missingCount() { return coverage.missingPrimary().size()+coverage.missingHalo().size(); }
     public boolean allowed()
     { return missingCount()<=MAX_TILES && coverage.canImport(); }
@@ -86,7 +95,16 @@ public final class TerrainDownload
   public static Review prepare(TerrainCatalog catalog,Provider provider,List<TerrainRegion> regions,
       long budget) throws IOException
   {
-    if(catalog==null || provider==null || regions==null || regions.isEmpty() || regions.size()>512)
+    return prepare(catalog,provider,regions,budget,TerrainCoverage.Purpose.DERIVATIVES);
+  }
+
+  /** Explicit route request supplies exact interpolation-owner tile rectangles,
+   * so no extra derivative halo is required. Existing region reviews remain unchanged. */
+  static Review prepare(TerrainCatalog catalog,Provider provider,List<TerrainRegion> regions,
+      long budget,TerrainCoverage.Purpose purpose) throws IOException
+  {
+    if(catalog==null || provider==null || regions==null || regions.isEmpty() || regions.size()>512 ||
+        purpose==null)
       throw new IllegalArgumentException("Missing or excessive download regions");
     regions=List.copyOf(regions);
     provider.description(budget);
@@ -100,11 +118,11 @@ public final class TerrainDownload
             !d.info().release().equals("2021 AWS") || !d.info().attribution().equals(provider.attribution()) ||
             d.info().datum()!=TerrainGrid.Datum.EGM2008)
           throw new IOException("Built-in DEM dataset identity conflict");
-        return new Review(provider,regions,catalog.plan(d.id(),regions,TerrainCoverage.Purpose.DERIVATIVES),
-            d.budget(),true);
+        return new Review(provider,regions,catalog.plan(d.id(),regions,purpose),
+            d.budget(),true,purpose);
       }
-    return new Review(provider,regions,TerrainCoverage.calculate(regions,true,TerrainCoverage.Purpose.DERIVATIVES,
-        List.of(),provider::recordBytes,budget,0),budget,false);
+    return new Review(provider,regions,TerrainCoverage.calculate(regions,true,purpose,
+        List.of(),provider::recordBytes,budget,0),budget,false,purpose);
   }
 
   @FunctionalInterface public interface Transport
@@ -162,7 +180,7 @@ public final class TerrainDownload
         transport==null || progress==null || stop==null)
       throw new IllegalArgumentException("Invalid DEM download");
     TerrainVisibility.check(stop);
-    if(!review.equals(prepare(catalog,review.provider(),review.regions(),review.budget())))
+    if(!review.equals(prepare(catalog,review.provider(),review.regions(),review.budget(),review.purpose())))
       throw new IOException("DEM coverage changed; review again");
     if(!review.allowed()) throw new IOException("DEM download exceeds budget or tile limit");
     if(review.missingCount()==0) return new Result(0,0,List.of());

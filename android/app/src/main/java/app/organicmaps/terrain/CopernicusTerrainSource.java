@@ -205,6 +205,43 @@ public final class CopernicusTerrainSource implements TerrainSurface
     return Math.abs(value-nearest)<1e-9?nearest:value;
   }
 
+  /** Actual positive-weight COG node owners, using the same snapping,
+   * native row widths and north/west ownership as croppedElevation.
+   * The unavailable global south row has no owner. */
+  static java.util.Set<TerrainTileKey> croppedOwners(CopernicusDged.Product product,TerrainGeometry.Point point)
+  {
+    var keys=new java.util.HashSet<TerrainTileKey>();
+    double latitude=point.latitude(),longitude=point.longitude();
+    if(latitude==-90) return java.util.Set.of();
+    int south=(int)Math.ceil(latitude)-1,west=(int)Math.floor(longitude);
+    var key=new TerrainTileKey(south,west);
+    int n=product.rows-1;
+    double y=snap((south+1-latitude)*n);
+    if(y==n)
+    {
+      if(south>-90) rowOwners(product,new TerrainTileKey(south-1,west),longitude,keys);
+    }
+    else
+    {
+      int row=(int)Math.floor(y);
+      rowOwners(product,key,longitude,keys);
+      if(y!=row && row+1==n && south>-90)
+        rowOwners(product,new TerrainTileKey(south-1,west),longitude,keys);
+    }
+    return java.util.Set.copyOf(keys);
+  }
+
+  private static void rowOwners(CopernicusDged.Product product,TerrainTileKey key,double longitude,
+      java.util.Set<TerrainTileKey> keys)
+  {
+    int n=product.columns(key)-1;
+    double x=snap((key.longitudeInside(longitude)-key.west())*n);
+    if(x<0 || x>n) throw new IllegalArgumentException("Invalid COG sampling coordinate");
+    if(x<n) keys.add(key);
+    if(x>n-1)
+      keys.add(new TerrainTileKey(key.south(),key.west()==179?-180:key.west()+1));
+  }
+
   private static Reading missing(Status status) { return new Reading(status,Double.NaN); }
 
   private static Reading sample(double value)

@@ -29,6 +29,7 @@ public final class TerrainProfile
   }
 
   private record Segment(TerrainGeometry.Arc arc,int intervals) {}
+  public record Position(TerrainGeometry.Point point,double distanceMeters) {}
 
   private static void checkCancelled(BooleanSupplier cancelled) throws InterruptedIOException
   {
@@ -45,13 +46,29 @@ public final class TerrainProfile
   public static Result calculate(TerrainSurface surface,List<TerrainGeometry.Point> vertices,
       double maxStepMeters,int sampleLimit,BooleanSupplier cancelled) throws IOException
   {
-    if(surface==null || vertices==null || vertices.isEmpty() || cancelled==null ||
+    if(surface==null) throw new IllegalArgumentException("Missing terrain surface");
+    var positions=sampleGeometry(vertices,maxStepMeters,sampleLimit,cancelled);
+    var info=surface.info();
+    if(info==null) throw new IOException("Missing terrain source information");
+    List<Sample> samples=new ArrayList<>(positions.size());
+    for(var position:positions)
+      append(surface,position.point(),position.distanceMeters(),cancelled,samples);
+    checkCancelled(cancelled);
+    if(!info.equals(surface.info())) throw new IOException("Terrain source changed during profile");
+    return new Result(info,maxStepMeters,samples,statistics(samples));
+  }
+
+  /** Exact horizontal sample plan shared by profile computation and local
+   * download review. No surface reads, provider discovery or network. */
+  public static List<Position> sampleGeometry(List<TerrainGeometry.Point> vertices,
+      double maxStepMeters,int sampleLimit,BooleanSupplier cancelled) throws IOException
+  {
+    if(vertices==null || vertices.isEmpty() || cancelled==null ||
         !(maxStepMeters>0) || Double.isInfinite(maxStepMeters) ||
         sampleLimit<1 || sampleLimit>MAX_SAMPLES || vertices.size()>MAX_SAMPLES)
       throw new IllegalArgumentException("Invalid terrain profile request");
 
     checkCancelled(cancelled);
-    // Copy bounded geometry before work, then plan the entire sampling budget.
     List<TerrainGeometry.Point> points=new ArrayList<>(vertices);
     List<Segment> segments=new ArrayList<>();
     int count=1;
@@ -71,24 +88,22 @@ public final class TerrainProfile
       count+=(int)intervals;
       segments.add(new Segment(arc,(int)intervals));
     }
-    var info=surface.info();
-    if(info==null) throw new IOException("Missing terrain source information");
-    List<Sample> samples=new ArrayList<>(count);
-    append(surface,points.get(0),0,cancelled,samples);
+    List<Position> result=new ArrayList<>(count);
+    result.add(new Position(points.get(0),0));
     double distance=0;
     for(var segment:segments)
     {
       double length=segment.arc.distanceMeters();
       for(int i=1;i<=segment.intervals;i++)
       {
+        checkCancelled(cancelled);
         double fraction=(double)i/segment.intervals;
-        append(surface,segment.arc.at(fraction),distance+length*fraction,cancelled,samples);
+        result.add(new Position(segment.arc.at(fraction),distance+length*fraction));
       }
       distance+=length;
     }
     checkCancelled(cancelled);
-    if(!info.equals(surface.info())) throw new IOException("Terrain source changed during profile");
-    return new Result(info,maxStepMeters,samples,statistics(samples));
+    return List.copyOf(result);
   }
 
   private static void append(TerrainSurface surface,TerrainGeometry.Point point,double distance,

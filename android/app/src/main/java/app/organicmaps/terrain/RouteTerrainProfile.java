@@ -91,13 +91,16 @@ public final class RouteTerrainProfile
     return List.copyOf(runs);
   }
 
+  static double sampleStepMeters(TerrainSurface.Info info)
+  { return info.latitudeSpacingDegrees()<=1.0/3600+1e-12?30:90; }
+
   public static Result calculate(TerrainSurface source,List<TerrainGeometry.Point> vertices,
       BooleanSupplier stop) throws IOException
   {
     if(source==null || source.info()==null || source.info().datum()!=TerrainGrid.Datum.EGM2008)
       throw new IOException("Route terrain requires EGM2008");
     // Match nominal GLO-30/GLO-90 sampling; retain every route vertex.
-    double step=source.info().latitudeSpacingDegrees()<=1.0/3600+1e-12?30:90;
+    double step=sampleStepMeters(source.info());
     var result=TerrainProfile.calculate(source,vertices,step,TerrainProfile.MAX_SAMPLES,stop);
     if(!(result.statistics().distanceMeters()>0))
       throw new IllegalArgumentException("Empty route geometry");
