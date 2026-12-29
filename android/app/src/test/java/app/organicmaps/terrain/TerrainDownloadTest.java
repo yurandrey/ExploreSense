@@ -40,8 +40,7 @@ public final class TerrainDownloadTest
     assertEquals("https://copernicus-dem-90m.s3.amazonaws.com/"+name+"/"+name+".tif",
         P.tile(KEY).toString());
     assertEquals("https://copernicus-dem-90m.s3.amazonaws.com/tileList.txt",P.index().toString());
-    assertEquals(TerrainGrid.Datum.EGM2008,new TerrainSurface.Info("fixture","1",
-        TerrainGrid.Datum.EGM2008,"fixture",1,1).datum());
+    assertEquals(CopernicusStore.Layout.CROPPED_COG,P.description(BUDGET).layout());
   }
 
   @Test public void reviewDoesNotCreateDatasetAndBatchImportsOnlyListedMissingFiles() throws IOException
@@ -56,7 +55,7 @@ public final class TerrainDownloadTest
     List<Integer> progress=new ArrayList<>();
     var result=TerrainDownload.download(catalog,review,scratch,url->{
       requests.add(url.toString());
-      if(url.equals(P.index())) return index(P.name(KEY)+"\n");
+      if(url.toString().equals(P.index().toString())) return index(P.name(KEY)+"\n");
       if(url.toString().equals(P.tile(KEY).toString())) return new FileInputStream(input);
       throw new IOException("Unexpected tile");
     },(done,total,key)->{assertEquals(9,total);progress.add(done);},()->false);
