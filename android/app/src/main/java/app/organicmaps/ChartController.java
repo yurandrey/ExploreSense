@@ -168,8 +168,40 @@ public class ChartController implements OnChartValueSelectedListener
     setProfile(values,profile.minM,profile.maxM);
   }
 
+  /** Partial DSM profile: each known run has its own linear dataset.
+   * Keep the full route's horizontal extent including missing endpoints. */
+  public void setTerrainRouteData(app.organicmaps.terrain.TerrainProfile.Result profile,
+      List<List<app.organicmaps.terrain.TerrainProfile.Sample>> runs)
+  {
+    resetMeasurementMode();
+    mTrackId=Utils.INVALID_ID;
+    mCurrentPositionOutOfTrack=true;
+    mChart.highlightValues(Collections.emptyList(),Collections.emptyList());
+    List<ILineDataSet> sets=new ArrayList<>();
+    for(var run:runs)
+    {
+      List<Entry> values=new ArrayList<>(run.size());
+      for(var sample:run)
+        values.add(new Entry((float)sample.distanceMeters(),(float)sample.reading().heightMeters()));
+      var set=new LineDataSet(values,ELEVATION_PROFILE_POINTS);
+      styleDataSet(set,true,run.size()==1);
+      sets.add(set);
+    }
+    var data=new LineData(sets);
+    data.setDrawValues(false);
+    mChart.getXAxis().setAxisMinimum(0);
+    mChart.getXAxis().setAxisMaximum((float)profile.statistics().distanceMeters());
+    mChart.setData(data);
+    mChart.fitScreen();
+    mMinAltitude.setText(Framework.nativeFormatAltitude(profile.statistics().minimumMeters()));
+    mMaxAltitude.setText(Framework.nativeFormatAltitude(profile.statistics().maximumMeters()));
+    mChart.invalidate();
+  }
+
   private void resetMeasurementMode()
   {
+    mChart.getXAxis().resetAxisMinimum();
+    mChart.getXAxis().resetAxisMaximum();
     if (mMeasurementGraph == null) return;
     mMeasurementGraph = null;
     mMeasurementHighlights.clear();
@@ -182,6 +214,8 @@ public class ChartController implements OnChartValueSelectedListener
 
   public void setMeasurementData(long trackId, TrackMeasurementGraph graph)
   {
+    mChart.getXAxis().resetAxisMinimum();
+    mChart.getXAxis().resetAxisMaximum();
     mTrackId = trackId;
     mMeasurementGraph = graph;
     mMeasurementHighlights.clear();

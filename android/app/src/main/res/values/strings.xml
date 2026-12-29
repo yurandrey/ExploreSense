@@ -2239,7 +2239,8 @@
     <string name="es_ui_route_dem_working">Calculating offline terrain profile…</string>
     <string name="es_ui_route_dem_no_selection">No active terrain dataset. Select Copernicus in terrain data settings. The verified MWM fallback is not available yet.</string>
     <string name="es_ui_route_dem_absent">The selected DEM has no tiles at the sampled route points. No verified MWM fallback is available yet.</string>
-    <string name="es_ui_route_dem_incomplete">Incomplete terrain coverage: %1$d of %2$d samples available. A continuous chart would conceal gaps.</string>
+    <string name="es_ui_route_dem_incomplete">Incomplete terrain coverage: %1$d of %2$d samples available. Gaps are not connected. Height statistics cover known samples and intervals only.</string>
     <string name="es_ui_route_dem_source">%1$s · %2$s · EGM2008\nDSM surface, sampling step ≤ %3$.0f m. Bridges and tunnels may differ from actual road heights.</string>
     <string name="es_ui_route_dem_error">Unable to calculate the terrain profile. Check the dataset and route length (maximum 20,000 samples).</string>
+    <string name="es_ui_route_dem_fragmented">Too many separate known sections to render the chart. Download the missing DEM tiles.</string>
 </resources>

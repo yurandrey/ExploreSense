@@ -521,6 +521,10 @@ assert "Framework.nativeGetRouteTerrainGeometry()" in route_profile
 assert "Framework.nativeGetRouteTerrainId()!=id" in route_profile
 assert "TerrainData.routeProfile(context,selected,vertices,stop::get)" in route_profile
 assert "renderer[0].renderRoute(result.chart())" in route_profile
+assert "renderer[0].renderTerrainPartial(p,runs)" in route_profile
+assert "RouteTerrainProfile.knownRuns(p)" in route_profile
+assert "MAX_DRAWABLE_RUNS" in route_profile
+assert "setTerrainRouteData(profile,runs)" in java("widget/placepage/ElevationProfileViewRenderer.java")
 assert "Framework.nativeGetRouteElevationSamples()" not in route_profile
 assert "Framework.generateRouteAltitudeChart(" not in java("routing/RoutingBottomMenuController.java")
 

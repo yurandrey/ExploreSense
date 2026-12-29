@@ -74,10 +74,24 @@ public final class RouteElevationDialog
           {
             case NO_SELECTION -> status.setText(R.string.es_ui_route_dem_no_selection);
             case ABSENT -> status.setText(R.string.es_ui_route_dem_absent);
+            case ALL_MISSING -> status.setText(R.string.es_ui_route_dem_error);
             case INCOMPLETE -> {
-              var s=result.profile().statistics();
-              status.setText(activity.getString(R.string.es_ui_route_dem_incomplete,
-                  s.availableSamples(),s.totalSamples()));
+              var p=result.profile();
+              var s=p.statistics();
+              status.setText(activity.getString(R.string.es_ui_route_dem_source,
+                  p.source().dataset(),p.source().release(),p.requestedMaxStepMeters())+"\n"+
+                  activity.getString(R.string.es_ui_route_dem_incomplete,s.availableSamples(),s.totalSamples()));
+              var runs=RouteTerrainProfile.knownRuns(p);
+              if(runs.size()>RouteTerrainProfile.MAX_DRAWABLE_RUNS)
+                status.append("\n"+activity.getString(R.string.es_ui_route_dem_fragmented));
+              else if(!runs.isEmpty())
+              {
+                View content=LayoutInflater.from(activity).inflate(R.layout.elevation_profile_bottom_sheet,panel,false);
+                renderer[0]=new ElevationProfileViewRenderer();
+                renderer[0].initialize(content);
+                renderer[0].renderTerrainPartial(p,runs);
+                panel.addView(content);
+              }
             }
             case COMPLETE -> {
               var p=result.profile();
