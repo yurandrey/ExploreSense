@@ -2117,4 +2117,19 @@
     <string name="es_ui_gnss_egm2008">Высота GPS над уровнем моря (EGM2008)</string>
     <string name="es_ui_gnss_egm2008_value">%1$.1f м · погрешность входных данных GPS: %2$.1f м</string>
     <string name="es_ui_geoid_altitude_missing">Модель EGM2008 недоступна. Скачайте или проверьте её в настройках данных рельефа.</string>
+    <string name="es_ui_astro_terrain_title">Восход и закат с учётом рельефа</string>
+    <string name="es_ui_astro_terrain_help">Используется выбранная поверхность EGM2008 (DSM). Если высота наблюдателя не задана, используется достоверная текущая высота для скопированной позиции устройства, иначе DSM + 1,5 м. Результат относится к расчётному горизонту, а не к просветам между деревьями. Обычная астрономия остаётся доступной.</string>
+    <string name="es_ui_astro_observer_height">Высота наблюдателя EGM2008, м (необязательно)</string>
+    <string name="es_ui_astro_terrain_radius">Радиус поиска горизонта, км (1–50)</string>
+    <string name="es_ui_astro_terrain_calculate">Рассчитать с учётом рельефа</string>
+    <string name="es_ui_astro_observer_manual">Наблюдатель: заданная вручную высота</string>
+    <string name="es_ui_astro_observer_surface">Наблюдатель: DSM + 1,5 м (нет достоверной фактической высоты)</string>
+    <string name="es_ui_astro_observer_live">Наблюдатель: текущая оценка GPS/барометра</string>
+    <string name="es_ui_astro_terrain_invalid">Проверьте координаты, высоту и радиус поиска. Полюса не поддерживаются.</string>
+    <string name="es_ui_astro_terrain_sampling">Радиус %1$.1f км · шаг по расстоянию %2$.1f м · шаг азимута %3$.1f°</string>
+    <string name="es_ui_astro_terrain_missing">Нет высоты поверхности в точке наблюдателя. Скачайте рельеф этой области.</string>
+    <string name="es_ui_astro_observer_result">Поверхность: %1$.1f м · расчётная высота: %2$.1f м (EGM2008)</string>
+    <string name="es_ui_astro_observer_raised">Исходная высота: %1$.1f м. Повышена только для расчёта.</string>
+    <string name="es_ui_astro_terrain_partial">Данные горизонта неполные. События показаны частично; продолжительность дня неизвестна.</string>
+    <string name="es_ui_astro_terrain_unavailable">Расчёт рельефа недоступен. Проверьте выбранный набор EGM2008 и покрытие в настройках рельефа. Обычная астрономия остаётся доступной.</string>
 </resources>
