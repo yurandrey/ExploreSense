@@ -42,6 +42,10 @@
 
 #include "indexer/feature_decl.hpp"
 #include "indexer/feature_altitude.hpp"
+#include "indexer/altitude_loader.hpp"
+#include "indexer/data_source.hpp"
+#include "indexer/feature_source.hpp"
+#include "map/stored_route_edge.hpp"
 #include "indexer/map_object.hpp"
 #include "indexer/validate_and_format_contacts.hpp"
 
@@ -74,6 +78,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -1845,6 +1850,194 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_Framework_nativeGetRouteTerrain
   uint64_t id = 0;
   session.RouteCall([&id](routing::Route const & route) { id = route.GetRouteId(); });
   return static_cast<jlong>(id);
+}
+
+// Route identity and map IDs are captured on the GUI thread. Plain arrays
+// own the request, so closing the dialog cannot leak a native snapshot.
+JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMwmRouteSnapshot(JNIEnv * env, jclass)
+{
+  RoutingManager::MwmProfileSnapshot snapshot;
+  if (!frm()->GetRoutingManager().GetMwmProfileSnapshot(snapshot))
+    return nullptr;
+  auto objectClass = env->FindClass("java/lang/Object");
+  auto stringClass = env->FindClass("java/lang/String");
+  if (!objectClass || !stringClass)
+    return nullptr;
+  auto names = env->NewObjectArray(static_cast<jsize>(snapshot.m_countries.size()), stringClass, nullptr);
+  auto refs = env->NewLongArray(static_cast<jsize>(snapshot.m_refs.size()));
+  auto edges = env->NewDoubleArray(static_cast<jsize>(snapshot.m_edges.size()));
+  auto result = env->NewObjectArray(3, objectClass, nullptr);
+  if (!names || !refs || !edges || !result)
+    return nullptr;
+  for (size_t i = 0; i < snapshot.m_countries.size(); ++i)
+  {
+    auto name = jni::ToJavaString(env, snapshot.m_countries[i]);
+    if (!name)
+      return nullptr;
+    env->SetObjectArrayElement(names, static_cast<jsize>(i), name);
+    env->DeleteLocalRef(name);
+  }
+  std::vector<jlong> wireRefs(snapshot.m_refs.begin(), snapshot.m_refs.end());
+  env->SetLongArrayRegion(refs, 0, static_cast<jsize>(wireRefs.size()), wireRefs.data());
+  env->SetDoubleArrayRegion(edges, 0, static_cast<jsize>(snapshot.m_edges.size()), snapshot.m_edges.data());
+  env->SetObjectArrayElement(result, 0, names);
+  env->SetObjectArrayElement(result, 1, refs);
+  env->SetObjectArrayElement(result, 2, edges);
+  return env->ExceptionCheck() ? nullptr : result;
+}
+
+// Worker thread: read original features from the snapshotted map version,
+// independently of routing's substituted altitude values. Never touch the
+// live route or routing manager here. Return a pair of heights per edge;
+// NaN/NaN is an unavailable edge.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeReadMwmRouteProfile(
+    JNIEnv * env, jclass, jobjectArray names, jlongArray refs, jdoubleArray edges, jobject stop)
+{
+  if (!names || !refs || !edges || !stop)
+    return nullptr;
+  jsize const count = env->GetArrayLength(refs);
+  jsize const maps = env->GetArrayLength(names);
+  if (count < 4 || count % 4 != 0 || count / 4 >= 20000 ||
+      maps > count / 4 || env->GetArrayLength(edges) != (count / 4) * 6)
+    return nullptr;
+  auto stopClass = env->GetObjectClass(stop);
+  if (!stopClass)
+    return nullptr;
+  auto get = env->GetMethodID(stopClass, "get", "()Z");
+  if (!get)
+    return nullptr;
+  std::vector<jlong> metadata(count);
+  std::vector<jdouble> geometry((count / 4) * 6);
+  env->GetLongArrayRegion(refs, 0, count, metadata.data());
+  env->GetDoubleArrayRegion(edges, 0, static_cast<jsize>(geometry.size()), geometry.data());
+  if (env->ExceptionCheck())
+    return nullptr;
+
+  auto const & dataSource = frm()->GetDataSource();
+  double const missing = std::numeric_limits<double>::quiet_NaN();
+  std::vector<jdouble> result;
+  result.reserve(count);
+  // One pinned map handle and one decoded feature at a time: bound memory
+  // even on routes crossing several countries. Release dependents first.
+  MwmSet::MwmHandle handle;
+  std::unique_ptr<FeatureSource> source;
+  std::unique_ptr<feature::AltitudeLoaderBase> loader;
+  std::unique_ptr<FeatureType> feature;
+  geometry::Altitudes heights;
+  int64_t activeMap = -2, activeVersion = 0, activeFeature = -1;
+  std::string activeName;
+  auto stillCurrent = [&]()
+  {
+    return handle.IsAlive() &&
+        dataSource.GetMwmIdByCountryFile(platform::CountryFile(activeName)) == handle.GetId();
+  };
+
+  // Invalidate the whole result if a previously used MWM changes mid-read.
+  std::map<int64_t, MwmSet::MwmId> used;
+  std::map<int64_t, std::string> usedNames;
+  for (jsize i = 0; i < count / 4; ++i)
+  {
+    if (env->CallBooleanMethod(stop, get) || env->ExceptionCheck())
+      return nullptr;
+    auto const * ref = metadata.data() + i * 4;
+    auto const * edge = geometry.data() + i * 6;
+    if (!std::isfinite(edge[4]) || !std::isfinite(edge[5]) || edge[4] < 0 ||
+        edge[5] < edge[4] || edge[5] > 100000000 ||
+        (i == 0 ? edge[4] != 0 : edge[4] != geometry[(i-1)*6+5]))
+      return nullptr;
+    result.insert(result.end(), {edge[4], edge[5], missing, missing});
+    if (ref[0] == -1 || edge[4] == edge[5])
+      continue;
+    if (ref[0] < 0 || ref[0] >= maps || ref[2] < 0 ||
+        ref[2] > std::numeric_limits<uint32_t>::max() || ref[3] == 0 ||
+        ref[3] < -4294967296LL || ref[3] > 4294967296LL)
+      return nullptr;
+    try
+    {
+      if (ref[0] != activeMap || ref[1] != activeVersion)
+      {
+        feature.reset();
+        heights.clear();
+        loader.reset();
+        source.reset();
+        handle = MwmSet::MwmHandle();
+        activeFeature = -1;
+        activeMap = ref[0];
+        activeVersion = ref[1];
+        auto name = static_cast<jstring>(env->GetObjectArrayElement(names, static_cast<jsize>(activeMap)));
+        if (!name || env->ExceptionCheck())
+          return nullptr;
+        activeName = jni::ToNativeString(env, name);
+        env->DeleteLocalRef(name);
+        auto const id = dataSource.GetMwmIdByCountryFile(platform::CountryFile(activeName));
+        if (!id.IsAlive() || id.GetInfo()->GetVersion() != activeVersion)
+          continue;
+        auto const previous = used.find(activeMap);
+        if (previous != used.end() && previous->second != id)
+          return nullptr;
+        handle = dataSource.GetMwmHandleById(id);
+        if (!handle.IsAlive())
+          continue;
+        source = std::make_unique<FeatureSource>(handle);
+        loader = std::make_unique<feature::AltitudeLoaderBase>(*handle.GetValue());
+        used.emplace(activeMap, id);
+        usedNames.emplace(activeMap, activeName);
+      }
+      if (!source || !loader || !stillCurrent())
+        continue;
+      if (activeFeature != ref[2])
+      {
+        activeFeature = ref[2];
+        feature.reset();
+        heights.clear();
+        auto const fid = static_cast<uint32_t>(activeFeature);
+        if (fid >= source->GetNumFeatures())
+          continue;
+        feature = source->GetOriginalFeature(fid);
+        if (!feature)
+          continue;
+        feature->ParseGeometry(FeatureType::BEST_GEOMETRY);
+        heights = loader->GetStoredAltitudes(fid, feature->GetPointsCount());
+      }
+      auto const index = static_cast<size_t>((ref[3] > 0 ? ref[3] : -ref[3]) - 1);
+      if (!feature || index >= heights.size() || heights.size() - index < 2)
+        continue;
+      auto const a = feature->GetPoint(index);
+      auto const b = feature->GetPoint(index + 1);
+      bool const forward = ref[3] > 0;
+      auto const from = forward ? a : b;
+      auto const to = forward ? b : a;
+      double const z0 = heights[forward ? index : index+1];
+      double const z1 = heights[forward ? index+1 : index];
+      double start = 0, end = 0;
+      auto const metric = [](double x0, double y0, double x1, double y1)
+      { return mercator::DistanceOnEarth({x0,y0}, {x1,y1}); };
+      if (stored_route_edge::Interpolate(from.x, from.y, to.x, to.y, z0, z1,
+                                        edge[0], edge[1], edge[2], edge[3], metric, start, end))
+      {
+        result[result.size()-2] = start;
+        result[result.size()-1] = end;
+      }
+    }
+    catch (RootException const & e)
+    {
+      LOG(LWARNING, ("Stored route height unavailable", e.what()));
+      feature.reset();
+      heights.clear();
+      loader.reset();
+      source.reset();
+      handle = MwmSet::MwmHandle();
+    }
+  }
+  if (env->CallBooleanMethod(stop, get) || env->ExceptionCheck())
+    return nullptr;
+  for (auto const & [index,id] : used)
+    if (dataSource.GetMwmIdByCountryFile(platform::CountryFile(usedNames.at(index))) != id)
+      return nullptr;
+  auto array = env->NewDoubleArray(static_cast<jsize>(result.size()));
+  if (array)
+    env->SetDoubleArrayRegion(array, 0, static_cast<jsize>(result.size()), result.data());
+  return array;
 }
 
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetRouteElevationSamples(

@@ -348,6 +348,19 @@ public:
   /// \return False if current route is invalid or doesn't have altitudes.
   bool GetRouteAltitudesAndDistancesM(DistanceAltitude & da) const;
 
+  // Immutable wire snapshot for optional stored MWM profile. Only the GUI
+  // thread accesses the routing session and NumMwmIds. No map payload reads.
+  struct MwmProfileSnapshot
+  {
+    std::vector<std::string> m_countries;
+    // map table index (-1 unavailable), map version, feature id, signed
+    // directed segment index (index+1, negative for reverse).
+    std::vector<int64_t> m_refs;
+    // Mercator start x/y, end x/y, cumulative start/end metres.
+    std::vector<double> m_edges;
+  };
+  bool GetMwmProfileSnapshot(MwmProfileSnapshot & out) const;
+
   uint32_t OpenRoutePointsTransaction();
   void ApplyRoutePointsTransaction(uint32_t transactionId);
   void CancelRoutePointsTransaction(uint32_t transactionId);

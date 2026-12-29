@@ -2147,6 +2147,73 @@ bool RoutingManager::GetRouteAltitudesAndDistancesM(DistanceAltitude & da) const
   return m_routingSession.GetRouteAltitudesAndDistancesM(da.m_distances, da.m_altitudes);
 }
 
+bool RoutingManager::GetMwmProfileSnapshot(MwmProfileSnapshot & out) const
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  out = {};
+  if (!m_numMwmIDs || !m_routingSession.IsRouteValid())
+    return false;
+  auto const & dataSource = m_callbacks.m_dataSourceGetter();
+  // Cache only lightweight map identities while copying the route.
+  std::map<routing::NumMwmId, std::pair<int64_t, int64_t>> maps;
+  bool valid = false;
+  m_routingSession.RouteCall([&](routing::Route const & route)
+  {
+    auto const & points = route.GetPoly().GetPoints();
+    auto const & segments = route.GetRouteSegments();
+    auto const & distances = route.GetSegDistanceMeters();
+    if (points.size() < 2 || points.size() > 20000 ||
+        segments.size() + 1 != points.size() || distances.size() != segments.size())
+      return;
+
+    out.m_refs.reserve(segments.size() * 4);
+    out.m_edges.reserve(segments.size() * 6);
+    double previous = 0;
+    for (size_t i = 0; i < segments.size(); ++i)
+    {
+      auto const & a = points[i];
+      auto const & b = points[i + 1];
+      double const end = distances[i];
+      if (!std::isfinite(end) || end < previous || end > 100000000 ||
+          !std::isfinite(a.x) || !std::isfinite(a.y) ||
+          !std::isfinite(b.x) || !std::isfinite(b.y))
+        return;
+      out.m_edges.insert(out.m_edges.end(), {a.x, a.y, b.x, b.y, previous, end});
+      previous = end;
+      auto const & segment = segments[i].GetSegment();
+      int64_t map = -1, version = 0;
+      // Refuse fake connectors and a mismatched route/polyline index.
+      if (segment.IsRealSegment() && b == segments[i].GetJunction().GetPoint() &&
+          m_numMwmIDs->ContainsFileForMwm(segment.GetMwmId()))
+      {
+        auto const id = segment.GetMwmId();
+        auto it = maps.find(id);
+        if (it == maps.end())
+        {
+          auto const & country = m_numMwmIDs->GetFile(id);
+          auto const mwm = dataSource.GetMwmIdByCountryFile(country);
+          if (mwm.IsAlive())
+          {
+            map = static_cast<int64_t>(out.m_countries.size());
+            version = mwm.GetInfo()->GetVersion();
+            out.m_countries.push_back(country.GetName());
+          }
+          it = maps.emplace(id, std::make_pair(map, version)).first;
+        }
+        map = it->second.first;
+        version = it->second.second;
+      }
+      int64_t const directed = static_cast<int64_t>(segment.GetSegmentIdx()) + 1;
+      out.m_refs.insert(out.m_refs.end(), {map, version, static_cast<int64_t>(segment.GetFeatureId()),
+                                         segment.IsForward() ? directed : -directed});
+    }
+    valid = previous > 0;
+  });
+  if (!valid)
+    out = {};
+  return valid;
+}
+
 void RoutingManager::DistanceAltitude::Simplify(double altitudeDeviation)
 {
   class IterT

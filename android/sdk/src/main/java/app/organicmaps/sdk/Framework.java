@@ -120,6 +120,11 @@ public class Framework
   @Nullable public static native double[] nativeGetRouteTerrainGeometry();
   /** Exact native route identity, zero when no valid route. GUI thread only. */
   public static native long nativeGetRouteTerrainId();
+  /** GUI-thread immutable road reference snapshot: String[], long[], double[]. */
+  @Nullable public static native Object[] nativeGetMwmRouteSnapshot();
+  /** Worker-only strict MWM edge profile. Missing edges have NaN heights. */
+  @Nullable public static native double[] nativeReadMwmRouteProfile(String[] names,long[] refs,double[] edges,
+      java.util.concurrent.atomic.AtomicBoolean stop);
 
   /** Rebuild native overview tiles when the coverage setting changes. */
   public static native void nativeSetDownloadedAreasEnabled(boolean enabled);
