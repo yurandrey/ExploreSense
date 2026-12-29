@@ -1,0 +1,248 @@
+package app.organicmaps.terrain;
+
+import java.io.DataInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/** Local catalog of managed datasets. No automatic selection, deletion,
+ * migration, downloads or cross-datum fallback. Use off the UI thread.
+ * One private directory, one application process, no external writers.
+ * The application persists the selected ID separately if desired. */
+public final class TerrainCatalog
+{
+  public static final int MAX_DATASETS=128;
+  private static final Pattern ID=Pattern.compile("[a-z0-9][a-z0-9_-]{0,63}");
+  private static final Object LOCK=new Object();
+  private final File root;
+  private String selected;
+  private boolean calculating;
+
+  public enum Format { HGT, DGED, COG }
+
+  public record Dataset(String id,Format format,TerrainSurface.Info info,int tiles,
+      long recordBytes,long budget,int interruptedImports) {}
+  public record Entry(String id,Dataset dataset,String error)
+  {
+    public boolean available() { return dataset!=null; }
+  }
+
+  public TerrainCatalog(File directory) throws IOException
+  {
+    if(directory==null) throw new IllegalArgumentException("Missing DEM catalog directory");
+    root=directory.getCanonicalFile();
+    if(!root.isDirectory()) throw new IOException("DEM catalog directory unavailable");
+  }
+
+  private File child(String id) throws IOException
+  {
+    if(id==null || !ID.matcher(id).matches())
+      throw new IllegalArgumentException("Invalid DEM dataset ID");
+    File dir=new File(root,id);
+    if(!dir.getCanonicalFile().equals(dir)) throw new IOException("Aliased DEM dataset path");
+    return dir;
+  }
+
+  private File[] entries() throws IOException
+  {
+    File[] files=root.listFiles();
+    if(files==null || files.length>MAX_DATASETS)
+      throw new IOException("DEM catalog unavailable or too many entries");
+    Arrays.sort(files,Comparator.comparing(File::getName));
+    return files;
+  }
+
+  private static final class Opened
+  {
+    final TerrainStore hgt;
+    final CopernicusStore cop;
+    Opened(TerrainStore hgt,CopernicusStore cop) { this.hgt=hgt;this.cop=cop; }
+    TerrainSurface source(long cache) throws IOException
+    { return hgt!=null?hgt.source(cache):cop.source(cache); }
+    Dataset describe(String id) throws IOException
+    {
+      var info=source(0).info();
+      if(hgt!=null)
+      {
+        var c=hgt.coverage();
+        return new Dataset(id,Format.HGT,info,c.tiles().size(),c.recordBytes(),c.budget(),
+            c.interruptedImports());
+      }
+      var c=cop.coverage();
+      return new Dataset(id,cop.description().layout()==CopernicusStore.Layout.CROPPED_COG?
+          Format.COG:Format.DGED,info,c.tiles().size(),c.recordBytes(),c.budget(),c.interruptedImports());
+    }
+  }
+
+  private Opened open(String id) throws IOException
+  {
+    File dir=child(id);
+    if(!dir.isDirectory()) throw new IOException("DEM dataset directory unavailable");
+    File manifest=new File(dir,"dataset.esd");
+    if(!manifest.getCanonicalFile().equals(manifest) || !manifest.isFile())
+      throw new IOException("Missing or aliased DEM manifest");
+    int magic;
+    try(var in=new DataInputStream(new FileInputStream(manifest))) { magic=in.readInt(); }
+    // The corresponding store still verifies the complete manifest digest.
+    return switch(magic)
+    {
+      case 0x45534431 -> new Opened(TerrainStore.open(dir),null);
+      case 0x45534432,0x45534433 -> new Opened(null,CopernicusStore.open(dir));
+      default -> throw new IOException("Unsupported DEM manifest");
+    };
+  }
+
+  /** Report broken entries explicitly; do not make them look empty. */
+  public List<Entry> list() throws IOException
+  {
+    synchronized(LOCK)
+    {
+      List<Entry> out=new ArrayList<>();
+      for(File file:entries())
+      {
+        String id=file.getName();
+        try { out.add(new Entry(id,open(id).describe(id),null)); }
+        catch(IOException | IllegalArgumentException e)
+        { out.add(new Entry(id,null,e.getMessage()==null?"Invalid DEM dataset":e.getMessage())); }
+      }
+      return List.copyOf(out);
+    }
+  }
+
+  private void mutable()
+  {
+    if(calculating) throw new IllegalStateException("DEM calculation in progress");
+  }
+
+  private File createDirectory(String id) throws IOException
+  {
+    File dir=child(id);
+    if(entries().length>=MAX_DATASETS || dir.exists() || !dir.mkdir())
+      throw new IOException("Cannot create new DEM dataset directory");
+    return dir;
+  }
+
+  public Dataset createHgt(String id,TerrainStore.Description description) throws IOException
+  {
+    if(description==null) throw new IllegalArgumentException("Missing DEM description");
+    synchronized(LOCK)
+    {
+      mutable();
+      File dir=createDirectory(id);
+      // A failure leaves a visible directory for review, never overwrites
+      // or recursively deletes anything on behalf of the caller.
+      TerrainStore.create(dir,description);
+      return open(id).describe(id);
+    }
+  }
+
+  public Dataset createCopernicus(String id,CopernicusStore.Description description) throws IOException
+  {
+    if(description==null) throw new IllegalArgumentException("Missing DEM description");
+    synchronized(LOCK)
+    {
+      mutable();
+      CopernicusStore.create(createDirectory(id),description);
+      return open(id).describe(id);
+    }
+  }
+
+  public Dataset select(String id) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      mutable();
+      Dataset data=open(id).describe(id);
+      selected=id;
+      return data;
+    }
+  }
+
+  public String selectedId()
+  { synchronized(LOCK) { return selected; } }
+
+  public void clearSelection()
+  { synchronized(LOCK) { mutable();selected=null; } }
+
+  public TerrainCoverage.Plan plan(String id,TerrainRegion region,TerrainCoverage.Purpose purpose)
+      throws IOException
+  {
+    synchronized(LOCK)
+    {
+      var s=open(id);
+      return s.hgt!=null?TerrainCoverage.plan(s.hgt,region,purpose):
+          TerrainCoverage.plan(s.cop,region,purpose);
+    }
+  }
+
+  public boolean importHgt(String id,String name,InputStream data) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      mutable();
+      var s=open(id);
+      if(s.hgt==null) throw new IOException("Selected dataset is not HGT");
+      return s.hgt.importTile(name,data);
+    }
+  }
+
+  public boolean importCopernicus(String id,TerrainTileKey key,File data) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      mutable();
+      var s=open(id);
+      if(s.cop==null) throw new IOException("Selected dataset is not Copernicus");
+      return s.cop.importTile(key,data);
+    }
+  }
+
+  public void verify(String id) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      var s=open(id);
+      if(s.hgt!=null) s.hgt.verifyAll(); else s.cop.verifyAll();
+    }
+  }
+
+  public int discardInterruptedImports(String id) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      mutable();
+      var s=open(id);
+      return s.hgt!=null?s.hgt.discardInterruptedImports():s.cop.discardInterruptedImports();
+    }
+  }
+
+  @FunctionalInterface public interface Calculation<T>
+  { T run(TerrainSurface source) throws IOException; }
+
+  /** Fresh source for each operation, with bounded cache. Caller must not
+   * retain the source or call catalog mutations from the callback. */
+  public <T> T calculate(long cacheBytes,Calculation<T> calculation) throws IOException
+  {
+    if(calculation==null) throw new IllegalArgumentException("Missing DEM calculation");
+    synchronized(LOCK)
+    {
+      mutable();
+      if(selected==null) throw new IOException("No DEM dataset selected");
+      var source=open(selected).source(cacheBytes);
+      calculating=true;
+      try { return calculation.run(source); }
+      finally
+      {
+        if(source instanceof HgtTerrainSource h) h.clearCache();
+        if(source instanceof CopernicusTerrainSource c) c.clearCache();
+        calculating=false;
+      }
+    }
+  }
+}
