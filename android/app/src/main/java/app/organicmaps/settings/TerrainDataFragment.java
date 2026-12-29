@@ -130,6 +130,7 @@ public final class TerrainDataFragment extends Fragment
 
   @Override public void onPause()
   {
+    mapApproval++;
     dismissDialog();
     super.onPause();
   }
@@ -229,17 +230,15 @@ public final class TerrainDataFragment extends Fragment
   {
     if(page==null || busy || !isResumed() || mapRoot==null) return;
     if(review!=null && !review.allowed()) return;
-    if(mapSubmitted)
-    {
-      if(review!=null && review.missingCount()>0) startDownload(review);
-      return;
-    }
-    if(review!=null && (!review.regions().equals(mapRegions) ||
-        !java.util.Arrays.equals(mapBounds,
-            app.organicmaps.sdk.downloader.MapManager.nativeGetTerrainLeafBounds(mapRoot))))
+    if(review!=null && (!review.regions().equals(mapRegions) || !sameMapSelection()))
     {
       android.widget.Toast.makeText(requireContext(),R.string.es_ui_dem_bundle_changed,
           android.widget.Toast.LENGTH_LONG).show();
+      return;
+    }
+    if(mapSubmitted)
+    {
+      if(review!=null && review.missingCount()>0) startDownload(review);
       return;
     }
     long token=generation,approval=++mapApproval;
@@ -248,9 +247,22 @@ public final class TerrainDataFragment extends Fragment
           if(page==null || token!=generation || approval!=mapApproval || !isResumed() || busy) return;
           mapApproval++;
           mapSubmitted=true;
+          if(review!=null && !sameMapSelection())
+          {
+            renderMapOptions();
+            android.widget.Toast.makeText(requireContext(),R.string.es_ui_dem_bundle_changed,
+                android.widget.Toast.LENGTH_LONG).show();
+            return;
+          }
           if(review!=null && review.missingCount()>0) startDownload(review);
           else renderMapOptions();
         }));
+  }
+
+  private boolean sameMapSelection()
+  {
+    return mapRoot!=null && java.util.Arrays.equals(mapBounds,
+        app.organicmaps.sdk.downloader.MapManager.nativeGetTerrainLeafBounds(mapRoot));
   }
 
   private void mutate(Callable<?> work)
