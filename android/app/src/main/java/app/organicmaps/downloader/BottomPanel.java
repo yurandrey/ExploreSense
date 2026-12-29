@@ -34,7 +34,8 @@ class BottomPanel
     @Override
     public void onClick(View v)
     {
-      MapManagerHelper.warn3gAndDownload(mFragment.requireActivity(), mFragment.getCurrentRoot(), null);
+      CountryItem item=CountryItem.fill(mFragment.getCurrentRoot());
+      MapTerrainDownloads.request(mFragment.requireActivity(),item.id,item.name,item.bytesToDownload,false);
     }
   };
 
