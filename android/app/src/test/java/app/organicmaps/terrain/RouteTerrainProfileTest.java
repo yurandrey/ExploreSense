@@ -43,9 +43,16 @@ public final class RouteTerrainProfileTest
     assertTrue(RouteTerrainProfile.noSelection().permitsMwmFallback());
     var absent=RouteTerrainProfile.calculate(surface(TerrainGrid.Datum.EGM2008,1.0/1200,
         p->reading(TerrainSurface.Status.NO_TILE)),POINTS,()->false);
-    assertEquals(RouteTerrainProfile.State.ABSENT,absent.state());
+    assertEquals(RouteTerrainProfile.State.ALL_MISSING,absent.state());
     assertFalse(absent.permitsMwmFallback());assertNull(absent.chart());
     assertEquals(90,absent.profile().requestedMaxStepMeters(),0);
+    var confirmed=RouteTerrainProfile.confirmAbsence(absent,java.util.Set.of(new TerrainTileKey(20,20)),()->false);
+    assertEquals(RouteTerrainProfile.State.ABSENT,confirmed.state());
+    assertTrue(confirmed.permitsMwmFallback());
+    var adjacent=RouteTerrainProfile.confirmAbsence(absent,java.util.Set.of(new TerrainTileKey(-1,1)),()->false);
+    assertEquals(RouteTerrainProfile.State.INCOMPLETE,adjacent.state());
+    assertFalse(adjacent.permitsMwmFallback());
+    assertThrows(InterruptedIOException.class,()->RouteTerrainProfile.confirmAbsence(absent,java.util.Set.of(),()->true));
     var voids=RouteTerrainProfile.calculate(surface(TerrainGrid.Datum.EGM2008,1.0/1200,
         p->reading(TerrainSurface.Status.NO_DATA)),POINTS,()->false);
     assertEquals(RouteTerrainProfile.State.INCOMPLETE,voids.state());
@@ -54,6 +61,36 @@ public final class RouteTerrainProfileTest
         p->reading(p.longitude()==0?TerrainSurface.Status.AVAILABLE:TerrainSurface.Status.NO_TILE)),POINTS,()->false);
     assertEquals(RouteTerrainProfile.State.INCOMPLETE,partial.state());
     assertFalse(partial.permitsMwmFallback());assertNull(partial.chart());
+  }
+
+  @Test public void absenceProofWrapsDateLineAndConservativelyHandlesPolarBands() throws IOException
+  {
+    var source=surface(TerrainGrid.Datum.EGM2008,1.0/1200,p->reading(TerrainSurface.Status.NO_TILE));
+    var dateline=RouteTerrainProfile.calculate(source,
+        RouteTerrainProfile.geometry(new double[]{0,179.999,0,180}),()->false);
+    assertFalse(RouteTerrainProfile.confirmAbsence(dateline,java.util.Set.of(new TerrainTileKey(0,-180)),()->false)
+        .permitsMwmFallback());
+    var polar=RouteTerrainProfile.calculate(source,
+        RouteTerrainProfile.geometry(new double[]{89.9,0,89.9001,0}),()->false);
+    assertFalse(RouteTerrainProfile.confirmAbsence(polar,java.util.Set.of(new TerrainTileKey(89,90)),()->false)
+        .permitsMwmFallback());
+  }
+
+  @Test public void knownRunsRetainSingletonsAndDoNotBridgeMissingValues() throws IOException
+  {
+    var points=RouteTerrainProfile.geometry(new double[]{0,0,0,.001,0,.002,0,.003,0,.004});
+    var r=TerrainProfile.calculate(surface(TerrainGrid.Datum.EGM2008,1.0/1200,p->{
+      if(p.longitude()==.002 || p.longitude()==.004) return reading(TerrainSurface.Status.NO_TILE);
+      return new TerrainSurface.Reading(TerrainSurface.Status.AVAILABLE,10+p.longitude()*1000);
+    }),points,200,20,()->false);
+    var runs=RouteTerrainProfile.knownRuns(r);
+    assertEquals(2,runs.size());
+    assertEquals(2,runs.get(0).size());assertEquals(1,runs.get(1).size());
+    assertEquals(points.get(3),runs.get(1).get(0).point());
+    assertEquals(1,r.statistics().knownAscentMeters(),1e-8);
+    assertEquals(0,r.statistics().knownDescentMeters(),0);
+    assertThrows(UnsupportedOperationException.class,()->runs.get(0).clear());
+    assertThrows(UnsupportedOperationException.class,()->runs.clear());
   }
 
   @Test public void wrongDatumCancellationAndLimitsAreErrors()

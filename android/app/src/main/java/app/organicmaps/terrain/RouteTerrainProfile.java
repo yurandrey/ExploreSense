@@ -5,6 +5,8 @@ import app.organicmaps.sdk.measurements.RouteElevation;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.io.InterruptedIOException;
 import java.util.function.BooleanSupplier;
 
 /** Selected DSM route profile. Absence, voids and partial coverage are
@@ -12,14 +14,13 @@ import java.util.function.BooleanSupplier;
 public final class RouteTerrainProfile
 {
   private RouteTerrainProfile() {}
-  public enum State { NO_SELECTION, ABSENT, INCOMPLETE, COMPLETE }
+  public enum State { NO_SELECTION, ALL_MISSING, ABSENT, INCOMPLETE, COMPLETE }
+  public static final int MAX_DRAWABLE_RUNS=512;
   public record Result(State state,TerrainProfile.Result profile,RouteElevation chart)
   {
-    /** NO_TILE can also mean a missing interpolation neighbor in a COG.
-     * With an active dataset, require a separate inventory proof before
-     * offering MWM; this result alone never authorizes that fallback. */
+    /** A selected dataset requires inventory proof of absence before fallback. */
     public boolean permitsMwmFallback()
-    { return state==State.NO_SELECTION; }
+    { return state==State.NO_SELECTION || state==State.ABSENT; }
   }
 
   public static List<TerrainGeometry.Point> geometry(double[] pairs)
@@ -35,6 +36,60 @@ public final class RouteTerrainProfile
 
   public static Result noSelection() { return new Result(State.NO_SELECTION,null,null); }
 
+  /** Conservative sampled coverage proof. The one-degree neighborhood
+   * contains all possible closed-grid and cropped-grid interpolation owners.
+   * At polar latitude bands all longitudes in the neighboring bands are
+   * considered. Nearby installed tiles block fallback, even if not needed
+   * for a particular interpolation. This is not a continuous coverage proof. */
+  static Result confirmAbsence(Result result,Set<TerrainTileKey> installed,BooleanSupplier stop)
+      throws IOException
+  {
+    if(result.state()!=State.ALL_MISSING) return result;
+    for(var sample:result.profile().samples())
+    {
+      if(Thread.currentThread().isInterrupted() || stop.getAsBoolean())
+        throw new InterruptedIOException("Route profile cancelled");
+      var p=sample.point();
+      var key=TerrainTileKey.at(p.latitude(),p.longitude());
+      for(int south=Math.max(-90,key.south()-1);south<=Math.min(89,key.south()+1);south++)
+      {
+        if(Math.abs(p.latitude())>=89)
+        {
+          for(int west=-180;west<180;west++)
+            if(installed.contains(new TerrainTileKey(south,west)))
+              return new Result(State.INCOMPLETE,result.profile(),null);
+        }
+        else
+          for(int dx=-1;dx<=1;dx++)
+          {
+            int west=(key.west()+dx+540)%360-180;
+            if(installed.contains(new TerrainTileKey(south,west)))
+              return new Result(State.INCOMPLETE,result.profile(),null);
+          }
+      }
+    }
+    return new Result(State.ABSENT,result.profile(),null);
+  }
+
+  /** Contiguous known runs, never interpolate across unknown samples.
+   * Single known points are retained as singleton runs. */
+  public static List<List<TerrainProfile.Sample>> knownRuns(TerrainProfile.Result profile)
+  {
+    var runs=new ArrayList<List<TerrainProfile.Sample>>();
+    var current=new ArrayList<TerrainProfile.Sample>();
+    for(var sample:profile.samples())
+    {
+      if(sample.reading().available()) current.add(sample);
+      else if(!current.isEmpty())
+      {
+        runs.add(List.copyOf(current));
+        current.clear();
+      }
+    }
+    if(!current.isEmpty()) runs.add(List.copyOf(current));
+    return List.copyOf(runs);
+  }
+
   public static Result calculate(TerrainSurface source,List<TerrainGeometry.Point> vertices,
       BooleanSupplier stop) throws IOException
   {
@@ -46,7 +101,7 @@ public final class RouteTerrainProfile
     if(!(result.statistics().distanceMeters()>0))
       throw new IllegalArgumentException("Empty route geometry");
     if(result.samples().stream().allMatch(s->s.reading().status()==TerrainSurface.Status.NO_TILE))
-      return new Result(State.ABSENT,result,null);
+      return new Result(State.ALL_MISSING,result,null);
     if(!result.statistics().complete())
       return new Result(State.INCOMPLETE,result,null);
     double[] pairs=new double[result.samples().size()*2];

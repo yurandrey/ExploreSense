@@ -269,6 +269,20 @@ public final class TerrainCatalog
     }
   }
 
+  /** Hold the catalog lock across sampling and the conservative absence proof. */
+  RouteTerrainProfile.Result routeProfile(long cacheBytes,List<TerrainGeometry.Point> vertices,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      var result=calculate(cacheBytes,source->RouteTerrainProfile.calculate(source,vertices,stop));
+      if(result.state()!=RouteTerrainProfile.State.ALL_MISSING) return result;
+      var opened=active(selected);
+      if(opened.cop==null) throw new IOException("Route terrain requires Copernicus");
+      return RouteTerrainProfile.confirmAbsence(result,new java.util.HashSet<>(opened.cop.coverage().tiles()),stop);
+    }
+  }
+
   @FunctionalInterface public interface Calculation<T>
   { T run(TerrainSurface source) throws IOException; }
 

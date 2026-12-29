@@ -237,7 +237,11 @@ public final class TerrainData
     if(expectedId==null) return RouteTerrainProfile.noSelection();
     // Legacy Float32 Copernicus tiles can exceed 16 MiB. Keep a single
     // full tile cacheable; new block storage remains bounded by the same budget.
-    return calculate(context,64L*1024*1024,source->RouteTerrainProfile.calculate(source,vertices,stop));
+    var catalog=catalog(context);
+    catalog.select(expectedId);
+    calculating=true;
+    try { return catalog.routeProfile(64L*1024*1024,vertices,stop); }
+    finally { calculating=false; }
   }
 
   /** Revalidate persisted ID on every operation; missing/corrupt selection
