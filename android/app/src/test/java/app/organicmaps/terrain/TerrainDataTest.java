@@ -92,4 +92,35 @@ public final class TerrainDataTest
     TerrainData.select(context,null);
     assertNull(TerrainData.selectedId(context));
   }
+  @Test public void mapDownloadPolicyPersistsIndependentlyOfActiveSource() throws Exception
+  {
+    File files=folder.newFolder(),cache=folder.newFolder();
+    String suffix=java.util.UUID.randomUUID().toString();
+    Context first=local(files,cache,suffix),second=local(files,cache,suffix);
+    assertEquals(TerrainData.MapDownloadMode.OFF,TerrainData.mapDownloadMode(first));
+    TerrainData.createHgt(first,"hgt",description());
+    TerrainData.select(first,"hgt");
+    TerrainData.setMapDownloadMode(first,TerrainData.MapDownloadMode.GLO30);
+    assertEquals(TerrainData.MapDownloadMode.GLO30,TerrainData.mapDownloadMode(second));
+    assertEquals(TerrainDownload.Provider.GLO30,TerrainData.mapDownloadMode(second).provider());
+    TerrainData.setMapDownloadMode(second,TerrainData.MapDownloadMode.GLO90);
+    assertEquals(TerrainDownload.Provider.GLO90,TerrainData.mapDownloadMode(first).provider());
+    TerrainData.setMapDownloadMode(second,TerrainData.MapDownloadMode.OFF);
+    assertNull(TerrainData.mapDownloadMode(first).provider());
+    assertEquals("hgt",TerrainData.selectedId(first));
+    assertEquals(1,TerrainData.inventory(first).entries().size());
+  }
+
+  @Test public void unknownMapPolicyFailsClosedWithoutChangingData() throws Exception
+  {
+    Context context=local(folder.newFolder(),folder.newFolder(),java.util.UUID.randomUUID().toString());
+    var prefs=context.getSharedPreferences("exploresense_terrain",Context.MODE_PRIVATE);
+    assertTrue(prefs.edit().putString("map_download_mode","unknown").commit());
+    assertEquals(TerrainData.MapDownloadMode.OFF,TerrainData.mapDownloadMode(context));
+    assertTrue(prefs.edit().putInt("map_download_mode",123).commit());
+    assertEquals(TerrainData.MapDownloadMode.OFF,TerrainData.mapDownloadMode(context));
+    assertThrows(IllegalArgumentException.class,()->TerrainData.setMapDownloadMode(context,null));
+    assertTrue(TerrainData.inventory(context).entries().isEmpty());
+  }
+
 }
