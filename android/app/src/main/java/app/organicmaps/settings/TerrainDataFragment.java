@@ -34,10 +34,12 @@ public final class TerrainDataFragment extends Fragment
   public static final String EXTRA_REGION="es_dem_map_region";
   public static final String EXTRA_MAP_ROOT="es_dem_map_root",EXTRA_MAP_NAME="es_dem_map_name",
       EXTRA_MAP_BYTES="es_dem_map_bytes",EXTRA_MAP_BOUNDS="es_dem_map_bounds",
-      EXTRA_MAP_WORKSPACE="es_dem_map_workspace";
+      EXTRA_MAP_WORKSPACE="es_dem_map_workspace",
+      EXTRA_TERRAIN_ONLY="es_dem_terrain_only",EXTRA_PREFERRED_PROVIDER="es_dem_preferred_provider";
   private String mapRoot,mapName;
   private long mapBytes;
-  private boolean mapWorkspace,mapSubmitted;
+  private boolean mapWorkspace,mapSubmitted,terrainOnly;
+  private TerrainDownload.Provider preferredProvider;
   private double[] mapBounds;
   private java.util.List<TerrainRegion> mapRegions=java.util.List.of();
   private long mapApproval;
@@ -64,6 +66,11 @@ public final class TerrainDataFragment extends Fragment
       mapName=args.getString(EXTRA_MAP_NAME);
       mapBytes=Math.max(0,args.getLong(EXTRA_MAP_BYTES));
       mapWorkspace=args.getBoolean(EXTRA_MAP_WORKSPACE);
+      terrainOnly=args.getBoolean(EXTRA_TERRAIN_ONLY);
+      String preferred=args.getString(EXTRA_PREFERRED_PROVIDER);
+      if(preferred!=null && !terrainOnly)
+        try { preferredProvider=TerrainDownload.Provider.valueOf(preferred); }
+        catch(IllegalArgumentException ignored) { preferredProvider=null; }
       mapBounds=args.getDoubleArray(EXTRA_MAP_BOUNDS);
       if(mapRoot!=null && mapBounds!=null && mapBounds.length>0 &&
           mapBounds.length<=2048 && mapBounds.length%4==0)
@@ -119,7 +126,10 @@ public final class TerrainDataFragment extends Fragment
   @Override public void onViewCreated(@NonNull View view,@Nullable Bundle state)
   {
     super.onViewCreated(view,state);
-    refresh();
+    if(mapRoot!=null && !terrainOnly && !mapSubmitted && preferredProvider!=null &&
+        !mapRegions.isEmpty() && state==null)
+      prepareMapReview(preferredProvider);
+    else refresh();
   }
 
   @Override public void onResume()
@@ -178,7 +188,7 @@ public final class TerrainDataFragment extends Fragment
           page.body.removeAllViews();
           page.heading(page.body,R.string.es_ui_dem_error);
           page.text(page.body,14,false).setText(e.getMessage());
-          if(mapRoot!=null && !mapSubmitted)
+          if(mapRoot!=null && !terrainOnly && !mapSubmitted)
             page.button(page.body,R.string.es_ui_dem_bundle_map_only).setOnClickListener(v->submitMaps(null));
           page.button(page.body,R.string.es_ui_dem_refresh).setOnClickListener(v->refresh());
           deliverImport();
@@ -202,12 +212,16 @@ public final class TerrainDataFragment extends Fragment
     if(page==null) return;
     page.body.removeAllViews();
     var card=page.card(page.body);
-    page.heading(card,R.string.es_ui_dem_bundle_title);
+    page.heading(card,terrainOnly?R.string.es_ui_dem_region_only:R.string.es_ui_dem_bundle_title);
     page.text(card,18,false).setText(mapName==null?mapRoot:mapName);
-    page.text(card,14,false).setText(getString(R.string.es_ui_dem_bundle_map_size,(mapBytes+MIB-1)/MIB));
-    page.description(card,R.string.es_ui_dem_bundle_intro);
-    if(mapSubmitted) page.description(card,R.string.es_ui_dem_bundle_map_queued);
-    else page.button(card,R.string.es_ui_dem_bundle_map_only).setOnClickListener(v->submitMaps(null));
+    if(!terrainOnly)
+    {
+      page.text(card,14,false).setText(getString(R.string.es_ui_dem_bundle_map_size,(mapBytes+MIB-1)/MIB));
+      page.description(card,R.string.es_ui_dem_bundle_intro);
+      if(mapSubmitted) page.description(card,R.string.es_ui_dem_bundle_map_queued);
+      else page.button(card,R.string.es_ui_dem_bundle_map_only).setOnClickListener(v->submitMaps(null));
+    }
+    else page.description(card,R.string.es_ui_dem_region_only_help);
     if(mapRegions.isEmpty())
     {
       page.description(card,R.string.es_ui_dem_region_unavailable);
@@ -215,15 +229,21 @@ public final class TerrainDataFragment extends Fragment
     }
     for(var provider:TerrainDownload.Provider.values())
     {
-      int label=provider==TerrainDownload.Provider.GLO30?
-          R.string.es_ui_dem_bundle_30:R.string.es_ui_dem_bundle_90;
+      int label=terrainOnly || mapSubmitted?
+          (provider==TerrainDownload.Provider.GLO30?R.string.es_ui_dem_resolution_30:R.string.es_ui_dem_resolution_90):
+          (provider==TerrainDownload.Provider.GLO30?R.string.es_ui_dem_bundle_30:R.string.es_ui_dem_bundle_90);
       page.primaryButton(card,label).setOnClickListener(v->{
         if(!isResumed() || busy) return;
-        Context context=app();
-        run(()->TerrainData.prepareDownload(context,provider,mapRegions,TerrainDownload.DEFAULT_BUDGET),
-            this::reviewDownload);
+        prepareMapReview(provider);
       });
     }
+  }
+
+  private void prepareMapReview(TerrainDownload.Provider provider)
+  {
+    Context context=app();
+    run(()->TerrainData.prepareDownload(context,provider,mapRegions,TerrainDownload.DEFAULT_BUDGET),
+        this::reviewDownload);
   }
 
   private void submitMaps(@Nullable TerrainDownload.Review review)
@@ -236,7 +256,7 @@ public final class TerrainDataFragment extends Fragment
           android.widget.Toast.LENGTH_LONG).show();
       return;
     }
-    if(mapSubmitted)
+    if(terrainOnly || mapSubmitted)
     {
       if(review!=null && review.missingCount()>0) startDownload(review);
       return;
@@ -277,6 +297,10 @@ public final class TerrainDataFragment extends Fragment
     var overview=page.card(page.body);
     page.heading(overview,R.string.es_ui_dem_title);
     page.description(overview,R.string.es_ui_dem_intro);
+    page.heading(overview,R.string.es_ui_dem_map_policy);
+    var mode=TerrainData.mapDownloadMode(requireContext());
+    page.text(overview,14,false).setText(getString(R.string.es_ui_dem_map_policy_current,policyLabel(mode)));
+    page.button(overview,R.string.es_ui_dem_map_policy).setOnClickListener(v->chooseMapPolicy());
     page.text(overview,14,false).setText(getString(R.string.es_ui_dem_free,
         inventory.usableBytes()/MIB));
     String selected=inventory.selected();
@@ -337,6 +361,39 @@ public final class TerrainDataFragment extends Fragment
         page.button(card,R.string.es_ui_dem_cleanup).setOnClickListener(v->confirmCleanup(d));
       }
     }
+  }
+
+  private String policyLabel(TerrainData.MapDownloadMode mode)
+  {
+    return getString(switch(mode)
+    {
+      case OFF -> R.string.es_ui_dem_bundle_map_only;
+      case GLO30 -> R.string.es_ui_dem_bundle_30;
+      case GLO90 -> R.string.es_ui_dem_bundle_90;
+    });
+  }
+
+  private void chooseMapPolicy()
+  {
+    if(page==null || busy || !isResumed()) return;
+    dismissDialog();
+    var modes=TerrainData.MapDownloadMode.values();
+    var labels=new String[modes.length];
+    for(int i=0;i<modes.length;i++) labels[i]=policyLabel(modes[i]);
+    var selected=new int[]{TerrainData.mapDownloadMode(requireContext()).ordinal()};
+    dialog=new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.es_ui_dem_map_policy)
+        .setSingleChoiceItems(labels,selected[0],(d,i)->selected[0]=i)
+        .setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(android.R.string.ok,(d,w)->{
+          if(dialog!=d || !isResumed() || busy) return;
+          Context context=app();
+          var mode=modes[selected[0]];
+          mutate(()->{ TerrainData.setMapDownloadMode(context,mode);return null; });
+        }).create();
+    var reviewed=dialog;
+    reviewed.setOnDismissListener(d->{ if(dialog==reviewed) dialog=null; });
+    reviewed.show();
   }
 
   private LinearLayout form()
@@ -432,7 +489,7 @@ public final class TerrainDataFragment extends Fragment
     page.text(card,15,false).setText(getString(R.string.es_ui_dem_plan_counts,
         plan.missingPrimary().size(),plan.missingHalo().size(),
         (plan.missingRecordBytes()+MIB-1)/MIB,plan.remainingBudget()/MIB));
-    if(mapRoot!=null)
+    if(mapRoot!=null && !terrainOnly)
     {
       page.text(card,16,false).setText(getString(R.string.es_ui_dem_bundle_total,
           (mapBytes+MIB-1)/MIB,(plan.missingRecordBytes()+MIB-1)/MIB,
@@ -446,7 +503,7 @@ public final class TerrainDataFragment extends Fragment
     if(review.missingCount()==0)
     {
       page.description(card,R.string.es_ui_dem_already);
-      if(mapRoot!=null && !mapSubmitted)
+      if(mapRoot!=null && !terrainOnly && !mapSubmitted)
         page.primaryButton(card,R.string.es_ui_dem_bundle_start).setOnClickListener(v->submitMaps(review));
       if(review.existing()) page.primaryButton(card,R.string.es_ui_dem_select).setOnClickListener(v->{
         Context context=app();
@@ -454,7 +511,7 @@ public final class TerrainDataFragment extends Fragment
       });
     }
     else if(!review.allowed()) page.description(card,R.string.es_ui_dem_plan_blocked);
-    else page.primaryButton(card,mapRoot!=null && !mapSubmitted?
+    else page.primaryButton(card,mapRoot!=null && !terrainOnly && !mapSubmitted?
         R.string.es_ui_dem_bundle_start:R.string.es_ui_dem_download).setOnClickListener(v->{
       if(isResumed() && !busy)
       {
