@@ -36,3 +36,14 @@ No complete dependency SBOM, recursive licence scan, binary inventory or legal c
 7. Verify distribution and test at an explicitly authorized release checkpoint.
 
 This is a technical licensing assessment, not legal certification.
+
+## Repository migration evidence (2026-12-29)
+
+The repository policy and full GPLv3 text are now present on main. The original Apache licence and upstream NOTICE were compared byte-for-byte against c406ee979e38bb7eeb8c9d467cdf5e4c0687eed4 by Repository Check; the offline legal page contains the same GPL text and the Android asset resolves to the shared page. Existing upstream credits remain intact. The policy does not certify third-party compatibility.
+
+- [Repository Check 52604990254](https://github.com/yurandrey/ExploreSense/actions/runs/52604990254) inventoried 23 pinned submodules and tracked licence/notice files.
+- [Repository Check 52606162632](https://github.com/yurandrey/ExploreSense/actions/runs/52606162632) passed at 643b2e57f23840f3e691b3d4c67a8d0794215b4b. Text provenance search found Freepik in the credits (no specific icon source identified by this search), and gb-postcode-data in the credits, generator/postcode_points_builder.cpp, tools/python/maps_generator/var/etc/map_generator.ini.prod and tools/unix/maps/docker_maps_generator.sh. The generator reads an externally prepared postcode CSV; this is not evidence that GPLv2-only executable code is linked into the Android app. Determine the actual data terms, generated-map obligations and icon provenance before release. Do not remove attribution or navigation/search features based solely on a keyword match.
+- The tracked android/app/comaps-debug.keystore is the inherited deliberately shared debug key referenced by the debug signing configuration. Retained to preserve installability of test builds; not a trusted release key. The extension inventory found no other APK/AAB or matching keystore file at this checkpoint, but is not an exhaustive secret scan.
+- Inherited desktop packaging/app.comaps.comaps.metainfo.xml and iOS packaging still describe upstream CoMaps. These are dormant platform references, not ExploreSense release metadata. Do not ship those targets until port-specific branding, package IDs, licence metadata and distribution inventory are reviewed.
+
+Release approval remains blocked on the resolved runtime/native dependency and asset inventory (including the identified uncertain terms), exact corresponding source availability, and authorized Android/device acceptance. No APK was built or distributed in this migration.
