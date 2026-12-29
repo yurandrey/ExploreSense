@@ -38,13 +38,13 @@ public final class RouteTerrainProfileTest
     assertEquals(r.profile().statistics().distanceMeters(),r.chart().distanceM,0);
   }
 
-  @Test public void onlyEntirelyAbsentTilesPermitFallback() throws IOException
+  @Test public void missingSamplesDoNotAloneProveDatasetAbsence() throws IOException
   {
     assertTrue(RouteTerrainProfile.noSelection().permitsMwmFallback());
     var absent=RouteTerrainProfile.calculate(surface(TerrainGrid.Datum.EGM2008,1.0/1200,
         p->reading(TerrainSurface.Status.NO_TILE)),POINTS,()->false);
     assertEquals(RouteTerrainProfile.State.ABSENT,absent.state());
-    assertTrue(absent.permitsMwmFallback());assertNull(absent.chart());
+    assertFalse(absent.permitsMwmFallback());assertNull(absent.chart());
     assertEquals(90,absent.profile().requestedMaxStepMeters(),0);
     var voids=RouteTerrainProfile.calculate(surface(TerrainGrid.Datum.EGM2008,1.0/1200,
         p->reading(TerrainSurface.Status.NO_DATA)),POINTS,()->false);

@@ -76,6 +76,11 @@ allowed_types = {
     ("layout/fragment_edit_bookmark.xml", "save", "com.google.android.material.imageview.ShapeableImageView", "com.google.android.material.button.MaterialButton"),
     ("layout/position_chooser.xml", "done", "com.google.android.material.floatingactionbutton.FloatingActionButton", "com.google.android.material.button.MaterialButton"),
 }
+# The previous MWM preview bitmap is now an explicit DEM profile action.
+# Both variants and the single controller cast are reviewed together.
+for layout in ("layout/altitude_chart_panel.xml", "layout-land/altitude_chart_panel.xml"):
+    allowed_types.add((layout, "altitude_chart", "com.google.android.material.imageview.ShapeableImageView",
+                       "com.google.android.material.button.MaterialButton"))
 for ident in ("es_saved_track_analysis", "es_saved_track_graph",
               "es_saved_track_measurements", "es_saved_track_rests"):
     allowed_types.add(("layout/placepage_track_fragment.xml", ident, "Button", "com.google.android.material.button.MaterialButton"))
@@ -97,6 +102,9 @@ for ident in sorted({i for _, i, *_ in removed + changed}):
     print(f"Reviewed ID references: {ident} ({len(matches)})")
     for match in matches:
         print(match)
+    if ident == "altitude_chart":
+        assert len(matches) == 1 and "RoutingBottomMenuController.java" in matches[0] and \
+            "(MaterialButton)" in matches[0], "Unexpected route profile view type references"
     if ident == "tts_volume":
         assert not matches, "Obsolete speech control still referenced"
     if ident in ("es_saved_track_analysis", "map_buttons_bottom"):

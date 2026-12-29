@@ -51,9 +51,11 @@
       android:id="@+id/altitude_chart"
       style="@style/Widget.Material3.Button.TextButton"
       android:layout_height="wrap_content"
-      android:layout_width="wrap_content"
-      android:layout_weight="0"
+      android:layout_width="0dp"
+      android:layout_weight="1"
       android:layout_gravity="center_vertical"
+      android:maxLines="2"
+      android:ellipsize="end"
       android:text="@string/es_profile_title" />
 
     <com.google.android.material.textview.MaterialTextView

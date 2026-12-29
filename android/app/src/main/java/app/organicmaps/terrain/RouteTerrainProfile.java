@@ -15,8 +15,11 @@ public final class RouteTerrainProfile
   public enum State { NO_SELECTION, ABSENT, INCOMPLETE, COMPLETE }
   public record Result(State state,TerrainProfile.Result profile,RouteElevation chart)
   {
+    /** NO_TILE can also mean a missing interpolation neighbor in a COG.
+     * With an active dataset, require a separate inventory proof before
+     * offering MWM; this result alone never authorizes that fallback. */
     public boolean permitsMwmFallback()
-    { return state==State.NO_SELECTION || state==State.ABSENT; }
+    { return state==State.NO_SELECTION; }
   }
 
   public static List<TerrainGeometry.Point> geometry(double[] pairs)

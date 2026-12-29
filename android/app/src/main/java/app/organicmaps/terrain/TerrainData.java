@@ -235,7 +235,9 @@ public final class TerrainData
       throw new IOException("Terrain selection changed");
     if(stop.getAsBoolean()) throw new java.io.InterruptedIOException("Route profile cancelled");
     if(expectedId==null) return RouteTerrainProfile.noSelection();
-    return calculate(context,16L*1024*1024,source->RouteTerrainProfile.calculate(source,vertices,stop));
+    // Legacy Float32 Copernicus tiles can exceed 16 MiB. Keep a single
+    // full tile cacheable; new block storage remains bounded by the same budget.
+    return calculate(context,64L*1024*1024,source->RouteTerrainProfile.calculate(source,vertices,stop));
   }
 
   /** Revalidate persisted ID on every operation; missing/corrupt selection
