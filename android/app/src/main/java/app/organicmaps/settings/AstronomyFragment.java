@@ -66,6 +66,15 @@ public final class AstronomyFragment extends Fragment
   private TerrainGeometry.Point currentPosition;
   private PhoneMeasurements phone;
   private PhoneMeasurements.Subscription altitudeSubscription;
+  private final Runnable refreshAltitude=new Runnable()
+  {
+    @Override public void run()
+    {
+      if(!isResumed() || phone==null || altitudeSubscription==null) return;
+      phone.latestGnssHeight();
+      terrainMain.postDelayed(this,2000);
+    }
+  };
   private long selected;
   private EditText latitude, longitude, height;
   private Button date, time;
@@ -338,7 +347,9 @@ public final class AstronomyFragment extends Fragment
     }
     latitude.setText(String.format(Locale.ROOT, "%.6f", fix.getLatitude()));
     longitude.setText(String.format(Locale.ROOT, "%.6f", fix.getLongitude()));
-    currentPosition=new TerrainGeometry.Point(read(latitude),read(longitude));
+    try { currentPosition=new TerrainGeometry.Point(read(latitude),read(longitude)); }
+    catch(IllegalArgumentException ex) { currentPosition=null;return; }
+    startObserverMeasurements();
   }
 
   private void message(int id)
@@ -437,6 +448,7 @@ public final class AstronomyFragment extends Fragment
           var text=new StringBuilder(format(start,"yyyy-MM-dd")).append("\n")
               .append(getString(R.string.es_ui_astro_terrain_sampling,radius/1000,
                   settings.radialSpacingMeters()/2,settings.angularSpacingDegrees()));
+          text.append("\n").append(result.source().dataset()).append(" · ").append(result.source().release());
           if(result.observer().isEmpty())
           {
             terrainText.setText(text.append("\n").append(getString(R.string.es_ui_astro_terrain_missing)).toString());
@@ -649,16 +661,28 @@ public final class AstronomyFragment extends Fragment
   @Override public void onResume()
   {
     super.onResume();
+    if(currentPosition!=null) startObserverMeasurements();
+  }
+
+  private void startObserverMeasurements()
+  {
+    if(!isResumed() || altitudeSubscription!=null) return;
     phone=MwmApplication.from(requireContext()).getPhoneMeasurements();
     altitudeSubscription=phone.subscribe(EnumSet.of(app.organicmaps.sdk.measurements.Measurement.Quantity.AUTO_ALTITUDE_M));
-    phone.latestGnssHeight();
+    refreshAltitude.run();
+  }
+
+  private void stopObserverMeasurements()
+  {
+    terrainMain.removeCallbacks(refreshAltitude);
+    if(altitudeSubscription!=null) altitudeSubscription.close();
+    altitudeSubscription=null;phone=null;
   }
 
   @Override public void onPause()
   {
     clearTerrainResult();
-    if(altitudeSubscription!=null) altitudeSubscription.close();
-    altitudeSubscription=null;phone=null;
+    stopObserverMeasurements();
     dismissMomentPicker();
     stopPlayback();
     super.onPause();
@@ -760,6 +784,7 @@ public final class AstronomyFragment extends Fragment
     longitude.removeTextChangedListener(inputs);
     height.removeTextChangedListener(inputs);
     clearTerrainResult();
+    stopObserverMeasurements();
     observerHeight.removeTextChangedListener(inputs);
     terrainRadius.removeTextChangedListener(inputs);
     observerHeight=terrainRadius=null;terrainText=null;terrainCalculate=null;currentPosition=null;
