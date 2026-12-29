@@ -18,6 +18,7 @@ public final class TerrainData
   private static final ExecutorService WORKER=Executors.newSingleThreadExecutor();
   private static final String PREFS="exploresense_terrain",SELECTED="selected_dataset";
   private static final long MAX_TIFF_BYTES=128L*1024*1024;
+  private static boolean calculating;
   private TerrainData() {}
 
   public static void execute(Runnable task) { WORKER.execute(task); }
@@ -30,7 +31,7 @@ public final class TerrainData
 
   private static TerrainCatalog catalog(Context context) throws IOException
   {
-    File root=new File(context.getFilesDir(),"terrain-datasets");
+    File root=new File(context.getFilesDir().getCanonicalFile(),"terrain-datasets");
     if(!root.isDirectory() && !root.mkdir()) throw new IOException("DEM directory unavailable");
     if(!root.getCanonicalFile().equals(root)) throw new IOException("Aliased DEM directory");
     return new TerrainCatalog(root);
@@ -46,6 +47,7 @@ public final class TerrainData
 
   public static synchronized void select(Context context,String id) throws IOException
   {
+    if(calculating) throw new IllegalStateException("DEM calculation in progress");
     if(id!=null) catalog(context).select(id);
     var editor=preferences(context).edit();
     if(id==null) editor.remove(SELECTED); else editor.putString(SELECTED,id);
@@ -116,6 +118,8 @@ public final class TerrainData
     String id=selectedId(context);
     if(id==null) throw new IOException("No DEM dataset selected");
     catalog.select(id);
-    return catalog.calculate(cacheBytes,operation);
+    calculating=true;
+    try { return catalog.calculate(cacheBytes,operation); }
+    finally { calculating=false; }
   }
 }
