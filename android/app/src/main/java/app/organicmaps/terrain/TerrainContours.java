@@ -26,7 +26,17 @@ public final class TerrainContours
   {
     public Result { segments=List.copyOf(segments); }
   }
-  private record Node(Point point,short height) {}
+  /** Read-only regular node grid, NaN represents missing height. */
+  public interface Grid
+  {
+    TerrainGrid.Datum datum();
+    int rows();
+    int columns();
+    double latitudeAt(int row);
+    double longitudeAt(int column);
+    double heightAt(int row,int column);
+  }
+  private record Node(Point point,double height) {}
   private record Key(int level,Point a,Point b) {}
 
   private static int compare(Point a,Point b)
@@ -35,8 +45,8 @@ public final class TerrainContours
     return c!=0?c:Double.compare(a.longitude(),b.longitude());
   }
 
-  private static Node node(TerrainGrid grid,int r,int c)
-  { return new Node(new Point(grid.latitudeAt(r),grid.longitudeAt(c)),grid.sampleAt(r,c)); }
+  private static Node node(Grid grid,int r,int c)
+  { return new Node(new Point(grid.latitudeAt(r),grid.longitudeAt(c)),grid.heightAt(r,c)); }
 
   private static Point crossing(Node a,Node b,int level)
   {
@@ -45,7 +55,7 @@ public final class TerrainContours
     if(compare(a.point,b.point)>0) { Node t=a;a=b;b=t; }
     if(a.height==level) return a.point;
     if(b.height==level) return b.point;
-    double f=(double)(level-a.height)/(b.height-a.height);
+    double f=(level-a.height)/(b.height-a.height);
     return new Point(a.point.latitude+f*(b.point.latitude-a.point.latitude),
         a.point.longitude+f*(b.point.longitude-a.point.longitude));
   }
@@ -84,7 +94,7 @@ public final class TerrainContours
    * Equality belongs to the high side (min < level <= max); all-flat
    * cells emit no lines. Any missing corner skips the whole cell.
    * Budget errors/cancellation return no partial Result. */
-  public static Result extract(TerrainGrid grid,int rowStart,int rowEnd,int colStart,int colEnd,
+  public static Result extract(Grid grid,int rowStart,int rowEnd,int colStart,int colEnd,
       int interval,int segmentLimit,BooleanSupplier stop) throws InterruptedIOException
   {
     if(grid==null || stop==null || interval<1 || interval>65535 ||
@@ -102,13 +112,15 @@ public final class TerrainContours
         cancelled(stop);
         Node a=node(grid,row,col),b=node(grid,row,col+1),
             c=node(grid,row+1,col+1),d=node(grid,row+1,col);
-        if(a.height==TerrainGrid.NO_DATA || b.height==TerrainGrid.NO_DATA ||
-            c.height==TerrainGrid.NO_DATA || d.height==TerrainGrid.NO_DATA)
+        if(Double.isNaN(a.height) || Double.isNaN(b.height) ||
+            Double.isNaN(c.height) || Double.isNaN(d.height))
         { missing++;continue; }
         valid++;
-        int min=Math.min(Math.min(a.height,b.height),Math.min(c.height,d.height));
-        int max=Math.max(Math.max(a.height,b.height),Math.max(c.height,d.height));
-        int start=(Math.floorDiv(min,interval)+1)*interval;
+        double min=Math.min(Math.min(a.height,b.height),Math.min(c.height,d.height));
+        double max=Math.max(Math.max(a.height,b.height),Math.max(c.height,d.height));
+        if(min < -100000 || max > 100000)
+          throw new IllegalArgumentException("Unsupported contour elevation");
+        int start=((int)Math.floor(min/interval)+1)*interval;
         for(int level=start;level<=max;level+=interval)
         {
           cancelled(stop);
