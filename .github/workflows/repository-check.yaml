@@ -1,0 +1,29 @@
+name: Repository Check
+on:
+  push:
+    branches: [v0.0-baseline]
+    paths:
+      - '.github/workflows/repository-check.yaml'
+      - '.github/workflows/**'
+      - 'tools/unix/check_exploresense_repository.py'
+      - 'LICENSE'
+      - 'LICENSES/**'
+      - 'NOTICE'
+      - 'README.md'
+      - 'CONTRIBUTING.md'
+      - 'docs/EXPLORESENSE_*.md'
+      - 'data/copyright.html'
+      - '.gitmodules'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  repository:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch immutable upstream notice reference
+        run: git fetch --no-tags --depth=1 origin c406ee979e38bb7eeb8c9d467cdf5e4c0687eed4
+      - name: Check licence preservation, links and tracked files
+        run: python3 tools/unix/check_exploresense_repository.py
