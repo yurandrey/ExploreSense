@@ -28,7 +28,7 @@ public final class CopernicusDged
     }
   }
 
-  public static final class Tile
+  public static final class Tile implements TerrainContours.Grid
   {
     private final TerrainTileKey key;
     private final int rows,columns;
@@ -45,6 +45,19 @@ public final class CopernicusDged
         throw new IndexOutOfBoundsException("DGED sample");
       return values[row*columns+column];
     }
+    @Override public TerrainGrid.Datum datum() { return TerrainGrid.Datum.EGM2008; }
+    @Override public double latitudeAt(int row)
+    {
+      if(row<0 || row>=rows) throw new IndexOutOfBoundsException("DGED row");
+      return key.south()+1-row/(double)(rows-1);
+    }
+    @Override public double longitudeAt(int column)
+    {
+      if(column<0 || column>=columns) throw new IndexOutOfBoundsException("DGED column");
+      return key.west()+column/(double)(columns-1);
+    }
+    @Override public double heightAt(int row,int column) { return sampleAt(row,column); }
+
     public double height(double latitude,double longitude)
     {
       if(!(latitude>=key.south() && latitude<=key.south()+1 &&
