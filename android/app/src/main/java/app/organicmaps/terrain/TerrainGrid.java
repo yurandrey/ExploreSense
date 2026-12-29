@@ -7,7 +7,7 @@ package app.organicmaps.terrain;
  * No-data and outside coverage return NaN, never zero or an extrapolated height.
  * This class does not acquire data, choose a source or convert vertical datums.
  */
-public final class TerrainGrid
+public final class TerrainGrid implements TerrainContours.Grid
 {
   public static final short NO_DATA=Short.MIN_VALUE;
   public static final int MAX_SIDE=3601;
@@ -60,6 +60,12 @@ public final class TerrainGrid
     return heights[row*columns+column];
   }
 
+
+  @Override public double heightAt(int row,int column)
+  {
+    short value=sampleAt(row,column);
+    return value==NO_DATA?Double.NaN:value;
+  }
 
   public boolean contains(double latitude,double longitude)
   {
