@@ -26,6 +26,38 @@ public final class TerrainData
   private static SharedPreferences preferences(Context context)
   { return context.getSharedPreferences(PREFS,Context.MODE_PRIVATE); }
 
+  public enum MapDownloadMode
+  {
+    OFF, GLO30, GLO90;
+
+    public TerrainDownload.Provider provider()
+    {
+      return switch(this)
+      {
+        case OFF -> null;
+        case GLO30 -> TerrainDownload.Provider.GLO30;
+        case GLO90 -> TerrainDownload.Provider.GLO90;
+      };
+    }
+  }
+
+  private static final String MAP_MODE="map_download_mode";
+
+  public static MapDownloadMode mapDownloadMode(Context context)
+  {
+    try { return MapDownloadMode.valueOf(preferences(context).getString(MAP_MODE,"OFF")); }
+    catch(IllegalArgumentException | ClassCastException e) { return MapDownloadMode.OFF; }
+  }
+
+  /** This policy only changes future explicit download requests.
+   * It never changes the active calculation source or starts a transfer. */
+  public static void setMapDownloadMode(Context context,MapDownloadMode mode) throws IOException
+  {
+    if(mode==null) throw new IllegalArgumentException("Missing terrain download policy");
+    if(!preferences(context).edit().putString(MAP_MODE,mode.name()).commit())
+      throw new IOException("Cannot persist terrain download policy");
+  }
+
   public static String selectedId(Context context)
   { return preferences(context).getString(SELECTED,null); }
 
