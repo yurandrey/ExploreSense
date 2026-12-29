@@ -2126,7 +2126,7 @@
     <string name="es_ui_confirm_point">Confirm point</string>
     <string name="es_ui_dem_title">Terrain data</string>
     <string name="es_ui_dem_summary">Elevation datasets, local import and storage</string>
-    <string name="es_ui_dem_intro">Choose one elevation dataset for terrain calculations. Files are stored locally; nothing is downloaded automatically.</string>
+    <string name="es_ui_dem_intro">Choose one elevation dataset for terrain calculations. Download a region directly in the app or import local files. Data is stored locally for offline use.</string>
     <string name="es_ui_dem_free">Free space: %1$d MiB</string>
     <string name="es_ui_dem_none">No active dataset</string>
     <string name="es_ui_dem_active">Active dataset: %1$s</string>
@@ -2154,4 +2154,19 @@
     <string name="es_ui_dem_tile">Tile key (N47E038.hgt)</string>
     <string name="es_ui_dem_import_help">Choose the tile coordinates for dataset %1$s, then select the matching local file. HGT has no embedded coordinates; check its original filename carefully.</string>
     <string name="es_ui_dem_tile_error">Use the canonical tile name, for example N47E038.hgt.</string>
+    <string name="es_ui_dem_download">Download terrain</string>
+    <string name="es_ui_dem_south">South latitude</string>
+    <string name="es_ui_dem_west">West longitude</string>
+    <string name="es_ui_dem_north">North latitude</string>
+    <string name="es_ui_dem_east">East longitude</string>
+    <string name="es_ui_dem_region_help">Enter the geographic bounds. West greater than east crosses the date line. The limit applies when creating a new online dataset.</string>
+    <string name="es_ui_dem_region_error">Enter valid geographic bounds.</string>
+    <string name="es_ui_dem_plan">Review coverage</string>
+    <string name="es_ui_dem_plan_counts">Missing primary tiles: %1$d\nMissing adjacent tiles: %2$d\nUp to %3$d MiB of stored records\nRemaining quota: %4$d MiB</string>
+    <string name="es_ui_dem_download_notice">The app downloads the available missing files and imports them automatically. The estimate excludes temporary files. Actual network traffic depends on compression and provider availability.</string>
+    <string name="es_ui_dem_already">Required records are already installed.</string>
+    <string name="es_ui_dem_plan_blocked">Reduce the region, check the storage limit or resolve interrupted imports. One request may contain up to 256 missing tiles.</string>
+    <string name="es_ui_dem_progress">Processed: %1$d / %2$d · %3$s</string>
+    <string name="es_ui_dem_download_result">Imported: %1$d\nAlready present: %2$d\nNot listed by provider: %3$d</string>
+    <string name="es_ui_dem_unavailable_help">The provider does not list these tiles. Their heights remain unknown; no other dataset is substituted.</string>
 </resources>
