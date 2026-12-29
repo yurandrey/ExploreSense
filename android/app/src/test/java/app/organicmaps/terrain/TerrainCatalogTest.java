@@ -28,6 +28,49 @@ public final class TerrainCatalogTest
         "1","fixture",BUDGET,CopernicusStore.Layout.CROPPED_COG);
   }
 
+  @Test public void productionCatalogPreservesLegacyButRejectsItsUse() throws IOException
+  {
+    File root=folder.newFolder();
+    var fixture=new TerrainCatalog(root);
+    fixture.createHgt("old",hgt());
+    fixture.importHgt("old",KEY.fileName(),new ByteArrayInputStream(new byte[HGT_BYTES]));
+    var production=TerrainCatalog.production(root);
+    production.createCopernicus("cop",cog());
+    var list=production.list();
+    assertEquals(2,list.size());
+    assertTrue(list.get(0).dataset().usableForTerrain());
+    assertFalse(list.get(1).dataset().usableForTerrain());
+    assertEquals(1,list.get(1).dataset().tiles());
+    production.verify("old");
+    production.select("cop");
+    assertThrows(IOException.class,()->production.select("old"));
+    assertEquals("cop",production.selectedId());
+    var region=new TerrainRegion(85.1,179.1,85.9,179.9);
+    assertThrows(IOException.class,()->production.plan("old",region,TerrainCoverage.Purpose.INTERIOR));
+    assertThrows(IOException.class,()->production.plan("old",List.of(region),TerrainCoverage.Purpose.INTERIOR));
+    assertThrows(IOException.class,()->production.createHgt("new",hgt()));
+    assertThrows(IOException.class,()->production.importHgt("old",KEY.fileName(),
+        new ByteArrayInputStream(new byte[HGT_BYTES])));
+    assertThrows(IOException.class,()->production.importCopernicus("old",KEY,folder.newFile()));
+    assertEquals(TerrainGrid.Datum.EGM2008,production.calculate(0,TerrainSurface::info).datum());
+    assertEquals(2,production.list().size());
+    fixture.select("old");
+    assertTrue(fixture.calculate(HGT_BYTES,s->s.elevation(new TerrainGeometry.Point(85.5,179.5))).available());
+  }
+
+  @Test public void productionRechecksManifestAtCalculation() throws IOException
+  {
+    File root=folder.newFolder();
+    var fixture=new TerrainCatalog(root);
+    fixture.createHgt("old",hgt());
+    var production=TerrainCatalog.production(root);
+    production.createCopernicus("cop",cog());
+    production.select("cop");
+    assertTrue(new File(root,"cop").renameTo(new File(root,"saved")));
+    assertTrue(new File(root,"old").renameTo(new File(root,"cop")));
+    assertThrows(IOException.class,()->production.calculate(0,TerrainSurface::info));
+  }
+
   @Test public void explicitSelectionAndIndependentSourceFormats() throws IOException
   {
     File root=folder.newFolder();

@@ -2235,4 +2235,5 @@
     <string name="es_ui_astro_live_heading">Oriented to true north using device heading</string>
     <string name="es_ui_astro_fixed_heading">Heading unavailable — true north up</string>
     <string name="es_ui_astro_sun_now_unavailable">Current solar position unavailable</string>
+    <string name="es_ui_dem_legacy_inactive">Legacy HGT dataset. Files are preserved for inspection, but cannot be selected or extended. Use Copernicus EGM2008 for terrain calculations.</string>
 </resources>

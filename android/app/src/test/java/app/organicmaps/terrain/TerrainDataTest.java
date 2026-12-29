@@ -6,7 +6,6 @@ import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import org.junit.Rule;
 import org.junit.Test;
@@ -42,53 +41,70 @@ public final class TerrainDataTest
         "HGT fixture","1",TerrainGrid.Datum.EGM96,1201),"fixture",BUDGET);
   }
 
+  private static void createCop(Context context,String id) throws IOException
+  {
+    TerrainData.createCopernicus(context,id,new CopernicusStore.Description(
+        CopernicusDged.Product.GLO90,"1","fixture",BUDGET));
+  }
+
   @Test public void selectionSurvivesNewContextAndNeverFallsBack() throws Exception
   {
     File files=folder.newFolder(),cache=folder.newFolder();
     String suffix=java.util.UUID.randomUUID().toString();
     Context first=local(files,cache,suffix),second=local(files,cache,suffix);
     assertNull(TerrainData.selectedId(first));
-    TerrainData.createHgt(first,"hgt",description());
-    TerrainData.createCopernicus(first,"cop",new CopernicusStore.Description(
-        CopernicusDged.Product.GLO90,"1","fixture",BUDGET));
+    createCop(first,"cop");
+    createCop(first,"other");
     assertNull(TerrainData.selectedId(first));
-    TerrainData.select(first,"hgt");
-    assertEquals("hgt",TerrainData.selectedId(second));
-    assertEquals(TerrainGrid.Datum.EGM96,TerrainData.calculate(second,0,TerrainSurface::info).datum());
+    TerrainData.select(first,"cop");
+    assertEquals("cop",TerrainData.selectedId(second));
+    assertEquals(TerrainGrid.Datum.EGM2008,TerrainData.calculate(second,0,TerrainSurface::info).datum());
     assertThrows(IOException.class,()->TerrainData.select(second,"absent"));
-    assertEquals("hgt",TerrainData.selectedId(first));
+    assertEquals("cop",TerrainData.selectedId(first));
     File root=new File(files,"terrain-datasets");
-    assertTrue(new File(root,"hgt").renameTo(new File(root,"moved")));
+    assertTrue(new File(root,"cop").renameTo(new File(root,"moved")));
     assertThrows(IOException.class,()->TerrainData.calculate(second,0,TerrainSurface::info));
-    assertEquals("hgt",TerrainData.inventory(second).selected());
+    assertEquals("cop",TerrainData.inventory(second).selected());
     TerrainData.select(second,null);
     assertNull(TerrainData.selectedId(first));
   }
 
-  @Test public void explicitFileImportDoesNotChangeSelection() throws Exception
+  @Test public void oldHgtSelectionAndImportAreRejectedWithoutDataLoss() throws Exception
   {
     Context context=local(folder.newFolder(),folder.newFolder(),java.util.UUID.randomUUID().toString());
-    TerrainData.createHgt(context,"hgt",description());
+    File root=new File(context.getFilesDir(),"terrain-datasets");
+    assertTrue(root.mkdir());
+    var fixture=new TerrainCatalog(root);
+    fixture.createHgt("hgt",description());
+    fixture.importHgt("hgt",KEY.fileName(),new java.io.ByteArrayInputStream(new byte[2*1201*1201]));
+    var prefs=context.getSharedPreferences("exploresense_terrain",Context.MODE_PRIVATE);
+    assertTrue(prefs.edit().putString("selected_dataset","hgt").commit());
+    assertThrows(IOException.class,()->TerrainData.calculate(context,0,TerrainSurface::info));
+    assertThrows(IOException.class,()->TerrainData.select(context,"hgt"));
     File source=folder.newFile("tile.hgt");
-    try(var out=new FileOutputStream(source)) { out.write(new byte[2*1201*1201]); }
     assertThrows(IOException.class,()->TerrainData.importTile(context,"hgt",TerrainCatalog.Format.COG,
         KEY,Uri.fromFile(source)));
-    assertTrue(TerrainData.importTile(context,"hgt",TerrainCatalog.Format.HGT,KEY,Uri.fromFile(source)));
-    assertNull(TerrainData.selectedId(context));
-    TerrainData.select(context,"hgt");
-    assertTrue(TerrainData.calculate(context,0,s->s.elevation(new TerrainGeometry.Point(47.5,38.5))).available());
-    assertEquals(1,TerrainData.inventory(context).entries().get(0).dataset().tiles());
+    assertThrows(IOException.class,()->TerrainData.importTile(context,"hgt",TerrainCatalog.Format.HGT,
+        KEY,Uri.fromFile(source)));
+    assertEquals("hgt",TerrainData.selectedId(context));
+    var old=TerrainData.inventory(context).entries().get(0).dataset();
+    assertFalse(old.usableForTerrain());
+    assertEquals(1,old.tiles());
+    TerrainData.verify(context,"hgt");
+    createCop(context,"cop");
+    TerrainData.select(context,"cop");
+    assertEquals(TerrainGrid.Datum.EGM2008,TerrainData.calculate(context,0,TerrainSurface::info).datum());
   }
 
   @Test public void callbackCannotClearPersistedSelection() throws Exception
   {
     Context context=local(folder.newFolder(),folder.newFolder(),java.util.UUID.randomUUID().toString());
-    TerrainData.createHgt(context,"hgt",description());TerrainData.select(context,"hgt");
+    createCop(context,"cop");TerrainData.select(context,"cop");
     assertThrows(IOException.class,()->TerrainData.calculate(context,0,s->{
       assertThrows(IllegalStateException.class,()->TerrainData.select(context,null));
       throw new IOException("cancelled");
     }));
-    assertEquals("hgt",TerrainData.selectedId(context));
+    assertEquals("cop",TerrainData.selectedId(context));
     TerrainData.select(context,null);
     assertNull(TerrainData.selectedId(context));
   }
@@ -98,8 +114,8 @@ public final class TerrainDataTest
     String suffix=java.util.UUID.randomUUID().toString();
     Context first=local(files,cache,suffix),second=local(files,cache,suffix);
     assertEquals(TerrainData.MapDownloadMode.OFF,TerrainData.mapDownloadMode(first));
-    TerrainData.createHgt(first,"hgt",description());
-    TerrainData.select(first,"hgt");
+    createCop(first,"cop");
+    TerrainData.select(first,"cop");
     TerrainData.setMapDownloadMode(first,TerrainData.MapDownloadMode.GLO30);
     assertEquals(TerrainData.MapDownloadMode.GLO30,TerrainData.mapDownloadMode(second));
     assertEquals(TerrainDownload.Provider.GLO30,TerrainData.mapDownloadMode(second).provider());
@@ -107,7 +123,7 @@ public final class TerrainDataTest
     assertEquals(TerrainDownload.Provider.GLO90,TerrainData.mapDownloadMode(first).provider());
     TerrainData.setMapDownloadMode(second,TerrainData.MapDownloadMode.OFF);
     assertNull(TerrainData.mapDownloadMode(first).provider());
-    assertEquals("hgt",TerrainData.selectedId(first));
+    assertEquals("cop",TerrainData.selectedId(first));
     assertEquals(1,TerrainData.inventory(first).entries().size());
   }
 

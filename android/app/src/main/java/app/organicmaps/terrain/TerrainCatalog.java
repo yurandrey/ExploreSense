@@ -21,20 +21,33 @@ public final class TerrainCatalog
   private static final Pattern ID=Pattern.compile("[a-z0-9][a-z0-9_-]{0,63}");
   private static final Object LOCK=new Object();
   private final File root;
+  private final boolean production;
   private String selected;
   private static boolean calculating;
 
   public enum Format { HGT, DGED, COG }
 
   public record Dataset(String id,Format format,TerrainSurface.Info info,int tiles,
-      long recordBytes,long budget,int interruptedImports) {}
+      long recordBytes,long budget,int interruptedImports)
+  {
+    public boolean usableForTerrain()
+    { return format!=Format.HGT && info.datum()==TerrainGrid.Datum.EGM2008; }
+  }
   public record Entry(String id,Dataset dataset,String error)
   {
     public boolean available() { return dataset!=null; }
   }
 
-  public TerrainCatalog(File directory) throws IOException
+  /** Legacy-capable catalog for low-level format tests, not Android consumers. */
+  TerrainCatalog(File directory) throws IOException
+  { this(directory,false); }
+
+  public static TerrainCatalog production(File directory) throws IOException
+  { return new TerrainCatalog(directory,true); }
+
+  private TerrainCatalog(File directory,boolean production) throws IOException
   {
+    this.production=production;
     if(directory==null) throw new IllegalArgumentException("Missing DEM catalog directory");
     root=directory.getCanonicalFile();
     if(!root.isDirectory()) throw new IOException("DEM catalog directory unavailable");
@@ -98,6 +111,19 @@ public final class TerrainCatalog
     };
   }
 
+  private Opened active(String id) throws IOException
+  {
+    var opened=open(id);
+    if(production && opened.cop==null)
+      throw new IOException("Legacy HGT dataset is inactive; select Copernicus EGM2008");
+    return opened;
+  }
+
+  private void requireLegacyAccess() throws IOException
+  {
+    if(production) throw new IOException("Legacy HGT creation and import are disabled");
+  }
+
   /** Report broken entries explicitly; do not make them look empty. */
   public List<Entry> list() throws IOException
   {
@@ -128,8 +154,9 @@ public final class TerrainCatalog
     return dir;
   }
 
-  public Dataset createHgt(String id,TerrainStore.Description description) throws IOException
+  Dataset createHgt(String id,TerrainStore.Description description) throws IOException
   {
+    requireLegacyAccess();
     if(description==null) throw new IllegalArgumentException("Missing DEM description");
     synchronized(LOCK)
     {
@@ -158,7 +185,7 @@ public final class TerrainCatalog
     synchronized(LOCK)
     {
       mutable();
-      Dataset data=open(id).describe(id);
+      Dataset data=active(id).describe(id);
       selected=id;
       return data;
     }
@@ -175,7 +202,7 @@ public final class TerrainCatalog
   {
     synchronized(LOCK)
     {
-      var s=open(id);
+      var s=active(id);
       return s.hgt!=null?TerrainCoverage.plan(s.hgt,region,purpose):
           TerrainCoverage.plan(s.cop,region,purpose);
     }
@@ -186,7 +213,7 @@ public final class TerrainCatalog
   {
     synchronized(LOCK)
     {
-      var s=open(id);
+      var s=active(id);
       if(s.hgt!=null)
       {
         var c=s.hgt.coverage();
@@ -200,8 +227,9 @@ public final class TerrainCatalog
     }
   }
 
-  public boolean importHgt(String id,String name,InputStream data) throws IOException
+  boolean importHgt(String id,String name,InputStream data) throws IOException
   {
+    requireLegacyAccess();
     synchronized(LOCK)
     {
       mutable();
@@ -216,7 +244,7 @@ public final class TerrainCatalog
     synchronized(LOCK)
     {
       mutable();
-      var s=open(id);
+      var s=active(id);
       if(s.cop==null) throw new IOException("Selected dataset is not Copernicus");
       return s.cop.importTile(key,data);
     }
@@ -253,7 +281,7 @@ public final class TerrainCatalog
     {
       mutable();
       if(selected==null) throw new IOException("No DEM dataset selected");
-      var source=open(selected).source(cacheBytes);
+      var source=active(selected).source(cacheBytes);
       calculating=true;
       try { return calculation.run(source); }
       finally

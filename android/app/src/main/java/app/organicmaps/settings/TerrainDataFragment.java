@@ -96,7 +96,11 @@ public final class TerrainDataFragment extends Fragment
       pendingKey=state.getString("dem_key");
       String format=state.getString("dem_format");
       if(format!=null)
-        try { pendingFormat=TerrainCatalog.Format.valueOf(format); }
+        try
+        {
+          pendingFormat=TerrainCatalog.Format.valueOf(format);
+          if(pendingFormat==TerrainCatalog.Format.HGT) clearPending();
+        }
         catch(IllegalArgumentException e) { clearPending(); }
     }
     picker=registerForActivityResult(new ActivityResultContracts.OpenDocument(),uri->{
@@ -306,7 +310,7 @@ public final class TerrainDataFragment extends Fragment
     String selected=inventory.selected();
     boolean valid=false;
     for(var entry:inventory.entries())
-      if(entry.available() && entry.id().equals(selected)) valid=true;
+      if(entry.available() && entry.dataset().usableForTerrain() && entry.id().equals(selected)) valid=true;
     page.text(overview,16,false).setText(selected==null?getString(R.string.es_ui_dem_none):
         getString(valid?R.string.es_ui_dem_active:R.string.es_ui_dem_unavailable,selected));
     if(selected!=null)
@@ -356,12 +360,13 @@ public final class TerrainDataFragment extends Fragment
       page.text(card,14,false).setText(getString(R.string.es_ui_dem_usage,d.tiles(),
           d.recordBytes()/MIB,d.budget()/MIB));
       page.text(card,14,false).setText(d.info().attribution());
-      if(!d.id().equals(selected))
+      if(!d.usableForTerrain()) page.description(card,R.string.es_ui_dem_legacy_inactive);
+      if(d.usableForTerrain() && !d.id().equals(selected))
         page.primaryButton(card,R.string.es_ui_dem_select).setOnClickListener(v->{
           Context context=app();
           mutate(()->{ TerrainData.select(context,d.id());return null; });
         });
-      if(!TerrainDownload.reservedId(d.id()))
+      if(d.usableForTerrain() && !TerrainDownload.reservedId(d.id()))
         page.button(card,R.string.es_ui_dem_import).setOnClickListener(v->importDialog(d));
       page.button(card,R.string.es_ui_dem_verify).setOnClickListener(v->{
         Context context=app();
@@ -613,8 +618,7 @@ public final class TerrainDataFragment extends Fragment
     if(page==null || busy || !isResumed()) return;
     dismissDialog();
     var box=form();
-    String[] formats={"NASADEM / HGT 1″ (EGM96)","SRTM / HGT 3″ (EGM96)",
-        "Copernicus GLO-30 DGED","Copernicus GLO-90 DGED",
+    String[] formats={"Copernicus GLO-30 DGED","Copernicus GLO-90 DGED",
         "Copernicus GLO-30 COG","Copernicus GLO-90 COG"};
     var format=new Spinner(requireContext());
     var adapter=new ArrayAdapter<>(requireContext(),android.R.layout.simple_spinner_item,formats);
@@ -653,26 +657,17 @@ public final class TerrainDataFragment extends Fragment
       int kind=format.getSelectedItemPosition();
       Context context=app();
       reviewed.dismiss();
-      if(kind<2)
-      {
-        var desc=new TerrainStore.Description(new HgtTerrainSource.Metadata(
-            kind==0?"NASADEM":"SRTM",version,TerrainGrid.Datum.EGM96,kind==0?3601:1201),credit,bytes);
-        mutate(()->TerrainData.createHgt(context,name,desc));
-      }
-      else
-      {
-        var desc=new CopernicusStore.Description(kind%2==0?CopernicusDged.Product.GLO30:
-            CopernicusDged.Product.GLO90,version,credit,bytes,kind>=4?
-            CopernicusStore.Layout.CROPPED_COG:CopernicusStore.Layout.CLOSED_DGED,
-            CopernicusStore.Encoding.UINT16_BLOCKS);
-        mutate(()->TerrainData.createCopernicus(context,name,desc));
-      }
+      var desc=new CopernicusStore.Description(kind%2==0?CopernicusDged.Product.GLO30:
+          CopernicusDged.Product.GLO90,version,credit,bytes,kind>=2?
+          CopernicusStore.Layout.CROPPED_COG:CopernicusStore.Layout.CLOSED_DGED,
+          CopernicusStore.Encoding.UINT16_BLOCKS);
+      mutate(()->TerrainData.createCopernicus(context,name,desc));
     });
   }
 
   private void importDialog(TerrainCatalog.Dataset dataset)
   {
-    if(page==null || busy || !isResumed() || pendingId!=null) return;
+    if(page==null || busy || !isResumed() || pendingId!=null || !dataset.usableForTerrain()) return;
     dismissDialog();
     var box=form();
     var key=field(box,R.string.es_ui_dem_tile,"",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);

@@ -459,6 +459,10 @@ assert "MapDownloadMode.OFF" in bundle
 assert "requestTerrain(" in bundle and "EXTRA_TERRAIN_ONLY" in bundle
 assert "MapTerrainDownloads.requestTerrain(mActivity,id,name)" in java("downloader/DownloaderAdapter.java")
 assert "TerrainData.setMapDownloadMode(context,mode)" in dem
+assert "TerrainCatalog.production(root)" in java("terrain/TerrainData.java")
+assert "TerrainData.createHgt(" not in dem and "NASADEM / HGT" not in dem and "SRTM / HGT" not in dem
+assert "d.usableForTerrain()" in dem
+assert "R.string.es_ui_dem_legacy_inactive" in dem
 assert "prepareMapReview(preferredProvider)" in dem
 assert "if(terrainOnly || mapSubmitted)" in dem
 assert "if(mapRoot!=null && !terrainOnly)" in dem

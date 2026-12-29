@@ -66,7 +66,7 @@ public final class TerrainData
     File root=new File(context.getFilesDir().getCanonicalFile(),"terrain-datasets");
     if(!root.isDirectory() && !root.mkdir()) throw new IOException("DEM directory unavailable");
     if(!root.getCanonicalFile().equals(root)) throw new IOException("Aliased DEM directory");
-    return new TerrainCatalog(root);
+    return TerrainCatalog.production(root);
   }
 
   public record Inventory(String selected,List<TerrainCatalog.Entry> entries,long usableBytes,GeoidData.State geoid)
@@ -86,13 +86,6 @@ public final class TerrainData
     if(!editor.commit()) throw new IOException("Cannot persist DEM selection");
   }
 
-  public static synchronized TerrainCatalog.Dataset createHgt(Context context,String id,
-      TerrainStore.Description description) throws IOException
-  {
-    if(TerrainDownload.reservedId(id)) throw new IOException("Reserved terrain download dataset ID");
-    return catalog(context).createHgt(id,description);
-  }
-
   public static synchronized TerrainCatalog.Dataset createCopernicus(Context context,String id,
       CopernicusStore.Description description) throws IOException
   {
@@ -110,13 +103,13 @@ public final class TerrainData
       TerrainRegion region,TerrainCoverage.Purpose purpose) throws IOException
   { return catalog(context).plan(id,region,purpose); }
 
-  /** Explicit single-file SAF import. HGT streams directly into its validated
-   * store; TIFF requires a bounded seekable scratch file. No retained URI
-   * permission and no provider filename trust. */
+  /** Explicit Copernicus TIFF SAF import into a bounded seekable scratch file.
+   * No retained URI permission and no provider filename trust. */
   public static synchronized boolean importTile(Context context,String id,
       TerrainCatalog.Format format,TerrainTileKey key,Uri uri) throws IOException
   {
     if(format==null || key==null || uri==null) throw new IllegalArgumentException("Missing DEM import");
+    if(format==TerrainCatalog.Format.HGT) throw new IOException("Legacy HGT import is disabled");
     if(TerrainDownload.reservedId(id)) throw new IOException("Use the built-in provider downloader for this dataset");
     var catalog=catalog(context);
     var dataset=catalog.select(id);
@@ -124,7 +117,6 @@ public final class TerrainData
     try(InputStream in=context.getContentResolver().openInputStream(uri))
     {
       if(in==null) throw new IOException("Cannot open DEM document");
-      if(format==TerrainCatalog.Format.HGT) return catalog.importHgt(id,key.fileName(),in);
       File stage=File.createTempFile("dem-input-",".tif",context.getCacheDir());
       try
       {
