@@ -22,6 +22,8 @@ public final class CopernicusStore
   private static final int TILE_MAGIC=0x45535432; // EST2
   private static final int COG_MAGIC=0x45534433; // ESD3
   private static final int COG_TILE_MAGIC=0x45535433; // EST3
+  private static final int BLOCK_MAGIC=0x45534434; // ESD4
+  private static final int BLOCK_TILE_MAGIC=0x45535434; // EST4
   private static final int HASH=32;
   private static final int HEADER=4+4+4+HASH+HASH;
   private static final int MAX_MANIFEST=4096;
@@ -29,18 +31,23 @@ public final class CopernicusStore
   public static final long MAX_BUDGET=2L*1024*1024*1024*1024;
 
   public enum Layout { CLOSED_DGED, CROPPED_COG }
+  public enum Encoding { FLOAT32, UINT16_BLOCKS }
 
   public record Description(CopernicusDged.Product product,String release,String attribution,long byteBudget,
-      Layout layout)
+      Layout layout,Encoding encoding)
   {
+    public Description(CopernicusDged.Product product,String release,String attribution,long byteBudget,
+        Layout layout)
+    { this(product,release,attribution,byteBudget,layout,Encoding.FLOAT32); }
+
     public Description(CopernicusDged.Product product,String release,String attribution,long byteBudget)
     { this(product,release,attribution,byteBudget,Layout.CLOSED_DGED); }
 
     public Description
     {
-      if(layout==null || product==null || release==null || release.trim().isEmpty() || release.length()>128 ||
+      if(layout==null || encoding==null || product==null || release==null || release.trim().isEmpty() || release.length()>128 ||
           attribution==null || attribution.trim().isEmpty() || attribution.length()>512 ||
-          byteBudget<HEADER+4L*product.rows*product.columns(new TerrainTileKey(89,0)) ||
+          byteBudget<maximumRecordBytes(product,new TerrainTileKey(89,0),encoding) ||
           byteBudget>MAX_BUDGET)
         throw new IllegalArgumentException("Invalid Copernicus dataset description");
     }
@@ -85,7 +92,9 @@ public final class CopernicusStore
     ByteArrayOutputStream bytes=new ByteArrayOutputStream();
     try(var out=new DataOutputStream(bytes))
     {
-      out.writeInt(d.layout()==Layout.CROPPED_COG?COG_MAGIC:MAGIC);
+      out.writeInt(d.encoding()==Encoding.UINT16_BLOCKS?BLOCK_MAGIC:
+          d.layout()==Layout.CROPPED_COG?COG_MAGIC:MAGIC);
+      if(d.encoding()==Encoding.UINT16_BLOCKS) out.writeUTF(d.layout().name());
       out.writeUTF(d.product().name());
       out.writeUTF(d.release());
       out.writeUTF(TerrainGrid.Datum.EGM2008.name());
@@ -118,12 +127,14 @@ public final class CopernicusStore
       Layout layout;
       if(magic==MAGIC) layout=Layout.CLOSED_DGED;
       else if(magic==COG_MAGIC) layout=Layout.CROPPED_COG;
+      else if(magic==BLOCK_MAGIC) layout=Layout.valueOf(in.readUTF());
       else throw new IOException("Unknown DEM manifest format");
       var product=CopernicusDged.Product.valueOf(in.readUTF());
       String release=in.readUTF();
       if(!TerrainGrid.Datum.EGM2008.name().equals(in.readUTF()))
         throw new IOException("Wrong Copernicus vertical datum");
-      var result=new Description(product,release,in.readUTF(),in.readLong(),layout);
+      var result=new Description(product,release,in.readUTF(),in.readLong(),layout,
+          magic==BLOCK_MAGIC?Encoding.UINT16_BLOCKS:Encoding.FLOAT32);
       if(in.read()!=-1) throw new IOException("Trailing DEM manifest data");
       return result;
     }
@@ -177,10 +188,18 @@ public final class CopernicusStore
 
   private long payloadBytes(TerrainTileKey key)
   { return 4L*description.product().rows*description.product().columns(key); }
-  public long tileRecordBytes(TerrainTileKey key) { return HEADER+payloadBytes(key); }
-  private String extension() { return description.layout()==Layout.CROPPED_COG?".estc":".estf"; }
+  public static long maximumRecordBytes(CopernicusDged.Product product,TerrainTileKey key,Encoding encoding)
+  {
+    return HEADER+(encoding==Encoding.UINT16_BLOCKS?
+        TerrainBlockFile.maximumBytes(product.rows,product.columns(key)):
+        4L*product.rows*product.columns(key));
+  }
+  public boolean blocked() { return description.encoding()==Encoding.UINT16_BLOCKS; }
+  public long tileRecordBytes(TerrainTileKey key)
+  { return maximumRecordBytes(description.product(),key,description.encoding()); }
+  private String extension() { return blocked()?".estb":description.layout()==Layout.CROPPED_COG?".estc":".estf"; }
   private String recordName(TerrainTileKey key) { return key.fileName().replace(".hgt",extension()); }
-  private int tileMagic() { return description.layout()==Layout.CROPPED_COG?COG_TILE_MAGIC:TILE_MAGIC; }
+  private int tileMagic() { return blocked()?BLOCK_TILE_MAGIC:description.layout()==Layout.CROPPED_COG?COG_TILE_MAGIC:TILE_MAGIC; }
 
   private static void publish(File stage,File destination) throws IOException
   {
@@ -197,6 +216,7 @@ public final class CopernicusStore
       checkBinding();
       List<TerrainTileKey> keys=new ArrayList<>();
       int interrupted=0;
+      long bytes=0;
       for(File file:entries(root))
       {
         String name=file.getName();
@@ -213,12 +233,13 @@ public final class CopernicusStore
         catch(IllegalArgumentException ex) { throw new IOException("Invalid DEM entry",ex); }
         if(!recordName(key).equals(name) || keys.size()>=MAX_TILES)
           throw new IOException("Invalid DEM inventory");
-        try(var in=recordInput(child(root,name),key)) { readHeader(in,key); }
+        File record=child(root,name);
+        if(blocked()) { try(var reader=openBlocks(record,key)) { reader.rows(); } }
+        else { try(var in=recordInput(record,key)) { readHeader(in,key); } }
+        bytes+=record.length();
         keys.add(key);
       }
       keys.sort(Comparator.comparingInt(TerrainTileKey::south).thenComparingInt(TerrainTileKey::west));
-      long bytes=0;
-      for(var key:keys) bytes+=tileRecordBytes(key);
       if(bytes>description.byteBudget()) throw new IOException("DEM dataset exceeds declared budget");
       return new Coverage(keys,bytes,description.byteBudget(),interrupted);
     }
@@ -263,9 +284,99 @@ public final class CopernicusStore
     return expected;
   }
 
+  private TerrainBlockFile openBlocks(File file,TerrainTileKey key) throws IOException
+  {
+    if(!file.isFile() || file.length()>tileRecordBytes(key) || file.length()<=HEADER)
+      throw new IOException("Invalid compressed DEM record length");
+    byte[] expected;
+    try(var in=new DataInputStream(new FileInputStream(file))) { expected=readHeader(in,key); }
+    var reader=new TerrainBlockFile(file,HEADER);
+    if(reader.rows()!=description.product().rows || reader.columns()!=description.product().columns(key) ||
+        !MessageDigest.isEqual(expected,reader.indexHash()))
+    {
+      reader.close();
+      throw new IOException("DEM block index binding mismatch");
+    }
+    return reader;
+  }
+
+  private void checkBoundary(char[] values,TerrainTileKey key,int by,int bx) throws IOException
+  {
+    if(description.layout()!=Layout.CROPPED_COG) return;
+    int side=TerrainHeightCodec.BLOCK_SIDE;
+    int rows=description.product().rows,cols=description.product().columns(key);
+    int nr=Math.min(side,rows-by*side),nc=Math.min(side,cols-bx*side);
+    if(by*side+nr==rows)
+      for(int c=0;c<nc;c++)
+        if(values[(nr-1)*nc+c]!=TerrainHeightCodec.NO_DATA) throw new IOException("Invalid cropped south boundary");
+    if(bx*side+nc==cols)
+      for(int r=0;r<nr;r++)
+        if(values[r*nc+nc-1]!=TerrainHeightCodec.NO_DATA) throw new IOException("Invalid cropped east boundary");
+  }
+
+  /** Compare canonical quantized codes, not compressor-specific bytes. */
+  private byte[] verifyBlocks(File file,TerrainTileKey key) throws IOException
+  {
+    try(var reader=openBlocks(file,key))
+    {
+      MessageDigest md=digest();
+      for(int by=0;by<reader.blockRows();by++)
+        for(int bx=0;bx<reader.blockColumns();bx++)
+        {
+          char[] codes=reader.readBlock(by,bx);
+          checkBoundary(codes,key,by,bx);
+          var buffer=java.nio.ByteBuffer.allocate(codes.length*2);
+          for(char code:codes) buffer.putChar(code);
+          md.update(buffer.array());
+        }
+      return md.digest();
+    }
+  }
+
+  boolean containsBlocks(TerrainTileKey key) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      checkBinding();
+      File file=child(root,recordName(key));
+      return file.exists();
+    }
+  }
+
+  char[] readBlock(TerrainTileKey key,int by,int bx) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      checkBinding();
+      try(var reader=openBlocks(child(root,recordName(key)),key))
+      {
+        char[] values=reader.readBlock(by,bx);
+        checkBoundary(values,key,by,bx);
+        return values;
+      }
+    }
+  }
+
+  private void writeBlocks(File stage,TerrainTileKey key,CopernicusDged.Tile tile) throws IOException
+  {
+    try(var out=new RandomAccessFile(stage,"rw"))
+    {
+      out.writeInt(tileMagic());out.writeInt(key.south());out.writeInt(key.west());
+      out.write(binding);out.write(new byte[HASH]);
+    }
+    TerrainBlockFile.write(stage,tile,HEADER);
+    byte[] hash;
+    try(var reader=new TerrainBlockFile(stage,HEADER)) { hash=reader.indexHash(); }
+    try(var out=new RandomAccessFile(stage,"rw"))
+    {
+      out.seek(HEADER-HASH);out.write(hash);out.getFD().sync();
+    }
+  }
+
   /** Verify payload checksum without constructing a grid. */
   private byte[] verifyRecord(File file,TerrainTileKey key) throws IOException
   {
+    if(blocked()) return verifyBlocks(file,key);
     try(var in=recordInput(file,key))
     {
       byte[] expected=readHeader(in,key);
@@ -307,7 +418,7 @@ public final class CopernicusStore
         throw new IOException("Review interrupted DEM imports before importing more");
       File destination=child(root,recordName(key));
       boolean exists=destination.exists();
-      if(!exists && inventory.recordBytes()+tileRecordBytes(key)>description.byteBudget())
+      if(!blocked() && !exists && inventory.recordBytes()+tileRecordBytes(key)>description.byteBudget())
         throw new IOException("DEM storage budget exceeded");
       var tile=description.layout()==Layout.CROPPED_COG?
           CopernicusDged.readCog(input,key,description.product()):
@@ -315,6 +426,9 @@ public final class CopernicusStore
       File stage=File.createTempFile(".tile-",".tmp",root);
       try
       {
+        if(blocked()) writeBlocks(stage,key,tile);
+        else
+        {
         MessageDigest md=digest();
         try(var out=new RandomAccessFile(stage,"rw"))
         {
@@ -334,6 +448,7 @@ public final class CopernicusStore
           }
           out.seek(HEADER-HASH);out.write(md.digest());out.getFD().sync();
         }
+        }
         byte[] actual=verifyRecord(stage,key);
         checkBinding();
         if(exists)
@@ -344,6 +459,8 @@ public final class CopernicusStore
         }
         if(Thread.currentThread().isInterrupted())
           throw new InterruptedIOException("DEM import cancelled");
+        if(inventory.recordBytes()+stage.length()>description.byteBudget())
+          throw new IOException("DEM storage budget exceeded");
         publish(stage,destination);
         return true;
       }
@@ -356,6 +473,7 @@ public final class CopernicusStore
   {
     synchronized(LOCK)
     {
+      if(blocked()) throw new IOException("Use block access for compressed DEM");
       checkBinding();
       File file=child(root,recordName(key));
       if(!file.exists()) return null;
