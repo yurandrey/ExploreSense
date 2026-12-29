@@ -205,4 +205,124 @@ public final class CopernicusTerrainSource implements TerrainSurface
     return blend(a,b,fraction);
   }
 
+  /** Extract native-resolution contours for a bounded half-open cell window.
+   * COG edge nodes are filled from their owners; a different south-row
+   * width is interpolated onto this tile's grid. Never round float heights.
+   * Source must remain stable for the calculation. */
+  public synchronized TerrainContours.Result contours(TerrainTileKey key,int rowStart,int rowEnd,
+      int colStart,int colEnd,int interval,int limit,java.util.function.BooleanSupplier stop)
+      throws IOException
+  {
+    if(key==null || stop==null || rowStart<0 || rowStart>=rowEnd || rowEnd>=product.rows ||
+        colStart<0 || colStart>=colEnd || colEnd>=product.columns(key) ||
+        interval<1 || interval>65535 || limit<1 || limit>TerrainContours.MAX_SEGMENTS ||
+        (long)(rowEnd-rowStart)*(colEnd-colStart)>TerrainContours.MAX_CELLS)
+      throw new IllegalArgumentException("Invalid native contour window");
+    TerrainVisibility.check(stop);
+    int nr=rowEnd-rowStart+1,nc=colEnd-colStart+1;
+    double[] heights=new double[nr*nc];
+    java.util.Arrays.fill(heights,Double.NaN);
+    boolean present=copyWindow(key,rowStart,colStart,nr,nc,heights,stop);
+    boolean cropped=layout==CopernicusStore.Layout.CROPPED_COG;
+    int nativeColumns=product.columns(key);
+    if(present && cropped)
+    {
+      if(colEnd==nativeColumns-1)
+      {
+        var east=new TerrainTileKey(key.south(),key.west()==179?-180:key.west()+1);
+        copyEast(east,rowStart,Math.min(rowEnd,product.rows-2),nc,heights,stop);
+      }
+      if(rowEnd==product.rows-1 && key.south()>-90)
+      {
+        var south=new TerrainTileKey(key.south()-1,key.west());
+        float[] lower=copyNorthRow(south,stop);
+        if(lower!=null)
+        {
+          int n=lower.length;
+          // Only read the diagonal when a requested positive-weight node
+          // needs its west edge. No full tile is retained while doing so.
+          double east=Double.NaN;
+          if((double)colEnd*n/(nativeColumns-1)>n-1)
+          {
+            var diagonal=new TerrainTileKey(south.south(),south.west()==179?-180:south.west()+1);
+            east=northWest(diagonal,stop);
+          }
+          for(int c=0;c<nc;c++)
+          {
+            TerrainVisibility.check(stop);
+            double x=snap((double)(colStart+c)*n/(nativeColumns-1));
+            int j=(int)Math.floor(x);
+            double frac=x-j;
+            double a=j==n?east:lower[j];
+            double b=frac==0?a:j+1==n?east:lower[j+1];
+            heights[(nr-1)*nc+c]=frac==0?a:a*(1-frac)+b*frac;
+          }
+        }
+        else if(colEnd==nativeColumns-1)
+        {
+          // The exact southeast corner is owned by the diagonal even
+          // if the southern tile itself is absent.
+          var diagonal=new TerrainTileKey(south.south(),south.west()==179?-180:south.west()+1);
+          heights[nr*nc-1]=northWest(diagonal,stop);
+        }
+      }
+    }
+    TerrainVisibility.check(stop);
+    TerrainContours.Grid grid=new TerrainContours.Grid()
+    {
+      public TerrainGrid.Datum datum() { return TerrainGrid.Datum.EGM2008; }
+      public int rows() { return nr; }
+      public int columns() { return nc; }
+      public double latitudeAt(int row) { return key.south()+1-(rowStart+row)/(double)(product.rows-1); }
+      public double longitudeAt(int col) { return key.west()+(colStart+col)/(double)(nativeColumns-1); }
+      public double heightAt(int row,int col) { return heights[row*nc+col]; }
+    };
+    return TerrainContours.extract(grid,0,nr-1,0,nc-1,interval,limit,stop);
+  }
+
+  private boolean copyWindow(TerrainTileKey key,int r0,int c0,int nr,int nc,double[] values,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    var tile=load(key);
+    if(tile==null) return false;
+    for(int r=0;r<nr;r++)
+    {
+      TerrainVisibility.check(stop);
+      for(int c=0;c<nc;c++) values[r*nc+c]=tile.sampleAt(r0+r,c0+c);
+    }
+    return true;
+  }
+
+  private void copyEast(TerrainTileKey key,int r0,int r1,int nc,double[] values,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(r1<r0) return;
+    TerrainVisibility.check(stop);
+    var tile=load(key);
+    if(tile==null) return;
+    for(int r=r0;r<=r1;r++)
+    {
+      TerrainVisibility.check(stop);
+      values[(r-r0)*nc+nc-1]=tile.sampleAt(r,0);
+    }
+  }
+
+  private float[] copyNorthRow(TerrainTileKey key,java.util.function.BooleanSupplier stop)
+      throws IOException
+  {
+    TerrainVisibility.check(stop);
+    var tile=load(key);
+    if(tile==null) return null;
+    float[] row=new float[tile.columns()-1];
+    for(int c=0;c<row.length;c++) row[c]=tile.sampleAt(0,c);
+    return row;
+  }
+
+  private double northWest(TerrainTileKey key,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    TerrainVisibility.check(stop);
+    var tile=load(key);
+    return tile==null?Double.NaN:tile.sampleAt(0,0);
+  }
+
 }
