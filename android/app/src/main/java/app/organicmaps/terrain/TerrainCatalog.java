@@ -22,7 +22,7 @@ public final class TerrainCatalog
   private static final Object LOCK=new Object();
   private final File root;
   private String selected;
-  private boolean calculating;
+  private static boolean calculating;
 
   public enum Format { HGT, DGED, COG }
 
