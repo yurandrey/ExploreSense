@@ -2106,4 +2106,12 @@
     <string name="es_ui_dem_resolution_30">Рельеф 30 м</string>
     <string name="es_ui_dem_resolution_90">Рельеф 90 м</string>
     <string name="es_ui_dem_change_resolution">Изменить вариант загрузки</string>
+    <string name="es_ui_geoid_title">Геоид EGM2008 (5′)</string>
+    <string name="es_ui_geoid_info">Глобальная модель отсчёта высот над уровнем моря. После установки: около 18 МиБ.</string>
+    <string name="es_ui_geoid_missing">Модель не установлена</string>
+    <string name="es_ui_geoid_ready">Модель проверена и доступна офлайн</string>
+    <string name="es_ui_geoid_damaged">Модель недоступна или повреждена. Существующие данные сохранены.</string>
+    <string name="es_ui_geoid_download">Скачать геоид</string>
+    <string name="es_ui_geoid_consent">Скачать глобальный архив EGM2008 от GeographicLib по HTTPS? Может потребоваться до 32 МиБ трафика и 51 МиБ свободного места. Координаты не отправляются.</string>
+    <string name="es_ui_geoid_working">Загрузка и проверка геоида…</string>
 </resources>
