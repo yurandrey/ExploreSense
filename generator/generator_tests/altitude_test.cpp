@@ -27,6 +27,7 @@
 
 #include "defines.hpp"
 
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -142,6 +143,9 @@ void TestAltitudes(DataSource const & dataSource, MwmSet::MwmId const & mwmId, s
     f.ParseGeometry(FeatureType::BEST_GEOMETRY);
     size_t const pointsCount = f.GetPointsCount();
     geometry::Altitudes const & altitudes = loader.GetAltitudes(id, pointsCount);
+    auto const stored = loader.GetStoredAltitudes(id, pointsCount);
+    TEST(loader.GetStoredAltitudes(id, 0).empty(), ());
+    TEST(loader.GetStoredAltitudes(std::numeric_limits<uint32_t>::max(), pointsCount).empty(), ());
 
     if (!routing::IsRoad(feature::TypesHolder(f)))
     {
@@ -150,6 +154,13 @@ void TestAltitudes(DataSource const & dataSource, MwmSet::MwmId const & mwmId, s
     }
 
     TEST_EQUAL(altitudes.size(), pointsCount, ());
+    bool allStored = true;
+    for (size_t i = 0; i < pointsCount; ++i)
+      allStored = allStored && expectedAltitudes.GetAltitude(f.GetPoint(i)) != geometry::kInvalidAltitude;
+    if (allStored)
+      TEST_EQUAL(stored, altitudes, ());
+    else
+      TEST(stored.empty(), ());
 
     for (size_t i = 0; i < pointsCount; ++i)
     {

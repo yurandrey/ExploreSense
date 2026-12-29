@@ -28,6 +28,12 @@ public:
 
   bool HasAltitudes() const;
 
+  /// Strict read for optional elevation profiles, never substitutes zero or
+  /// section minimum for missing data. Caller supplies original feature's
+  /// BEST_GEOMETRY point count. Empty means unavailable or invalid; no datum
+  /// or upstream survey accuracy is implied by a successful read.
+  geometry::Altitudes GetStoredAltitudes(uint32_t featureId, size_t pointCount) const;
+
 private:
   std::unique_ptr<CopiedMemoryRegion> m_altitudeAvailabilityRegion;
   std::unique_ptr<CopiedMemoryRegion> m_featureTableRegion;
