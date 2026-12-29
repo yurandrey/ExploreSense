@@ -2204,4 +2204,19 @@
     <string name="es_ui_gnss_egm2008">GPS height above sea level (EGM2008)</string>
     <string name="es_ui_gnss_egm2008_value">%1$.1f m · GPS input uncertainty: %2$.1f m</string>
     <string name="es_ui_geoid_altitude_missing">EGM2008 model unavailable. Download or check it in terrain data settings.</string>
+    <string name="es_ui_astro_terrain_title">Sunrise and sunset with terrain</string>
+    <string name="es_ui_astro_terrain_help">Uses the selected EGM2008 surface (DSM). Empty observer height uses qualified live height for the copied device position, otherwise DSM + 1.5 m. Results describe the sampled skyline, not visibility between trees. Ordinary astronomy remains available.</string>
+    <string name="es_ui_astro_observer_height">Observer height EGM2008, m (optional)</string>
+    <string name="es_ui_astro_terrain_radius">Skyline search radius, km (1–50)</string>
+    <string name="es_ui_astro_terrain_calculate">Calculate with terrain</string>
+    <string name="es_ui_astro_observer_manual">Observer: manually entered height</string>
+    <string name="es_ui_astro_observer_surface">Observer: DSM + 1.5 m (no qualified actual height)</string>
+    <string name="es_ui_astro_observer_live">Observer: current GPS/barometer estimate</string>
+    <string name="es_ui_astro_terrain_invalid">Check coordinates, height and search radius. The poles are not supported.</string>
+    <string name="es_ui_astro_terrain_sampling">Radius %1$.1f km · radial sampling %2$.1f m · bearing step %3$.1f°</string>
+    <string name="es_ui_astro_terrain_missing">No surface height at observer. Download terrain for this area.</string>
+    <string name="es_ui_astro_observer_result">Surface: %1$.1f m · calculation height: %2$.1f m (EGM2008)</string>
+    <string name="es_ui_astro_observer_raised">Actual input: %1$.1f m. Raised for the calculation only.</string>
+    <string name="es_ui_astro_terrain_partial">Incomplete skyline data. Events are partial; daylight duration is unknown.</string>
+    <string name="es_ui_astro_terrain_unavailable">Terrain calculation unavailable. Check the selected EGM2008 dataset and download coverage in terrain settings. Ordinary astronomy is still available.</string>
 </resources>
