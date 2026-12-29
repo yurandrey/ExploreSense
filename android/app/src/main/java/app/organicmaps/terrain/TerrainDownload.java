@@ -52,9 +52,9 @@ public final class TerrainDownload
           code,key.south()<0?'S':'N',Math.abs(key.south()),
           key.west()<0?'W':'E',Math.abs(key.west()));
     }
-    public URL index() throws IOException { return new URL("https://"+host()+"/tileList.txt"); }
+    public URL index() throws IOException { return java.net.URI.create("https://"+host()+"/tileList.txt").toURL(); }
     public URL tile(TerrainTileKey key) throws IOException
-    { String name=name(key);return new URL("https://"+host()+"/"+name+"/"+name+".tif"); }
+    { String name=name(key);return java.net.URI.create("https://"+host()+"/"+name+"/"+name+".tif").toURL(); }
     public long recordBytes(TerrainTileKey key)
     { return 76+4L*product.rows*product.columns(key); }
   }
