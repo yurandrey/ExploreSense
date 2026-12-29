@@ -20,6 +20,7 @@ The application is designed to work offline after required resources have been d
 
 | Document | Purpose |
 | --- | --- |
+| [Build and verification](docs/EXPLORESENSE_BUILD.md) | ExploreSense-specific checkout and release rules |
 | [Documentation index](docs/EXPLORESENSE_INDEX.md) | Source structure and technical references |
 | [Current status and roadmap](docs/EXPLORESENSE_STATUS.md) | Milestones, verification and outstanding work |
 | [Development log](docs/EXPLORESENSE_DEVELOPMENT_STATE.md) | Detailed historical checkpoints |
@@ -34,7 +35,7 @@ git clone --branch v0.0-baseline --recurse-submodules https://github.com/yurandr
 cd ExploreSense
 ```
 
-See the [inherited build reference](docs/INSTALL.md) for shared toolchain prerequisites, and [GitHub Actions](https://github.com/yurandrey/ExploreSense/actions) for the ExploreSense-specific workflows and exact build results. The inherited reference still contains CoMaps-specific examples; use this repository and branch instead.
+See the [ExploreSense build guide](docs/EXPLORESENSE_BUILD.md) and [inherited build reference](docs/INSTALL.md) for shared toolchain prerequisites, and [GitHub Actions](https://github.com/yurandrey/ExploreSense/actions) for the ExploreSense-specific workflows and exact build results. The inherited reference still contains CoMaps-specific examples; use this repository and branch instead.
 
 Ordinary development pushes run selected lightweight checks. Android APK builds are owner-authorized control checkpoints. Do not modify the build-request marker or restart a failed APK build without approval. Use the source SHA and artifact from the specific authorized run; upstream CoMaps app-store links and signing fingerprints do not identify ExploreSense builds.
 
@@ -45,5 +46,7 @@ ExploreSense is licensed as a combined program under [GPL-3.0-or-later](LICENSE)
 CoMaps, Organic Maps, Maps.ME and all upstream contributors are acknowledged for the inherited code and resources. Third-party components, map data, elevation models and other resources retain their applicable licences and attribution requirements.
 
 ## Feedback
+
+See [contribution rules](CONTRIBUTING.md) before submitting code.
 
 Use the [ExploreSense issue tracker](https://github.com/yurandrey/ExploreSense/issues) for bugs and feature requests. Include the version or source SHA, Android version and reproduction steps; redact personal location data and other private information from logs.
