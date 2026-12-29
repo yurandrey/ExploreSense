@@ -1,0 +1,353 @@
+package app.organicmaps.settings;
+
+import android.content.Context;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.Spinner;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.Keep;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
+import androidx.fragment.app.Fragment;
+import app.organicmaps.R;
+import app.organicmaps.terrain.*;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
+
+/** Local data management only. Long operations are explicitly requested,
+ * serialized off the UI thread, and never deliver to a replaced view. */
+@Keep
+public final class TerrainDataFragment extends Fragment
+{
+  private static final long MIB=1024L*1024;
+  private final Handler main=new Handler(Looper.getMainLooper());
+  private InstrumentPage page;
+  private long generation;
+  private boolean busy;
+  private AlertDialog dialog;
+  private ActivityResultLauncher<String[]> picker;
+  private String pendingId,pendingKey;
+  private TerrainCatalog.Format pendingFormat;
+  private Uri pendingUri;
+
+  @Override public void onCreate(@Nullable Bundle state)
+  {
+    super.onCreate(state);
+    if(state!=null)
+    {
+      pendingId=state.getString("dem_id");
+      pendingKey=state.getString("dem_key");
+      String format=state.getString("dem_format");
+      if(format!=null)
+        try { pendingFormat=TerrainCatalog.Format.valueOf(format); }
+        catch(IllegalArgumentException e) { clearPending(); }
+    }
+    picker=registerForActivityResult(new ActivityResultContracts.OpenDocument(),uri->{
+      if(uri==null) { clearPending();return; }
+      if(pendingId==null || pendingKey==null || pendingFormat==null) return;
+      pendingUri=uri;
+      deliverImport();
+    });
+  }
+
+  @Override public void onSaveInstanceState(@NonNull Bundle out)
+  {
+    super.onSaveInstanceState(out);
+    out.putString("dem_id",pendingId);out.putString("dem_key",pendingKey);
+    if(pendingFormat!=null) out.putString("dem_format",pendingFormat.name());
+  }
+
+  @Override public View onCreateView(@NonNull LayoutInflater inflater,
+      @Nullable ViewGroup parent,@Nullable Bundle state)
+  {
+    generation++;busy=false;
+    page=new InstrumentPage(requireContext());
+    return page.root;
+  }
+
+  @Override public void onViewCreated(@NonNull View view,@Nullable Bundle state)
+  {
+    super.onViewCreated(view,state);
+    refresh();
+  }
+
+  @Override public void onResume()
+  {
+    super.onResume();
+    deliverImport();
+  }
+
+  @Override public void onPause()
+  {
+    dismissDialog();
+    super.onPause();
+  }
+
+  @Override public void onDestroyView()
+  {
+    generation++;dismissDialog();page=null;busy=false;
+    super.onDestroyView();
+  }
+
+  private void dismissDialog()
+  {
+    if(dialog!=null) { dialog.dismiss();dialog=null; }
+  }
+
+  private void clearPending()
+  { pendingId=null;pendingKey=null;pendingFormat=null;pendingUri=null; }
+
+  private Context app() { return requireContext().getApplicationContext(); }
+
+  private <T> void run(Callable<T> work,Consumer<T> success)
+  {
+    if(page==null || busy) return;
+    busy=true;
+    long token=++generation;
+    page.body.removeAllViews();
+    page.description(page.body,R.string.es_ui_dem_working);
+    TerrainData.execute(()->{
+      try
+      {
+        T result=work.call();
+        main.post(()->{
+          if(page==null || token!=generation) return;
+          busy=false;success.accept(result);deliverImport();
+        });
+      }
+      catch(Exception e)
+      {
+        android.util.Log.w("TerrainData","DEM operation failed",e);
+        main.post(()->{
+          if(page==null || token!=generation) return;
+          busy=false;
+          page.body.removeAllViews();
+          page.heading(page.body,R.string.es_ui_dem_error);
+          page.text(page.body,14,false).setText(e.getMessage());
+          page.button(page.body,R.string.es_ui_dem_refresh).setOnClickListener(v->refresh());
+          deliverImport();
+        });
+      }
+    });
+  }
+
+  private void refresh()
+  {
+    Context context=app();
+    run(()->TerrainData.inventory(context),this::render);
+  }
+
+  private void mutate(Callable<?> work)
+  {
+    run(work,ignored->refresh());
+  }
+
+  private void render(TerrainData.Inventory inventory)
+  {
+    if(page==null) return;
+    page.body.removeAllViews();
+    var overview=page.card(page.body);
+    page.heading(overview,R.string.es_ui_dem_title);
+    page.description(overview,R.string.es_ui_dem_intro);
+    page.text(overview,14,false).setText(getString(R.string.es_ui_dem_free,
+        inventory.usableBytes()/MIB));
+    String selected=inventory.selected();
+    boolean valid=false;
+    for(var entry:inventory.entries())
+      if(entry.available() && entry.id().equals(selected)) valid=true;
+    page.text(overview,16,false).setText(selected==null?getString(R.string.es_ui_dem_none):
+        getString(valid?R.string.es_ui_dem_active:R.string.es_ui_dem_unavailable,selected));
+    if(selected!=null)
+      page.button(overview,R.string.es_ui_dem_disable).setOnClickListener(v->{
+        Context context=app();
+        mutate(()->{ TerrainData.select(context,null);return null; });
+      });
+    page.primaryButton(overview,R.string.es_ui_dem_create).setOnClickListener(v->create());
+    page.button(overview,R.string.es_ui_dem_refresh).setOnClickListener(v->refresh());
+
+    for(var entry:inventory.entries())
+    {
+      var card=page.card(page.body);
+      var title=page.text(card,18,false);
+      title.setTypeface(title.getTypeface(),android.graphics.Typeface.BOLD);
+      title.setText(entry.id());
+      if(!entry.available())
+      {
+        page.description(card,R.string.es_ui_dem_error);
+        page.text(card,14,false).setText(entry.error());
+        continue;
+      }
+      var d=entry.dataset();
+      page.text(card,15,false).setText(d.info().dataset()+" · "+d.info().release()+
+          "\n"+d.info().datum().name());
+      page.text(card,14,false).setText(getString(R.string.es_ui_dem_usage,d.tiles(),
+          d.recordBytes()/MIB,d.budget()/MIB));
+      page.text(card,14,false).setText(d.info().attribution());
+      if(!d.id().equals(selected))
+        page.primaryButton(card,R.string.es_ui_dem_select).setOnClickListener(v->{
+          Context context=app();
+          mutate(()->{ TerrainData.select(context,d.id());return null; });
+        });
+      page.button(card,R.string.es_ui_dem_import).setOnClickListener(v->importDialog(d));
+      page.button(card,R.string.es_ui_dem_verify).setOnClickListener(v->{
+        Context context=app();
+        mutate(()->{ TerrainData.verify(context,d.id());return null; });
+      });
+      if(d.interruptedImports()>0)
+      {
+        page.text(card,14,false).setText(getString(R.string.es_ui_dem_interrupted,d.interruptedImports()));
+        page.button(card,R.string.es_ui_dem_cleanup).setOnClickListener(v->confirmCleanup(d));
+      }
+    }
+  }
+
+  private LinearLayout form()
+  {
+    var box=new LinearLayout(requireContext());
+    box.setOrientation(LinearLayout.VERTICAL);
+    int pad=page.dp(20);
+    box.setPadding(pad,0,pad,0);
+    return box;
+  }
+
+  private EditText field(LinearLayout form,int label,String initial,int input)
+  {
+    var caption=new android.widget.TextView(requireContext());
+    caption.setText(label);form.addView(caption);
+    var field=new EditText(requireContext());
+    field.setSingleLine(true);field.setInputType(input);field.setText(initial);
+    field.setContentDescription(getString(label));form.addView(field);
+    return field;
+  }
+
+  private void create()
+  {
+    if(page==null || busy || !isResumed()) return;
+    dismissDialog();
+    var box=form();
+    String[] formats={"NASADEM / HGT 1″ (EGM96)","SRTM / HGT 3″ (EGM96)",
+        "Copernicus GLO-30 DGED","Copernicus GLO-90 DGED",
+        "Copernicus GLO-30 COG","Copernicus GLO-90 COG"};
+    var format=new Spinner(requireContext());
+    var adapter=new ArrayAdapter<>(requireContext(),android.R.layout.simple_spinner_item,formats);
+    adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+    format.setAdapter(adapter);format.setContentDescription(getString(R.string.es_ui_dem_format));
+    box.addView(format);
+    var id=field(box,R.string.es_ui_dem_id,"",InputType.TYPE_CLASS_TEXT);
+    var release=field(box,R.string.es_ui_dem_release,"",InputType.TYPE_CLASS_TEXT);
+    var attribution=field(box,R.string.es_ui_dem_attribution,"",InputType.TYPE_CLASS_TEXT);
+    var budget=field(box,R.string.es_ui_dem_budget,"1024",InputType.TYPE_CLASS_NUMBER);
+    var scroll=new android.widget.ScrollView(requireContext());scroll.addView(box);
+    dialog=new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.es_ui_dem_create)
+        .setView(scroll).setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(android.R.string.ok,null).create();
+    var reviewed=dialog;
+    reviewed.setOnDismissListener(d->{ if(dialog==reviewed) dialog=null; });
+    reviewed.show();
+    reviewed.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+      if(dialog!=reviewed || !isResumed() || busy) return;
+      String name=id.getText().toString().trim(),version=release.getText().toString().trim(),
+          credit=attribution.getText().toString().trim();
+      if(!name.matches("[a-z0-9][a-z0-9_-]{0,63}"))
+      { id.setError(getString(R.string.es_ui_dem_id_error));return; }
+      long bytes;
+      try
+      {
+        long mib=Long.parseLong(budget.getText().toString().trim());
+        if(mib<64 || mib>2097152) throw new IllegalArgumentException();
+        bytes=mib*MIB;
+      }
+      catch(IllegalArgumentException e) { budget.setError(getString(R.string.es_ui_dem_budget_error));return; }
+      if(version.isEmpty() || version.length()>128)
+      { release.setError(getString(R.string.es_ui_dem_required));return; }
+      if(credit.isEmpty() || credit.length()>512)
+      { attribution.setError(getString(R.string.es_ui_dem_required));return; }
+      int kind=format.getSelectedItemPosition();
+      Context context=app();
+      reviewed.dismiss();
+      if(kind<2)
+      {
+        var desc=new TerrainStore.Description(new HgtTerrainSource.Metadata(
+            kind==0?"NASADEM":"SRTM",version,TerrainGrid.Datum.EGM96,kind==0?3601:1201),credit,bytes);
+        mutate(()->TerrainData.createHgt(context,name,desc));
+      }
+      else
+      {
+        var desc=new CopernicusStore.Description(kind%2==0?CopernicusDged.Product.GLO30:
+            CopernicusDged.Product.GLO90,version,credit,bytes,kind>=4?
+            CopernicusStore.Layout.CROPPED_COG:CopernicusStore.Layout.CLOSED_DGED);
+        mutate(()->TerrainData.createCopernicus(context,name,desc));
+      }
+    });
+  }
+
+  private void importDialog(TerrainCatalog.Dataset dataset)
+  {
+    if(page==null || busy || !isResumed() || pendingId!=null) return;
+    dismissDialog();
+    var box=form();
+    var key=field(box,R.string.es_ui_dem_tile,"",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+    dialog=new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.es_ui_dem_import)
+        .setMessage(getString(R.string.es_ui_dem_import_help,dataset.id())).setView(box)
+        .setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(android.R.string.ok,null).create();
+    var reviewed=dialog;
+    reviewed.setOnDismissListener(d->{ if(dialog==reviewed) dialog=null; });
+    reviewed.show();
+    reviewed.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+      if(dialog!=reviewed || !isResumed() || busy) return;
+      TerrainTileKey parsed;
+      try { parsed=TerrainTileKey.parse(key.getText().toString().trim()); }
+      catch(IllegalArgumentException e)
+      { key.setError(getString(R.string.es_ui_dem_tile_error));return; }
+      pendingId=dataset.id();pendingKey=parsed.fileName();pendingFormat=dataset.format();
+      reviewed.dismiss();
+      try { picker.launch(new String[]{"*/*"}); }
+      catch(RuntimeException e)
+      {
+        clearPending();
+        android.widget.Toast.makeText(requireContext(),R.string.es_ui_dem_error,
+            android.widget.Toast.LENGTH_LONG).show();
+      }
+    });
+  }
+
+  private void deliverImport()
+  {
+    if(page==null || busy || !isResumed() || pendingUri==null) return;
+    Context context=app();
+    String id=pendingId,key=pendingKey;
+    TerrainCatalog.Format format=pendingFormat;
+    Uri uri=pendingUri;
+    clearPending();
+    mutate(()->TerrainData.importTile(context,id,format,TerrainTileKey.parse(key),uri));
+  }
+
+  private void confirmCleanup(TerrainCatalog.Dataset dataset)
+  {
+    if(page==null || busy || !isResumed()) return;
+    dismissDialog();
+    dialog=new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.es_ui_dem_cleanup)
+        .setMessage(R.string.es_ui_dem_cleanup_help).setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(android.R.string.ok,(d,w)->{
+          if(dialog!=d || !isResumed() || busy) return;
+          Context context=app();
+          mutate(()->TerrainData.discardInterrupted(context,dataset.id()));
+        }).create();
+    var reviewed=dialog;
+    reviewed.setOnDismissListener(d->{ if(dialog==reviewed) dialog=null; });
+    reviewed.show();
+  }
+}
