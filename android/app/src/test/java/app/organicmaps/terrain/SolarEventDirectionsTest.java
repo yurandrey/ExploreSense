@@ -95,6 +95,21 @@ public final class SolarEventDirectionsTest
         SolarEventDirections.terrainCurrent(unknown,instant).azimuthDegrees(),0);
   }
 
+  @Test public void terrainCanHideSunDuringOrdinaryDaylight() throws IOException
+  {
+    var ridge=new TerrainSurface()
+    {
+      public Info info() { return new Info("fixture","1",TerrainGrid.Datum.EGM2008,"fixture",.01,.01); }
+      public Reading elevation(TerrainGeometry.Point p)
+      { return new Reading(Status.AVAILABLE,p.equals(POINT)?0:100); }
+    };
+    var horizon=TerrainHorizon.calculate(ridge,POINT,1.5,
+        new TerrainViewshed.Settings(1000,36,10,1),()->false);
+    long morning=START+7*3600000L;
+    assertEquals(TerrainSunEvents.State.ABOVE,SolarEventDirections.ordinaryCurrent(POINT,morning).visibility());
+    assertEquals(TerrainSunEvents.State.BELOW,SolarEventDirections.terrainCurrent(horizon,morning).visibility());
+  }
+
   @Test public void allDirectionsShareHeadingFrameAndNorthUpFallback()
   {
     assertEquals(0,SolarEventDirections.screenBearing(90,90),0);

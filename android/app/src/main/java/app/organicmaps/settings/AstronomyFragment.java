@@ -767,8 +767,11 @@ public final class AstronomyFragment extends Fragment
     if(rose==null || output==null) return;
     if(rose.result==null)
     {
-      output.setVisibility(View.GONE);
-      output.setText("");
+      if(output.getVisibility()!=View.GONE)
+      {
+        output.setVisibility(View.GONE);
+        output.setText("");
+      }
       return;
     }
     output.setVisibility(View.VISIBLE);
@@ -975,7 +978,7 @@ public final class AstronomyFragment extends Fragment
       boolean orientationChanged=Double.isFinite(heading)!=Double.isFinite(trueHeading);
       boolean rotationChanged=Double.compare(heading,trueHeading)!=0;
       heading=trueHeading;
-      long second=Math.floorDiv(now,1000L);
+      long second=now/1000L;
       boolean newMoment=second!=lastSecond;
       if(newMoment)
       {
@@ -1026,8 +1029,9 @@ public final class AstronomyFragment extends Fragment
         if(!event.rising()) paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{5*dp,4*dp},0));
         canvas.drawLine(x,y,x,y-length,paint);
         paint.setPathEffect(null);
+        float head=Math.min(10*dp,length*.45f),half=Math.min(6*dp,length*.30f);
         path.reset();path.moveTo(x,y-length);
-        path.lineTo(x-6*dp,y-length+10*dp);path.lineTo(x+6*dp,y-length+10*dp);path.close();
+        path.lineTo(x-half,y-length+head);path.lineTo(x+half,y-length+head);path.close();
         paint.setStyle(event.rising()?Paint.Style.FILL:Paint.Style.STROKE);
         canvas.drawPath(path,paint);
         canvas.restore();
@@ -1047,10 +1051,11 @@ public final class AstronomyFragment extends Fragment
         paint.setStrokeWidth(3*dp);paint.setStyle(Paint.Style.STROKE);
         if(current.visibility()==TerrainSunEvents.State.UNKNOWN)
           paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{3*dp,4*dp},0));
-        canvas.drawLine(x,y,x,y-length+10*dp,paint);
+        float head=Math.min(14*dp,length*.45f),half=Math.min(9*dp,length*.30f);
+        canvas.drawLine(x,y,x,y-length+head,paint);
         paint.setPathEffect(null);
         path.reset();path.moveTo(x,y-length);
-        path.lineTo(x-9*dp,y-length+14*dp);path.lineTo(x+9*dp,y-length+14*dp);path.close();
+        path.lineTo(x-half,y-length+head);path.lineTo(x+half,y-length+head);path.close();
         paint.setStyle(current.visibility()==TerrainSunEvents.State.ABOVE?Paint.Style.FILL:Paint.Style.STROKE);
         canvas.drawPath(path,paint);
         canvas.restore();
