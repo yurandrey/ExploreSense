@@ -38,8 +38,8 @@ public final class TerrainDownload
     public String host() { return "copernicus-dem-"+resolution+"m.s3.amazonaws.com"; }
     public String attribution()
     {
-      return "Copernicus DEM 2021, WorldDEM-"+resolution+
-          " © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018; "+
+      return "produced using Copernicus WorldDEM-"+resolution+
+          " © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 "+
           "provided under COPERNICUS by the European Union and ESA; all rights reserved. "+
           "Source: https://registry.opendata.aws/copernicus-dem/";
     }
@@ -57,6 +57,12 @@ public final class TerrainDownload
     { String name=name(key);return java.net.URI.create("https://"+host()+"/"+name+"/"+name+".tif").toURL(); }
     public long recordBytes(TerrainTileKey key)
     { return 76+4L*product.rows*product.columns(key); }
+  }
+
+  public static boolean reservedId(String id)
+  {
+    for(var provider:Provider.values()) if(provider.id().equals(id)) return true;
+    return false;
   }
 
   public record Review(Provider provider,TerrainRegion region,TerrainCoverage.Plan coverage,
