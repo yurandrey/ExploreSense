@@ -47,9 +47,9 @@ public final class TerrainDerivatives
     return lon;
   }
 
-  static boolean supported(TerrainSurface.Info info,TerrainGeometry.Point center)
+  static boolean supported(TerrainSurface.Spacing spacing,TerrainGeometry.Point center)
   {
-    double dy=info.latitudeSpacingDegrees(),dx=info.longitudeSpacingDegrees();
+    double dy=spacing.latitudeDegrees(),dx=spacing.longitudeDegrees();
     double lat=center.latitude(),lon=center.longitude();
     return dy<=1 && dx<=1 && lat+dy<90 && lat-dy>-90 &&
         lat+dy!=lat && lat-dy!=lat && lon+dx!=lon && lon-dx!=lon;
@@ -63,8 +63,9 @@ public final class TerrainDerivatives
     if(surface==null || center==null) throw new IllegalArgumentException("Missing terrain input");
     var info=surface.info();
     if(info==null) throw new IOException("Missing terrain provenance");
-    if(!supported(info,center)) return unknown(info,Status.UNSUPPORTED_GEOMETRY);
-    double dy=info.latitudeSpacingDegrees(),dx=info.longitudeSpacingDegrees();
+    var spacing=surface.spacingAt(center);
+    if(!supported(spacing,center)) return unknown(info,Status.UNSUPPORTED_GEOMETRY);
+    double dy=spacing.latitudeDegrees(),dx=spacing.longitudeDegrees();
     TerrainSurface.Reading[] readings=new TerrainSurface.Reading[9];
     for(int r=0;r<3;r++)
       for(int c=0;c<3;c++)
@@ -75,18 +76,18 @@ public final class TerrainDerivatives
             center.latitude()+(1-r)*dy,wrap(center.longitude()+(c-1)*dx)));
       }
     if(!info.equals(surface.info())) throw new IOException("Terrain source changed during derivative");
-    return evaluate(info,center,readings,new double[9]);
+    return evaluate(info,spacing,center,readings,new double[9]);
   }
 
   /** Shared stencil evaluation for point and raster tools; buffers are caller-owned scratch. */
-  static Result evaluate(TerrainSurface.Info info,TerrainGeometry.Point center,
+  static Result evaluate(TerrainSurface.Info info,TerrainSurface.Spacing spacing,TerrainGeometry.Point center,
       TerrainSurface.Reading[] readings,double[] z) throws IOException
   {
-    if(!supported(info,center)) return unknown(info,Status.UNSUPPORTED_GEOMETRY);
+    if(!supported(spacing,center)) return unknown(info,Status.UNSUPPORTED_GEOMETRY);
     double phi=Math.toRadians(center.latitude()),sin=Math.sin(phi);
     double w=Math.sqrt(1-E2*sin*sin);
-    double dx=A/w*Math.cos(phi)*Math.toRadians(info.longitudeSpacingDegrees());
-    double dy=A*(1-E2)/(w*w*w)*Math.toRadians(info.latitudeSpacingDegrees());
+    double dx=A/w*Math.cos(phi)*Math.toRadians(spacing.longitudeDegrees());
+    double dy=A*(1-E2)/(w*w*w)*Math.toRadians(spacing.latitudeDegrees());
     if(!(dx>0 && dy>0)) return unknown(info,Status.UNSUPPORTED_GEOMETRY);
     boolean voids=false,missing=false;
     for(int i=0;i<9;i++)
