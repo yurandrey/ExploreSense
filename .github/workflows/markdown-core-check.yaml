@@ -12,6 +12,7 @@ on:
       - '.github/workflows/markdown-core-check.yaml'
       - 'tools/check-markdown-core.sh'
       - 'tools/check-terrain-core.sh'
+      - 'android/app/src/main/java/app/organicmaps/measurements/**'
       - 'android/app/src/main/java/app/organicmaps/terrain/**'
       - 'android/app/src/test/java/app/organicmaps/terrain/**'
       - 'tools/unix/check_exploresense_ui.py'
