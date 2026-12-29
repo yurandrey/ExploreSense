@@ -31,7 +31,9 @@ import java.util.function.Consumer;
 @Keep
 public final class TerrainDataFragment extends Fragment
 {
+  public static final String EXTRA_REGION="es_dem_map_region";
   private static final long MIB=1024L*1024;
+  private TerrainRegion mapRegion;
   private final Handler main=new Handler(Looper.getMainLooper());
   private InstrumentPage page;
   private long generation;
@@ -46,6 +48,14 @@ public final class TerrainDataFragment extends Fragment
   @Override public void onCreate(@Nullable Bundle state)
   {
     super.onCreate(state);
+    Bundle args=getArguments();
+    if(args!=null)
+    {
+      double[] bounds=args.getDoubleArray(EXTRA_REGION);
+      if(bounds!=null && bounds.length==4)
+        try { mapRegion=new TerrainRegion(bounds[0],bounds[1],bounds[2],bounds[3]); }
+        catch(IllegalArgumentException e) { mapRegion=null; }
+    }
     if(state!=null)
     {
       pendingId=state.getString("dem_id");
@@ -177,7 +187,15 @@ public final class TerrainDataFragment extends Fragment
         Context context=app();
         mutate(()->{ TerrainData.select(context,null);return null; });
       });
-    page.primaryButton(overview,R.string.es_ui_dem_download).setOnClickListener(v->downloadRegion());
+    if(mapRegion!=null)
+    {
+      page.description(overview,R.string.es_ui_dem_map_region_help);
+      page.text(overview,14,false).setText(getString(R.string.es_ui_dem_map_bounds,
+          coordinate(mapRegion.south()),coordinate(mapRegion.west()),
+          coordinate(mapRegion.north()),coordinate(mapRegion.east())));
+    }
+    page.primaryButton(overview,mapRegion==null?R.string.es_ui_dem_download:R.string.es_ui_dem_map_area)
+        .setOnClickListener(v->downloadRegion());
     page.button(overview,R.string.es_ui_dem_create).setOnClickListener(v->create());
     page.button(overview,R.string.es_ui_dem_refresh).setOnClickListener(v->refresh());
 
@@ -237,6 +255,12 @@ public final class TerrainDataFragment extends Fragment
     return field;
   }
 
+  private static String coordinate(double value)
+  { return java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString(); }
+
+  private static double parseCoordinate(EditText value)
+  { return Double.parseDouble(value.getText().toString().trim().replace(',','.')); }
+
   private void downloadRegion()
   {
     if(page==null || busy || !isResumed()) return;
@@ -249,10 +273,10 @@ public final class TerrainDataFragment extends Fragment
     provider.setAdapter(adapter);
     provider.setContentDescription(getString(R.string.es_ui_dem_format));box.addView(provider);
     int decimal=InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL|InputType.TYPE_NUMBER_FLAG_SIGNED;
-    var south=field(box,R.string.es_ui_dem_south,"",decimal);
-    var west=field(box,R.string.es_ui_dem_west,"",decimal);
-    var north=field(box,R.string.es_ui_dem_north,"",decimal);
-    var east=field(box,R.string.es_ui_dem_east,"",decimal);
+    var south=field(box,R.string.es_ui_dem_south,mapRegion==null?"":coordinate(mapRegion.south()),decimal);
+    var west=field(box,R.string.es_ui_dem_west,mapRegion==null?"":coordinate(mapRegion.west()),decimal);
+    var north=field(box,R.string.es_ui_dem_north,mapRegion==null?"":coordinate(mapRegion.north()),decimal);
+    var east=field(box,R.string.es_ui_dem_east,mapRegion==null?"":coordinate(mapRegion.east()),decimal);
     var budget=field(box,R.string.es_ui_dem_budget,"4096",InputType.TYPE_CLASS_NUMBER);
     var scroll=new android.widget.ScrollView(requireContext());scroll.addView(box);
     dialog=new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.es_ui_dem_download)
@@ -268,9 +292,8 @@ public final class TerrainDataFragment extends Fragment
       long bytes;
       try
       {
-        region=new TerrainRegion(Double.parseDouble(south.getText().toString()),
-            Double.parseDouble(west.getText().toString()),Double.parseDouble(north.getText().toString()),
-            Double.parseDouble(east.getText().toString()));
+        region=new TerrainRegion(parseCoordinate(south),parseCoordinate(west),
+            parseCoordinate(north),parseCoordinate(east));
       }
       catch(IllegalArgumentException e)
       { south.setError(getString(R.string.es_ui_dem_region_error));return; }
@@ -295,6 +318,9 @@ public final class TerrainDataFragment extends Fragment
     var card=page.card(page.body);
     page.heading(card,R.string.es_ui_dem_plan);
     page.text(card,16,false).setText("Copernicus "+review.provider().name());
+    var bounds=review.region();
+    page.text(card,14,false).setText(getString(R.string.es_ui_dem_map_bounds,
+        coordinate(bounds.south()),coordinate(bounds.west()),coordinate(bounds.north()),coordinate(bounds.east())));
     var plan=review.coverage();
     page.text(card,15,false).setText(getString(R.string.es_ui_dem_plan_counts,
         plan.missingPrimary().size(),plan.missingHalo().size(),
