@@ -81,6 +81,8 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
       String autoStatus;
       if (!measurements.supportsAutomaticAltitude())
         autoStatus = getString(R.string.es_auto_altitude_unsupported);
+      else if (measurements.isGeoidUnavailable())
+        autoStatus = getString(R.string.es_ui_geoid_altitude_missing);
       else if (auto.quality(now) == app.organicmaps.sdk.measurements.AutomaticAltitudeReference.Quality.UNAVAILABLE)
         autoStatus = getString(R.string.es_auto_altitude_wait);
       else
