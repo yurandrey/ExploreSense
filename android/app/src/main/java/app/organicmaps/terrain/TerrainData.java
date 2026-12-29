@@ -56,11 +56,17 @@ public final class TerrainData
 
   public static synchronized TerrainCatalog.Dataset createHgt(Context context,String id,
       TerrainStore.Description description) throws IOException
-  { return catalog(context).createHgt(id,description); }
+  {
+    if(TerrainDownload.reservedId(id)) throw new IOException("Reserved terrain download dataset ID");
+    return catalog(context).createHgt(id,description);
+  }
 
   public static synchronized TerrainCatalog.Dataset createCopernicus(Context context,String id,
       CopernicusStore.Description description) throws IOException
-  { return catalog(context).createCopernicus(id,description); }
+  {
+    if(TerrainDownload.reservedId(id)) throw new IOException("Reserved terrain download dataset ID");
+    return catalog(context).createCopernicus(id,description);
+  }
 
   public static synchronized void verify(Context context,String id) throws IOException
   { catalog(context).verify(id); }
@@ -79,6 +85,7 @@ public final class TerrainData
       TerrainCatalog.Format format,TerrainTileKey key,Uri uri) throws IOException
   {
     if(format==null || key==null || uri==null) throw new IllegalArgumentException("Missing DEM import");
+    if(TerrainDownload.reservedId(id)) throw new IOException("Use the built-in provider downloader for this dataset");
     var catalog=catalog(context);
     var dataset=catalog.select(id);
     if(dataset.format()!=format) throw new IOException("DEM dataset format changed");
@@ -133,6 +140,11 @@ public final class TerrainData
           "copernicus-dem-90m.s3.amazonaws.com".equals(host)) ||
         url.getPort()!=-1 || url.getQuery()!=null || url.getRef()!=null || url.getUserInfo()!=null)
       throw new IOException("Unapproved terrain download URL");
+    String code=host.startsWith("copernicus-dem-30m")?"10":"30";
+    String path=url.getPath();
+    if(!"/tileList.txt".equals(path) && !path.matches("/(Copernicus_DSM_COG_"+code+
+        "_[NS][0-9]{2}_00_[EW][0-9]{3}_00_DEM)/\\1\\.tif"))
+      throw new IOException("Unapproved terrain resource path");
     var connection=(javax.net.ssl.HttpsURLConnection)url.openConnection();
     connection.setInstanceFollowRedirects(false);
     connection.setConnectTimeout(15000);connection.setReadTimeout(30000);
