@@ -2186,4 +2186,11 @@
     <string name="es_ui_dem_bundle_start">Download map and terrain</string>
     <string name="es_ui_dem_bundle_map_queued">Map download request submitted. Terrain can be downloaded separately.</string>
     <string name="es_ui_dem_bundle_changed">The map selection changed. Reopen the download from the map list.</string>
+    <string name="es_ui_dem_map_policy">Terrain with map downloads</string>
+    <string name="es_ui_dem_map_policy_current">Default: %1$s</string>
+    <string name="es_ui_dem_region_only">Download terrain for region</string>
+    <string name="es_ui_dem_region_only_help">Select elevation resolution for this region. Existing map downloads and the default setting remain unchanged.</string>
+    <string name="es_ui_dem_resolution_30">Terrain 30 m</string>
+    <string name="es_ui_dem_resolution_90">Terrain 90 m</string>
+    <string name="es_ui_dem_change_resolution">Change download option</string>
 </resources>
