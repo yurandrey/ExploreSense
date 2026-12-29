@@ -158,6 +158,41 @@ public final class TerrainData
         TerrainData::openDownload,progress,stop);
   }
 
+  public static synchronized TerrainDownload.Review prepareRouteDownload(Context context,String expectedId,
+      TerrainDownload.Provider provider,List<TerrainGeometry.Point> vertices,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    requireRouteSelection(context,expectedId);
+    return RouteTerrainDownload.prepare(catalog(context),expectedId,provider,vertices,stop);
+  }
+
+  private static void requireRouteSelection(Context context,String expectedId) throws IOException
+  {
+    if(!java.util.Objects.equals(expectedId,selectedId(context)))
+      throw new IOException("Terrain selection changed");
+  }
+
+  /** Recheck selection and exact reviewed route plan before opening network.
+   * Keep the selected dataset unchanged, even for an initially empty selection. */
+  public static synchronized TerrainDownload.Result downloadRoute(Context context,String expectedId,
+      List<TerrainGeometry.Point> vertices,TerrainDownload.Review review,
+      TerrainDownload.Progress progress,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(!review.equals(prepareRouteDownload(context,expectedId,review.provider(),vertices,stop)))
+      throw new IOException("Route DEM coverage changed; review again");
+    return download(context,review,progress,stop);
+  }
+
+  /** Separate explicit user action, never a side effect of download. */
+  public static synchronized void selectRouteSource(Context context,String expectedId,
+      TerrainDownload.Provider provider) throws IOException
+  {
+    requireRouteSelection(context,expectedId);
+    if(expectedId!=null && !expectedId.equals(provider.id()))
+      throw new IOException("Route source selection changed");
+    select(context,provider.id());
+  }
+
   /** Dedicated HTTPS resource transport; no redirects, arbitrary hosts,
    * identifiers, credentials, query strings or network metadata uploads. */
   private static InputStream openDownload(java.net.URL url) throws IOException
