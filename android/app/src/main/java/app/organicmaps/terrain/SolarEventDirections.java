@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.organicmaps.terrain;
+
+import app.organicmaps.sdk.measurements.Astronomy;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/** A direction is derived from the exact event instant, not the current
+ * time or an assumed east/west direction. Never invent missing crossings. */
+public final class SolarEventDirections
+{
+  private SolarEventDirections() {}
+
+  public record Event(long utcMs,boolean rising,double azimuthDegrees)
+  {
+    public boolean hasDirection()
+    { return Double.isFinite(azimuthDegrees) && azimuthDegrees>=0 && azimuthDegrees<360; }
+  }
+
+  public record Result(List<Event> events,boolean complete)
+  {
+    public Result { events=List.copyOf(events); }
+    public boolean hasRise() { return events.stream().anyMatch(Event::rising); }
+    public boolean hasSet() { return events.stream().anyMatch(e->!e.rising()); }
+  }
+
+  public static Result ordinary(TerrainGeometry.Point point,Astronomy.DayEvents solar)
+  {
+    return from(point,solar.rises,solar.sets,true);
+  }
+
+  public static Result terrain(TerrainSunEvents.Result solar)
+  {
+    return from(solar.horizon().observer(),solar.rises(),solar.sets(),solar.complete());
+  }
+
+  static Result from(TerrainGeometry.Point point,List<Long> rises,List<Long> sets,boolean complete)
+  {
+    if(point==null || rises==null || sets==null)
+      throw new IllegalArgumentException("Missing solar directions input");
+    var events=new ArrayList<Event>(rises.size()+sets.size());
+    append(events,point,rises,true);
+    append(events,point,sets,false);
+    events.sort(Comparator.comparingLong(Event::utcMs));
+    return new Result(events,complete);
+  }
+
+  private static void append(List<Event> output,TerrainGeometry.Point p,List<Long> times,boolean rising)
+  {
+    for(long time:times)
+    {
+      double azimuth=Astronomy.position(Astronomy.Body.SUN,p.latitude(),p.longitude(),time).azimuthDeg;
+      output.add(new Event(time,rising,azimuth));
+    }
+  }
+}
