@@ -1,6 +1,6 @@
 # ExploreSense — GPL migration assessment
 
-Status: preliminary compatibility review, **not a licence change** (2026-12-29). The existing root [LICENSE](../LICENSE) is Apache-2.0. The proposed licence for the combined ExploreSense program and new project-owned contributions is GPL-3.0-or-later, subject to owner approval and completion of the inventory below.
+Status: owner approved **GPL-3.0-or-later** on 2026-12-29. Root [LICENSE](../LICENSE) now contains GPLv3; [licence scope](../LICENSES/README.md) records the or-later grant and retained third-party terms. The original Apache-2.0 text is in [LICENSES/Apache-2.0.txt](../LICENSES/Apache-2.0.txt). The full distribution inventory is still open.
 
 ## Legal basis
 
@@ -27,10 +27,10 @@ No complete dependency SBOM, recursive licence scan, binary inventory or legal c
 
 ## Migration checklist
 
-1. Obtain owner approval of the GPL version and scope. Confirm rights to project-owned contributions.
+1. **Owner approval obtained.** Confirm rights to any contributions not controlled by the owner.
 2. Inventory exact source, submodule revisions, resolved Android dependencies, native link graph, fonts/icons and bundled/generated assets for each shipped variant. Record licence, copyright, source and distribution obligations.
 3. Resolve incompatible or unclear components by lawful licence choice, replacement or removal, without silently dropping application features.
-4. Add verbatim GPLv3 text and scoped licence declaration, retain the original Apache text and NOTICE, existing per-file notices and third-party credits. Add appropriate SPDX identifiers to project-owned files only after review.
+4. **Root GPLv3 text and scope added; Apache text and NOTICE preserved.** Add per-file SPDX identifiers to project-owned files only after provenance review.
 5. Update README, package metadata, in-app legal page and release documentation. Keep data/resource terms separate.
 6. For distributed GPL binaries, provide corresponding source for the exact build, including required build scripts and applicable installation information. Keep reproducible source links with APK releases; do not publish secrets or signing keys.
 7. Verify distribution and test at an explicitly authorized release checkpoint.
