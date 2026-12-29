@@ -1,12 +1,9 @@
 package app.organicmaps.routing;
 
-import static app.organicmaps.sdk.util.Utils.dimen;
-
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Resources;
-import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
@@ -68,7 +65,7 @@ final class RoutingBottomMenuController implements View.OnClickListener
   @NonNull
   private final MaterialButton mStart;
   @NonNull
-  private final ShapeableImageView mAltitudeChart;
+  private final MaterialButton mAltitudeChart;
   @NonNull
   private final MaterialTextView mTime;
   @NonNull
@@ -100,7 +97,7 @@ final class RoutingBottomMenuController implements View.OnClickListener
     View transitFrame = getViewById(activity, frame, R.id.transit_panel);
     MaterialTextView error = (MaterialTextView) getViewById(activity, frame, R.id.error);
     MaterialButton start = (MaterialButton) getViewById(activity, frame, R.id.start);
-    ShapeableImageView altitudeChart = (ShapeableImageView) getViewById(activity, frame, R.id.altitude_chart);
+    MaterialButton altitudeChart = (MaterialButton) getViewById(activity, frame, R.id.altitude_chart);
     MaterialTextView time = (MaterialTextView) getViewById(activity, frame, R.id.time);
     MaterialTextView timeVehicle = (MaterialTextView) getViewById(activity, frame, R.id.time_vehicle);
     MaterialTextView altitudeDifference = (MaterialTextView) getViewById(activity, frame, R.id.altitude_difference);
@@ -122,7 +119,7 @@ final class RoutingBottomMenuController implements View.OnClickListener
   private RoutingBottomMenuController(@NonNull Activity context, @NonNull View altitudeChartFrame,
                                       @NonNull View timeElevationLine, @NonNull View transitFrame,
                                       @NonNull MaterialTextView error, @NonNull MaterialButton start,
-                                      @NonNull ShapeableImageView altitudeChart, @NonNull MaterialTextView time,
+                                      @NonNull MaterialButton altitudeChart, @NonNull MaterialTextView time,
                                       @NonNull MaterialTextView altitudeDifference,
                                       @NonNull MaterialTextView timeVehicle, @Nullable MaterialTextView arrival,
                                       @NonNull View actionFrame, @Nullable RoutingBottomMenuListener listener)
@@ -167,7 +164,7 @@ final class RoutingBottomMenuController implements View.OnClickListener
 
   void showAltitudeChartAndRoutingDetails()
   {
-    UiUtils.hide(mError, mActionFrame, mAltitudeChart, mTimeElevationLine, mTransitFrame);
+    UiUtils.hide(mError, mActionFrame, mAltitudeChart, mAltitudeDifference, mTimeElevationLine, mTransitFrame);
 
     if (!RoutingController.get().isVehicleRouterType() && !RoutingController.get().isRulerRouterType())
       showRouteAltitudeChart();
@@ -356,24 +353,10 @@ final class RoutingBottomMenuController implements View.OnClickListener
       UiUtils.hide(mTimeElevationLine, mAltitudeChart);
       return;
     }
-
-    UiUtils.hide(mTimeVehicle);
-
-    int chartWidth = dimen(mContext, R.dimen.altitude_chart_image_width);
-    int chartHeight = dimen(mContext, R.dimen.altitude_chart_image_height);
-    Framework.RouteAltitudeLimits limits = new Framework.RouteAltitudeLimits();
-    Bitmap bm = Framework.generateRouteAltitudeChart(chartWidth, chartHeight, limits);
-    if (bm != null)
-    {
-      mAltitudeChart.setImageBitmap(bm);
-      UiUtils.show(mAltitudeChart);
-      final String unit = limits.isMetricUnits
-                            ? mAltitudeDifference.getResources().getString(app.organicmaps.sdk.R.string.m)
-                            : mAltitudeDifference.getResources().getString(app.organicmaps.sdk.R.string.ft);
-      mAltitudeDifference.setText("↗ " + limits.totalAscentString + " " + unit + " ↘ " + limits.totalDescentString + " "
-                                  + unit);
-      UiUtils.show(mAltitudeDifference);
-    }
+    // A native MWM bitmap can contain unverified substituted elevations.
+    // Always offer DEM calculation, including where MWM has no profile.
+    UiUtils.hide(mTimeVehicle,mAltitudeDifference);
+    UiUtils.show(mAltitudeChart);
   }
 
   private void showRoutingDetails()

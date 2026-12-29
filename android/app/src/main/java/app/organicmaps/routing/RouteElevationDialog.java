@@ -1,39 +1,119 @@
 package app.organicmaps.routing;
 
 import android.app.Activity;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import app.organicmaps.R;
 import app.organicmaps.sdk.Framework;
-import app.organicmaps.sdk.measurements.RouteElevation;
 import app.organicmaps.sdk.routing.RoutingController;
+import app.organicmaps.terrain.RouteTerrainProfile;
+import app.organicmaps.terrain.TerrainData;
+import app.organicmaps.terrain.TerrainGeometry;
 import app.organicmaps.util.PaletteAlertDialogBuilder;
 import app.organicmaps.widget.placepage.ElevationProfileViewRenderer;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Opens the existing CoMaps elevation profile for a calculated route, without creating a track. */
+/** Calculate selected offline DSM and reuse the original chart.
+ * No track is created and no route altitude is modified. */
 public final class RouteElevationDialog
 {
   private RouteElevationDialog() {}
 
+  private static boolean eligible()
+  {
+    RoutingController controller=RoutingController.get();
+    return controller.isPlanning() && controller.isBuilt() && !controller.isPreviewingTurn() &&
+        !controller.isRulerRouterType() && !controller.isVehicleRouterType() && !controller.isTransitType();
+  }
+
   public static void show(Activity activity)
   {
-    RoutingController controller = RoutingController.get();
-    if (!controller.isPlanning() || !controller.isBuilt() || controller.isPreviewingTurn() ||
-        controller.isRulerRouterType() || controller.isVehicleRouterType() || controller.isTransitType())
+    if(!eligible() || activity.isFinishing() || activity.isDestroyed()) return;
+    long id=Framework.nativeGetRouteTerrainId();
+    final List<TerrainGeometry.Point> vertices;
+    try
     {
-      unavailable(activity);
-      return;
+      if(id==0) throw new IllegalArgumentException("No route");
+      vertices=RouteTerrainProfile.geometry(Framework.nativeGetRouteTerrainGeometry());
     }
-    final RouteElevation data;
-    try { data = new RouteElevation(Framework.nativeGetRouteElevationSamples()); }
-    catch (IllegalArgumentException ex) { unavailable(activity); return; }
+    catch(IllegalArgumentException ex) { unavailable(activity);return; }
+    var context=activity.getApplicationContext();
+    String selected=TerrainData.selectedId(context);
+    var stop=new AtomicBoolean();
+    var main=new Handler(Looper.getMainLooper());
+    var panel=new LinearLayout(activity);
+    panel.setOrientation(LinearLayout.VERTICAL);
+    var status=new TextView(activity);
+    int pad=Math.round(16*activity.getResources().getDisplayMetrics().density);
+    status.setPadding(pad,pad,pad,pad);
+    status.setText(R.string.es_ui_route_dem_working);
+    panel.addView(status);
+    var dialog=new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_profile_title)
+        .setView(panel).setPositiveButton(android.R.string.ok,null).create();
+    var renderer=new ElevationProfileViewRenderer[1];
+    dialog.setOnDismissListener(ignored->{
+      stop.set(true);
+      if(renderer[0]!=null) renderer[0].clear();
+    });
+    dialog.show();
 
-    View content = LayoutInflater.from(activity).inflate(R.layout.elevation_profile_bottom_sheet,null,false);
-    ElevationProfileViewRenderer renderer = new ElevationProfileViewRenderer();
-    renderer.initialize(content);
-    renderer.renderRoute(data);
-    new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_profile_title)
-        .setView(content).setPositiveButton(android.R.string.ok,null).show();
+    TerrainData.execute(()->{
+      try
+      {
+        if(stop.get()) return;
+        var result=TerrainData.routeProfile(context,selected,vertices,stop::get);
+        main.post(()->{
+          if(!valid(activity,dialog,id,selected,stop)) return;
+          switch(result.state())
+          {
+            case NO_SELECTION -> status.setText(R.string.es_ui_route_dem_no_selection);
+            case ABSENT -> status.setText(R.string.es_ui_route_dem_absent);
+            case INCOMPLETE -> {
+              var s=result.profile().statistics();
+              status.setText(activity.getString(R.string.es_ui_route_dem_incomplete,
+                  s.availableSamples(),s.totalSamples()));
+            }
+            case COMPLETE -> {
+              var p=result.profile();
+              status.setText(activity.getString(R.string.es_ui_route_dem_source,
+                  p.source().dataset(),p.source().release(),p.requestedMaxStepMeters()));
+              View content=LayoutInflater.from(activity).inflate(R.layout.elevation_profile_bottom_sheet,panel,false);
+              renderer[0]=new ElevationProfileViewRenderer();
+              renderer[0].initialize(content);
+              renderer[0].renderRoute(result.chart());
+              panel.addView(content);
+            }
+          }
+        });
+      }
+      catch(Exception ex)
+      {
+        android.util.Log.w("RouteElevation","DEM route profile failed",ex);
+        main.post(()->{
+          if(valid(activity,dialog,id,selected,stop))
+            status.setText(R.string.es_ui_route_dem_error);
+        });
+      }
+    });
+  }
+
+  private static boolean valid(Activity activity,androidx.appcompat.app.AlertDialog dialog,long id,
+      String selected,AtomicBoolean stop)
+  {
+    if(stop.get() || !dialog.isShowing() || activity.isFinishing() || activity.isDestroyed()) return false;
+    if(!eligible() || Framework.nativeGetRouteTerrainId()!=id ||
+        !Objects.equals(selected,TerrainData.selectedId(activity.getApplicationContext())))
+    {
+      dialog.dismiss();
+      return false;
+    }
+    return true;
   }
 
   private static void unavailable(Activity activity)

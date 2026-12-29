@@ -2149,4 +2149,10 @@
     <string name="es_ui_astro_fixed_heading">Курс недоступен — истинный север сверху</string>
     <string name="es_ui_astro_sun_now_unavailable">Текущее положение Солнца недоступно</string>
     <string name="es_ui_dem_legacy_inactive">Устаревший набор HGT. Файлы сохранены для проверки, но выбор и добавление данных отключены. Для расчётов используйте Copernicus EGM2008.</string>
+    <string name="es_ui_route_dem_working">Расчёт профиля рельефа офлайн…</string>
+    <string name="es_ui_route_dem_no_selection">Активный набор рельефа не выбран. Выберите Copernicus в настройках данных рельефа. Проверенный резервный профиль MWM пока недоступен.</string>
+    <string name="es_ui_route_dem_absent">В выбранном DEM отсутствуют тайлы в точках маршрута. Проверенный резервный профиль MWM пока недоступен.</string>
+    <string name="es_ui_route_dem_incomplete">Неполное покрытие рельефа: доступно %1$d из %2$d точек. Непрерывный график скрыл бы пробелы.</string>
+    <string name="es_ui_route_dem_source">%1$s · %2$s · EGM2008\nПоверхность DSM, шаг ≤ %3$.0f м. Высоты мостов и тоннелей могут отличаться от высот дороги.</string>
+    <string name="es_ui_route_dem_error">Не удалось рассчитать профиль рельефа. Проверьте набор данных и длину маршрута (не более 20 000 точек).</string>
 </resources>

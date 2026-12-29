@@ -57,10 +57,12 @@
       android:layout_height="wrap_content"
       android:orientation="vertical"
       android:layout_weight="1">
-      <com.google.android.material.imageview.ShapeableImageView
+      <com.google.android.material.button.MaterialButton
         android:id="@+id/altitude_chart"
+        style="@style/Widget.Material3.Button.TextButton"
         android:layout_height="wrap_content"
-        android:layout_width="match_parent" />
+        android:layout_width="match_parent"
+        android:text="@string/es_profile_title" />
       <com.google.android.material.textview.MaterialTextView
         android:id="@+id/time_vehicle"
         android:layout_height="wrap_content"

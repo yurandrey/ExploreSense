@@ -515,6 +515,15 @@ assert "R.string.es_ui_astro_unknown_set" in astro
 assert "event.azimuthDegrees()" in astro
 assert "DashPathEffect" in astro
 
+# Route DSM profile must not silently use synthetic MWM elevations.
+route_profile = java("routing/RouteElevationDialog.java")
+assert "Framework.nativeGetRouteTerrainGeometry()" in route_profile
+assert "Framework.nativeGetRouteTerrainId()!=id" in route_profile
+assert "TerrainData.routeProfile(context,selected,vertices,stop::get)" in route_profile
+assert "renderer[0].renderRoute(result.chart())" in route_profile
+assert "Framework.nativeGetRouteElevationSamples()" not in route_profile
+assert "Framework.generateRouteAltitudeChart(" not in java("routing/RoutingBottomMenuController.java")
+
 # All new UI strings must exist exactly once in both languages.
 refs = set()
 for path in JAVA.rglob("*.java"):
