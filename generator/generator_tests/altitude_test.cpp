@@ -131,14 +131,15 @@ void BuildMwmWithoutAltitudes(std::vector<TPoint3DList> const & roads, LocalCoun
 }
 
 void TestAltitudes(DataSource const & dataSource, MwmSet::MwmId const & mwmId, std::string const & mwmPath,
-                   bool hasAltitudeExpected, AltitudeGetter & expectedAltitudes)
+                   bool hasAltitudeExpected, AltitudeGetter & expectedAltitudes,
+                   geometry::Altitude missingDefault)
 {
   auto const handle = dataSource.GetMwmHandleById(mwmId);
   TEST(handle.IsAlive(), ());
   AltitudeLoaderCached loader(*handle.GetValue());
   TEST_EQUAL(loader.HasAltitudes(), hasAltitudeExpected, ());
 
-  auto processor = [&expectedAltitudes, &loader](FeatureType & f, uint32_t const & id)
+  auto processor = [&expectedAltitudes, &loader, missingDefault](FeatureType & f, uint32_t const & id)
   {
     f.ParseGeometry(FeatureType::BEST_GEOMETRY);
     size_t const pointsCount = f.GetPointsCount();
@@ -166,7 +167,7 @@ void TestAltitudes(DataSource const & dataSource, MwmSet::MwmId const & mwmId, s
     {
       geometry::Altitude const fromGetter = expectedAltitudes.GetAltitude(f.GetPoint(i));
       geometry::Altitude const expected =
-          (fromGetter == geometry::kInvalidAltitude ? geometry::kDefaultAltitudeMeters : fromGetter);
+          (allStored ? fromGetter : missingDefault);
       TEST_EQUAL(expected, altitudes[i], ("A wrong altitude"));
     }
   };
@@ -174,7 +175,8 @@ void TestAltitudes(DataSource const & dataSource, MwmSet::MwmId const & mwmId, s
 }
 
 void TestAltitudesBuilding(std::vector<TPoint3DList> const & roads, bool hasAltitudeExpected,
-                           AltitudeGetter & altitudeGetter)
+                           AltitudeGetter & altitudeGetter,
+                           geometry::Altitude missingDefault = geometry::kDefaultAltitudeMeters)
 {
   classificator::Load();
   Platform & platform = GetPlatform();
@@ -196,7 +198,7 @@ void TestAltitudesBuilding(std::vector<TPoint3DList> const & roads, bool hasAlti
   auto const regResult = dataSource.RegisterMap(country);
   TEST_EQUAL(regResult.second, MwmSet::RegResult::Success, ());
 
-  TestAltitudes(dataSource, regResult.first /* mwmId */, mwmPath, hasAltitudeExpected, altitudeGetter);
+  TestAltitudes(dataSource, regResult.first /* mwmId */, mwmPath, hasAltitudeExpected, altitudeGetter, missingDefault);
 }
 
 void TestBuildingAllFeaturesHaveAltitude(std::vector<TPoint3DList> const & roads, bool hasAltitudeExpected)
@@ -245,6 +247,14 @@ UNIT_TEST(AltitudeGenerationTest_FourRoads)
 {
   std::vector<TPoint3DList> const roads = {kRoad1, kRoad2, kRoad3, kRoad4};
   TestBuildingAllFeaturesHaveAltitude(roads, true /* hasAltitudeExpected */);
+}
+
+UNIT_TEST(AltitudeGenerationTest_StoredAndMissingRoadsDoNotConfuseMinimumWithData)
+{
+  MockAltitudeGetter altitudeGetter({kRoad1});
+  // A separate road has no stored altitudes; legacy loader returns the
+  // section minimum (-1), strict reader returns empty for that road.
+  TestAltitudesBuilding({kRoad1, kRoad3}, true, altitudeGetter, -1);
 }
 
 UNIT_TEST(AltitudeGenerationTest_ZeroFeaturesWithoutAltitude)

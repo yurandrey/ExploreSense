@@ -45,6 +45,8 @@ public final class RouteTerrainProfile
       throws IOException
   {
     if(result.state()!=State.ALL_MISSING) return result;
+    boolean[] latitudeBands=new boolean[180];
+    for(var key:installed) latitudeBands[key.south()+90]=true;
     for(var sample:result.profile().samples())
     {
       if(Thread.currentThread().isInterrupted() || stop.getAsBoolean())
@@ -55,9 +57,8 @@ public final class RouteTerrainProfile
       {
         if(Math.abs(p.latitude())>=89)
         {
-          for(int west=-180;west<180;west++)
-            if(installed.contains(new TerrainTileKey(south,west)))
-              return new Result(State.INCOMPLETE,result.profile(),null);
+          if(latitudeBands[south+90])
+            return new Result(State.INCOMPLETE,result.profile(),null);
         }
         else
           for(int dx=-1;dx<=1;dx++)

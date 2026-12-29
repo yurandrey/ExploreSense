@@ -40,9 +40,14 @@ AltitudeLoaderBase::AltitudeLoaderBase(MwmValue const & mwmValue)
   try
   {
     m_reader = std::make_unique<FilesContainerR::TReader>(mwmValue.m_cont.GetReader(ALTITUDES_FILE_TAG));
+    if (m_reader->Size() < sizeof(AltitudeHeader))
+    {
+      m_reader.reset();
+      return;
+    }
     ReaderSource<FilesContainerR::TReader> src(*m_reader);
     m_header.Deserialize(src);
-    if (m_header.m_featureTableOffset < sizeof(AltitudeHeader) ||
+    if (m_header.m_featureTableOffset <= sizeof(AltitudeHeader) ||
         m_header.m_altitudesOffset <= m_header.m_featureTableOffset ||
         m_header.m_endOffset <= m_header.m_altitudesOffset ||
         m_header.m_endOffset > m_reader->Size())
