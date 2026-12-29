@@ -3,7 +3,7 @@
 ## Source checkout
 
 ```sh
-git clone --branch v0.0-baseline --recurse-submodules https://github.com/yurandrey/ExploreSense.git
+git clone --branch main --recurse-submodules https://github.com/yurandrey/ExploreSense.git
 cd ExploreSense
 ```
 
@@ -18,7 +18,7 @@ Android is the current development target. The inherited [build reference](INSTA
 | Device acceptance | Test a specific APK on a device; record exact source SHA and artifact. |
 | Final release | Full acceptance, distribution licence audit, source availability and release review. |
 
-The full Android workflow runs only on an explicit build-request marker change on the designated development branch, or an explicitly authorized manual dispatch. Do not edit the marker merely to rerun checks. Do not restart a failed APK build without approval. Use the actual workflow artifact, not an upstream APK. The application ID, signing configuration and version mechanism are not changed by repository housekeeping.
+The full Android workflow runs only on an explicit build-request marker change on `main`, or an explicitly authorized manual dispatch. Do not edit the marker merely to rerun checks. Do not restart a failed APK build without approval. Use the actual workflow artifact, not an upstream APK. The application ID, signing configuration and version mechanism are not changed by repository housekeeping.
 
 ## Release obligations
 
