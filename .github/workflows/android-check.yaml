@@ -3,7 +3,7 @@ on:
   # Explicit checkpoint request only; ordinary source pushes do not build.
   push:
     branches:
-      - v0.0-baseline
+      - main
     paths:
       - '.github/exploresense-build-request.txt'
   workflow_dispatch: # Manual checkpoint builds
