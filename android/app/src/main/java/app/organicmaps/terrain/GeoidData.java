@@ -60,6 +60,16 @@ public final class GeoidData
     catch(IOException e) { clear();return State.DAMAGED; }
   }
 
+  /** Normalize only a declared ellipsoidal height; already-normalized
+   * values never require a resource read or another correction. */
+  public static HeightReference.Height normalize(Context context,HeightReference.Height height,
+      TerrainGeometry.Point point) throws IOException
+  {
+    if(height==null) throw new IllegalArgumentException("Missing height");
+    return HeightReference.normalize(height,point,
+        height.datum()==TerrainGrid.Datum.WGS84_ELLIPSOID?load(context):null);
+  }
+
   /** No background acquisition: only an explicit download action calls this. */
   public static synchronized boolean install(Context context,BooleanSupplier stop) throws IOException
   {
