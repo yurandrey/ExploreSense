@@ -4,7 +4,7 @@ Offline-first Android navigator for hiking, outdoor travel and independent field
 
 ExploreSense is a fork of [CoMaps](https://codeberg.org/comaps/comaps), itself derived from [Organic Maps](https://github.com/organicmaps/organicmaps). Maps are based on [OpenStreetMap](https://www.openstreetmap.org/).
 
-**Development status:** pre-release V0.5. The current development branch is [`v0.0-baseline`](https://github.com/yurandrey/ExploreSense/tree/v0.0-baseline). Android is the current target; desktop builds are future work.
+**Development status:** pre-release V0.5. The primary development branch is [`main`](https://github.com/yurandrey/ExploreSense/tree/main). The previous `v0.0-baseline` branch is retained as a historical checkpoint. Android is the current target; desktop builds are future work.
 
 ## Features
 
@@ -31,7 +31,7 @@ The application is designed to work offline after required resources have been d
 ## Source and verification
 
 ```sh
-git clone --branch v0.0-baseline --recurse-submodules https://github.com/yurandrey/ExploreSense.git
+git clone --branch main --recurse-submodules https://github.com/yurandrey/ExploreSense.git
 cd ExploreSense
 ```
 
