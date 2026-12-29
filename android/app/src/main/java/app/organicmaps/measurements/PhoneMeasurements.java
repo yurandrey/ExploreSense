@@ -8,6 +8,8 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.location.Location;
 import android.location.LocationManager;
+import android.os.Build;
+import androidx.annotation.RequiresApi;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -116,7 +118,7 @@ public final class PhoneMeasurements implements SensorEventListener
     if (needsAuto != autoDemand)
     {
       autoDemand = needsAuto;
-      location.setBarometerGpsDemand(needsAuto);
+      location.setBarometerGpsDemand(needsAuto && supportsAutomaticAltitude());
       ++autoGeneration;
       resetAltitudeSession();
     }
@@ -196,8 +198,9 @@ public final class PhoneMeasurements implements SensorEventListener
     // Environmental readings do not have a specified numerical accuracy.
   }
 
-  /** The previous Android-version restriction is replaced by local geoid availability. */
-  public boolean supportsAutomaticAltitude() { return !geoidUnavailable; }
+  /** API 26 exposes GNSS vertical accuracy; API 34 MSL is not required. */
+  public boolean supportsAutomaticAltitude() { return Build.VERSION.SDK_INT >= 26; }
+  public boolean isGeoidUnavailable() { return geoidUnavailable; }
 
   public AutomaticAltitudeReference automaticReference() { return automaticReference; }
 
@@ -213,7 +216,7 @@ public final class PhoneMeasurements implements SensorEventListener
 
   private void considerAutomaticFix()
   {
-    if (!autoDemand) return;
+    if (!autoDemand || Build.VERSION.SDK_INT < 26) return;
     if (autoEpoch != location.getBarometerGpsEpoch()) resetAltitudeSession();
     if (!location.isActive() || !"AndroidNativeProvider".equals(location.getProviderName()))
     {
@@ -246,6 +249,7 @@ public final class PhoneMeasurements implements SensorEventListener
     queueEgm2008Conversion(fix);
   }
 
+  @RequiresApi(26)
   private void queueEgm2008Conversion(Location copy)
   {
     int generation = autoGeneration;
