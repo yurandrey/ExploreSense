@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.util.function.BooleanSupplier;
 
-/** Geographic raster of pixel-center samples at the selected surface's nominal
+/** Geographic raster of pixel-center samples at the selected surface's local
  * angular spacing. North-up, west-to-east. No projection or Android dependency.
  * Missing pixels are transparent, not flat terrain or shadow. */
 public final class TerrainRaster
@@ -14,22 +14,24 @@ public final class TerrainRaster
   private static final TerrainDerivatives.Status[] STATUSES=TerrainDerivatives.Status.values();
 
   private final TerrainSurface.Info info;
+  private final TerrainSurface.Spacing spacing;
   private final TerrainGeometry.Point origin;
   private final int rows,columns;
   private final double azimuth,elevation;
   private final float[] slope,aspect,shade;
   private final byte[] status;
 
-  private TerrainRaster(TerrainSurface.Info info,TerrainGeometry.Point origin,int rows,int columns,
+  private TerrainRaster(TerrainSurface.Info info,TerrainSurface.Spacing spacing,TerrainGeometry.Point origin,int rows,int columns,
       double azimuth,double elevation)
   {
-    this.info=info;this.origin=origin;this.rows=rows;this.columns=columns;
+    this.info=info;this.spacing=spacing;this.origin=origin;this.rows=rows;this.columns=columns;
     this.azimuth=azimuth;this.elevation=elevation;
     int count=rows*columns;
     slope=new float[count];aspect=new float[count];shade=new float[count];status=new byte[count];
   }
 
   public TerrainSurface.Info source() { return info; }
+  public TerrainSurface.Spacing spacing() { return spacing; }
   public TerrainGeometry.Point origin() { return origin; }
   public int rows() { return rows; }
   public int columns() { return columns; }
@@ -45,8 +47,8 @@ public final class TerrainRaster
 
   private TerrainGeometry.Point coordinate(int row,int column)
   {
-    return new TerrainGeometry.Point(origin.latitude()-row*info.latitudeSpacingDegrees(),
-        wrap(origin.longitude()+column*info.longitudeSpacingDegrees()));
+    return new TerrainGeometry.Point(origin.latitude()-row*spacing.latitudeDegrees(),
+        wrap(origin.longitude()+column*spacing.longitudeDegrees()));
   }
 
   private int index(int row,int column)
@@ -84,7 +86,7 @@ public final class TerrainRaster
   private void readRow(TerrainSurface surface,int row,TerrainSurface.Reading[] buffer,
       BooleanSupplier stop) throws IOException
   {
-    double lat=origin.latitude()-row*info.latitudeSpacingDegrees();
+    double lat=origin.latitude()-row*spacing.latitudeDegrees();
     for(int col=-1;col<=columns;col++)
     {
       check(stop);
@@ -108,12 +110,23 @@ public final class TerrainRaster
     check(stop);
     var info=surface.info();
     if(info==null) throw new IOException("Missing terrain provenance");
-    double dy=info.latitudeSpacingDegrees(),dx=info.longitudeSpacingDegrees();
+    var spacing=surface.spacingAt(origin);
+    double dy=spacing.latitudeDegrees(),dx=spacing.longitudeDegrees();
     if(dy>1 || dx>1 || origin.latitude()-(rows-1)*dy < -90 ||
         (columns+1)*dx>=360 || origin.latitude()-dy==origin.latitude() ||
         origin.longitude()+dx==origin.longitude())
       throw new IllegalArgumentException("Unsupported terrain raster geometry");
-    var raster=new TerrainRaster(info,origin,rows,columns,azimuth,elevation);
+    var raster=new TerrainRaster(info,spacing,origin,rows,columns,azimuth,elevation);
+    // A regular rolling-row window must have a single stencil spacing.
+    // Split windows at native-resolution transitions, rather than silently
+    // oversampling a coarse band or mislabelling output geometry.
+    for(int r=0;r<rows;r++)
+    {
+      check(stop);
+      for(int c=0;c<columns;c++)
+        if(!spacing.equals(surface.spacingAt(raster.coordinate(r,c))))
+          throw new IllegalArgumentException("Split terrain raster at spacing transition");
+    }
     var top=new TerrainSurface.Reading[columns+2];
     var middle=new TerrainSurface.Reading[columns+2];
     var bottom=new TerrainSurface.Reading[columns+2];
@@ -139,7 +152,7 @@ public final class TerrainRaster
           raster.slope[i]=raster.aspect[i]=raster.shade[i]=Float.NaN;
           continue;
         }
-        var result=TerrainDerivatives.evaluate(info,raster.coordinate(r,c),stencil,z);
+        var result=TerrainDerivatives.evaluate(info,spacing,raster.coordinate(r,c),stencil,z);
         raster.status[i]=(byte)result.status().ordinal();
         raster.slope[i]=(float)result.slopeDegrees();
         raster.aspect[i]=(float)result.aspectDegrees();
