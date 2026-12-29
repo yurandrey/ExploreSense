@@ -415,7 +415,7 @@ for name, original in snapshot["preferences"].items():
         after = {k: v for k, v in node.attrib.items() if k not in cosmetic and k != A + "key"}
         assert before == after, f"{name}: changed functional attributes of {key}: {before} != {after}"
         count += 1
-    allowed = {"instrument_help"} if name == "prefs_live_instruments.xml" else \
+    allowed = {"instrument_help", "instrument_gnss_egm2008"} if name == "prefs_live_instruments.xml" else \
         {"pref_screen_terrain_data"} if name == "prefs_main.xml" else set()
     assert set(current) == set(original) | allowed, f"{name}: unexpected preference inventory"
 assert xml("xml/prefs_navigation.xml").find(".//intent").get(A + "targetClass") == \
@@ -474,6 +474,16 @@ assert "GeoidDownloadPolicy.requireAllowed(url)" in geoid
 assert "GeoidDownloadPolicy.redirect(url" in geoid
 assert "Egm2008Resource.install(directory(context)" in geoid
 assert "HeightReference.normalize(height,point," in geoid
+
+# Live EGM2008 conversion must use independent GPS and never platform MSL.
+phone = java("measurements/PhoneMeasurements.java")
+assert "GeoidData.normalize(context," in phone
+assert "TerrainGrid.Datum.WGS84_ELLIPSOID" in phone
+assert "PlatformMslAltitude" not in phone
+assert "Build.VERSION.SDK_INT < 26" in phone
+assert "normalizedFix.pairsWith(" in phone
+assert "locationEpoch != location.getBarometerGpsEpoch()" in phone
+assert "latestGnssHeight()" in java("settings/LiveInstrumentsFragment.java")
 
 # All new UI strings must exist exactly once in both languages.
 refs = set()
