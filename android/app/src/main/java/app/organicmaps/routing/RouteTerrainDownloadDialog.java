@@ -141,7 +141,15 @@ final class RouteTerrainDownloadDialog
           String message=activity.getString(R.string.es_ui_dem_download_result,
               result.imported(),result.alreadyPresent(),result.unavailable().size());
           if(!result.unavailable().isEmpty())
-            message+="\n\n"+activity.getString(R.string.es_ui_dem_unavailable_help);
+          {
+            var names=new StringBuilder();
+            for(var key:result.unavailable())
+            {
+              if(names.length()>0) names.append(' ');
+              names.append(key.fileName().replace(".hgt",""));
+            }
+            message+="\n\n"+activity.getString(R.string.es_ui_dem_unavailable_help)+"\n"+names;
+          }
           dialog.setMessage(message);
           if(request.existing() || result.imported()>0 || result.alreadyPresent()>0)
             finishAction(activity,dialog,id,selected,request.provider(),context,main,stop);

@@ -83,7 +83,7 @@ public final class TerrainDownload
     { return missingCount()<=MAX_TILES && coverage.canImport(); }
   }
 
-  /** Local-only review. All terrain tools need the derivative halo.
+  /** Local-only generic region review, including the derivative halo.
    * The exact set is revalidated before sending a network request. */
   public static Review prepare(TerrainCatalog catalog,Provider provider,TerrainRegion region,
       long budget) throws IOException

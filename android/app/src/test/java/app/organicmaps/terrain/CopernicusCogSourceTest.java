@@ -30,6 +30,33 @@ public final class CopernicusCogSourceTest
   { return s.elevation(new TerrainGeometry.Point(lat,lon)); }
   private static double z(int row,int col) { return -100.125+row*.25+col*.5; }
 
+  @Test public void exactOwnerPlanMatchesActualFourTileInterpolation() throws IOException
+  {
+    File dir=folder.newFolder();
+    double lat=85+.5/1200,lon=31-.5/240;
+    var point=new TerrainGeometry.Point(lat,lon);
+    var required=CopernicusTerrainSource.croppedOwners(PRODUCT,point);
+    assertEquals(java.util.Set.of(NW,NE,SW,SE),required);
+    // Each positive-weight owner is necessary: with exactly the other three,
+    // the real source must report NO_TILE, and after installing it, AVAILABLE.
+    for(var missing:required)
+    {
+      File subset=folder.newFolder();
+      for(var key:required) if(!key.equals(missing)) tile(subset,key,true);
+      var s=source(subset);
+      assertEquals(TerrainSurface.Status.NO_TILE,s.elevation(point).status());
+      tile(subset,missing,true);
+      assertTrue(s.elevation(point).available());
+    }
+    // With only the actual owner installed, interior and exact owned boundary
+    // nodes do not need any halo.
+    tile(dir,NW,true);
+    var s=source(dir);
+    var interior=new TerrainGeometry.Point(85.5,31-1.0/120);
+    assertEquals(java.util.Set.of(NW),CopernicusTerrainSource.croppedOwners(PRODUCT,interior));
+    assertTrue(s.elevation(interior).available());
+  }
+
   @Test public void actualEastNeighborOwnsBoundaryAndMissingIsNotZero() throws IOException
   {
     File dir=folder.newFolder();
