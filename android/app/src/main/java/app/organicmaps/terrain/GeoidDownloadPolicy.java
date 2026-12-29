@@ -32,8 +32,13 @@ public final class GeoidDownloadPolicy
     requireAllowed(previous);
     if(location==null || location.isEmpty() || followed<0 || followed>=MAX_REDIRECTS)
       throw new IOException("Invalid geoid redirect");
-    URL next=new URL(previous,location);
-    requireAllowed(next);
-    return next;
+    try
+    {
+      URL next=previous.toURI().resolve(location).toURL();
+      requireAllowed(next);
+      return next;
+    }
+    catch(java.net.URISyntaxException | IllegalArgumentException e)
+    { throw new IOException("Invalid geoid redirect URL",e); }
   }
 }
