@@ -19,7 +19,7 @@ public final class TerrainBlockFile implements AutoCloseable
   private static final int MAX_SIDE=3601;
   private final RandomAccessFile file;
   private final int rows,columns,across,down;
-  private final byte[] index;
+  private final byte[] index,indexHash;
   private final long[] offsets;
 
   private static MessageDigest digest()
@@ -52,11 +52,16 @@ public final class TerrainBlockFile implements AutoCloseable
    * Header and index hash bind dimensions and ordered block digests. */
   public static void write(File stage,TerrainContours.Grid grid) throws IOException
   {
+    write(stage,grid,0);
+  }
+
+  static void write(File stage,TerrainContours.Grid grid,long base) throws IOException
+  {
     if(stage==null || grid==null || grid.datum()!=TerrainGrid.Datum.EGM2008)
       throw new IllegalArgumentException("EGM2008 grid required");
     int rows=grid.rows(),columns=grid.columns();
     dimensions(rows,columns);
-    if(!stage.isFile() || stage.length()!=0)
+    if(base<0 || !stage.isFile() || stage.length()!=base)
       throw new IOException("Expected an empty DEM stage");
     int across=blocks(columns),down=blocks(rows);
     byte[] prefix=ByteBuffer.allocate(12).putInt(MAGIC).putInt(rows).putInt(columns).array();
@@ -64,7 +69,7 @@ public final class TerrainBlockFile implements AutoCloseable
     ByteBuffer entries=ByteBuffer.wrap(index);
     try(var out=new RandomAccessFile(stage,"rw"))
     {
-      out.write(prefix);
+      out.seek(base);out.write(prefix);
       out.write(new byte[HASH]);
       out.write(index);
       for(int by=0;by<down;by++)
@@ -86,16 +91,23 @@ public final class TerrainBlockFile implements AutoCloseable
         }
       MessageDigest md=digest();
       md.update(prefix);md.update(index);
-      out.seek(12);out.write(md.digest());out.write(index);
+      out.seek(base+12);out.write(md.digest());out.write(index);
       out.getFD().sync();
     }
   }
 
   public TerrainBlockFile(File path) throws IOException
   {
+    this(path,0);
+  }
+
+  TerrainBlockFile(File path,long base) throws IOException
+  {
     file=new RandomAccessFile(path,"r");
     try
     {
+      if(base<0 || base>file.length()) throw new IOException("Invalid DEM payload offset");
+      file.seek(base);
       byte[] prefix=new byte[12],expected=new byte[HASH];
       file.readFully(prefix);file.readFully(expected);
       ByteBuffer header=ByteBuffer.wrap(prefix);
@@ -103,13 +115,14 @@ public final class TerrainBlockFile implements AutoCloseable
       rows=header.getInt();columns=header.getInt();
       try { dimensions(rows,columns); }
       catch(IllegalArgumentException e) { throw new IOException("Invalid DEM block dimensions",e); }
-      if(file.length()>maximumBytes(rows,columns)) throw new IOException("Oversized DEM block file");
+      if(file.length()-base>maximumBytes(rows,columns)) throw new IOException("Oversized DEM block file");
       across=blocks(columns);down=blocks(rows);
       index=new byte[ENTRY*across*down];
       file.readFully(index);
       MessageDigest md=digest();md.update(prefix);md.update(index);
       if(!MessageDigest.isEqual(expected,md.digest())) throw new IOException("DEM index checksum mismatch");
-      offsets=new long[across*down+1];offsets[0]=HEADER+index.length;
+      indexHash=expected;
+      offsets=new long[across*down+1];offsets[0]=base+HEADER+index.length;
       ByteBuffer entries=ByteBuffer.wrap(index);
       for(int i=0;i<across*down;i++)
       {
@@ -123,6 +136,8 @@ public final class TerrainBlockFile implements AutoCloseable
     }
     catch(IOException | RuntimeException e) { file.close();throw e; }
   }
+
+  byte[] indexHash() { return indexHash.clone(); }
 
   public int rows() { return rows; }
   public int columns() { return columns; }
