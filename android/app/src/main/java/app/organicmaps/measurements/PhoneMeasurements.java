@@ -8,8 +8,6 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.location.Location;
 import android.location.LocationManager;
-import android.os.Build;
-import androidx.annotation.RequiresApi;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -19,6 +17,11 @@ import app.organicmaps.sdk.measurements.InstrumentMath;
 import app.organicmaps.sdk.measurements.VerticalSpeedEstimator;
 import app.organicmaps.sdk.measurements.AutomaticAltitudeReference;
 import app.organicmaps.sdk.util.concurrency.ThreadPool;
+import app.organicmaps.terrain.Egm2008Fix;
+import app.organicmaps.terrain.GeoidData;
+import app.organicmaps.terrain.HeightReference;
+import app.organicmaps.terrain.TerrainGeometry;
+import app.organicmaps.terrain.TerrainGrid;
 import app.organicmaps.sdk.measurements.Measurement;
 import app.organicmaps.sdk.measurements.Measurement.Quantity;
 import java.util.EnumMap;
@@ -45,6 +48,9 @@ public final class PhoneMeasurements implements SensorEventListener
   private final VerticalSpeedEstimator verticalSpeed = new VerticalSpeedEstimator();
   private final AutomaticAltitudeReference automaticReference = new AutomaticAltitudeReference();
   private long lastAutoFixNs = -1;
+  private long autoEpoch = -1, lastConversionAttemptNs = -1;
+  private Egm2008Fix normalizedFix;
+  private boolean geoidUnavailable;
   private int autoGeneration;
   private boolean autoDemand;
   private boolean autoConversionPending;
@@ -110,15 +116,14 @@ public final class PhoneMeasurements implements SensorEventListener
     if (needsAuto != autoDemand)
     {
       autoDemand = needsAuto;
-      location.setBarometerGpsDemand(needsAuto && PlatformMslAltitude.supported());
+      location.setBarometerGpsDemand(needsAuto);
       ++autoGeneration;
-      lastAutoFixNs = -1;
-      automaticReference.clear();
+      resetAltitudeSession();
     }
     update(Quantity.PRESSURE_PA, Sensor.TYPE_PRESSURE,
         count(Quantity.PRESSURE_PA) > 0 || count(Quantity.PRESSURE_ALTITUDE_M) > 0 ||
             count(Quantity.CALIBRATED_ALTITUDE_M) > 0 || count(Quantity.VERTICAL_SPEED_MPS) > 0 ||
-            (autoDemand && PlatformMslAltitude.supported()));
+            autoDemand);
     if (count(Quantity.VERTICAL_SPEED_MPS) == 0) verticalSpeed.clear();
     update(Quantity.TEMPERATURE_C, Sensor.TYPE_AMBIENT_TEMPERATURE, count(Quantity.TEMPERATURE_C) > 0);
     update(Quantity.HUMIDITY_PERCENT, Sensor.TYPE_RELATIVE_HUMIDITY, count(Quantity.HUMIDITY_PERCENT) > 0);
@@ -191,50 +196,112 @@ public final class PhoneMeasurements implements SensorEventListener
     // Environmental readings do not have a specified numerical accuracy.
   }
 
-  public boolean supportsAutomaticAltitude() { return PlatformMslAltitude.supported(); }
+  /** The previous Android-version restriction is replaced by local geoid availability. */
+  public boolean supportsAutomaticAltitude() { return !geoidUnavailable; }
 
   public AutomaticAltitudeReference automaticReference() { return automaticReference; }
 
-  private void considerAutomaticFix()
+  private void resetAltitudeSession()
   {
-    if (!autoDemand || autoConversionPending || Build.VERSION.SDK_INT < 34 || !location.isActive())
-      return;
-    // Do not assume a fused or network fix is independent of the barometer.
-    if (!"AndroidNativeProvider".equals(location.getProviderName())) return;
-    Location fix = location.getBarometerGpsObservation();
-    Measurement pressure = latest.get(Quantity.PRESSURE_PA);
-    long now = SystemClock.elapsedRealtimeNanos();
-    if (fix == null || pressure == null || !LocationManager.GPS_PROVIDER.equals(fix.getProvider()) ||
-        fix.isFromMockProvider() || !fix.hasAltitude() || !fix.hasVerticalAccuracy() ||
-        !(fix.getVerticalAccuracyMeters() > 0 && fix.getVerticalAccuracyMeters() <= 30) ||
-        fix.getElapsedRealtimeNanos() <= lastAutoFixNs || fix.getElapsedRealtimeNanos() <= 0 ||
-        fix.getElapsedRealtimeNanos() > now || now - fix.getElapsedRealtimeNanos() > 20_000_000_000L ||
-        pressure.ageNs(now) < 0 || pressure.ageNs(now) > 20_000_000_000L ||
-        Math.abs(pressure.monotonicNs - fix.getElapsedRealtimeNanos()) > 5_000_000_000L)
-      return;
-    queueMslConversion(fix, pressure);
+    autoEpoch = location.getBarometerGpsEpoch();
+    lastAutoFixNs = -1;
+    lastConversionAttemptNs = -1;
+    normalizedFix = null;
+    geoidUnavailable = false;
+    automaticReference.clear();
   }
 
-  @RequiresApi(34)
-  private void queueMslConversion(Location copy, Measurement pressure)
+  private void considerAutomaticFix()
   {
-    lastAutoFixNs = copy.getElapsedRealtimeNanos();
+    if (!autoDemand) return;
+    if (autoEpoch != location.getBarometerGpsEpoch()) resetAltitudeSession();
+    if (!location.isActive() || !"AndroidNativeProvider".equals(location.getProviderName()))
+    {
+      normalizedFix = null;
+      automaticReference.clear();
+      return;
+    }
+
+    long now = SystemClock.elapsedRealtimeNanos();
+    Measurement pressure = latest.get(Quantity.PRESSURE_PA);
+    if (normalizedFix != null && pressure != null && normalizedFix.timeNs() > lastAutoFixNs &&
+        normalizedFix.pairsWith(pressure.monotonicNs, now))
+    {
+      lastAutoFixNs = normalizedFix.timeNs();
+      automaticReference.offer(pressure.value, pressure.monotonicNs, normalizedFix.height().meters(),
+          normalizedFix.inputAccuracyM(), normalizedFix.timeNs(), now);
+    }
+    if (autoConversionPending) return;
+    Location fix = location.getBarometerGpsObservation();
+    if (fix == null || !LocationManager.GPS_PROVIDER.equals(fix.getProvider()) ||
+        fix.isFromMockProvider() || !fix.hasAltitude() || !fix.hasVerticalAccuracy() ||
+        !Double.isFinite(fix.getAltitude()) ||
+        !(fix.getVerticalAccuracyMeters() > 0 && fix.getVerticalAccuracyMeters() <= 30) ||
+        !Egm2008Fix.fresh(fix.getElapsedRealtimeNanos(), now) ||
+        normalizedFix != null && fix.getElapsedRealtimeNanos() <= normalizedFix.timeNs() ||
+        lastConversionAttemptNs >= 0 && now-lastConversionAttemptNs < 2_000_000_000L)
+      return;
+
+    lastConversionAttemptNs = now;
+    queueEgm2008Conversion(fix);
+  }
+
+  private void queueEgm2008Conversion(Location copy)
+  {
     int generation = autoGeneration;
     long locationEpoch = location.getBarometerGpsEpoch();
     autoConversionPending = true;
     ThreadPool.getStorage().execute(() -> {
-      Location converted = PlatformMslAltitude.convert(context, copy);
+      Egm2008Fix observation = null;
+      try
+      {
+        var point = new TerrainGeometry.Point(copy.getLatitude(), copy.getLongitude());
+        var height = GeoidData.normalize(context,
+            new HeightReference.Height(copy.getAltitude(), TerrainGrid.Datum.WGS84_ELLIPSOID), point);
+        observation = new Egm2008Fix(point, height, copy.getVerticalAccuracyMeters(),
+            copy.getElapsedRealtimeNanos());
+      }
+      catch (java.io.IOException | RuntimeException ignored) { /* Unavailable, never fall back to another datum. */ }
+      final Egm2008Fix converted = observation;
       handler.post(() -> {
         autoConversionPending = false;
         if (!autoDemand || generation != autoGeneration || locationEpoch != location.getBarometerGpsEpoch() ||
-            converted == null ||
             !location.isActive() || !"AndroidNativeProvider".equals(location.getProviderName()))
           return;
-        automaticReference.offer(pressure.value, pressure.monotonicNs, converted.getMslAltitudeMeters(),
-            converted.getMslAltitudeAccuracyMeters(), converted.getElapsedRealtimeNanos(),
-            SystemClock.elapsedRealtimeNanos());
+        geoidUnavailable = converted == null;
+        if (converted == null)
+        {
+          normalizedFix = null;
+          automaticReference.clear();
+          return;
+        }
+        if (!converted.fresh(SystemClock.elapsedRealtimeNanos())) return;
+        normalizedFix = converted;
+        considerAutomaticFix();
       });
     });
+  }
+
+  /** Fresh independent GPS height, available even when no barometer is present.
+   * Main-thread only, while an automatic-height subscription is active. */
+  public Egm2008Fix latestGnssHeight()
+  {
+    if (!autoDemand) return null;
+    considerAutomaticFix();
+    return normalizedFix != null && normalizedFix.fresh(SystemClock.elapsedRealtimeNanos()) ?
+        normalizedFix : null;
+  }
+
+  /** Actual EGM2008 height for future terrain consumers, never raised to DSM.
+   * Only a tracking pressure reference may override a fresh GPS height. */
+  public HeightReference.Height latestActualHeight()
+  {
+    var gps = latestGnssHeight();
+    var pressureHeight = latest(Quantity.AUTO_ALTITUDE_M);
+    if (pressureHeight != null && automaticReference.quality(SystemClock.elapsedRealtimeNanos()) ==
+        AutomaticAltitudeReference.Quality.TRACKING)
+      return new HeightReference.Height(pressureHeight.value, TerrainGrid.Datum.EGM2008);
+    return gps == null ? null : gps.height();
   }
 
   public enum CompassQuality { UNAVAILABLE, LOW, MEDIUM, HIGH, UNKNOWN }
