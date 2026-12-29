@@ -57,6 +57,9 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
           value += "  ·  " + getString(R.string.es_panel_seconds, sample.ageNs(now) / 1_000_000_000L);
         getPreference("instrument_" + quantity.name()).setSummary(value);
       }
+      var gnss = measurements.latestGnssHeight();
+      getPreference("instrument_gnss_egm2008").setSummary(gnss == null ? "—" :
+          getString(R.string.es_ui_gnss_egm2008_value, gnss.height().meters(), gnss.inputAccuracyM()));
       int quality = switch (measurements.compassQuality(now))
       {
         case LOW -> R.string.es_compass_quality_low;
