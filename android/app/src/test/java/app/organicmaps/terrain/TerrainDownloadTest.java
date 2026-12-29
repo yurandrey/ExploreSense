@@ -120,4 +120,52 @@ public final class TerrainDownloadTest
     assertEquals(1,catalog.list().get(0).dataset().tiles());
     assertEquals(0,scratch.list().length);
   }
+  @Test public void disjointMapLeavesUseUnionNotBoundingRectangleAndDeduplicate() throws IOException
+  {
+    var catalog=new TerrainCatalog(folder.newFolder());
+    var other=new TerrainRegion(85.1,-140.9,85.9,-140.1);
+    var review=TerrainDownload.prepare(catalog,P,List.of(REGION,other,REGION),BUDGET);
+    assertEquals(2,review.coverage().primary().size());
+    assertEquals(16,review.coverage().halo().size());
+    assertEquals(18,review.missingCount());
+    assertTrue(review.coverage().primary().contains(new TerrainTileKey(85,-141)));
+    assertFalse(review.coverage().primary().contains(new TerrainTileKey(85,0)));
+    long bytes=0;
+    for(var key:review.coverage().primary()) bytes+=P.recordBytes(key);
+    for(var key:review.coverage().halo()) bytes+=P.recordBytes(key);
+    assertEquals(bytes,review.coverage().missingRecordBytes());
+    assertTrue(review.allowed());
+  }
+
+  @Test public void adjacentLeavesShareHaloAndExistingTilesAreNotCountedTwice() throws IOException
+  {
+    var catalog=new TerrainCatalog(folder.newFolder());
+    catalog.createCopernicus(P.id(),P.description(BUDGET));
+    catalog.importCopernicus(P.id(),KEY,tile(KEY));
+    var other=new TerrainRegion(85.1,31.1,85.9,31.9);
+    var review=TerrainDownload.prepare(catalog,P,List.of(REGION,other),BUDGET);
+    assertEquals(2,review.coverage().primary().size());
+    assertEquals(10,review.coverage().halo().size());
+    assertEquals(11,review.missingCount());
+    assertFalse(review.coverage().missingPrimary().contains(KEY));
+    assertEquals(List.of(new TerrainTileKey(85,31)),review.coverage().missingPrimary());
+    assertEquals(List.of(REGION,other),review.regions());
+  }
+
+  @Test public void multiRegionReviewIsRevalidatedBeforeAnyNetwork() throws IOException
+  {
+    var catalog=new TerrainCatalog(folder.newFolder());
+    File scratch=folder.newFolder();
+    var other=new TerrainRegion(85.1,31.1,85.9,31.9);
+    var regions=new ArrayList<>(List.of(REGION,other));
+    var review=TerrainDownload.prepare(catalog,P,regions,BUDGET);
+    regions.clear();
+    assertEquals(2,review.regions().size());
+    catalog.createCopernicus(P.id(),P.description(BUDGET));
+    catalog.importCopernicus(P.id(),KEY,tile(KEY));
+    assertThrows(IOException.class,()->TerrainDownload.download(catalog,review,scratch,url->{
+      fail("Unexpected network");return null;
+    },(a,b,c)->{},()->false));
+  }
+
 }
