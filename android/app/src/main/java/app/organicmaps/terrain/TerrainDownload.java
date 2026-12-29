@@ -180,7 +180,10 @@ public final class TerrainDownload
       else
       {
         // Conservative space preflight: scratch plus committed record.
-        if(scratch.getUsableSpace()<MAX_FILE+provider.recordBytes(key))
+        long recordLimit=review.existing()?Math.max(provider.recordBytes(key),
+            CopernicusStore.maximumRecordBytes(provider.product,key,CopernicusStore.Encoding.FLOAT32)):
+            provider.recordBytes(key);
+        if(scratch.getUsableSpace()<MAX_FILE+recordLimit)
           throw new IOException("Insufficient free space for DEM tile");
         File stage=File.createTempFile("dem-download-",".tif",scratch);
         try
