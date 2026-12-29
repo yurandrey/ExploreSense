@@ -33,6 +33,7 @@ import app.organicmaps.sdk.measurements.Astronomy;
 import app.organicmaps.sdk.measurements.Astronomy.Body;
 import app.organicmaps.sdk.measurements.Astronomy.DayEvents;
 import app.organicmaps.sdk.measurements.Astronomy.Horizontal;
+import app.organicmaps.sdk.measurements.Measurement;
 import app.organicmaps.widget.CompassRose;
 import app.organicmaps.terrain.*;
 import app.organicmaps.measurements.PhoneMeasurements;
@@ -82,6 +83,18 @@ public final class AstronomyFragment extends Fragment
   private TextView zoneLabel, sunText, moonText, starText, shadowText, selectedCalendarText, weekCalendarText;
   private SolarRose solarRose;
   private EventRose ordinaryRose,terrainRose;
+  private TextView ordinaryCurrentText,terrainCurrentText;
+  private PhoneMeasurements solarPhone;
+  private PhoneMeasurements.Subscription solarSubscription;
+  private final Runnable refreshSolarOrientation=new Runnable()
+  {
+    @Override public void run()
+    {
+      if(!isResumed() || solarSubscription==null) return;
+      refreshSolarReadouts();
+      terrainMain.postDelayed(this,40);
+    }
+  };
   private AstronomyDayChart dayChart;
   private LinearLayout timelinePanel, momentPanel;
   private TextView prompt, timelineMoment;
@@ -172,6 +185,7 @@ public final class AstronomyFragment extends Fragment
     page.heading(sun,R.string.es_astro_sun);
     sunText=page.text(sun,16,false);
     page.description(sun,R.string.es_ui_astro_event_legend);
+    ordinaryCurrentText=page.text(sun,15,false);
     ordinaryRose=new EventRose(context);
     sun.addView(ordinaryRose,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,page.dp(220)));
@@ -199,6 +213,7 @@ public final class AstronomyFragment extends Fragment
     page.button(terrainCard,android.R.string.cancel).setOnClickListener(v->clearTerrainResult());
     terrainText=page.text(terrainCard,15,false);
     page.description(terrainCard,R.string.es_ui_astro_event_legend);
+    terrainCurrentText=page.text(terrainCard,15,false);
     terrainRose=new EventRose(context);
     terrainCard.addView(terrainRose,new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,page.dp(220)));
@@ -389,7 +404,8 @@ public final class AstronomyFragment extends Fragment
     solarRose.bearing = Double.NaN;
     solarRose.setVisibility(View.GONE);
     solarRose.invalidate();
-    if(ordinaryRose!=null) ordinaryRose.show(null);
+    if(ordinaryRose!=null) ordinaryRose.show(null,null,null);
+    syncSolarOrientation();
   }
 
   private void clearTerrainResult()
@@ -397,7 +413,8 @@ public final class AstronomyFragment extends Fragment
     if(terrainStop!=null) terrainStop.set(true);
     terrainStop=null;
     if(terrainText!=null) terrainText.setText("");
-    if(terrainRose!=null) terrainRose.show(null);
+    if(terrainRose!=null) terrainRose.show(null,null,null);
+    syncSolarOrientation();
     if(terrainCalculate!=null) terrainCalculate.setEnabled(true);
   }
 
@@ -446,7 +463,8 @@ public final class AstronomyFragment extends Fragment
     var stop=new AtomicBoolean();
     terrainStop=stop;
     terrainCalculate.setEnabled(false);
-    terrainRose.show(null);
+    terrainRose.show(null,null,null);
+    syncSolarOrientation();
     terrainText.setText(R.string.es_ui_dem_working);
     Context context=requireContext().getApplicationContext();
     TerrainData.execute(()->{
@@ -472,7 +490,8 @@ public final class AstronomyFragment extends Fragment
           if(observer.raised()) text.append("\n").append(getString(R.string.es_ui_astro_observer_raised,observer.actualMeters()));
           var solar=result.calculation();
           var directions=SolarEventDirections.terrain(solar);
-          terrainRose.show(directions);
+          terrainRose.show(directions,point,solar.horizon());
+          syncSolarOrientation();
           text.append("\n").append(eventDirections(directions));
           if(solar.complete())
           {
@@ -596,7 +615,7 @@ public final class AstronomyFragment extends Fragment
       DayEvents solar = Astronomy.events(Body.SUN, lat, lon, start, end, Astronomy.SUN_HORIZON);
       DayEvents lunar = Astronomy.events(Body.MOON, lat, lon, start, end, Astronomy.MOON_HORIZON);
       var directions=SolarEventDirections.ordinary(new TerrainGeometry.Point(lat,lon),solar);
-      ordinaryRose.show(directions);
+      ordinaryRose.show(directions,new TerrainGeometry.Point(lat,lon),null);
       solarDetails = getString(R.string.es_ui_astro_ordinary_events)+"\n"+eventDirections(directions)
           + (solar.aboveMs==duration ? "\n"+getString(R.string.es_astro_above_all_day) :
               solar.aboveMs==0 ? "\n"+getString(R.string.es_astro_below_all_day) : "")
@@ -611,6 +630,7 @@ public final class AstronomyFragment extends Fragment
       momentPanel.setVisibility(View.VISIBLE);
       prompt.setVisibility(View.GONE);
       showTimelineFraction((selected-start)/(double)duration,true);
+      syncSolarOrientation();
     }
     catch (IllegalArgumentException ex)
     {
@@ -698,10 +718,85 @@ public final class AstronomyFragment extends Fragment
     if (play != null) play.setText(R.string.es_astro_play);
   }
 
+  /** Live arrows use the real clock, not the selected date or playback cursor.
+   * Sensor subscription exists only while a calculated rose is on this screen. */
+  private boolean hasSolarRose()
+  {
+    return ordinaryRose!=null && ordinaryRose.result!=null ||
+        terrainRose!=null && terrainRose.result!=null;
+  }
+
+  private void syncSolarOrientation()
+  {
+    if(!hasSolarRose())
+    {
+      stopSolarOrientation();
+      refreshSolarReadouts();
+      return;
+    }
+    if(isResumed() && solarSubscription==null)
+    {
+      solarPhone=MwmApplication.from(requireContext()).getPhoneMeasurements();
+      solarSubscription=solarPhone.subscribe(EnumSet.of(Measurement.Quantity.TRUE_HEADING_DEG));
+      refreshSolarOrientation.run();
+    }
+    else refreshSolarReadouts();
+  }
+
+  private void stopSolarOrientation()
+  {
+    terrainMain.removeCallbacks(refreshSolarOrientation);
+    if(solarSubscription!=null) solarSubscription.close();
+    solarSubscription=null;
+    solarPhone=null;
+  }
+
+  private void refreshSolarReadouts()
+  {
+    if(utc==null) return;
+    Measurement sample=solarPhone==null?null:solarPhone.latest(Measurement.Quantity.TRUE_HEADING_DEG);
+    double heading=sample!=null && sample.isFresh(SystemClock.elapsedRealtimeNanos())?
+        sample.value:Double.NaN;
+    long now=System.currentTimeMillis();
+    refreshSolarRose(ordinaryRose,ordinaryCurrentText,heading,now,false);
+    refreshSolarRose(terrainRose,terrainCurrentText,heading,now,true);
+  }
+
+  private void refreshSolarRose(EventRose rose,TextView output,double heading,long now,boolean terrain)
+  {
+    if(rose==null || output==null) return;
+    if(rose.result==null)
+    {
+      output.setVisibility(View.GONE);
+      output.setText("");
+      return;
+    }
+    output.setVisibility(View.VISIBLE);
+    if(!rose.refresh(heading,now)) return;
+    String orientation=getString(Double.isFinite(heading)?R.string.es_ui_astro_live_heading:
+        R.string.es_ui_astro_fixed_heading);
+    if(rose.current==null)
+    {
+      output.setText(getString(R.string.es_ui_astro_sun_now_unavailable)+"\n"+orientation);
+      return;
+    }
+    var sun=rose.current;
+    int state=switch(sun.visibility()) {
+      case ABOVE -> R.string.es_ui_astro_sun_visible;
+      case BELOW -> terrain?R.string.es_ui_astro_sun_hidden:R.string.es_ui_astro_sun_night;
+      case UNKNOWN -> R.string.es_ui_astro_sun_unknown;
+    };
+    String az=sun.hasDirection()?getString(R.string.es_astro_angle,sun.azimuthDegrees()):"—";
+    output.setText(getString(R.string.es_ui_astro_sun_now,format(now,"yyyy-MM-dd HH:mm:ss Z"),
+        getString(R.string.es_astro_direction,az,sun.altitudeDegrees()),getString(state))
+        +"\n"+orientation);
+  }
+
   @Override public void onResume()
   {
     super.onResume();
     if(currentPosition!=null) startObserverMeasurements();
+    syncSolarOrientation();
   }
 
   private void startObserverMeasurements()
@@ -725,6 +820,7 @@ public final class AstronomyFragment extends Fragment
     stopObserverMeasurements();
     dismissMomentPicker();
     stopPlayback();
+    stopSolarOrientation();
     super.onPause();
   }
 
@@ -839,19 +935,25 @@ public final class AstronomyFragment extends Fragment
     utc = null;
     zoneLabel = sunText = moonText = starText = shadowText = selectedCalendarText = weekCalendarText = null;
     solarRose = null;
+    stopSolarOrientation();
     ordinaryRose=terrainRose=null;
+    ordinaryCurrentText=terrainCurrentText=null;
     super.onDestroyView();
   }
 
-  /** North-up event diagram, not a sensor-driven heading display.
-   * Solid arrows denote rises, open/dashed arrows denote sets. Text
-   * contains every event, including unavailable directions. */
+  /** Shared rotating true-north frame for event and live solar directions.
+   * North-up fallback is labelled; no magnetic heading substitution. */
   private static final class EventRose extends View
   {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
     private final int ink;
     private SolarEventDirections.Result result;
+    private TerrainGeometry.Point point;
+    private TerrainHorizon.Result horizon;
+    private SolarEventDirections.Current current;
+    private double heading=Double.NaN;
+    private long lastSecond=Long.MIN_VALUE;
     EventRose(Context context)
     {
       super(context);
@@ -859,12 +961,34 @@ public final class AstronomyFragment extends Fragment
       setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
       setVisibility(GONE);
     }
-    void show(SolarEventDirections.Result value)
+    void show(SolarEventDirections.Result value,TerrainGeometry.Point site,TerrainHorizon.Result skyline)
     {
-      result=value;
-      setVisibility(value!=null && value.events().stream().anyMatch(SolarEventDirections.Event::hasDirection)
-          ?VISIBLE:GONE);
+      result=value;point=site;horizon=skyline;current=null;
+      lastSecond=Long.MIN_VALUE;
+      setVisibility(value!=null?VISIBLE:GONE);
       invalidate();
+    }
+
+    /** Returns true only when the adjacent readout needs updating. */
+    boolean refresh(double trueHeading,long now)
+    {
+      boolean orientationChanged=Double.isFinite(heading)!=Double.isFinite(trueHeading);
+      boolean rotationChanged=Double.compare(heading,trueHeading)!=0;
+      heading=trueHeading;
+      long second=Math.floorDiv(now,1000L);
+      boolean newMoment=second!=lastSecond;
+      if(newMoment)
+      {
+        lastSecond=second;
+        try
+        {
+          current=horizon==null?SolarEventDirections.ordinaryCurrent(point,now):
+              SolarEventDirections.terrainCurrent(horizon,now);
+        }
+        catch(IllegalArgumentException ex) { current=null; }
+      }
+      if(rotationChanged || newMoment) invalidate();
+      return orientationChanged || newMoment;
     }
     @Override protected void onDraw(Canvas canvas)
     {
@@ -878,7 +1002,7 @@ public final class AstronomyFragment extends Fragment
       canvas.drawCircle(x,y,r,paint);
       for(int a=0;a<360;a+=15)
       {
-        double angle=Math.toRadians(a);
+        double angle=Math.toRadians(SolarEventDirections.screenBearing(a,heading));
         float dx=(float)Math.sin(angle),dy=-(float)Math.cos(angle);
         float inner=r-dp*(a%30==0?8:4);
         canvas.drawLine(x+inner*dx,y+inner*dy,x+r*dx,y+r*dy,paint);
@@ -889,15 +1013,15 @@ public final class AstronomyFragment extends Fragment
           R.string.es_compass_south,R.string.es_compass_west};
       for(int i=0;i<4;i++)
       {
-        double angle=i*Math.PI/2;
+        double angle=Math.toRadians(SolarEventDirections.screenBearing(i*90,heading));
         canvas.drawText(getContext().getString(labels[i]),x+(r-19*dp)*(float)Math.sin(angle),
             y-(r-19*dp)*(float)Math.cos(angle)+4*dp,paint);
       }
       for(var event:result.events())
       {
         if(!event.hasDirection()) continue;
-        canvas.save();canvas.rotate((float)event.azimuthDegrees(),x,y);
-        float length=(r-32*dp)*(event.rising()?1f:.78f);
+        canvas.save();canvas.rotate((float)SolarEventDirections.screenBearing(event.azimuthDegrees(),heading),x,y);
+        float length=(r-32*dp)*(event.rising()?.82f:.65f);
         paint.setStrokeWidth(2*dp);paint.setStyle(Paint.Style.STROKE);
         if(!event.rising()) paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{5*dp,4*dp},0));
         canvas.drawLine(x,y,x,y-length,paint);
@@ -908,7 +1032,30 @@ public final class AstronomyFragment extends Fragment
         canvas.drawPath(path,paint);
         canvas.restore();
       }
-      paint.setStyle(Paint.Style.FILL);canvas.drawCircle(x,y,3*dp,paint);
+      if(current!=null && current.hasDirection())
+      {
+        boolean lightInk=androidx.core.graphics.ColorUtils.calculateLuminance(ink)>.5;
+        int color=switch(current.visibility()) {
+          case ABOVE -> lightInk?0xffffc45b:0xff9a5000;
+          case BELOW -> lightInk?0xff9fc5ff:0xff285ca8;
+          case UNKNOWN -> ink;
+        };
+        canvas.save();
+        canvas.rotate((float)SolarEventDirections.screenBearing(current.azimuthDegrees(),heading),x,y);
+        float length=r-32*dp;
+        paint.setColor(color);paint.setAlpha(255);
+        paint.setStrokeWidth(3*dp);paint.setStyle(Paint.Style.STROKE);
+        if(current.visibility()==TerrainSunEvents.State.UNKNOWN)
+          paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{3*dp,4*dp},0));
+        canvas.drawLine(x,y,x,y-length+10*dp,paint);
+        paint.setPathEffect(null);
+        path.reset();path.moveTo(x,y-length);
+        path.lineTo(x-9*dp,y-length+14*dp);path.lineTo(x+9*dp,y-length+14*dp);path.close();
+        paint.setStyle(current.visibility()==TerrainSunEvents.State.ABOVE?Paint.Style.FILL:Paint.Style.STROKE);
+        canvas.drawPath(path,paint);
+        canvas.restore();
+      }
+      paint.setColor(ink);paint.setStyle(Paint.Style.FILL);canvas.drawCircle(x,y,3*dp,paint);
     }
   }
 

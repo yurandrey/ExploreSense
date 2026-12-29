@@ -497,8 +497,15 @@ assert "Astronomy.events(Body.SUN" in astro
 # Event azimuths are derived from each crossing and use independent roses.
 assert "SolarEventDirections.ordinary(" in astro
 assert "SolarEventDirections.terrain(solar)" in astro
-assert "ordinaryRose.show(directions)" in astro and "terrainRose.show(directions)" in astro
-assert "terrainRose.show(null)" in astro and "ordinaryRose.show(null)" in astro
+assert "ordinaryRose.show(directions," in astro and "terrainRose.show(directions," in astro
+assert "terrainRose.show(null,null,null)" in astro and "ordinaryRose.show(null,null,null)" in astro
+assert "Measurement.Quantity.TRUE_HEADING_DEG" in astro
+assert "solarSubscription.close()" in astro
+assert "terrainMain.removeCallbacks(refreshSolarOrientation)" in astro
+assert "SolarEventDirections.ordinaryCurrent(point,now)" in astro
+assert "SolarEventDirections.terrainCurrent(horizon,now)" in astro
+assert "SolarEventDirections.screenBearing(event.azimuthDegrees(),heading)" in astro
+assert "SolarEventDirections.screenBearing(current.azimuthDegrees(),heading)" in astro
 assert "R.string.es_ui_astro_unknown_rise" in astro
 assert "R.string.es_ui_astro_unknown_set" in astro
 assert "event.azimuthDegrees()" in astro

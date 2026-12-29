@@ -25,6 +25,35 @@ public final class SolarEventDirections
     public boolean hasSet() { return events.stream().anyMatch(e->!e.rising()); }
   }
 
+  /** Current solar direction at an explicit instant, independent of event existence. */
+  public record Current(double azimuthDegrees,double altitudeDegrees,TerrainSunEvents.State visibility)
+  {
+    public boolean hasDirection()
+    { return Double.isFinite(azimuthDegrees) && azimuthDegrees>=0 && azimuthDegrees<360; }
+  }
+
+  public static Current ordinaryCurrent(TerrainGeometry.Point point,long utcMs)
+  {
+    var sun=Astronomy.position(Astronomy.Body.SUN,point.latitude(),point.longitude(),utcMs);
+    return new Current(sun.azimuthDeg,sun.altitudeDeg,sun.altitudeDeg>=Astronomy.SUN_HORIZON?
+        TerrainSunEvents.State.ABOVE:TerrainSunEvents.State.BELOW);
+  }
+
+  public static Current terrainCurrent(TerrainHorizon.Result horizon,long utcMs)
+  {
+    var point=horizon.observer();
+    var sun=Astronomy.position(Astronomy.Body.SUN,point.latitude(),point.longitude(),utcMs);
+    return new Current(sun.azimuthDeg,sun.altitudeDeg,TerrainSunEvents.at(horizon,utcMs));
+  }
+
+  /** Clockwise screen bearing. A missing true heading means explicitly north-up. */
+  public static double screenBearing(double bearing,double trueHeading)
+  {
+    if(!Double.isFinite(bearing)) return Double.NaN;
+    double angle=(bearing-(Double.isFinite(trueHeading)?trueHeading:0))%360;
+    return angle<0?angle+360:angle;
+  }
+
   public static Result ordinary(TerrainGeometry.Point point,Astronomy.DayEvents solar)
   {
     return from(point,solar.rises,solar.sets,true);

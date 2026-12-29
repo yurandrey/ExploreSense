@@ -58,6 +58,53 @@ public final class SolarEventDirectionsTest
     assertFalse(partial.hasRise());assertTrue(partial.hasSet());assertFalse(partial.complete());
   }
 
+  @Test public void liveSunUsesRealInstantWithoutNeedingRiseOrSet()
+  {
+    var noon=SolarEventDirections.ordinaryCurrent(POINT,START+12*3600000L);
+    var midnight=SolarEventDirections.ordinaryCurrent(POINT,START);
+    assertEquals(TerrainSunEvents.State.ABOVE,noon.visibility());
+    assertEquals(TerrainSunEvents.State.BELOW,midnight.visibility());
+    assertEquals(Astronomy.position(Astronomy.Body.SUN,0,0,START).azimuthDeg,midnight.azimuthDegrees(),0);
+    var polar=new TerrainGeometry.Point(85,0);
+    assertEquals(TerrainSunEvents.State.ABOVE,
+        SolarEventDirections.ordinaryCurrent(polar,1718928000000L).visibility());
+    assertEquals(TerrainSunEvents.State.BELOW,
+        SolarEventDirections.ordinaryCurrent(polar,1734739200000L).visibility());
+  }
+
+  @Test public void liveTerrainVisibilityUsesSkylineAndPreservesUnknown() throws IOException
+  {
+    var surface=new TerrainSurface()
+    {
+      public Info info() { return new Info("fixture","1",TerrainGrid.Datum.EGM2008,"fixture",.01,.01); }
+      public Reading elevation(TerrainGeometry.Point p) { return new Reading(Status.AVAILABLE,100); }
+    };
+    var settings=new TerrainViewshed.Settings(1000,36,10,1);
+    var horizon=TerrainHorizon.calculate(surface,POINT,30,settings,()->false);
+    long instant=START+12*3600000L;
+    assertEquals(TerrainSunEvents.at(horizon,instant),
+        SolarEventDirections.terrainCurrent(horizon,instant).visibility());
+    var missing=new TerrainSurface()
+    {
+      public Info info() { return surface.info(); }
+      public Reading elevation(TerrainGeometry.Point p) { return new Reading(Status.NO_TILE,Double.NaN); }
+    };
+    var unknown=TerrainHorizon.calculate(missing,POINT,1.5,settings,()->false);
+    assertEquals(TerrainSunEvents.State.UNKNOWN,SolarEventDirections.terrainCurrent(unknown,instant).visibility());
+    assertEquals(SolarEventDirections.ordinaryCurrent(POINT,instant).azimuthDegrees(),
+        SolarEventDirections.terrainCurrent(unknown,instant).azimuthDegrees(),0);
+  }
+
+  @Test public void allDirectionsShareHeadingFrameAndNorthUpFallback()
+  {
+    assertEquals(0,SolarEventDirections.screenBearing(90,90),0);
+    assertEquals(270,SolarEventDirections.screenBearing(0,90),0);
+    assertEquals(2,SolarEventDirections.screenBearing(1,359),0);
+    assertEquals(358,SolarEventDirections.screenBearing(359,1),0);
+    assertEquals(120,SolarEventDirections.screenBearing(120,Double.NaN),0);
+    assertTrue(Double.isNaN(SolarEventDirections.screenBearing(Double.NaN,90)));
+  }
+
   @Test public void terrainUsesItsOwnCrossingsAndNoDirectionForMissingData() throws IOException
   {
     var surface=new TerrainSurface()

@@ -2219,7 +2219,7 @@
     <string name="es_ui_astro_observer_raised">Actual input: %1$.1f m. Raised for the calculation only.</string>
     <string name="es_ui_astro_terrain_partial">Incomplete skyline data. Events are partial; daylight duration is unknown.</string>
     <string name="es_ui_astro_terrain_unavailable">Terrain calculation unavailable. Check the selected EGM2008 dataset and download coverage in terrain settings. Ordinary astronomy is still available.</string>
-    <string name="es_ui_astro_event_legend">True north up. Solid arrow: sunrise; dashed arrow: sunset. Sunrise is the first visible upper limb, sunset its final disappearance (standard approximate refraction).</string>
+    <string name="es_ui_astro_event_legend">Thin solid arrow: sunrise; thin dashed arrow: sunset. Bold amber arrow: Sun visible now; blue open arrow: hidden; neutral dashed: unknown. Events use the selected date, the bold arrow uses the device clock. Visibility does not account for clouds.</string>
     <string name="es_ui_astro_event_rise">Sunrise: %1$s · azimuth %2$s</string>
     <string name="es_ui_astro_event_set">Sunset: %1$s · azimuth %2$s</string>
     <string name="es_ui_astro_no_rise">No sunrise found on this day.</string>
@@ -2227,4 +2227,12 @@
     <string name="es_ui_astro_unknown_rise">Sunrise not determined (incomplete terrain data).</string>
     <string name="es_ui_astro_unknown_set">Sunset not determined (incomplete terrain data).</string>
     <string name="es_ui_astro_ordinary_events">Sunrise and sunset without terrain</string>
+    <string name="es_ui_astro_sun_now">Sun now (%1$s)\n%2$s · %3$s</string>
+    <string name="es_ui_astro_sun_visible">Sun visible by calculation</string>
+    <string name="es_ui_astro_sun_night">Night — Sun below horizon</string>
+    <string name="es_ui_astro_sun_hidden">Sun hidden by terrain or horizon</string>
+    <string name="es_ui_astro_sun_unknown">Visibility unknown — incomplete terrain data</string>
+    <string name="es_ui_astro_live_heading">Oriented to true north using device heading</string>
+    <string name="es_ui_astro_fixed_heading">Heading unavailable — true north up</string>
+    <string name="es_ui_astro_sun_now_unavailable">Current solar position unavailable</string>
 </resources>
