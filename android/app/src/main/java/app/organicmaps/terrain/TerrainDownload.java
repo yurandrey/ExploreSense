@@ -45,7 +45,7 @@ public final class TerrainDownload
     }
     public CopernicusStore.Description description(long budget)
     { return new CopernicusStore.Description(product,"2021 AWS",attribution(),budget,
-        CopernicusStore.Layout.CROPPED_COG); }
+        CopernicusStore.Layout.CROPPED_COG,CopernicusStore.Encoding.UINT16_BLOCKS); }
     public String name(TerrainTileKey key)
     {
       return String.format(Locale.ROOT,"Copernicus_DSM_COG_%s_%c%02d_00_%c%03d_00_DEM",
