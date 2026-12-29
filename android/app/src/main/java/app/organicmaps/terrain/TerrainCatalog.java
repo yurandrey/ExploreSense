@@ -181,6 +181,25 @@ public final class TerrainCatalog
     }
   }
 
+  public TerrainCoverage.Plan plan(String id,List<TerrainRegion> regions,TerrainCoverage.Purpose purpose)
+      throws IOException
+  {
+    synchronized(LOCK)
+    {
+      var s=open(id);
+      if(s.hgt!=null)
+      {
+        var c=s.hgt.coverage();
+        return TerrainCoverage.calculate(regions,false,purpose,c.tiles(),k->s.hgt.tileRecordBytes(),
+            c.budget()-c.recordBytes(),c.interruptedImports());
+      }
+      var c=s.cop.coverage();
+      return TerrainCoverage.calculate(regions,
+          s.cop.description().layout()==CopernicusStore.Layout.CROPPED_COG,purpose,
+          c.tiles(),s.cop::tileRecordBytes,c.budget()-c.recordBytes(),c.interruptedImports());
+    }
+  }
+
   public boolean importHgt(String id,String name,InputStream data) throws IOException
   {
     synchronized(LOCK)
