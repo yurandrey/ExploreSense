@@ -2082,4 +2082,8 @@
     <string name="es_ui_dem_progress">Обработано: %1$d / %2$d · %3$s</string>
     <string name="es_ui_dem_download_result">Импортировано: %1$d\nУже установлено: %2$d\nНет в списке поставщика: %3$d</string>
     <string name="es_ui_dem_unavailable_help">Поставщик не публикует эти тайлы. Их высоты остаются неизвестными; подстановка другого набора не выполняется.</string>
+    <string name="es_ui_dem_map_area">Скачать рельеф этой области</string>
+    <string name="es_ui_dem_zoom_in">Приблизьте карту и повторите выбор области рельефа.</string>
+    <string name="es_ui_dem_map_region_help">Приблизительные границы текущей области карты. Перед загрузкой их можно уточнить.</string>
+    <string name="es_ui_dem_map_bounds">Юг: %1$s · Запад: %2$s\nСевер: %3$s · Восток: %4$s</string>
 </resources>
