@@ -1237,7 +1237,7 @@
     <string name="es_calibration_reset_confirm">Удалить опорное давление? Высота по стандартному давлению останется доступной.</string>
     <string name="es_calibration_height_hint">Высота, м</string>
     <string name="es_calibration_pressure_hint">Давление, гПа</string>
-    <string name="es_calibration_height_help">Введите известную высоту над уровнем моря в текущей точке. Нужно свежее показание барометра. Результат остаётся оценкой, зависящей от погоды и температуры.</string>
+    <string name="es_calibration_height_help">Введите известную высоту EGM2008 над уровнем моря в текущей точке. Нужно свежее показание барометра. Результат остаётся оценкой, зависящей от погоды и температуры.</string>
     <string name="es_calibration_pressure_help">Введите местное приведённое к уровню моря давление (QNH), а не фактическое давление на высоте метеостанции.</string>
     <string name="es_calibration_height_range">Введите высоту от −500 до 11000 м.</string>
     <string name="es_calibration_pressure_range">Введите давление от 800 до 1150 гПа.</string>
@@ -1285,12 +1285,12 @@
     <string name="es_diag_history_chart">История датчика: первые 4 канала, 60 с</string>
     <string name="es_diag_chart_wait">Ожидание свежих измерений</string>
     <string name="es_diag_chart_cn0">C/N₀ (дБ-Гц): сильнейшие %1$d из %2$d</string>
-    <string name="es_auto_altitude">Автоматически скорректированная высота</string>
+    <string name="es_auto_altitude">Автоматическая барометрическая высота (EGM2008)</string>
     <string name="es_auto_reference">Автоматическое опорное давление</string>
     <string name="es_auto_altitude_held">%1$s (прежняя поправка)</string>
     <string name="es_auto_altitude_provisional">%1$s (предварительно)</string>
-    <string name="es_auto_altitude_unsupported">Для локального преобразования высоты требуется Android 14 или новее.</string>
-    <string name="es_auto_altitude_wait">Ожидание подходящих высот GPS и соответствующих измерений давления. Сетевой и комбинированный источники не используются.</string>
+    <string name="es_auto_altitude_unsupported">Модель EGM2008 недоступна. Скачайте или проверьте её в настройках данных рельефа.</string>
+    <string name="es_auto_altitude_wait">Ожидание свежих высот GPS, модели EGM2008 и соответствующих измерений давления. Сетевой и комбинированный источники не используются.</string>
     <string name="es_auto_altitude_status">Опорное давление: %1$.2f гПа; возраст: %2$d с; отсчётов: %3$d; медианная вертикальная погрешность входных данных: %4$.1f м (не точность результата).</string>
     <string name="es_diag_test_start">Запустить независимый тест</string>
     <string name="es_diag_test_stop">Остановить тест</string>
@@ -2114,4 +2114,6 @@
     <string name="es_ui_geoid_download">Скачать геоид</string>
     <string name="es_ui_geoid_consent">Скачать глобальный архив EGM2008 от GeographicLib по HTTPS? Может потребоваться до 32 МиБ трафика и 51 МиБ свободного места. Координаты не отправляются.</string>
     <string name="es_ui_geoid_working">Загрузка и проверка геоида…</string>
+    <string name="es_ui_gnss_egm2008">Высота GPS над уровнем моря (EGM2008)</string>
+    <string name="es_ui_gnss_egm2008_value">%1$.1f м · погрешность входных данных GPS: %2$.1f м</string>
 </resources>
