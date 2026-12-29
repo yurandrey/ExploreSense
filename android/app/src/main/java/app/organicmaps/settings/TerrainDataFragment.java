@@ -519,7 +519,8 @@ public final class TerrainDataFragment extends Fragment
         else startDownload(review);
       }
     });
-    page.button(card,R.string.es_ui_dem_refresh).setOnClickListener(v->refresh());
+    page.button(card,mapRoot!=null?R.string.es_ui_dem_change_resolution:R.string.es_ui_dem_refresh)
+        .setOnClickListener(v->refresh());
   }
 
   private void startDownload(TerrainDownload.Review review)
