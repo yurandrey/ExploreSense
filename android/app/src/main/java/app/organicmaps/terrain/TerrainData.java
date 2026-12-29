@@ -109,6 +109,84 @@ public final class TerrainData
     }
   }
 
+  public static synchronized TerrainDownload.Review prepareDownload(Context context,
+      TerrainDownload.Provider provider,TerrainRegion region,long budget) throws IOException
+  { return TerrainDownload.prepare(catalog(context),provider,region,budget); }
+
+  public static synchronized TerrainDownload.Result download(Context context,TerrainDownload.Review review,
+      TerrainDownload.Progress progress,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(calculating) throw new IllegalStateException("DEM calculation in progress");
+    app.organicmaps.sdk.util.ExploreNetworkPolicy.requireAllowed(
+        app.organicmaps.sdk.util.ExploreNetworkPolicy.Purpose.DOWNLOAD);
+    return TerrainDownload.download(catalog(context),review,context.getCacheDir(),
+        TerrainData::openDownload,progress,stop);
+  }
+
+  /** Dedicated HTTPS resource transport; no redirects, arbitrary hosts,
+   * identifiers, credentials, query strings or network metadata uploads. */
+  private static InputStream openDownload(java.net.URL url) throws IOException
+  {
+    String host=url.getHost();
+    if(!"https".equals(url.getProtocol()) ||
+        !("copernicus-dem-30m.s3.amazonaws.com".equals(host) ||
+          "copernicus-dem-90m.s3.amazonaws.com".equals(host)) ||
+        url.getPort()!=-1 || url.getQuery()!=null || url.getRef()!=null || url.getUserInfo()!=null)
+      throw new IOException("Unapproved terrain download URL");
+    var connection=(javax.net.ssl.HttpsURLConnection)url.openConnection();
+    connection.setInstanceFollowRedirects(false);
+    connection.setConnectTimeout(15000);connection.setReadTimeout(30000);
+    connection.setUseCaches(false);
+    connection.setRequestMethod("GET");
+    connection.setRequestProperty("Accept-Encoding","identity");
+    connection.setRequestProperty("User-Agent","ExploreSense");
+    var monitor=app.organicmaps.sdk.util.NetworkActivityMonitor.attempt(url,
+        app.organicmaps.sdk.util.NetworkActivityMonitor.Kind.MAP_FILE,true);
+    try
+    {
+      app.organicmaps.sdk.util.ExploreNetworkPolicy.register(connection,
+          app.organicmaps.sdk.util.ExploreNetworkPolicy.Purpose.DOWNLOAD);
+      int status=connection.getResponseCode();
+      monitor.response(status);
+      if(status!=200) throw new IOException("Terrain download HTTP "+status);
+      String encoding=connection.getContentEncoding();
+      if(encoding!=null && !"identity".equalsIgnoreCase(encoding))
+        throw new IOException("Unexpected terrain response encoding");
+      String length=connection.getHeaderField("Content-Length");
+      long expected=length==null?-1:Long.parseLong(length);
+      if(expected==0 || expected<-1 || expected>TerrainDownload.MAX_FILE)
+        throw new IOException("Invalid terrain response length");
+      return new java.io.FilterInputStream(connection.getInputStream())
+      {
+        long received;
+        private void count(int n) throws IOException
+        {
+          if(n>0) { received+=n;monitor.received(n); }
+          if(expected>=0 && (received>expected || n<0 && received!=expected))
+            throw new IOException("Incomplete terrain response");
+        }
+        @Override public int read(byte[] b,int off,int len) throws IOException
+        { int n=in.read(b,off,len);count(n);return n; }
+        @Override public int read() throws IOException
+        { int value=in.read();count(value<0?-1:1);return value; }
+        @Override public void close() throws IOException
+        {
+          try { super.close(); }
+          finally
+          {
+            app.organicmaps.sdk.util.ExploreNetworkPolicy.unregister(connection);
+            connection.disconnect();
+          }
+        }
+      };
+    }
+    catch(IOException | RuntimeException e)
+    {
+      app.organicmaps.sdk.util.ExploreNetworkPolicy.unregister(connection);
+      connection.disconnect();throw e;
+    }
+  }
+
   /** Revalidate persisted ID on every operation; missing/corrupt selection
    * fails rather than falling back to another datum or dataset. */
   public static synchronized <T> T calculate(Context context,long cacheBytes,
