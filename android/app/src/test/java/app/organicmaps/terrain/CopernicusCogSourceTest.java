@@ -122,7 +122,8 @@ public final class CopernicusCogSourceTest
         PRODUCT,"synthetic","fixture",BUDGET,COG));
     store.importTile(NW,tile(input,NW,true));store.importTile(NE,tile(input,NE,true));
     try(var out=new RandomAccessFile(new File(dir,"N85E031.estc"),"rw"))
-    { out.seek(out.length()-1);out.writeByte(0); }
+    { long offset=out.length()-1;out.seek(offset);int value=out.readUnsignedByte();
+      out.seek(offset);out.writeByte(value^1); }
     var s=store.source(BUDGET);
     assertEquals(z(600,50),at(s,85.5,30+50.0/120).heightMeters(),1e-8);
     assertThrows(IOException.class,()->at(s,85.5,31-.5/120));
