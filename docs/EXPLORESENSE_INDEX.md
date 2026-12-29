@@ -10,7 +10,7 @@
 
 ## Source and build
 
-The active branch is `v0.0-baseline`. The repository default `main` was an older upstream-derived snapshot at the time of this index. Do not build that branch expecting current ExploreSense features. APK builds are explicitly authorized checkpoints only; ordinary source pushes may run lightweight checks.
+The canonical development branch is `main`. The previous `v0.0-baseline` branch is retained as a historical checkpoint; do not use it for new changes. APK builds are explicitly authorized checkpoints only; ordinary source pushes may run lightweight checks.
 
 The inherited upstream documents remain useful for shared architecture and prerequisites but are **not** ExploreSense release instructions. In particular, use the ExploreSense clone URL and active branch, not the CoMaps clone/store links.
 
