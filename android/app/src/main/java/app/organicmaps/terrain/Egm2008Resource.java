@@ -42,7 +42,7 @@ public final class Egm2008Resource
     return result;
   }
 
-  private static File destination(File directory) throws IOException
+  static File destination(File directory) throws IOException
   {
     if(directory==null || !directory.isDirectory()) throw new IOException("Geoid directory unavailable");
     File file=new File(directory.getCanonicalFile(),NAME);
