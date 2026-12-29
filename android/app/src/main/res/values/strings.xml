@@ -2173,4 +2173,17 @@
     <string name="es_ui_dem_zoom_in">Zoom in and try again to select a terrain region.</string>
     <string name="es_ui_dem_map_region_help">Approximate bounds from the map view. Review or adjust them before downloading.</string>
     <string name="es_ui_dem_map_bounds">South: %1$s · West: %2$s\nNorth: %3$s · East: %4$s</string>
+    <string name="es_ui_dem_region_unavailable">Terrain bounds are unavailable for this map selection. You can still download the maps.</string>
+    <string name="es_ui_dem_bundle_title">Download map and terrain</string>
+    <string name="es_ui_dem_bundle_intro">Choose a map alone or add offline elevation data. Only missing terrain tiles are downloaded.</string>
+    <string name="es_ui_dem_bundle_map_only">Map only</string>
+    <string name="es_ui_dem_bundle_30">With terrain, 30 m</string>
+    <string name="es_ui_dem_bundle_90">With terrain, 90 m</string>
+    <string name="es_ui_dem_bundle_map_size">Map download: approximately %1$d MiB</string>
+    <string name="es_ui_dem_bundle_regions">Map regions: %1$d</string>
+    <string name="es_ui_dem_bundle_total">Map: %1$d MiB · terrain on disk: %2$d MiB\nCombined estimate: %3$d MiB</string>
+    <string name="es_ui_dem_bundle_estimate">Terrain is estimated for map bounding rectangles and adjacent tiles. Actual transfer size may be smaller. The map and terrain downloads are independent; temporary files require extra space.</string>
+    <string name="es_ui_dem_bundle_start">Download map and terrain</string>
+    <string name="es_ui_dem_bundle_map_queued">Map download request submitted. Terrain can be downloaded separately.</string>
+    <string name="es_ui_dem_bundle_changed">The map selection changed. Reopen the download from the map list.</string>
 </resources>
