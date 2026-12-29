@@ -2099,4 +2099,11 @@
     <string name="es_ui_dem_bundle_start">Скачать карту и рельеф</string>
     <string name="es_ui_dem_bundle_map_queued">Запрос на загрузку карты отправлен. Рельеф можно скачать отдельно.</string>
     <string name="es_ui_dem_bundle_changed">Выбранные карты изменились. Откройте загрузку заново из списка карт.</string>
+    <string name="es_ui_dem_map_policy">Рельеф при загрузке карт</string>
+    <string name="es_ui_dem_map_policy_current">По умолчанию: %1$s</string>
+    <string name="es_ui_dem_region_only">Скачать рельеф региона</string>
+    <string name="es_ui_dem_region_only_help">Выберите разрешение рельефа для этого региона. Загрузки обычных карт и настройка по умолчанию не изменятся.</string>
+    <string name="es_ui_dem_resolution_30">Рельеф 30 м</string>
+    <string name="es_ui_dem_resolution_90">Рельеф 90 м</string>
+    <string name="es_ui_dem_change_resolution">Изменить вариант загрузки</string>
 </resources>
