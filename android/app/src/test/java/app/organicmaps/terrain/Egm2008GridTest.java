@@ -43,6 +43,9 @@ public final class Egm2008GridTest
     double expected=-108+.003*(35000+2*(90-60.025)*12+30.025*12);
     assertEquals(expected,g.separation(point),1e-10);
     assertEquals(123-expected,g.orthometricHeight(point,123),1e-10);
+    var normalized=HeightReference.normalize(new HeightReference.Height(123,TerrainGrid.Datum.WGS84_ELLIPSOID),point,g);
+    assertEquals(TerrainGrid.Datum.EGM2008,normalized.datum());
+    assertEquals(123-expected,normalized.meters(),1e-10);
     assertThrows(IllegalArgumentException.class,()->g.orthometricHeight(point,Double.NaN));
   }
 
