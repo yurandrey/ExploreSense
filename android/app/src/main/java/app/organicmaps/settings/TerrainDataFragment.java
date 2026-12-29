@@ -36,6 +36,7 @@ public final class TerrainDataFragment extends Fragment
   private InstrumentPage page;
   private long generation;
   private boolean busy;
+  private java.util.concurrent.atomic.AtomicBoolean downloadStop;
   private AlertDialog dialog;
   private ActivityResultLauncher<String[]> picker;
   private String pendingId,pendingKey;
@@ -97,6 +98,8 @@ public final class TerrainDataFragment extends Fragment
 
   @Override public void onDestroyView()
   {
+    if(downloadStop!=null) downloadStop.set(true);
+    downloadStop=null;
     generation++;dismissDialog();page=null;busy=false;
     super.onDestroyView();
   }
@@ -132,7 +135,7 @@ public final class TerrainDataFragment extends Fragment
         android.util.Log.w("TerrainData","DEM operation failed",e);
         main.post(()->{
           if(page==null || token!=generation) return;
-          busy=false;
+          busy=false;downloadStop=null;
           page.body.removeAllViews();
           page.heading(page.body,R.string.es_ui_dem_error);
           page.text(page.body,14,false).setText(e.getMessage());
@@ -174,7 +177,8 @@ public final class TerrainDataFragment extends Fragment
         Context context=app();
         mutate(()->{ TerrainData.select(context,null);return null; });
       });
-    page.primaryButton(overview,R.string.es_ui_dem_create).setOnClickListener(v->create());
+    page.primaryButton(overview,R.string.es_ui_dem_download).setOnClickListener(v->downloadRegion());
+    page.button(overview,R.string.es_ui_dem_create).setOnClickListener(v->create());
     page.button(overview,R.string.es_ui_dem_refresh).setOnClickListener(v->refresh());
 
     for(var entry:inventory.entries())
@@ -230,6 +234,122 @@ public final class TerrainDataFragment extends Fragment
     field.setSingleLine(true);field.setInputType(input);field.setText(initial);
     field.setContentDescription(getString(label));form.addView(field);
     return field;
+  }
+
+  private void downloadRegion()
+  {
+    if(page==null || busy || !isResumed()) return;
+    dismissDialog();
+    var box=form();
+    var provider=new Spinner(requireContext());
+    var adapter=new ArrayAdapter<>(requireContext(),android.R.layout.simple_spinner_item,
+        new String[]{"Copernicus GLO-30 (30 m)","Copernicus GLO-90 (90 m)"});
+    adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+    provider.setAdapter(adapter);
+    provider.setContentDescription(getString(R.string.es_ui_dem_format));box.addView(provider);
+    int decimal=InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL|InputType.TYPE_NUMBER_FLAG_SIGNED;
+    var south=field(box,R.string.es_ui_dem_south,"",decimal);
+    var west=field(box,R.string.es_ui_dem_west,"",decimal);
+    var north=field(box,R.string.es_ui_dem_north,"",decimal);
+    var east=field(box,R.string.es_ui_dem_east,"",decimal);
+    var budget=field(box,R.string.es_ui_dem_budget,"4096",InputType.TYPE_CLASS_NUMBER);
+    var scroll=new android.widget.ScrollView(requireContext());scroll.addView(box);
+    dialog=new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.es_ui_dem_download)
+        .setMessage(R.string.es_ui_dem_region_help).setView(scroll)
+        .setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(R.string.es_ui_dem_plan,null).create();
+    var reviewed=dialog;
+    reviewed.setOnDismissListener(d->{ if(dialog==reviewed) dialog=null; });
+    reviewed.show();
+    reviewed.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+      if(dialog!=reviewed || !isResumed() || busy) return;
+      TerrainRegion region;
+      long bytes;
+      try
+      {
+        region=new TerrainRegion(Double.parseDouble(south.getText().toString()),
+            Double.parseDouble(west.getText().toString()),Double.parseDouble(north.getText().toString()),
+            Double.parseDouble(east.getText().toString()));
+      }
+      catch(IllegalArgumentException e)
+      { south.setError(getString(R.string.es_ui_dem_region_error));return; }
+      try
+      {
+        long mib=Long.parseLong(budget.getText().toString());
+        if(mib<64 || mib>2097152) throw new IllegalArgumentException();
+        bytes=mib*MIB;
+      }
+      catch(IllegalArgumentException e) { budget.setError(getString(R.string.es_ui_dem_budget_error));return; }
+      var source=TerrainDownload.Provider.values()[provider.getSelectedItemPosition()];
+      Context context=app();
+      reviewed.dismiss();
+      run(()->TerrainData.prepareDownload(context,source,region,bytes),this::reviewDownload);
+    });
+  }
+
+  private void reviewDownload(TerrainDownload.Review review)
+  {
+    if(page==null) return;
+    page.body.removeAllViews();
+    var card=page.card(page.body);
+    page.heading(card,R.string.es_ui_dem_plan);
+    page.text(card,16,false).setText("Copernicus "+review.provider().name());
+    var plan=review.coverage();
+    page.text(card,15,false).setText(getString(R.string.es_ui_dem_plan_counts,
+        plan.missingPrimary().size(),plan.missingHalo().size(),
+        (plan.missingRecordBytes()+MIB-1)/MIB,plan.remainingBudget()/MIB));
+    page.description(card,R.string.es_ui_dem_download_notice);
+    page.text(card,14,false).setText(review.provider().attribution());
+    if(review.missingCount()==0) page.description(card,R.string.es_ui_dem_already);
+    else if(!review.allowed()) page.description(card,R.string.es_ui_dem_plan_blocked);
+    else page.primaryButton(card,R.string.es_ui_dem_download).setOnClickListener(v->{
+      if(isResumed() && !busy) startDownload(review);
+    });
+    page.button(card,R.string.es_ui_dem_refresh).setOnClickListener(v->refresh());
+  }
+
+  private void startDownload(TerrainDownload.Review review)
+  {
+    if(page==null || busy || !isResumed()) return;
+    var stop=new java.util.concurrent.atomic.AtomicBoolean();
+    downloadStop=stop;
+    Context context=app();
+    long token=generation+1;
+    // The progress view belongs to the reviewed generation only.
+    var status=new android.widget.TextView(requireContext());
+    run(()->TerrainData.download(context,review,(done,total,key)->main.post(()->{
+      if(page!=null && generation==token && downloadStop==stop)
+        status.setText(getString(R.string.es_ui_dem_progress,done,total,key.fileName()));
+    }),stop::get),result->{
+      downloadStop=null;
+      showDownloadResult(review,result);
+    });
+    page.body.addView(status);
+    status.setText(getString(R.string.es_ui_dem_progress,0,review.missingCount(),""));
+    page.button(page.body,android.R.string.cancel).setOnClickListener(v->stop.set(true));
+  }
+
+  private void showDownloadResult(TerrainDownload.Review review,TerrainDownload.Result result)
+  {
+    if(page==null) return;
+    page.body.removeAllViews();
+    var card=page.card(page.body);
+    page.heading(card,R.string.es_ui_dem_download);
+    page.text(card,16,false).setText(getString(R.string.es_ui_dem_download_result,
+        result.imported(),result.alreadyPresent(),result.unavailable().size()));
+    if(!result.unavailable().isEmpty())
+    {
+      page.description(card,R.string.es_ui_dem_unavailable_help);
+      StringBuilder names=new StringBuilder();
+      for(var key:result.unavailable()) names.append(key.fileName()).append(' ');
+      page.text(card,14,false).setText(names);
+    }
+    if(review.existing() || result.imported()>0 || result.alreadyPresent()>0)
+      page.primaryButton(card,R.string.es_ui_dem_select).setOnClickListener(v->{
+        Context context=app();
+        mutate(()->{ TerrainData.select(context,review.provider().id());return null; });
+      });
+    page.button(card,R.string.es_ui_dem_refresh).setOnClickListener(v->refresh());
   }
 
   private void create()
