@@ -13,6 +13,16 @@ public final class TerrainRegionTest
 {
   @Rule public TemporaryFolder folder=new TemporaryFolder();
 
+  @Test public void formatIndependentTileIdDoesNotAcceptPathsOrNoncanonicalAliases()
+  {
+    assertEquals(new TerrainTileKey(47,38),TerrainTileKey.parseCoordinateId("N47E038"));
+    assertEquals(new TerrainTileKey(-1,-180),TerrainTileKey.parseCoordinateId("s01w180"));
+    for(String invalid:new String[]{"N47E038.hgt","N47E038.tif","../N47E038","S00E000","N00W000","N90E000","N00E180"})
+      assertThrows(IllegalArgumentException.class,()->TerrainTileKey.parseCoordinateId(invalid));
+    assertEquals(new TerrainTileKey(47,38),TerrainTileKey.parse("N47E038.hgt"));
+    assertThrows(IllegalArgumentException.class,()->TerrainTileKey.parse("N47E038"));
+  }
+
   @Test public void exactBoundaryAndNegativeCoordinates()
   {
     assertEquals(List.of(new TerrainTileKey(-1,-1)),new TerrainRegion(-1,-1,0,0).tiles());

@@ -2064,9 +2064,9 @@
     <string name="es_ui_dem_id_error">От 1 до 64 строчных латинских букв, цифр, подчёркиваний или дефисов. Начните с буквы или цифры.</string>
     <string name="es_ui_dem_budget_error">Введите от 64 до 2097152 МиБ.</string>
     <string name="es_ui_dem_required">Укажите корректные сведения об источнике.</string>
-    <string name="es_ui_dem_tile">Ключ тайла (N47E038.hgt)</string>
-    <string name="es_ui_dem_import_help">Укажите координаты тайла для набора %1$s, затем выберите соответствующий файл. HGT не содержит координат: внимательно проверьте исходное имя файла.</string>
-    <string name="es_ui_dem_tile_error">Введите имя тайла, например N47E038.hgt.</string>
+    <string name="es_ui_dem_tile">Координатный ключ тайла (N47E038)</string>
+    <string name="es_ui_dem_import_help">Укажите координатный ключ тайла для набора %1$s, затем выберите соответствующий исходный файл Copernicus GeoTIFF. Координаты файла должны совпадать с указанным тайлом.</string>
+    <string name="es_ui_dem_tile_error">Введите координатный ключ тайла, например N47E038.</string>
     <string name="es_ui_dem_download">Скачать рельеф</string>
     <string name="es_ui_dem_south">Южная широта</string>
     <string name="es_ui_dem_west">Западная долгота</string>

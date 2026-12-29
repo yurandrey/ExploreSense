@@ -681,7 +681,7 @@ public final class TerrainDataFragment extends Fragment
     reviewed.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
       if(dialog!=reviewed || !isResumed() || busy) return;
       TerrainTileKey parsed;
-      try { parsed=TerrainTileKey.parse(key.getText().toString().trim()); }
+      try { parsed=TerrainTileKey.parseCoordinateId(key.getText().toString().trim()); }
       catch(IllegalArgumentException e)
       { key.setError(getString(R.string.es_ui_dem_tile_error));return; }
       pendingId=dataset.id();pendingKey=parsed.fileName();pendingFormat=dataset.format();

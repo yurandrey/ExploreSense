@@ -69,6 +69,27 @@ public final class TerrainDataTest
     assertNull(TerrainData.selectedId(first));
   }
 
+  @Test public void copernicusFileImportPreservesSelectionAndChecksTileOrigin() throws Exception
+  {
+    Context context=local(folder.newFolder(),folder.newFolder(),java.util.UUID.randomUUID().toString());
+    createCop(context,"other");
+    TerrainData.createCopernicus(context,"cop",new CopernicusStore.Description(
+        CopernicusDged.Product.GLO90,"1","fixture",BUDGET,CopernicusStore.Layout.CLOSED_DGED,
+        CopernicusStore.Encoding.UINT16_BLOCKS));
+    TerrainData.select(context,"other");
+    var key=new TerrainTileKey(60,30);
+    File source=CopernicusDgedTest.fixture(folder.newFolder(),key,java.nio.ByteOrder.LITTLE_ENDIAN,false);
+    assertThrows(IOException.class,()->TerrainData.importTile(context,"cop",TerrainCatalog.Format.DGED,
+        new TerrainTileKey(60,31),Uri.fromFile(source)));
+    assertTrue(TerrainData.importTile(context,"cop",TerrainCatalog.Format.DGED,key,Uri.fromFile(source)));
+    assertFalse(TerrainData.importTile(context,"cop",TerrainCatalog.Format.DGED,key,Uri.fromFile(source)));
+    assertEquals("other",TerrainData.selectedId(context));
+    TerrainData.select(context,"cop");
+    var value=TerrainData.calculate(context,0,s->s.elevation(new TerrainGeometry.Point(60.5,30.5)));
+    assertTrue(value.available());
+    assertEquals(199.875,value.heightMeters(),.101);
+  }
+
   @Test public void oldHgtSelectionAndImportAreRejectedWithoutDataLoss() throws Exception
   {
     Context context=local(folder.newFolder(),folder.newFolder(),java.util.UUID.randomUUID().toString());

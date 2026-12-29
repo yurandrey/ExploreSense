@@ -36,6 +36,15 @@ public record TerrainTileKey(int south,int west)
         south<0?'S':'N',Math.abs(south),west<0?'W':'E',Math.abs(west));
   }
 
+  /** Geographic tile identifier, independent of the stored raster format.
+   * Keep the legacy canonical file-name parser strict. */
+  public static TerrainTileKey parseCoordinateId(String id)
+  {
+    if(id==null || !id.toUpperCase(Locale.ROOT).matches("[NS][0-9]{2}[EW][0-9]{3}"))
+      throw new IllegalArgumentException("Invalid tile coordinate ID");
+    return parse(id+".hgt");
+  }
+
   /** Accept letter case only; no paths or alternative zero coordinates. */
   public static TerrainTileKey parse(String name)
   {
