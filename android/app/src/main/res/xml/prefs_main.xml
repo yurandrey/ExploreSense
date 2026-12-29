@@ -31,6 +31,11 @@
       app:icon="@drawable/ic_sd_card"
       android:summary="@string/es_group_storage_summary" />
     <PreferenceScreen
+      android:key="pref_screen_terrain_data"
+      android:title="@string/es_ui_dem_title"
+      app:fragment="app.organicmaps.settings.TerrainDataFragment"
+      android:summary="@string/es_ui_dem_summary" />
+    <PreferenceScreen
       android:key="pref_screen_data_management"
       android:title="@string/es_group_backup"
       app:fragment="app.organicmaps.settings.DataManagementSettingsFragment"
