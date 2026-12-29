@@ -17,6 +17,9 @@ public final class CopernicusTerrainSource implements TerrainSurface
   private final long budget;
   private final LinkedHashMap<TerrainTileKey,CopernicusDged.Tile> cache=
       new LinkedHashMap<>(16,0.75f,true);
+  private record BlockKey(TerrainTileKey key,int row,int column) {}
+  private final LinkedHashMap<BlockKey,char[]> blocks=new LinkedHashMap<>(16,0.75f,true);
+  private final LinkedHashMap<TerrainTileKey,Boolean> present=new LinkedHashMap<>(16,0.75f,true);
   private long bytes;
 
   public CopernicusTerrainSource(File directory,CopernicusDged.Product product,
@@ -72,9 +75,79 @@ public final class CopernicusTerrainSource implements TerrainSurface
   }
 
   public synchronized long cachedSampleBytes() { return bytes; }
-  public synchronized void clearCache() { cache.clear();bytes=0; }
+  public synchronized void clearCache() { cache.clear();blocks.clear();present.clear();bytes=0; }
 
-  private CopernicusDged.Tile load(TerrainTileKey key) throws IOException
+  private interface Samples
+  {
+    int columns();
+    double sampleAt(int row,int column) throws IOException;
+    double height(double latitude,double longitude) throws IOException;
+  }
+
+  private Samples load(TerrainTileKey key) throws IOException
+  {
+    if(store!=null && store.blocked())
+    {
+      if(!present.containsKey(key))
+      {
+        if(!store.containsBlocks(key)) return null;
+        if(present.size()>=16) present.remove(present.keySet().iterator().next());
+        present.put(key,true);
+      }
+      return new Samples()
+      {
+        public int columns() { return product.columns(key); }
+        public double sampleAt(int row,int col) throws IOException { return blockSample(key,row,col); }
+        public double height(double latitude,double longitude) throws IOException
+        {
+          double y=snap((key.south()+1-latitude)*(product.rows-1));
+          double x=snap((longitude-key.west())*(columns()-1));
+          int r=Math.min((int)Math.floor(y),product.rows-2),c=Math.min((int)Math.floor(x),columns()-2);
+          double fy=y-r,fx=x-c;
+          return weighted(this,r,c,(1-fy)*(1-fx))+weighted(this,r,c+1,(1-fy)*fx)+
+              weighted(this,r+1,c,fy*(1-fx))+weighted(this,r+1,c+1,fy*fx);
+        }
+      };
+    }
+    var tile=loadFloat(key);
+    if(tile==null) return null;
+    return new Samples()
+    {
+      public int columns() { return tile.columns(); }
+      public double sampleAt(int r,int c) { return tile.sampleAt(r,c); }
+      public double height(double lat,double lon) { return tile.height(lat,lon); }
+    };
+  }
+
+  private static double weighted(Samples samples,int row,int col,double w) throws IOException
+  { return w==0?0:samples.sampleAt(row,col)*w; }
+
+  private double blockSample(TerrainTileKey key,int row,int col) throws IOException
+  {
+    int side=TerrainHeightCodec.BLOCK_SIDE;
+    int columns=product.columns(key);
+    if(row<0 || row>=product.rows || col<0 || col>=columns)
+      throw new IndexOutOfBoundsException("DEM sample");
+    if(Thread.currentThread().isInterrupted())
+      throw new java.io.InterruptedIOException("DEM sampling cancelled");
+    var id=new BlockKey(key,row/side,col/side);
+    char[] values=blocks.get(id);
+    int width=Math.min(side,columns-id.column()*side);
+    if(values==null)
+    {
+      long required=2L*width*Math.min(side,product.rows-id.row()*side);
+      while(!blocks.isEmpty() && (bytes+required>budget || blocks.size()>=2048))
+      {
+        var iterator=blocks.entrySet().iterator();
+        bytes-=2L*iterator.next().getValue().length;iterator.remove();
+      }
+      values=store.readBlock(key,id.row(),id.column());
+      if(required<=budget) { blocks.put(id,values);bytes+=required; }
+    }
+    return TerrainHeightCodec.decode(values[(row%side)*width+col%side]);
+  }
+
+  private CopernicusDged.Tile loadFloat(TerrainTileKey key) throws IOException
   {
     var hit=cache.get(key);
     if(hit!=null) return hit;
@@ -134,8 +207,8 @@ public final class CopernicusTerrainSource implements TerrainSurface
 
   private static Reading missing(Status status) { return new Reading(status,Double.NaN); }
 
-  private static Reading sample(float value)
-  { return Float.isNaN(value)?missing(Status.NO_DATA):new Reading(Status.AVAILABLE,value); }
+  private static Reading sample(double value)
+  { return Double.isNaN(value)?missing(Status.NO_DATA):new Reading(Status.AVAILABLE,value); }
 
   private static Reading blend(Reading a,Reading b,double fraction)
   {
@@ -235,7 +308,7 @@ public final class CopernicusTerrainSource implements TerrainSurface
       if(rowEnd==product.rows-1 && key.south()>-90)
       {
         var south=new TerrainTileKey(key.south()-1,key.west());
-        float[] lower=copyNorthRow(south,stop);
+        double[] lower=copyNorthRow(south,stop);
         if(lower!=null)
         {
           int n=lower.length;
@@ -307,13 +380,13 @@ public final class CopernicusTerrainSource implements TerrainSurface
     }
   }
 
-  private float[] copyNorthRow(TerrainTileKey key,java.util.function.BooleanSupplier stop)
+  private double[] copyNorthRow(TerrainTileKey key,java.util.function.BooleanSupplier stop)
       throws IOException
   {
     TerrainVisibility.check(stop);
     var tile=load(key);
     if(tile==null) return null;
-    float[] row=new float[tile.columns()-1];
+    double[] row=new double[tile.columns()-1];
     for(int c=0;c<row.length;c++) row[c]=tile.sampleAt(0,c);
     return row;
   }
