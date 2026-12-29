@@ -76,7 +76,7 @@ public final class RouteElevationDialog
           {
             status.setText(result.state()==RouteTerrainProfile.State.NO_SELECTION?
                 R.string.es_ui_route_dem_no_selection:R.string.es_ui_route_dem_absent);
-            readMwm(activity,dialog,id,selected,stop,main,panel,status,renderer);
+            readMwm(activity,dialog,id,selected,vertices,stop,main,panel,status,renderer);
             return;
           }
           switch(result.state())
@@ -128,7 +128,8 @@ public final class RouteElevationDialog
   /** Only called on GUI after DEM explicitly permitted fallback. Snapshot
    * route references here, read immutable request on the terrain worker. */
   private static void readMwm(Activity activity,androidx.appcompat.app.AlertDialog dialog,long id,
-      String selected,AtomicBoolean stop,Handler main,LinearLayout panel,TextView status,
+      String selected,List<TerrainGeometry.Point> vertices,AtomicBoolean stop,Handler main,
+      LinearLayout panel,TextView status,
       ElevationProfileViewRenderer[] renderer)
   {
     if(!valid(activity,dialog,id,selected,stop)) return;
@@ -149,6 +150,17 @@ public final class RouteElevationDialog
         double[] samples=Framework.nativeReadMwmRouteProfile(names,refs,edges,stop);
         if(stop.get()) return;
         var profile=new MwmRouteProfile(samples);
+        // A download queued between DEM evaluation and MWM reading may
+        // change the same selected dataset. Reconfirm absence before delivery.
+        if(selected!=null && !TerrainData.routeProfile(activity.getApplicationContext(),
+            selected,vertices,stop::get).permitsMwmFallback())
+        {
+          main.post(()->{
+            if(valid(activity,dialog,id,selected,stop))
+              status.setText(R.string.es_ui_route_dem_changed);
+          });
+          return;
+        }
         main.post(()->{
           if(!valid(activity,dialog,id,selected,stop)) return;
           // Route ID alone does not detect map replacement. Recheck the

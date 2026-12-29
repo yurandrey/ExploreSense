@@ -2244,7 +2244,8 @@
     <string name="es_ui_route_dem_error">Unable to calculate the terrain profile. Check the dataset and route length (maximum 20,000 samples).</string>
     <string name="es_ui_route_dem_fragmented">Too many separate known sections to render the chart. Download the missing DEM tiles.</string>
     <string name="es_ui_route_mwm_working">Reading stored road heights offline…</string>
-    <string name="es_ui_route_mwm_unavailable">No usable stored MWM road heights for this route. Select and download Copernicus terrain data.</string>
+    <string name="es_ui_route_mwm_unavailable">Stored MWM road heights are unavailable or the calculation limit was reached. Select and download Copernicus terrain data.</string>
     <string name="es_ui_route_mwm_changed">Map data changed during calculation. Open the profile again.</string>
     <string name="es_ui_route_mwm_source">Approximate MWM road heights; vertical datum unknown. Known length: %1$.1f%%; mismatched junction heights: %2$d. Statistics cover known edges only. Not combined with DEM.</string>
+    <string name="es_ui_route_dem_changed">Terrain coverage changed during calculation. Open the profile again.</string>
 </resources>

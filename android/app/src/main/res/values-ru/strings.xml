@@ -2157,7 +2157,8 @@
     <string name="es_ui_route_dem_error">Не удалось рассчитать профиль рельефа. Проверьте набор данных и длину маршрута (не более 20 000 точек).</string>
     <string name="es_ui_route_dem_fragmented">Слишком много разрозненных участков для отображения графика. Загрузите недостающие тайлы рельефа.</string>
     <string name="es_ui_route_mwm_working">Чтение высот дорог офлайн…</string>
-    <string name="es_ui_route_mwm_unavailable">Нет пригодных записанных высот MWM для этого маршрута. Выберите и загрузите данные рельефа Copernicus.</string>
+    <string name="es_ui_route_mwm_unavailable">Высоты дорог MWM недоступны или превышен лимит расчёта. Выберите и загрузите данные рельефа Copernicus.</string>
     <string name="es_ui_route_mwm_changed">Во время расчёта изменились данные карты. Откройте профиль повторно.</string>
     <string name="es_ui_route_mwm_source">Приблизительные высоты дорог MWM; система высот неизвестна. Известная длина: %1$.1f%%; несовпадения высот на стыках: %2$d. Статистика только по известным участкам. Не смешиваются с DEM.</string>
+    <string name="es_ui_route_dem_changed">Покрытие рельефа изменилось во время расчёта. Откройте профиль повторно.</string>
 </resources>

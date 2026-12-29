@@ -41,6 +41,7 @@
 #include "geometry/point_with_altitude.hpp"
 
 #include "indexer/feature_decl.hpp"
+#include "indexer/feature_data.hpp"
 #include "indexer/feature_altitude.hpp"
 #include "indexer/altitude_loader.hpp"
 #include "indexer/data_source.hpp"
@@ -50,6 +51,7 @@
 #include "indexer/validate_and_format_contacts.hpp"
 
 #include "routing/following_info.hpp"
+#include "routing/routing_helpers.hpp"
 #include "routing/speed_camera_manager.hpp"
 
 #include "platform/country_file.hpp"
@@ -1865,10 +1867,16 @@ JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetMwmRo
   if (!objectClass || !stringClass)
     return nullptr;
   auto names = env->NewObjectArray(static_cast<jsize>(snapshot.m_countries.size()), stringClass, nullptr);
+  if (!names)
+    return nullptr;
   auto refs = env->NewLongArray(static_cast<jsize>(snapshot.m_refs.size()));
+  if (!refs)
+    return nullptr;
   auto edges = env->NewDoubleArray(static_cast<jsize>(snapshot.m_edges.size()));
+  if (!edges)
+    return nullptr;
   auto result = env->NewObjectArray(3, objectClass, nullptr);
-  if (!names || !refs || !edges || !result)
+  if (!result)
     return nullptr;
   for (size_t i = 0; i < snapshot.m_countries.size(); ++i)
   {
@@ -1936,6 +1944,9 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeReadMwmR
   // Invalidate the whole result if a previously used MWM changes mid-read.
   std::map<int64_t, MwmSet::MwmId> used;
   std::map<int64_t, std::string> usedNames;
+  // Bound repeated reopening and feature decoding as well as result size.
+  size_t mapOpens = 0, decodedPoints = 0;
+  size_t constexpr kMaxMapOpens = 128, kMaxDecodedPoints = 2000000;
   for (jsize i = 0; i < count / 4; ++i)
   {
     if (env->CallBooleanMethod(stop, get) || env->ExceptionCheck())
@@ -1959,6 +1970,8 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeReadMwmR
     {
       if (ref[0] != activeMap || ref[1] != activeVersion)
       {
+        if (++mapOpens > kMaxMapOpens)
+          return nullptr;
         roadFeature.reset();
         heights.clear();
         loader.reset();
@@ -1997,10 +2010,15 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_Framework_nativeReadMwmR
         if (fid >= source->GetNumFeatures())
           continue;
         roadFeature = source->GetOriginalFeature(fid);
-        if (!roadFeature)
+        if (!roadFeature || roadFeature->GetGeomType() != feature::GeomType::Line ||
+            !routing::IsRoad(feature::TypesHolder(*roadFeature)))
           continue;
         roadFeature->ParseGeometry(FeatureType::BEST_GEOMETRY);
-        heights = loader->GetStoredAltitudes(fid, roadFeature->GetPointsCount());
+        size_t const pointCount = roadFeature->GetPointsCount();
+        if (pointCount > kMaxDecodedPoints - decodedPoints)
+          return nullptr;
+        decodedPoints += pointCount;
+        heights = loader->GetStoredAltitudes(fid, pointCount);
       }
       auto const index = static_cast<size_t>((ref[3] > 0 ? ref[3] : -ref[3]) - 1);
       if (!roadFeature || index >= heights.size() || heights.size() - index < 2)
