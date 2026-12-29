@@ -19,10 +19,14 @@ V0.5 remaining: real provider and EGM2008 archive validation, Android geoid down
 
 ## Evidence and open checks
 
-Last verified source: [f241e7b](https://github.com/yurandrey/ExploreSense/commit/f241e7b2f57fa03fa20e2beeef2357d67b983983).
-[Lightweight CI run 52597374941](https://github.com/yurandrey/ExploreSense/actions/runs/52597374941): 208 workspace/Markdown + 167 terrain tests passed, 111 Java sources syntax-parsed (not Android type checking). Prior Android Lint issue remains open. This is not a new APK, device acceptance, or native/Android compilation result.
+Last verified core source on canonical main: [45cc073](https://github.com/yurandrey/ExploreSense/commit/45cc073b790aa4fddffb6f311947c2e733c13ac3).
+[Lightweight CI run 52605863756](https://github.com/yurandrey/ExploreSense/actions/runs/52605863756): 208 workspace/Markdown + 167 terrain tests passed, 111 Java sources syntax-parsed (not Android type checking). Prior Android Lint issue remains open. This is not a new APK, device acceptance, or native/Android compilation result.
 
 The latest branch head may contain documentation or further changes beyond this tested source. Always check the exact SHA of an artifact or CI run. A skipped device test is not a pass.
+
+## Repository and licensing
+
+Canonical development branch: `main`. The old `v0.0-baseline` branch is preserved at 717d8565e0cbec44b64ee4e7ef4b82b4bf7cc227 as the pre-migration checkpoint. GPL-3.0-or-later policy adopted; original Apache grants and third-party terms retained. [Repository Check 52606162632](https://github.com/yurandrey/ExploreSense/actions/runs/52606162632) passed on main, including licence/notice preservation, local documentation links and checkpoint workflow gating. Full binary distribution licence audit remains open.
 
 ## Project rules
 
