@@ -415,11 +415,21 @@ for name, original in snapshot["preferences"].items():
         after = {k: v for k, v in node.attrib.items() if k not in cosmetic and k != A + "key"}
         assert before == after, f"{name}: changed functional attributes of {key}: {before} != {after}"
         count += 1
-    allowed = {"instrument_help"} if name == "prefs_live_instruments.xml" else set()
+    allowed = {"instrument_help"} if name == "prefs_live_instruments.xml" else \
+        {"pref_screen_terrain_data"} if name == "prefs_main.xml" else set()
     assert set(current) == set(original) | allowed, f"{name}: unexpected preference inventory"
 assert xml("xml/prefs_navigation.xml").find(".//intent").get(A + "targetClass") == \
        "app.organicmaps.settings.RoutingOptionsActivity"
 assert "R.string.es_instruments_explanation" in java("settings/LiveInstrumentsFragment.java")
+
+# DEM management remains explicitly user initiated and uses the existing theme.
+dem = java("settings/TerrainDataFragment.java")
+for token in ("ActivityResultContracts.OpenDocument()", "token!=generation",
+              "TerrainData.execute(", "new InstrumentPage(requireContext())",
+              "TerrainData.importTile(", "TerrainData.select(context,null)"):
+    assert token in dem, token
+assert xml("xml/prefs_main.xml").find(".//*[@"+A+"key=\'pref_screen_terrain_data\']").get(APP+"fragment") == \
+       "app.organicmaps.settings.TerrainDataFragment"
 
 # All new UI strings must exist exactly once in both languages.
 refs = set()
