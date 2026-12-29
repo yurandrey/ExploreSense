@@ -622,7 +622,8 @@ public final class TerrainDataFragment extends Fragment
       {
         var desc=new CopernicusStore.Description(kind%2==0?CopernicusDged.Product.GLO30:
             CopernicusDged.Product.GLO90,version,credit,bytes,kind>=4?
-            CopernicusStore.Layout.CROPPED_COG:CopernicusStore.Layout.CLOSED_DGED);
+            CopernicusStore.Layout.CROPPED_COG:CopernicusStore.Layout.CLOSED_DGED,
+            CopernicusStore.Encoding.UINT16_BLOCKS);
         mutate(()->TerrainData.createCopernicus(context,name,desc));
       }
     });
