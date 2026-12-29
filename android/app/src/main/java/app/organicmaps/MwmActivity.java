@@ -3521,6 +3521,45 @@ public class MwmActivity extends BaseMwmFragmentActivity
     onOpenSettings();
   }
 
+  /** Snapshot the map surface before opening the DEM manager. No network
+   * access or map movement occurs here. The user reviews editable bounds. */
+  private void openTerrainForMap()
+  {
+    if(mMapController==null || !noteMapReady() || mMapTouchesLocked) return;
+    if(Framework.nativeGetDrawScale()<6)
+    {
+      android.widget.Toast.makeText(this,R.string.es_ui_dem_zoom_in,android.widget.Toast.LENGTH_LONG).show();
+      return;
+    }
+    View map=mMapController.getView();
+    if(map==null || map.getWidth()<2 || map.getHeight()<2) return;
+    try
+    {
+      double width=map.getWidth()-1.0,height=map.getHeight()-1.0;
+      var center=terrainScreenPoint(width/2,height/2);
+      var points=new java.util.ArrayList<app.organicmaps.terrain.TerrainGeometry.Point>(25);
+      for(int row=0;row<5;row++)
+        for(int col=0;col<5;col++)
+          points.add(terrainScreenPoint(width*col/4,height*row/4));
+      var region=app.organicmaps.terrain.TerrainMapRegion.envelope(center,points);
+      var intent=new Intent(this,app.organicmaps.settings.TerrainDataActivity.class);
+      intent.putExtra(app.organicmaps.settings.TerrainDataFragment.EXTRA_REGION,
+          new double[]{region.south(),region.west(),region.north(),region.east()});
+      startActivity(intent);
+    }
+    catch(IllegalArgumentException e)
+    {
+      android.widget.Toast.makeText(this,R.string.es_ui_dem_zoom_in,android.widget.Toast.LENGTH_LONG).show();
+    }
+  }
+
+  private static app.organicmaps.terrain.TerrainGeometry.Point terrainScreenPoint(double x,double y)
+  {
+    double[] point=Framework.nativeGetLatLonAtScreenPixel(x,y);
+    if(point==null || point.length<2) throw new IllegalArgumentException("Map point unavailable");
+    return new app.organicmaps.terrain.TerrainGeometry.Point(point[0],point[1]);
+  }
+
   private void onOpenSettings()
   {
     Intent intent = new Intent(this, SettingsActivity.class);
@@ -3940,6 +3979,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
                                         () -> startActivity(new Intent(this, app.organicmaps.settings.NotesActivity.class))));
       items.add(new MenuBottomSheetItem(R.string.download_maps, R.drawable.ic_download, getDownloadMapsCounter(),
                                         this::onDownloadMapsOptionSelected));
+      items.add(new MenuBottomSheetItem(R.string.es_ui_dem_map_area, R.drawable.ic_download,
+                                        () -> getWindow().getDecorView().post(this::openTerrainForMap)));
       items.add(MenuBottomSheetItem.section(R.string.es_ui_menu_actions));
       items.add(new MenuBottomSheetItem(R.string.es_qr_menu, R.drawable.es_ic_qr,
                                         () -> getWindow().getDecorView().post(this::showQrActions)));
