@@ -464,6 +464,17 @@ assert "if(terrainOnly || mapSubmitted)" in dem
 assert "if(mapRoot!=null && !terrainOnly)" in dem
 assert "es_ui_dem_change_resolution" in dem
 
+# Geoid installation is explicit, never triggered from normalization or status.
+geoid = java("terrain/GeoidData.java")
+assert "GeoidData.install(context,stop::get)" in dem
+assert "inventory.geoid()==GeoidData.State.MISSING" in dem
+assert "confirmGeoidDownload()" in dem and "downloadStop.set(true)" in dem
+assert "connection.setInstanceFollowRedirects(false)" in geoid
+assert "GeoidDownloadPolicy.requireAllowed(url)" in geoid
+assert "GeoidDownloadPolicy.redirect(url" in geoid
+assert "Egm2008Resource.install(directory(context)" in geoid
+assert "HeightReference.normalize(height,point," in geoid
+
 # All new UI strings must exist exactly once in both languages.
 refs = set()
 for path in JAVA.rglob("*.java"):
