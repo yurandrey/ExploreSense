@@ -1324,7 +1324,7 @@
     <string name="es_calibration_reset_confirm">Remove the barometer reference? Standard pressure altitude remains available.</string>
     <string name="es_calibration_height_hint">Altitude, m</string>
     <string name="es_calibration_pressure_hint">Pressure, hPa</string>
-    <string name="es_calibration_height_help">Enter known altitude above sea level at your present position. A fresh pressure reading is required. The result remains an estimate affected by weather and temperature.</string>
+    <string name="es_calibration_height_help">Enter known EGM2008 altitude above sea level at your present position. A fresh pressure reading is required. The result remains an estimate affected by weather and temperature.</string>
     <string name="es_calibration_pressure_help">Enter local sea-level reference pressure (QNH), not the raw station pressure at elevation.</string>
     <string name="es_calibration_height_range">Enter an altitude between −500 and 11000 m.</string>
     <string name="es_calibration_pressure_range">Enter pressure from 800 to 1150 hPa.</string>
@@ -1372,12 +1372,12 @@
     <string name="es_diag_history_chart">Sensor history: first 4 channels, 60 s</string>
     <string name="es_diag_chart_wait">Waiting for fresh measurements</string>
     <string name="es_diag_chart_cn0">C/N₀ (dB-Hz): strongest %1$d of %2$d</string>
-    <string name="es_auto_altitude">Automatically corrected altitude</string>
+    <string name="es_auto_altitude">Automatic barometric altitude (EGM2008)</string>
     <string name="es_auto_reference">Automatic pressure reference</string>
     <string name="es_auto_altitude_held">%1$s (held reference)</string>
     <string name="es_auto_altitude_provisional">%1$s (provisional)</string>
-    <string name="es_auto_altitude_unsupported">Android 14 or newer is required for the local altitude conversion.</string>
-    <string name="es_auto_altitude_wait">Waiting for suitable GPS heights and paired pressure readings. Fused and network fixes are not used.</string>
+    <string name="es_auto_altitude_unsupported">EGM2008 model unavailable. Download or check it in terrain data settings.</string>
+    <string name="es_auto_altitude_wait">Waiting for fresh GPS heights, the EGM2008 model and paired pressure readings. Fused and network fixes are not used.</string>
     <string name="es_auto_altitude_status">Reference: %1$.2f hPa; age: %2$d s; samples: %3$d; median input vertical uncertainty: %4$.1f m (not output accuracy).</string>
     <string name="es_diag_test_start">Start independent test</string>
     <string name="es_diag_test_stop">Stop test</string>
@@ -2201,4 +2201,6 @@
     <string name="es_ui_geoid_download">Download geoid</string>
     <string name="es_ui_geoid_consent">Download the global GeographicLib EGM2008 archive over HTTPS? Up to 32 MiB transfer and 51 MiB temporary free space may be required. No location data is sent.</string>
     <string name="es_ui_geoid_working">Downloading and verifying geoid…</string>
+    <string name="es_ui_gnss_egm2008">GPS height above sea level (EGM2008)</string>
+    <string name="es_ui_gnss_egm2008_value">%1$.1f m · GPS input uncertainty: %2$.1f m</string>
 </resources>
