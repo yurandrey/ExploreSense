@@ -17,7 +17,7 @@ public final class GeoidDownloadPolicyTest
     URL original=Egm2008Resource.url();
     GeoidDownloadPolicy.requireAllowed(original);
     URL mirror=url("https://netix.dl.sourceforge.net"+PATH+"?viasf=1");
-    assertEquals(mirror,GeoidDownloadPolicy.redirect(original,mirror.toString(),0));
+    assertEquals(mirror.toExternalForm(),GeoidDownloadPolicy.redirect(original,mirror.toExternalForm(),0).toExternalForm());
     GeoidDownloadPolicy.requireAllowed(url("https://downloads.sourceforge.net:443"+PATH));
   }
 
@@ -40,6 +40,7 @@ public final class GeoidDownloadPolicyTest
   {
     URL original=Egm2008Resource.url();
     assertThrows(IOException.class,()->GeoidDownloadPolicy.redirect(original,null,0));
+    assertThrows(IOException.class,()->GeoidDownloadPolicy.redirect(original,"https://[",0));
     assertThrows(IOException.class,()->GeoidDownloadPolicy.redirect(original,"/other.zip",0));
     assertThrows(IOException.class,()->GeoidDownloadPolicy.redirect(original,
         "http://netix.dl.sourceforge.net"+PATH,0));
