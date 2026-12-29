@@ -1,8 +1,14 @@
-name: Markdown Core Check
+name: ExploreSense Core Check
 on:
   push:
-    branches: [v0.0-baseline]
+    branches: [main]
     paths:
+      - 'android/app/src/main/java/app/organicmaps/workspace/**'
+      - 'android/app/src/test/java/app/organicmaps/workspace/**'
+      - 'android/app/src/test/java/app/organicmaps/settings/**'
+      - 'android/sdk/src/main/java/**'
+      - 'android/sdk/src/main/cpp/**'
+      - 'android/gradle/libs.versions.toml'
       - '.github/workflows/markdown-core-check.yaml'
       - 'tools/check-markdown-core.sh'
       - 'tools/check-terrain-core.sh'
@@ -30,7 +36,6 @@ on:
       - 'android/app/src/main/java/app/organicmaps/ChartController.java'
       - 'tools/unix/check_exploresense_acceptance_reports.py'
       - '.github/workflows/android-check.yaml'
-      - 'android/app/src/main/java/app/organicmaps/settings/NotePicker.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/WorkspaceNote.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/WorkspaceRevision.java'
       - 'android/app/src/main/java/app/organicmaps/workspace/WorkspaceHistory.java'
