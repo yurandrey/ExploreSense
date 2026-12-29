@@ -38,6 +38,9 @@
   </PreferenceCategory>
 
   <PreferenceCategory android:title="@string/es_ui_instruments_altitude">
+    <Preference android:key="instrument_gnss_egm2008" android:persistent="false"
+      android:selectable="false" android:title="@string/es_ui_gnss_egm2008"
+      android:summary="—" app:singleLineTitle="false" />
     <Preference android:key="instrument_AUTO_ALTITUDE_M" android:persistent="false"
       android:selectable="false" android:title="@string/es_auto_altitude"
       android:summary="—" app:singleLineTitle="false" />
