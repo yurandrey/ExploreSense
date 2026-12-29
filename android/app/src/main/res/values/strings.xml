@@ -2248,4 +2248,13 @@
     <string name="es_ui_route_mwm_changed">Map data changed during calculation. Open the profile again.</string>
     <string name="es_ui_route_mwm_source">Approximate MWM road heights; vertical datum unknown. Known length: %1$.1f%%; mismatched junction heights: %2$d. Statistics cover known edges only. Not combined with DEM.</string>
     <string name="es_ui_route_dem_changed">Terrain coverage changed during calculation. Open the profile again.</string>
+    <string name="es_ui_route_dem_download">Download route terrain</string>
+    <string name="es_ui_route_dem_choose">Select Copernicus resolution</string>
+    <string name="es_ui_route_dem_manual_source">The selected dataset is not a built-in downloadable source. Manage or import tiles for this dataset in Terrain data settings. No source was changed.</string>
+    <string name="es_ui_route_dem_plan_working">Checking route tile coverage offline…</string>
+    <string name="es_ui_route_dem_plan_counts">Copernicus %1$s · EGM2008\nRequired interpolation tiles: %2$d\nMissing: %3$d\nUp to %4$d MiB of stored data\nRemaining dataset budget: %5$d MiB</string>
+    <string name="es_ui_route_dem_existing_voids">Installed records may still contain unavailable heights. No redundant tiles will be downloaded.</string>
+    <string name="es_ui_route_dem_plan_error">Cannot prepare route coverage. Check the source, route length and storage limits.</string>
+    <string name="es_ui_route_dem_transfer_error">Download interrupted or coverage changed. Successfully imported tiles are retained. Open the route profile to review the remaining tiles.</string>
+    <string name="es_ui_route_dem_recalculate">Recalculate profile</string>
 </resources>

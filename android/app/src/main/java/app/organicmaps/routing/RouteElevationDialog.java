@@ -27,7 +27,7 @@ public final class RouteElevationDialog
 {
   private RouteElevationDialog() {}
 
-  private static boolean eligible()
+  static boolean eligible()
   {
     RoutingController controller=RoutingController.get();
     return controller.isPlanning() && controller.isBuilt() && !controller.isPreviewingTurn() &&
@@ -72,6 +72,17 @@ public final class RouteElevationDialog
         var result=TerrainData.routeProfile(context,selected,vertices,stop::get);
         main.post(()->{
           if(!valid(activity,dialog,id,selected,stop)) return;
+          if(result.state()!=RouteTerrainProfile.State.COMPLETE)
+          {
+            var download=new com.google.android.material.button.MaterialButton(activity);
+            download.setText(R.string.es_ui_route_dem_download);
+            panel.addView(download);
+            download.setOnClickListener(v->{
+              if(!valid(activity,dialog,id,selected,stop)) return;
+              dialog.dismiss();
+              RouteTerrainDownloadDialog.show(activity,id,selected,vertices);
+            });
+          }
           if(result.permitsMwmFallback())
           {
             status.setText(result.state()==RouteTerrainProfile.State.NO_SELECTION?

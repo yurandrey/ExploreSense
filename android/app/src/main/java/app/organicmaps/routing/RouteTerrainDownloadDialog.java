@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.organicmaps.routing;
+
+import android.app.Activity;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import androidx.appcompat.app.AlertDialog;
+import app.organicmaps.R;
+import app.organicmaps.sdk.Framework;
+import app.organicmaps.terrain.RouteTerrainDownload;
+import app.organicmaps.terrain.TerrainData;
+import app.organicmaps.terrain.TerrainDownload;
+import app.organicmaps.terrain.TerrainGeometry;
+import app.organicmaps.util.PaletteAlertDialogBuilder;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** Explicit reviewed download for the immutable route snapshot. No automatic
+ * download, source switch, background service or route modification. */
+final class RouteTerrainDownloadDialog
+{
+  private static final long MIB=1024L*1024;
+  private RouteTerrainDownloadDialog() {}
+
+  static void show(Activity activity,long id,String selected,List<TerrainGeometry.Point> vertices)
+  {
+    if(!current(activity,id,selected)) return;
+    if(selected!=null)
+    {
+      var provider=RouteTerrainDownload.providerForSelection(selected);
+      if(provider==null)
+      {
+        new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_ui_route_dem_download)
+            .setMessage(R.string.es_ui_route_dem_manual_source)
+            .setPositiveButton(android.R.string.ok,null).show();
+        return;
+      }
+      review(activity,id,selected,vertices,provider);
+      return;
+    }
+    String[] options={activity.getString(R.string.es_ui_dem_resolution_30),
+        activity.getString(R.string.es_ui_dem_resolution_90)};
+    new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_ui_route_dem_choose)
+        .setItems(options,(dialog,index)->{
+          if(current(activity,id,selected))
+            review(activity,id,selected,vertices,index==0?TerrainDownload.Provider.GLO30:
+                TerrainDownload.Provider.GLO90);
+        }).setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private static boolean current(Activity activity,long id,String selected)
+  {
+    return !activity.isFinishing() && !activity.isDestroyed() &&
+        RouteElevationDialog.eligible() && Framework.nativeGetRouteTerrainId()==id &&
+        Objects.equals(selected,TerrainData.selectedId(activity.getApplicationContext()));
+  }
+
+  private static boolean active(Activity activity,AlertDialog dialog,long id,String selected,AtomicBoolean stop)
+  {
+    if(stop.get() || !dialog.isShowing() || activity.isFinishing() || activity.isDestroyed()) return false;
+    if(!current(activity,id,selected)) { dialog.dismiss();return false; }
+    return true;
+  }
+
+  private static void review(Activity activity,long id,String selected,List<TerrainGeometry.Point> vertices,
+      TerrainDownload.Provider provider)
+  {
+    if(!current(activity,id,selected)) return;
+    Context context=activity.getApplicationContext();
+    var stop=new AtomicBoolean();
+    var main=new Handler(Looper.getMainLooper());
+    var dialog=new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_ui_route_dem_download)
+        .setMessage(R.string.es_ui_route_dem_plan_working)
+        .setPositiveButton(R.string.es_ui_dem_download,null)
+        .setNegativeButton(android.R.string.cancel,null).create();
+    dialog.setOnDismissListener(ignored->stop.set(true));
+    dialog.show();
+    var action=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+    action.setEnabled(false);
+    TerrainData.execute(()->{
+      try
+      {
+        if(stop.get()) return;
+        var request=TerrainData.prepareRouteDownload(context,selected,provider,vertices,stop::get);
+        main.post(()->{
+          if(!active(activity,dialog,id,selected,stop)) return;
+          var plan=request.coverage();
+          String details=activity.getString(R.string.es_ui_route_dem_plan_counts,
+              provider.name(),plan.primary().size(),request.missingCount(),
+              (plan.missingRecordBytes()+MIB-1)/MIB,plan.remainingBudget()/MIB);
+          dialog.setMessage(details+"\n\n"+activity.getString(R.string.es_ui_dem_download_notice));
+          if(request.missingCount()==0)
+          {
+            dialog.setMessage(details+"\n\n"+activity.getString(R.string.es_ui_dem_already)+
+                "\n"+activity.getString(R.string.es_ui_route_dem_existing_voids));
+            finishAction(activity,dialog,id,selected,provider,context,main,stop);
+            return;
+          }
+          if(!request.allowed())
+          {
+            dialog.setMessage(details+"\n\n"+activity.getString(R.string.es_ui_dem_plan_blocked));
+            return;
+          }
+          action.setEnabled(true);
+          action.setOnClickListener(v->{
+            if(!active(activity,dialog,id,selected,stop)) return;
+            action.setEnabled(false);
+            transfer(activity,dialog,id,selected,vertices,request,context,main,stop);
+          });
+        });
+      }
+      catch(Exception e)
+      {
+        android.util.Log.w("RouteTerrainDownload","Route review failed",e);
+        main.post(()->{
+          if(active(activity,dialog,id,selected,stop))
+            dialog.setMessage(activity.getString(R.string.es_ui_route_dem_plan_error));
+        });
+      }
+    });
+  }
+
+  private static void transfer(Activity activity,AlertDialog dialog,long id,String selected,
+      List<TerrainGeometry.Point> vertices,TerrainDownload.Review request,Context context,
+      Handler main,AtomicBoolean stop)
+  {
+    dialog.setMessage(activity.getString(R.string.es_ui_dem_progress,0,request.missingCount(),""));
+    TerrainData.execute(()->{
+      try
+      {
+        if(stop.get()) return;
+        var result=TerrainData.downloadRoute(context,selected,vertices,request,(done,total,key)->
+            main.post(()->{
+              if(active(activity,dialog,id,selected,stop))
+                dialog.setMessage(activity.getString(R.string.es_ui_dem_progress,done,total,key.fileName()));
+            }),stop::get);
+        main.post(()->{
+          if(!active(activity,dialog,id,selected,stop)) return;
+          String message=activity.getString(R.string.es_ui_dem_download_result,
+              result.imported(),result.alreadyPresent(),result.unavailable().size());
+          if(!result.unavailable().isEmpty())
+            message+="\n\n"+activity.getString(R.string.es_ui_dem_unavailable_help);
+          dialog.setMessage(message);
+          if(request.existing() || result.imported()>0 || result.alreadyPresent()>0)
+            finishAction(activity,dialog,id,selected,request.provider(),context,main,stop);
+        });
+      }
+      catch(Exception e)
+      {
+        android.util.Log.w("RouteTerrainDownload","Route transfer failed",e);
+        main.post(()->{
+          if(active(activity,dialog,id,selected,stop))
+            dialog.setMessage(activity.getString(R.string.es_ui_route_dem_transfer_error));
+        });
+      }
+    });
+  }
+
+  /** Reopen after download or existing coverage. An initially unselected
+   * dataset is activated only by a separate explicitly labelled button. */
+  private static void finishAction(Activity activity,AlertDialog dialog,long id,String selected,
+      TerrainDownload.Provider provider,Context context,Handler main,AtomicBoolean stop)
+  {
+    var action=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+    action.setText(selected==null?R.string.es_ui_dem_select:R.string.es_ui_route_dem_recalculate);
+    action.setEnabled(true);
+    action.setOnClickListener(v->{
+      if(!active(activity,dialog,id,selected,stop)) return;
+      if(selected!=null)
+      {
+        dialog.dismiss();
+        RouteElevationDialog.show(activity);
+        return;
+      }
+      action.setEnabled(false);
+      TerrainData.execute(()->{
+        try
+        {
+          if(stop.get()) return;
+          TerrainData.selectRouteSource(context,selected,provider);
+          main.post(()->{
+            if(stop.get() || !dialog.isShowing()) return;
+            dialog.dismiss();
+            if(current(activity,id,provider.id())) RouteElevationDialog.show(activity);
+          });
+        }
+        catch(Exception e)
+        {
+          android.util.Log.w("RouteTerrainDownload","Route selection failed",e);
+          main.post(()->{
+            if(active(activity,dialog,id,selected,stop))
+              dialog.setMessage(activity.getString(R.string.es_ui_route_dem_plan_error));
+          });
+        }
+      });
+    });
+  }
+}

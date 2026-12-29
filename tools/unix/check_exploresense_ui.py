@@ -533,6 +533,12 @@ assert "Arrays.deepEquals(snapshot,Framework.nativeGetMwmRouteSnapshot())" in ro
 assert "selected,vertices,stop::get).permitsMwmFallback()" in route_profile
 assert "es_ui_route_dem_changed" in route_profile
 assert "renderer[0].renderMwmRoute(profile)" in route_profile
+assert "RouteTerrainDownloadDialog.show(activity,id,selected,vertices)" in route_profile
+route_download = java("routing/RouteTerrainDownloadDialog.java")
+for action in ("TerrainData.prepareRouteDownload", "TerrainData.downloadRoute",
+               "request.allowed()", "TerrainData.selectRouteSource", "action.setOnClickListener",
+               "dialog.setOnDismissListener", "Framework.nativeGetRouteTerrainId()==id"):
+    assert action in route_download, action
 assert "setMwmRouteData(profile)" in java("widget/placepage/ElevationProfileViewRenderer.java")
 assert "Framework.generateRouteAltitudeChart(" not in java("routing/RoutingBottomMenuController.java")
 
