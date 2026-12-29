@@ -2039,7 +2039,7 @@
     <string name="es_ui_confirm_point">Подтвердить точку</string>
     <string name="es_ui_dem_title">Данные рельефа</string>
     <string name="es_ui_dem_summary">Наборы высот, импорт файлов и хранилище</string>
-    <string name="es_ui_dem_intro">Выберите один набор высот для расчётов рельефа. Файлы хранятся локально; автоматическая загрузка не выполняется.</string>
+    <string name="es_ui_dem_intro">Выберите один набор высот для расчётов рельефа. Скачайте территорию прямо в приложении или импортируйте локальные файлы. Данные хранятся для работы без сети.</string>
     <string name="es_ui_dem_free">Свободное место: %1$d МиБ</string>
     <string name="es_ui_dem_none">Нет активного набора</string>
     <string name="es_ui_dem_active">Активный набор: %1$s</string>
@@ -2067,4 +2067,19 @@
     <string name="es_ui_dem_tile">Ключ тайла (N47E038.hgt)</string>
     <string name="es_ui_dem_import_help">Укажите координаты тайла для набора %1$s, затем выберите соответствующий файл. HGT не содержит координат: внимательно проверьте исходное имя файла.</string>
     <string name="es_ui_dem_tile_error">Введите имя тайла, например N47E038.hgt.</string>
+    <string name="es_ui_dem_download">Скачать рельеф</string>
+    <string name="es_ui_dem_south">Южная широта</string>
+    <string name="es_ui_dem_west">Западная долгота</string>
+    <string name="es_ui_dem_north">Северная широта</string>
+    <string name="es_ui_dem_east">Восточная долгота</string>
+    <string name="es_ui_dem_region_help">Укажите границы территории. Западная долгота больше восточной означает пересечение 180-го меридиана. Лимит применяется при создании нового набора.</string>
+    <string name="es_ui_dem_region_error">Укажите корректные границы территории.</string>
+    <string name="es_ui_dem_plan">Проверить покрытие</string>
+    <string name="es_ui_dem_plan_counts">Основные недостающие тайлы: %1$d\nСоседние недостающие тайлы: %2$d\nДо %3$d МиБ данных в хранилище\nОстаток лимита: %4$d МиБ</string>
+    <string name="es_ui_dem_download_notice">Приложение само скачает доступные недостающие файлы и импортирует их. Оценка не учитывает временные файлы. Сетевой трафик зависит от сжатия и наличия файлов у поставщика.</string>
+    <string name="es_ui_dem_already">Необходимые записи уже установлены.</string>
+    <string name="es_ui_dem_plan_blocked">Уменьшите территорию, проверьте лимит хранения или устраните прерванные импорты. За один запрос можно обработать до 256 недостающих тайлов.</string>
+    <string name="es_ui_dem_progress">Обработано: %1$d / %2$d · %3$s</string>
+    <string name="es_ui_dem_download_result">Импортировано: %1$d\nУже установлено: %2$d\nНет в списке поставщика: %3$d</string>
+    <string name="es_ui_dem_unavailable_help">Поставщик не публикует эти тайлы. Их высоты остаются неизвестными; подстановка другого набора не выполняется.</string>
 </resources>
