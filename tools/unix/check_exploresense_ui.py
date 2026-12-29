@@ -485,6 +485,15 @@ assert "normalizedFix.pairsWith(" in phone
 assert "locationEpoch != location.getBarometerGpsEpoch()" in phone
 assert "latestGnssHeight()" in java("settings/LiveInstrumentsFragment.java")
 
+# Terrain-aware astronomy is a separate explicit request; ordinary ephemeris is retained.
+assert "TerrainObserverTools.sun(" in astro
+assert "point.equals(currentPosition)" in astro and "phone.latestActualHeight()" in astro
+assert "TerrainData.calculate(context," in astro
+assert "terrainStop!=stop || !isResumed()" in astro
+assert "stopObserverMeasurements();" in astro
+assert "TerrainGrid.Datum.EGM2008" in astro
+assert "Astronomy.events(Body.SUN" in astro
+
 # All new UI strings must exist exactly once in both languages.
 refs = set()
 for path in JAVA.rglob("*.java"):
