@@ -330,6 +330,9 @@ class DownloaderAdapter extends RecyclerView.Adapter<DownloaderAdapter.ViewHolde
       appendDeleteMenuItem(items);
       break;
     }
+    if(!mSelectedItem.id.startsWith("World"))
+      items.add(new MenuBottomSheetItem(R.string.es_ui_dem_region_only,R.drawable.ic_download,
+          () -> MapTerrainDownloads.requestTerrain(mActivity,mSelectedItem.id,mSelectedItem.name)));
     return items;
   }
 
