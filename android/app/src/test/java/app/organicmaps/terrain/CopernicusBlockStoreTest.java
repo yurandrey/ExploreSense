@@ -83,7 +83,7 @@ public final class CopernicusBlockStoreTest
     store.importTile(KEY,tile(KEY,true,ByteOrder.LITTLE_ENDIAN));
     assertEquals((z(1199,30)+z(0,60))/2,at(source,85+.5/1200,30.25).heightMeters(),1e-8);
     assertEquals(z(0,60),at(source,85,30.25).heightMeters(),1e-8);
-    var contour=source.contours(north,1199,1200,29,30,1,100,()->false);
+    var contour=source.contours(north,1199,1200,29,30,10,100,()->false);
     assertEquals(1,contour.validCells());
     assertFalse(contour.segments().isEmpty());
     store.verifyAll();
