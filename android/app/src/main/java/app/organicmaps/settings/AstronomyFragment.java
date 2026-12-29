@@ -34,6 +34,12 @@ import app.organicmaps.sdk.measurements.Astronomy.Body;
 import app.organicmaps.sdk.measurements.Astronomy.DayEvents;
 import app.organicmaps.sdk.measurements.Astronomy.Horizontal;
 import app.organicmaps.widget.CompassRose;
+import app.organicmaps.terrain.*;
+import app.organicmaps.measurements.PhoneMeasurements;
+import java.util.EnumSet;
+import java.util.concurrent.atomic.AtomicBoolean;
+import android.os.Handler;
+import android.os.Looper;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -52,6 +58,14 @@ public final class AstronomyFragment extends Fragment
       R.string.es_astro_wax_gibbous, R.string.es_astro_full, R.string.es_astro_wane_gibbous,
       R.string.es_astro_last_quarter, R.string.es_astro_wane_crescent
   };
+  private final Handler terrainMain=new Handler(Looper.getMainLooper());
+  private AtomicBoolean terrainStop;
+  private EditText observerHeight,terrainRadius;
+  private TextView terrainText;
+  private Button terrainCalculate;
+  private TerrainGeometry.Point currentPosition;
+  private PhoneMeasurements phone;
+  private PhoneMeasurements.Subscription altitudeSubscription;
   private long selected;
   private EditText latitude, longitude, height;
   private Button date, time;
@@ -159,6 +173,19 @@ public final class AstronomyFragment extends Fragment
     solarRose = new SolarRose(context);
     shadow.addView(solarRose, new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, page.dp(240)));
+    LinearLayout terrainCard=page.card(page.body);
+    page.heading(terrainCard,R.string.es_ui_astro_terrain_title);
+    page.description(terrainCard,R.string.es_ui_astro_terrain_help);
+    observerHeight=number(terrainCard,R.string.es_ui_astro_observer_height,true);
+    observerHeight.setText(state==null?"":state.getString("observer_height",""));
+    terrainRadius=number(terrainCard,R.string.es_ui_astro_terrain_radius,false);
+    terrainRadius.setText(state==null?"20":state.getString("terrain_radius","20"));
+    terrainCalculate=page.primaryButton(terrainCard,R.string.es_ui_astro_terrain_calculate);
+    terrainCalculate.setOnClickListener(v->calculateTerrainSun());
+    page.button(terrainCard,android.R.string.cancel).setOnClickListener(v->clearTerrainResult());
+    terrainText=page.text(terrainCard,15,false);
+    observerHeight.addTextChangedListener(inputs);
+    terrainRadius.addTextChangedListener(inputs);
     LinearLayout calendarCard=page.card(page.body);
     page.heading(calendarCard,R.string.es_astro_calendar_title);
     page.button(calendarCard,R.string.es_astro_calendar_date).setOnClickListener(v -> calculateCalendar(false));
@@ -311,6 +338,7 @@ public final class AstronomyFragment extends Fragment
     }
     latitude.setText(String.format(Locale.ROOT, "%.6f", fix.getLatitude()));
     longitude.setText(String.format(Locale.ROOT, "%.6f", fix.getLongitude()));
+    currentPosition=new TerrainGeometry.Point(read(latitude),read(longitude));
   }
 
   private void message(int id)
@@ -320,6 +348,7 @@ public final class AstronomyFragment extends Fragment
 
   private void clearResults()
   {
+    clearTerrainResult();
     clearMomentResults();
     if (selectedCalendarText != null) { selectedCalendarText.setText(""); selectedCalendarText.setVisibility(View.GONE); }
     if (weekCalendarText != null) { weekCalendarText.setText(""); weekCalendarText.setVisibility(View.GONE); }
@@ -340,6 +369,106 @@ public final class AstronomyFragment extends Fragment
     solarRose.bearing = Double.NaN;
     solarRose.setVisibility(View.GONE);
     solarRose.invalidate();
+  }
+
+  private void clearTerrainResult()
+  {
+    if(terrainStop!=null) terrainStop.set(true);
+    terrainStop=null;
+    if(terrainText!=null) terrainText.setText("");
+    if(terrainCalculate!=null) terrainCalculate.setEnabled(true);
+  }
+
+  private void calculateTerrainSun()
+  {
+    if(!isResumed() || terrainStop!=null || terrainText==null) return;
+    stopPlayback();
+    final TerrainGeometry.Point point;
+    final HeightReference.Height actual;
+    final String mode;
+    final double radius=read(terrainRadius)*1000;
+    try
+    {
+      point=new TerrainGeometry.Point(read(latitude),read(longitude));
+      if(Math.abs(point.latitude())==90 || !(radius>=1000 && radius<=50000))
+        throw new IllegalArgumentException("Invalid horizon area");
+      String entered=observerHeight.getText().toString().trim();
+      if(!entered.isEmpty())
+      {
+        double meters=read(observerHeight);
+        if(!(meters>=-1000 && meters<=12106.8)) throw new IllegalArgumentException("Invalid observer height");
+        actual=new HeightReference.Height(meters,TerrainGrid.Datum.EGM2008);
+        mode=getString(R.string.es_ui_astro_observer_manual);
+      }
+      else
+      {
+        // Only a position explicitly copied from the device may use live
+        // height. Never apply the phone's height to a remote map point.
+        var fix=phone==null?null:phone.latestGnssHeight();
+        var measured=phone!=null && point.equals(currentPosition) && fix!=null &&
+            TerrainGeometry.distance(point,fix.point())<=1 ?phone.latestActualHeight():null;
+        actual=measured;
+        mode=getString(measured==null?R.string.es_ui_astro_observer_surface:R.string.es_ui_astro_observer_live);
+      }
+    }
+    catch(IllegalArgumentException ex)
+    {
+      terrainText.setText(R.string.es_ui_astro_terrain_invalid);
+      return;
+    }
+
+    long start=dayStart(selected),end=nextDay(start);
+    int year=calendar(selected).get(Calendar.YEAR);
+    if(year<1900 || year>2100) { terrainText.setText(R.string.es_astro_bad_date);return; }
+    var settings=new TerrainViewshed.Settings(radius,180,Math.min(512,(int)Math.ceil(radius/80)),1);
+    var stop=new AtomicBoolean();
+    terrainStop=stop;
+    terrainCalculate.setEnabled(false);
+    terrainText.setText(R.string.es_ui_dem_working);
+    Context context=requireContext().getApplicationContext();
+    TerrainData.execute(()->{
+      try
+      {
+        var result=TerrainData.calculate(context,16L*1024*1024,
+            source->TerrainObserverTools.sun(source,point,actual,settings,start,end,stop::get));
+        terrainMain.post(()->{
+          if(terrainStop!=stop || !isResumed() || terrainText==null) return;
+          terrainStop=null;terrainCalculate.setEnabled(true);
+          var text=new StringBuilder(format(start,"yyyy-MM-dd")).append("\n")
+              .append(getString(R.string.es_ui_astro_terrain_sampling,radius/1000,
+                  settings.radialSpacingMeters()/2,settings.angularSpacingDegrees()));
+          if(result.observer().isEmpty())
+          {
+            terrainText.setText(text.append("\n").append(getString(R.string.es_ui_astro_terrain_missing)).toString());
+            return;
+          }
+          var observer=result.observer().get();
+          text.append("\n").append(mode).append("\n").append(getString(R.string.es_ui_astro_observer_result,
+              observer.surfaceMeters(),observer.effectiveMeters()));
+          if(observer.raised()) text.append("\n").append(getString(R.string.es_ui_astro_observer_raised,observer.actualMeters()));
+          var solar=result.calculation();
+          text.append("\n").append(getString(R.string.es_astro_crossings,getString(R.string.es_ui_astro_terrain_title),
+              times(solar.rises()),times(solar.sets())));
+          if(solar.complete())
+          {
+            long minutes=Math.round(solar.aboveMs()/60000.0);
+            text.append("\n").append(getString(R.string.es_astro_daylight,minutes/60,minutes%60));
+            if(solar.aboveMs()==0) text.append(" · ").append(getString(R.string.es_astro_below_all_day));
+            else if(solar.aboveMs()==end-start) text.append(" · ").append(getString(R.string.es_astro_above_all_day));
+          }
+          else text.append("\n").append(getString(R.string.es_ui_astro_terrain_partial));
+          terrainText.setText(text.toString());
+        });
+      }
+      catch(Exception e)
+      {
+        terrainMain.post(()->{
+          if(terrainStop!=stop || !isResumed() || terrainText==null) return;
+          terrainStop=null;terrainCalculate.setEnabled(true);
+          terrainText.setText(R.string.es_ui_astro_terrain_unavailable);
+        });
+      }
+    });
   }
 
   private long dayStart(long instant)
@@ -517,8 +646,19 @@ public final class AstronomyFragment extends Fragment
     if (play != null) play.setText(R.string.es_astro_play);
   }
 
+  @Override public void onResume()
+  {
+    super.onResume();
+    phone=MwmApplication.from(requireContext()).getPhoneMeasurements();
+    altitudeSubscription=phone.subscribe(EnumSet.of(app.organicmaps.sdk.measurements.Measurement.Quantity.AUTO_ALTITUDE_M));
+    phone.latestGnssHeight();
+  }
+
   @Override public void onPause()
   {
+    clearTerrainResult();
+    if(altitudeSubscription!=null) altitudeSubscription.close();
+    altitudeSubscription=null;phone=null;
     dismissMomentPicker();
     stopPlayback();
     super.onPause();
@@ -593,6 +733,8 @@ public final class AstronomyFragment extends Fragment
       out.putString("latitude", latitude.getText().toString());
       out.putString("longitude", longitude.getText().toString());
       out.putString("height", height.getText().toString());
+      out.putString("observer_height",observerHeight.getText().toString());
+      out.putString("terrain_radius",terrainRadius.getText().toString());
       out.putBoolean("utc", utc.isChecked());
       out.putBoolean("moment_calculated",timelineEnd>timelineStart && momentPanel.getVisibility()==View.VISIBLE);
       out.putBoolean("date_calculated",selectedCalendarText.getVisibility()==View.VISIBLE);
@@ -617,6 +759,10 @@ public final class AstronomyFragment extends Fragment
     latitude.removeTextChangedListener(inputs);
     longitude.removeTextChangedListener(inputs);
     height.removeTextChangedListener(inputs);
+    clearTerrainResult();
+    observerHeight.removeTextChangedListener(inputs);
+    terrainRadius.removeTextChangedListener(inputs);
+    observerHeight=terrainRadius=null;terrainText=null;terrainCalculate=null;currentPosition=null;
     dayChart = null;
     timelinePanel = momentPanel = null;
     prompt=timelineMoment=null;
