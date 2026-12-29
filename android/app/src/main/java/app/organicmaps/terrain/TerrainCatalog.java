@@ -93,7 +93,7 @@ public final class TerrainCatalog
     return switch(magic)
     {
       case 0x45534431 -> new Opened(TerrainStore.open(dir),null);
-      case 0x45534432,0x45534433 -> new Opened(null,CopernicusStore.open(dir));
+      case 0x45534432,0x45534433,0x45534434 -> new Opened(null,CopernicusStore.open(dir));
       default -> throw new IOException("Unsupported DEM manifest");
     };
   }
