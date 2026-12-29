@@ -2219,4 +2219,12 @@
     <string name="es_ui_astro_observer_raised">Actual input: %1$.1f m. Raised for the calculation only.</string>
     <string name="es_ui_astro_terrain_partial">Incomplete skyline data. Events are partial; daylight duration is unknown.</string>
     <string name="es_ui_astro_terrain_unavailable">Terrain calculation unavailable. Check the selected EGM2008 dataset and download coverage in terrain settings. Ordinary astronomy is still available.</string>
+    <string name="es_ui_astro_event_legend">True north up. Solid arrow: sunrise; dashed arrow: sunset. Sunrise is the first visible upper limb, sunset its final disappearance (standard approximate refraction).</string>
+    <string name="es_ui_astro_event_rise">Sunrise: %1$s · azimuth %2$s</string>
+    <string name="es_ui_astro_event_set">Sunset: %1$s · azimuth %2$s</string>
+    <string name="es_ui_astro_no_rise">No sunrise found on this day.</string>
+    <string name="es_ui_astro_no_set">No sunset found on this day.</string>
+    <string name="es_ui_astro_unknown_rise">Sunrise not determined (incomplete terrain data).</string>
+    <string name="es_ui_astro_unknown_set">Sunset not determined (incomplete terrain data).</string>
+    <string name="es_ui_astro_ordinary_events">Sunrise and sunset without terrain</string>
 </resources>
