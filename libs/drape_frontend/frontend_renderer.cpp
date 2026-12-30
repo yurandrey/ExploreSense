@@ -1891,6 +1891,8 @@ void FrontendRenderer::RenderFrame()
   m_frameData.m_framesFast += static_cast<uint64_t>(!isActiveFrameForScene);
 #endif
 
+  // Publish a value snapshot, never run DEM I/O on the graphics thread.
+  m_requestedTiles->UpdateTerrainViewport(modelView,GetCurrentZoom());
   RenderScene(modelView, isActiveFrameForScene);
 
   if (m_renderInjectionHandler)

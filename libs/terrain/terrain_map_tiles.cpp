@@ -2,6 +2,7 @@
 #include "terrain/terrain_map_tiles.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -28,6 +29,69 @@ MapTileBounds ProjectedTileBounds(MapTileKey key)
   double const west=-180.0+key.x*step;
   double const north=180.0-key.y*step;
   return {west,north-step,west+step,north};
+}
+
+MapViewportSelection SelectMapViewport(MapTileBounds bounds,int zoom,std::size_t limit)
+{
+  MapTileKey{zoom,0,0}.Validate();
+  if(limit==0 || limit>MapTileCache::kMaxVisible ||
+      !std::isfinite(bounds.west) || !std::isfinite(bounds.east) ||
+      !std::isfinite(bounds.south) || !std::isfinite(bounds.north) ||
+      bounds.west>bounds.east || bounds.south>bounds.north)
+    throw std::invalid_argument("Invalid terrain viewport");
+  double const west=std::max(-180.0,bounds.west),east=std::min(180.0,bounds.east);
+  double const south=std::max(-180.0,bounds.south),north=std::min(180.0,bounds.north);
+  if(west>=east || south>=north) return {};
+  int const n=1<<zoom;
+  double const step=360.0/n;
+  auto const first=[&](double v){return std::clamp(static_cast<int>(std::floor(v/step)),0,n-1);};
+  auto const last=[&](double v){return std::clamp(static_cast<int>(std::ceil(v/step))-1,0,n-1);};
+  int const x0=first(west+180),x1=last(east+180);
+  int const y0=first(180-north),y1=last(180-south);
+  double const cx=((west+east)*0.5+180)/step,cy=(180-(south+north)*0.5)/step;
+  int const ix=std::clamp(static_cast<int>(std::floor(cx)),x0,x1);
+  int const iy=std::clamp(static_cast<int>(std::floor(cy)),y0,y1);
+  int const radius=static_cast<int>(limit);
+  struct Candidate { MapTileKey key; double distance; };
+  std::vector<Candidate> candidates;
+  // Any tile farther than limit columns/rows has at least limit closer
+  // candidates along its axis, so cannot belong to the nearest limit.
+  for(int y=std::max(y0,iy-radius);y<=std::min(y1,iy+radius);++y)
+    for(int x=std::max(x0,ix-radius);x<=std::min(x1,ix+radius);++x)
+    {
+      double const dx=x+0.5-cx,dy=y+0.5-cy;
+      candidates.push_back({{zoom,x,y},dx*dx+dy*dy});
+    }
+  auto const less=[](Candidate const & a,Candidate const & b) {
+    return a.distance!=b.distance?a.distance<b.distance:a.key<b.key;
+  };
+  auto const count=std::min(limit,candidates.size());
+  std::partial_sort(candidates.begin(),candidates.begin()+static_cast<std::ptrdiff_t>(count),
+                    candidates.end(),less);
+  MapViewportSelection result;
+  result.truncated=static_cast<std::uint64_t>(x1-x0+1)*static_cast<std::uint64_t>(y1-y0+1)>limit;
+  result.keys.reserve(count);
+  for(std::size_t i=0;i<count;++i) result.keys.push_back(candidates[i].key);
+  return result;
+}
+
+bool MapViewportTracker::Update(MapViewportSelection selection)
+{
+  if(selection.keys.size()>MapTileCache::kMaxVisible)
+    throw std::invalid_argument("Too many viewport tiles");
+  std::set<MapTileKey> unique;
+  for(auto key:selection.keys)
+  {
+    key.Validate();
+    if(key.zoom!=selection.keys.front().zoom || !unique.insert(key).second)
+      throw std::invalid_argument("Invalid viewport selection");
+  }
+  if(m_snapshot.selection==selection) return false;
+  if(m_snapshot.revision==std::numeric_limits<std::uint64_t>::max())
+    throw std::overflow_error("Viewport revision exhausted");
+  ++m_snapshot.revision;
+  m_snapshot.selection=std::move(selection);
+  return true;
 }
 
 std::vector<std::uint8_t> MapTileRgba(MapTileImage const & image,int side)

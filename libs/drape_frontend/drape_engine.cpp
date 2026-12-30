@@ -884,6 +884,11 @@ void DrapeEngine::UpdateTransitScheme(TransitDisplayInfos && transitDisplayInfos
                                   MessagePriority::Normal);
 }
 
+terrain::MapViewportSnapshot DrapeEngine::GetTerrainViewport() const
+{
+  return m_requestedTiles->GetTerrainViewport();
+}
+
 void DrapeEngine::SetTerrainRasterFrame(terrain::MapTileFrame frame)
 {
   frame.Validate();

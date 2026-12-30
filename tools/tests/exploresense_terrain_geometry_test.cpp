@@ -336,6 +336,27 @@ void MapTileCacheTests()
   Check(FromCenteredMapTile(15,0,0)==MapTileKey{14,8192,8191},"Drape north y");
   Throws([] { (void)FromCenteredMapTile(1,0,0); },"World offset not silently mapped");
   Throws([] { (void)FromCenteredMapTile(2,1,0); },"Centered tile outside world");
+  auto const nw=SelectMapViewport({-180,0,0,180},1);
+  Check(nw.keys==std::vector<MapTileKey>{{1,0,0}} && !nw.truncated,"Exact NW viewport");
+  auto const all=SelectMapViewport({-180,-180,180,180},1);
+  Check(all.keys.size()==4 && !all.truncated,"Full world viewport");
+  auto const clipped=SelectMapViewport({170,-10,200,10},2);
+  Check(clipped.keys.size()==2 && clipped.keys.front().x==3 &&
+        clipped.keys.back().x==3,"World edge clips without wrapping");
+  Check(SelectMapViewport({181,0,200,10},3).keys.empty(),"Outside world empty");
+  auto const huge=SelectMapViewport({-180,-180,180,180},22,8);
+  Check(huge.keys.size()==8 && huge.truncated,"Bounded large viewport");
+  for(auto const key:huge.keys)
+    Check(std::abs(key.x-(1<<21))<=2 && std::abs(key.y-(1<<21))<=2,"Center priority");
+  Throws([] { (void)SelectMapViewport({0,0,1,1},2,33); },"Viewport limit");
+  Throws([] { (void)SelectMapViewport({1,0,0,1},2); },"Invalid viewport");
+  MapViewportTracker tracker;
+  Check(!tracker.Update({}) && tracker.Get().revision==0,"Initial empty viewport");
+  Check(tracker.Update(nw) && tracker.Get().revision==1,"First viewport");
+  Check(!tracker.Update(nw) && tracker.Get().revision==1,"Unchanged viewport");
+  Check(tracker.Update(all) && tracker.Get().revision==2,"Changed viewport");
+  Check(tracker.Update({}) && tracker.Get().revision==3 && tracker.Get().selection.keys.empty(),
+      "Low zoom clears viewport");
   MapTileCache cache(2);
   MapTileStyle style{4,MapRasterLayer::Hillshade,315,30};
   cache.Invalidate(style);

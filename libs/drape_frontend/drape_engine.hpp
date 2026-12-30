@@ -246,6 +246,9 @@ public:
   // One owner posts coalesced, monotonically revised CPU frames. No GPU
   // work on caller thread. Empty frame disables/clears the terrain layer.
   void SetTerrainRasterFrame(terrain::MapTileFrame frame);
+  // Read from the owner thread while this engine is alive. Snapshot does
+  // not drain the renderer's normal map requests.
+  terrain::MapViewportSnapshot GetTerrainViewport() const;
 
   void SetFontScaleFactor(double scaleFactor);
 

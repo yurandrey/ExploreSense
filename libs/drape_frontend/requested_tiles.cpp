@@ -41,4 +41,23 @@ bool RequestedTiles::CheckTileKey(TileKey const & tileKey) const
 
   return m_tiles.find(tileKey) != m_tiles.end();
 }
+void RequestedTiles::UpdateTerrainViewport(ScreenBase const & screen,int engineZoom)
+{
+  // Initially qualify detailed terrain only. Low-zoom overview requires
+  // a separate downsampling strategy; do not generate huge sparse tiles.
+  terrain::MapViewportSelection selection;
+  if(engineZoom>=11 && engineZoom<=23)
+  {
+    auto const rect=screen.ClipRect();
+    selection=terrain::SelectMapViewport(
+        {rect.minX(),rect.minY(),rect.maxX(),rect.maxY()},engineZoom-1);
+  }
+  std::lock_guard lock(m_mutex);
+  m_terrainViewport.Update(std::move(selection));
+}
+terrain::MapViewportSnapshot RequestedTiles::GetTerrainViewport() const
+{
+  std::lock_guard lock(m_mutex);
+  return m_terrainViewport.Get();
+}
 }  // namespace df

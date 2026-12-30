@@ -32,6 +32,30 @@ struct MapTileBounds
 };
 MapTileBounds ProjectedTileBounds(MapTileKey key);
 
+// Exact visible XYZ tiles for a projected north-up bounding rectangle.
+// A capped selection is explicitly marked truncated. No wrapping beyond
+// the engine's world bounds, and no work proportional to world size.
+struct MapViewportSelection
+{
+  std::vector<MapTileKey> keys;
+  bool truncated = false;
+  friend bool operator==(MapViewportSelection const &,MapViewportSelection const &) = default;
+};
+MapViewportSelection SelectMapViewport(MapTileBounds bounds,int zoom,std::size_t limit=32);
+struct MapViewportSnapshot
+{
+  std::uint64_t revision = 0;
+  MapViewportSelection selection;
+};
+class MapViewportTracker
+{
+public:
+  bool Update(MapViewportSelection selection);
+  MapViewportSnapshot const & Get() const { return m_snapshot; }
+private:
+  MapViewportSnapshot m_snapshot;
+};
+
 struct MapTileStyle
 {
   int side = 256;

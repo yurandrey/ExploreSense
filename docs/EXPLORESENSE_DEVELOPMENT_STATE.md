@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — visible terrain tile requests (2026-12-31)
+
+Source 8caecbd passed all Core Check 52839063798 jobs and Repository Check 52839063766. Added portable bounded XYZ selection and viewport revision tracker, wired actual Drape screen bounds into a non-consuming mailbox available through DrapeEngine. Detailed layers initially engine zoom 11..23. Worker/Android owner, data mutation notifications and layer controls still required; graphics build unverified. EGM2008 and Codeberg blockers remain. No user APK request. Verification pending.
+
+
 ## V0.5.2 — Drape raster frame and texture pass (2026-12-30)
 
 Source 0e3d71d: Linux/Windows native jobs and Repository Check 52837584544 passed; Java standalone terrain step still running at initial review. Added bounded single-zoom immutable render frames, explicit RGBA packing and projected bounds tests, new Drape render-thread texture/mesh pass using existing Texturing shader, alpha and context cleanup. No producer/viewport worker or UI yet, full Drape build unverified. EGM2008 and Codeberg blockers remain open. No user APK or emulator rerun requested. Verification pending.

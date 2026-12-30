@@ -834,3 +834,21 @@ coalesced monotonic frames and physical worker cancellation. No automatic
 tile upload until explicit frames arrive. Render-side GPU allocation,
 texture orientation and shader behavior require full engine/Android tests;
 portable checks do not compile Drape. No APK request.
+
+### V0.5.2 visible-area mailbox
+
+SelectMapViewport converts a clipped projected rectangle into a bounded
+center-prioritized XYZ tile list at the actual render zoom, without
+enumerating all world tiles. Exact edge contacts are excluded; positions
+outside world bounds are clipped, not wrapped. Truncation is explicit.
+MapViewportTracker assigns revisions only to changed ordered selections.
+RequestedTiles keeps a separate non-consuming snapshot under its existing
+mutex; the map read manager still drains only the normal geometry keys.
+FrontendRenderer updates it from the real screen clip rect before
+RenderScene, DrapeEngine exposes a value snapshot for its alive owner.
+Initially engine zoom 11..23 only (XYZ 10..22), low zoom clears the
+snapshot pending low-zoom aggregation. No DEM I/O on render thread.
+The owner still needs a worker, selection/content revision and lifecycle
+binding, frame coalescing, and UI controls. Portable viewport tests cover
+edges, priority, bounds, truncation and revision behavior; full engine
+compilation not verified. No APK request.
