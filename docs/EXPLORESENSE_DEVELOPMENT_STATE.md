@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## API checkpoint — playback pacing and seek (2026-12-30)
+
+Previous source c016ce9 passed [Core Check 52815900275](https://github.com/yurandrey/ExploreSense/actions/runs/52815900275) on Linux/Windows/Java and Repository Check 52815900237. Linux log confirms 18,760 native assertions including 54 continuous replay checks. New source introduces ReplayController with independent logical time, 0.25x..8x speed, pause/resume, bounded reconstruction/seek, pressure snapshots and snapshot version checks. OS scheduler/UI and other instrument snapshots remain open. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.
+
+
 ## API checkpoint — continuous journal replay (2026-12-30)
 
 Previous source be96437 passed [Core Check 52814349163](https://github.com/yurandrey/ExploreSense/actions/runs/52814349163) on Linux/Windows/Java and Repository Check 52814349185. Linux log confirms 18,706 native assertions including 2086 capture controller checks. New source extends MeasurementReplay to sealed segment journals, preserving timing/source sessions/estimator state, verifying snapshot versions, refusing unsealed/changed journals and known gaps, and providing bounded streaming tests. Real-time playback scheduling and OS integration remain open. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.

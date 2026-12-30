@@ -31,6 +31,7 @@ public:
   ReplayStep Step();
   std::size_t Completed() const { return m_completed; }
   bool Failed() const { return m_failed; }
+  std::vector<RecordVersion> const & SegmentVersions() const { return m_versions; }
   // True if the source trace was explicitly known to be incomplete.
   bool Incomplete() const { return m_incomplete; }
 private:

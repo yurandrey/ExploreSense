@@ -456,3 +456,27 @@ Sealed incomplete logs require explicit opt-in; a verified incomplete tail
 can be replayed, but Incomplete remains true. Completion denotes cursor
 exhaustion, not absence of data loss. No live navigation ingress.
 No real-time scheduler, pause/seek or speed scaling yet. No APK request.
+
+## Playback pacing and bounded reconstruction (experimental API 0.14)
+
+ReplayController separates host monotonic pacing from the isolated event
+clock. Speed is integer permille (250..8000) with fractional carry and
+checked arithmetic; physical sample timestamps/intervals are never scaled.
+Pump applies at most 4096 events per call (default 1024) and retains
+playback backlog. Pause/resume/rate changes act at the last processed
+playhead and discard unprocessed host-time debt. Host clock reset,
+rollback or pacing overflow fails closed. No internal scheduler/thread.
+
+BeginSeek reconstructs a new isolated runtime from the same verified
+sealed segment versions, with the original fixed pressure selection policy.
+Pump processes history in bounded batches to the requested offset, then
+pauses or clamps to the last event if beyond end. No checkpoint/index
+acceleration: reconstruction is linear and initial verification may block.
+A generation distinguishes snapshots across reconstruction. The pressure
+view is a copy at the last processed event, hidden during seek/failure;
+it is not a continuous extrapolated freshness snapshot at the playhead.
+Selection evaluation at event boundaries is deterministic regardless of
+UI polling or playback speed. This first controller exposes pressure
+snapshots only; all typed events still use the real isolated ingress.
+No live core references, real-time OS scheduler, UI or physical storage
+integration. No APK request.
