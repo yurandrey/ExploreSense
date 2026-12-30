@@ -206,6 +206,21 @@ std::optional<CaptureLog> PressureRuntime::TakeCapture()
   m_captureLimit = 0;
   return result;
 }
+std::optional<CaptureLog> PressureRuntime::RotateCapture()
+{
+  auto const now=Refresh();
+  if(!now || !m_capture || m_capture->events.empty() ||
+     (m_capture->state!=CaptureState::Recording && m_capture->state!=CaptureState::Limit))
+    return std::nullopt;
+  CaptureLog next{now->epoch,now->monotonicNs,now->utcMs,CaptureState::Recording,{}};
+  // Allocate before moving the old segment. On allocation failure the old
+  // trace is still owned by the runtime.
+  next.events.reserve(m_captureLimit);
+  if(m_capture->state==CaptureState::Recording) m_capture->state=CaptureState::Stopped;
+  auto result=std::move(m_capture);
+  m_capture.emplace(std::move(next));
+  return result;
+}
 void PressureRuntime::CaptureEvent(SourceToken token, SourceInfo const & source, ClockReading const & now,
                                    std::optional<MeasurementSample> sample)
 {

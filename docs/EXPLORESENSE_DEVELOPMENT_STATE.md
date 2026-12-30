@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## API checkpoint — segmented capture journal (2026-12-30)
+
+Previous source 87ac3d6 passed [Core Check 52809437526](https://github.com/yurandrey/ExploreSense/actions/runs/52809437526) on Linux/Windows/Java and Repository Check 52809437559. Linux log confirms 16,582 native assertions including 220 ESC1 checks. New source adds explicit capture rotation, immutable ordinal ESC1 segments, exact retry reconciliation and bounded prefix recovery with virtual storage fault tests. No automatic asynchronous drain or physical storage yet. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.
+
+
 ## API checkpoint — portable ESC1 capture format (2026-12-30)
 
 Previous source f415da7: [Core Check 52808438082](https://github.com/yurandrey/ExploreSense/actions/runs/52808438082) native Linux and Windows passed, Linux log confirms 16,362 checks including 51 capture/replay checks; Repository Check passed. New source introduces bounded portable capture codec ESC1, SHA-256 integrity, shared semantic validation, explicit save/load through IRecordStorage and fault-injection tests. Real filesystem adapter and streaming recording remain open. No APK request. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md).

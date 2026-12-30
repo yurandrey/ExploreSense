@@ -375,3 +375,31 @@ unavailable/detach, independent empty-envelope digest fixture, invalid
 data and replay, virtual storage interruption/recovery. Real filesystem
 durability, streaming/segmentation for long logs, compression, user
 export/import UI and real-time playback controller remain open.
+
+## Segmented capture journal (experimental API 0.11)
+
+RotateCapture hands a nonempty current segment to the caller and starts
+a new bounded buffer at the same local epoch, without detaching sensors
+or resetting instrument filters. Rotation is serialized and allocates the
+next buffer before moving the previous one. A full segment retains Limit
+(possible lost events before rotation); clock reset ends the capture.
+The owner must keep the returned segment until durable publication, rotate
+promptly, and stop capture or report a gap on backpressure. No disk I/O in
+sensor ingress. No automatic drain/executor or guaranteed lossless recording
+at arbitrary sample rates yet.
+
+CaptureJournal stores immutable ESC1 segments under a unique logical
+recording ID and ordinal, using version-0 atomic create. Limits are
+2048 events, 512 KiB per segment and 4096 slots per journal, subject to
+provider quota. The owner explicitly selects a matching capture buffer
+limit. Retry the identical ordinal and exact payload; existing identical
+bytes are success, different bytes conflict. Unknown outcome is reconciled
+by reading; no destructive retries. Append checks preceding slot and
+clock chronology; a changed clock epoch requires a new recording ID.
+Recover scans one segment at a time and reports the verified contiguous
+prefix and first error. This is not a seal/manifest, cannot detect missing
+tail or arbitrary out-of-band slot deletion, and does not guarantee
+multi-record atomicity or cross-segment replay continuity. The storage
+namespace is private to one serialized writer. Real filesystem adapters,
+bounded background drain, session manifest, continuous replay across
+segments, UI and long-running device tests remain open. No APK request.

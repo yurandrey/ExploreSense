@@ -110,7 +110,10 @@ target_link_libraries(exploresense_capture_tests PRIVATE exploresense_api instru
 add_executable(exploresense_capture_codec_tests
   "${REPO_ROOT}/tools/tests/exploresense_capture_codec_test.cpp" virtual_record_storage.cpp)
 target_link_libraries(exploresense_capture_codec_tests PRIVATE exploresense_api instruments exploresense_hash)
-foreach(target exploresense_capture_codec_tests exploresense_capture_tests exploresense_selection_tests exploresense_measurement_tests exploresense_test_platform_tests exploresense_api_tests exploresense-cli exploresense_task_tests exploresense_scheduler_tests exploresense_record_storage_tests exploresense_reference_network_tests)
+add_executable(exploresense_capture_journal_tests
+  "${REPO_ROOT}/tools/tests/exploresense_capture_journal_test.cpp" virtual_record_storage.cpp)
+target_link_libraries(exploresense_capture_journal_tests PRIVATE exploresense_api instruments)
+foreach(target exploresense_capture_journal_tests exploresense_capture_codec_tests exploresense_capture_tests exploresense_selection_tests exploresense_measurement_tests exploresense_test_platform_tests exploresense_api_tests exploresense-cli exploresense_task_tests exploresense_scheduler_tests exploresense_record_storage_tests exploresense_reference_network_tests)
   set_target_properties(${target} PROPERTIES UNITY_BUILD OFF)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4 /WX /fp:precise)
@@ -118,6 +121,7 @@ foreach(target exploresense_capture_codec_tests exploresense_capture_tests explo
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-fast-math)
   endif()
 endforeach()
+add_test(NAME exploresense_capture_journal_tests COMMAND exploresense_capture_journal_tests)
 add_test(NAME exploresense_capture_codec_tests COMMAND exploresense_capture_codec_tests)
 add_test(NAME exploresense_capture_tests COMMAND exploresense_capture_tests)
 add_test(NAME exploresense_selection_tests COMMAND exploresense_selection_tests)

@@ -157,4 +157,15 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_capture_codec_test.cpp \
   -o "$work/exploresense-capture-codec-test"
 "$work/exploresense-capture-codec-test"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
+  libs/instruments/instrument_math.cpp \
+  libs/exploresense_api/pressure_runtime.cpp \
+  libs/exploresense_api/measurement.cpp \
+  libs/exploresense_api/capture_codec.cpp \
+  libs/exploresense_api/capture_journal.cpp \
+  libs/portable_hash/sha256.cpp \
+  tools/portable-core/virtual_record_storage.cpp \
+  tools/tests/exploresense_capture_journal_test.cpp \
+  -o "$work/exploresense-capture-journal-test"
+"$work/exploresense-capture-journal-test"
 python3 tools/unix/check_exploresense_portability.py

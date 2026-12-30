@@ -42,5 +42,10 @@ public:
   virtual bool StartCapture(std::size_t eventLimit = 4096) = 0;
   virtual CaptureInfo CaptureStatus() = 0;
   virtual std::optional<CaptureLog> TakeCapture() = 0;
+  // Rotate a nonempty current buffer into an owned segment and immediately
+  // start a new one in the same epoch. Limit is preserved on the old segment
+  // (possible lost inputs); reset requires explicit new capture. Caller
+  // retains returned segment until confirmed durable; no I/O here.
+  virtual std::optional<CaptureLog> RotateCapture() = 0;
 };
 }  // namespace exploresense::api

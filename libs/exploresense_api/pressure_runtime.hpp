@@ -30,6 +30,7 @@ public:
   bool StartCapture(std::size_t eventLimit = 4096) override;
   CaptureInfo CaptureStatus() override;
   std::optional<CaptureLog> TakeCapture() override;
+  std::optional<CaptureLog> RotateCapture() override;
   bool ConfigureSelection(MeasurementKind kind, SelectionPolicy policy) override;
   bool ClearSelection(MeasurementKind kind) override;
   std::optional<SelectedMeasurement> Selected(MeasurementKind kind) override;

@@ -11,7 +11,7 @@
 
 namespace exploresense::api
 {
-inline constexpr unsigned kApiMajor = 0, kApiMinor = 10;
+inline constexpr unsigned kApiMajor = 0, kApiMinor = 11;
 
 struct SensorSource
 {
