@@ -27,3 +27,7 @@ Next: common revision graph and resource operation provenance, inventory and
 ownership evidence, then note/revision/conflict models, filesystem adapters and
 actual Android integration. Keep large download payloads device-local; sync
 only resource metadata. Select a shared Markdown parser strategy separately.
+
+## Verification
+
+[Core Check 52762455671](https://github.com/yurandrey/ExploreSense/actions/runs/52762455671): 12311 workspace assertions passed on Linux GCC, Windows MSVC and standalone Linux. All prior core tests and portability checks passed. [Repository Check 52762455464](https://github.com/yurandrey/ExploreSense/actions/runs/52762455464) passed. Local GCC -O3 test of the exact committed source/test blobs also passed. No APK or full engine build.
