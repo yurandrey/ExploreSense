@@ -6,6 +6,7 @@
 #include "terrain/terrain_profile.hpp"
 #include "terrain/terrain_visibility.hpp"
 #include "terrain/terrain_raster.hpp"
+#include "terrain/terrain_map_tiles.hpp"
 #include "terrain/terrain_contours.hpp"
 #include "terrain/terrain_contour_lines.hpp"
 #include "terrain/terrain_height_codec.hpp"
@@ -310,7 +311,7 @@ void MapRasterTests()
     Check(MapRasterArgb(MapRasterLayer::Aspect,p)==0xffa0a0a0u &&
           MapRasterArgb(MapRasterLayer::Hillshade,p)==0xff808080u,"Flat palette");
   }
-  LambdaSurface absent(info,[](Point const &) { return Reading(ReadingStatus::NoTile,0); });
+  LambdaSurface absent(info,[](Point const &) { return Reading(ReadingStatus::NoTile,std::numeric_limits<double>::quiet_NaN()); });
   auto const missing=CalculateMapRasterRows(absent,tile,0,1);
   Check(missing.size()==16 && missing.front().status==DerivativeStatus::NoTile &&
         MapRasterArgb(MapRasterLayer::Slope,missing.front())==0,"Transparent missing tile");
@@ -327,11 +328,71 @@ void MapRasterTests()
   changed.ChangeInfoAfterRead(SurfaceInfo("different","1",Datum::Egm2008,"fixture",.001,.001));
   ThrowsRuntimeError([&] { (void)CalculateMapRasterRows(changed,tile,0,1); },"Changed map source");
 }
+void MapTileCacheTests()
+{
+  using namespace terrain;
+  Check(FromCenteredMapTile(2,-1,0)==MapTileKey{1,0,0},"Drape NW to XYZ");
+  Check(FromCenteredMapTile(2,0,-1)==MapTileKey{1,1,1},"Drape SE to XYZ");
+  Check(FromCenteredMapTile(15,0,0)==MapTileKey{14,8192,8191},"Drape north y");
+  Throws([] { (void)FromCenteredMapTile(1,0,0); },"World offset not silently mapped");
+  Throws([] { (void)FromCenteredMapTile(2,1,0); },"Centered tile outside world");
+  MapTileCache cache(2);
+  MapTileStyle style{4,MapRasterLayer::Hillshade,315,30};
+  cache.Invalidate(style);
+  MapTileKey a{14,8192,8192},b{14,8193,8192},c{14,8194,8192};
+  std::array keys{a,b};
+  cache.SetViewport(keys);
+  auto first=cache.Next();
+  Check(first && first->key==a && !cache.Next(),"Single priority ticket");
+  SurfaceInfo const info("fixture","1",Datum::Egm2008,"fixture",0.001,0.001);
+  LambdaSurface flat(info,[](Point const &) { return HeightReading(100); });
+  auto image=CalculateMapTile(flat,*first);
+  Check(image.argb.size()==16 && image.argb[0]==0xff808080u,"Complete tile image");
+  Throws([&] { (void)cache.Publish(*first,MapTileImage{}); },"Reject partial texture");
+  Check(cache.Publish(*first,std::move(image)),"Publish requested texture");
+  Check(cache.Find(a) && cache.CachedBytes()==64,"Texture cache bytes");
+  auto second=cache.Next();
+  Check(second && second->key==b,"Next visible texture");
+  cache.SetViewport(std::array{a,c});
+  auto third=cache.Next();
+  Check(third && third->key==c && third->ticket!=second->ticket,"Obsolete job invalidated");
+  Check(!cache.Publish(*second,CalculateMapTile(flat,*second)),"Reject late result");
+  Check(cache.Publish(*third,CalculateMapTile(flat,*third)) && cache.CachedCount()==2,"Second visible texture");
+  cache.SetViewport(std::array{b,c});
+  auto fourth=cache.Next();
+  Check(fourth && fourth->key==b,"Offscreen texture misses");
+  Check(cache.Publish(*fourth,CalculateMapTile(flat,*fourth)) && !cache.Find(a) && cache.Find(c),
+      "Evict only offscreen texture");
+  auto retained=cache.Find(b);
+  auto const generation=cache.Generation();
+  cache.Invalidate(style);
+  Check(cache.Generation()>generation && !cache.Find(b) && retained && retained->argb.size()==16,
+      "Same style content invalidation; consumer owns snapshot");
+  auto fifth=cache.Next();
+  Check(fifth && cache.Fail(*fifth),"Failure recorded");
+  cache.SetViewport(std::array{b,c});
+  auto sixth=cache.Next();
+  Check(sixth && sixth->key==c,"No failure spin");
+  Check(cache.Fail(*sixth) && !cache.Next(),"All failed not rescheduled");
+  cache.RetryFailures();
+  auto retry=cache.Next();
+  Check(retry && retry->key==b,"Explicit retry");
+  cache.Invalidate(MapTileStyle{4,MapRasterLayer::Slope,315,30});
+  Check(!cache.Publish(*retry,CalculateMapTile(flat,*retry)),"Reject old layer");
+  Throws([&] { cache.SetViewport(std::array{a,a}); },"Duplicate viewport");
+  Throws([&] { cache.SetViewport(std::array{a,b,c}); },"Bounded viewport");
+  auto slope=cache.Next();
+  Check(slope && slope->style.layer==MapRasterLayer::Slope,"New layer selected");
+  Check(cache.Publish(*slope,CalculateMapTile(flat,*slope)),"Slope texture");
+  std::stop_source stop;stop.request_stop();
+  ThrowsRuntimeError([&] { (void)CalculateMapTile(flat,*slope,stop.get_token()); },"Cancelled texture");
+}
 }  // namespace
 
 int main()
 {
   MapRasterTests();
+  MapTileCacheTests();
   using terrain::Arc;
   using terrain::Destination;
   using terrain::Distance;

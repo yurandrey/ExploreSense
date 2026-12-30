@@ -780,3 +780,28 @@ layer controls are not yet wired. No APK request. Native tests verify
 projection, derivative equivalence, row partitioning, transparent missing
 tiles, palette and cancellation; host/ART tests exercise the selected
 production catalog, pixel-center parity, cancellation and lease release.
+
+### V0.5.2 renderer tile contract and bounded CPU cache
+
+The projected raster host JNI suite passed seven cases on a4f06c7;
+portable terrain fixture incorrectly constructed a missing Reading with
+zero instead of NaN. Correct the fixture, not the strict production
+reading contract. MapTileKey/FromCenteredMapTile now translate the
+existing Drape TileKey::GetGlobalRect(false) signed coordinates, north-up
+Y and one-based zoom to XYZ. Engine zoom 1 is half-world shifted and
+rejected; do not silently use data-max-zoom clipping. MapTileCache is a
+single-owner CPU render coordinator: 32 visible maximum, 64 retained
+textures maximum (16 MiB logical pixel bytes at 256 squared), one current
+value job, visible-priority scheduling, offscreen LRU eviction and
+explicit failure retry. Invalidate increments generation even for
+same-style content replacement; old tickets cannot publish after
+viewport or generation changes. Worker CalculateMapTile returns a
+complete straight ARGB8888 image, checks source provenance and
+cancellation, processes bounded row windows, no UI/GPU or network.
+Consumers may retain immutable shared snapshots outside cache budget.
+No background thread or GPU ownership in this target. Renderer adapter
+must enforce one physical active worker, bind source/lease to generation,
+call Invalidate on every dataset mutation, discard stale uploads and
+handle graphics context loss. Actual Drape GPU integration remains open.
+Existing MWM isolines manager is retained; generated DEM contours are a
+separate source and must not silently mix with precomputed isolines.

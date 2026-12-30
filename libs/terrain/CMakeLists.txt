@@ -15,6 +15,8 @@ set(SRC
   terrain_visibility.hpp
   terrain_raster.cpp
   terrain_raster.hpp
+  terrain_map_tiles.cpp
+  terrain_map_tiles.hpp
   terrain_contours.cpp
   terrain_contours.hpp
   terrain_contour_lines.cpp

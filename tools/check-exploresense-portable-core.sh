@@ -13,6 +13,7 @@ trap 'rm -rf "$work"' EXIT
   libs/terrain/terrain_profile.cpp \
   libs/terrain/terrain_visibility.cpp \
   libs/terrain/terrain_raster.cpp \
+  libs/terrain/terrain_map_tiles.cpp \
   libs/terrain/terrain_contours.cpp \
   libs/terrain/terrain_contour_lines.cpp \
   libs/terrain/terrain_height_codec.cpp \

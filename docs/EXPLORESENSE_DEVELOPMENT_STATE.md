@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — renderer tile addressing and bounded CPU cache (2026-12-30)
+
+Source a4f06c7: Repository Check 52836207115 passed; 250 Java and seven host JNI cases passed, but portable terrain suite failed on a synthetic missing Reading with height zero. Corrected fixture to NaN. New shared tile coordinator maps signed north-up Drape keys to XYZ, retains bounded complete CPU images, uses generation/ticket rejection, viewport priorities and explicit retry; tests added to portable suite. GPU textures/scheduling/UI not connected. Prior provider real DEM passes retained; EGM2008 router/mirror loop and Codeberg dependency preflight remain unresolved. No emulator rerun or user APK request. Verification pending.
+
+
 ## V0.5.2 — projected raster worker boundary (2026-12-30)
 
 Source 85d0ebf: both Linux/Windows jobs and Repository Check 52834731068 passed; Java/JNI tests passed (250 + 6), final standalone native step still running at review. Provider Check 52834730998 GLO30/GLO90 passed; EGM2008 still blocked by SourceForge router/mirror redirect loop after sanitization. Emulator 52834731155 still preflighting Codeberg. V0.5.1 acceptance remains open. New projected native raster worker API produces XYZ tile slope/aspect/hillshade with explicit coverage, bounded JNI row batches and selected catalog binding. No Drape renderer, UI or unrestricted viewport scheduling yet. Ninth mandatory emulator case added for next checkpoint; no duplicate emulator/provider request and no user APK request. Verification pending.
