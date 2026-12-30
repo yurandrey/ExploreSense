@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "exploresense_platform/file_terrain.hpp"
+#include "terrain/terrain_copernicus_surface.hpp"
+
+#include <jni.h>
+#include <array>
+#include <limits>
+#include <map>
+#include <mutex>
+#include <stdexcept>
+#include <variant>
+
+namespace
+{
+using namespace terrain;
+using namespace exploresense::platform;
+struct DemSession
+{
+  std::shared_ptr<CopernicusCatalog> catalog;
+  CopernicusSurface surface;
+  DemSession(std::filesystem::path const & root,std::size_t cache)
+    : catalog(std::make_shared<CopernicusCatalog>(std::make_shared<FileTerrainDirectory>(root),cache)),
+      surface(catalog) {}
+};
+using Session=std::variant<std::unique_ptr<DemSession>,std::unique_ptr<Egm2008Grid>>;
+std::mutex g_mutex;
+std::map<jlong,Session> g_sessions;
+jlong g_next=1;
+// Bound aggregate caches and geoid memory, not just individual allocations.
+constexpr std::size_t kMaxSessions=4;
+
+void Raise(JNIEnv * env,char const * type,char const * message)
+{
+  if(env->ExceptionCheck()) return;
+  auto cls=env->FindClass(type);
+  if(cls) { env->ThrowNew(cls,message);env->DeleteLocalRef(cls); }
+}
+template<class T,class F> T Guard(JNIEnv * env,T fallback,F operation)
+{
+  try
+  {
+    std::lock_guard lock(g_mutex);
+    return operation();
+  }
+  catch(std::bad_alloc const &) { Raise(env,"java/lang/OutOfMemoryError","Native terrain allocation"); }
+  catch(std::invalid_argument const &) { Raise(env,"java/lang/IllegalArgumentException","Invalid terrain argument"); }
+  catch(std::logic_error const &) { Raise(env,"java/lang/IllegalStateException","Invalid native terrain session"); }
+  catch(...) { Raise(env,"java/io/IOException","Native terrain resource unavailable or damaged"); }
+  return fallback;
+}
+std::filesystem::path Path(JNIEnv * env,jstring path)
+{
+  if(!path) throw std::invalid_argument("Null path");
+  auto const length=env->GetStringLength(path);
+  if(length<=0 || length>16384) throw std::invalid_argument("Path length");
+  std::vector<jchar> units(static_cast<std::size_t>(length));
+  env->GetStringRegion(path,0,length,units.data());
+  if(env->ExceptionCheck()) throw std::runtime_error("JNI path read");
+  std::u16string result;
+  result.reserve(units.size());
+  for(auto c:units)
+  {
+    if(c==0) throw std::invalid_argument("Embedded null path");
+    result.push_back(static_cast<char16_t>(c));
+  }
+  auto native=std::filesystem::path(result);
+  if(!native.is_absolute()) throw std::invalid_argument("Absolute path required");
+  return native;
+}
+jstring String(JNIEnv * env,std::u16string const & value)
+{
+  std::vector<jchar> chars(value.begin(),value.end());
+  return env->NewString(chars.data(),static_cast<jsize>(chars.size()));
+}
+jdoubleArray Pair(JNIEnv * env,double a,double b)
+{
+  auto result=env->NewDoubleArray(2);
+  if(result)
+  {
+    std::array<jdouble,2> const values{a,b};
+    env->SetDoubleArrayRegion(result,0,2,values.data());
+  }
+  return result;
+}
+void CheckCapacity()
+{
+  if(g_sessions.size()>=kMaxSessions || g_next==std::numeric_limits<jlong>::max())
+    throw std::runtime_error("Native terrain session limit");
+}
+jlong Add(Session session)
+{
+  auto const handle=g_next++;
+  g_sessions.emplace(handle,std::move(session));
+  return handle;
+}
+template<class T> T & Get(jlong handle)
+{
+  auto it=g_sessions.find(handle);
+  if(it==g_sessions.end()) throw std::logic_error("Closed session");
+  auto * value=std::get_if<std::unique_ptr<T>>(&it->second);
+  if(!value) throw std::logic_error("Wrong session type");
+  return **value;
+}
+}  // namespace
+
+extern "C"
+{
+JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeOpenSurface(
+    JNIEnv * env,jclass,jstring path,jlong cache)
+{
+  return Guard<jlong>(env,0,[&] {
+    if(cache<0 || cache>32LL*1024*1024) throw std::invalid_argument("Cache");
+    CheckCapacity();
+    return Add(std::make_unique<DemSession>(Path(env,path),static_cast<std::size_t>(cache)));
+  });
+}
+JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeOpenGeoid(
+    JNIEnv * env,jclass,jstring path)
+{
+  return Guard<jlong>(env,0,[&] {
+    CheckCapacity();
+    return Add(std::make_unique<Egm2008Grid>(OpenInstalledGeoid(Path(env,path))));
+  });
+}
+JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeInfo(
+    JNIEnv * env,jclass,jlong handle)
+{
+  return Guard<jobjectArray>(env,nullptr,[&]() -> jobjectArray {
+    auto const & session=Get<DemSession>(handle);
+    auto const info=session.surface.GetInfo();
+    auto const & manifest=session.catalog->Manifest();
+    std::array<std::u16string,3> const values{
+      std::u16string(info.dataset.begin(),info.dataset.end()),manifest.Release(),manifest.Attribution()};
+    auto cls=env->FindClass("java/lang/String");
+    if(!cls) return nullptr;
+    auto result=env->NewObjectArray(3,cls,nullptr);
+    env->DeleteLocalRef(cls);
+    if(!result) return nullptr;
+    for(jsize i=0;i<3;++i)
+    {
+      auto str=String(env,values[static_cast<std::size_t>(i)]);
+      if(!str) return nullptr;
+      env->SetObjectArrayElement(result,i,str);
+      env->DeleteLocalRef(str);
+      if(env->ExceptionCheck()) return nullptr;
+    }
+    return result;
+  });
+}
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeElevation(
+    JNIEnv * env,jclass,jlong handle,jdouble lat,jdouble lon)
+{
+  return Guard<jdoubleArray>(env,nullptr,[&] {
+    auto const reading=Get<DemSession>(handle).surface.GetElevation(Point(lat,lon));
+    double status=0;
+    switch(reading.status)
+    {
+    case ReadingStatus::Available: status=0; break;
+    case ReadingStatus::NoData: status=1; break;
+    case ReadingStatus::NoTile: status=2; break;
+    }
+    return Pair(env,status,reading.heightMeters);
+  });
+}
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeSpacing(
+    JNIEnv * env,jclass,jlong handle,jdouble lat,jdouble lon)
+{
+  return Guard<jdoubleArray>(env,nullptr,[&] {
+    auto const s=Get<DemSession>(handle).surface.GetSpacingAt(Point(lat,lon));
+    return Pair(env,s.latitudeDegrees,s.longitudeDegrees);
+  });
+}
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeOrthometric(
+    JNIEnv * env,jclass,jlong handle,jdouble lat,jdouble lon,jdouble height)
+{
+  return Guard<jdouble>(env,std::numeric_limits<double>::quiet_NaN(),[&] {
+    return Get<Egm2008Grid>(handle).OrthometricHeight(Point(lat,lon),height);
+  });
+}
+JNIEXPORT void JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeVerify(
+    JNIEnv * env,jclass,jlong handle)
+{
+  (void)Guard<bool>(env,false,[&] { Get<DemSession>(handle).catalog->VerifyAll();return true; });
+}
+JNIEXPORT void JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeClose(
+    JNIEnv * env,jclass,jlong handle)
+{
+  (void)Guard<bool>(env,false,[&] { g_sessions.erase(handle);return true; });
+}
+}

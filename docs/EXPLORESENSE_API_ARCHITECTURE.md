@@ -610,3 +610,27 @@ reuse, exact source checksum, and a synthetic full-size ESG1 file.
 Incremental SHA split tests and existing canonical digest fixtures cover
 shared hashing regression. Real provider payloads, HTTP adapter and JNI
 remain open. No APK request.
+
+## Android JNI resource sessions (V0.5)
+
+NativeTerrain SDK and NativeCopernicusSurface provide an explicit worker
+boundary for existing native offline DEM and geoid algorithms. JNI handles
+are nonreused positive IDs, not pointers. A serialized registry permits
+four concurrent sessions, bounded 32 MiB DEM sample cache per session;
+Java synchronizes each handle and uses explicit idempotent close. Native
+exceptions are translated to Java errors without leaking local paths.
+Unicode path conversion uses UTF-16, metadata is returned as UTF-16,
+and status distinguishes available/no-data/no-tile. No network, implicit
+downloads or fallback. Surface implements existing Java TerrainSurface;
+spacing wraps checked I/O as UncheckedIOException due to old interface.
+Host JVM tests compile the actual JNI source with native kernels,
+-Xcheck:jni and existing Java-generated ESD4/EST4 fixtures, plus ESG1,
+cross-language parity, lock and handle lifecycle/corruption/limits.
+
+Production catalog and geoid service are NOT switched yet. Native
+dataset lease has a sibling lock file; Java catalog enumeration/writers
+must be coordinated before use on the same live dataset. Existing Java
+acquisition and APIs remain active. JNI compilation in host JVM is not
+Android ABI/device verification; no Android Check or APK request.
+Real provider HTTPS adapter, unified ownership, app lifecycle wiring and
+rendering integration remain open.

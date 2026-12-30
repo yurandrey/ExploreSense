@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.organicmaps.sdk.terrain;
+
+import java.io.File;
+import java.io.IOException;
+
+/** Explicit offline native resources. Open, query and close on a worker.
+ * Close deterministically (try-with-resources); handles are bounded.
+ * DEM root must be private and exclusively owned by the native adapter
+ * for the whole session; legacy writers do not yet honor its lease. */
+public final class NativeTerrain
+{
+  static { System.loadLibrary("organicmaps"); }
+  private NativeTerrain() {}
+
+  public enum Status { AVAILABLE, NO_DATA, NO_TILE }
+  public record Reading(Status status,double heightMeters) {}
+  public record Spacing(double latitudeDegrees,double longitudeDegrees) {}
+  public record Info(String dataset,String release,String attribution,Spacing nominalSpacing) {}
+
+  public static final class Surface implements AutoCloseable
+  {
+    private long handle;
+    private final Info info;
+    private Surface(File directory,long cacheBytes) throws IOException
+    {
+      long opened=nativeOpenSurface(directory.getCanonicalPath(),cacheBytes);
+      try
+      {
+        String[] meta=nativeInfo(opened);
+        double[] spacing=nativeSpacing(opened,0,0);
+        info=new Info(meta[0],meta[1],meta[2],new Spacing(spacing[0],spacing[1]));
+        handle=opened;
+      }
+      catch(IOException | RuntimeException | Error failure)
+      {
+        nativeClose(opened);
+        throw failure;
+      }
+    }
+    private long requireOpen()
+    {
+      if(handle==0) throw new IllegalStateException("Closed DEM session");
+      return handle;
+    }
+    public synchronized Info info() { requireOpen(); return info; }
+    public synchronized Reading elevation(double latitude,double longitude) throws IOException
+    {
+      double[] result=nativeElevation(requireOpen(),latitude,longitude);
+      Status status=switch((int)result[0])
+      {
+        case 0 -> Status.AVAILABLE;
+        case 1 -> Status.NO_DATA;
+        case 2 -> Status.NO_TILE;
+        default -> throw new IOException("Unknown native terrain status");
+      };
+      return new Reading(status,result[1]);
+    }
+    public synchronized Spacing spacingAt(double latitude,double longitude) throws IOException
+    {
+      double[] result=nativeSpacing(requireOpen(),latitude,longitude);
+      return new Spacing(result[0],result[1]);
+    }
+    public synchronized void verifyAll() throws IOException { nativeVerify(requireOpen()); }
+    @Override public synchronized void close()
+    {
+      if(handle!=0) { nativeClose(handle);handle=0; }
+    }
+  }
+
+  public static final class Geoid implements AutoCloseable
+  {
+    private long handle;
+    private Geoid(File file) throws IOException
+    { handle=nativeOpenGeoid(file.getCanonicalPath()); }
+    public synchronized double orthometricHeight(double latitude,double longitude,
+        double ellipsoidMeters) throws IOException
+    {
+      if(handle==0) throw new IllegalStateException("Closed geoid session");
+      return nativeOrthometric(handle,latitude,longitude,ellipsoidMeters);
+    }
+    @Override public synchronized void close()
+    {
+      if(handle!=0) { nativeClose(handle);handle=0; }
+    }
+  }
+
+  public static Surface openSurface(File directory,long cacheBytes) throws IOException
+  {
+    if(directory==null || cacheBytes<0 || cacheBytes>32L*1024*1024)
+      throw new IllegalArgumentException("Invalid DEM session");
+    return new Surface(directory,cacheBytes);
+  }
+  public static Geoid openGeoid(File file) throws IOException
+  {
+    if(file==null) throw new IllegalArgumentException("Missing geoid file");
+    return new Geoid(file);
+  }
+  private static native long nativeOpenSurface(String path,long cacheBytes) throws IOException;
+  private static native long nativeOpenGeoid(String path) throws IOException;
+  private static native String[] nativeInfo(long handle) throws IOException;
+  private static native double[] nativeElevation(long handle,double latitude,double longitude) throws IOException;
+  private static native double[] nativeSpacing(long handle,double latitude,double longitude) throws IOException;
+  private static native double nativeOrthometric(long handle,double latitude,double longitude,double meters) throws IOException;
+  private static native void nativeVerify(long handle) throws IOException;
+  private static native void nativeClose(long handle);
+}

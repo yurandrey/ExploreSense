@@ -72,6 +72,7 @@ set(SRC
   app/organicmaps/sdk/sound/tts.cpp
   app/organicmaps/sdk/subway/SubwayManager.cpp
   app/organicmaps/sdk/TrackRecorder.cpp
+  app/organicmaps/sdk/terrain/NativeTerrain.cpp
   app/organicmaps/sdk/TrafficState.cpp
   app/organicmaps/sdk/UserMarkHelper.cpp
   app/organicmaps/sdk/opengl/android_gl_utils.cpp
@@ -101,7 +102,7 @@ omim_add_library(${PROJECT_NAME} SHARED ${SRC})
 
 # JNI track recording rejects invalid/non-finite timestamps and measurements.
 if (NOT MSVC)
-  set_source_files_properties(app/organicmaps/sdk/TrackRecorder.cpp
+  set_source_files_properties(app/organicmaps/sdk/TrackRecorder.cpp app/organicmaps/sdk/terrain/NativeTerrain.cpp
     PROPERTIES COMPILE_OPTIONS "-fno-fast-math")
 endif()
 
@@ -110,6 +111,8 @@ target_include_directories(${PROJECT_NAME} PRIVATE .)
 target_link_libraries(${PROJECT_NAME}
   # CoMaps libs
   map
+  exploresense_platform
+  terrain
   # ge0
   # tracking
   # routing

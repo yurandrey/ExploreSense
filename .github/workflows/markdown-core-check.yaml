@@ -51,6 +51,7 @@ on:
       - 'android/sdk/src/main/cpp/CMakeLists.txt'
       - 'tools/unix/check_exploresense_portability.py'
       - 'tools/check-terrain-core.sh'
+      - 'tools/tests/java/app/organicmaps/terrain/NativeTerrainBridgeTest.java'
       - 'android/sdk/src/test/java/app/organicmaps/sdk/location/**'
       - 'libs/kml/exploresense_height_provenance.hpp'
       - 'libs/kml/exploresense_measurements.hpp'

@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5 integration — native resource JNI boundary (2026-12-30)
+
+Previous source bc0eaea passed [Core Check 52824279150](https://github.com/yurandrey/ExploreSense/actions/runs/52824279150) and Repository Check 52824279162; 302 real DEM checks, 24 CTest targets, 19,192 native assertions. New JNI resource sessions and Java TerrainSurface adapter connect native ESD4/EST4 and ESG1, with bounded handle registry, explicit close and exception translation. Host JVM actual JNI cross-language test added. Production selection still Java pending ownership integration; no real HTTPS or Android APK request. Verification pending. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md).
+
+
 ## V0.5 integration — gated DEM acquisition and native ESG1 read (2026-12-30)
 
 Previous source ee4d9d7 passed [Core Check 52822699250](https://github.com/yurandrey/ExploreSense/actions/runs/52822699250) Linux/Windows/Java and Repository Check 52822699382; 27 real DEM file checks, 24 CTest targets, 18,917 native assertions. New source connects ReferenceGate, incremental shared SHA-256, native TIFF staging/import and EST4 publication; native read of existing Java-installed ESG1. Tests use virtual transport and synthetic real files, not a live provider. Actual HTTP, JNI, real provider archive validation and Android acceptance remain open. Verification pending. No APK request.
