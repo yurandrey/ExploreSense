@@ -62,6 +62,25 @@ public class TrackMeasurementGraphTest
     assertSame(g.runs.get(2).get(0),g.nearest(20,1,1));
   }
 
+  @Test public void originalGeometryRetainsExplicitDatumAndKnownIntervalStatistics()
+  {
+    var raw=new double[]{
+        0,0,0,0,0,0,100,0,0,
+        0,1,0,10,0,.00009,110,0,0,
+        0,3,0,30,0,.00027,130,0,0};
+    var g=TrackMeasurementGraph.originalElevation(raw,
+        TrackMeasurementGraph.DATUM_WGS84_ELLIPSOID);
+    assertEquals(TrackMeasurementGraph.DATUM_WGS84_ELLIPSOID,g.heightDatum);
+    assertEquals(2,g.runs.size());
+    var stats=g.heightStatistics();
+    assertEquals(1,stats.knownIntervals());
+    assertEquals(10,stats.ascentMeters(),0);
+    assertEquals(0,stats.descentMeters(),0);
+    assertEquals(100,g.minimum,0);
+    assertEquals(130,g.maximum,0);
+    assertThrows(IllegalArgumentException.class,()->TrackMeasurementGraph.originalElevation(raw,4));
+  }
+
   @Test public void separateAltitudeDatumAndDistanceAxis()
   {
     var g = TrackMeasurementGraph.altitudeProfile(TrackMeasurements.Field.AUTO_ALTITUDE,new double[]{

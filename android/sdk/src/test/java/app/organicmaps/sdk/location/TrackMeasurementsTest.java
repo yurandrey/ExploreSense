@@ -56,6 +56,16 @@ public class TrackMeasurementsTest
     assertArrayEquals(new double[]{13,0,-1,0,2,1},batch.encode(),0);
   }
 
+  @Test public void gnssEgm2008IsAutomaticallyRecordedWithoutAnOptionalMask()
+  {
+    var gnss=TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE;
+    assertFalse(java.util.Arrays.asList(TrackMeasurements.recordingFields()).contains(gnss));
+    var batch=new TrackMeasurements.Batch(0,FIX,NOW,START);
+    batch.addNormalizedGnss(0);
+    batch.addNormalizedGnss(Double.NaN);
+    assertArrayEquals(new double[]{13,0,-1,0,2,1},batch.encode(),0);
+  }
+
   @Test public void legacyAutoPreferenceMigratesWithoutRelabelingExistingRecords()
   {
     var legacy=TrackMeasurements.Field.AUTO_ALTITUDE;
@@ -65,6 +75,8 @@ public class TrackMeasurementsTest
     assertEquals(baro.bit,TrackMeasurements.recordingMask(legacy.bit));
     assertEquals(baro.bit,TrackMeasurements.recordingMask(legacy.bit|baro.bit));
     assertFalse(java.util.Arrays.asList(TrackMeasurements.recordingFields()).contains(legacy));
+    assertFalse(java.util.Arrays.asList(TrackMeasurements.recordingFields()).contains(
+        TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE));
     assertTrue(TrackMeasurements.quantities(baro.bit).contains(Measurement.Quantity.AUTO_ALTITUDE_M));
     assertTrue(TrackMeasurementGraph.isAltitude(baro));
     assertTrue(TrackMeasurementGraph.isAltitude(TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE));
