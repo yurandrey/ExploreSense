@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include "terrain/terrain_surface.hpp"
+
+namespace terrain
+{
+enum class DerivativeStatus
+{
+  Available,
+  NoData,
+  NoTile,
+  UnsupportedGeometry
+};
+
+struct DerivativeResult
+{
+  SurfaceInfo source;
+  DerivativeStatus status;
+  double eastGradient;
+  double northGradient;
+  double slopeDegrees;
+  double aspectDegrees;
+  Spacing spacing;
+
+  bool IsAvailable() const { return status == DerivativeStatus::Available; }
+  double SlopePercent() const;
+  // Sun azimuth is clockwise from true north; elevation is above horizontal.
+  // Returns local Lambertian intensity in [0,1], or NaN for unavailable terrain.
+  double Hillshade(double azimuthDegrees, double elevationDegrees) const;
+};
+
+// Local WGS84 3x3 stencil. All nine readings must be valid; no one-sided
+// gradients or synthetic zero heights are permitted. Call off the UI thread.
+DerivativeResult CalculateDerivatives(IElevationSurface const & surface, Point const & center,
+                                       std::stop_token stop = {});
+}  // namespace terrain

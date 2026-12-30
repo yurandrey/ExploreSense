@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "terrain/terrain_geometry.hpp"
 #include "terrain/terrain_grid.hpp"
+#include "terrain/terrain_derivatives.hpp"
 
 #include <cmath>
 #include <cstdlib>
+#include <algorithm>
+#include <functional>
 #include <iostream>
 #include <limits>
 #include <numbers>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 #include <string_view>
+#include <stop_token>
+#include <utility>
 
 namespace
 {
@@ -44,6 +50,51 @@ template <typename F> void ThrowsOutOfRange(F && fn, std::string_view message)
   try { fn(); }
   catch (std::out_of_range const &) { thrown = true; }
   Check(thrown, message);
+}
+
+template <typename F> void ThrowsRuntimeError(F && fn, std::string_view message)
+{
+  bool thrown = false;
+  try { fn(); }
+  catch (std::runtime_error const &) { thrown = true; }
+  Check(thrown, message);
+}
+
+class LambdaSurface final : public terrain::IElevationSurface
+{
+public:
+  using Lookup = std::function<terrain::Reading(terrain::Point const &)>;
+
+  LambdaSurface(terrain::SurfaceInfo info, Lookup lookup)
+    : m_info(std::move(info)), m_lookup(std::move(lookup))
+  {}
+
+  terrain::SurfaceInfo GetInfo() const override
+  {
+    if (m_changedInfo && m_reads > 0)
+      return *m_changedInfo;
+    return m_info;
+  }
+
+  terrain::Reading GetElevation(terrain::Point const & point) const override
+  {
+    ++m_reads;
+    return m_lookup(point);
+  }
+
+  void ChangeInfoAfterRead(terrain::SurfaceInfo info) { m_changedInfo = std::move(info); }
+  std::size_t Reads() const { return m_reads; }
+
+private:
+  terrain::SurfaceInfo m_info;
+  Lookup m_lookup;
+  mutable std::size_t m_reads = 0;
+  std::optional<terrain::SurfaceInfo> m_changedInfo;
+};
+
+terrain::Reading HeightReading(double value)
+{
+  return {terrain::ReadingStatus::Available, value};
 }
 }  // namespace
 
@@ -146,6 +197,128 @@ int main()
   ownedSamples[0] = 99;
   Near(ownedGrid.HeightAt(0, 0), 7.0, 0.0, "grid owns its sample storage");
 
-  std::cout << "ExploreSense portable terrain geometry/grid: " << g_checks << " checks passed\n";
+  // Shared surface contract and WGS84 terrain derivatives.
+  terrain::SurfaceInfo const info("synthetic", "1", terrain::Datum::Egm2008, "fixture",
+                                  1.0 / 3600.0, 1.0 / 3600.0);
+  LambdaSurface flat(info, [](terrain::Point const &) { return HeightReading(-80.0); });
+  auto const flatResult = terrain::CalculateDerivatives(flat, terrain::Point(0.0, 0.0));
+  Check(flatResult.IsAvailable(), "flat terrain derivative available");
+  Check(flatResult.source == info, "derivative retains source provenance");
+  Near(flatResult.slopeDegrees, 0.0, 0.0, "flat terrain slope");
+  Near(flatResult.SlopePercent(), 0.0, 0.0, "flat terrain slope percent");
+  Check(std::isnan(flatResult.aspectDegrees), "flat terrain has no aspect");
+  Near(flatResult.Hillshade(315.0, 30.0), 0.5, 1e-12, "flat terrain diffuse hillshade");
+  Near(flatResult.Hillshade(0.0, 90.0), 1.0, 1e-12, "flat terrain overhead illumination");
+  Near(flatResult.Hillshade(90.0, 0.0), 0.0, 1e-12, "flat terrain horizon illumination");
+  Check(flat.Reads() == 9, "derivative reads the complete nine-point stencil");
+
+  LambdaSurface risingEast(info, [](terrain::Point const & point) {
+    return HeightReading(point.longitude() * 111319.490793);
+  });
+  auto const eastResult = terrain::CalculateDerivatives(risingEast, terrain::Point(0.0, 0.0));
+  Near(eastResult.eastGradient, 1.0, 1e-9, "east gradient");
+  Near(eastResult.northGradient, 0.0, 1e-12, "east slope north gradient");
+  Near(eastResult.slopeDegrees, 45.0, 1e-8, "east slope angle");
+  Near(eastResult.SlopePercent(), 100.0, 1e-7, "east slope percent");
+  Near(eastResult.aspectDegrees, 270.0, 1e-8, "east-rising slope faces west");
+  Near(eastResult.Hillshade(270.0, 45.0), 1.0, 1e-10, "sun illuminates west-facing slope");
+  Near(eastResult.Hillshade(90.0, 0.0), 0.0, 1e-12, "opposite low sun does not illuminate slope");
+
+  LambdaSurface risingNorth(info, [](terrain::Point const & point) {
+    return HeightReading(point.latitude() * 110574.275822 * 0.5);
+  });
+  auto const northResult = terrain::CalculateDerivatives(risingNorth, terrain::Point(0.0, 0.0));
+  Near(northResult.northGradient, 0.5, 1e-9, "north gradient");
+  Near(northResult.eastGradient, 0.0, 1e-12, "north slope east gradient");
+  Near(northResult.slopeDegrees, std::atan(0.5) * 180.0 / std::numbers::pi_v<double>, 1e-8,
+       "north slope angle");
+  Near(northResult.aspectDegrees, 180.0, 1e-8, "north-rising slope faces south");
+
+  LambdaSurface diagonal(info, [](terrain::Point const & point) {
+    return HeightReading(-point.longitude() * 111319.490793 - point.latitude() * 110574.275822);
+  });
+  auto const diagonalResult = terrain::CalculateDerivatives(diagonal, terrain::Point(0.0, 0.0));
+  Near(diagonalResult.aspectDegrees, 45.0, 1e-8, "diagonal downhill aspect");
+  Near(diagonalResult.slopeDegrees, std::atan(std::sqrt(2.0)) * 180.0 / std::numbers::pi_v<double>,
+       1e-8, "diagonal slope angle");
+  Near(diagonalResult.SlopePercent(), 100.0 * std::sqrt(2.0), 1e-7, "diagonal slope percent");
+
+  LambdaSurface eastHighLatitude(info, [](terrain::Point const & point) {
+    return HeightReading(point.longitude() * 10000.0);
+  });
+  auto const equator = terrain::CalculateDerivatives(eastHighLatitude, terrain::Point(0.0, 0.0));
+  auto const highLatitude = terrain::CalculateDerivatives(eastHighLatitude, terrain::Point(60.0, 0.0));
+  Near(highLatitude.eastGradient, 10000.0 / 55800.001572, 1e-9, "WGS84 high-latitude east scale");
+  Check(highLatitude.eastGradient > 1.99 * equator.eastGradient, "longitude spacing contracts with latitude");
+  Near(highLatitude.aspectDegrees, 270.0, 1e-8, "high-latitude west-facing aspect");
+
+  std::vector<terrain::Point> stencilPoints;
+  LambdaSurface dateLineSurface(info, [&](terrain::Point const & point) {
+    stencilPoints.push_back(point);
+    double delta = point.longitude() + 180.0;
+    if (delta > 180.0) delta -= 360.0;
+    return HeightReading(delta * 111319.490793);
+  });
+  auto const dateLineResult = terrain::CalculateDerivatives(dateLineSurface, terrain::Point(0.0, 180.0));
+  Check(stencilPoints.size() == 9, "date-line stencil has nine points");
+  Check(std::any_of(stencilPoints.begin(), stencilPoints.end(), [](auto const & p) { return p.longitude() > 179.0; }),
+        "date-line stencil retains eastern longitudes");
+  Check(std::any_of(stencilPoints.begin(), stencilPoints.end(), [](auto const & p) { return p.longitude() < -179.0; }),
+        "date-line stencil wraps western longitudes");
+  Near(dateLineResult.eastGradient, 1.0, 1e-8, "date-line gradient has no artificial jump");
+
+  LambdaSurface noData(info, [](terrain::Point const & point) {
+    return point.longitude() > 0.0 ? terrain::Reading(terrain::ReadingStatus::NoData,
+        std::numeric_limits<double>::quiet_NaN()) : HeightReading(0.0);
+  });
+  auto const voidResult = terrain::CalculateDerivatives(noData, terrain::Point(0.0, 0.0));
+  Check(voidResult.status == terrain::DerivativeStatus::NoData, "void stencil remains no-data");
+  Check(std::isnan(voidResult.slopeDegrees), "void stencil does not become flat");
+  Check(std::isnan(voidResult.Hillshade(315.0, 45.0)), "void stencil has no hillshade");
+  LambdaSurface missingTile(info, [](terrain::Point const & point) {
+    return point.longitude() < 0.0 ? terrain::Reading(terrain::ReadingStatus::NoTile,
+        std::numeric_limits<double>::quiet_NaN()) : terrain::Reading(terrain::ReadingStatus::NoData,
+        std::numeric_limits<double>::quiet_NaN());
+  });
+  Check(terrain::CalculateDerivatives(missingTile, terrain::Point(0.0, 0.0)).status ==
+        terrain::DerivativeStatus::NoTile, "missing tile remains distinct from void");
+
+  LambdaSurface unsupported(info, [](terrain::Point const &) { return HeightReading(0.0); });
+  Check(terrain::CalculateDerivatives(unsupported, terrain::Point(90.0, 0.0)).status ==
+        terrain::DerivativeStatus::UnsupportedGeometry, "pole stencil rejected");
+  Check(unsupported.Reads() == 0, "unsupported pole performs no source reads");
+  LambdaSurface coarse(terrain::SurfaceInfo("coarse", "1", terrain::Datum::Egm96, "", 2.0, 2.0),
+                       [](terrain::Point const &) { return HeightReading(0.0); });
+  Check(terrain::CalculateDerivatives(coarse, terrain::Point(0.0, 0.0)).status ==
+        terrain::DerivativeStatus::UnsupportedGeometry, "coarse stencil rejected");
+  Check(coarse.Reads() == 0, "unsupported coarse grid performs no reads");
+
+  LambdaSurface failing(info, [](terrain::Point const &) -> terrain::Reading {
+    throw std::runtime_error("damaged terrain record");
+  });
+  ThrowsRuntimeError([&] { (void)terrain::CalculateDerivatives(failing, terrain::Point(0.0, 0.0)); },
+                     "terrain IO failure propagates");
+  Throws([&] { (void)flatResult.Hillshade(0.0, -1.0); }, "negative sun elevation rejected");
+  Throws([&] { (void)flatResult.Hillshade(std::numeric_limits<double>::quiet_NaN(), 45.0); },
+         "NaN sun azimuth rejected");
+  Throws([&] { (void)flatResult.Hillshade(361.0, 45.0); }, "out-of-range sun azimuth rejected");
+  std::stop_source stopSource;
+  stopSource.request_stop();
+  ThrowsRuntimeError([&] { (void)terrain::CalculateDerivatives(flat, terrain::Point(0.0, 0.0), stopSource.get_token()); },
+                     "cancelled derivative is rejected");
+  LambdaSurface changing(info, [](terrain::Point const &) { return HeightReading(0.0); });
+  changing.ChangeInfoAfterRead(terrain::SurfaceInfo("synthetic", "2", terrain::Datum::Egm2008,
+      "fixture", 1.0 / 3600.0, 1.0 / 3600.0));
+  ThrowsRuntimeError([&] { (void)terrain::CalculateDerivatives(changing, terrain::Point(0.0, 0.0)); },
+                     "changed terrain provenance is rejected");
+  Throws([] { terrain::SurfaceInfo(" ", "1", terrain::Datum::Egm96, "", 1.0, 1.0); },
+         "empty terrain dataset is rejected");
+  Throws([] { terrain::SurfaceInfo("x", "1", terrain::Datum::Egm96, "", 0.0, 1.0); },
+         "invalid terrain spacing is rejected");
+  Throws([] { terrain::Reading(terrain::ReadingStatus::Available,
+      std::numeric_limits<double>::quiet_NaN()); }, "available NaN reading rejected");
+  Throws([] { terrain::Reading(terrain::ReadingStatus::NoTile, 0.0); }, "missing zero reading rejected");
+
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives: " << g_checks << " checks passed\n";
   return 0;
 }

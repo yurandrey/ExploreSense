@@ -8,6 +8,8 @@ trap 'rm -rf "$work"' EXIT
 "$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
   libs/terrain/terrain_geometry.cpp \
   libs/terrain/terrain_grid.cpp \
+  libs/terrain/terrain_surface.cpp \
+  libs/terrain/terrain_derivatives.cpp \
   tools/tests/exploresense_terrain_geometry_test.cpp \
   -o "$work/exploresense-terrain-geometry"
 "$work/exploresense-terrain-geometry"

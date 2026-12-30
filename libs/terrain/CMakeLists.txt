@@ -5,6 +5,10 @@ set(SRC
   terrain_geometry.hpp
   terrain_grid.cpp
   terrain_grid.hpp
+  terrain_surface.cpp
+  terrain_surface.hpp
+  terrain_derivatives.cpp
+  terrain_derivatives.hpp
 )
 
 omim_add_library(${PROJECT_NAME} ${SRC})

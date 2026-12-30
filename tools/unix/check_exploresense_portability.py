@@ -18,6 +18,12 @@ def require(condition: bool, message: str) -> None:
 for path in (
     "libs/terrain/terrain_geometry.hpp",
     "libs/terrain/terrain_geometry.cpp",
+    "libs/terrain/terrain_grid.hpp",
+    "libs/terrain/terrain_grid.cpp",
+    "libs/terrain/terrain_surface.hpp",
+    "libs/terrain/terrain_surface.cpp",
+    "libs/terrain/terrain_derivatives.hpp",
+    "libs/terrain/terrain_derivatives.cpp",
 ):
     source = read(path)
     forbidden = (
