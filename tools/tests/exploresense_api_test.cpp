@@ -78,9 +78,13 @@ void Scenario()
   Check(sensor.Offer(*b, Sample(clock)) == IngressResult::UnknownSource, "Late callback rejected");
   Check(ui.Select(a), "Select remaining");
   clock.now.monotonicNs += 4 * second;
-  Check(!ui.Status().pressure && !ui.Status().verticalSpeedMps, "Expiry");
+  Check(ui.Status().pressure && !ui.Status().verticalSpeedMps, "Pressure outlives speed");
+  clock.now.monotonicNs += 26 * second;
+  Check(ui.Status().pressure.has_value(), "Exact 30 second boundary");
+  ++clock.now.monotonicNs;
+  Check(!ui.Status().pressure && !ui.Status().verticalSpeedMps, "Pressure expiry");
   auto stale = Sample(clock);
-  stale.monotonicNs -= 4 * second;
+  stale.monotonicNs -= 30 * second + 1;
   Check(sensor.Offer(*a, stale) == IngressResult::Stale, "Old sample rejected");
   Check(sensor.Offer(*a, Sample(clock)) == IngressResult::Accepted, "Fresh recovery");
   Check(ui.Status().pressure && !ui.Status().verticalSpeedMps, "New warmup");

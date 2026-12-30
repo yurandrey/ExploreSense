@@ -2,13 +2,14 @@
 #pragma once
 
 #include "exploresense_api/sensor_api.hpp"
+#include "exploresense_api/task_api.hpp"
 
 #include <optional>
 #include <vector>
 
 namespace exploresense::api
 {
-inline constexpr unsigned kApiMajor = 0, kApiMinor = 1;
+inline constexpr unsigned kApiMajor = 0, kApiMinor = 2;
 
 struct PressureSource
 {

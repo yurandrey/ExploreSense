@@ -124,3 +124,29 @@ complete APIs, task scheduler, CLI scenario engine, recording format, backup,
 network simulation or Android integration. Next: broaden contracts
 incrementally and add test adapters, then route remaining module migrations
 through the approved API boundaries. Keep APK request marker unchanged.
+
+## Task lifecycle slice (experimental API 0.2)
+
+Core exposes ITaskCore (immutable copied snapshots, cancellation, terminal
+record acknowledgement). TaskCoordinator is a serialized state machine, not
+a worker pool: FIFO admission, bounded retained records, active count and
+declared byte reservations, monotonically increasing IDs and progress,
+explicit failure codes and terminal states. Defaults are 64 records, two
+active jobs and 128 MiB of reservations; these are provisional limits, not
+measured process memory or final device budgets. A blocked FIFO head cannot
+be overtaken. Queued cancellation is immediate; active cancellation retains
+its reservation until acknowledged by the worker. BeginCommit is a
+cancellation barrier for irreversible publication. Only a safe executor may
+call it, then report actual success/failure; Succeed also supports read-only
+work. No cancellation is allowed during commit; recovery after an interrupted
+commit belongs to the storage journal. Terminal records count against the
+bound until explicitly forgotten. IDs are never reused within an instance;
+the owner must revoke old callbacks on destruction. No worker callbacks,
+threads, execution, persistence, deadlines or OS alarms are implemented here.
+Tests cover each state/action combination, accounting, capacity and overflow.
+
+Pressure freshness now reuses instruments::FreshnessNs(PressurePa) (30 s).
+Vertical speed retains the estimator's independent 3 s limit. The previous
+3 s pressure cutoff was provisional and inconsistent with the existing
+instrument model. Tests include the exact 30-second boundary. Existing
+Android behavior is unchanged until integration.

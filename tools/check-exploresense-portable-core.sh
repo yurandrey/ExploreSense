@@ -65,4 +65,9 @@ trap 'rm -rf "$work"' EXIT
   tools/portable-core/exploresense_cli.cpp \
   -o "$work/exploresense-cli"
 "$work/exploresense-cli" pressure-demo
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -Ilibs \
+  libs/exploresense_api/task_coordinator.cpp \
+  tools/tests/exploresense_task_test.cpp \
+  -o "$work/exploresense-task-test"
+"$work/exploresense-task-test"
 python3 tools/unix/check_exploresense_portability.py

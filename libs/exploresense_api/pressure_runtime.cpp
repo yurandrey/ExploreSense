@@ -9,7 +9,9 @@ namespace exploresense::api
 {
 namespace
 {
-constexpr std::int64_t kFreshNs = 3000000000;
+// Reuse the production pressure freshness policy; the estimator independently
+// expires vertical speed after three seconds.
+std::int64_t PressureFreshNs() { return instruments::FreshnessNs(instruments::Quantity::PressurePa); }
 bool ValidSource(SourceInfo const & info)
 {
   if (info.id.empty() || info.id.size() > 128 ||
@@ -92,7 +94,7 @@ IngressResult PressureRuntime::Offer(SourceToken token, PressureSample sample)
       (sample.uncertaintyPa && (!std::isfinite(*sample.uncertaintyPa) || *sample.uncertaintyPa < 0)))
     return IngressResult::Invalid;
   auto & entry = it->second;
-  if (now->monotonicNs - sample.monotonicNs > kFreshNs ||
+  if (now->monotonicNs - sample.monotonicNs > PressureFreshNs() ||
       (entry.latest && sample.monotonicNs <= entry.latest->monotonicNs))
     return IngressResult::Stale;
   entry.latest = sample;
@@ -140,7 +142,7 @@ PressureStatus PressureRuntime::Status()
   if (!now || !m_selected) return result;
   auto const & entry = m_sources.at(m_selected->value);
   result.selected = PressureSource{*m_selected, entry.info};
-  if (entry.latest && now->monotonicNs - entry.latest->monotonicNs <= kFreshNs)
+  if (entry.latest && now->monotonicNs - entry.latest->monotonicNs <= PressureFreshNs())
     result.pressure = entry.latest;
   if (result.pressure && m_estimator)
     if (auto speed = m_estimator->Latest(now->monotonicNs))

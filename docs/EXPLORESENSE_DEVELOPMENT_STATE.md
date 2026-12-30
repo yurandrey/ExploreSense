@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## API checkpoint — bounded task lifecycle (2026-12-30)
+
+Previous source 0b34e93 passed [Core Check 52772792336](https://github.com/yurandrey/ExploreSense/actions/runs/52772792336) on Linux, Windows and Java; Linux log confirms 122 API scenario assertions and CLI output vertical_speed_mps=1.9997 for a 2 m/s reference. New source implements ITaskCore and TaskCoordinator, with FIFO admission, bounded records/concurrency/reservations, cancel/commit barrier, terminal acknowledgement and typed failure. Pressure freshness now delegates to the existing 30 s policy, while speed remains 3 s. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Worker scheduling, actual memory enforcement, storage recovery, full virtual platform and Android wiring remain outstanding. No APK request.
+
+
 ## Approved three-API architecture (2026-12-30)
 
 See [the approved API architecture and first vertical slice](EXPLORESENSE_API_ARCHITECTURE.md). V0.5 now includes Core, Platform and Sensor contracts and headless testing before wider migration; physical external drivers remain V0.8. The first pressure slice uses injected clock, source lifecycle and typed measurements, and the existing C++ instrument estimator through the same core interface used by the headless scenario and CLI. No Android wiring yet. Remaining workspace provenance, inventory, note sync and shared Markdown work is retained and will be connected incrementally through the API. Full scheduler, virtual filesystem/network, recording/replay, diagnostics and backup remain open. No APK request.
