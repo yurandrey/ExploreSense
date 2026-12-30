@@ -283,10 +283,55 @@ std::vector<std::uint8_t> BuildEgbFixture(std::uint32_t rows, std::uint32_t colu
     file.insert(file.end(),block.begin(),block.end());
   return file;
 }
+void MapRasterTests()
+{
+  using namespace terrain;
+  SurfaceInfo const info("fixture","1",Datum::Egm2008,"fixture",0.001,0.001);
+  MapRasterRequest const world{0,0,0,2,315,30};
+  Near(world.PointAt(0,0).longitude(),-90,1e-12,"XYZ longitude");
+  Near(world.PointAt(0,0).latitude(),66.51326044311186,1e-10,"XYZ north pixel");
+  Near(world.PointAt(1,1).latitude(),-66.51326044311186,1e-10,"XYZ south pixel");
+  Throws([] { MapRasterRequest{3,8,0,16,315,45}.Validate(); },"XYZ bounds");
+  Throws([] { MapRasterRequest{23,0,0,16,315,45}.Validate(); },"XYZ zoom");
+  ThrowsOutOfRange([&] { (void)world.PointAt(2,0); },"XYZ pixel bounds");
+  MapRasterRequest const tile{14,8192,8192,16,315,30};
+  LambdaSurface flat(info,[](Point const &) { return HeightReading(100); });
+  auto const first=CalculateMapRasterRows(flat,tile,0,8);
+  auto const last=CalculateMapRasterRows(flat,tile,8,8);
+  auto const full=CalculateMapRasterRows(flat,tile,0,16);
+  Check(first.size()==128 && last.size()==128 && full.size()==256,"Map row windows");
+  for(std::size_t i=0;i<full.size();++i)
+  {
+    auto const & p=full[i];
+    auto const & batch=i<first.size()?first[i]:last[i-first.size()];
+    Check(p.status==DerivativeStatus::Available && batch.status==p.status &&
+          p.slopeDegrees==0 && std::isnan(p.aspectDegrees) && p.hillshade==batch.hillshade,
+          "Flat map raster and batching");
+    Check(MapRasterArgb(MapRasterLayer::Aspect,p)==0xffa0a0a0u &&
+          MapRasterArgb(MapRasterLayer::Hillshade,p)==0xff808080u,"Flat palette");
+  }
+  LambdaSurface absent(info,[](Point const &) { return Reading(ReadingStatus::NoTile,0); });
+  auto const missing=CalculateMapRasterRows(absent,tile,0,1);
+  Check(missing.size()==16 && missing.front().status==DerivativeStatus::NoTile &&
+        MapRasterArgb(MapRasterLayer::Slope,missing.front())==0,"Transparent missing tile");
+  LambdaSurface ramp(info,[](Point const & p) { return HeightReading(p.latitude()*10000); });
+  auto const pixels=CalculateMapRasterRows(ramp,tile,1,1);
+  auto const expected=CalculateDerivatives(ramp,tile.PointAt(1,0));
+  Near(pixels.front().slopeDegrees,expected.slopeDegrees,1e-5,"Native spacing not pixel spacing");
+  Near(pixels.front().aspectDegrees,180,1e-5,"Downhill aspect");
+  Check(MapRasterArgb(MapRasterLayer::Aspect,pixels.front())==0xff28dcdcu,"Aspect palette");
+  std::stop_source stop;stop.request_stop();
+  ThrowsRuntimeError([&] { (void)CalculateMapRasterRows(flat,tile,0,1,stop.get_token()); },"Cancelled map raster");
+  Throws([&] { (void)CalculateMapRasterRows(flat,tile,15,2); },"Row window bounds");
+  LambdaSurface changed(info,[](Point const &) { return HeightReading(100); });
+  changed.ChangeInfoAfterRead(SurfaceInfo("different","1",Datum::Egm2008,"fixture",.001,.001));
+  ThrowsRuntimeError([&] { (void)CalculateMapRasterRows(changed,tile,0,1); },"Changed map source");
+}
 }  // namespace
 
 int main()
 {
+  MapRasterTests();
   using terrain::Arc;
   using terrain::Destination;
   using terrain::Distance;

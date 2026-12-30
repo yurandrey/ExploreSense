@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — projected raster worker boundary (2026-12-30)
+
+Source 85d0ebf: both Linux/Windows jobs and Repository Check 52834731068 passed; Java/JNI tests passed (250 + 6), final standalone native step still running at review. Provider Check 52834730998 GLO30/GLO90 passed; EGM2008 still blocked by SourceForge router/mirror redirect loop after sanitization. Emulator 52834731155 still preflighting Codeberg. V0.5.1 acceptance remains open. New projected native raster worker API produces XYZ tile slope/aspect/hillshade with explicit coverage, bounded JNI row batches and selected catalog binding. No Drape renderer, UI or unrestricted viewport scheduling yet. Ninth mandatory emulator case added for next checkpoint; no duplicate emulator/provider request and no user APK request. Verification pending.
+
+
 ## V0.5.1 — real Copernicus qualified; geoid redirect and emulator preflight (2026-12-30)
 
 Source 26dc924: [Provider Check 52833715425](https://github.com/yurandrey/ExploreSense/actions/runs/52833715425) passed GLO30 and GLO90 (81 real samples each, EST4 byte sizes 14,504,753 / 640,230), geoid stopped at unapproved SourceForge redirect query. Both provider logs passed 249 ordinary + six host JNI tests. Repository Check 52833715581 and Linux/Windows native jobs passed; Java Core job still finishing at review. New source sanitizes redirects without forwarding opaque tokens, retains exact resource and pinned archive hash, adds regression test and provider retry. Emulator preflight checks Codeberg first using HTTP/1.1 and bounded retry, no dependency substitutions. Retry requested separately; external availability still uncertain. No user APK request.

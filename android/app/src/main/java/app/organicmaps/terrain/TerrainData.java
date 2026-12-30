@@ -279,6 +279,23 @@ public final class TerrainData
     finally { calculating=false; }
   }
 
+  /** Worker entry point for future map layer renderer, bound to an
+   * explicitly selected dataset. No default selection or network. */
+  public static synchronized app.organicmaps.sdk.terrain.NativeTerrain.MapRaster mapRaster(
+      Context context,String expectedId,
+      app.organicmaps.sdk.terrain.NativeTerrain.RasterRequest request,
+      app.organicmaps.sdk.terrain.NativeTerrain.RasterLayer layer,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(expectedId==null || !expectedId.equals(selectedId(context)))
+      throw new IOException("Terrain selection changed");
+    var catalog=catalog(context);
+    catalog.select(expectedId);
+    calculating=true;
+    try { return catalog.mapRaster(request,layer,stop); }
+    finally { calculating=false; }
+  }
+
   /** Revalidate persisted ID on every operation; missing/corrupt selection
    * fails rather than falling back to another datum or dataset. */
   public static synchronized <T> T calculate(Context context,long cacheBytes,

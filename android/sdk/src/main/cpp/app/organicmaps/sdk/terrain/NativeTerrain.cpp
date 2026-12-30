@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "exploresense_platform/file_terrain.hpp"
 #include "terrain/terrain_copernicus_surface.hpp"
+#include "terrain/terrain_raster.hpp"
+
+#include <bit>
 
 #include <jni.h>
 #include <array>
@@ -216,6 +219,46 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeO
 {
   return Guard<jdouble>(env,std::numeric_limits<double>::quiet_NaN(),[&] {
     return Get<Egm2008Grid>(handle).OrthometricHeight(Point(lat,lon),height);
+  });
+}
+JNIEXPORT void JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeMapRasterRows(
+    JNIEnv * env,jclass,jlong handle,jint zoom,jint x,jint y,jint side,jint firstRow,
+    jint rowCount,jdouble azimuth,jdouble elevation,jint layer,jintArray argb,jbyteArray status)
+{
+  (void)Guard<bool>(env,false,[&] {
+    MapRasterRequest const request{zoom,x,y,side,azimuth,elevation};
+    request.Validate();
+    if(!argb || !status || env->GetArrayLength(argb)!=side*side ||
+        env->GetArrayLength(status)!=side*side || rowCount<1 || rowCount>8)
+      throw std::invalid_argument("Invalid map raster output");
+    MapRasterLayer selected;
+    switch(layer)
+    {
+    case 0: selected=MapRasterLayer::Slope; break;
+    case 1: selected=MapRasterLayer::Aspect; break;
+    case 2: selected=MapRasterLayer::Hillshade; break;
+    default: throw std::invalid_argument("Invalid raster layer");
+    }
+    auto const pixels=CalculateMapRasterRows(Get<DemSession>(handle).surface,request,firstRow,rowCount);
+    std::vector<jint> colors;
+    std::vector<jbyte> states;
+    colors.reserve(pixels.size());states.reserve(pixels.size());
+    for(auto const & pixel:pixels)
+    {
+      colors.push_back(std::bit_cast<jint>(MapRasterArgb(selected,pixel)));
+      switch(pixel.status)
+      {
+      case DerivativeStatus::Available: states.push_back(0);break;
+      case DerivativeStatus::NoData: states.push_back(1);break;
+      case DerivativeStatus::NoTile: states.push_back(2);break;
+      case DerivativeStatus::UnsupportedGeometry: states.push_back(3);break;
+      }
+    }
+    auto const offset=firstRow*side;
+    env->SetIntArrayRegion(argb,offset,static_cast<jsize>(colors.size()),colors.data());
+    if(env->ExceptionCheck()) return false;
+    env->SetByteArrayRegion(status,offset,static_cast<jsize>(states.size()),states.data());
+    return !env->ExceptionCheck();
   });
 }
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeVerify(

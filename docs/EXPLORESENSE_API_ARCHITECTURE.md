@@ -754,3 +754,29 @@ unknown query requests remain rejected. No redirect to another resource,
 no cookie/credential forwarding added, no implicit network. Logs expose
 only approved destination host and presence of routing query. Repeat
 qualification required; actual offending query was not logged.
+
+## V0.5.2 — projected map raster worker API
+
+MapRasterRequest uses standard XYZ indices (z=0 world, y southward),
+side 1..256, z 0..22 and explicit illumination. CalculateMapRasterRows
+samples Web Mercator pixel centers with the existing local WGS84
+derivative stencil and DEM spacing, not map-pixel spacing. The engine
+adapter must explicitly translate its tile key convention. Output
+carries independent derivative status; missing/unsupported pixels
+are transparent, flat aspect is neutral gray. MapRasterArgb ports the
+existing preview palette into the shared kernel (straight ARGB8888).
+No filtering or low-zoom aggregation; the first reference implementation
+samples each pixel independently, so profiling/optimization is needed
+before unrestricted viewport use. No projection/UI/platform dependency.
+
+NativeTerrain.Surface.mapRaster assembles complete immutable Java tiles
+in eight-row batches, checks cancellation between JNI calls without
+callbacks under the native mutex, never publishes partial output.
+TerrainCatalog.mapRaster and TerrainData.mapRaster hold the existing
+calculation scope and explicit ESD4 selection; no implicit network or
+legacy fallback. Actual Drape texture upload, visible tile scheduling,
+dataset/content/settings generations, cache invalidation, opacity and
+layer controls are not yet wired. No APK request. Native tests verify
+projection, derivative equivalence, row partitioning, transparent missing
+tiles, palette and cancellation; host/ART tests exercise the selected
+production catalog, pixel-center parity, cancellation and lease release.

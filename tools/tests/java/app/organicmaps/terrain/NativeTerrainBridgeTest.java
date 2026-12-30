@@ -218,6 +218,56 @@ public final class NativeTerrainBridgeTest
     assertTrue(new File(root,"N85E030.estb").isFile());
   }
 
+  @Test public void mapRasterUsesNativeProjectedPixelCenters() throws Exception
+  {
+    File parent=folder.newFolder();
+    var catalog=TerrainCatalog.production(parent);
+    var key=new TerrainTileKey(84,30);
+    catalog.createCopernicus("cop",new CopernicusStore.Description(
+        CopernicusDged.Product.GLO90,"fixture","fixture",64L*1024*1024,
+        CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS));
+    assertTrue(catalog.importCopernicus("cop",key,CopernicusTiffFixture.writeFixture(folder.newFile(),
+        key,false,true,true,ByteOrder.LITTLE_ENDIAN,false,0)));
+    int zoom=14,n=1<<zoom;
+    double lat=84.5,lon=30.5;
+    int x=(int)((lon+180)/360*n);
+    int y=(int)((1-Math.log(Math.tan(Math.PI/4+Math.toRadians(lat)/2))/Math.PI)*n/2);
+    var request=new NativeTerrain.RasterRequest(zoom,x,y,16,315,45);
+    assertThrows(IOException.class,()->catalog.mapRaster(request,NativeTerrain.RasterLayer.HILLSHADE,()->false));
+    catalog.select("cop");
+    var raster=catalog.mapRaster(request,NativeTerrain.RasterLayer.HILLSHADE,()->false);
+    assertEquals(request,raster.request());
+    assertEquals(256,raster.copyArgb().length);
+    var legacy=new TerrainCatalog(parent);
+    legacy.select("cop");
+    for(int row:new int[]{0,7,8,15})
+      for(int col:new int[]{0,15})
+      {
+        double u=(x+(col+.5)/16)/n,v=(y+(row+.5)/16)/n;
+        var point=new TerrainGeometry.Point(Math.toDegrees(Math.atan(Math.sinh(Math.PI*(1-2*v)))),u*360-180);
+        var expected=legacy.calculate(65536,source->TerrainDerivatives.calculate(source,point));
+        assertEquals(expected.status().name(),raster.statusAt(row,col).name());
+        if(expected.available())
+        {
+          int gray=Math.round((float)expected.hillshade(315,45)*255);
+          assertEquals(0xff000000|(gray<<16)|(gray<<8)|gray,raster.argbAt(row,col));
+        }
+      }
+    assertEquals(NativeTerrain.RasterStatus.AVAILABLE,raster.statusAt(8,8));
+    int[] copied=raster.copyArgb();copied[0]=0;
+    assertNotEquals(0,raster.argbAt(0,0));
+    var absent=catalog.mapRaster(new NativeTerrain.RasterRequest(14,8192,8192,8,315,45),
+        NativeTerrain.RasterLayer.SLOPE,()->false);
+    assertEquals(NativeTerrain.RasterStatus.NO_TILE,absent.statusAt(0,0));
+    assertEquals(0,absent.argbAt(0,0));
+    var checks=new java.util.concurrent.atomic.AtomicInteger();
+    assertThrows(java.io.InterruptedIOException.class,()->catalog.mapRaster(request,
+        NativeTerrain.RasterLayer.ASPECT,()->checks.incrementAndGet()>=3));
+    assertEquals(NativeTerrain.RasterStatus.AVAILABLE,catalog.mapRaster(request,
+        NativeTerrain.RasterLayer.ASPECT,()->false).statusAt(8,8));
+    assertThrows(IllegalArgumentException.class,()->new NativeTerrain.RasterRequest(14,n,0,16,315,45));
+  }
+
   @Test public void nativePressureReferenceSession() throws Exception
   {
     final long second=1_000_000_000L;

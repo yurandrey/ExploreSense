@@ -18,6 +18,53 @@ public final class NativeTerrain
   public record Spacing(double latitudeDegrees,double longitudeDegrees) {}
   public record Info(String dataset,String release,String attribution,Spacing nominalSpacing) {}
 
+  public enum RasterLayer { SLOPE, ASPECT, HILLSHADE }
+  public enum RasterStatus { AVAILABLE, NO_DATA, NO_TILE, UNSUPPORTED_GEOMETRY }
+  public record RasterRequest(int zoom,int x,int y,int side,double azimuth,double elevation)
+  {
+    public RasterRequest
+    {
+      if(zoom<0 || zoom>22 || side<1 || side>256 ||
+          !(azimuth>=0 && azimuth<=360) || !(elevation>=0 && elevation<=90))
+        throw new IllegalArgumentException("Invalid raster request");
+      int n=1<<zoom;
+      if(x<0 || y<0 || x>=n || y>=n)
+        throw new IllegalArgumentException("Invalid XYZ tile");
+    }
+  }
+  /** Immutable straight-ARGB image and independent coverage status.
+   * XYZ north-up. Render opacity and texture upload belong to the UI. */
+  public static final class MapRaster
+  {
+    private static final RasterStatus[] STATUSES=RasterStatus.values();
+    private final RasterRequest request;
+    private final RasterLayer layer;
+    private final Info info;
+    private final int[] argb;
+    private final byte[] status;
+    private MapRaster(RasterRequest request,RasterLayer layer,Info info,int[] argb,byte[] status)
+    { this.request=request;this.layer=layer;this.info=info;this.argb=argb;this.status=status; }
+    public RasterRequest request() { return request; }
+    public RasterLayer layer() { return layer; }
+    public Info info() { return info; }
+    public int[] copyArgb() { return argb.clone(); }
+    private int index(int row,int column)
+    {
+      if(row<0 || column<0 || row>=request.side() || column>=request.side())
+        throw new IndexOutOfBoundsException("Map raster pixel");
+      return row*request.side()+column;
+    }
+    public int argbAt(int row,int column) { return argb[index(row,column)]; }
+    public RasterStatus statusAt(int row,int column) { return STATUSES[status[index(row,column)]]; }
+  }
+
+  private static void checkRasterCancellation(java.util.function.BooleanSupplier stop)
+      throws java.io.InterruptedIOException
+  {
+    if(Thread.currentThread().isInterrupted() || stop.getAsBoolean())
+      throw new java.io.InterruptedIOException("Map raster cancelled");
+  }
+
   public static final class Surface implements AutoCloseable
   {
     private long handle;
@@ -60,6 +107,29 @@ public final class NativeTerrain
     {
       double[] result=nativeSpacing(requireOpen(),latitude,longitude);
       return new Spacing(result[0],result[1]);
+    }
+    /** Worker-only. One lease for the complete tile, cancellation between
+     * bounded eight-row JNI calls; no callback under the native mutex.
+     * No partial bitmap escapes on error/cancellation. */
+    public synchronized MapRaster mapRaster(RasterRequest request,RasterLayer layer,
+        java.util.function.BooleanSupplier stop) throws IOException
+    {
+      if(request==null || layer==null || stop==null)
+        throw new IllegalArgumentException("Missing map raster request");
+      requireOpen();
+      checkRasterCancellation(stop);
+      int[] argb=new int[request.side()*request.side()];
+      byte[] status=new byte[argb.length];
+      int code=switch(layer) { case SLOPE -> 0; case ASPECT -> 1; case HILLSHADE -> 2; };
+      for(int row=0;row<request.side();row+=8)
+      {
+        checkRasterCancellation(stop);
+        nativeMapRasterRows(requireOpen(),request.zoom(),request.x(),request.y(),request.side(),
+            row,Math.min(8,request.side()-row),request.azimuth(),request.elevation(),code,argb,status);
+      }
+      checkRasterCancellation(stop);
+      requireOpen();
+      return new MapRaster(request,layer,info,argb,status);
     }
     public synchronized void verifyAll() throws IOException { nativeVerify(requireOpen()); }
     @Override public synchronized void close()
@@ -124,6 +194,9 @@ public final class NativeTerrain
   private static native double[] nativeElevation(long handle,double latitude,double longitude) throws IOException;
   private static native double[] nativeSpacing(long handle,double latitude,double longitude) throws IOException;
   private static native double nativeOrthometric(long handle,double latitude,double longitude,double meters) throws IOException;
+  private static native void nativeMapRasterRows(long handle,int zoom,int x,int y,int side,
+      int firstRow,int rowCount,double azimuth,double elevation,int layer,int[] argb,byte[] status)
+      throws IOException;
   private static native void nativeVerify(long handle) throws IOException;
   private static native void nativeClose(long handle);
 }

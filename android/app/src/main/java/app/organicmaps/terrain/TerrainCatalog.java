@@ -357,6 +357,28 @@ public final class TerrainCatalog
 
   /** Fresh source for each operation, with bounded cache. Caller must not
    * retain the source or call catalog mutations from the callback. */
+  /** Selected ESD4 only, no implicit download or legacy fallback.
+   * The returned tile is an immutable snapshot. The renderer must discard
+   * results of obsolete requests after dataset/settings/view changes. */
+  public app.organicmaps.sdk.terrain.NativeTerrain.MapRaster mapRaster(
+      app.organicmaps.sdk.terrain.NativeTerrain.RasterRequest request,
+      app.organicmaps.sdk.terrain.NativeTerrain.RasterLayer layer,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      mutable();
+      if(selected==null) throw new IOException("No DEM dataset selected");
+      var opened=active(selected);
+      if(!production || opened.cop==null || !opened.cop.blocked())
+        throw new IOException("Map raster requires native ESD4");
+      calculating=true;
+      try(var surface=app.organicmaps.sdk.terrain.NativeTerrain.openSurface(child(selected),32L*1024*1024))
+      { return surface.mapRaster(request,layer,stop); }
+      finally { calculating=false; }
+    }
+  }
+
   public <T> T calculate(long cacheBytes,Calculation<T> calculation) throws IOException
   {
     if(calculation==null) throw new IllegalArgumentException("Missing DEM calculation");

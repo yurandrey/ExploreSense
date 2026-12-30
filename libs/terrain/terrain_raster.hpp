@@ -3,6 +3,7 @@
 
 #include "terrain/terrain_derivatives.hpp"
 
+#include <cstdint>
 #include <vector>
 
 namespace terrain
@@ -48,4 +49,24 @@ private:
   double m_azimuth, m_elevation;
   std::vector<RasterPixel> m_pixels;
 };
+// Standard XYZ tiles: z=0 is the world, x eastwards, y southwards.
+// The map adapter must translate the engine's tile indices explicitly.
+// Pixel centers are inverse Web Mercator; stencils use local DEM spacing,
+// never screen-pixel spacing. No downsampling/antialiasing yet.
+struct MapRasterRequest
+{
+  int zoom, x, y, side;
+  double azimuthDegrees, elevationDegrees;
+  void Validate() const;
+  Point PointAt(int row, int column) const;
+};
+enum class MapRasterLayer { Slope, Aspect, Hillshade };
+
+// Bounded row window in a single tile, north-up, row-major. Caller holds
+// one immutable dataset lease across windows. No partial result on failure.
+std::vector<RasterPixel> CalculateMapRasterRows(IElevationSurface const & surface,
+    MapRasterRequest const & request, int firstRow, int rowCount, std::stop_token stop = {});
+// Straight ARGB8888 preview palette; no-data and missing tiles transparent.
+// Renderer controls opacity, blending, filtering and final style.
+std::uint32_t MapRasterArgb(MapRasterLayer layer, RasterPixel const & pixel);
 }  // namespace terrain

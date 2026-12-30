@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <numbers>
 #include <stdexcept>
 #include <utility>
 
@@ -126,5 +127,106 @@ Raster Raster::Calculate(IElevationSurface const & surface, Point const & origin
     throw std::runtime_error("Terrain source changed during raster");
   CheckCancelled(stop);
   return result;
+}
+void MapRasterRequest::Validate() const
+{
+  if (zoom < 0 || zoom > 22 || side < 1 || side > Raster::kMaxSide ||
+      !(azimuthDegrees >= 0.0 && azimuthDegrees <= 360.0) ||
+      !(elevationDegrees >= 0.0 && elevationDegrees <= 90.0))
+    throw std::invalid_argument("Invalid map raster request");
+  int const count = 1 << zoom;
+  if (x < 0 || y < 0 || x >= count || y >= count)
+    throw std::invalid_argument("Invalid XYZ tile");
+}
+
+Point MapRasterRequest::PointAt(int row, int column) const
+{
+  Validate();
+  if (row < 0 || row >= side || column < 0 || column >= side)
+    throw std::out_of_range("Map raster pixel");
+  double const n = static_cast<double>(1 << zoom);
+  double const u = (x + (column + 0.5) / side) / n;
+  double const v = (y + (row + 0.5) / side) / n;
+  // Same inverse spherical Mercator as the engine's YToLat, expressed
+  // without its renderer/base dependencies. CoMaps y points north.
+  double constexpr pi = std::numbers::pi_v<double>;
+  return {2.0 * std::atan(std::tanh(0.5 * pi * (1.0 - 2.0 * v))) * 180.0 / pi,
+          360.0 * u - 180.0};
+}
+
+std::vector<RasterPixel> CalculateMapRasterRows(IElevationSurface const & surface,
+    MapRasterRequest const & request, int firstRow, int rowCount, std::stop_token stop)
+{
+  request.Validate();
+  if (firstRow < 0 || firstRow >= request.side || rowCount < 1 || rowCount > request.side - firstRow)
+    throw std::invalid_argument("Invalid map raster row window");
+  CheckCancelled(stop);
+  auto const info = surface.GetInfo();
+  std::vector<RasterPixel> result;
+  result.reserve(static_cast<std::size_t>(rowCount * request.side));
+  for (int row = firstRow; row < firstRow + rowCount; ++row)
+    for (int col = 0; col < request.side; ++col)
+    {
+      CheckCancelled(stop);
+      auto const d = CalculateDerivatives(surface, request.PointAt(row, col), stop);
+      float const aspect = static_cast<float>(d.aspectDegrees);
+      result.push_back({d.status, static_cast<float>(d.slopeDegrees),
+          aspect == 360.0f ? 0.0f : aspect,
+          static_cast<float>(d.Hillshade(request.azimuthDegrees, request.elevationDegrees))});
+    }
+  if (!(info == surface.GetInfo()))
+    throw std::runtime_error("Terrain source changed during map raster");
+  CheckCancelled(stop);
+  return result;
+}
+
+std::uint32_t MapRasterArgb(MapRasterLayer layer, RasterPixel const & pixel)
+{
+  if (layer != MapRasterLayer::Slope && layer != MapRasterLayer::Aspect && layer != MapRasterLayer::Hillshade)
+    throw std::invalid_argument("Unknown map raster layer");
+  if (pixel.status != DerivativeStatus::Available)
+    return 0;
+  auto const rgb = [](int r, int g, int b) {
+    return 0xff000000u | (static_cast<std::uint32_t>(r) << 16) |
+        (static_cast<std::uint32_t>(g) << 8) | static_cast<std::uint32_t>(b);
+  };
+  auto const rounded = [](double x) { return static_cast<int>(std::lround(x)); };
+  switch (layer)
+  {
+  case MapRasterLayer::Hillshade:
+  {
+    if (!(pixel.hillshade >= 0.0f && pixel.hillshade <= 1.0f))
+      throw std::invalid_argument("Invalid hillshade");
+    int const gray = rounded(static_cast<double>(pixel.hillshade) * 255.0);
+    return rgb(gray, gray, gray);
+  }
+  case MapRasterLayer::Slope:
+  {
+    if (!(pixel.slopeDegrees >= 0.0f && pixel.slopeDegrees <= 90.0f))
+      throw std::invalid_argument("Invalid slope");
+    double const t = static_cast<double>(pixel.slopeDegrees) / 45.0;
+    if (t <= 1.0) return rgb(rounded(48 + 207 * t), rounded(150 + 75 * t), 64);
+    return rgb(255, rounded(225 - 180 * (t - 1)), 64);
+  }
+  case MapRasterLayer::Aspect:
+  {
+    if (std::isnan(pixel.aspectDegrees)) return rgb(160,160,160);
+    if (!(pixel.aspectDegrees >= 0.0f && pixel.aspectDegrees < 360.0f))
+      throw std::invalid_argument("Invalid aspect");
+    double const h = static_cast<double>(pixel.aspectDegrees) / 60.0;
+    int const x = rounded(180 * (1 - std::abs(std::fmod(h, 2.0) - 1)));
+    switch (static_cast<int>(h))
+    {
+    case 0: return rgb(220,40+x,40);
+    case 1: return rgb(40+x,220,40);
+    case 2: return rgb(40,220,40+x);
+    case 3: return rgb(40,40+x,220);
+    case 4: return rgb(40+x,40,220);
+    case 5: return rgb(220,40,40+x);
+    }
+    break;
+  }
+  }
+  throw std::invalid_argument("Invalid map raster color");
 }
 }  // namespace terrain
