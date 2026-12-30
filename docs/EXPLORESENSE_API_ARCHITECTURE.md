@@ -403,3 +403,33 @@ multi-record atomicity or cross-segment replay continuity. The storage
 namespace is private to one serialized writer. Real filesystem adapters,
 bounded background drain, session manifest, continuous replay across
 segments, UI and long-running device tests remain open. No APK request.
+
+## Capture controller and immutable ESJ1 seal (experimental API 0.12)
+
+CaptureController owns exclusive serialized access to a capture core and
+journal. Start requires an unused journal, chooses rotation threshold
+(default 1024, 1..2047), starts a 2048-event buffer. Pump rotates after
+threshold, publishes one segment per call and retains the exact pending
+segment on errors/unknown outcomes. The active buffer may continue filling;
+Stop immediately takes the final tail even when the previous segment is
+blocked. At most two retained segments plus bounded temporary encode/read
+memory; overflow, clock reset or forced end at ordinal limit stop capture
+and mark it incomplete. No automatic I/O in sensor ingress. Pump is a
+blocking serialized worker step, not a thread or real-time scheduling
+guarantee; the platform must schedule it and report failures, retain the
+controller until drained, and avoid competing direct capture calls.
+Uncommitted memory can be lost on process death.
+
+ESJ1 is a 73-byte final manifest: ASCII ESJ1, big-endian u32 count,
+strict u8 incomplete flag, SHA-256 of concatenated SHA-256 digests of
+each complete canonical ESC1 segment in ordinal order, SHA-256 of preceding
+41 bytes. Seal verifies expected contiguous count and absence of an
+immediate extra slot, chronology and all segment checksums; Limit and
+ClockReset imply incomplete. Atomically create once, exact retry succeeds;
+new appends after seal conflict. Inspect distinguishes unsealed prefix,
+sealed incomplete, sealed without known loss, invalid or unreadable.
+A valid manifest detects missing expected slots and changed segment data;
+no authentication or guarantee that sensors supplied every measurement.
+No enumeration of arbitrary hidden slots past the first missing record.
+No cross-segment replay continuity yet. Real asynchronous worker and
+physical storage/OS integration remain open. No APK request.

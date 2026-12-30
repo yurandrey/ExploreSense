@@ -15,6 +15,14 @@ struct JournalRecovery
   std::size_t nextIndex;
 };
 
+struct JournalInspection
+{
+  RecordStatus status;
+  std::size_t nextIndex;
+  bool sealed;
+  bool complete; // Cleanly sealed with no known loss; not proof of sensor delivery.
+};
+
 // Private append-only sequence of ESC1 segments. One serialized owner, one
 // unique journal ID per recording session. IDs are logical ASCII, not paths.
 // Slots are immutable through this API. Append retries must use exactly the
@@ -30,9 +38,16 @@ public:
   // inspected, NOT proof of clean shutdown or absence of a missing tail.
   // An invalid/unreadable segment stops recovery, without deleting it.
   JournalRecovery Recover() const;
+  // Immutable final manifest binds the exact ordered segment contents.
+  // Only an explicit seal is evidence of normal finalization. No append
+  // after seal, except an identical retry of an existing segment.
+  RecordStatus Seal(std::size_t expectedSegments, bool incomplete);
+  JournalInspection Inspect() const;
 
 private:
   std::string Key(std::size_t index) const;
+  std::string SealKey() const;
+  RecordStatus BuildSeal(std::size_t count, bool incomplete, std::vector<std::uint8_t> & bytes) const;
   IRecordStorage & m_storage;
   std::string m_id;
 };

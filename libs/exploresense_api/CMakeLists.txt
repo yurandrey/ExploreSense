@@ -5,6 +5,7 @@ omim_add_library(${PROJECT_NAME}
   capture_api.hpp measurement_replay.hpp measurement_replay.cpp
   capture_codec.hpp capture_codec.cpp
   capture_journal.hpp capture_journal.cpp
+  capture_controller.hpp capture_controller.cpp
   reference_network.hpp reference_network.cpp
   task_api.hpp task_coordinator.hpp task_coordinator.cpp
 )
