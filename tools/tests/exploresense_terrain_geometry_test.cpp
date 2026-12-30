@@ -13,6 +13,8 @@
 #include "terrain/terrain_block_cache.hpp"
 #include "terrain/terrain_io_adapters.hpp"
 #include "terrain/terrain_copernicus_record.hpp"
+#include "terrain/terrain_copernicus_catalog.hpp"
+#include "terrain/terrain_copernicus_surface.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -154,6 +156,30 @@ private:
 
 // These fixtures deliberately have the inherited Reader/FileWriter method
 // signatures, so the adapters are instantiated in the isolated native suite.
+class MemoryDirectory final : public terrain::ICopernicusDirectory
+{
+public:
+  std::vector<terrain::CatalogEntry> List(std::size_t limit) const override
+  {
+    if(entries.size()>limit) throw std::runtime_error("fixture inventory overflow");
+    return entries;
+  }
+  std::shared_ptr<terrain::IHeightBlockReader const> Open(std::string const & name) const override
+  {
+    ++opens;
+    auto const it=files.find(name);
+    return it==files.end()?nullptr:it->second;
+  }
+  void Add(std::string name,std::vector<std::uint8_t> bytes)
+  {
+    entries.push_back({name,bytes.size(),true});
+    files.emplace(std::move(name),std::make_shared<MemoryHeightReader>(std::move(bytes)));
+  }
+  std::vector<terrain::CatalogEntry> entries;
+  std::map<std::string,std::shared_ptr<MemoryHeightReader>> files;
+  mutable std::size_t opens=0;
+};
+
 class NativeMemoryReader
 {
 public:
@@ -1424,6 +1450,188 @@ int main()
   terrain::HeightBlockCache invalidCropCache;
   ThrowsRuntimeError([&] { (void)invalidCropCache.HeightAt(invalidCrop,0,0); }, "cropped block checked before caching");
   Check(invalidCropCache.EntryCount()==0, "invalid crop not cached");
-  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file/cache/manifest: " << g_checks << " checks passed\n";
+  // A directory lease describes a single immutable selected release.
+  auto directory=std::make_shared<MemoryDirectory>();
+  directory->Add("dataset.esd",manifest.Bytes());
+  directory->Add(polarKey.RecordName(),polarWriter.bytes);
+  directory->Add(".tile-pending.tmp",{1,2});
+  terrain::CopernicusCatalog catalog(directory,65536);
+  Check(catalog.Coverage().tiles==std::vector<TileKey>{polarKey},"catalog exact tile inventory");
+  Check(catalog.Coverage().recordBytes==polarWriter.bytes.size(),"catalog actual record bytes");
+  Check(catalog.Coverage().budget==manifest.Budget(),"catalog declared quota");
+  Check(catalog.Coverage().interruptedImports==1,"catalog interrupted imports reported");
+  Check(catalog.OpenCount()==0,"inventory retains no opened records");
+  Check(catalog.Contains(polarKey)&&!catalog.Contains(TileKey(0,0)),"catalog presence");
+  auto const beforeMissing=directory->opens;
+  Check(catalog.Sample(TileKey(0,0),0,0).status==terrain::ReadingStatus::NoTile,"catalog missing tile");
+  Check(directory->opens==beforeMissing,"absent tile does not attempt disk open");
+  Near(catalog.Sample(polarKey,0,0).heightMeters,12.4,1e-10,"catalog known sample");
+  Check(catalog.Sample(polarKey,0,120).status==terrain::ReadingStatus::NoData,"catalog void sample");
+  Check(catalog.OpenCount()==1,"catalog opened record reused");
+  Check(directory->opens==beforeMissing+1,"catalog sample cache reuses handle");
+  Check(catalog.CachedSampleBytes()<=65536,"catalog bounded sample cache");
+  catalog.ClearCache();
+  Check(catalog.OpenCount()==0&&catalog.CachedSampleBytes()==0,"catalog cache clears both levels");
+  catalog.VerifyAll();
+  ThrowsOutOfRange([&]{(void)catalog.Sample(polarKey,1201,0);},"catalog sample bounds");
+  ThrowsRuntimeError([&]{(void)catalog.Sample(polarKey,0,0,contourStop.get_token());},"catalog cancellation");
+  Check(terrain::ParseRecordName("S90W180.estb")==polarKey,"canonical signed filename parsed");
+  Throws([]{(void)terrain::ParseRecordName("S00E000.estb");},"negative zero filename rejected");
+  Throws([]{(void)terrain::ParseRecordName("n00e000.estb");},"noncanonical case rejected");
+  Throws([]{(void)terrain::ParseRecordName("../N00E000.estb");},"path rejected");
+  auto duplicateDirectory=std::make_shared<MemoryDirectory>(*directory);
+  duplicateDirectory->entries.push_back(duplicateDirectory->entries.front());
+  ThrowsRuntimeError([&]{terrain::CopernicusCatalog invalid(duplicateDirectory);},"duplicate inventory rejected");
+  auto aliasDirectory=std::make_shared<MemoryDirectory>(*directory);
+  aliasDirectory->entries[1].regular=false;
+  ThrowsRuntimeError([&]{terrain::CopernicusCatalog invalid(aliasDirectory);},"nonregular record rejected");
+  auto badSizeDirectory=std::make_shared<MemoryDirectory>(*directory);
+  ++badSizeDirectory->entries[1].size;
+  ThrowsRuntimeError([&]{terrain::CopernicusCatalog invalid(badSizeDirectory);},"record size mismatch rejected");
+  auto badBindingDirectory=std::make_shared<MemoryDirectory>();
+  badBindingDirectory->Add("dataset.esd",otherManifest.Bytes());
+  badBindingDirectory->Add(polarKey.RecordName(),polarWriter.bytes);
+  ThrowsRuntimeError([&]{terrain::CopernicusCatalog invalid(badBindingDirectory);},"foreign release rejected in inventory");
+  auto damagedDirectory=std::make_shared<MemoryDirectory>(*directory);
+  damagedDirectory->files[polarKey.RecordName()]=std::make_shared<MemoryHeightReader>(polarWriter.bytes);
+  terrain::CopernicusCatalog damagedCatalog(damagedDirectory);
+  damagedDirectory->files.at(polarKey.RecordName())->Flip(polarWriter.bytes.size()-1);
+  ThrowsRuntimeError([&]{damagedCatalog.VerifyAll();},"catalog verify detects payload damage");
+  auto disappearedDirectory=std::make_shared<MemoryDirectory>(*directory);
+  terrain::CopernicusCatalog disappearedCatalog(disappearedDirectory);
+  disappearedDirectory->files.erase(polarKey.RecordName());
+  ThrowsRuntimeError([&]{(void)disappearedCatalog.Sample(polarKey,0,0);},"declared vanished record is error, not absent tile");
+  auto missingManifest=std::make_shared<MemoryDirectory>();
+  ThrowsRuntimeError([&]{terrain::CopernicusCatalog invalid(missingManifest);},"catalog requires manifest");
+  // Real-size registered synthetic grids for cross-tile interpolation.
+  class RegisteredGrid final : public terrain::IRegularNodeGrid
+  {
+  public:
+    RegisteredGrid(TileKey key, bool cropped, double offset)
+      : m_key(key), m_cropped(cropped), m_offset(offset) {}
+    terrain::Datum GetDatum() const override { return terrain::Datum::Egm2008; }
+    std::size_t Rows() const override { return 1201; }
+    std::size_t Columns() const override { return terrain::CopernicusColumns(CopernicusProduct::Glo90,m_key); }
+    double LatitudeAt(std::size_t r) const override { return m_key.South()+1-static_cast<double>(r)/1200.0; }
+    double LongitudeAt(std::size_t c) const override { return m_key.West()+static_cast<double>(c)/static_cast<double>(Columns()-1); }
+    double HeightAt(std::size_t r,std::size_t c) const override
+    {
+      if(m_cropped && (r==Rows()-1 || c==Columns()-1)) return std::numeric_limits<double>::quiet_NaN();
+      return m_offset + static_cast<double>(r)*0.2 + static_cast<double>(c)*0.4;
+    }
+  private:
+    TileKey m_key;
+    bool m_cropped;
+    double m_offset;
+  };
+  auto addGrid=[&](MemoryDirectory & dir,CopernicusManifest const & mf,TileKey key,double offset) {
+    RegisteredGrid grid(key,mf.Layout()==CopernicusLayout::CroppedCog,offset);
+    NativeMemoryWriter writer;
+    terrain::StageAdapter stage(writer);
+    terrain::WriteCopernicusRecord(stage,mf,key,grid);
+    dir.Add(key.RecordName(),std::move(writer.bytes));
+  };
+  auto seamDirectory=std::make_shared<MemoryDirectory>();
+  seamDirectory->Add("dataset.esd",manifest.Bytes());
+  addGrid(*seamDirectory,manifest,TileKey(85,30),100);
+  auto northOnly=std::make_shared<terrain::CopernicusCatalog>(seamDirectory,65536);
+  terrain::CopernicusSurface northSurface(northOnly);
+  Check(northSurface.GetElevation(Point(85+0.5/1200,30.25)).status==terrain::ReadingStatus::NoTile,
+      "missing south owner remains unknown");
+  auto bothDirectory=std::make_shared<MemoryDirectory>(*seamDirectory);
+  addGrid(*bothDirectory,manifest,TileKey(84,30),200);
+  auto both=std::make_shared<terrain::CopernicusCatalog>(bothDirectory,65536);
+  terrain::CopernicusSurface surface(both);
+  Check(surface.GetInfo().datum==terrain::Datum::Egm2008,"surface provenance");
+  Near(surface.GetElevation(Point(85+0.5/1200,30.25)).heightMeters,
+      (100+1199*0.2+30*0.4+200+60*0.4)/2,1e-8,"different-width south row blend");
+  Near(surface.GetElevation(Point(85,30.25)).heightMeters,224,1e-8,"exact latitude boundary uses south owner");
+  Near(surface.GetElevation(Point(85.5,30.25)).heightMeters,232,1e-8,"interior native sample");
+  Near(surface.GetSpacingAt(Point(85,30.25)).longitudeDegrees,1.0/120,1e-12,"stencil coarsest latitude band");
+  Near(surface.GetSpacingAt(Point(84.5,30.25)).longitudeDegrees,1.0/240,1e-12,"stencil native spacing");
+  Check(surface.GetElevation(Point(85.5,30+119.5/120)).status==terrain::ReadingStatus::NoTile,
+      "missing east owner remains unknown");
+  Near(surface.GetElevation(Point(85.5,30+119.0/120)).heightMeters,267.6,1e-8,
+      "zero-weight east neighbor not required");
+  Check(surface.GetElevation(Point(-90,0)).status==terrain::ReadingStatus::NoData,"global cropped south row void");
+
+  auto dateDirectory=std::make_shared<MemoryDirectory>();
+  dateDirectory->Add("dataset.esd",manifest.Bytes());
+  addGrid(*dateDirectory,manifest,TileKey(85,179),100);
+  addGrid(*dateDirectory,manifest,TileKey(85,-180),300);
+  terrain::CopernicusSurface dateSurface(std::make_shared<terrain::CopernicusCatalog>(dateDirectory));
+  Near(dateSurface.GetElevation(Point(85.5,179+119.5/120)).heightMeters,(267.6+420)/2,1e-8,
+      "cropped dateline east interpolation");
+  Near(dateSurface.GetElevation(Point(85.5,180)).heightMeters,420,1e-8,"dateline exact owner");
+
+  auto const closedManifest=CopernicusManifest::Create(CopernicusProduct::Glo90,
+      CopernicusLayout::ClosedDged,u"fixture",u"fixture",10000000);
+  auto closedDirectory=std::make_shared<MemoryDirectory>();
+  closedDirectory->Add("dataset.esd",closedManifest.Bytes());
+  addGrid(*closedDirectory,closedManifest,TileKey(85,179),100);
+  terrain::CopernicusSurface closedSurface(std::make_shared<terrain::CopernicusCatalog>(closedDirectory));
+  Near(closedSurface.GetElevation(Point(85.5,-180)).heightMeters,268,1e-8,"closed dateline alternate owner");
+  Check(closedSurface.GetElevation(Point(85.5,-179.999)).status==terrain::ReadingStatus::NoTile,
+      "closed grid never extrapolates");
+  Near(closedSurface.GetElevation(Point(85.5,179+30.5/120)).heightMeters,232.2,1e-8,
+      "closed grid bilinear interpolation");
+  std::stop_source surfaceStop;
+  terrain::CopernicusSurface cancelledSurface(both,surfaceStop.get_token());
+  surfaceStop.request_stop();
+  ThrowsRuntimeError([&]{(void)cancelledSurface.GetElevation(Point(85,30));},"surface cancellation");
+
+  // 17 records exercise the independent handle limit. Retargeting the
+  // signed longitude header is valid for identical native widths.
+  auto manyDirectory=std::make_shared<MemoryDirectory>();
+  manyDirectory->Add("dataset.esd",manifest.Bytes());
+  for(int w=-180;w<-163;++w)
+  {
+    auto bytes=polarWriter.bytes;
+    auto word=static_cast<std::uint32_t>(w);
+    for(std::size_t i=0;i<4;++i) bytes[8+i]=static_cast<std::uint8_t>(word>>(24-8*i));
+    manyDirectory->Add(TileKey(-90,w).RecordName(),std::move(bytes));
+  }
+  terrain::CopernicusCatalog manyCatalog(manyDirectory,65536);
+  for(int w=-180;w<-163;++w)
+    Near(manyCatalog.Sample(TileKey(-90,w),0,0).heightMeters,12.4,1e-10,"catalog handle bound sample");
+  Check(manyCatalog.OpenCount()==16,"catalog handle limit");
+  auto const beforeReopen=manyDirectory->opens;
+  (void)manyCatalog.Sample(TileKey(-90,-180),0,0);
+  Check(manyDirectory->opens==beforeReopen+1,"oldest opened record evicted");
+  Check(manyCatalog.CachedSampleBytes()<=65536,"catalog sample bound independent of handle limit");
+
+  // Force total quota overflow with two individually admissible raw records.
+  auto const minimumBudget=manifest.MaximumRecordBytes(polarKey);
+  auto const smallManifest=CopernicusManifest::Create(CopernicusProduct::Glo90,
+      CopernicusLayout::CroppedCog,u"quota",u"fixture",minimumBudget);
+  std::vector<std::vector<std::uint8_t>> rawPolarBlocks;
+  for(std::size_t by=0;by<10;++by)
+  {
+    auto const nr=std::min<std::size_t>(128,1201-by*128);
+    std::vector<std::uint16_t> codes(nr*121,5062);
+    for(std::size_t row=0;row<nr;++row) codes[row*121+120]=65535;
+    if(by==9) std::fill(codes.end()-121,codes.end(),65535);
+    auto bytes=terrain::PackHeightPayload(codes,nr,121,terrain::HeightPayload::Raw);
+    bytes.insert(bytes.begin(),0);
+    rawPolarBlocks.push_back(std::move(bytes));
+  }
+  auto const rawPolarPayload=BuildEgbFixture(1201,121,rawPolarBlocks);
+  auto quotaDirectory=std::make_shared<MemoryDirectory>();
+  quotaDirectory->Add("dataset.esd",smallManifest.Bytes());
+  for(int w=-180;w<-178;++w)
+  {
+    std::vector<std::uint8_t> bytes;
+    AppendWord(bytes,0x45535434);AppendWord(bytes,static_cast<std::uint32_t>(-90));
+    AppendWord(bytes,static_cast<std::uint32_t>(w));
+    auto const & binding=smallManifest.Binding();
+    bytes.insert(bytes.end(),binding.begin(),binding.end());
+    bytes.insert(bytes.end(),rawPolarPayload.begin()+12,rawPolarPayload.begin()+44);
+    bytes.insert(bytes.end(),rawPolarPayload.begin(),rawPolarPayload.end());
+    Check(bytes.size()==minimumBudget,"single raw record exactly fits quota");
+    quotaDirectory->Add(TileKey(-90,w).RecordName(),std::move(bytes));
+  }
+  ThrowsRuntimeError([&]{terrain::CopernicusCatalog invalid(quotaDirectory);},"aggregate quota checked");
+
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file/cache/manifest/catalog/surface: " << g_checks << " checks passed\n";
   return 0;
 }

@@ -30,6 +30,10 @@ set(SRC
   terrain_io_adapters.hpp
   terrain_copernicus_record.hpp
   terrain_copernicus_record.cpp
+  terrain_copernicus_catalog.hpp
+  terrain_copernicus_catalog.cpp
+  terrain_copernicus_surface.hpp
+  terrain_copernicus_surface.cpp
   terrain_sha256.cpp
   terrain_sha256.hpp
 )
