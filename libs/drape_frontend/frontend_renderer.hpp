@@ -59,6 +59,8 @@ namespace gui
 class LayerRenderer;
 }  // namespace gui
 
+namespace terrain { struct MapContourFrame; }
+
 namespace df
 {
 class DebugRectRenderer;
@@ -351,6 +353,13 @@ private:
   drape_ptr<ScreenQuadRenderer> m_screenQuadRenderer;
   drape_ptr<GpsTrackRenderer> m_gpsTrackRenderer;
   drape_ptr<DrapeApiRenderer> m_drapeApiRenderer;
+  // Independent from debug/API lines and raster frames.
+  drape_ptr<DrapeApiRenderer> m_terrainContourRenderer;
+  std::shared_ptr<terrain::MapContourFrame const> m_terrainContourFrame;
+  uint64_t m_terrainContourRevision=0,m_terrainContourContextEpoch=1;
+  bool m_terrainContourDark=false;
+  bool m_terrainContourBuildPending=false;
+  void RequestTerrainContourBuild();
 
   drape_ptr<dp::OverlayTree> m_overlayTree;
   // Actually, it holds displacing Bookmark titles. The tree named after SearchMarkLayer.

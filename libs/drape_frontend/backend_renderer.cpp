@@ -1,3 +1,4 @@
+#include <exception>
 #include "drape_frontend/backend_renderer.hpp"
 
 #include "drape_frontend/batcher_bucket.hpp"
@@ -573,6 +574,27 @@ void BackendRenderer::AcceptMessage(ref_ptr<Message> message)
     m_readManager->SetIsolinesEnabled(msg->IsEnabled());
     m_commutator->PostMessage(ThreadsCommutator::RenderThread, make_unique_dp<EnableIsolinesMessage>(msg->IsEnabled()),
                               MessagePriority::Normal);
+    break;
+  }
+
+  case Message::Type::TerrainContourBuild:
+  {
+    ref_ptr<TerrainContourBuildMessage> msg=message;
+    CHECK(m_context != nullptr, ());
+    std::vector<drape_ptr<DrapeApiRenderProperty>> properties;
+    try
+    {
+      if(msg->m_frame)
+        m_drapeApiBuilder->BuildTerrainContours(m_context,*msg->m_frame,msg->m_dark,m_texMng,properties);
+    }
+    catch(std::exception const &)
+    {
+      properties.clear();
+      LOG(LWARNING, ("Terrain contour geometry unavailable"));
+    }
+    m_commutator->PostMessage(ThreadsCommutator::RenderThread,
+        make_unique_dp<TerrainContourFlushMessage>(msg->m_revision,msg->m_contextEpoch,
+            std::move(properties)),MessagePriority::Normal);
     break;
   }
 

@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — contour resource upload and manual interval (2026-12-31)
+
+Source c593d9e passed all Core Check 52852218228 jobs (250 Java + 10 host JNI tests in terrain suite) and Repository Check 52852218144. Synthetic 128px preview timing 52.962/44.432/38.435 ms (host, fresh sessions, not GPU or Pixel). Added manual contour interval, bounded validated projected batches and independent Drape line resource-thread pass with revisions/context epoch; not yet connected to a live contour producer or UI and full engine compile pending. No label drawing yet. Cache experiment pending. EGM2008 and Codeberg remain open. No APK request. New checks pending.
+
+
 ## V0.5.2 — live phone-direction slope and cache baseline (2026-12-31)
 
 Source 2cf41a4 passed all [Core Check 52850898930](https://github.com/yurandrey/ExploreSense/actions/runs/52850898930) jobs and Repository Check 52850898884. User approved disposable local LRU derived cache, configurable default 1 GiB and performance evaluation; disk cache not yet implemented. Direction dialog adds live true heading slope with manual mode retained, foreground-only demand, stale/low-quality rejection, no DEM reads or new location/network requests on rotation. Added shared heading gating test and 128px timing baseline (12 mandatory emulator cases), no timing pass threshold. Android UI/physical compass and GPU performance not verified. Drape contours, EGM2008 and Codeberg remain open. No new APK request in this slice; build authority already granted. New checks pending.

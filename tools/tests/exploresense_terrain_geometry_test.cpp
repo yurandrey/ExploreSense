@@ -505,6 +505,33 @@ void MapContourTileTests()
   Check(!frame.strokes.empty() && frame.intervalMeters==20 &&
         frame.majorIntervalMeters==100,"Projected contour frame");
   Check(frame==BuildMapContourFrame(std::array{b,a},spacing),"Arrival independent contour frame");
+  auto const batches=BatchMapContourStrokes(frame);
+  std::vector<bool> submitted(frame.strokes.size(),false);
+  for(auto const & batch:batches)
+  {
+    Check(batch.key.zoom==frame.zoom && !batch.indices.empty() &&
+        batch.indices.size()<=512,"Bounded local contour batch");
+    for(auto const index:batch.indices)
+    {
+      Check(index<submitted.size() && !submitted[index],"Each contour stroke submitted once");
+      submitted[index]=true;
+    }
+  }
+  Check(std::all_of(submitted.begin(),submitted.end(),[](bool v){return v;}),"Complete contour batches");
+  auto badFrame=frame;
+  badFrame.strokes.front().to.x=180;
+  Throws([&]{(void)BatchMapContourStrokes(badFrame);},"Reject world spanning contour");
+  badFrame=frame;badFrame.strokes.front().from.x=std::numeric_limits<double>::quiet_NaN();
+  Throws([&]{badFrame.Validate();},"Reject nonfinite contour");
+  auto manual=left;manual.intervalMeters=5;
+  auto const detailed=CalculateMapContours(ramp,manual);
+  Check(detailed.intervalMeters==5 && detailed.majorIntervalMeters==25,
+        "Manual contour interval");
+  Check(BuildMapContourFrame(std::array{detailed},spacing).intervalMeters==5,
+        "Manual frame interval preserved");
+  Throws([&]{(void)BuildMapContourFrame(std::array{detailed,b},spacing);},"Reject mixed intervals");
+  manual.intervalMeters=7;
+  Throws([&]{manual.Validate();},"Reject unsupported manual interval");
   for(auto const & line:frame.strokes)
     Check(line.from.x>=bounds.west-1e-10 && line.to.x<=bounds.east+(bounds.east-bounds.west)+1e-10 &&
           line.from.y>=bounds.south-1e-10 && line.to.y<=bounds.north+1e-10,"Projected line bounds");

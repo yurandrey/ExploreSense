@@ -82,6 +82,9 @@ std::string DebugPrint(Message::Type msgType)
   case Message::Type::DrapeApiRemove: return "DrapeApiRemove";
   case Message::Type::DrapeApiFlush: return "DrapeApiFlush";
   case Message::Type::TerrainRasterFrame: return "TerrainRasterFrame";
+  case Message::Type::TerrainContourFrame: return "TerrainContourFrame";
+  case Message::Type::TerrainContourBuild: return "TerrainContourBuild";
+  case Message::Type::TerrainContourFlush: return "TerrainContourFlush";
   case Message::Type::SetCustomFeatures: return "SetCustomFeatures";
   case Message::Type::RemoveCustomFeatures: return "RemoveCustomFeatures";
   case Message::Type::SetTrackedFeatures: return "SetTrackedFeatures";

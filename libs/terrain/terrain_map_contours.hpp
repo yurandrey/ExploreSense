@@ -15,6 +15,7 @@ struct MapContourRequest
   MapTileKey key;
   int cells = 128;  // 32, 64, 128 or 256; same grid at this zoom across neighbors.
   bool hachures = true;
+  int intervalMeters = 0;  // 0 = automatic; explicit 5/10/20/25/50/100/200.
   void Validate() const;
   ContourPoint NodeAt(int row,int column) const;
 };
@@ -64,6 +65,7 @@ struct MapContourFrame
   std::vector<MapContourStroke> strokes;
   std::vector<MapContourLabel> labels;
   bool operator==(MapContourFrame const &) const = default;
+  void Validate() const;
 };
 
 // Combine one generation's visible tiles. Caller must hold a stable
@@ -74,4 +76,14 @@ struct MapContourFrame
 // the renderer's responsibility. No geographic snapping or void bridging.
 MapContourFrame BuildMapContourFrame(std::span<MapContourTile const> tiles,
     double labelSpacingProjectedDegrees,std::stop_token stop = {});
+// Group by projected midpoint tile, then split into bounded local batches.
+// Indices refer to the immutable frame, with no geometry copies. Using a
+// local tile center avoids loss of float precision at detailed zooms.
+struct MapContourDrawBatch
+{
+  MapTileKey key;
+  std::vector<std::size_t> indices;
+};
+std::vector<MapContourDrawBatch> BatchMapContourStrokes(MapContourFrame const & frame,
+    std::stop_token stop = {});
 }  // namespace terrain

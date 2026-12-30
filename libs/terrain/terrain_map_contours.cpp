@@ -71,6 +71,15 @@ private:
 };
 }  // namespace
 
+namespace
+{
+bool AllowedInterval(int interval)
+{
+  return interval==5 || interval==10 || interval==20 || interval==25 ||
+      interval==50 || interval==100 || interval==200;
+}
+}
+
 int MapContourInterval(int zoom,SurfaceInfo const & info)
 {
   MapTileKey{zoom,0,0}.Validate();
@@ -84,7 +93,8 @@ int MapContourInterval(int zoom,SurfaceInfo const & info)
 void MapContourRequest::Validate() const
 {
   key.Validate();
-  if(key.zoom<10 || (cells!=32 && cells!=64 && cells!=128 && cells!=256))
+  if(key.zoom<10 || (cells!=32 && cells!=64 && cells!=128 && cells!=256) ||
+      (intervalMeters!=0 && !AllowedInterval(intervalMeters)))
     throw std::invalid_argument("Invalid map contour request");
 }
 ContourPoint MapContourRequest::NodeAt(int row,int column) const
@@ -102,7 +112,7 @@ MapContourTile CalculateMapContours(IElevationSurface const & surface,
   auto const info=surface.GetInfo();
   if(info.datum!=Datum::Egm2008)
     throw std::invalid_argument("Map contours require EGM2008 heights");
-  int const interval=MapContourInterval(request.key.zoom,info);
+  int const interval=request.intervalMeters==0?MapContourInterval(request.key.zoom,info):request.intervalMeters;
   SampledGrid grid(surface,request,info.datum,stop);
   auto const cells=static_cast<std::size_t>(request.cells);
   auto extracted=ExtractContours(grid,0,cells,0,cells,interval,kMaxContourSegments,stop);
@@ -166,7 +176,7 @@ MapContourFrame BuildMapContourFrame(std::span<MapContourTile const> tiles,
   auto const & first=tiles.front();
   first.key.Validate();
   if(first.source.datum!=Datum::Egm2008 || first.key.zoom<10 ||
-      first.intervalMeters!=MapContourInterval(first.key.zoom,first.source) ||
+      !AllowedInterval(first.intervalMeters) ||
       first.majorIntervalMeters!=first.intervalMeters*5)
     throw std::invalid_argument("Invalid contour frame source or interval");
   MapContourFrame result{first.key.zoom,first.intervalMeters,first.majorIntervalMeters,{},{}};
@@ -261,6 +271,78 @@ MapContourFrame BuildMapContourFrame(std::span<MapContourTile const> tiles,
     }
   }
   CheckCancelled(stop);
+  result.Validate();
+  return result;
+}
+
+void MapContourFrame::Validate() const
+{
+  MapTileKey{zoom,0,0}.Validate();
+  if(zoom<10 || !AllowedInterval(intervalMeters) || majorIntervalMeters!=intervalMeters*5 ||
+      strokes.size()>kMaxContourSegments || labels.size()>kMaxContourCandidates)
+    throw std::invalid_argument("Invalid contour render frame");
+  auto const point=[](MapContourPoint p) {
+    return p.x>=-180 && p.x<=180 && p.y>=-180 && p.y<=180;
+  };
+  double const tileWidth=360.0/(1<<zoom);
+  for(auto const & stroke:strokes)
+  {
+    if(!point(stroke.from) || !point(stroke.to) || stroke.from==stroke.to ||
+       std::abs(stroke.from.x-stroke.to.x)>tileWidth+1e-10 ||
+       std::abs(stroke.from.y-stroke.to.y)>tileWidth+1e-10)
+      throw std::invalid_argument("Invalid contour render segment");
+    switch(stroke.kind)
+    {
+    case MapContourStroke::Kind::Minor:
+      if(stroke.elevationMeters%intervalMeters!=0 || stroke.elevationMeters%majorIntervalMeters==0)
+        throw std::invalid_argument("Invalid minor contour");
+      break;
+    case MapContourStroke::Kind::Major:
+      if(stroke.elevationMeters%majorIntervalMeters!=0)
+        throw std::invalid_argument("Invalid major contour");
+      break;
+    case MapContourStroke::Kind::Hachure:
+      if(stroke.elevationMeters!=0) throw std::invalid_argument("Invalid hachure");
+      break;
+    default: throw std::invalid_argument("Unknown contour stroke kind");
+    }
+  }
+  for(auto const & label:labels)
+    if(!point(label.position) || label.elevationMeters%majorIntervalMeters!=0 ||
+       !(label.tangentDegrees>=0 && label.tangentDegrees<180))
+      throw std::invalid_argument("Invalid contour render label");
+}
+
+std::vector<MapContourDrawBatch> BatchMapContourStrokes(MapContourFrame const & frame,
+    std::stop_token stop)
+{
+  CheckCancelled(stop);
+  frame.Validate();
+  int const n=1<<frame.zoom;
+  double const step=360.0/n;
+  std::map<MapTileKey,std::vector<std::size_t>> groups;
+  for(std::size_t i=0;i<frame.strokes.size();++i)
+  {
+    CheckCancelled(stop);
+    auto const & s=frame.strokes[i];
+    double const x=(s.from.x+s.to.x)*0.5,y=(s.from.y+s.to.y)*0.5;
+    MapTileKey const key{frame.zoom,
+        std::clamp(static_cast<int>(std::floor((x+180)/step)),0,n-1),
+        std::clamp(static_cast<int>(std::floor((180-y)/step)),0,n-1)};
+    groups[key].push_back(i);
+    // 32 input tiles, with midpoint on a boundary possibly assigned
+    // to an adjacent tile. Reject arbitrary unbounded scatter.
+    if(groups.size()>128) throw std::invalid_argument("Contour draw group limit");
+  }
+  std::vector<MapContourDrawBatch> result;
+  for(auto const & [key,indices]:groups)
+    for(std::size_t start=0;start<indices.size();start+=512)
+    {
+      CheckCancelled(stop);
+      auto const count=std::min<std::size_t>(512,indices.size()-start);
+      auto const first=indices.begin()+static_cast<std::ptrdiff_t>(start);
+      result.push_back({key,std::vector<std::size_t>(first,first+static_cast<std::ptrdiff_t>(count))});
+    }
   return result;
 }
 }  // namespace terrain

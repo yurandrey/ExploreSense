@@ -1,3 +1,4 @@
+#include <stdexcept>
 #include "drape_frontend/drape_engine.hpp"
 
 #include "drape_frontend/backend_renderer.hpp"
@@ -894,6 +895,15 @@ void DrapeEngine::SetTerrainRasterFrame(terrain::MapTileFrame frame)
   frame.Validate();
   m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread,
       make_unique_dp<TerrainRasterFrameMessage>(std::move(frame)),MessagePriority::Normal);
+}
+
+void DrapeEngine::SetTerrainContourFrame(uint64_t revision,
+    std::shared_ptr<terrain::MapContourFrame const> frame,bool dark)
+{
+  if(revision==0) throw std::invalid_argument("Contour frame revision");
+  if(frame) frame->Validate();
+  m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread,
+      make_unique_dp<TerrainContourFrameMessage>(revision,std::move(frame),dark),MessagePriority::Normal);
 }
 
 void DrapeEngine::EnableIsolines(bool enable)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "drape_frontend/drape_api.hpp"
+#include "terrain/terrain_map_contours.hpp"
 
 #include "drape/pointers.hpp"
 #include "drape/render_bucket.hpp"
@@ -30,6 +31,9 @@ struct DrapeApiRenderProperty
 class DrapeApiBuilder
 {
 public:
+  void BuildTerrainContours(ref_ptr<dp::GraphicsContext> context,terrain::MapContourFrame const & frame,
+      bool dark,ref_ptr<dp::TextureManager> textures,
+      std::vector<drape_ptr<DrapeApiRenderProperty>> & properties);
   void BuildLines(ref_ptr<dp::GraphicsContext> context, DrapeApi::TLines & lines, ref_ptr<dp::TextureManager> textures,
                   std::vector<drape_ptr<DrapeApiRenderProperty>> & properties);
 };

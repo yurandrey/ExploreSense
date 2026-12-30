@@ -133,4 +133,50 @@ void DrapeApiBuilder::BuildLines(ref_ptr<dp::GraphicsContext> context, DrapeApi:
       properties.push_back(std::move(property));
   }
 }
+void DrapeApiBuilder::BuildTerrainContours(ref_ptr<dp::GraphicsContext> context,
+    terrain::MapContourFrame const & frame,bool dark,ref_ptr<dp::TextureManager> textures,
+    std::vector<drape_ptr<DrapeApiRenderProperty>> & properties)
+{
+  auto const batches=terrain::BatchMapContourStrokes(frame);
+  properties.reserve(batches.size());
+  for(auto const & batch:batches)
+  {
+    auto property=make_unique_dp<DrapeApiRenderProperty>();
+    auto const rect=terrain::ProjectedTileBounds(batch.key);
+    property->m_center=m2::PointD((rect.west+rect.east)*0.5,(rect.south+rect.north)*0.5);
+    // Existing Drape line builder and resource-upload thread, not a new
+    // shader or a GPU allocation for every contour segment.
+    dp::Batcher batcher(5000,5000);
+    batcher.SetBatcherHash(static_cast<uint64_t>(BatcherBucket::Default));
+    {
+      dp::SessionGuard guard(context,batcher,
+          [&property](dp::RenderState const & state,drape_ptr<dp::RenderBucket> && bucket) {
+        property->m_buckets.emplace_back(state,std::move(bucket));
+      });
+      for(auto const index:batch.indices)
+      {
+        auto const & stroke=frame.strokes[index];
+        m2::PointD const a(stroke.from.x,stroke.from.y),b(stroke.to.x,stroke.to.y);
+        // LineShape operates on float local coordinates. Skip a segment
+        // only if its two endpoints collapse at that actual precision.
+        auto const localA=glsl::ToVec2(MapShape::ConvertToLocal(a,property->m_center,kShapeCoordScalar));
+        auto const localB=glsl::ToVec2(MapShape::ConvertToLocal(b,property->m_center,kShapeCoordScalar));
+        if(localA.x==localB.x && localA.y==localB.y) continue;
+        LineViewParams params;
+        params.m_tileCenter=property->m_center;
+        params.m_depthTestEnabled=false;
+        params.m_minVisibleScale=1;
+        params.m_cap=dp::ButtCap;
+        params.m_join=dp::BevelJoin;
+        bool const major=stroke.kind==terrain::MapContourStroke::Kind::Major;
+        params.m_width=major?2.0f:1.0f;
+        params.m_color=dark?dp::Color(190,158,115,major?240:205):
+                            dp::Color(125,83,47,major?240:205);
+        m2::SharedSpline spline(std::vector<m2::PointD>{a,b});
+        LineShape(spline,params).Draw(context,make_ref(&batcher),textures);
+      }
+    }
+    if(!property->m_buckets.empty()) properties.push_back(std::move(property));
+  }
+}
 }  // namespace df

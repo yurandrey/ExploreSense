@@ -181,6 +181,7 @@ FrontendRenderer::FrontendRenderer(Params && params)
   , m_terrainRasterRenderer(new TerrainRasterRenderer())
   , m_transitSchemeRenderer(new TransitSchemeRenderer())
   , m_drapeApiRenderer(new DrapeApiRenderer())
+  , m_terrainContourRenderer(new DrapeApiRenderer())
   , m_overlayTree(new dp::OverlayTree(VisualParams::Instance().GetVisualScale()))
   , m_searchMarkTextOverlayTree(new dp::OverlayTree(VisualParams::Instance().GetVisualScale()))
   , m_enablePerspectiveInNavigation(false)
@@ -938,6 +939,36 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     break;
   }
 
+  case Message::Type::TerrainContourFrame:
+  {
+    ref_ptr<TerrainContourFrameMessage> msg=message;
+    if(msg->m_revision<=m_terrainContourRevision) break;
+    m_terrainContourRevision=msg->m_revision;
+    m_terrainContourFrame=msg->m_frame;
+    m_terrainContourDark=msg->m_dark;
+    m_terrainContourRenderer->Clear();
+    RequestTerrainContourBuild();
+    m_frameData.m_forceFullRedrawNextFrame=true;
+    break;
+  }
+
+  case Message::Type::TerrainContourFlush:
+  {
+    ref_ptr<TerrainContourFlushMessage> msg=message;
+    if(msg->m_contextEpoch!=m_terrainContourContextEpoch) break;
+    m_terrainContourBuildPending=false;
+    if(msg->m_revision==m_terrainContourRevision)
+    {
+      m_terrainContourRenderer->Clear();
+      m_terrainContourRenderer->AddRenderProperties(m_context,make_ref(m_gpuProgramManager),
+          msg->AcceptProperties());
+      m_frameData.m_forceFullRedrawNextFrame=true;
+    }
+    else
+      RequestTerrainContourBuild();
+    break;
+  }
+
   case Message::Type::DrapeApiFlush:
   {
     ref_ptr<DrapeApiFlushMessage> msg = message;
@@ -1001,6 +1032,7 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
   {
     ref_ptr<FinishTexturesInitializationMessage> msg = message;
     m_finishTexturesInitialization = true;
+    RequestTerrainContourBuild();
     break;
   }
 
@@ -1486,6 +1518,8 @@ void FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
     // Terrain tint over base geometry, below labels, routes, POIs and GUI.
     m_terrainRasterRenderer->Render(m_context,make_ref(m_gpuProgramManager),
         modelView,GetCurrentZoom(),m_frameValues);
+    if(m_terrainContourFrame && m_terrainContourFrame->zoom+1==GetCurrentZoom())
+      m_terrainContourRenderer->Render(m_context,make_ref(m_gpuProgramManager),modelView,m_frameValues);
     RenderUserMarksLayer(modelView, DepthLayer::UserLineLayer);
 
     RenderOverlayUnderBuildingLayer(modelView);
@@ -2467,6 +2501,17 @@ TTilesCollection FrontendRenderer::ResolveTileKeys(ScreenBase const & screen)
   return tiles;
 }
 
+void FrontendRenderer::RequestTerrainContourBuild()
+{
+  if(!m_finishTexturesInitialization || !m_terrainContourFrame ||
+      m_terrainContourFrame->strokes.empty() || m_terrainContourBuildPending)
+    return;
+  m_terrainContourBuildPending=true;
+  m_commutator->PostMessage(ThreadsCommutator::ResourceUploadThread,
+      make_unique_dp<TerrainContourBuildMessage>(m_terrainContourRevision,m_terrainContourContextEpoch,
+          m_terrainContourFrame,m_terrainContourDark),MessagePriority::Normal);
+}
+
 void FrontendRenderer::OnContextDestroy()
 {
   LOG(LINFO, ("On context destroy."));
@@ -2500,6 +2545,9 @@ void FrontendRenderer::OnContextDestroy()
   m_trafficRenderer->ClearContextDependentResources();
   m_terrainRasterRenderer->ClearContextDependentResources();
   m_drapeApiRenderer->Clear();
+  m_terrainContourRenderer->Clear();
+  ++m_terrainContourContextEpoch;
+  m_terrainContourBuildPending=false;
   m_postprocessRenderer->ClearContextDependentResources();
   m_transitSchemeRenderer->ClearContextDependentResources(nullptr /* overlayTree */);
 
@@ -2658,6 +2706,7 @@ void FrontendRenderer::ReleaseResources()
   m_routeRenderer.reset();
   m_buildingsFramebuffer.reset();
   m_screenQuadRenderer.reset();
+  m_terrainContourRenderer.reset();
   m_terrainRasterRenderer.reset();
   m_trafficRenderer.reset();
   m_transitSchemeRenderer.reset();

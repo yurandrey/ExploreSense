@@ -1235,6 +1235,45 @@ private:
   terrain::MapTileFrame m_frame;
 };
 
+// CPU frame survives draw-context recreation. The upload request and
+// flush are context-dependent; draw owner reissues after texture init.
+class TerrainContourFrameMessage : public Message
+{
+public:
+  TerrainContourFrameMessage(uint64_t revision,std::shared_ptr<terrain::MapContourFrame const> frame,bool dark)
+    : m_revision(revision),m_frame(std::move(frame)),m_dark(dark) {}
+  Type GetType() const override { return Type::TerrainContourFrame; }
+  uint64_t const m_revision;
+  std::shared_ptr<terrain::MapContourFrame const> const m_frame;
+  bool const m_dark;
+};
+class TerrainContourBuildMessage : public Message
+{
+public:
+  TerrainContourBuildMessage(uint64_t revision,uint64_t contextEpoch,
+      std::shared_ptr<terrain::MapContourFrame const> frame,bool dark)
+    : m_revision(revision),m_contextEpoch(contextEpoch),m_frame(std::move(frame)),m_dark(dark) {}
+  Type GetType() const override { return Type::TerrainContourBuild; }
+  bool IsGraphicsContextDependent() const override { return true; }
+  uint64_t const m_revision,m_contextEpoch;
+  std::shared_ptr<terrain::MapContourFrame const> const m_frame;
+  bool const m_dark;
+};
+class TerrainContourFlushMessage : public Message
+{
+public:
+  using TProperties=std::vector<drape_ptr<DrapeApiRenderProperty>>;
+  TerrainContourFlushMessage(uint64_t revision,uint64_t contextEpoch,TProperties properties)
+    : m_revision(revision),m_contextEpoch(contextEpoch),m_properties(std::move(properties)) {}
+  Type GetType() const override { return Type::TerrainContourFlush; }
+  bool IsGraphicsContextDependent() const override { return true; }
+  bool ContainsRenderState() const override { return true; }
+  uint64_t const m_revision,m_contextEpoch;
+  TProperties && AcceptProperties() { return std::move(m_properties); }
+private:
+  TProperties m_properties;
+};
+
 class DrapeApiFlushMessage : public Message
 {
 public:

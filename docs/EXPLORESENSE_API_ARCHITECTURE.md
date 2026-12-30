@@ -1015,3 +1015,30 @@ vs repeat does not guarantee cold OS cache. Not a real phone/GPU
 benchmark; do not conclude disk cache benefit from this alone.
 Disk format, persistent content identity and storage adapter remain
 to be implemented. No new APK requested in this slice.
+
+### V0.5.2 contour line rendering boundary and manual interval
+
+Manual interval 5/10/20/25/50/100/200 m (0=auto) accepted by
+MapContourRequest; a frame requires one interval throughout. Explicit
+fine intervals on coarse DEM are a display choice, not increased
+accuracy. MapContourFrame validates finite world coordinates, local
+segment span, level/kind, label and aggregate budgets. Batches partition
+by midpoint projected tile and at most 512 segments, retaining original
+indices and a local center to avoid float cancellation. No duplicate
+stroke submission; max 128 spatial groups. Portable tests cover manual
+interval, mixed rejection, local batching and malformed geometry.
+
+DrapeEngine::SetTerrainContourFrame accepts a separately revised CPU
+snapshot (null clears). Frontend clears previous line buckets on
+revision change, queues at most one resource-thread build, rejects stale
+flushes and requeues the newest snapshot after acknowledgement. Context
+epoch rejects old graphics handles; retained CPU frame can rebuild after
+FinishTexturesInitialization. The resource thread reuses LineShape and
+Batcher with separate minor/major/hachure strokes, initial light/dark
+brown palette, 1/2 px widths; renderer uses existing DrapeApiRenderer
+implementation but an independent instance, before user lines and
+labels, only at matching zoom. No label drawing yet, pending actual
+collision layout; hachures presently use the minor stroke style.
+Frame producer, user contour mode/interval picker, exclusion of CoMaps
+isolines and Android runtime verification remain open. No GPU or
+Drape compilation claimed from portable tests. No new APK requested.
