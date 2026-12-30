@@ -16,7 +16,8 @@ def require(condition: bool, message: str) -> None:
 
 # Shared terrain algorithms must not acquire platform or presentation dependencies.
 for file in sorted(list((ROOT / "libs/terrain").rglob("*")) +
-                   list((ROOT / "libs/instruments").rglob("*"))):
+                   list((ROOT / "libs/instruments").rglob("*")) +
+                   list((ROOT / "libs/workspace").rglob("*"))):
     if file.suffix not in (".hpp", ".cpp", ".h", ".cc"):
         continue
     path = file.relative_to(ROOT).as_posix()
@@ -52,6 +53,14 @@ for file in sorted((ROOT / "libs/instruments").glob("*")):
     if file.suffix in (".hpp", ".cpp"):
         require('#include "terrain/' not in read(file.relative_to(ROOT).as_posix()),
                 "Independent instrument target depends on terrain")
+
+require("add_subdirectory(workspace)" in read("libs/CMakeLists.txt"),
+        "Portable workspace target is not registered")
+for file in sorted((ROOT / "libs/workspace").glob("*")):
+    if file.suffix in (".hpp", ".cpp"):
+        source = read(file.relative_to(ROOT).as_posix())
+        for dependency in ('#include "terrain/', '#include "instruments/', '#include "storage/', '#include "base/'):
+            require(dependency not in source, f"Workspace core depends on {dependency}")
 
 geodesic = read("libs/geometry/oblate_spheroid_geodesic.cpp")
 require('#include "platform/' not in geodesic and '#include "base/' not in geodesic,

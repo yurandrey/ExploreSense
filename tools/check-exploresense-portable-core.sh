@@ -41,4 +41,9 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_geodesic_test.cpp \
   -o "$work/exploresense-geodesic"
 "$work/exploresense-geodesic"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -Ilibs \
+  libs/workspace/resource_policy.cpp \
+  tools/tests/exploresense_workspace_policy_test.cpp \
+  -o "$work/exploresense-workspace-policy"
+"$work/exploresense-workspace-policy"
 python3 tools/unix/check_exploresense_portability.py

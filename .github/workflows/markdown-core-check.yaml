@@ -17,6 +17,8 @@ on:
       - 'libs/CMakeLists.txt'
       - 'libs/terrain/**'
       - 'libs/instruments/**'
+      - 'libs/workspace/**'
+      - 'tools/tests/exploresense_workspace_policy_test.cpp'
       - 'libs/geometry/oblate_spheroid*'
       - 'libs/geometry/CMakeLists.txt'
       - 'tools/tests/exploresense_geodesic_test.cpp'
