@@ -45,6 +45,8 @@ void PressureRuntime::ResetSelection()
 void PressureRuntime::ResetSessions()
 {
   ResetSelection();
+  if (m_capture && m_capture->state == CaptureState::Recording)
+    m_capture->state = CaptureState::ClockReset;
   m_sources.clear();
   for (auto & [kind, choice] : m_choices)
   {
@@ -85,7 +87,11 @@ std::optional<SourceToken> PressureRuntime::Attach(SourceInfo info)
 bool PressureRuntime::Detach(SourceToken token)
 {
   auto const now = Refresh();
-  if (!now || m_sources.erase(token.value) == 0) return false;
+  if (!now) return false;
+  auto const it = m_sources.find(token.value);
+  if (it == m_sources.end()) return false;
+  CaptureEvent(token,it->second.info,*now,std::nullopt);
+  m_sources.erase(it);
   if (m_selected == token) ResetSelection();
   for (auto const & [kind, choice] : m_choices)
   {
@@ -119,6 +125,7 @@ IngressResult PressureRuntime::OfferMeasurement(SourceToken token, MeasurementSa
   // Observe any stale gap before replacing the old event. A recovered
   // candidate cannot inherit a pending interval across that gap.
   Evaluate(kind,*now);
+  CaptureEvent(token,entry.info,*now,sample);
   entry.latest.insert_or_assign(kind,sample);
   Evaluate(kind,*now);
   if (kind == MeasurementKind::Pressure && m_selected == token && m_estimator)
@@ -170,6 +177,41 @@ std::optional<TiltAngles> PressureRuntime::Tilt(SourceToken token, int displayQu
   if (!tilt) return std::nullopt;
   constexpr double rad = std::numbers::pi_v<double>/180.0;
   return TiltAngles{tilt->rightDeg*rad,tilt->topDeg*rad,tilt->normalDeg*rad,tilt->slopeDeg*rad};
+}
+
+bool PressureRuntime::StartCapture(std::size_t eventLimit)
+{
+  auto const now = Refresh();
+  if (!now || m_capture || eventLimit == 0 || eventLimit > kMaxCaptureEvents)
+    return false;
+  CaptureLog log{now->epoch,now->monotonicNs,now->utcMs,CaptureState::Recording,{}};
+  log.events.reserve(eventLimit);
+  m_capture.emplace(std::move(log));
+  m_captureLimit = eventLimit;
+  return true;
+}
+CaptureInfo PressureRuntime::CaptureStatus()
+{
+  (void)Refresh();
+  if (!m_capture) return {CaptureState::Off,0,0};
+  return {m_capture->state,m_capture->events.size(),m_captureLimit};
+}
+std::optional<CaptureLog> PressureRuntime::TakeCapture()
+{
+  (void)Refresh();
+  if (!m_capture) return std::nullopt;
+  if (m_capture->state == CaptureState::Recording) m_capture->state = CaptureState::Stopped;
+  auto result = std::move(m_capture);
+  m_capture.reset();
+  m_captureLimit = 0;
+  return result;
+}
+void PressureRuntime::CaptureEvent(SourceToken token, SourceInfo const & source, ClockReading const & now,
+                                   std::optional<MeasurementSample> sample)
+{
+  if (!m_capture || m_capture->state != CaptureState::Recording) return;
+  m_capture->events.push_back({token,source,now.monotonicNs,now.utcMs,std::move(sample)});
+  if (m_capture->events.size() == m_captureLimit) m_capture->state = CaptureState::Limit;
 }
 
 void PressureRuntime::SetPressureSource(std::optional<SourceToken> token)

@@ -315,3 +315,31 @@ Legacy manual pressure Select remains strict token-based and clears policy.
 No automatic policy is installed by default. No cross-frame fusion or
 platform integration. Test covers fallback, recovery delay, quality,
 flapping, stale data, reconnect, epoch reset and test-source opt-in.
+
+## Typed capture and isolated replay (experimental API 0.9)
+
+ICaptureCore is exposed through IMeasurementCore. Capture is off by default,
+explicitly started with a bounded event count (default 4096, max 16384).
+It records accepted input samples before instrument filtering, with original
+connection token/source declaration, receipt monotonic/UTC time, sample
+timestamp, all typed fields and metadata, plus disconnect events. Invalid
+or rejected input is not recorded; this is not a raw transport packet log.
+When the bound is reached or local clock resets capture stops and retains
+the existing trace. TakeCapture explicitly transfers ownership; no silent
+overwrite of a previous trace. No persistence or automatic network activity.
+An event stores a copy of the bounded source declaration. No calibration
+coefficients or original device tick counter beyond typed metadata yet.
+
+MeasurementReplay owns a separate PressureRuntime, remaps accepted event
+times into a new local clock epoch and preserves sample age and input order.
+Each replay source has SourceKind::Replay; no live ingress is exposed.
+The caller drives the clock to exact NextDeadline values; late delivery,
+clock reset, invalid chronology or rejected events fail closed. Same source
+IDs and recorded connection lifetimes are reproduced from the first captured
+sample; pre-capture history/attachments without samples are not restored.
+Recorded UTC is preserved as metadata, not used to change the replay clock.
+The isolated runtime uses the same validated ingestion and instrument code;
+source selection must explicitly permit replay sources. This is a typed
+in-memory format and deterministic 1x replay cursor, not a persistent file
+codec or UI recorder. Next: portable bounded serialized format, integrity
+verification, local storage/export and replay control. No APK request.

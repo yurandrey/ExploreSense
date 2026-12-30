@@ -77,7 +77,7 @@ require("add_subdirectory(exploresense_api)" in read("libs/CMakeLists.txt"),
 api_cmake = read("libs/exploresense_api/CMakeLists.txt")
 require("PRIVATE -fno-fast-math" in api_cmake and "PRIVATE /fp:precise" in api_cmake,
         "ExploreSense API must preserve IEEE validation")
-for header in ("platform_api.hpp", "sensor_api.hpp", "core_api.hpp", "task_api.hpp", "record_storage.hpp", "reference_network.hpp", "measurement.hpp", "source_selection.hpp"):
+for header in ("platform_api.hpp", "sensor_api.hpp", "core_api.hpp", "task_api.hpp", "record_storage.hpp", "reference_network.hpp", "measurement.hpp", "source_selection.hpp", "capture_api.hpp"):
     source = read("libs/exploresense_api/" + header)
     for dependency in ('#include "instruments/', '#include "terrain/', '#include "workspace/', '#include "map/'):
         require(dependency not in source, f"Public API leaks implementation: {header}")

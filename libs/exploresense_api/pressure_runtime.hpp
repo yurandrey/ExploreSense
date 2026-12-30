@@ -27,6 +27,9 @@ public:
   IngressResult OfferMeasurement(SourceToken token, MeasurementSample sample) override;
   std::vector<SensorSource> MeasurementSources() override;
   std::optional<MeasurementSample> Latest(SourceToken token, MeasurementKind kind) override;
+  bool StartCapture(std::size_t eventLimit = 4096) override;
+  CaptureInfo CaptureStatus() override;
+  std::optional<CaptureLog> TakeCapture() override;
   bool ConfigureSelection(MeasurementKind kind, SelectionPolicy policy) override;
   bool ClearSelection(MeasurementKind kind) override;
   std::optional<SelectedMeasurement> Selected(MeasurementKind kind) override;
@@ -52,6 +55,10 @@ private:
   std::map<MeasurementKind, Choice> m_choices;
   std::optional<ClockReading> Refresh();
   void ResetSessions();
+  void CaptureEvent(SourceToken token, SourceInfo const & source, ClockReading const & now,
+                    std::optional<MeasurementSample> sample);
+  std::optional<CaptureLog> m_capture;
+  std::size_t m_captureLimit = 0;
   void ResetSelection();
   IClock const & m_clock;
   std::optional<ClockReading> m_lastClock;

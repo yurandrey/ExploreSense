@@ -3,6 +3,7 @@
 
 #include "exploresense_api/sensor_api.hpp"
 #include "exploresense_api/source_selection.hpp"
+#include "exploresense_api/capture_api.hpp"
 #include "exploresense_api/task_api.hpp"
 
 #include <optional>
@@ -10,7 +11,7 @@
 
 namespace exploresense::api
 {
-inline constexpr unsigned kApiMajor = 0, kApiMinor = 8;
+inline constexpr unsigned kApiMajor = 0, kApiMinor = 9;
 
 struct SensorSource
 {
@@ -23,7 +24,7 @@ struct TiltAngles
 {
   double rightRad, topRad, normalRad, slopeRad;
 };
-class IMeasurementCore
+class IMeasurementCore : public ICaptureCore
 {
 public:
   virtual ~IMeasurementCore() = default;

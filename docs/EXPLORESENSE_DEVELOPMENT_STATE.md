@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## API checkpoint — typed capture and replay (2026-12-30)
+
+Previous source 8ea9aeb passed [Core Check 52807334163](https://github.com/yurandrey/ExploreSense/actions/runs/52807334163) and Repository Check 52807334152. Linux log confirms 16,311 native assertions including 37 selection checks. New source adds bounded opt-in ICaptureCore, typed event trace and isolated deterministic MeasurementReplay using the same real sensor and instrument runtime. Persistence/file codec and Android UI remain open. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.
+
+
 ## API checkpoint — source selection (2026-12-30)
 
 Previous source 6622323 passed [Core Check 52802402370](https://github.com/yurandrey/ExploreSense/actions/runs/52802402370) and Repository Check 52802402471. Linux log confirms 16,274 native assertions including 78 typed measurement checks. New source adds explicit per-stream automatic/manual selection policies with stable IDs, quality and priority, immediate failover and delayed recovery, and integrates pressure selection with the existing estimator. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.
