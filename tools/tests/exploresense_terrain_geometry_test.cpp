@@ -360,6 +360,45 @@ void MapRasterTests()
   }
   Check(MapRasterLegend(MapRasterLayer::Aspect).back().value==-1,"Flat legend is explicit");
   Throws([]{(void)MapRasterLegend(static_cast<MapRasterLayer>(99));},"Invalid legend layer");
+  // 2026-03-20 12:00 UTC and 00:00 UTC near Greenwich/equator.
+  auto solar=tile;
+  solar.solarUtcMs=1774008000000LL;
+  auto const daylight=CalculateMapRasterRows(flat,solar,0,1);
+  auto const center=solar.PointAt(0,0);
+  auto const sun=astronomy::Position(astronomy::Body::Sun,center.latitude(),center.longitude(),solar.solarUtcMs);
+  Check(sun.altitudeDeg>80,"Equatorial equinox midday");
+  Near(daylight.front().hillshade,std::sin(sun.altitudeDeg*std::numbers::pi_v<double>/180),1e-6,
+       "Local flat illumination follows sun altitude");
+  solar.solarUtcMs-=12*3600000;
+  auto const midnight=CalculateMapRasterRows(flat,solar,0,1);
+  Check(midnight.front().status==DerivativeStatus::Available && midnight.front().hillshade==0,
+        "No direct sunlight below geometric horizon");
+  Check(MapRasterArgb(MapRasterLayer::Hillshade,midnight.front())==0xff000000u,"Night is black not missing");
+  Check(MapRasterArgb(MapRasterLayer::Hillshade,CalculateMapRasterRows(absent,solar,0,1).front())==0,
+        "Night missing DEM remains transparent");
+  auto const nightRamp=CalculateMapRasterRows(ramp,solar,0,1);
+  Check(nightRamp.front().hillshade==0,"No slope receives direct light at night");
+  solar.solarUtcMs+=12*3600000;
+  auto const dayRamp=CalculateMapRasterRows(ramp,solar,0,1);
+  auto const local=CalculateDerivatives(ramp,solar.PointAt(0,0));
+  Near(dayRamp.front().hillshade,local.Hillshade(sun.azimuthDeg,sun.altitudeDeg),1e-6,
+       "Sun position drives actual slope incidence");
+  auto other=solar;other.x+=8191;
+  auto const distant=CalculateMapRasterRows(flat,other,0,1);
+  Check(distant.front().hillshade==0,"Same UTC instant different longitude");
+  auto badSolar=solar;badSolar.solarUtcMs=std::numeric_limits<std::int64_t>::max();
+  Throws([&]{badSolar.Validate();},"Solar date range");
+  MapTileStyle solarStyle{16,MapRasterLayer::Hillshade,315,45,solar.solarUtcMs};
+  MapTileDriver solarDriver;
+  MapViewportSelection solarSelection{{{14,8192,8192}},false};
+  solarDriver.Update(2,solarStyle,.45f,solarSelection);
+  auto solarJob=solarDriver.Next();
+  Check(solarJob && solarJob->Request().solarUtcMs==solar.solarUtcMs,"Exact time in immutable job");
+  solarStyle.solarUtcMs+=300000;
+  solarDriver.Update(2,solarStyle,.45f,solarSelection);
+  Check(!solarDriver.Wants(solarJob->ticket) && !solarDriver.Next(),"Time change invalidates old physical job");
+  solarDriver.Complete(solarJob->ticket,{});
+  Check(solarDriver.Next()->style.solarUtcMs==solarStyle.solarUtcMs,"Next job uses new time");
   auto const beforeReads=ramp.Reads();
   auto const colored=CalculateMapTile(ramp,{1,1,{14,8192,8192},{16,MapRasterLayer::Slope,315,30}});
   auto const singleReads=ramp.Reads()-beforeReads;

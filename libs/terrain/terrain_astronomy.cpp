@@ -16,8 +16,6 @@ namespace
 // https://www.stjarnhimlen.se/comp/ppcomp.html
 // Horizon definitions: https://aa.usno.navy.mil/faq/RST_defs
 // Polaris ICRS J2000: SIMBAD, van Leeuwen 2007; IAU 1976 precession.
-constexpr std::int64_t kMinMs = -2209161600000LL;
-constexpr std::int64_t kMaxMs = 4134758400000LL;
 constexpr std::int64_t kMaxDayMs = 27LL * 3600000;
 constexpr double kRad = std::numbers::pi_v<double> / 180.0;
 struct Ecliptic { double lon, lat, radius; };
@@ -33,7 +31,7 @@ double normalize(double d)
 }
 double julian(std::int64_t ms)
 {
-  if(ms<kMinMs||ms>kMaxMs) throw std::invalid_argument("Date outside ephemeris range");
+  if(ms<kMinUtcMs||ms>kMaxUtcMs) throw std::invalid_argument("Date outside ephemeris range");
   return static_cast<double>(ms)/86400000.0+2440587.5;
 }
 void validateLocation(double latitude,double longitude)

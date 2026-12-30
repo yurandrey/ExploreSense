@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "terrain/terrain_raster.hpp"
+#include "terrain/terrain_astronomy.hpp"
 
 #include <algorithm>
 #include <array>
@@ -128,11 +129,18 @@ Raster Raster::Calculate(IElevationSurface const & surface, Point const & origin
   CheckCancelled(stop);
   return result;
 }
+bool ValidMapLightingTime(std::int64_t utcMs)
+{
+  return utcMs==kFixedMapLighting ||
+      (utcMs>=astronomy::kMinUtcMs && utcMs<=astronomy::kMaxUtcMs);
+}
+
 void MapRasterRequest::Validate() const
 {
   if (zoom < 0 || zoom > 22 || side < 1 || side > Raster::kMaxSide ||
       !(azimuthDegrees >= 0.0 && azimuthDegrees <= 360.0) ||
-      !(elevationDegrees >= 0.0 && elevationDegrees <= 90.0))
+      !(elevationDegrees >= 0.0 && elevationDegrees <= 90.0) ||
+      !ValidMapLightingTime(solarUtcMs))
     throw std::invalid_argument("Invalid map raster request");
   int const count = 1 << zoom;
   if (x < 0 || y < 0 || x >= count || y >= count)
@@ -168,11 +176,27 @@ std::vector<RasterPixel> CalculateMapRasterRows(IElevationSurface const & surfac
     for (int col = 0; col < request.side; ++col)
     {
       CheckCancelled(stop);
-      auto const d = CalculateDerivatives(surface, request.PointAt(row, col), stop);
+      auto const point=request.PointAt(row,col);
+      auto const d=CalculateDerivatives(surface,point,stop);
+      double light=std::numeric_limits<double>::quiet_NaN();
+      if(d.IsAvailable())
+      {
+        if(request.solarUtcMs==kFixedMapLighting)
+          light=d.Hillshade(request.azimuthDegrees,request.elevationDegrees);
+        else
+        {
+          auto const sun=astronomy::Position(astronomy::Body::Sun,point.latitude(),
+              point.longitude(),request.solarUtcMs);
+          // Local direct-beam incidence, not cast shadows or actual
+          // irradiance. No direct beam below the geometric horizon.
+          light=sun.altitudeDeg<=0?0:d.Hillshade(
+              std::isfinite(sun.azimuthDeg)?sun.azimuthDeg:0,
+              std::clamp(sun.altitudeDeg,0.0,90.0));
+        }
+      }
       float const aspect = static_cast<float>(d.aspectDegrees);
       result.push_back({d.status, static_cast<float>(d.slopeDegrees),
-          aspect == 360.0f ? 0.0f : aspect,
-          static_cast<float>(d.Hillshade(request.azimuthDegrees, request.elevationDegrees))});
+          aspect == 360.0f ? 0.0f : aspect,static_cast<float>(light)});
     }
   if (!(info == surface.GetInfo()))
     throw std::runtime_error("Terrain source changed during map raster");

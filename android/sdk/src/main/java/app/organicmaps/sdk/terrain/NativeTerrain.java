@@ -72,12 +72,18 @@ public final class NativeTerrain
   private static native int[] nativeRasterLegend(int layer);
 
   public enum RasterStatus { AVAILABLE, NO_DATA, NO_TILE, UNSUPPORTED_GEOMETRY }
-  public record RasterRequest(int zoom,int x,int y,int side,double azimuth,double elevation)
+  public static final long FIXED_MAP_LIGHTING=Long.MIN_VALUE;
+  public static boolean validSolarTime(long utcMs)
+  { return utcMs>=-2209161600000L && utcMs<=4134758400000L; }
+  public record RasterRequest(int zoom,int x,int y,int side,double azimuth,double elevation,long solarUtcMs)
   {
+    public RasterRequest(int zoom,int x,int y,int side,double azimuth,double elevation)
+    { this(zoom,x,y,side,azimuth,elevation,FIXED_MAP_LIGHTING); }
     public RasterRequest
     {
       if(zoom<0 || zoom>22 || side<1 || side>256 ||
-          !(azimuth>=0 && azimuth<=360) || !(elevation>=0 && elevation<=90))
+          !(azimuth>=0 && azimuth<=360) || !(elevation>=0 && elevation<=90) ||
+          (solarUtcMs!=FIXED_MAP_LIGHTING && !validSolarTime(solarUtcMs)))
         throw new IllegalArgumentException("Invalid raster request");
       int n=1<<zoom;
       if(x<0 || y<0 || x>=n || y>=n)
@@ -190,7 +196,7 @@ public final class NativeTerrain
       {
         checkRasterCancellation(stop);
         nativeMapRasterRows(requireOpen(),request.zoom(),request.x(),request.y(),request.side(),
-            row,Math.min(8,request.side()-row),request.azimuth(),request.elevation(),code,argb,status);
+            row,Math.min(8,request.side()-row),request.azimuth(),request.elevation(),request.solarUtcMs(),code,argb,status);
       }
       checkRasterCancellation(stop);
       requireOpen();
@@ -279,7 +285,7 @@ public final class NativeTerrain
   private static native double[] nativeSpacing(long handle,double latitude,double longitude) throws IOException;
   private static native double nativeOrthometric(long handle,double latitude,double longitude,double meters) throws IOException;
   private static native void nativeMapRasterRows(long handle,int zoom,int x,int y,int side,
-      int firstRow,int rowCount,double azimuth,double elevation,int layer,int[] argb,byte[] status)
+      int firstRow,int rowCount,double azimuth,double elevation,long solarUtcMs,int layer,int[] argb,byte[] status)
       throws IOException;
   private static native void nativeVerify(long handle) throws IOException;
   private static native void nativeClose(long handle);

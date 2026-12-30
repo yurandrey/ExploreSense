@@ -132,7 +132,7 @@ public class Framework
   public static native long[] nativeGetDownloadedCoverageDiagnostics();
 
   // Terrain render owner: main thread only. No DEM I/O in these calls.
-  public static native void nativeTerrainUpdate(long sourceRevision,int layer,float opacity);
+  public static native void nativeTerrainUpdate(long sourceRevision,int layer,float opacity,long solarUtcMs);
   public static native long[] nativeTerrainNext();
   public static native int[] nativeTerrainViewport();
   public static native void nativeTerrainContours(@Nullable double[] packet,boolean dark);

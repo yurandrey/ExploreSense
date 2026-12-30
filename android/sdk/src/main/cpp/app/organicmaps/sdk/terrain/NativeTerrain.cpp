@@ -340,10 +340,10 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativ
 
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeMapRasterRows(
     JNIEnv * env,jclass,jlong handle,jint zoom,jint x,jint y,jint side,jint firstRow,
-    jint rowCount,jdouble azimuth,jdouble elevation,jint layer,jintArray argb,jbyteArray status)
+    jint rowCount,jdouble azimuth,jdouble elevation,jlong solarUtcMs,jint layer,jintArray argb,jbyteArray status)
 {
   (void)Guard<bool>(env,false,[&] {
-    MapRasterRequest const request{zoom,x,y,side,azimuth,elevation};
+    MapRasterRequest const request{zoom,x,y,side,azimuth,elevation,solarUtcMs};
     request.Validate();
     if(!argb || !status || env->GetArrayLength(argb)!=side*side ||
         env->GetArrayLength(status)!=side*side || rowCount<1 || rowCount>8)

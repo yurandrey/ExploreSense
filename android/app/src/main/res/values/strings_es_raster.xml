@@ -28,4 +28,11 @@
   <string name="es_raster_sw">SW</string>
   <string name="es_raster_w">W</string>
   <string name="es_raster_nw">NW</string>
+  <string name="es_raster_lighting_title">Lighting</string>
+  <string name="es_raster_light_fixed">Standard (315° / 45°)</string>
+  <string name="es_raster_light_now">Current Sun (every 5 min)</string>
+  <string name="es_raster_light_selected">Sun at selected date and time</string>
+  <string name="es_raster_light_time_hint">YYYY-MM-DDTHH:MM+HH:MM</string>
+  <string name="es_raster_light_note">Use the intended local time with an explicit UTC offset. Direct light on slopes only; no cast shadows from other mountains or clouds.</string>
+  <string name="es_raster_light_bad_time">Enter a valid date, time and UTC offset (1900–2100).</string>
 </resources>

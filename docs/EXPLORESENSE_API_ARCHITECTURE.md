@@ -1107,3 +1107,29 @@ test and not Android qualification. The disposable checkout sets local
 submodule.jndcrash.update=none (Android-only dependency) before the
 normal pinned dependency/bootstrap path. No gitlink changes, substitute
 dependency versions, or modification to Android build behavior.
+
+### V0.5.2 solar terrain lighting
+
+MapRasterRequest and MapTileStyle include one exact UTC instant or
+kFixedMapLighting. CalculateMapRasterRows reuses the native offline
+astronomy::Position per available pixel, evaluating local incidence
+against the existing DEM normal. Sun below geometric horizon => zero
+direct beam; missing data remains transparent. Zenith azimuth fallback
+only when undefined. No cast terrain shadows, refraction, diffuse sky,
+clouds, measured lux or irradiance model. Shaded thematic mode retains
+its 55% minimum palette brightness at night for readability. Ordinary
+fixed lighting remains default. Pure slope/aspect display ignores the
+lighting preference in the Android owner. The current-Sun mode uses
+one five-minute UTC bucket for all tiles; time changes invalidate the
+raster generation, including queued results, not contour geometry.
+Selected date/time is persisted as an instant, entered with explicit
+UTC offset (ISO offset text, provisional UI); default offset reflects
+device zone, not inferred map zone. No automatic location/network.
+No persistent cache yet; eventual disk cache must key exact lighting
+instant or cache reusable derivatives separately. Time-bucket updates
+can briefly clear the raster while rebuilding; measure on device.
+Tests cover day/night, geographic variation, missing coverage, local
+incidence, date bounds, stale tickets and JNI night/day fixtures.
+The native solar timing includes catalog/lease and pixel generation,
+not rendering or phone performance. Cast mountain shadows are deferred
+to V0.5.3 visibility work and require explicit missing-horizon policy.

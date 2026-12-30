@@ -61,6 +61,7 @@ struct MapTileStyle
   int side = 256;
   MapRasterLayer layer = MapRasterLayer::Hillshade;
   double azimuth = 315, elevation = 45;
+  std::int64_t solarUtcMs=kFixedMapLighting;
   auto operator<=>(MapTileStyle const &) const = default;
   void Validate() const;
 };

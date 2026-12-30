@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — solar terrain illumination (2026-12-31)
+
+Source d806f82 passed all Core Check 52864102213 jobs and Repository Check 52864102181. Drape Compile Check 52864102187 reached real compilation, still running at review. Added optional exact UTC solar lighting to shared raster request and immutable tile style, local direct-beam incidence using existing native ephemeris, night/missing distinction, current five-minute buckets or selected time with explicit offset, persisted provisional Android controls and regression/timing assertions. No terrain-cast shadows yet; defer to V0.5.3. No new APK requested. Source fallback, labels, cache, EGM2008 and Android emulator remain open. New checks pending.
+
+
 ## V0.5.2 — shared terrain legends and Drape compile checkpoint (2026-12-31)
 
 Source 3969c82 passed all Core Check 52860952430 jobs and Repository Check 52860952444. Added shared palette legend samples (including lit/shadow, flat and true downhill labels), pure JNI query and Android layer-picker presentation, 14 mandatory emulator cases. Initiated separate Linux production Drape target compile to isolate graphics compilation from Android-only Codeberg dependency. Not a full APK or GPU run. DEM source fallback, contour labels, disk cache and physical performance remain open. EGM2008 and Android dependency blockers unresolved. New checks pending.

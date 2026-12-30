@@ -129,14 +129,14 @@ void MapTileFrame::Validate() const
 
 void MapTileStyle::Validate() const
 {
-  MapRasterRequest{0,0,0,side,azimuth,elevation}.Validate();
+  MapRasterRequest{0,0,0,side,azimuth,elevation,solarUtcMs}.Validate();
   if(!IsMapRasterLayer(layer))
     throw std::invalid_argument("Invalid tile style");
 }
 MapRasterRequest MapTileJob::Request() const
 {
   style.Validate();key.Validate();
-  return {key.zoom,key.x,key.y,style.side,style.azimuth,style.elevation};
+  return {key.zoom,key.x,key.y,style.side,style.azimuth,style.elevation,style.solarUtcMs};
 }
 MapTileImage CalculateMapTile(IElevationSurface const & surface,MapTileJob const & job,std::stop_token stop)
 {

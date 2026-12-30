@@ -4,6 +4,7 @@
 #include "terrain/terrain_derivatives.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 namespace terrain
@@ -53,10 +54,15 @@ private:
 // The map adapter must translate the engine's tile indices explicitly.
 // Pixel centers are inverse Web Mercator; stencils use local DEM spacing,
 // never screen-pixel spacing. No downsampling/antialiasing yet.
+// Fixed map lighting is independent of wall clock. For solar lighting
+// the request carries one exact UTC instant for every tile in a frame.
+inline constexpr std::int64_t kFixedMapLighting=std::numeric_limits<std::int64_t>::min();
+bool ValidMapLightingTime(std::int64_t utcMs);
 struct MapRasterRequest
 {
   int zoom, x, y, side;
   double azimuthDegrees, elevationDegrees;
+  std::int64_t solarUtcMs=kFixedMapLighting;
   void Validate() const;
   Point PointAt(int row, int column) const;
 };

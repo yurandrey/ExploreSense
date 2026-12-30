@@ -18,6 +18,38 @@ public final class TerrainRasterController
   private static final Handler MAIN=new Handler(Looper.getMainLooper());
   private static final long POLL_MS=250;
   private static final String PREFS="exploresense_raster_layer",LAYER="layer",OPACITY="opacity";
+  public enum Lighting { FIXED, CURRENT_SUN, SELECTED_SUN }
+  public static Lighting lighting(Context context)
+  {
+    try
+    {
+      return Lighting.valueOf(context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
+          .getString("lighting",Lighting.FIXED.name()));
+    }
+    catch(IllegalArgumentException failure) { return Lighting.FIXED; }
+  }
+  public static long selectedSunTime(Context context)
+  {
+    long value=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
+        .getLong("solar_utc",System.currentTimeMillis());
+    return NativeTerrain.validSolarTime(value)?value:System.currentTimeMillis();
+  }
+  public static boolean usesLighting(NativeTerrain.RasterLayer layer)
+  {
+    return layer==NativeTerrain.RasterLayer.HILLSHADE ||
+        layer==NativeTerrain.RasterLayer.SHADED_SLOPE || layer==NativeTerrain.RasterLayer.SHADED_ASPECT;
+  }
+  private static long lightingTime(Context context,NativeTerrain.RasterLayer layer)
+  {
+    if(!usesLighting(layer)) return NativeTerrain.FIXED_MAP_LIGHTING;
+    return switch(lighting(context))
+    {
+      case FIXED -> NativeTerrain.FIXED_MAP_LIGHTING;
+      // A shared time bucket, not per-tile wall-clock sampling.
+      case CURRENT_SUN -> Math.floorDiv(System.currentTimeMillis(),300_000L)*300_000L;
+      case SELECTED_SUN -> selectedSunTime(context);
+    };
+  }
   private static Object owner;
   private static Context app;
   private static boolean ready;
@@ -48,10 +80,17 @@ public final class TerrainRasterController
   }
   public static void configure(Context context,NativeTerrain.RasterLayer layer,int opacity)
   {
+    configure(context,layer,opacity,lighting(context),selectedSunTime(context));
+  }
+  public static void configure(Context context,NativeTerrain.RasterLayer layer,int opacity,
+      Lighting lighting,long selectedUtcMs)
+  {
     requireMain();
-    if(opacity<10 || opacity>100) throw new IllegalArgumentException("Terrain opacity");
+    if(opacity<10 || opacity>100 || lighting==null || !NativeTerrain.validSolarTime(selectedUtcMs))
+      throw new IllegalArgumentException("Terrain display settings");
     context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit()
-        .putString(LAYER,layer==null?"":layer.name()).putInt(OPACITY,opacity).apply();
+        .putString(LAYER,layer==null?"":layer.name()).putInt(OPACITY,opacity)
+        .putString("lighting",lighting.name()).putLong("solar_utc",selectedUtcMs).apply();
     if(owner!=null) tick();
   }
   public static void resume(Object token,Context context,boolean rendering)
@@ -80,7 +119,7 @@ public final class TerrainRasterController
   private static void clear()
   {
     if(active!=null) active.cancelled().set(true);
-    Framework.nativeTerrainUpdate(0,2,0);
+    Framework.nativeTerrainUpdate(0,2,0,NativeTerrain.FIXED_MAP_LIGHTING);
   }
   private static Demand update()
   {
@@ -88,7 +127,10 @@ public final class TerrainRasterController
     long rev=layer==null?0:TerrainData.renderRevision();
     String id=rev!=0 && (rev&1)==0?TerrainData.selectedId(app):null;
     if(id==null || rev!=TerrainData.renderRevision()) rev=0;
-    Framework.nativeTerrainUpdate(rev,layer==null?2:layer.code(),rev==0?0:opacityPercent(app)/100f);
+    long utc=rev==0?NativeTerrain.FIXED_MAP_LIGHTING:lightingTime(app,layer);
+    if(utc!=NativeTerrain.FIXED_MAP_LIGHTING && !NativeTerrain.validSolarTime(utc))
+    { rev=0;utc=NativeTerrain.FIXED_MAP_LIGHTING; }
+    Framework.nativeTerrainUpdate(rev,layer==null?2:layer.code(),rev==0?0:opacityPercent(app)/100f,utc);
     if(active!=null && !Framework.nativeTerrainWants(active.ticket()))
       active.cancelled().set(true);
     return new Demand(id,rev,layer);
@@ -111,7 +153,7 @@ public final class TerrainRasterController
         var context=app;
         try
         {
-          var raster=new NativeTerrain.RasterRequest((int)job[1],(int)job[2],(int)job[3],(int)job[4],315,45);
+          var raster=new NativeTerrain.RasterRequest((int)job[1],(int)job[2],(int)job[3],(int)job[4],315,45,job[5]);
           TerrainData.execute(()->{
             int[] pixels=null;
             try

@@ -9,6 +9,8 @@ namespace terrain::astronomy
 {
 // Approximate offline 20th/21st-century ephemeris. UTC milliseconds;
 // civil day boundaries and clock/time-zone lookup belong to the caller.
+inline constexpr std::int64_t kMinUtcMs=-2209161600000LL;
+inline constexpr std::int64_t kMaxUtcMs=4134758400000LL;
 inline constexpr double kSunHorizon = -0.833;
 inline constexpr double kMoonHorizon = -0.833;
 enum class Body { Sun, Moon, Polaris };

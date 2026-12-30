@@ -394,6 +394,20 @@ public final class NativeTerrainBridgeTest
     System.out.printf(java.util.Locale.ROOT,
         "Terrain preview 128x128 first/repeat1/repeat2 ms: %.3f / %.3f / %.3f%n",
         timings[0]/1e6,timings[1]/1e6,timings[2]/1e6);
+    // At 84.5 N the Sun is below the horizon throughout December.
+    var solarRequest=new NativeTerrain.RasterRequest(zoom,x,y,128,315,45,1797854400000L);
+    long solarStart=System.nanoTime();
+    var night=catalog.mapRaster(solarRequest,layer,()->false);
+    assertEquals(NativeTerrain.RasterStatus.AVAILABLE,night.statusAt(64,64));
+    assertEquals(0xff000000,night.argbAt(64,64));
+    System.out.printf(java.util.Locale.ROOT,"Terrain solar preview 128x128 ms: %.3f%n",
+        (System.nanoTime()-solarStart)/1e6);
+    var summer=new NativeTerrain.RasterRequest(zoom,x,y,16,315,45,1782043200000L);
+    var day=catalog.mapRaster(summer,layer,()->false);
+    assertEquals(NativeTerrain.RasterStatus.AVAILABLE,day.statusAt(8,8));
+    assertNotEquals(0xff000000,day.argbAt(8,8));
+    assertThrows(IllegalArgumentException.class,()->new NativeTerrain.RasterRequest(
+        zoom,x,y,16,315,45,Long.MAX_VALUE));
     // Diagnostic only: do not make test success depend on runner speed.
     // Includes fresh catalog/session open and copy, not GPU or disk cache.
   }

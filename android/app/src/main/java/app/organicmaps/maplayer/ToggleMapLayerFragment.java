@@ -158,8 +158,15 @@ public class ToggleMapLayerFragment extends Fragment
     var legend=new TerrainLegendView(context);
     legend.showLayer(current);
     content.addView(legend,new android.widget.LinearLayout.LayoutParams(-1,-2));
+    var lighting=new TerrainLightingControls(context);
+    lighting.setVisibility(TerrainRasterController.usesLighting(current)?View.VISIBLE:View.GONE);
+    content.addView(lighting,new android.widget.LinearLayout.LayoutParams(-1,-2));
     choices.setOnCheckedChangeListener((group,id)->{
-      if(id>=1 && id<=options.length) legend.showLayer(options[id-1]);
+      if(id>=1 && id<=options.length)
+      {
+        legend.showLayer(options[id-1]);
+        lighting.setVisibility(TerrainRasterController.usesLighting(options[id-1])?View.VISIBLE:View.GONE);
+      }
     });
     var opacityLabel=new android.widget.TextView(context);
     var opacity=new android.widget.SeekBar(context);
@@ -181,10 +188,14 @@ public class ToggleMapLayerFragment extends Fragment
     });
     var scroll=new android.widget.ScrollView(context);
     scroll.addView(content);
-    new MaterialAlertDialogBuilder(context)
+    var dialog=new MaterialAlertDialogBuilder(context)
         .setTitle(R.string.es_raster_layer_title)
         .setView(scroll)
-        .setPositiveButton(android.R.string.ok,(dialog,which)->{
+        .setPositiveButton(android.R.string.ok,null)
+        .setNegativeButton(android.R.string.cancel,null)
+        .create();
+    dialog.show();
+    dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
           var selected=options[choices.getCheckedRadioButtonId()-1];
           if(selected!=null && TerrainData.selectedId(context)==null)
           {
@@ -192,12 +203,19 @@ public class ToggleMapLayerFragment extends Fragment
                 android.widget.Toast.LENGTH_LONG).show();
             return;
           }
-          TerrainRasterController.configure(context,selected,opacity.getProgress()+10);
+          try
+          {
+            if(TerrainRasterController.usesLighting(selected))
+              TerrainRasterController.configure(context,selected,opacity.getProgress()+10,
+                  lighting.mode(),lighting.selectedUtcMs());
+            else
+              TerrainRasterController.configure(context,selected,opacity.getProgress()+10);
+          }
+          catch(IllegalArgumentException failure) { return; }
           updateTerrainButton(button);
           if(mMapButtonsController!=null) mMapButtonsController.updateLayerButton();
-        })
-        .setNegativeButton(android.R.string.cancel,null)
-        .show();
+          dialog.dismiss();
+        });
   }
 
   private void initRecycler(@NonNull View root)

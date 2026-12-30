@@ -28,4 +28,11 @@
   <string name="es_raster_sw">ЮЗ</string>
   <string name="es_raster_w">З</string>
   <string name="es_raster_nw">СЗ</string>
+  <string name="es_raster_lighting_title">Освещение</string>
+  <string name="es_raster_light_fixed">Стандартное (315° / 45°)</string>
+  <string name="es_raster_light_now">Текущее Солнце (каждые 5 мин)</string>
+  <string name="es_raster_light_selected">Солнце на заданную дату и время</string>
+  <string name="es_raster_light_time_hint">ГГГГ-ММ-ДДTЧЧ:ММ+ЧЧ:ММ</string>
+  <string name="es_raster_light_note">Укажите местное время с явным смещением от UTC. Только прямой свет на склоне, без теней соседних гор и облаков.</string>
+  <string name="es_raster_light_bad_time">Введите корректную дату, время и смещение от UTC (1900–2100).</string>
 </resources>
