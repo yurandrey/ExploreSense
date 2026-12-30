@@ -43,7 +43,8 @@ public final class TrackMeasurements
 
   public static Field[] recordingFields()
   {
-    return java.util.Arrays.stream(Field.values()).filter(f->f!=Field.AUTO_ALTITUDE).toArray(Field[]::new);
+    return java.util.Arrays.stream(Field.values()).filter(f->f!=Field.AUTO_ALTITUDE &&
+        f!=Field.GNSS_EGM2008_ALTITUDE).toArray(Field[]::new);
   }
 
   /** Conversion of the exact accepted GPS fix using a preloaded offline model.
@@ -111,12 +112,13 @@ public final class TrackMeasurements
      * geoid-corrected observation; do not invent output uncertainty. */
     public void addNormalizedGnss(double value)
     {
+      // Canonical track-height channel: not an optional sensor preference.
       if(value>=-32767 && value<=32767)
         add(Field.GNSS_EGM2008_ALTITUDE,value,-1,0,2,true);
     }
     private void add(Field field,double value,double uncertainty,double offset,int source,boolean derived)
     {
-      if ((mask&field.bit)==0 || !Double.isFinite(value)) return;
+      if (((mask&field.bit)==0 && field!=Field.GNSS_EGM2008_ALTITUDE) || !Double.isFinite(value)) return;
       values.add((double)field.id); values.add(value); values.add(uncertainty);
       values.add(offset); values.add((double)source); values.add(derived?1.0:0.0);
     }

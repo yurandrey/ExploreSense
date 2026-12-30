@@ -44,6 +44,8 @@ public class PlacePageTrackFragment extends Fragment
   private Button mGraph;
   private boolean mShowingMeasurement;
   private TrackMeasurementGraph mOriginalProfile;
+  private TrackMeasurementGraph mPreferredProfile;
+  private String mPreferredProfileLabel;
   private androidx.appcompat.app.AlertDialog mGraphDialog;
   private long mSelectionGeneration;
 
@@ -106,6 +108,8 @@ public class PlacePageTrackFragment extends Fragment
       invalidateGraphReview();
       mTrack = null;
       mOriginalProfile = null;
+      mPreferredProfile = null;
+      mPreferredProfileLabel = null;
       mShowingMeasurement = false;
       mElevationProfileViewRenderer.clear();
       UiUtils.hide(mElevationProfileView,mAnalysis,mRestStops,mMeasurements,mGraph);
@@ -134,21 +138,64 @@ public class PlacePageTrackFragment extends Fragment
       mOriginalProfile = null;
       double[] original = TrackRecorder.nativeSavedElevationGraph(track.getTrackId());
       if (original != null && original.length > 0)
-        try { mOriginalProfile = TrackMeasurementGraph.originalElevation(original); }
+        try { mOriginalProfile = TrackMeasurementGraph.originalElevation(original,
+            TrackRecorder.nativeSavedElevationDatum(track.getTrackId())); }
         catch (IllegalArgumentException ignored) {}
+      loadPreferredElevation(track.getTrackId());
       showElevation(track);
     }
     else if (!mShowingMeasurement && mOriginalProfile == null)
       UiUtils.hide(mElevationProfileView);
   }
 
+  private void loadPreferredElevation(long trackId)
+  {
+    mPreferredProfile=null;
+    mPreferredProfileLabel=null;
+    double[] summary=TrackRecorder.nativeSavedMeasurementSummary(trackId);
+    var fields=TrackMeasurements.Field.values();
+    if(summary==null || summary.length!=fields.length*7) return;
+    // Prefer reliable direct GNSS; otherwise use the independent EGM2008 barometer.
+    for(var field:new TrackMeasurements.Field[]{TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE,
+        TrackMeasurements.Field.BAROMETER_EGM2008_ALTITUDE})
+    {
+      if(summary[(field.id-1)*7]<2) continue;
+      try
+      {
+        var candidate=TrackMeasurementGraph.altitudeProfile(field,
+            TrackRecorder.nativeSavedMeasurementGraph(trackId,field.id));
+        if(candidate.heightStatistics().knownIntervals()>0)
+        {
+          mPreferredProfile=candidate;
+          mPreferredProfileLabel=getString(TrackMeasurementPresentation.label(field));
+          return;
+        }
+      }
+      catch(IllegalArgumentException ignored) {}
+    }
+  }
+
   private void showElevation(Track track)
   {
-    mShowingMeasurement = false;
-    mGraph.setText(R.string.es_track_graph_choose);
-    if (mOriginalProfile != null)
+    if(mPreferredProfile!=null)
     {
-      mElevationProfileViewRenderer.renderOriginalProfile(track, mOriginalProfile);
+      mShowingMeasurement=true;
+      mElevationProfileViewRenderer.renderMeasurements(track.getTrackId(),mPreferredProfile,
+          mPreferredProfileLabel);
+      mGraph.setText(getString(R.string.es_track_graph_selected,mPreferredProfileLabel));
+      UiUtils.show(mElevationProfileView);
+      return;
+    }
+    showOriginalElevation(track);
+  }
+
+  private void showOriginalElevation(Track track)
+  {
+    mShowingMeasurement=false;
+    mGraph.setText(R.string.es_track_graph_choose);
+    if(mOriginalProfile!=null)
+    {
+      mElevationProfileViewRenderer.renderOriginalProfile(track,mOriginalProfile);
       UiUtils.show(mElevationProfileView);
     }
     else
@@ -200,7 +247,7 @@ public class PlacePageTrackFragment extends Fragment
           if (!isResumed() || getView()!=reviewedView || token!=mSelectionGeneration ||
               mGraphDialog!=dialog || mTrack == null || mTrack.getTrackId() != track.getTrackId()) return;
           var field = choices.get(which);
-          if (field == null) { showElevation(mTrack); return; }
+          if (field == null) { showOriginalElevation(mTrack); return; }
           try
           {
             double[] data = TrackRecorder.nativeSavedMeasurementGraph(track.getTrackId(), field.id);
@@ -247,6 +294,8 @@ public class PlacePageTrackFragment extends Fragment
     mElevationProfileViewRenderer.clear();
     mTrack = null;
     mOriginalProfile = null;
+    mPreferredProfile = null;
+    mPreferredProfileLabel = null;
     mShowingMeasurement = false;
     super.onDestroyView();
   }

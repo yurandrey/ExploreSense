@@ -1762,7 +1762,7 @@
     <string name="es_track_rest_on_map">Show on map</string>
     <string name="es_track_rest_invalid">Rest stop data could not be read</string>
     <string name="es_track_measurements_select">Additional recorded measurements</string>
-    <string name="es_track_measurements_help">Only selected, available and fresh readings are stored with accepted track points. All are optional. EGM2008 GNSS requires the installed geoid model and a reliable direct GPS altitude. Missing readings remain gaps. No measurements are recorded during pauses or rest stops.</string>
+    <string name="es_track_measurements_help">Only selected, available and fresh readings are stored with accepted track points. All are optional. EGM2008 GNSS requires the installed geoid model and a reliable direct GPS altitude. GNSS EGM2008 is captured automatically when the offline geoid and fix quality permit; the original geometry remains WGS84 ellipsoid. Missing readings remain gaps. No measurements are recorded during pauses or rest stops.</string>
     <string name="es_track_field_pressure">Pressure</string>
     <string name="es_track_field_temperature">Ambient temperature</string>
     <string name="es_track_field_humidity">Humidity</string>
@@ -1795,7 +1795,10 @@
     <string name="es_track_graph_elevation">Original elevation profile</string>
     <string name="es_track_graph_title">%1$s · UTC time since first reading</string>
     <string name="es_track_graph_selected">Graph: %1$s</string>
-    <string name="es_track_graph_original_datum">Original elevation · reference as stored, not necessarily EGM2008</string>
+    <string name="es_track_graph_original_datum">Original elevation · vertical reference unknown</string>
+    <string name="es_track_graph_wgs84_ellipsoid">Original elevation · WGS84 ellipsoid</string>
+    <string name="es_track_graph_egm2008">Original elevation · EGM2008</string>
+    <string name="es_track_graph_egm96">Original elevation · EGM96</string>
     <string name="es_track_graph_distance_choice">%1$s · by distance</string>
     <string name="es_track_graph_distance_title">%1$s · distance</string>
     <string name="es_track_analysis">Track analysis</string>

@@ -32,8 +32,12 @@ public final class TrackMeasurementGraph
     }
   }
 
+  public static final int DATUM_UNKNOWN=0, DATUM_WGS84_ELLIPSOID=1,
+      DATUM_EGM2008=2, DATUM_EGM96=3;
+
   // Null only for original geometry; its vertical datum may be unknown.
   public final TrackMeasurements.Field field;
+  public final int heightDatum;
   public final boolean geometry;
   public final boolean distanceAxis;
   public final List<List<Point>> runs;
@@ -53,7 +57,14 @@ public final class TrackMeasurementGraph
   }
 
   public static TrackMeasurementGraph originalElevation(double[] data)
-  { return new TrackMeasurementGraph(null, data, true, true); }
+  { return originalElevation(data,DATUM_UNKNOWN); }
+
+  public static TrackMeasurementGraph originalElevation(double[] data,int datum)
+  {
+    if(datum<DATUM_UNKNOWN || datum>DATUM_EGM96)
+      throw new IllegalArgumentException("Invalid height datum");
+    return new TrackMeasurementGraph(null,data,true,true,datum);
+  }
 
   public static boolean isAltitude(TrackMeasurements.Field field)
   {
@@ -72,10 +83,17 @@ public final class TrackMeasurementGraph
   }
 
   private TrackMeasurementGraph(TrackMeasurements.Field field, double[] data, boolean geometry, boolean distanceAxis)
+  { this(field,data,geometry,distanceAxis,DATUM_UNKNOWN); }
+
+  private TrackMeasurementGraph(TrackMeasurements.Field field,double[] data,boolean geometry,
+      boolean distanceAxis,int heightDatum)
   {
-    if ((!geometry && field == null) || data == null || data.length == 0 || data.length % STRIDE != 0)
+    if ((!geometry && field == null) || (!geometry && heightDatum!=DATUM_UNKNOWN) ||
+        heightDatum<DATUM_UNKNOWN || heightDatum>DATUM_EGM96 ||
+        data == null || data.length == 0 || data.length % STRIDE != 0)
       throw new IllegalArgumentException("Missing graph");
     this.field = field;
+    this.heightDatum=heightDatum;
     this.geometry = geometry;
     this.distanceAxis = distanceAxis;
     boolean heading = field == TrackMeasurements.Field.MAGNETIC_HEADING ||

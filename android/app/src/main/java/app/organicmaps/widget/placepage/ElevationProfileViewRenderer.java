@@ -123,10 +123,22 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
     mElevationInfo = null;
     UiUtils.show(mAltitudeStats, mTitleContainer);
     UiUtils.hide(mDifficultyContainer, mTimeContainer);
-    mTitle.setText(R.string.es_track_graph_original_datum);
-    TrackStatistics stats = track.getTrackStatistics();
-    mAscent.setText(Framework.nativeFormatAltitude(stats.getAscent()));
-    mDescent.setText(Framework.nativeFormatAltitude(stats.getDescent()));
+    int title=switch(graph.heightDatum)
+    {
+      case app.organicmaps.sdk.location.TrackMeasurementGraph.DATUM_WGS84_ELLIPSOID ->
+          R.string.es_track_graph_wgs84_ellipsoid;
+      case app.organicmaps.sdk.location.TrackMeasurementGraph.DATUM_EGM2008 ->
+          R.string.es_track_graph_egm2008;
+      case app.organicmaps.sdk.location.TrackMeasurementGraph.DATUM_EGM96 ->
+          R.string.es_track_graph_egm96;
+      default -> R.string.es_track_graph_original_datum;
+    };
+    mTitle.setText(title);
+    var stats=graph.heightStatistics();
+    mAscent.setText(Double.isFinite(stats.ascentMeters())?
+        Framework.nativeFormatAltitude(stats.ascentMeters()):"—");
+    mDescent.setText(Double.isFinite(stats.descentMeters())?
+        Framework.nativeFormatAltitude(stats.descentMeters()):"—");
     mMaxAltitude.setText(Framework.nativeFormatAltitude(graph.maximum));
     mMinAltitude.setText(Framework.nativeFormatAltitude(graph.minimum));
     mChartController.setMeasurementData(track.getTrackId(), graph);

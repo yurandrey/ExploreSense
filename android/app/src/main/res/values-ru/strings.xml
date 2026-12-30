@@ -1675,7 +1675,7 @@
     <string name="es_track_rest_on_map">Показать на карте</string>
     <string name="es_track_rest_invalid">Не удалось прочитать данные стоянок</string>
     <string name="es_track_measurements_select">Дополнительные записываемые измерения</string>
-    <string name="es_track_measurements_help">С точками трека сохраняются только выбранные, доступные и актуальные измерения. Все необязательны. Для высоты GNSS EGM2008 нужны установленная модель геоида и достоверная высота непосредственно от GPS. Недоступные измерения остаются пробелами. На паузе и стоянке измерения не записываются.</string>
+    <string name="es_track_measurements_help">С точками трека сохраняются только выбранные, доступные и актуальные измерения. Все необязательны. Для высоты GNSS EGM2008 нужны установленная модель геоида и достоверная высота непосредственно от GPS. Высота GNSS EGM2008 записывается автоматически, если доступна офлайн-модель геоида и качество фикса достаточно. Исходная геометрия сохраняет высоту эллипсоида WGS84. Недоступные измерения остаются пробелами. На паузе и стоянке измерения не записываются.</string>
     <string name="es_track_field_pressure">Давление</string>
     <string name="es_track_field_temperature">Температура воздуха</string>
     <string name="es_track_field_humidity">Влажность</string>
@@ -1708,7 +1708,10 @@
     <string name="es_track_graph_elevation">Исходный профиль высот</string>
     <string name="es_track_graph_title">%1$s · Время UTC от первого отсчёта</string>
     <string name="es_track_graph_selected">График: %1$s</string>
-    <string name="es_track_graph_original_datum">Исходная высота · сохранённая система отсчёта, не обязательно EGM2008</string>
+    <string name="es_track_graph_original_datum">Исходная высота · система отсчёта неизвестна</string>
+    <string name="es_track_graph_wgs84_ellipsoid">Исходная высота · эллипсоид WGS84</string>
+    <string name="es_track_graph_egm2008">Исходная высота · EGM2008</string>
+    <string name="es_track_graph_egm96">Исходная высота · EGM96</string>
     <string name="es_track_graph_distance_choice">%1$s · по расстоянию</string>
     <string name="es_track_graph_distance_title">%1$s · расстояние</string>
     <string name="es_track_analysis">Статистика трека</string>

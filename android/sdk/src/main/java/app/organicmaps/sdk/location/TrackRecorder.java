@@ -34,6 +34,7 @@ public class TrackRecorder
   public static native double[] nativeSavedMeasurementSummary(long trackId);
   public static native double[] nativeSavedMeasurementGraph(long trackId, int fieldId);
   public static native double[] nativeSavedElevationGraph(long trackId);
+  public static native int nativeSavedElevationDatum(long trackId);
   public static native double[] nativeSavedTrackAnalysis(long trackId);
   public static native boolean nativeIsTrackRecordingEmpty();
   public static native boolean nativeIsTrackRecordingEnabled();
@@ -174,7 +175,7 @@ public class TrackRecorder
           Build.VERSION.SDK_INT>=26 && fix.hasSpeedAccuracy()?fix.getSpeedAccuracyMetersPerSecond():-1,source);
     if (fix.hasAltitude())
       batch.addPosition(TrackMeasurements.Field.ELLIPSOID_ALTITUDE,fix.getAltitude(),vertical,source);
-    if ((sessionMask&TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE.bit)!=0 && fix.hasAltitude())
+    if (fix.hasAltitude())
       batch.addNormalizedGnss(TrackMeasurements.normalizedGnss(altitudeNormalizer,source,
           fix.isFromMockProvider(),fix.getLatitude(),fix.getLongitude(),fix.getAltitude(),vertical));
     nativeRecordSample(fix.getTime(),fix.getLatitude(),fix.getLongitude(),fix.getAccuracy(),

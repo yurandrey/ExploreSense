@@ -214,24 +214,21 @@ public class TrackRecordingService extends Service implements LocationListener
     mMeasurements=phone.subscribe(app.organicmaps.sdk.location.TrackMeasurements.quantities(
         TrackRecorder.selectedMeasurements()));
     TrackRecorder.setMeasurementSource(token,phone::latestForTrack);
-    // Verify/load the immutable geoid once off the UI thread, not in every
-    // location callback. Missing resource leaves a gap; never fetch it here.
-    if ((TrackRecorder.selectedMeasurements()&
-        app.organicmaps.sdk.location.TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE.bit)!=0)
-    {
-      var context=getApplicationContext();
-      app.organicmaps.sdk.util.concurrency.ThreadPool.getStorage().execute(()->{
-        try
-        {
-          var grid=app.organicmaps.terrain.GeoidData.load(context);
-          new android.os.Handler(android.os.Looper.getMainLooper()).post(()->
-              TrackRecorder.setAltitudeNormalizer(token,(lat,lon,height)->grid.orthometricHeight(
-                  new app.organicmaps.terrain.TerrainGeometry.Point(lat,lon),height)));
-        }
-        catch (java.io.IOException | RuntimeException e)
-        { android.util.Log.w(TAG,"Offline track geoid unavailable",e); }
-      });
-    }
+    // Load the immutable geoid once off the UI thread. GNSS EGM2008 is
+    // captured automatically when the local model and fix quality permit.
+    // Missing/corrupt resource leaves gaps; this path never downloads it.
+    var context=getApplicationContext();
+    app.organicmaps.sdk.util.concurrency.ThreadPool.getStorage().execute(()->{
+      try
+      {
+        var grid=app.organicmaps.terrain.GeoidData.load(context);
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(()->
+            TrackRecorder.setAltitudeNormalizer(token,(lat,lon,height)->grid.orthometricHeight(
+                new app.organicmaps.terrain.TerrainGeometry.Point(lat,lon),height)));
+      }
+      catch (java.io.IOException | RuntimeException e)
+      { android.util.Log.w(TAG,"Offline track geoid unavailable",e); }
+    });
     final LocationHelper locationHelper = MwmApplication.from(this).getLocationHelper();
 
     // Subscribe to location updates. This call is idempotent.
