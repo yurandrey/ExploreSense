@@ -9,6 +9,7 @@
 #include "terrain/terrain_contour_lines.hpp"
 #include "terrain/terrain_height_codec.hpp"
 #include "terrain/terrain_height_block.hpp"
+#include "terrain/terrain_block_file.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -22,6 +23,7 @@
 #include <stdexcept>
 #include <vector>
 #include <string_view>
+#include <string>
 #include <stop_token>
 #include <utility>
 
@@ -103,6 +105,77 @@ private:
 terrain::Reading HeightReading(double value)
 {
   return {terrain::ReadingStatus::Available, value};
+}
+
+std::vector<std::uint8_t> HexBytes(std::string_view hex)
+{
+  std::vector<std::uint8_t> bytes;
+  auto digit = [](char c) -> unsigned {
+    if (c >= '0' && c <= '9') return static_cast<unsigned>(c - '0');
+    if (c >= 'a' && c <= 'f') return static_cast<unsigned>(c - 'a') + 10u;
+    throw std::invalid_argument("Invalid fixture hex");
+  };
+  if (hex.size() % 2 != 0) throw std::invalid_argument("Invalid fixture length");
+  for (std::size_t i = 0; i < hex.size(); i += 2)
+    bytes.push_back(static_cast<std::uint8_t>((digit(hex[i]) << 4) | digit(hex[i+1])));
+  return bytes;
+}
+
+bool DigestMatches(std::span<std::uint8_t const> bytes, std::string_view expected)
+{
+  auto const digest = terrain::Sha256(bytes);
+  auto const golden = HexBytes(expected);
+  return std::equal(digest.begin(), digest.end(), golden.begin(), golden.end());
+}
+
+class MemoryHeightReader final : public terrain::IHeightBlockReader
+{
+public:
+  explicit MemoryHeightReader(std::vector<std::uint8_t> bytes) : m_bytes(std::move(bytes)) {}
+  std::uint64_t Size() const override { return m_bytes.size(); }
+  void Read(std::uint64_t offset, std::span<std::uint8_t> destination) const override
+  {
+    if (offset > m_bytes.size() || destination.size() > m_bytes.size() - offset)
+      throw std::runtime_error("Memory fixture short read");
+    ++m_reads;
+    std::copy_n(m_bytes.data() + static_cast<std::size_t>(offset), destination.size(), destination.data());
+  }
+  std::size_t Reads() const { return m_reads; }
+  // Simulate file damage after opening, only for the test.
+  void Flip(std::size_t offset) { m_bytes.at(offset) ^= 1; }
+  void Truncate() { m_bytes.pop_back(); }
+private:
+  std::vector<std::uint8_t> m_bytes;
+  mutable std::size_t m_reads = 0;
+};
+
+void AppendWord(std::vector<std::uint8_t> & bytes, std::uint32_t word)
+{
+  for (int shift = 24; shift >= 0; shift -= 8)
+    bytes.push_back(static_cast<std::uint8_t>(word >> shift));
+}
+
+std::vector<std::uint8_t> BuildEgbFixture(std::uint32_t rows, std::uint32_t columns,
+    std::vector<std::vector<std::uint8_t>> const & blocks)
+{
+  std::vector<std::uint8_t> prefix;
+  AppendWord(prefix,0x45474231);AppendWord(prefix,rows);AppendWord(prefix,columns);
+  std::vector<std::uint8_t> index;
+  for (auto const & block : blocks)
+  {
+    AppendWord(index,static_cast<std::uint32_t>(block.size()));
+    auto const digest = terrain::Sha256(block);
+    index.insert(index.end(),digest.begin(),digest.end());
+  }
+  auto hashed = prefix;
+  hashed.insert(hashed.end(),index.begin(),index.end());
+  auto const digest = terrain::Sha256(hashed);
+  auto file = prefix;
+  file.insert(file.end(),digest.begin(),digest.end());
+  file.insert(file.end(),index.begin(),index.end());
+  for (auto const & block : blocks)
+    file.insert(file.end(),block.begin(),block.end());
+  return file;
 }
 }  // namespace
 
@@ -952,6 +1025,84 @@ int main()
   ThrowsRuntimeError([&]{(void)terrain::DecompressHeightBlock(goldenCompressed,128,4,contourStop.get_token());},
       "decompression cancellation");
 
-  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block: " << g_checks << " checks passed\n";
+  // SHA-256 independent known answers, including the two-block padding case.
+  Check(DigestMatches({}, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+        "SHA-256 empty input");
+  std::vector<std::uint8_t> const abc{'a','b','c'};
+  Check(DigestMatches(abc, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+        "SHA-256 abc");
+  std::string const boundary="abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+  std::vector<std::uint8_t> const boundaryBytes(boundary.begin(),boundary.end());
+  Check(DigestMatches(boundaryBytes, "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"),
+        "SHA-256 56-byte padding");
+  std::vector<std::uint8_t> pattern(32768);
+  for(std::size_t i=0;i<pattern.size();++i) pattern[i]=static_cast<std::uint8_t>(i);
+  Check(DigestMatches(pattern, "e11360251d1173650cdcd20f111d8f1ca2e412f572e8b36a4dc067121c1799b8"),
+        "SHA-256 32 KiB independent fixture");
+
+  // Fixed EGB1 file made using independent SHA-256 and big-endian packing.
+  auto const goldenFile=HexBytes(
+      "454742310000000200000004f954fafd8b0b38d7f6ee1cfd8c578432cc8d18623fc0e3a44525a871e9f0c5e1"
+      "00000011b184e7ffe80118c3bbcd78e563ddfdaa43e766107c5416d011ea73b8d605072a"
+      "001388ffff0000fffe000100010000ffff");
+  auto fixtureReader=std::make_shared<MemoryHeightReader>(goldenFile);
+  terrain::HeightBlockFile const fixture(fixtureReader);
+  Check(fixture.Rows()==2 && fixture.Columns()==4,"EGB1 dimensions");
+  Check(fixture.BlockRows()==1 && fixture.BlockColumns()==1,"EGB1 block dimensions");
+  Check(fixtureReader->Reads()==2,"EGB1 opens header and index only");
+  Check(fixture.ReadBlock(0,0)==heightCodes,"EGB1 independent golden fixture decoded");
+  Check(fixtureReader->Reads()==3,"EGB1 random block read");
+  Check(terrain::HeightBlockFile::MaximumBytes(2,4)==goldenFile.size(),"EGB1 maximum raw size");
+  Check(BuildEgbFixture(2,4,{rawBlock})==goldenFile,"EGB1 byte layout compatible");
+  fixture.VerifyAll();
+  ThrowsOutOfRange([&]{(void)fixture.ReadBlock(1,0);},"EGB1 block index bounded");
+  ThrowsRuntimeError([&]{fixture.VerifyAll(contourStop.get_token());},"EGB1 verify cancellation");
+  fixtureReader->Flip(goldenFile.size()-1);
+  ThrowsRuntimeError([&]{(void)fixture.ReadBlock(0,0);},"EGB1 changed block checksum rejected");
+  auto prefixFile=std::vector<std::uint8_t>(23,0xab);
+  prefixFile.insert(prefixFile.end(),goldenFile.begin(),goldenFile.end());
+  auto const prefixReader=std::make_shared<MemoryHeightReader>(prefixFile);
+  terrain::HeightBlockFile const embedded(prefixReader,23);
+  Check(embedded.ReadBlock(0,0)==heightCodes,"EGB1 outer record offset supported");
+  ThrowsRuntimeError([&]{terrain::HeightBlockFile invalid(prefixReader,24);},"wrong EGB1 base rejected");
+  ThrowsRuntimeError([&]{terrain::HeightBlockFile invalid(prefixReader,std::numeric_limits<std::uint64_t>::max());},
+      "overflowing EGB1 base rejected");
+  auto const badIndex=std::make_shared<MemoryHeightReader>(goldenFile);
+  badIndex->Flip(44);
+  ThrowsRuntimeError([&]{terrain::HeightBlockFile invalid(badIndex);},"EGB1 corrupt index rejected at open");
+  auto const shortFile=std::make_shared<MemoryHeightReader>(goldenFile);
+  shortFile->Truncate();
+  ThrowsRuntimeError([&]{terrain::HeightBlockFile invalid(shortFile);},"truncated EGB1 file rejected");
+  auto extendedFile=goldenFile;
+  extendedFile.push_back(0);
+  ThrowsRuntimeError([&]{terrain::HeightBlockFile invalid(std::make_shared<MemoryHeightReader>(extendedFile));},
+      "EGB1 trailing bytes rejected");
+  auto const tooLongEntry=BuildEgbFixture(1,129,{std::vector<std::uint8_t>(258,0),{0,0,0}});
+  ThrowsRuntimeError([&]{terrain::HeightBlockFile invalid(std::make_shared<MemoryHeightReader>(tooLongEntry));},
+      "EGB1 rehashed oversized entry rejected");
+  auto const tooShortEntry=BuildEgbFixture(1,1,{{0}});
+  ThrowsRuntimeError([&]{terrain::HeightBlockFile invalid(std::make_shared<MemoryHeightReader>(tooShortEntry));},
+      "EGB1 rehashed short entry rejected");
+  auto const badFramingFile=BuildEgbFixture(1,1,{{2,0,0}});
+  terrain::HeightBlockFile const badFraming(std::make_shared<MemoryHeightReader>(badFramingFile));
+  ThrowsRuntimeError([&]{(void)badFraming.ReadBlock(0,0);},"valid hash does not bypass decoder validation");
+
+  std::vector<std::uint16_t> const firstBlock(128,5000), edgeBlock{65535};
+  auto multiFile=BuildEgbFixture(1,129,{terrain::CompressHeightBlock(firstBlock,1,128),
+      terrain::CompressHeightBlock(edgeBlock,1,1)});
+  auto multiReader=std::make_shared<MemoryHeightReader>(multiFile);
+  terrain::HeightBlockFile const multi(multiReader);
+  Check(multi.BlockRows()==1 && multi.BlockColumns()==2,"partial rectangular EGB1 edge block");
+  Check(multi.ReadBlock(0,1)==edgeBlock,"partial block read first");
+  Check(multi.ReadBlock(0,0)==firstBlock,"full block read second");
+  multiReader->Flip(multiFile.size()-1);
+  Check(multi.ReadBlock(0,0)==firstBlock,"corrupt adjacent block does not poison valid block");
+  ThrowsRuntimeError([&]{multi.VerifyAll();},"full EGB1 verify finds corrupt edge block");
+  auto resizeReader=std::make_shared<MemoryHeightReader>(goldenFile);
+  terrain::HeightBlockFile const changedSize(resizeReader);
+  resizeReader->Truncate();
+  ThrowsRuntimeError([&]{(void)changedSize.ReadBlock(0,0);},"EGB1 changed size rejected");
+
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file: " << g_checks << " checks passed\n";
   return 0;
 }

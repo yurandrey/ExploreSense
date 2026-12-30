@@ -23,6 +23,10 @@ set(SRC
   terrain_height_codec.hpp
   terrain_height_block.cpp
   terrain_height_block.hpp
+  terrain_block_file.cpp
+  terrain_block_file.hpp
+  terrain_sha256.cpp
+  terrain_sha256.hpp
 )
 
 omim_add_library(${PROJECT_NAME} ${SRC})

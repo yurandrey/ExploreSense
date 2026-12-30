@@ -134,6 +134,22 @@ public final class TerrainBlockFileTest
     };
   }
 
+  @Test public void sharedNativeEgbFileGoldenVector() throws IOException
+  {
+    byte[] bytes=java.util.HexFormat.of().parseHex(
+        "454742310000000200000004f954fafd8b0b38d7f6ee1cfd8c578432cc8d18623fc0e3a44525a871e9f0c5e1"
+        +"00000011b184e7ffe80118c3bbcd78e563ddfdaa43e766107c5416d011ea73b8d605072a"
+        +"001388ffff0000fffe000100010000ffff");
+    File file=folder.newFile();
+    java.nio.file.Files.write(file.toPath(),bytes);
+    try(var reader=new TerrainBlockFile(file))
+    {
+      assertEquals(2,reader.rows());assertEquals(4,reader.columns());
+      assertArrayEquals(new char[]{5000,65535,0,65534,1,1,0,65535},reader.readBlock(0,0));
+      reader.verifyAll();
+    }
+  }
+
   @Test public void rectangularPartialBlocksAndRandomAccess() throws IOException
   {
     File file=folder.newFile();
