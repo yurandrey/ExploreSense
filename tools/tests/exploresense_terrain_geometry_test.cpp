@@ -5,6 +5,7 @@
 #include "terrain/terrain_profile.hpp"
 #include "terrain/terrain_visibility.hpp"
 #include "terrain/terrain_raster.hpp"
+#include "terrain/terrain_contours.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -14,6 +15,7 @@
 #include <limits>
 #include <numbers>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <vector>
 #include <string_view>
@@ -666,6 +668,109 @@ int main()
   ThrowsRuntimeError([&] { (void)terrain::Raster::Calculate(rasterChanged, zero, 2, 2, 315, 30); },
       "raster source change rejected");
 
-  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster: " << g_checks << " checks passed\n";
+  // Contour extraction preserves closed tile coordinates and downhill orientation.
+  terrain::Grid const contourEast(60, 30, 61, 31, 2, 2, terrain::Datum::Egm96, {0, 100, 0, 100});
+  auto const contour = terrain::ExtractContours(contourEast, 0, 1, 0, 1, 50, 1000);
+  Check(contour.datum == terrain::Datum::Egm96, "contour datum retained");
+  Check(contour.validCells == 1 && contour.missingCells == 0, "contour cell coverage");
+  std::vector<terrain::ContourSegment> middleContours;
+  for (auto const & segment : contour.segments)
+    if (segment.elevationMeters == 50)
+      middleContours.push_back(segment);
+  Check(middleContours.size() == 2, "planar triangles generate two middle segments");
+  for (auto const & segment : middleContours)
+  {
+    Near(segment.from.longitude, 30.5, 1e-12, "meridian contour start");
+    Near(segment.to.longitude, 30.5, 1e-12, "meridian contour end");
+    Check(segment.from.latitude > segment.to.latitude, "lower terrain on right");
+    auto const mark = terrain::ContourHachureAt(segment, 0.5, 20.0);
+    Check(mark.has_value(), "valid downhill hachure");
+    Near(mark->from.latitude, mark->to.latitude, 1e-12, "hachure perpendicular to meridian");
+    Check(mark->to.longitude < mark->from.longitude, "hachure points west downhill");
+    Near(Distance(Point(mark->from.latitude, mark->from.longitude),
+                  Point(mark->to.latitude, mark->to.longitude)), 20.0, 0.15, "hachure metric length");
+    Check(!terrain::ContourHachureAt(segment, 0.0, 20.0), "exact vertex hachure omitted");
+  }
+  Check(middleContours[0].to == middleContours[1].from, "diagonal shared crossing exact");
+
+  terrain::Grid const contourNorth(60, 30, 61, 31, 2, 2, terrain::Datum::Egm96, {100, 100, 0, 0});
+  auto const northContours = terrain::ExtractContours(contourNorth, 0, 1, 0, 1, 50);
+  for (auto const & segment : northContours.segments)
+    if (segment.elevationMeters == 50)
+    {
+      Near(segment.from.latitude, 60.5, 1e-12, "parallel contour start");
+      auto const mark = terrain::ContourHachureAt(segment, 0.5, 30.0);
+      Check(mark.has_value() && mark->to.latitude < mark->from.latitude, "southward downhill mark");
+      Near(mark->from.longitude, mark->to.longitude, 1e-12, "parallel normal");
+    }
+
+  terrain::Grid const negativeContours(60, 30, 61, 31, 2, 2, terrain::Datum::Egm96, {-105, 5, -105, 5});
+  std::set<int> levels;
+  for (auto const & segment : terrain::ExtractContours(negativeContours, 0, 1, 0, 1, 50).segments)
+    levels.insert(segment.elevationMeters);
+  Check(levels == std::set<int>{-100, -50, 0}, "negative contour levels");
+  terrain::Grid const plateau(60, 30, 61, 31, 2, 2, terrain::Datum::Egm96, {50, 50, 50, 50});
+  Check(terrain::ExtractContours(plateau, 0, 1, 0, 1, 10).segments.empty(), "flat plateau no contours");
+  terrain::Grid const exactRidge(60, 30, 61, 31, 2, 3, terrain::Datum::Egm96, {0, 50, 0, 0, 50, 0});
+  auto const exactRidgeContours = terrain::ExtractContours(exactRidge, 0, 1, 0, 2, 50);
+  Check(exactRidgeContours.segments.size() == 1, "shared exact ridge deduplicated");
+  Check(!exactRidgeContours.segments.front().hachureEligible, "ambiguous ridge no mark");
+  Check(!terrain::ContourHachureAt(exactRidgeContours.segments.front(), 0.5, 10), "ambiguous mark omitted");
+
+  terrain::Grid const missingContours(60, 30, 61, 31, 2, 3, terrain::Datum::Egm96,
+      {0, 100, 200, terrain::Grid::kNoData, 100, 200});
+  auto const missingContour = terrain::ExtractContours(missingContours, 0, 1, 0, 2, 50);
+  Check(missingContour.validCells == 1 && missingContour.missingCells == 1, "void suppresses whole contour cell");
+  Check(!missingContour.segments.empty(), "adjacent valid contour cell retained");
+  for (auto const & segment : missingContour.segments)
+    Check(segment.from.longitude >= 30.5 && segment.to.longitude >= 30.5, "no contour over void");
+
+  terrain::Grid const saddle(60, 30, 61, 31, 2, 3, terrain::Datum::Egm96, {100, 0, 100, 0, 100, 0});
+  auto const saddleAll = terrain::ExtractContours(saddle, 0, 1, 0, 2, 50);
+  Check(saddleAll.segments == terrain::ExtractContours(saddle, 0, 1, 0, 2, 50).segments,
+        "contours deterministic");
+  auto const saddleLeft = terrain::ExtractContours(saddle, 0, 1, 0, 1, 50);
+  auto const saddleRight = terrain::ExtractContours(saddle, 0, 1, 1, 2, 50);
+  terrain::ContourPoint const shared{60.5, 30.5};
+  auto onShared = [&](terrain::ContourSegment const & segment) {
+    return segment.elevationMeters == 50 && (segment.from == shared || segment.to == shared);
+  };
+  Check(std::any_of(saddleLeft.segments.begin(), saddleLeft.segments.end(), onShared), "left window exact seam");
+  Check(std::any_of(saddleRight.segments.begin(), saddleRight.segments.end(), onShared), "right window exact seam");
+
+  terrain::Grid const contourDateLine(0, 179, 1, 180, 2, 2, terrain::Datum::Egm96, {100, 100, 0, 0});
+  auto const seamContours = terrain::ExtractContours(contourDateLine, 0, 1, 0, 1, 50);
+  Check(std::any_of(seamContours.segments.begin(), seamContours.segments.end(), [](auto const & segment) {
+    return segment.from.longitude == 180.0 || segment.to.longitude == 180.0;
+  }), "positive contour date line preserved");
+  Check(!terrain::ContourHachureAt({50, {0, 179.99999}, {1, 179.99999}, true}, 0.5, 100),
+        "hachure crossing projection seam omitted");
+
+  // A floating-point provider can implement the same regular-node contract.
+  class FractionalGrid final : public terrain::IRegularNodeGrid
+  {
+  public:
+    terrain::Datum GetDatum() const override { return terrain::Datum::Egm2008; }
+    std::size_t Rows() const override { return 2; }
+    std::size_t Columns() const override { return 2; }
+    double LatitudeAt(std::size_t row) const override { return 1.0 - static_cast<double>(row); }
+    double LongitudeAt(std::size_t col) const override { return static_cast<double>(col); }
+    double HeightAt(std::size_t, std::size_t col) const override { return col == 0 ? 0.5 : 1.5; }
+  };
+  FractionalGrid const fractionalGrid;
+  auto const fractionalContours = terrain::ExtractContours(fractionalGrid, 0, 1, 0, 1, 1);
+  Check(fractionalContours.datum == terrain::Datum::Egm2008, "fractional grid retains datum");
+  Check(fractionalContours.segments.size() == 2, "fractional elevations not rounded to integers");
+  Near(fractionalContours.segments.front().from.longitude, 0.5, 0.0, "fractional contour interpolation");
+
+  Throws([&] { (void)terrain::ExtractContours(contourEast, 0, 1, 0, 1, 1, 1); }, "contour segment budget");
+  Throws([&] { (void)terrain::ExtractContours(contourEast, 0, 2, 0, 1, 1); }, "contour cell bounds");
+  Throws([&] { (void)terrain::ExtractContours(contourEast, 0, 1, 0, 1, 0); }, "contour interval validated");
+  std::stop_source contourStop;
+  contourStop.request_stop();
+  ThrowsRuntimeError([&] { (void)terrain::ExtractContours(contourEast, 0, 1, 0, 1, 50, 1000,
+      contourStop.get_token()); }, "contour cancellation aborts");
+
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours: " << g_checks << " checks passed\n";
   return 0;
 }
