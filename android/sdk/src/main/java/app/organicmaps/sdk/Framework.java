@@ -131,6 +131,12 @@ public class Framework
   public static native void nativeSetDownloadedAreasMaxZoom(int zoom);
   public static native long[] nativeGetDownloadedCoverageDiagnostics();
 
+  // Terrain render owner: main thread only. No DEM I/O in these calls.
+  public static native void nativeTerrainUpdate(long sourceRevision,int layer,float opacity);
+  public static native long[] nativeTerrainNext();
+  public static native boolean nativeTerrainWants(long ticket);
+  public static native void nativeTerrainComplete(long ticket,@Nullable int[] argb);
+
   public static native DistanceAndAzimut nativeGetDistanceAndAzimuth(double dstMerX, double dstMerY, double srcLat,
                                                                      double srcLon, double north);
 

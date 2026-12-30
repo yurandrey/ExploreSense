@@ -126,6 +126,7 @@ public:
   std::optional<MapTileJob> Next();
   bool Publish(MapTileJob const & job, MapTileImage image);
   bool Fail(MapTileJob const & job);
+  bool Wants(MapTileJob const & job) const;
   void RetryFailures();
   std::shared_ptr<MapTileImage const> Find(MapTileKey key);
   MapTileFrame Snapshot(std::uint64_t revision, float opacity) const;
@@ -144,5 +145,26 @@ private:
   std::map<MapTileKey,Entry> m_cache;
   std::set<MapTileKey> m_failed;
   std::optional<MapTileJob> m_pending;
+};
+// Single owner adapter to an external serial worker. A physical ticket
+// remains occupied until acknowledged, even after invalidation. The
+// worker never touches the driver. Source revision 0 disables the layer.
+class MapTileDriver
+{
+public:
+  void Update(std::uint64_t source,MapTileStyle style,float opacity,
+              MapViewportSelection const & selection);
+  std::optional<MapTileJob> Next();
+  bool Wants(std::uint64_t ticket) const;
+  bool Complete(std::uint64_t ticket,std::optional<MapTileImage> image);
+  std::optional<MapTileFrame> TakeFrame();
+private:
+  MapTileCache m_cache;
+  std::uint64_t m_source=0,m_revision=0;
+  MapTileStyle m_style;
+  float m_opacity=0;
+  std::vector<MapTileKey> m_keys;
+  std::optional<MapTileJob> m_active;
+  bool m_dirty=false;
 };
 }  // namespace terrain

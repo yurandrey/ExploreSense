@@ -469,7 +469,8 @@ public class MapButtonsController extends Fragment
     if (mToggleMapLayerButton == null)
       return;
     final boolean buttonSelected = TrafficManager.INSTANCE.isEnabled() || IsolinesManager.isEnabled()
-                                || Framework.nativeIsOutdoorsLayerEnabled();
+                                || Framework.nativeIsOutdoorsLayerEnabled()
+                                || app.organicmaps.terrain.TerrainRasterController.layer(requireContext())!=null;
     mToggleMapLayerButton.setHasActiveLayers(buttonSelected);
   }
 

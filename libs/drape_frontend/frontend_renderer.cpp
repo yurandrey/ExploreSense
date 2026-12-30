@@ -934,7 +934,7 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
   {
     ref_ptr<TerrainRasterFrameMessage> msg = message;
     if(m_terrainRasterRenderer->SetFrame(msg->AcceptFrame()))
-      m_forceUpdateScene = true;
+      m_frameData.m_forceFullRedrawNextFrame = true;
     break;
   }
 

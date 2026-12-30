@@ -357,6 +357,39 @@ void MapTileCacheTests()
   Check(tracker.Update(all) && tracker.Get().revision==2,"Changed viewport");
   Check(tracker.Update({}) && tracker.Get().revision==3 && tracker.Get().selection.keys.empty(),
       "Low zoom clears viewport");
+  MapTileDriver driver;
+  MapTileStyle driverStyle{4,MapRasterLayer::Hillshade,315,30};
+  driver.Update(10,driverStyle,0.5f,all);
+  auto emptyFrame=driver.TakeFrame();
+  Check(emptyFrame && emptyFrame->entries.empty() && !driver.TakeFrame(),"Coalesced initial frame");
+  auto activeJob=driver.Next();
+  Check(activeJob && driver.Wants(activeJob->ticket) && !driver.Next(),"One physical terrain job");
+  driver.Update(12,driverStyle,0.5f,all);
+  Check(!driver.Wants(activeJob->ticket) && !driver.Next(),"Content change waits for physical worker");
+  Check(!driver.Complete(activeJob->ticket+1,{}),"Wrong acknowledgement ignored");
+  Check(!driver.Next(),"Wrong ack does not free slot");
+  Check(!driver.Complete(activeJob->ticket,MapTileImage{std::vector<std::uint32_t>(16,0xffffffffu)}),
+      "Old source result discarded");
+  auto newJob=driver.Next();
+  Check(newJob && newJob->ticket!=activeJob->ticket,"New generation job");
+  Check(driver.Complete(newJob->ticket,MapTileImage{std::vector<std::uint32_t>(16,0xffffffffu)}),
+      "Accept current source");
+  auto rendered=driver.TakeFrame();
+  Check(rendered && rendered->revision>emptyFrame->revision && rendered->entries.size()==1,
+      "Current terrain frame");
+  driver.Update(12,driverStyle,0.25f,all);
+  auto opacityFrame=driver.TakeFrame();
+  Check(opacityFrame && opacityFrame->generation==rendered->generation &&
+        opacityFrame->entries.front().image==rendered->entries.front().image &&
+        opacityFrame->opacity==0.25f,"Opacity without recompute");
+  auto pending=driver.Next();
+  Check(pending.has_value(),"Next worker job");
+  driver.Update(0,driverStyle,0,{});
+  Check(!driver.Wants(pending->ticket) && !driver.Next(),"Disabled cancels physical request");
+  auto disabled=driver.TakeFrame();
+  Check(disabled && disabled->entries.empty() && disabled->opacity==0,"Disabled clears renderer");
+  driver.Complete(pending->ticket,{});
+  Check(!driver.Next(),"Disabled idle");
   MapTileCache cache(2);
   MapTileStyle style{4,MapRasterLayer::Hillshade,315,30};
   cache.Invalidate(style);

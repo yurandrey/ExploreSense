@@ -852,3 +852,31 @@ The owner still needs a worker, selection/content revision and lifecycle
 binding, frame coalescing, and UI controls. Portable viewport tests cover
 edges, priority, bounds, truncation and revision behavior; full engine
 compilation not verified. No APK request.
+
+### V0.5.2 serial raster worker owner
+
+MapTileDriver wraps MapTileCache with physical ticket acknowledgement,
+source revision, style/opacity, coalesced frame revision and stale result
+rejection. It never schedules a second physical job until the first is
+acknowledged, even after cancellation. Opacity alone reuses images.
+Driver remains portable and is tested with controlled interleavings.
+
+Android Framework JNI owner methods run only on main thread and exchange
+small value tickets and complete pixel arrays with a serial Java worker;
+actual tile calculation goes through TerrainData.renderTile and the
+native DEM surface. Android TerrainRasterController binds to MwmActivity
+resume/pause/rendering-ready, polls only with a selected layer (250 ms),
+uses one queued/active request across activity recreation, cancels stale
+tickets, and reconciles viewport/source before completion. TerrainData
+cooperative mutators advance an odd/even process-local render revision
+before and after mutation, including partial failed downloads. Worker
+checks expected selection and revision inside the storage monitor.
+No Java mutation bypass or shared native lease across requests; external
+writers are still unsupported. Old frames may remain visible until next
+poll (at most one scheduled interval in an unblocked UI); not a hard
+real-time guarantee. Disabled by default; explicit setLayer API persists
+one chosen layer. Layer menu exposes off/hillshade/slope/aspect, English and Russian strings,
+selected-source prerequisite, and active-layer indicator. Legends,
+adjustable opacity and diagnostics not wired yet. Initial preview 128px, 45% opacity, fixed 315/45 illumination
+for performance qualification; not final UI. Raster-only frames request a redraw, not a vector tile reread.
+No periodic network. Full Android/graphics compilation and runtime not yet verified.

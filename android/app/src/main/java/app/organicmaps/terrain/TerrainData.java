@@ -19,6 +19,18 @@ public final class TerrainData
   private static final String PREFS="exploresense_terrain",SELECTED="selected_dataset";
   private static final long MAX_TIFF_BYTES=128L*1024*1024;
   private static boolean calculating;
+  // Process-local revision of cooperative DEM mutations. Odd while any
+  // mutation may be in progress, even after success OR partial failure.
+  // Read without the storage monitor on the UI thread.
+  private static volatile long renderRevision=2;
+  public static long renderRevision() { return renderRevision; }
+  private static void beginRenderMutation()
+  {
+    if((renderRevision&1)!=0 || renderRevision>Long.MAX_VALUE-2)
+      throw new IllegalStateException("DEM mutation epoch");
+    renderRevision++;
+  }
+  private static void endRenderMutation() { renderRevision++; }
   private TerrainData() {}
 
   public static void execute(Runnable task) { WORKER.execute(task); }
@@ -79,25 +91,41 @@ public final class TerrainData
 
   public static synchronized void select(Context context,String id) throws IOException
   {
-    if(calculating) throw new IllegalStateException("DEM calculation in progress");
-    if(id!=null) catalog(context).select(id);
-    var editor=preferences(context).edit();
-    if(id==null) editor.remove(SELECTED); else editor.putString(SELECTED,id);
-    if(!editor.commit()) throw new IOException("Cannot persist DEM selection");
+    beginRenderMutation();
+    try
+    {
+      if(calculating) throw new IllegalStateException("DEM calculation in progress");
+      if(id!=null) catalog(context).select(id);
+      var editor=preferences(context).edit();
+      if(id==null) editor.remove(SELECTED); else editor.putString(SELECTED,id);
+      if(!editor.commit()) throw new IOException("Cannot persist DEM selection");
+    }
+    finally { endRenderMutation(); }
   }
 
   public static synchronized TerrainCatalog.Dataset createCopernicus(Context context,String id,
       CopernicusStore.Description description) throws IOException
   {
-    if(TerrainDownload.reservedId(id)) throw new IOException("Reserved terrain download dataset ID");
-    return catalog(context).createCopernicus(id,description);
+    beginRenderMutation();
+    try
+    {
+      if(TerrainDownload.reservedId(id)) throw new IOException("Reserved terrain download dataset ID");
+      return catalog(context).createCopernicus(id,description);
+    }
+    finally { endRenderMutation(); }
   }
 
   public static synchronized void verify(Context context,String id) throws IOException
   { catalog(context).verify(id); }
 
   public static synchronized int discardInterrupted(Context context,String id) throws IOException
-  { return catalog(context).discardInterruptedImports(id); }
+  {
+    beginRenderMutation();
+    try
+    { return catalog(context).discardInterruptedImports(id);
+    }
+    finally { endRenderMutation(); }
+  }
 
   public static synchronized TerrainCoverage.Plan plan(Context context,String id,
       TerrainRegion region,TerrainCoverage.Purpose purpose) throws IOException
@@ -108,36 +136,41 @@ public final class TerrainData
   public static synchronized boolean importTile(Context context,String id,
       TerrainCatalog.Format format,TerrainTileKey key,Uri uri) throws IOException
   {
-    if(format==null || key==null || uri==null) throw new IllegalArgumentException("Missing DEM import");
-    if(format==TerrainCatalog.Format.HGT) throw new IOException("Legacy HGT import is disabled");
-    if(TerrainDownload.reservedId(id)) throw new IOException("Use the built-in provider downloader for this dataset");
-    var catalog=catalog(context);
-    var dataset=catalog.select(id);
-    if(dataset.format()!=format) throw new IOException("DEM dataset format changed");
-    try(InputStream in=context.getContentResolver().openInputStream(uri))
+    beginRenderMutation();
+    try
     {
-      if(in==null) throw new IOException("Cannot open DEM document");
-      File stage=File.createTempFile("dem-input-",".tif",context.getCacheDir());
-      try
+      if(format==null || key==null || uri==null) throw new IllegalArgumentException("Missing DEM import");
+      if(format==TerrainCatalog.Format.HGT) throw new IOException("Legacy HGT import is disabled");
+      if(TerrainDownload.reservedId(id)) throw new IOException("Use the built-in provider downloader for this dataset");
+      var catalog=catalog(context);
+      var dataset=catalog.select(id);
+      if(dataset.format()!=format) throw new IOException("DEM dataset format changed");
+      try(InputStream in=context.getContentResolver().openInputStream(uri))
       {
-        long size=0;
-        byte[] buffer=new byte[32768];
-        try(var out=new FileOutputStream(stage))
+        if(in==null) throw new IOException("Cannot open DEM document");
+        File stage=File.createTempFile("dem-input-",".tif",context.getCacheDir());
+        try
         {
-          for(int n;(n=in.read(buffer))!=-1;)
+          long size=0;
+          byte[] buffer=new byte[32768];
+          try(var out=new FileOutputStream(stage))
           {
-            if(Thread.currentThread().isInterrupted())
-              throw new java.io.InterruptedIOException("DEM import cancelled");
-            if(n==0) throw new IOException("DEM document stream stalled");
-            size+=n;
-            if(size>MAX_TIFF_BYTES) throw new IOException("DEM input too large");
-            out.write(buffer,0,n);
+            for(int n;(n=in.read(buffer))!=-1;)
+            {
+              if(Thread.currentThread().isInterrupted())
+                throw new java.io.InterruptedIOException("DEM import cancelled");
+              if(n==0) throw new IOException("DEM document stream stalled");
+              size+=n;
+              if(size>MAX_TIFF_BYTES) throw new IOException("DEM input too large");
+              out.write(buffer,0,n);
+            }
           }
+          return catalog.importCopernicus(id,key,stage);
         }
-        return catalog.importCopernicus(id,key,stage);
+        finally { if(stage.exists() && !stage.delete()) android.util.Log.w("TerrainData","DEM scratch cleanup failed"); }
       }
-      finally { if(stage.exists() && !stage.delete()) android.util.Log.w("TerrainData","DEM scratch cleanup failed"); }
     }
+    finally { endRenderMutation(); }
   }
 
   public static synchronized TerrainDownload.Review prepareDownload(Context context,
@@ -151,11 +184,16 @@ public final class TerrainData
   public static synchronized TerrainDownload.Result download(Context context,TerrainDownload.Review review,
       TerrainDownload.Progress progress,java.util.function.BooleanSupplier stop) throws IOException
   {
-    if(calculating) throw new IllegalStateException("DEM calculation in progress");
-    app.organicmaps.sdk.util.ExploreNetworkPolicy.requireAllowed(
-        app.organicmaps.sdk.util.ExploreNetworkPolicy.Purpose.DOWNLOAD);
-    return TerrainDownload.download(catalog(context),review,context.getCacheDir(),
-        TerrainData::openDownload,progress,stop);
+    beginRenderMutation();
+    try
+    {
+      if(calculating) throw new IllegalStateException("DEM calculation in progress");
+      app.organicmaps.sdk.util.ExploreNetworkPolicy.requireAllowed(
+          app.organicmaps.sdk.util.ExploreNetworkPolicy.Purpose.DOWNLOAD);
+      return TerrainDownload.download(catalog(context),review,context.getCacheDir(),
+          TerrainData::openDownload,progress,stop);
+    }
+    finally { endRenderMutation(); }
   }
 
   public static synchronized TerrainDownload.Review prepareRouteDownload(Context context,String expectedId,
@@ -294,6 +332,17 @@ public final class TerrainData
     calculating=true;
     try { return catalog.mapRaster(request,layer,stop); }
     finally { calculating=false; }
+  }
+
+  static synchronized app.organicmaps.sdk.terrain.NativeTerrain.MapRaster renderTile(
+      Context context,String id,long revision,
+      app.organicmaps.sdk.terrain.NativeTerrain.RasterRequest request,
+      app.organicmaps.sdk.terrain.NativeTerrain.RasterLayer layer,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if((revision&1)!=0 || revision!=renderRevision || stop.getAsBoolean())
+      throw new java.io.InterruptedIOException("Obsolete terrain tile");
+    return mapRaster(context,id,request,layer,()->revision!=renderRevision || stop.getAsBoolean());
   }
 
   /** Revalidate persisted ID on every operation; missing/corrupt selection

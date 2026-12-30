@@ -63,10 +63,20 @@ public final class AndroidTerrainIntegrationTest
       var description=new CopernicusStore.Description(CopernicusDged.Product.GLO90,
           "instrumentation fixture","synthetic",64L*1024*1024,
           CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS);
+      long before=TerrainData.renderRevision();
       assertEquals(id,TerrainData.createCopernicus(context,id,description).id());
+      assertTrue(TerrainData.renderRevision()>before && (TerrainData.renderRevision()&1)==0);
       assertTrue(TerrainData.importTile(context,id,TerrainCatalog.Format.DGED,key,Uri.fromFile(input)));
       TerrainData.select(context,id);
       assertEquals(id,TerrainData.selectedId(context));
+      long revision=TerrainData.renderRevision();
+      var request=new app.organicmaps.sdk.terrain.NativeTerrain.RasterRequest(14,8192,8192,8,315,45);
+      var layer=app.organicmaps.sdk.terrain.NativeTerrain.RasterLayer.HILLSHADE;
+      assertEquals(app.organicmaps.sdk.terrain.NativeTerrain.RasterStatus.NO_TILE,
+          TerrainData.renderTile(context,id,revision,request,layer,()->false).statusAt(0,0));
+      TerrainData.select(context,id);
+      assertThrows(java.io.InterruptedIOException.class,
+          ()->TerrainData.renderTile(context,id,revision,request,layer,()->false));
       var route=RouteTerrainProfile.geometry(new double[]{84.9,30.1,84.901,30.102});
       var result=TerrainData.routeProfile(context,id,route,()->false);
       assertEquals(RouteTerrainProfile.State.COMPLETE,result.state());

@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — serial terrain raster worker owner (2026-12-31)
+
+Source 4235d3e: Linux/Windows portable and Repository Check 52840735961 passed, Java/JNI also passed by end of slice. Added portable MapTileDriver with one physical ticket and coalesced frames; Android main-thread JNI handoff, serial storage worker, revision invalidation across DEM mutations, MwmActivity lifecycle binding. Default disabled; added layer picker in map layer panel (off/hillshade/slope/aspect), selected DEM prerequisite and active-layer indicator. Added instrumentation assertions for storage revision changes. Initial 128px tiles, 45% opacity. Portable regression tests cover cancellation, late results, opacity-only update and physical worker acknowledgement. Full Android/graphics build remains unverified; EGM2008 and Codeberg blockers open. No user APK request. Verification pending.
+
+
 ## V0.5.2 — visible terrain tile requests (2026-12-31)
 
 Source 8caecbd passed all Core Check 52839063798 jobs and Repository Check 52839063766. Added portable bounded XYZ selection and viewport revision tracker, wired actual Drape screen bounds into a non-consuming mailbox available through DrapeEngine. Detailed layers initially engine zoom 11..23. Worker/Android owner, data mutation notifications and layer controls still required; graphics build unverified. EGM2008 and Codeberg blockers remain. No user APK request. Verification pending.

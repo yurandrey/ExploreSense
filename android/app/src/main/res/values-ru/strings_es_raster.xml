@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_raster_layer_title">Рельеф по DEM</string>
+  <string name="es_raster_layer_current">Рельеф: %1$s</string>
+  <string name="es_raster_layer_off">Выключен</string>
+  <string name="es_raster_layer_hillshade">Отмывка рельефа</string>
+  <string name="es_raster_layer_slope">Крутизна склонов</string>
+  <string name="es_raster_layer_aspect">Экспозиция склонов</string>
+  <string name="es_raster_layer_select_dem">Сначала выберите установленный набор высот в настройках рельефа.</string>
+</resources>

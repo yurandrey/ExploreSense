@@ -240,6 +240,10 @@ bool MapTileCache::Publish(MapTileJob const & job,MapTileImage image)
   m_pending.reset();
   return true;
 }
+bool MapTileCache::Wants(MapTileJob const & job) const
+{
+  return m_pending && *m_pending==job && Visible(job.key);
+}
 bool MapTileCache::Fail(MapTileJob const & job)
 {
   if(!m_pending || *m_pending!=job) return false;
@@ -269,5 +273,75 @@ MapTileFrame MapTileCache::Snapshot(std::uint64_t revision,float opacity) const
 std::size_t MapTileCache::CachedBytes() const
 {
   return m_cache.size()*static_cast<std::size_t>(m_style.side*m_style.side)*sizeof(std::uint32_t);
+}
+void MapTileDriver::Update(std::uint64_t source,MapTileStyle style,float opacity,
+                           MapViewportSelection const & selection)
+{
+  style.Validate();
+  if(!(opacity>=0.0f && opacity<=1.0f)) throw std::invalid_argument("Terrain opacity");
+  if(source==0 || opacity==0) { source=0;opacity=0; }
+  std::vector<MapTileKey> keys=source==0?std::vector<MapTileKey>{}:selection.keys;
+  // Validate before invalidating existing state.
+  if(keys.size()>MapTileCache::kMaxVisible) throw std::invalid_argument("Terrain viewport size");
+  std::set<MapTileKey> unique;
+  for(auto key:keys)
+  {
+    key.Validate();
+    if(key.zoom!=keys.front().zoom || !unique.insert(key).second)
+      throw std::invalid_argument("Invalid terrain viewport");
+  }
+  if(m_source!=source || m_style!=style)
+  {
+    m_cache.Invalidate(style);
+    m_source=source;m_style=style;m_dirty=true;
+  }
+  if(m_keys!=keys)
+  {
+    m_cache.SetViewport(keys);
+    m_keys=std::move(keys);m_dirty=true;
+  }
+  if(m_opacity!=opacity) { m_opacity=opacity;m_dirty=true; }
+}
+std::optional<MapTileJob> MapTileDriver::Next()
+{
+  if(m_active || m_source==0) return {};
+  m_active=m_cache.Next();
+  return m_active;
+}
+bool MapTileDriver::Wants(std::uint64_t ticket) const
+{
+  return m_active && m_active->ticket==ticket && m_cache.Wants(*m_active);
+}
+bool MapTileDriver::Complete(std::uint64_t ticket,std::optional<MapTileImage> image)
+{
+  if(!m_active || m_active->ticket!=ticket) return false;
+  auto job=*m_active;
+  m_active.reset();
+  if(!m_cache.Wants(job)) return false;
+  if(!image)
+  {
+    m_cache.Fail(job);
+    return false;
+  }
+  try
+  {
+    bool const accepted=m_cache.Publish(job,std::move(*image));
+    m_dirty|=accepted;
+    return accepted;
+  }
+  catch(...)
+  {
+    m_cache.Fail(job);
+    throw;
+  }
+}
+std::optional<MapTileFrame> MapTileDriver::TakeFrame()
+{
+  if(!m_dirty) return {};
+  if(m_revision==std::numeric_limits<std::uint64_t>::max())
+    throw std::overflow_error("Terrain frame revision exhausted");
+  auto frame=m_cache.Snapshot(m_revision+1,m_opacity);
+  ++m_revision;m_dirty=false;
+  return frame;
 }
 }  // namespace terrain

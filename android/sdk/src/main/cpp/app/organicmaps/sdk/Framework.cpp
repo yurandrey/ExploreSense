@@ -1,5 +1,8 @@
 #include "app/organicmaps/sdk/Framework.hpp"
 #include "drape_frontend/downloaded_coverage_diagnostics.hpp"
+#include "terrain/terrain_map_tiles.hpp"
+#include <bit>
+#include <stdexcept>
 
 #include "app/organicmaps/sdk/UserMarkHelper.hpp"
 #include "app/organicmaps/sdk/core/jni_helper.hpp"
@@ -926,8 +929,88 @@ static bool ValidJourneyFix(double lat, double lon, double accuracy)
       accuracy >= 0.0 && accuracy <= 100.0;
 }
 
+namespace
+{
+// Access only from Android's main thread. The actual DEM worker receives
+// an immutable ticket via Java and never touches the driver or Drape.
+terrain::MapTileDriver g_terrainDriver;
+constexpr int kTerrainPreviewSide=128;
+template<class F> void TerrainOwnerCall(JNIEnv * env,F && fn)
+{
+  try { fn(); }
+  catch(...)
+  {
+    if(!env->ExceptionCheck())
+    {
+      auto cls=env->FindClass("java/lang/IllegalStateException");
+      if(cls) { env->ThrowNew(cls,"Terrain render owner failed");env->DeleteLocalRef(cls); }
+    }
+  }
+}
+}
+
 extern "C"
 {
+JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeTerrainUpdate(
+    JNIEnv * env,jclass,jlong source,jint layer,jfloat opacity)
+{
+  TerrainOwnerCall(env,[&] {
+    if(source<0 || layer<0 || layer>2) throw std::invalid_argument("Terrain owner input");
+    auto engine=g_framework?frm()->GetDrapeEngine():ref_ptr<df::DrapeEngine>{};
+    terrain::MapTileStyle style{kTerrainPreviewSide,static_cast<terrain::MapRasterLayer>(layer),315,45};
+    terrain::MapViewportSelection selection;
+    if(engine && source!=0) selection=engine->GetTerrainViewport().selection;
+    g_terrainDriver.Update(engine?static_cast<std::uint64_t>(source):0,style,opacity,selection);
+    if(engine)
+    {
+      auto frame=g_terrainDriver.TakeFrame();
+      if(frame) engine->SetTerrainRasterFrame(std::move(*frame));
+    }
+  });
+}
+JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_Framework_nativeTerrainNext(JNIEnv * env,jclass)
+{
+  jlongArray result=nullptr;
+  TerrainOwnerCall(env,[&] {
+    auto job=g_terrainDriver.Next();
+    if(!job) return;
+    if(job->ticket>static_cast<std::uint64_t>(std::numeric_limits<jlong>::max()))
+    { g_terrainDriver.Complete(job->ticket,{});throw std::overflow_error("Terrain ticket"); }
+    jlong const data[]{static_cast<jlong>(job->ticket),job->key.zoom,job->key.x,job->key.y,job->style.side};
+    result=env->NewLongArray(5);
+    if(result) env->SetLongArrayRegion(result,0,5,data);
+    if(!result || env->ExceptionCheck()) g_terrainDriver.Complete(job->ticket,{});
+  });
+  return result;
+}
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeTerrainWants(JNIEnv *,jclass,jlong ticket)
+{
+  return ticket>0 && g_terrainDriver.Wants(static_cast<std::uint64_t>(ticket))?JNI_TRUE:JNI_FALSE;
+}
+JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeTerrainComplete(
+    JNIEnv * env,jclass,jlong ticket,jintArray argb)
+{
+  TerrainOwnerCall(env,[&] {
+    if(ticket<=0) throw std::invalid_argument("Terrain ticket");
+    auto const id=static_cast<std::uint64_t>(ticket);
+    if(!g_terrainDriver.Wants(id) || !argb)
+    { g_terrainDriver.Complete(id,{});return; }
+    if(env->GetArrayLength(argb)!=kTerrainPreviewSide*kTerrainPreviewSide)
+    { g_terrainDriver.Complete(id,{});throw std::invalid_argument("Terrain texture size"); }
+    try
+    {
+      std::vector<jint> data(kTerrainPreviewSide*kTerrainPreviewSide);
+      env->GetIntArrayRegion(argb,0,static_cast<jsize>(data.size()),data.data());
+      if(env->ExceptionCheck()) { g_terrainDriver.Complete(id,{});return; }
+      terrain::MapTileImage image;
+      image.argb.reserve(data.size());
+      for(auto value:data) image.argb.push_back(std::bit_cast<std::uint32_t>(value));
+      g_terrainDriver.Complete(id,std::move(image));
+    }
+    catch(...) { g_terrainDriver.Complete(id,{});throw; }
+  });
+}
+
 void CallRoutingListener(shared_ptr<jobject> listener, int errorCode, storage::CountriesSet const & absentMaps)
 {
   JNIEnv * env = jni::GetEnv();

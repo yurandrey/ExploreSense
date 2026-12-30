@@ -327,6 +327,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     // Retire the old subway overlay, including a persisted selection.
     Framework.nativeSetTransitSchemeEnabled(false);
+    app.organicmaps.terrain.TerrainRasterController.renderingReady(this);
     ThemeSwitcher.INSTANCE.restart(true);
 
     Framework.nativeRestoreDownloadQueue();
@@ -2005,6 +2006,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   protected void onResume()
   {
     super.onResume();
+    app.organicmaps.terrain.TerrainRasterController.resume(this,this,mMapController.isRenderingActive());
     ThemeSwitcher.INSTANCE.restart(mMapController.isRenderingActive());
     refreshSearchToolbar();
     setFullscreen(isFullscreen());
@@ -2041,6 +2043,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   protected void onPause()
   {
+    app.organicmaps.terrain.TerrainRasterController.pause(this);
     invalidateNoteMapReview();
     mMixedLibraryRequest++;
     closeMixedMapPreview();

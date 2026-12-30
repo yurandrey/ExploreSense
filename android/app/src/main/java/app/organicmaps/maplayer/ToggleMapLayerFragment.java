@@ -13,6 +13,10 @@ import androidx.recyclerview.widget.RecyclerView;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
 import app.organicmaps.sdk.maplayer.Mode;
+import app.organicmaps.sdk.terrain.NativeTerrain;
+import app.organicmaps.terrain.TerrainData;
+import app.organicmaps.terrain.TerrainRasterController;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import app.organicmaps.sdk.util.SharedPropertiesUtils;
 import app.organicmaps.util.ThemeSwitcher;
 import app.organicmaps.util.bottomsheet.MenuBottomSheetFragment;
@@ -40,7 +44,60 @@ public class ToggleMapLayerFragment extends Fragment
     mCloseButton.setOnClickListener(view -> closeLayerBottomSheet());
 
     initRecycler(mRoot);
+    MaterialButton terrain=mRoot.findViewById(R.id.terrain_raster_layer);
+    updateTerrainButton(terrain);
+    terrain.setOnClickListener(v->chooseTerrainLayer(terrain));
     return mRoot;
+  }
+
+  private static int terrainTitle(NativeTerrain.RasterLayer layer)
+  {
+    if(layer==null) return R.string.es_raster_layer_off;
+    return switch(layer)
+    {
+      case HILLSHADE -> R.string.es_raster_layer_hillshade;
+      case SLOPE -> R.string.es_raster_layer_slope;
+      case ASPECT -> R.string.es_raster_layer_aspect;
+    };
+  }
+
+  private void updateTerrainButton(MaterialButton button)
+  {
+    var layer=TerrainRasterController.layer(requireContext());
+    button.setText(getString(R.string.es_raster_layer_current,getString(terrainTitle(layer))));
+    button.setSelected(layer!=null);
+  }
+
+  private void chooseTerrainLayer(MaterialButton button)
+  {
+    Context context=requireContext();
+    NativeTerrain.RasterLayer[] options={null,NativeTerrain.RasterLayer.HILLSHADE,
+        NativeTerrain.RasterLayer.SLOPE,NativeTerrain.RasterLayer.ASPECT};
+    String[] labels=new String[options.length];
+    int checked=0;
+    var current=TerrainRasterController.layer(context);
+    for(int i=0;i<options.length;i++)
+    {
+      labels[i]=getString(terrainTitle(options[i]));
+      if(options[i]==current) checked=i;
+    }
+    new MaterialAlertDialogBuilder(context)
+        .setTitle(R.string.es_raster_layer_title)
+        .setSingleChoiceItems(labels,checked,(dialog,which)->{
+          if(options[which]!=null && TerrainData.selectedId(context)==null)
+          {
+            android.widget.Toast.makeText(context,R.string.es_raster_layer_select_dem,
+                android.widget.Toast.LENGTH_LONG).show();
+            dialog.dismiss();
+            return;
+          }
+          TerrainRasterController.setLayer(context,options[which]);
+          updateTerrainButton(button);
+          if(mMapButtonsController!=null) mMapButtonsController.updateLayerButton();
+          dialog.dismiss();
+        })
+        .setNegativeButton(android.R.string.cancel,null)
+        .show();
   }
 
   private void initRecycler(@NonNull View root)

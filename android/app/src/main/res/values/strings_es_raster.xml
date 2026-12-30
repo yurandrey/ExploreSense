@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_raster_layer_title">DEM terrain layer</string>
+  <string name="es_raster_layer_current">Terrain: %1$s</string>
+  <string name="es_raster_layer_off">Off</string>
+  <string name="es_raster_layer_hillshade">Hillshade</string>
+  <string name="es_raster_layer_slope">Slope steepness</string>
+  <string name="es_raster_layer_aspect">Slope aspect</string>
+  <string name="es_raster_layer_select_dem">Select an installed DEM dataset in terrain settings first.</string>
+</resources>
