@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "terrain/terrain_surface.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace terrain
@@ -32,7 +33,8 @@ bool ValidSpacing(double value)
 }
 bool HasText(std::string const & value)
 {
-  return value.find_first_not_of(" \t\n\r\f\v") != std::string::npos;
+  // Match Java String.trim(): a metadata identifier must contain a byte > U+0020.
+  return std::any_of(value.begin(), value.end(), [](unsigned char c) { return c > 0x20; });
 }
 }  // namespace
 

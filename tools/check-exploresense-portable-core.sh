@@ -10,6 +10,7 @@ trap 'rm -rf "$work"' EXIT
   libs/terrain/terrain_grid.cpp \
   libs/terrain/terrain_surface.cpp \
   libs/terrain/terrain_derivatives.cpp \
+  libs/terrain/terrain_profile.cpp \
   tools/tests/exploresense_terrain_geometry_test.cpp \
   -o "$work/exploresense-terrain-geometry"
 "$work/exploresense-terrain-geometry"

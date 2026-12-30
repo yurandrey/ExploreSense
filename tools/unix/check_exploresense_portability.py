@@ -24,6 +24,8 @@ for path in (
     "libs/terrain/terrain_surface.cpp",
     "libs/terrain/terrain_derivatives.hpp",
     "libs/terrain/terrain_derivatives.cpp",
+    "libs/terrain/terrain_profile.hpp",
+    "libs/terrain/terrain_profile.cpp",
 ):
     source = read(path)
     forbidden = (

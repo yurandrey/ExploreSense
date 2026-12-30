@@ -2,6 +2,7 @@
 #include "terrain/terrain_geometry.hpp"
 #include "terrain/terrain_grid.hpp"
 #include "terrain/terrain_derivatives.hpp"
+#include "terrain/terrain_profile.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -319,6 +320,101 @@ int main()
       std::numeric_limits<double>::quiet_NaN()); }, "available NaN reading rejected");
   Throws([] { terrain::Reading(terrain::ReadingStatus::NoTile, 0.0); }, "missing zero reading rejected");
 
-  std::cout << "ExploreSense portable terrain geometry/grid/derivatives: " << g_checks << " checks passed\n";
+  // Horizontal route profiles share the surface contract and never bridge missing data.
+  std::vector<terrain::Point> const profileRoute{terrain::Point(0.0, 0.0), terrain::Point(0.0, 1.0)};
+  auto const profilePlan = terrain::SampleProfileGeometry(profileRoute, 30000.0);
+  Check(profilePlan.size() == 5, "profile plan subdivides to the requested maximum step");
+  Check(profilePlan.front().point == profileRoute.front(), "profile plan includes exact first vertex");
+  Check(profilePlan.back().point == profileRoute.back(), "profile plan includes exact last vertex");
+  Check(profilePlan.front().distanceMeters == 0.0, "profile starts at zero distance");
+  Check(profilePlan.back().distanceMeters > 111000.0 && profilePlan.back().distanceMeters < 112000.0,
+        "profile uses horizontal great-circle distance");
+  for (std::size_t i = 1; i < profilePlan.size(); ++i)
+    Check(profilePlan[i].distanceMeters - profilePlan[i - 1].distanceMeters <= 30000.000001,
+          "profile intervals respect maximum step");
+  auto const duplicatePlan = terrain::SampleProfileGeometry(
+      {terrain::Point(0.0, 0.0), terrain::Point(0.0, 0.0), terrain::Point(0.0, 1.0)}, 30000.0);
+  Check(duplicatePlan.size() == profilePlan.size(), "duplicate vertices do not add samples");
+  auto const pointPlan = terrain::SampleProfileGeometry({terrain::Point(12.0, 34.0)}, 10.0);
+  Check(pointPlan.size() == 1 && pointPlan.front().distanceMeters == 0.0,
+        "single point profile is supported");
+  auto const dateLinePlan = terrain::SampleProfileGeometry(
+      {terrain::Point(0.0, 179.0), terrain::Point(0.0, -179.0)}, 100000.0);
+  Check(dateLinePlan.size() == 4, "date-line profile uses short arc");
+  Check(std::abs(dateLinePlan.back().distanceMeters - 222390.16) < 0.1,
+        "date-line profile distance is not wrapped around the world");
+  Throws([] { (void)terrain::SampleProfileGeometry({}, 10.0); }, "empty profile rejected");
+  Throws([&] { (void)terrain::SampleProfileGeometry(profileRoute, 0.0); }, "zero profile step rejected");
+  Throws([&] { (void)terrain::SampleProfileGeometry(profileRoute,
+      std::numeric_limits<double>::infinity()); }, "infinite profile step rejected");
+  Throws([&] { (void)terrain::SampleProfileGeometry(profileRoute, 1.0, 2); },
+         "sample limit rejects excessive profile before reading");
+  Throws([&] { (void)terrain::SampleProfileGeometry(profileRoute, 1.0, 0); },
+         "zero profile sample limit rejected");
+
+  LambdaSurface profileSurface(info, [](terrain::Point const & point) {
+    return HeightReading(point.longitude() * 100.0);
+  });
+  auto const profile = terrain::CalculateProfile(profileSurface, profileRoute, 30000.0);
+  Check(profile.samples.size() == 5, "profile samples use the exact geometry plan");
+  Check(profile.statistics.IsComplete(), "complete profile coverage reported");
+  Check(profile.statistics.availableSamples == 5 && profile.statistics.totalSamples == 5,
+        "profile sample counts");
+  Near(profile.statistics.minimumMeters, 0.0, 0.0, "profile minimum height");
+  Near(profile.statistics.maximumMeters, 100.0, 1e-10, "profile maximum height");
+  Near(profile.statistics.knownAscentMeters, 100.0, 1e-8, "profile known ascent");
+  Near(profile.statistics.knownDescentMeters, 0.0, 0.0, "profile known descent");
+  Near(profile.statistics.sampledKnownDistanceMeters, profile.statistics.distanceMeters, 1e-8,
+       "complete profile known distance");
+  Check(profile.source == info, "profile preserves source provenance");
+
+  LambdaSurface gappedProfile(info, [](terrain::Point const & point) {
+    if (point.longitude() > 0.4 && point.longitude() < 0.6)
+      return terrain::Reading(terrain::ReadingStatus::NoData, std::numeric_limits<double>::quiet_NaN());
+    return HeightReading(point.longitude() * 100.0);
+  });
+  auto const gapped = terrain::CalculateProfile(gappedProfile, profileRoute, 30000.0);
+  Check(!gapped.statistics.IsComplete(), "profile gap is reflected in completeness");
+  Check(gapped.statistics.availableSamples == 4, "profile counts only known readings");
+  Near(gapped.statistics.sampledKnownDistanceMeters, gapped.statistics.distanceMeters * 0.5, 1e-7,
+       "profile known distance excludes the gap");
+  Near(gapped.statistics.knownAscentMeters, 50.0, 1e-8, "profile ascent does not bridge gap");
+  Near(gapped.statistics.knownDescentMeters, 0.0, 0.0, "profile descent does not bridge gap");
+
+  LambdaSurface emptyProfile(info, [](terrain::Point const &) {
+    return terrain::Reading(terrain::ReadingStatus::NoTile, std::numeric_limits<double>::quiet_NaN());
+  });
+  auto const empty = terrain::CalculateProfile(emptyProfile, profileRoute, 30000.0);
+  Check(empty.statistics.availableSamples == 0, "all-missing profile has no known samples");
+  Check(std::isnan(empty.statistics.minimumMeters) && std::isnan(empty.statistics.maximumMeters),
+        "all-missing profile has unknown extrema");
+  Check(std::isnan(empty.statistics.knownAscentMeters) && std::isnan(empty.statistics.knownDescentMeters),
+        "all-missing profile has unknown ascent and descent");
+
+  LambdaSurface singleProfile(info, [](terrain::Point const &) { return HeightReading(12.0); });
+  auto const single = terrain::CalculateProfile(singleProfile, {terrain::Point(1.0, 2.0)}, 5.0);
+  Check(single.samples.size() == 1, "single point elevation is read once");
+  Near(single.statistics.knownAscentMeters, 0.0, 0.0, "single point ascent is zero");
+  Near(single.statistics.knownDescentMeters, 0.0, 0.0, "single point descent is zero");
+
+  LambdaSurface failingProfile(info, [](terrain::Point const &) -> terrain::Reading {
+    throw std::runtime_error("terrain profile read failed");
+  });
+  ThrowsRuntimeError([&] { (void)terrain::CalculateProfile(failingProfile, profileRoute, 30000.0); },
+                     "profile read error propagates");
+  std::stop_source profileStop;
+  LambdaSurface cancellingProfile(info, [&](terrain::Point const &) {
+    profileStop.request_stop();
+    return HeightReading(1.0);
+  });
+  ThrowsRuntimeError([&] { (void)terrain::CalculateProfile(cancellingProfile, profileRoute, 30000.0,
+      terrain::kMaxProfileSamples, profileStop.get_token()); }, "profile cancellation aborts partial result");
+  LambdaSurface changingProfile(info, [](terrain::Point const &) { return HeightReading(1.0); });
+  changingProfile.ChangeInfoAfterRead(terrain::SurfaceInfo("synthetic", "changed", terrain::Datum::Egm2008,
+      "fixture", 1.0 / 3600.0, 1.0 / 3600.0));
+  ThrowsRuntimeError([&] { (void)terrain::CalculateProfile(changingProfile, profileRoute, 30000.0); },
+                     "profile rejects source changes");
+
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile: " << g_checks << " checks passed\n";
   return 0;
 }
