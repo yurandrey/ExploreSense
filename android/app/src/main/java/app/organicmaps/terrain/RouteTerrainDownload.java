@@ -8,8 +8,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
-/** Local-only acquisition plan for the exact sampled route profile. This is
- * not a corridor-wide or continuous surface coverage guarantee. */
+/** Local-only acquisition plans for either the exact sampled route profile
+ * or a conservative continuous corridor. No provider discovery or network. */
 public final class RouteTerrainDownload
 {
   private RouteTerrainDownload() {}

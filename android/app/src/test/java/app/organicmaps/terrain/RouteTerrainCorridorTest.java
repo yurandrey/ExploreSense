@@ -100,6 +100,46 @@ public final class RouteTerrainCorridorTest
     assertNotEquals(profile,plan);
   }
 
+  @Test public void independentPointOwnersAreIncludedInCorridorReview() throws IOException
+  {
+    var catalog=TerrainCatalog.production(folder.newFolder());
+    var provider=TerrainDownload.Provider.GLO90;
+    var from=p(84.95,179.8);var to=p(85.12,-179.7);
+    double radius=10000;
+    var plan=RouteTerrainDownload.prepare(catalog,null,provider,List.of(from,to),radius,()->false);
+    var required=new java.util.HashSet<>(plan.coverage().primary());
+    required.addAll(plan.coverage().halo());
+    var arc=new TerrainGeometry.Arc(from,to);
+    for(int i=0;i<=50;i++)
+      for(int bearing=0;bearing<360;bearing+=15)
+      {
+        var target=TerrainGeometry.destination(arc.at(i/50.0),bearing,radius);
+        assertTrue(required.containsAll(CopernicusTerrainSource.croppedOwners(provider.product(),target)));
+      }
+    var larger=RouteTerrainCorridor.tiles(List.of(from,to),radius*2,()->false);
+    assertTrue(larger.containsAll(plan.coverage().primary()));
+  }
+
+  @Test public void corridorReviewSkipsInstalledAndRejectsChangedCoverage() throws IOException
+  {
+    var catalog=TerrainCatalog.production(folder.newFolder());
+    var provider=TerrainDownload.Provider.GLO90;
+    var points=List.of(p(85.5,30.2),p(85.5,30.3));
+    var review=RouteTerrainDownload.prepare(catalog,null,provider,points,1000,()->false);
+    var key=new TerrainTileKey(85,30);
+    var fixture=CopernicusCompressedTest.writeFixture(folder.newFile(),key,true,true,true,
+        java.nio.ByteOrder.LITTLE_ENDIAN,false,0);
+    catalog.createCopernicus(provider.id(),provider.description(TerrainDownload.DEFAULT_BUDGET));
+    catalog.importCopernicus(provider.id(),key,fixture);
+    assertThrows(IOException.class,()->TerrainDownload.download(catalog,review,folder.newFolder(),url->{
+      fail("Unexpected network");return null;
+    },(a,b,c)->{},()->false));
+    var next=RouteTerrainDownload.prepare(catalog,provider.id(),provider,points,1000,()->false);
+    assertTrue(next.coverage().missingPrimary().isEmpty());
+    assertEquals(3,next.missingCount());
+    assertEquals(3,next.coverage().missingHalo().size());
+  }
+
   @Test public void corridorIsIndependentOfProfileSampleLimit() throws IOException
   {
     var catalog=TerrainCatalog.production(folder.newFolder());

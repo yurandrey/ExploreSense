@@ -51,7 +51,8 @@ final class RouteTerrainDownloadDialog
     radius.setSingleLine(true);
     radius.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
     radius.setHint(R.string.es_ui_route_dem_radius_hint);
-    radius.setText("50");
+    // Match the astronomy tool’s default search radius; user may enlarge it.
+    radius.setText("20");
     radius.setSelectAllOnFocus(true);
     panel.addView(radius);
     var dialog=new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_ui_route_dem_radius)
@@ -73,7 +74,7 @@ final class RouteTerrainDownloadDialog
         return;
       }
       dialog.dismiss();
-      chooseSource(activity,id,selected,vertices,km*1000);
+      chooseSource(activity,id,selected,vertices,Math.ceil(km*1000));
     });
   }
 
