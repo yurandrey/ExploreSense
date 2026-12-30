@@ -82,3 +82,11 @@ Add a Windows native CI build before claiming Windows portability. Run the same 
 ## Current pilot verification
 
 The standalone test was compiled locally with C++23, `-Wall -Wextra -Wpedantic -Werror` and `-fno-fast-math`; all 26 checks passed. The same script is now part of ExploreSense Core Check. The new C++ library is not yet called by Android; no Android/JNI compilation, Windows build or device test is claimed. No APK request was made and the dedicated Android build-request marker was not changed.
+
+## IEEE floating-point build audit (2026-12-30)
+
+The root build adds `-ffast-math` globally for non-MSVC compilers. A direct GCC experiment with an actual quiet NaN confirmed that `std::isfinite(NaN)` evaluates as true and `std::isnan(NaN)` as false under `-O3 -ffast-math`; the same test behaves correctly with `-fno-fast-math`. This is not merely theoretical because ExploreSense KML measurement validation, track collection and JNI track recording use NaN/finite checks to distinguish unavailable data from real zero values and invalid timestamps.
+
+Targeted CMake source options now disable fast-math for KML/GPX measurement serialization, native track collection/metadata handling and the Android JNI track recorder. KML regression tests also compile without fast-math. The new `libs/terrain` target already disables it. The rest of the inherited engine keeps its existing optimization policy; do not remove global fast-math wholesale without a separate performance and correctness review.
+
+A static portability check now guards these source-level overrides and rejects Android/JNI/Qt/platform includes in the portable terrain kernel. The standalone C++ test runner executes the same audit. This protects future additions from accidentally putting platform APIs or unsafe floating-point assumptions into shared numerical code.

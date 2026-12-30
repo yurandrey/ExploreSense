@@ -30,6 +30,11 @@ set(SRC
 
 omim_add_library(${PROJECT_NAME} ${SRC})
 
+# ExploreSense KML measurement validation uses IEEE NaN/finite semantics.
+if (NOT MSVC)
+  set_source_files_properties(serdes.cpp serdes_gpx.cpp PROPERTIES COMPILE_OPTIONS "-fno-fast-math")
+endif()
+
 target_link_libraries(${PROJECT_NAME}
   PUBLIC
     base

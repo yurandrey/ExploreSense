@@ -86,6 +86,12 @@ endif()
 
 omim_add_library(${PROJECT_NAME} ${SRC})
 
+# Track measurement validation uses NaN for unavailable observations.
+if (NOT MSVC)
+  set_source_files_properties(bookmark_manager.cpp gps_track_collection.cpp
+    PROPERTIES COMPILE_OPTIONS "-fno-fast-math")
+endif()
+
 target_link_libraries(${PROJECT_NAME}
   PUBLIC
     base

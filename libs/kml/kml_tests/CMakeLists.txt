@@ -10,6 +10,10 @@ set(SRC
 
 omim_add_test(${PROJECT_NAME} ${SRC})
 
+if (NOT MSVC)
+  target_compile_options(${PROJECT_NAME} PRIVATE -fno-fast-math)
+endif()
+
 target_link_libraries(${PROJECT_NAME}
   PRIVATE
     base

@@ -99,6 +99,12 @@ set(SRC
 
 omim_add_library(${PROJECT_NAME} SHARED ${SRC})
 
+# JNI track recording rejects invalid/non-finite timestamps and measurements.
+if (NOT MSVC)
+  set_source_files_properties(app/organicmaps/sdk/TrackRecorder.cpp
+    PROPERTIES COMPILE_OPTIONS "-fno-fast-math")
+endif()
+
 target_include_directories(${PROJECT_NAME} PRIVATE .)
 
 target_link_libraries(${PROJECT_NAME}

@@ -15,6 +15,11 @@ on:
       - 'tools/tests/exploresense_terrain_geometry_test.cpp'
       - 'libs/CMakeLists.txt'
       - 'libs/terrain/**'
+      - 'libs/kml/CMakeLists.txt'
+      - 'libs/map/CMakeLists.txt'
+      - 'libs/kml/kml_tests/CMakeLists.txt'
+      - 'android/sdk/src/main/cpp/CMakeLists.txt'
+      - 'tools/unix/check_exploresense_portability.py'
       - 'tools/check-terrain-core.sh'
       - 'android/sdk/src/test/java/app/organicmaps/sdk/location/**'
       - 'libs/kml/exploresense_height_provenance.hpp'
@@ -197,3 +202,5 @@ jobs:
           bash tools/check-terrain-core.sh
       - name: Compile and run portable C++ terrain kernel
         run: bash tools/check-exploresense-portable-core.sh
+      - name: Audit portable-core platform and IEEE build boundaries
+        run: python3 tools/unix/check_exploresense_portability.py

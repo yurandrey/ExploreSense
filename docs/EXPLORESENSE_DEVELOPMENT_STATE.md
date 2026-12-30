@@ -2,9 +2,12 @@
 
 ## Architecture portability audit (2026-12-30)
 
-Audit baseline: `d9a468aa911b463d45e18ed6cd8388c0ca730467`. The inherited C++ engine already has Linux, macOS, Windows, Android and iOS platform selection; the main remaining issue is that many new ExploreSense domain algorithms live inside the Android application module. A first standalone C++ terrain-geometry kernel and Linux compiler check have been added without changing Android runtime behavior. The full inventory, migration priorities and platform boundaries are in [EXPLORESENSE_PORTABILITY_AUDIT.md](EXPLORESENSE_PORTABILITY_AUDIT.md).
+Audit baseline: `d9a468aa911b463d45e18ed6cd8388c0ca730467`. The inherited C++ engine already has Linux, macOS, Windows, Android and iOS platform selection; the main remaining issue is that many new ExploreSense domain algorithms live inside the Android application module. The first native terrain-geometry kernel is in `libs/terrain`, with no Android, JNI, Qt, storage or network dependency. Current Android runtime behavior remains unchanged pending a larger parity-tested migration.
 
-The new `libs/terrain` target has no Android, JNI, Qt, filesystem or network dependency. It deliberately disables the root build's global `-ffast-math` for correct finite/NaN handling. The Android Java implementation remains the active runtime path until the related terrain algorithms are migrated and parity-tested. No APK request; the Android build marker is unchanged.
+The audit also found that the root non-MSVC build enables `-ffast-math`, which makes `std::isfinite(NaN)` return true under GCC. Targeted `-fno-fast-math` source options now protect ExploreSense KML/GPX measurement validation, native track collection and Android JNI track recording; KML tests use the same safe semantics. A static CI audit checks these boundaries and verifies that the portable terrain kernel contains no platform dependencies. Full inventory and migration priorities: [EXPLORESENSE_PORTABILITY_AUDIT.md](EXPLORESENSE_PORTABILITY_AUDIT.md).
+
+Verified source `97b2e8c603e8b74013fbebd2d6eb6e03a6cbe1de`: Core Check [52650808988](https://github.com/yurandrey/ExploreSense/actions/runs/52650808988)/job `162935330464` passed: 208 workspace/Markdown + 246 terrain/track JUnit tests (454 total), plus 26 portable C++ geometry checks. Repository Check [52650808948](https://github.com/yurandrey/ExploreSense/actions/runs/52650808948)/job `162935330424` passed. No Android/JNI compilation, Windows build or device test is claimed. No APK request; Android build marker unchanged.
+
 
 ## V0.5 — provenance-aware saved track elevation and GPX exchange (2026-12-30)
 
