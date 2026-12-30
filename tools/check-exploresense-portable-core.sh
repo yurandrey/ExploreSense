@@ -36,4 +36,9 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_instrument_test.cpp \
   -o "$work/exploresense-instruments"
 "$work/exploresense-instruments"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
+  libs/geometry/oblate_spheroid_geodesic.cpp \
+  tools/tests/exploresense_geodesic_test.cpp \
+  -o "$work/exploresense-geodesic"
+"$work/exploresense-geodesic"
 python3 tools/unix/check_exploresense_portability.py

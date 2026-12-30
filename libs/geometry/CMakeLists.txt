@@ -37,6 +37,7 @@ set(SRC
   nearby_points_sweeper.hpp
   oblate_spheroid.cpp
   oblate_spheroid.hpp
+  oblate_spheroid_geodesic.cpp
   packer.cpp
   packer.hpp
   parametrized_segment.hpp
@@ -76,6 +77,14 @@ if (NOT PLATFORM_IPHONE AND NOT PLATFORM_ANDROID)
 endif()
 
 omim_add_library(${PROJECT_NAME} ${SRC})
+
+# Geodesic bearings use IEEE NaN to represent unavailable directions.
+set_source_files_properties(oblate_spheroid_geodesic.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+if (MSVC)
+  set_source_files_properties(oblate_spheroid_geodesic.cpp PROPERTIES COMPILE_OPTIONS "/fp:precise")
+else()
+  set_source_files_properties(oblate_spheroid_geodesic.cpp PROPERTIES COMPILE_OPTIONS "-fno-fast-math")
+endif()
 
 target_link_libraries(${PROJECT_NAME} base)
 

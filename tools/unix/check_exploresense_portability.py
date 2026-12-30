@@ -53,6 +53,17 @@ for file in sorted((ROOT / "libs/instruments").glob("*")):
         require('#include "terrain/' not in read(file.relative_to(ROOT).as_posix()),
                 "Independent instrument target depends on terrain")
 
+geodesic = read("libs/geometry/oblate_spheroid_geodesic.cpp")
+require('#include "platform/' not in geodesic and '#include "base/' not in geodesic,
+        "Scalar geodesic core has acquired an engine or platform dependency")
+geometry_cmake = read("libs/geometry/CMakeLists.txt")
+for marker in ('oblate_spheroid_geodesic.cpp PROPERTIES COMPILE_OPTIONS "-fno-fast-math"',
+               'oblate_spheroid_geodesic.cpp PROPERTIES COMPILE_OPTIONS "/fp:precise"',
+               'oblate_spheroid_geodesic.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON'):
+    require(marker in geometry_cmake, f"Missing geodesic compile boundary: {marker}")
+require("detail::LegacyDistance" in read("libs/geometry/oblate_spheroid.cpp"),
+        "Legacy engine distance no longer uses the common geodesic kernel")
+
 # The root build enables -ffast-math. These translation units execute ExploreSense
 # validation paths that rely on NaN meaning 'unavailable', not a numeric zero.
 expected_overrides = {

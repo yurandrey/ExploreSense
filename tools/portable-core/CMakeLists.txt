@@ -43,3 +43,16 @@ else()
   target_compile_options(instrument_core_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-fast-math)
 endif()
 add_test(NAME instrument_core_tests COMMAND instrument_core_tests)
+
+# Compile the production scalar geometry kernel without the full map engine.
+add_executable(geodesic_core_tests
+  "${REPO_ROOT}/libs/geometry/oblate_spheroid_geodesic.cpp"
+  "${REPO_ROOT}/tools/tests/exploresense_geodesic_test.cpp")
+target_include_directories(geodesic_core_tests PRIVATE "${REPO_ROOT}/libs")
+set_target_properties(geodesic_core_tests PROPERTIES UNITY_BUILD OFF)
+if(MSVC)
+  target_compile_options(geodesic_core_tests PRIVATE /W4 /WX /fp:precise)
+else()
+  target_compile_options(geodesic_core_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-fast-math)
+endif()
+add_test(NAME geodesic_core_tests COMMAND geodesic_core_tests)
