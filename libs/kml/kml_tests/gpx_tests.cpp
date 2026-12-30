@@ -468,6 +468,23 @@ UNIT_TEST(ExploreSense_GpxMeasurementsRoundTrip)
   TEST(copy.m_tracksData[1].m_properties.empty(), ());
 }
 
+UNIT_TEST(ExploreSense_GpxHeightReferenceRejectDuplicateOrUnknown)
+{
+  auto const duplicate=LoadGpxFromString(
+      "<gpx><trk><extensions><es:heightReference>WGS84_ELLIPSOID</es:heightReference>"
+      "<es:heightReference>EGM2008</es:heightReference></extensions><trkseg>"
+      "<trkpt lat=\"1\" lon=\"2\"/><trkpt lat=\"2\" lon=\"3\"/>"
+      "</trkseg></trk></gpx>");
+  TEST(duplicate.m_tracksData[0].m_properties.find(kml::kExploreSenseGeometryHeightReferenceProperty)==
+      duplicate.m_tracksData[0].m_properties.end(), ());
+  auto const unknown=LoadGpxFromString(
+      "<gpx><trk><extensions><es:heightReference>EGM1996</es:heightReference></extensions><trkseg>"
+      "<trkpt lat=\"1\" lon=\"2\"/><trkpt lat=\"2\" lon=\"3\"/>"
+      "</trkseg></trk></gpx>");
+  TEST(unknown.m_tracksData[0].m_properties.find(kml::kExploreSenseGeometryHeightReferenceProperty)==
+      unknown.m_tracksData[0].m_properties.end(), ());
+}
+
 UNIT_TEST(ExploreSense_MeasurementsValidateAssociation)
 {
   auto const data = LoadGpxFromString(

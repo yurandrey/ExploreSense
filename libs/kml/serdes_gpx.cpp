@@ -70,6 +70,7 @@ void GpxParser::ResetPoint()
   m_restStops.clear();
   m_measurements.clear();
   m_geometryHeightReference.clear();
+  m_duplicateHeightReference = false;
   m_measurementGeometryChanged = false;
   m_duplicateMeasurements = false;
   m_preserveSamples = false;
@@ -349,8 +350,9 @@ void GpxParser::Pop(std::string_view tag)
           data.m_description[kDefaultLang] = BuildDescription();
         data.m_layers.push_back(layer);
         data.m_geometry = std::move(m_geometry);
-        if (kml::ParseExploreSenseGeometryHeightReference(m_geometryHeightReference)!=
-            kml::ExploreSenseHeightReference::Unknown)
+        if (!m_duplicateHeightReference &&
+            kml::ParseExploreSenseGeometryHeightReference(m_geometryHeightReference)!=
+                kml::ExploreSenseHeightReference::Unknown)
           data.m_properties[kml::kExploreSenseGeometryHeightReferenceProperty]=m_geometryHeightReference;
         if (!m_restStops.empty())
           data.m_properties["exploresense_rest_stops_v1"]=std::move(m_restStops);
@@ -392,7 +394,12 @@ void GpxParser::CharData(std::string & value)
 
     if (currTag == "es:heightReference" && prevTag == "extensions" && count > 2 &&
         GetTagFromEnd(2) == gpx::kTrk)
-      m_geometryHeightReference=value;
+    {
+      if (!m_geometryHeightReference.empty())
+        m_duplicateHeightReference=true;
+      else
+        m_geometryHeightReference=value;
+    }
     else if (currTag == "es:restStops" && prevTag == "extensions" && count>2 && GetTagFromEnd(2)==gpx::kTrk)
       m_restStops=value;
     else if (currTag == "es:preserveSamples" && prevTag == "extensions" && count > 2 &&
