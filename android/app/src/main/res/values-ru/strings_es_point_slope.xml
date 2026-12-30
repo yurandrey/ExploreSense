@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_point_slope_value">Крутизна по DEM: %1$.1f° (%2$.1f%%)\nПодъём: %3$d° · Спуск: %4$d° (от истинного севера)</string>
+  <string name="es_point_slope_flat" formatted="false">Крутизна по DEM: 0° (0%) · Ровная поверхность, без направления уклона</string>
+  <string name="es_point_slope_busy">Крутизна по DEM: обновление данных…</string>
+  <string name="es_point_slope_calculating">Крутизна по DEM: расчёт…</string>
+  <string name="es_point_slope_select_dem">Крутизна по DEM: выберите установленный набор высот</string>
+  <string name="es_point_slope_no_tile">Крутизна по DEM: отсутствуют соседние тайлы высот</string>
+  <string name="es_point_slope_no_data">Крутизна по DEM: пропуски в данных высот</string>
+  <string name="es_point_slope_unsupported">Крутизна по DEM: неподдерживаемая геометрия</string>
+  <string name="es_point_slope_error">Крутизна по DEM: расчёт недоступен</string>
+</resources>

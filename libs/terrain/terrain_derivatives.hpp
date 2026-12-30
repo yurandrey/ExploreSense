@@ -27,6 +27,8 @@ struct DerivativeResult
 
   bool IsAvailable() const { return status == DerivativeStatus::Available; }
   double SlopePercent() const;
+  // Steepest ascent, clockwise from true north. Undefined for flat/unknown.
+  double UphillAzimuthDegrees() const;
   // Sun azimuth is clockwise from true north; elevation is above horizontal.
   // Returns local Lambertian intensity in [0,1], or NaN for unavailable terrain.
   double Hillshade(double azimuthDegrees, double elevationDegrees) const;

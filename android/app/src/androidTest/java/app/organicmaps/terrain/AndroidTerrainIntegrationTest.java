@@ -74,7 +74,13 @@ public final class AndroidTerrainIntegrationTest
       var layer=app.organicmaps.sdk.terrain.NativeTerrain.RasterLayer.HILLSHADE;
       assertEquals(app.organicmaps.sdk.terrain.NativeTerrain.RasterStatus.NO_TILE,
           TerrainData.renderTile(context,id,revision,request,layer,()->false).statusAt(0,0));
+      var point=new TerrainGeometry.Point(84.5,30.5);
+      var slope=TerrainData.pointSlope(context,id,revision,point,()->false);
+      assertTrue(slope.available());
+      assertEquals((slope.downhillAzimuth()+180)%360,slope.uphillAzimuth(),1e-8);
       TerrainData.select(context,id);
+      assertThrows(java.io.InterruptedIOException.class,
+          ()->TerrainData.pointSlope(context,id,revision,point,()->false));
       assertThrows(java.io.InterruptedIOException.class,
           ()->TerrainData.renderTile(context,id,revision,request,layer,()->false));
       var route=RouteTerrainProfile.geometry(new double[]{84.9,30.1,84.901,30.102});

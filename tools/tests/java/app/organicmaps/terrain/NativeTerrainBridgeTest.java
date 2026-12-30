@@ -268,6 +268,43 @@ public final class NativeTerrainBridgeTest
     assertThrows(IllegalArgumentException.class,()->new NativeTerrain.RasterRequest(14,n,0,16,315,45));
   }
 
+  @Test public void selectedPointSlopeUsesNativeDerivatives() throws Exception
+  {
+    File parent=folder.newFolder();
+    var catalog=TerrainCatalog.production(parent);
+    var key=new TerrainTileKey(84,30);
+    catalog.createCopernicus("cop",new CopernicusStore.Description(
+        CopernicusDged.Product.GLO90,"fixture","fixture",64L*1024*1024,
+        CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS));
+    assertTrue(catalog.importCopernicus("cop",key,CopernicusTiffFixture.writeFixture(folder.newFile(),
+        key,false,true,true,ByteOrder.LITTLE_ENDIAN,false,0)));
+    var point=new TerrainGeometry.Point(84.5,30.5);
+    assertThrows(IOException.class,()->catalog.pointSlope(point,()->false));
+    catalog.select("cop");
+    var slope=catalog.pointSlope(point,()->false);
+    assertTrue(slope.available());
+    assertTrue(slope.slopeDegrees()>0);
+    var legacy=new TerrainCatalog(parent);
+    legacy.select("cop");
+    var expected=legacy.calculate(65536,source->TerrainDerivatives.calculate(source,point));
+    assertEquals(expected.slopeDegrees(),slope.slopeDegrees(),1e-8);
+    assertEquals(expected.slopePercent(),slope.slopePercent(),1e-8);
+    assertEquals(expected.aspectDegrees(),slope.downhillAzimuth(),1e-8);
+    assertEquals((slope.downhillAzimuth()+180)%360,slope.uphillAzimuth(),1e-8);
+    try(var lease=NativeTerrain.openSurface(new File(parent,"cop"),0))
+    {
+      assertNotNull(lease.info());
+      assertThrows(IOException.class,()->catalog.pointSlope(point,()->false));
+    }
+    var absent=catalog.pointSlope(new TerrainGeometry.Point(0,0),()->false);
+    assertEquals(NativeTerrain.RasterStatus.NO_TILE,absent.status());
+    assertTrue(Double.isNaN(absent.slopeDegrees()));
+    assertTrue(Double.isNaN(absent.uphillAzimuth()));
+    assertTrue(Double.isNaN(absent.downhillAzimuth()));
+    assertThrows(java.io.InterruptedIOException.class,()->catalog.pointSlope(point,()->true));
+    assertTrue(catalog.pointSlope(point,()->false).available());
+  }
+
   @Test public void nativePressureReferenceSession() throws Exception
   {
     final long second=1_000_000_000L;

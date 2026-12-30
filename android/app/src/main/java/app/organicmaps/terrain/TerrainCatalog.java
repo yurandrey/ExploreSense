@@ -379,6 +379,44 @@ public final class TerrainCatalog
     }
   }
 
+  /** One selected point, one immutable DEM lease. New production ESD4
+   * uses the common native derivative kernel; older supported formats
+   * explicitly retain the legacy derivative path. Never fall back on error. */
+  public app.organicmaps.sdk.terrain.NativeTerrain.PointSlope pointSlope(
+      TerrainGeometry.Point point,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(point==null || stop==null) throw new IllegalArgumentException("Missing slope request");
+    synchronized(LOCK)
+    {
+      mutable();
+      TerrainVisibility.check(stop);
+      if(selected==null) throw new IOException("No DEM dataset selected");
+      var opened=active(selected);
+      if(production && opened.cop!=null && opened.cop.blocked())
+      {
+        calculating=true;
+        try(var surface=app.organicmaps.sdk.terrain.NativeTerrain.openSurface(child(selected),4L*1024*1024))
+        {
+          TerrainVisibility.check(stop);
+          var result=surface.pointSlope(point.latitude(),point.longitude());
+          TerrainVisibility.check(stop);
+          return result;
+        }
+        finally { calculating=false; }
+      }
+      return calculate(32L*1024*1024,source->{
+        TerrainVisibility.check(stop);
+        var result=TerrainDerivatives.calculate(source,point);
+        TerrainVisibility.check(stop);
+        double down=result.aspectDegrees();
+        return new app.organicmaps.sdk.terrain.NativeTerrain.PointSlope(
+            app.organicmaps.sdk.terrain.NativeTerrain.RasterStatus.valueOf(result.status().name()),
+            result.slopeDegrees(),result.slopePercent(),down,
+            Double.isFinite(down)?(down+180)%360:Double.NaN);
+      });
+    }
+  }
+
   public <T> T calculate(long cacheBytes,Calculation<T> calculation) throws IOException
   {
     if(calculation==null) throw new IllegalArgumentException("Missing DEM calculation");

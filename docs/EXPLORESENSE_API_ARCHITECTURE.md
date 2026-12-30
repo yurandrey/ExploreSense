@@ -924,3 +924,35 @@ handling, particularly for tilted maps, and does not reserve space against
 POI or route labels. Drape must still do final label layout and GPU
 batching, bind the frame to source generation and handle failure.
 No UI framework change or new APK request.
+
+### Platform-adaptive shared user interface (approved 2026-12-31)
+
+One ExploreSense workflow across Android, Linux and Windows: common
+information architecture, action names, state, terminology, icons/style,
+settings and data. Adapt panel placement, inputs, screen size and native
+system dialogs to the platform. Define shared user-facing commands and
+state contracts before selecting UI technology. No final framework choice
+or broad redesign now; existing UI can serve as temporary integration
+surface. Preserve functionality and familiar sequences across platforms.
+ 
+### V0.5.2 point slope tool
+
+Selected POI, bookmark or arbitrary point presents local slope in degrees
+and percent, steepest ascent and descent bearings clockwise from true
+north. Not a route gradient or slope in direction of travel. Shared
+native derivative kernel computes the existing 3x3 WGS84 stencil and
+opposite uphill bearing; no extra map layer or download needed. Flat
+terrain has no defined direction; missing stencil nodes remain unknown.
+Production ESD4 uses a single bounded native lease, old supported
+formats use the explicit legacy derivative path. No fallback on native
+error. TerrainData binds calculation to selected dataset and content
+revision. Thin Android point-card presenter queues at most one job per
+presenter, cancels stale selection, checks revision on completion and
+polls only while point card active. Tracks excluded because no unique
+point; current-position card uses selected coordinate snapshot, not
+a live GNSS slope instrument. Initial English/Russian inline preview
+is provisional UI. Bearings rounded to whole degrees (360 displays 0),
+slope one decimal. No claim of sub-grid terrain accuracy. Host/ART
+regressions check parity, lease contention, missing data and cancellation;
+Android service test checks stale revision. Actual card interaction
+requires emulator/device qualification. No user APK request.

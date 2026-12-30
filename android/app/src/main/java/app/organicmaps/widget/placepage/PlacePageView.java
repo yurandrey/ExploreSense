@@ -221,6 +221,7 @@ public class PlacePageView extends Fragment
 
   private PlacePageViewModel mViewModel;
   private MapObject mMapObject;
+  private PointSlopePresenter pointSlope;
 
   private static void refreshMetadataOrHide(@Nullable String metadata, @NonNull View metaLayout,
                                             @NonNull MaterialTextView metaTv)
@@ -265,6 +266,7 @@ public class PlacePageView extends Fragment
     mFrame = view;
     mFrame.setOnClickListener((v) -> mPlacePageViewListener.onPlacePageRequestToggleState());
     mPreview = mFrame.findViewById(R.id.pp__preview);
+    pointSlope=new PointSlopePresenter(mPreview.findViewById(R.id.es_point_slope));
 
     mFrame.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
       final int oldHeight = oldBottom - oldTop;
@@ -401,6 +403,7 @@ public class PlacePageView extends Fragment
   public void onStart()
   {
     super.onStart();
+    pointSlope.start();
     mViewModel.getMapObject().observe(requireActivity(), this);
     BookmarkManager.INSTANCE.addSharingListener(this);
     MwmApplication.from(requireContext()).getLocationHelper().addListener(this);
@@ -410,6 +413,7 @@ public class PlacePageView extends Fragment
   @Override
   public void onStop()
   {
+    pointSlope.stop();
     super.onStop();
     mViewModel.getMapObject().removeObserver(this);
     BookmarkManager.INSTANCE.removeSharingListener(this);
@@ -1281,6 +1285,7 @@ public class PlacePageView extends Fragment
   {
     if (mapObject == null)
     {
+      pointSlope.setPoint(null);
       releaseTargetHeading();
       UiUtils.hide(mAvDirection);
       return;
@@ -1297,6 +1302,8 @@ public class PlacePageView extends Fragment
     setCurrentCountry();
 
     mMapObject = mapObject;
+    pointSlope.setPoint(mapObject.isTrack()?null:
+        new app.organicmaps.terrain.TerrainGeometry.Point(mapObject.getLat(),mapObject.getLon()));
 
     refreshViews();
     // In case the place page has already some data, make sure to call the onPlacePageContentChanged callback

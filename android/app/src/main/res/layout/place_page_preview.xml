@@ -278,6 +278,15 @@
           app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.Button.Round" />
       </LinearLayout>
   </LinearLayout>
+  <com.google.android.material.textview.MaterialTextView
+    android:id="@+id/es_point_slope"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/margin_base"
+    android:layout_marginEnd="@dimen/margin_base"
+    android:layout_marginBottom="@dimen/margin_half"
+    android:textAppearance="@style/MwmTextAppearance.Body3"
+    android:visibility="gone" />
   <LinearLayout
     android:id="@+id/category_container"
     android:layout_width="match_parent"

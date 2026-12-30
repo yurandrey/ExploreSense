@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_point_slope_value">DEM slope: %1$.1f° (%2$.1f%%)\nAscent: %3$d° · Descent: %4$d° (true north)</string>
+  <string name="es_point_slope_flat" formatted="false">DEM slope: 0° (0%) · Flat, no ascent or descent bearing</string>
+  <string name="es_point_slope_busy">DEM slope: updating terrain data…</string>
+  <string name="es_point_slope_calculating">DEM slope: calculating…</string>
+  <string name="es_point_slope_select_dem">DEM slope: select an installed elevation dataset</string>
+  <string name="es_point_slope_no_tile">DEM slope: surrounding elevation tiles missing</string>
+  <string name="es_point_slope_no_data">DEM slope: gaps in surrounding elevation data</string>
+  <string name="es_point_slope_unsupported">DEM slope: unsupported local geometry</string>
+  <string name="es_point_slope_error">DEM slope: calculation unavailable</string>
+</resources>

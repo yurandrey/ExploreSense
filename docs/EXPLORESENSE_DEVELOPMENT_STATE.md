@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — selected point slope and shared UI direction (2026-12-31)
+
+Source e6c74ca passed all [Core Check 52845455925](https://github.com/yurandrey/ExploreSense/actions/runs/52845455925) jobs and Repository Check 52845456010. User approved adaptive platform-independent UI workflow, no final toolkit choice yet. Added native point slope API (degrees/percent, true ascent/descent bearings), selected dataset and revision binding, automatic point-card preview, cancellation/flat/missing states, host/ART tests and Android service assertions. Ten mandatory emulator cases. No user APK or new emulator request. Drape contour vector pass remains next; EGM2008 and Codeberg blockers open. New checks pending.
+
+
 ## V0.5.2 — projected vector contour frames (2026-12-31)
 
 Source 9cd7537 passed all [Core Check 52844324305](https://github.com/yurandrey/ExploreSense/actions/runs/52844324305) jobs and Repository Check 52844324324. Added shared projected contour frame builder, deterministic boundary deduplication, major/minor/hachure geometry, cross-tile label anchor thinning and aggregate limits. New portable tests cover ordering, coincident boundaries, missing neighbor, source validation and cancellation. Drape vector upload and actual text collision still open. UI architecture under discussion; no framework decision or redesign implemented. No user APK request. EGM2008 and Codeberg blockers remain. Verification pending.

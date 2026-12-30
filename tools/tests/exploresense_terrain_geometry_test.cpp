@@ -675,6 +675,7 @@ int main()
   Near(flatResult.slopeDegrees, 0.0, 0.0, "flat terrain slope");
   Near(flatResult.SlopePercent(), 0.0, 0.0, "flat terrain slope percent");
   Check(std::isnan(flatResult.aspectDegrees), "flat terrain has no aspect");
+  Check(std::isnan(flatResult.UphillAzimuthDegrees()), "flat terrain has no uphill bearing");
   Near(flatResult.Hillshade(315.0, 30.0), 0.5, 1e-12, "flat terrain diffuse hillshade");
   Near(flatResult.Hillshade(0.0, 90.0), 1.0, 1e-12, "flat terrain overhead illumination");
   Near(flatResult.Hillshade(90.0, 0.0), 0.0, 1e-12, "flat terrain horizon illumination");
@@ -689,6 +690,7 @@ int main()
   Near(eastResult.slopeDegrees, 45.0, 1e-8, "east slope angle");
   Near(eastResult.SlopePercent(), 100.0, 1e-7, "east slope percent");
   Near(eastResult.aspectDegrees, 270.0, 1e-8, "east-rising slope faces west");
+  Near(eastResult.UphillAzimuthDegrees(),90,1e-8,"east uphill bearing");
   Near(eastResult.Hillshade(270.0, 45.0), 1.0, 1e-10, "sun illuminates west-facing slope");
   Near(eastResult.Hillshade(90.0, 0.0), 0.0, 1e-12, "opposite low sun does not illuminate slope");
 
@@ -701,12 +703,14 @@ int main()
   Near(northResult.slopeDegrees, std::atan(0.5) * 180.0 / std::numbers::pi_v<double>, 1e-8,
        "north slope angle");
   Near(northResult.aspectDegrees, 180.0, 1e-8, "north-rising slope faces south");
+  Near(northResult.UphillAzimuthDegrees(),0,1e-8,"north uphill wraps to zero");
 
   LambdaSurface diagonal(info, [](terrain::Point const & point) {
     return HeightReading(-point.longitude() * 111319.490793 - point.latitude() * 110574.275822);
   });
   auto const diagonalResult = terrain::CalculateDerivatives(diagonal, terrain::Point(0.0, 0.0));
   Near(diagonalResult.aspectDegrees, 45.0, 1e-8, "diagonal downhill aspect");
+  Near(diagonalResult.UphillAzimuthDegrees(),225,1e-8,"diagonal uphill bearing");
   Near(diagonalResult.slopeDegrees, std::atan(std::sqrt(2.0)) * 180.0 / std::numbers::pi_v<double>,
        1e-8, "diagonal slope angle");
   Near(diagonalResult.SlopePercent(), 100.0 * std::sqrt(2.0), 1e-7, "diagonal slope percent");
@@ -742,6 +746,7 @@ int main()
   auto const voidResult = terrain::CalculateDerivatives(noData, terrain::Point(0.0, 0.0));
   Check(voidResult.status == terrain::DerivativeStatus::NoData, "void stencil remains no-data");
   Check(std::isnan(voidResult.slopeDegrees), "void stencil does not become flat");
+  Check(std::isnan(voidResult.UphillAzimuthDegrees()),"void has no uphill bearing");
   Check(std::isnan(voidResult.Hillshade(315.0, 45.0)), "void stencil has no hillshade");
   LambdaSurface missingTile(info, [](terrain::Point const & point) {
     return point.longitude() < 0.0 ? terrain::Reading(terrain::ReadingStatus::NoTile,

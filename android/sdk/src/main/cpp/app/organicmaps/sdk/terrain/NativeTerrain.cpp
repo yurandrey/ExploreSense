@@ -206,6 +206,26 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_na
     return Pair(env,status,reading.heightMeters);
   });
 }
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativePointSlope(
+    JNIEnv * env,jclass,jlong handle,jdouble lat,jdouble lon)
+{
+  return Guard<jdoubleArray>(env,nullptr,[&] {
+    auto const slope=CalculateDerivatives(Get<DemSession>(handle).surface,Point(lat,lon));
+    double status=0;
+    switch(slope.status)
+    {
+    case DerivativeStatus::Available: status=0;break;
+    case DerivativeStatus::NoData: status=1;break;
+    case DerivativeStatus::NoTile: status=2;break;
+    case DerivativeStatus::UnsupportedGeometry: status=3;break;
+    }
+    jdouble const values[]{status,slope.slopeDegrees,slope.SlopePercent(),
+                           slope.aspectDegrees,slope.UphillAzimuthDegrees()};
+    auto result=env->NewDoubleArray(5);
+    if(result) env->SetDoubleArrayRegion(result,0,5,values);
+    return result;
+  });
+}
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeSpacing(
     JNIEnv * env,jclass,jlong handle,jdouble lat,jdouble lon)
 {

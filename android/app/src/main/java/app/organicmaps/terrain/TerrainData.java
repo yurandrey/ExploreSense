@@ -345,6 +345,23 @@ public final class TerrainData
     return mapRaster(context,id,request,layer,()->revision!=renderRevision || stop.getAsBoolean());
   }
 
+  /** Point tool is independent of the currently displayed map layer.
+   * Bind both selected ID and cooperative content revision under lock. */
+  public static synchronized app.organicmaps.sdk.terrain.NativeTerrain.PointSlope pointSlope(
+      Context context,String id,long revision,TerrainGeometry.Point point,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(stop==null) throw new IllegalArgumentException("Missing slope cancellation");
+    if(id==null || !id.equals(selectedId(context)) || revision!=renderRevision ||
+        (revision&1)!=0 || stop.getAsBoolean())
+      throw new java.io.InterruptedIOException("Obsolete point slope");
+    var catalog=catalog(context);
+    catalog.select(id);
+    calculating=true;
+    try { return catalog.pointSlope(point,stop); }
+    finally { calculating=false; }
+  }
+
   /** Revalidate persisted ID on every operation; missing/corrupt selection
    * fails rather than falling back to another datum or dataset. */
   public static synchronized <T> T calculate(Context context,long cacheBytes,

@@ -18,6 +18,14 @@ public final class NativeTerrain
   public record Spacing(double latitudeDegrees,double longitudeDegrees) {}
   public record Info(String dataset,String release,String attribution,Spacing nominalSpacing) {}
 
+  /** Local steepest slope. Bearings are true-north azimuths, not device
+   * heading. Flat/unknown terrain has no defined ascent/descent bearing. */
+  public record PointSlope(RasterStatus status,double slopeDegrees,double slopePercent,
+      double downhillAzimuth,double uphillAzimuth)
+  {
+    public boolean available() { return status==RasterStatus.AVAILABLE; }
+  }
+
   public enum RasterLayer { SLOPE, ASPECT, HILLSHADE }
   public enum RasterStatus { AVAILABLE, NO_DATA, NO_TILE, UNSUPPORTED_GEOMETRY }
   public record RasterRequest(int zoom,int x,int y,int side,double azimuth,double elevation)
@@ -102,6 +110,19 @@ public final class NativeTerrain
         default -> throw new IOException("Unknown native terrain status");
       };
       return new Reading(status,result[1]);
+    }
+    public synchronized PointSlope pointSlope(double latitude,double longitude) throws IOException
+    {
+      double[] result=nativePointSlope(requireOpen(),latitude,longitude);
+      RasterStatus status=switch((int)result[0])
+      {
+        case 0 -> RasterStatus.AVAILABLE;
+        case 1 -> RasterStatus.NO_DATA;
+        case 2 -> RasterStatus.NO_TILE;
+        case 3 -> RasterStatus.UNSUPPORTED_GEOMETRY;
+        default -> throw new IOException("Unknown slope status");
+      };
+      return new PointSlope(status,result[1],result[2],result[3],result[4]);
     }
     public synchronized Spacing spacingAt(double latitude,double longitude) throws IOException
     {
@@ -192,6 +213,7 @@ public final class NativeTerrain
   private static native long nativeOpenGeoid(String path) throws IOException;
   private static native String[] nativeInfo(long handle) throws IOException;
   private static native double[] nativeElevation(long handle,double latitude,double longitude) throws IOException;
+  private static native double[] nativePointSlope(long handle,double latitude,double longitude) throws IOException;
   private static native double[] nativeSpacing(long handle,double latitude,double longitude) throws IOException;
   private static native double nativeOrthometric(long handle,double latitude,double longitude,double meters) throws IOException;
   private static native void nativeMapRasterRows(long handle,int zoom,int x,int y,int side,

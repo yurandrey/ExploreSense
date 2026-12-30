@@ -11,6 +11,7 @@ expected = {
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "geoidAndHandleCapacity"),
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "nativePressureReferenceSession"),
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "mapRasterUsesNativeProjectedPixelCenters"),
+    ("app.organicmaps.terrain.NativeTerrainBridgeTest", "selectedPointSlopeUsesNativeDerivatives"),
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "productionDownloadUsesNativeImportAndCancellation"),
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "nativeGeoidCachePreservesDatumAndInvalidates"),
     ("app.organicmaps.terrain.AndroidTerrainIntegrationTest", "privateGeoidService"),

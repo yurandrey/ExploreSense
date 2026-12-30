@@ -110,6 +110,13 @@ double DerivativeResult::SlopePercent() const
                          std::numeric_limits<double>::quiet_NaN();
 }
 
+double DerivativeResult::UphillAzimuthDegrees() const
+{
+  return IsAvailable() && std::isfinite(aspectDegrees) ?
+      std::fmod(aspectDegrees + 180.0, 360.0) :
+      std::numeric_limits<double>::quiet_NaN();
+}
+
 double DerivativeResult::Hillshade(double azimuthDegrees, double elevationDegrees) const
 {
   if (!(azimuthDegrees >= 0.0 && azimuthDegrees <= 360.0) ||
