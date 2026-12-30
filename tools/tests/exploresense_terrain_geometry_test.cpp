@@ -793,8 +793,10 @@ int main()
       {50,cd,ca,true},{100,ca,cb,true}};
   auto const rings=terrain::StitchContours(ringSegments);
   Check(rings.size()==2,"distinct elevation levels never merge");
-  Check(rings[0].closed && rings[0].steps.size()==4,"closed contour ring");
-  Check(!rings[1].closed && rings[1].steps.size()==1,"independent open contour");
+  auto const closedRing=std::find_if(rings.begin(),rings.end(),[](auto const & p){return p.elevationMeters==50;});
+  auto const openLine=std::find_if(rings.begin(),rings.end(),[](auto const & p){return p.elevationMeters==100;});
+  Check(closedRing!=rings.end() && closedRing->closed && closedRing->steps.size()==4,"closed contour ring");
+  Check(openLine!=rings.end() && !openLine->closed && openLine->steps.size()==1,"independent open contour");
   std::vector<CS> const branch{{50,ca,cb,true},{50,cb,{0,.02},true},{50,cb,cc,true},
       {50,{0,.0200001},{0,.03},true}};
   auto const branches=terrain::StitchContours(branch);
