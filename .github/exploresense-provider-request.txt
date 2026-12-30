@@ -1,1 +1,1 @@
-2026-12-30 V0.5.1 initial real provider qualification: two fixed public DEM tiles and pinned EGM2008
+2026-12-30 V0.5.1 geoid redirect sanitization; repeat actual provider qualification

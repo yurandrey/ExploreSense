@@ -47,7 +47,10 @@ public final class RealProviderCheck
         int status=conn.getResponseCode();
         if(geoid && (status==301 || status==302 || status==303 || status==307 || status==308))
         {
-          url=GeoidDownloadPolicy.redirect(url,conn.getHeaderField("Location"),redirects);
+          URL next=GeoidDownloadPolicy.redirect(url,conn.getHeaderField("Location"),redirects);
+          System.out.println("Geoid redirect "+redirects+" to "+next.getHost()+
+              " (sanitized query "+(next.getQuery()==null?"absent":"routing only")+")");
+          url=next;
           conn.disconnect();
           continue;
         }

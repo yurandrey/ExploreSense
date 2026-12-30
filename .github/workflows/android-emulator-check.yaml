@@ -25,6 +25,27 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Qualify pinned Codeberg dependencies first
+        run: |
+          set -euo pipefail
+          # Fail early on the known external outage, before cloning Boost
+          # and the remaining large trees. HTTP/1.1 avoids observed HTTP/2
+          # stream resets. Never substitute unverified source or versions.
+          git config --global http.version HTTP/1.1
+          git config --global http.lowSpeedLimit 1024
+          git config --global http.lowSpeedTime 60
+          for attempt in 1 2 3; do
+            if timeout 180 git submodule update --depth 1 --init --recursive --force -- 3party/jndcrash &&
+               git submodule foreach --recursive 'test "$(git rev-parse HEAD)" = "$sha1"'; then
+              echo "Pinned Codeberg tree available"
+              exit 0
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              echo "::error::Pinned jndcrash/ndcrash checkout unavailable; emulator tests not run"
+              exit 1
+            fi
+            sleep "$((15 * attempt))"
+          done
       - name: Checkout pinned submodules
         run: |
           set -euo pipefail

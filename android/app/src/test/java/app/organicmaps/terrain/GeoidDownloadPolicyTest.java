@@ -36,6 +36,33 @@ public final class GeoidDownloadPolicyTest
       assertThrows(IOException.class,()->GeoidDownloadPolicy.requireAllowed(url(candidate)));
   }
 
+  @Test public void redirectsDiscardOpaqueParametersAndKeepOnlyRouting() throws IOException
+  {
+    URL original=Egm2008Resource.url();
+    String mirror="https://netix.dl.sourceforge.net"+PATH;
+    assertEquals(mirror+"?viasf=1",GeoidDownloadPolicy.redirect(original,
+        mirror+"?r=private&ts=123&viasf=1&token=private&use_mirror=other",0).toString());
+    assertEquals(mirror,GeoidDownloadPolicy.redirect(original,
+        mirror+"?token=private&encoded=%26viasf%3D1",0).toString());
+    String router=original.toString();
+    assertEquals(router+"?use_mirror=netix",GeoidDownloadPolicy.redirect(original,
+        router+"?r=&ts=123&use_mirror=netix&viasf=1",0).toString());
+    assertThrows(IOException.class,()->GeoidDownloadPolicy.redirect(original,
+        router+"?use_mirror=netix&use_mirror=other",0));
+    assertThrows(IOException.class,()->GeoidDownloadPolicy.redirect(original,
+        router+"?use_mirror=evil.example",0));
+    assertThrows(IOException.class,()->GeoidDownloadPolicy.redirect(original,
+        router+"?use_mirror=netix%26token%3Dprivate",0));
+    assertThrows(IOException.class,()->GeoidDownloadPolicy.redirect(original,
+        "https://evil.example"+PATH+"?viasf=1",0));
+    assertThrows(IOException.class,()->GeoidDownloadPolicy.redirect(original,
+        "https://netix.dl.sourceforge.net/project/other/file.zip?token=private",0));
+    assertThrows(IOException.class,()->GeoidDownloadPolicy.redirect(original,
+        mirror+"?x="+"a".repeat(4096),0));
+    assertThrows(IOException.class,()->GeoidDownloadPolicy.requireAllowed(
+        url(mirror+"?use_mirror=netix")));
+  }
+
   @Test public void redirectsCannotEscapePolicyOrLoopIndefinitely() throws IOException
   {
     URL original=Egm2008Resource.url();

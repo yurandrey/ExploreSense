@@ -733,3 +733,24 @@ Provider outages are visible failures, not skipped passes. The host JNI
 library now builds before any terrain tests; pure Gradle JVM route
 review regression remains Java, production route download exercised by
 the shared JNI/ART suite.
+
+### Provider qualification results and geoid redirect correction
+
+Source 26dc924, Provider Check 52833715425: both Copernicus jobs passed.
+GLO30 N46E007: 41,776,750 source bytes, SHA-256
+426e3d1492d94e4f23d444843f852ff5be675da5c4c14e661b5642006864047d,
+14,504,753 EST4 bytes, 81 available compared samples, 476.40..3118.00 m.
+GLO90 N69E018: 2,102,555 source bytes, SHA-256
+f0da0dd2b4e6d823d32f365f53a140f7ec34b17a52c348ab3ec5faa215543acb,
+640,230 EST4 bytes, 81 available compared samples, 0.00..947.20 m.
+Sizes are individual fixture results, not global storage estimates.
+The geoid case failed on an unapproved SourceForge redirect query before
+archive retrieval. Keep strict HTTPS/host/path/port/credential/fragment
+checks and the existing archive digest pin; sanitize server redirects to
+the constant path and approved host, discard all opaque query data,
+retain only viasf=1 or one bounded public use_mirror selector on the
+download router. Reject malformed or duplicate mirror selectors. Direct
+unknown query requests remain rejected. No redirect to another resource,
+no cookie/credential forwarding added, no implicit network. Logs expose
+only approved destination host and presence of routing query. Repeat
+qualification required; actual offending query was not logged.

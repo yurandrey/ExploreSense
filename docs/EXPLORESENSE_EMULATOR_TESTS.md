@@ -66,3 +66,11 @@ workflow now force-checks out pinned submodules on the disposable runner,
 verifies each HEAD, restores the tracked protobuf worktree and checks
 arena.cc before the build. Exact cause of missing worktree file not yet
 established; retry is not proof of repair. No dependency pin changes.
+
+Second run 52831204223 stopped at recursive jndcrash/ndcrash checkout
+(HTTP 504 and HTTP/2 stream errors). Upstream GitHub jndcrash did not
+expose the exact pinned CoMaps commit; do not substitute it. New
+preflight checks this tree first using HTTP/1.1, bounded attempts and
+pin verification before cloning remaining dependencies. This reduces
+failure cost; does not guarantee Codeberg availability. No app crash
+handler disabled and no pinned dependencies changed.

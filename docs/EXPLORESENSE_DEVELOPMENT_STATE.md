@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.1 — real Copernicus qualified; geoid redirect and emulator preflight (2026-12-30)
+
+Source 26dc924: [Provider Check 52833715425](https://github.com/yurandrey/ExploreSense/actions/runs/52833715425) passed GLO30 and GLO90 (81 real samples each, EST4 byte sizes 14,504,753 / 640,230), geoid stopped at unapproved SourceForge redirect query. Both provider logs passed 249 ordinary + six host JNI tests. Repository Check 52833715581 and Linux/Windows native jobs passed; Java Core job still finishing at review. New source sanitizes redirects without forwarding opaque tokens, retains exact resource and pinned archive hash, adds regression test and provider retry. Emulator preflight checks Codeberg first using HTTP/1.1 and bounded retry, no dependency substitutions. Retry requested separately; external availability still uncertain. No user APK request.
+
+
 ## V0.5.1 — host test correction and real provider qualification (2026-12-30)
 
 Source a389045: Linux/Windows portable and Repository Check 52832323290 passed; Core Check 52832323173 Java failed before the JNI library build (RouteTerrainDownloadTest invoked production import). Fixed test boundaries and build order; production route batch now explicitly covered by host/ART suite. Emulator retry 52831204223 failed during Codeberg jndcrash/ndcrash clone with HTTP 504, before build or instrumentation; no dependency changes or blind retry. Added independent Provider Check for fixed public GLO30/GLO90 and pinned EGM2008, with strict bounded HTTPS fixture transport and native/Java parity. First provider request included. No user APK request. Verification pending.

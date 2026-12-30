@@ -1,1 +1,1 @@
-2026-12-30 V0.5.1 retry after incomplete protobuf worktree; native pressure and geoid integration
+2026-12-30 V0.5.1 pinned Codeberg early preflight HTTP/1.1; full native integration checkpoint
