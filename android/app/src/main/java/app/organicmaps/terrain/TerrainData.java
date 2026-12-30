@@ -159,11 +159,11 @@ public final class TerrainData
   }
 
   public static synchronized TerrainDownload.Review prepareRouteDownload(Context context,String expectedId,
-      TerrainDownload.Provider provider,List<TerrainGeometry.Point> vertices,
+      TerrainDownload.Provider provider,List<TerrainGeometry.Point> vertices,double radiusMeters,
       java.util.function.BooleanSupplier stop) throws IOException
   {
     requireRouteSelection(context,expectedId);
-    return RouteTerrainDownload.prepare(catalog(context),expectedId,provider,vertices,stop);
+    return RouteTerrainDownload.prepare(catalog(context),expectedId,provider,vertices,radiusMeters,stop);
   }
 
   private static void requireRouteSelection(Context context,String expectedId) throws IOException
@@ -175,10 +175,10 @@ public final class TerrainData
   /** Recheck selection and exact reviewed route plan before opening network.
    * Keep the selected dataset unchanged, even for an initially empty selection. */
   public static synchronized TerrainDownload.Result downloadRoute(Context context,String expectedId,
-      List<TerrainGeometry.Point> vertices,TerrainDownload.Review review,
+      List<TerrainGeometry.Point> vertices,double radiusMeters,TerrainDownload.Review review,
       TerrainDownload.Progress progress,java.util.function.BooleanSupplier stop) throws IOException
   {
-    if(!review.equals(prepareRouteDownload(context,expectedId,review.provider(),vertices,stop)))
+    if(!review.equals(prepareRouteDownload(context,expectedId,review.provider(),vertices,radiusMeters,stop)))
       throw new IOException("Route DEM coverage changed; review again");
     return download(context,review,progress,stop);
   }

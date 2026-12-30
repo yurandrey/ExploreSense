@@ -26,10 +26,23 @@ public final class RouteTerrainDownload
       TerrainDownload.Provider provider,List<TerrainGeometry.Point> vertices,BooleanSupplier stop)
       throws IOException
   {
-    if(catalog==null || provider==null || stop==null)
+    return prepare(catalog,selected,provider,vertices,0,stop);
+  }
+
+  /** Radius zero is the existing profile-only plan. Positive radius covers
+   * every point of the continuous shortest-arc route, not just vertices. */
+  public static TerrainDownload.Review prepare(TerrainCatalog catalog,String selected,
+      TerrainDownload.Provider provider,List<TerrainGeometry.Point> vertices,double radiusMeters,
+      BooleanSupplier stop) throws IOException
+  {
+    if(catalog==null || provider==null || stop==null ||
+        !(radiusMeters>=0 && radiusMeters<=TerrainVisibility.MAX_DISTANCE_METERS))
       throw new IllegalArgumentException("Invalid route DEM review");
     if(selected!=null && providerForSelection(selected)!=provider)
       throw new IOException("Selected dataset does not match downloadable Copernicus source");
+    if(radiusMeters>0)
+      return review(catalog,selected,provider,RouteTerrainCorridor.tiles(vertices,radiusMeters,stop),
+          TerrainCoverage.Purpose.INTERPOLATION,stop);
     var positions=TerrainProfile.sampleGeometry(vertices,provider.routeStepMeters(),
         TerrainProfile.MAX_SAMPLES,stop);
     if(!(positions.get(positions.size()-1).distanceMeters()>0))
@@ -41,7 +54,14 @@ public final class RouteTerrainDownload
       keys.addAll(CopernicusTerrainSource.croppedOwners(provider.product(),position.point()));
       if(keys.size()>MAX_OWNER_TILES) throw new IOException("Route DEM tile planning limit");
     }
-    if(keys.isEmpty()) throw new IOException("No downloadable route sample owners");
+    return review(catalog,selected,provider,keys,TerrainCoverage.Purpose.INTERIOR,stop);
+  }
+
+  private static TerrainDownload.Review review(TerrainCatalog catalog,String selected,
+      TerrainDownload.Provider provider,java.util.Collection<TerrainTileKey> keys,
+      TerrainCoverage.Purpose purpose,BooleanSupplier stop) throws IOException
+  {
+    if(keys.isEmpty()) throw new IOException("No downloadable route tile owners");
     var sorted=new ArrayList<>(keys);
     sorted.sort(Comparator.comparingInt(TerrainTileKey::south).thenComparingInt(TerrainTileKey::west));
     var regions=new ArrayList<TerrainRegion>(sorted.size());
@@ -49,7 +69,7 @@ public final class RouteTerrainDownload
       regions.add(new TerrainRegion(key.south(),key.west(),key.south()+1,key.west()+1));
     TerrainVisibility.check(stop);
     var review=TerrainDownload.prepare(catalog,provider,regions,TerrainDownload.DEFAULT_BUDGET,
-        TerrainCoverage.Purpose.INTERIOR);
+        purpose);
     // Persisted selected ID must resolve to the original dataset, not a
     // freshly created replacement with the same name.
     if(selected!=null && !review.existing())
