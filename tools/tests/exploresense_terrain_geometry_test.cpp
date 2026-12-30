@@ -1610,7 +1610,7 @@ int main()
     auto const nr=std::min<std::size_t>(128,1201-by*128);
     std::vector<std::uint16_t> codes(nr*121,5062);
     for(std::size_t row=0;row<nr;++row) codes[row*121+120]=65535;
-    if(by==9) std::fill(codes.end()-121,codes.end(),65535);
+    if(by==9) std::fill(codes.end()-121,codes.end(),terrain::kMissingHeightCode);
     auto bytes=terrain::PackHeightPayload(codes,nr,121,terrain::HeightPayload::Raw);
     bytes.insert(bytes.begin(),0);
     rawPolarBlocks.push_back(std::move(bytes));
