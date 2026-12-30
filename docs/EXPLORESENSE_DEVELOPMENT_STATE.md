@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## API checkpoint — qualified altitude reference (2026-12-30)
+
+Previous source dce9dc0 passed [Core Check 52817064805](https://github.com/yurandrey/ExploreSense/actions/runs/52817064805) on Linux/Windows/Java and Repository Check 52817064763. Linux log confirms 18,804 native assertions including 44 playback controller checks. This checkpoint returns to V0.5 altitude integration: existing native automatic pressure reference connected to the typed registry with explicit independent EGM2008 GNSS session authorization, source/epoch reset and typed quality. No new physical drivers, no geoid conversion or JNI in this slice. Verification pending. No APK request.
+
+
 ## API checkpoint — playback pacing and seek (2026-12-30)
 
 Previous source c016ce9 passed [Core Check 52815900275](https://github.com/yurandrey/ExploreSense/actions/runs/52815900275) on Linux/Windows/Java and Repository Check 52815900237. Linux log confirms 18,760 native assertions including 54 continuous replay checks. New source introduces ReplayController with independent logical time, 0.25x..8x speed, pause/resume, bounded reconstruction/seek, pressure snapshots and snapshot version checks. OS scheduler/UI and other instrument snapshots remain open. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.

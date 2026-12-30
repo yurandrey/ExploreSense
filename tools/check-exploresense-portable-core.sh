@@ -209,4 +209,11 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_replay_controller_test.cpp \
   -o "$work/exploresense-replay-controller-test"
 "$work/exploresense-replay-controller-test"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
+  libs/instruments/instrument_math.cpp \
+  libs/exploresense_api/pressure_runtime.cpp \
+  libs/exploresense_api/measurement.cpp \
+  tools/tests/exploresense_altitude_api_test.cpp \
+  -o "$work/exploresense-altitude-api-test"
+"$work/exploresense-altitude-api-test"
 python3 tools/unix/check_exploresense_portability.py

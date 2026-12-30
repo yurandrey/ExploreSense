@@ -12,16 +12,16 @@ Updated 2026-12-30. This is the short project overview; detailed historical chec
 | Portability | Shared C++ terrain/DEM storage/catalog/coverage/import, EGM2008, astronomy, instruments, timers/steps and unified WGS84 geodesics; upstream MWM isolines and UTM/MGRS retained; workspace, production adapters and Android integration open |
 | V0.6 | Map layers and display integration |
 | V0.7 | Offline-capable weather tools |
-| V0.8 | External devices and communications; define device-independent sensor API before implementation |
+| V0.8 | Physical external devices and communications; shared Sensor API foundation already implemented during V0.5 |
 | V0.9 | Stabilization and audit |
 | V1.0 | Full acceptance and detailed offline in-app usage guide |
 
-V0.5 remaining: real provider and EGM2008 archive validation, Android geoid download and altitude service, GNSS/barometer integration, observer height floor, Copernicus-only production sources, warned MWM route-altitude fallback, map tools and rendering, performance and actual storage benchmarks. Port terrain algorithms from Java to the shared C++ kernel before the functional version audit. See [terrain design](EXPLORESENSE_TERRAIN_PLAN.md) and [platform portability audit](EXPLORESENSE_PORTABILITY_AUDIT.md). Route QR exchange and Transit remain deferred, not removed from the roadmap.
+V0.5 remaining: verify actual provider and EGM2008 archives; connect shared terrain/geoid/instrument algorithms to real storage/acquisition adapters and Android JNI, complete native workspace portability boundaries, map tools and Drape rendering, parity and functional audit, real-device storage/performance and acceptance. Java geoid/altitude/observer/source policy and route fallback are implemented, not yet validated on the V0.5 phone build. The common API foundation, virtual TestPlatform, typed sensor selection and bounded capture/replay are implemented; further physical external drivers belong to V0.8. See [terrain design](EXPLORESENSE_TERRAIN_PLAN.md) and [platform portability audit](EXPLORESENSE_PORTABILITY_AUDIT.md). Route QR exchange and Transit remain deferred, not removed from the roadmap.
 
 ## Evidence and open checks
 
-Last verified source: [6f791e7a](https://github.com/yurandrey/ExploreSense/commit/6f791e7a7809fe7416dd48f3e3568e9c08f17c8b).
-[ExploreSense Core Check 52751364394](https://github.com/yurandrey/ExploreSense/actions/runs/52751364394): 457 JUnit tests; 1551 terrain/astronomy + 303 instrument + 678 geodesy assertions (2532 total) on Linux/Windows and standalone Linux, plus exhaustive height-codec probes. Portability audit passed. No full Android/JNI or desktop compilation or device acceptance is claimed. Prior Android Lint issue remains open.
+Last verified source: [dce9dc0](https://github.com/yurandrey/ExploreSense/commit/dce9dc067c762686f195bfdd9caab0a6c4694e65).
+[ExploreSense Core Check 52817064805](https://github.com/yurandrey/ExploreSense/actions/runs/52817064805): Linux/Windows/Java passed, 18,804 native assertions per Linux CTest execution, 21 CTest targets. Repository Check 52817064763 passed. No full Android/JNI or desktop compilation or device acceptance is claimed. Prior Android Lint issue remains open.
 
 The latest branch head may contain documentation or further changes beyond this tested source. Always check the exact SHA of an artifact or CI run. A skipped device test is not a pass.
 

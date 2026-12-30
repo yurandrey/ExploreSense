@@ -11,7 +11,7 @@
 
 namespace exploresense::api
 {
-inline constexpr unsigned kApiMajor = 0, kApiMinor = 14;
+inline constexpr unsigned kApiMajor = 0, kApiMinor = 15;
 
 struct SensorSource
 {
@@ -47,6 +47,19 @@ struct PressureStatus
   std::optional<double> verticalSpeedMps;
 };
 
+enum class AltitudeReferenceQuality { Unavailable, Provisional, Tracking, Held };
+struct PressureAltitudeStatus
+{
+  std::optional<SourceToken> pressureSource, independentPositionSource;
+  // ISA standard-pressure height is not a geodetic altitude.
+  std::optional<double> standardPressureHeightM;
+  std::optional<double> referencePressurePa;
+  AltitudeReferenceQuality quality = AltitudeReferenceQuality::Unavailable;
+  std::optional<Altitude> automaticAltitude;
+  std::int64_t referenceAgeNs = -1;
+  std::size_t referenceSamples = 0;
+};
+
 class IPressureCore
 {
 public:
@@ -55,5 +68,11 @@ public:
   // nullopt explicitly clears selection. Unknown token leaves selection unchanged.
   virtual bool Select(std::optional<SourceToken> token) = 0;
   virtual PressureStatus Status() = 0;
+  // Trusted owner/adapter explicitly attests this connection supplies
+  // independent, nonmock GNSS positions, normalized to EGM2008. Generic
+  // source registration and a datum label alone are NOT such attestation.
+  // nullopt revokes it; reattach/clock reset requires explicit reapproval.
+  virtual bool SetIndependentPosition(std::optional<SourceToken> token) = 0;
+  virtual PressureAltitudeStatus AltitudeStatus() = 0;
 };
 }  // namespace exploresense::api

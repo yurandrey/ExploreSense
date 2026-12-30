@@ -480,3 +480,27 @@ UI polling or playback speed. This first controller exposes pressure
 snapshots only; all typed events still use the real isolated ingress.
 No live core references, real-time OS scheduler, UI or physical storage
 integration. No APK request.
+
+## Shared altitude integration (experimental API 0.15)
+
+PressureRuntime now projects standard-pressure height and the existing
+AutomaticAltitudeReference through IPressureCore. The owner must explicitly
+attest one physical Position session as independent nonmock GNSS, already
+normalized to EGM2008 by a qualified adapter. Source kind/datum alone do
+not establish provenance; simulated/replay/derived sources and derived
+samples cannot calibrate this live reference. No implicit geoid conversion.
+Only qualified accuracy and actual pressure/fix time pairs enter the
+existing instrument algorithm. No invented vertical uncertainty; ISA
+height is separately labelled, not absolute terrain height. Pressure
+source switch, clock reset, revoked/detached position session or explicit
+incompatible/unavailable input clears calibration; time expiry/hold
+remain the shared algorithm's policy. Existing Android Java service
+continues until native geoid/JNI wiring and parity. Manual calibration,
+automatic source trust in production and observer integration still open.
+
+V0.5 closure priority: connect existing native terrain/geoid/instruments to
+real storage, provider, Android JNI and Drape/map tools, finish required
+workspace portability boundaries, verify real datasets and performance,
+then functional audit and explicitly authorized Android checkpoint.
+Physical external drivers/protocols and further recorder/player UI
+enhancements are not prerequisites for initial terrain acceptance.

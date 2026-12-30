@@ -38,6 +38,8 @@ public:
   std::vector<PressureSource> Sources() override;
   bool Select(std::optional<SourceToken> token) override;
   PressureStatus Status() override;
+  bool SetIndependentPosition(std::optional<SourceToken> token) override;
+  PressureAltitudeStatus AltitudeStatus() override;
 
 private:
   struct Entry
@@ -61,6 +63,9 @@ private:
   std::optional<CaptureLog> m_capture;
   std::size_t m_captureLimit = 0;
   void ResetSelection();
+  void UpdateAltitudeReference(ClockReading const & now);
+  std::optional<SourceToken> m_referenceSource;
+  instruments::AutomaticAltitudeReference m_reference;
   IClock const & m_clock;
   std::optional<ClockReading> m_lastClock;
   std::uint64_t m_nextToken = 1;

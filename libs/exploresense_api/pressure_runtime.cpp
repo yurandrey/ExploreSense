@@ -10,6 +10,10 @@ namespace exploresense::api
 {
 namespace
 {
+bool Physical(SourceKind kind)
+{
+  return kind == SourceKind::BuiltIn || kind == SourceKind::External;
+}
 bool Supports(SourceInfo const & info, MeasurementKind kind)
 {
   return std::find(info.streams.begin(),info.streams.end(),kind) != info.streams.end();
@@ -41,10 +45,12 @@ void PressureRuntime::ResetSelection()
 {
   m_selected.reset();
   m_estimator.reset();
+  m_reference.Clear();
 }
 void PressureRuntime::ResetSessions()
 {
   ResetSelection();
+  m_referenceSource.reset();
   if (m_capture && m_capture->state == CaptureState::Recording)
     m_capture->state = CaptureState::ClockReset;
   m_sources.clear();
@@ -92,6 +98,11 @@ bool PressureRuntime::Detach(SourceToken token)
   if (it == m_sources.end()) return false;
   CaptureEvent(token,it->second.info,*now,std::nullopt);
   m_sources.erase(it);
+  if (m_referenceSource == token)
+  {
+    m_referenceSource.reset();
+    m_reference.Clear();
+  }
   if (m_selected == token) ResetSelection();
   for (auto const & [kind, choice] : m_choices)
   {
@@ -139,6 +150,9 @@ IngressResult PressureRuntime::OfferMeasurement(SourceToken token, MeasurementSa
       else m_estimator->Offer(pressure->value, sample.monotonicNs);
     }
   }
+  if ((kind == MeasurementKind::Pressure && m_selected == token) ||
+      (kind == MeasurementKind::Position && m_referenceSource == token))
+    UpdateAltitudeReference(*now);
   return IngressResult::Accepted;
 }
 
@@ -235,6 +249,7 @@ void PressureRuntime::SetPressureSource(std::optional<SourceToken> token)
   if (!token) { ResetSelection(); return; }
   instruments::VerticalSpeedEstimator replacement(m_sources.at(token->value).info.id);
   m_estimator = std::move(replacement);
+  m_reference.Clear();
   m_selected = token;
 }
 
@@ -338,6 +353,91 @@ bool PressureRuntime::Select(std::optional<SourceToken> token)
   m_choices.erase(MeasurementKind::Pressure);
   SetPressureSource(token);
   return true;
+}
+
+bool PressureRuntime::SetIndependentPosition(std::optional<SourceToken> token)
+{
+  if (!Refresh()) return false;
+  if (token)
+  {
+    auto const it=m_sources.find(token->value);
+    if (it==m_sources.end() || !Physical(it->second.info.kind) ||
+        !Supports(it->second.info,MeasurementKind::Position)) return false;
+  }
+  if (m_referenceSource!=token)
+  {
+    m_reference.Clear();
+    m_referenceSource=token;
+  }
+  return true;
+}
+void PressureRuntime::UpdateAltitudeReference(ClockReading const & now)
+{
+  if (!m_referenceSource || !m_selected) return;
+  auto const & pressureEntry=m_sources.at(m_selected->value);
+  auto const & positionEntry=m_sources.at(m_referenceSource->value);
+  auto const p=pressureEntry.latest.find(MeasurementKind::Pressure);
+  auto const g=positionEntry.latest.find(MeasurementKind::Position);
+  if (!Physical(pressureEntry.info.kind) || !Physical(positionEntry.info.kind))
+  {
+    m_reference.Clear();
+    return;
+  }
+  if (p==pressureEntry.latest.end() || g==positionEntry.latest.end()) return;
+  auto const * pressure=std::get_if<Pressure>(&p->second.value);
+  auto const * position=std::get_if<Position>(&g->second.value);
+  if (!pressure || !position || p->second.derived || g->second.derived ||
+      !position->altitude || position->altitude->datum!=HeightDatum::Egm2008)
+  {
+    m_reference.Clear();
+    return;
+  }
+  auto const & height=*position->altitude;
+  if (!height.uncertaintyM) return;
+  // Existing estimator owns pairing, freshness, accuracy, consistency,
+  // correction rate and independent-fix ordering policy.
+  m_reference.Offer(pressure->value,p->second.monotonicNs,
+      {instruments::HeightKind::IndependentEgm2008,height.meters,*height.uncertaintyM,
+       g->second.monotonicNs},now.monotonicNs);
+}
+PressureAltitudeStatus PressureRuntime::AltitudeStatus()
+{
+  PressureAltitudeStatus result;
+  auto const now=Refresh();
+  if (!now) return result;
+  Evaluate(MeasurementKind::Pressure,*now);
+  result.pressureSource=m_selected;
+  result.independentPositionSource=m_referenceSource;
+  if (!m_selected) return result;
+  auto const & entry=m_sources.at(m_selected->value);
+  auto const it=entry.latest.find(MeasurementKind::Pressure);
+  if (it==entry.latest.end() ||
+      now->monotonicNs-it->second.monotonicNs>MeasurementFreshnessNs(MeasurementKind::Pressure))
+    return result;
+  auto const * pressure=std::get_if<Pressure>(&it->second.value);
+  if (!pressure) return result;
+  auto const standard=instruments::PressureAltitude(pressure->value,instruments::kStandardPressurePa);
+  if (standard>=-500 && standard<=11000) result.standardPressureHeightM=standard;
+  if (!Physical(entry.info.kind) || it->second.derived || !m_referenceSource) return result;
+  auto const status=m_reference.Status(now->monotonicNs);
+  switch(status.quality)
+  {
+  case instruments::ReferenceQuality::Unavailable: return result;
+  case instruments::ReferenceQuality::Provisional: result.quality=AltitudeReferenceQuality::Provisional; break;
+  case instruments::ReferenceQuality::Tracking: result.quality=AltitudeReferenceQuality::Tracking; break;
+  case instruments::ReferenceQuality::Held: result.quality=AltitudeReferenceQuality::Held; break;
+  }
+  result.referencePressurePa=status.referencePa;
+  result.referenceAgeNs=status.ageNs;
+  result.referenceSamples=status.samples;
+  if (status.referencePa)
+  {
+    auto const h=instruments::PressureAltitude(pressure->value,*status.referencePa);
+    // Do not expose reference input accuracy as an estimate of pressure
+    // altitude accuracy. Quality remains a separate heuristic.
+    if (h>=-500 && h<=11000) result.automaticAltitude=Altitude{h,HeightDatum::Egm2008,{},0};
+  }
+  return result;
 }
 
 PressureStatus PressureRuntime::Status()
