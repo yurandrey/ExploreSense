@@ -1,5 +1,6 @@
 # Standalone compile/test harness for the exact shared terrain target.
-# No map dependencies, Qt, Android SDK, submodules, downloads or packaging.
+# No map dependencies, Qt, Android SDK, submodules or packaging.
+# Uses the same zlib dependency as the production engine.
 cmake_minimum_required(VERSION 3.20)
 project(exploresense_portable_core LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
@@ -18,6 +19,7 @@ function(omim_add_library name)
     target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic -Werror)
   endif()
 endfunction()
+find_package(ZLIB REQUIRED)
 add_subdirectory("${REPO_ROOT}/libs/terrain" terrain)
 
 enable_testing()

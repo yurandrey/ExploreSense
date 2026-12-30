@@ -16,7 +16,8 @@ trap 'rm -rf "$work"' EXIT
   libs/terrain/terrain_contours.cpp \
   libs/terrain/terrain_contour_lines.cpp \
   libs/terrain/terrain_height_codec.cpp \
+  libs/terrain/terrain_height_block.cpp \
   tools/tests/exploresense_terrain_geometry_test.cpp \
-  -o "$work/exploresense-terrain-geometry"
+  -lz -o "$work/exploresense-terrain-geometry"
 "$work/exploresense-terrain-geometry"
 python3 tools/unix/check_exploresense_portability.py

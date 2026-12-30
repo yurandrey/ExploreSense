@@ -65,6 +65,11 @@ public final class TerrainBlockFileTest
     }
     finally { zip.end(); }
     assertArrayEquals(repeated,TerrainHeightCodec.decompress(compressed,128,4));
+    // Fixed RFC1950 stream also decoded by native tests; compressed bytes
+    // need not be identical across zlib versions.
+    byte[] golden=java.util.HexFormat.of().parseHex(
+        "01789c13ee7853cec0f8ff1f032303c37f20101ee58ff247f923860f000f75fe50");
+    assertArrayEquals(repeated,TerrainHeightCodec.decompress(golden,128,4));
   }
 
   @Test public void quantizationErrorStaysWithinTenthMeter()

@@ -213,7 +213,18 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Configure shared terrain target without Android or Qt
+      - name: Install existing engine compression dependency (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" install zlib:x64-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Configure shared terrain target (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: cmake -S tools/portable-core -B build-portable-core -A x64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_UNITY_BUILD=ON "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
+      - name: Configure shared terrain target (Linux)
+        if: runner.os == 'Linux'
         run: cmake -S tools/portable-core -B build-portable-core -DCMAKE_BUILD_TYPE=Release -DCMAKE_UNITY_BUILD=ON
       - name: Build native core
         run: cmake --build build-portable-core --config Release --parallel 2

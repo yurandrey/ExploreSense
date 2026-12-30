@@ -21,9 +21,12 @@ set(SRC
   terrain_contour_lines.hpp
   terrain_height_codec.cpp
   terrain_height_codec.hpp
+  terrain_height_block.cpp
+  terrain_height_block.hpp
 )
 
 omim_add_library(${PROJECT_NAME} ${SRC})
+target_link_libraries(${PROJECT_NAME} PRIVATE ZLIB::ZLIB)
 
 # The terrain model uses NaN for unavailable samples and validates finite
 # values. The repository-wide -ffast-math flag is not valid for this target.

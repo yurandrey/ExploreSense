@@ -8,6 +8,7 @@
 #include "terrain/terrain_contours.hpp"
 #include "terrain/terrain_contour_lines.hpp"
 #include "terrain/terrain_height_codec.hpp"
+#include "terrain/terrain_height_block.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -895,6 +896,62 @@ int main()
       contourStop.get_token());},"height payload cancellation");
   std::cout << "ExploreSense height codec exhaustive round trips: 65535, quantization probes: 100000\n";
 
-  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec: " << g_checks << " checks passed\n";
+  // EGB1 framing: use the same fixed zlib stream in Java and C++.
+  std::vector<std::uint8_t> const goldenCompressed{1,0x78,0x9c,0x13,0xee,0x78,0x53,0xce,0xc0,
+      0xf8,0xff,0x1f,0x03,0x23,0x03,0xc3,0x7f,0x20,0x10,0x1e,0xe5,0x8f,0xf2,
+      0x47,0xf9,0x23,0x86,0x0f,0x00,0x0f,0x75,0xfe,0x50};
+  std::vector<std::uint16_t> repeatedCodes;
+  for (int i=0;i<64;++i)
+    repeatedCodes.insert(repeatedCodes.end(),heightCodes.begin(),heightCodes.end());
+  Check(terrain::DecompressHeightBlock(goldenCompressed,128,4)==repeatedCodes,
+        "cross-language zlib golden stream");
+  auto const compressedBlock=terrain::CompressHeightBlock(repeatedCodes,128,4);
+  Check(compressedBlock.front()==1 && compressedBlock.size()<1025,"smooth block compressed");
+  Check(terrain::DecompressHeightBlock(compressedBlock,128,4)==repeatedCodes,"compressed block round trip");
+  auto const rawBlock=terrain::CompressHeightBlock(heightCodes,2,4);
+  std::vector<std::uint8_t> expectedRaw{0};
+  expectedRaw.insert(expectedRaw.end(),rawPayload.begin(),rawPayload.end());
+  Check(rawBlock==expectedRaw,"small block raw fallback matches Java");
+  Check(terrain::DecompressHeightBlock(rawBlock,2,4)==heightCodes,"raw framed block round trip");
+  std::vector<std::uint16_t> const singleton{65535};
+  Check(terrain::CompressHeightBlock(singleton,1,1)==std::vector<std::uint8_t>{0,255,255},
+        "singleton raw missing code");
+  std::vector<std::uint16_t> noise(128*128);
+  std::uint32_t prng=12;
+  for(auto & v:noise)
+  {
+    prng^=prng<<13;prng^=prng>>17;prng^=prng<<5;
+    v=static_cast<std::uint16_t>(prng);
+  }
+  auto const noiseBlock=terrain::CompressHeightBlock(noise,128,128);
+  Check(noiseBlock.size()==32769 && noiseBlock.front()==0,"incompressible block raw fallback");
+  Check(terrain::DecompressHeightBlock(noiseBlock,128,128)==noise,"incompressible block round trip");
+
+  auto truncatedBlock=goldenCompressed;
+  truncatedBlock.pop_back();
+  ThrowsRuntimeError([&]{(void)terrain::DecompressHeightBlock(truncatedBlock,128,4);},"truncated zlib rejected");
+  auto trailingBlock=goldenCompressed;
+  trailingBlock.push_back(0);
+  ThrowsRuntimeError([&]{(void)terrain::DecompressHeightBlock(trailingBlock,128,4);},"trailing zlib rejected");
+  auto concatenated=goldenCompressed;
+  concatenated.insert(concatenated.end(),goldenCompressed.begin()+1,goldenCompressed.end());
+  ThrowsRuntimeError([&]{(void)terrain::DecompressHeightBlock(concatenated,128,4);},"second zlib stream rejected");
+  auto corruptBlock=goldenCompressed;
+  corruptBlock.back()^=1;
+  ThrowsRuntimeError([&]{(void)terrain::DecompressHeightBlock(corruptBlock,128,4);},"zlib checksum rejected");
+  ThrowsRuntimeError([&]{(void)terrain::DecompressHeightBlock(goldenCompressed,64,4);},"expanded overrun rejected");
+  ThrowsRuntimeError([&]{(void)terrain::DecompressHeightBlock(goldenCompressed,128,5);},"short expanded data rejected");
+  std::vector<std::uint8_t> const unknownBlock{2,0};
+  ThrowsRuntimeError([&]{(void)terrain::DecompressHeightBlock(unknownBlock,1,1);},"unknown block framing");
+  std::vector<std::uint8_t> const shortRaw{0,0};
+  ThrowsRuntimeError([&]{(void)terrain::DecompressHeightBlock(shortRaw,1,1);},"short raw frame rejected");
+  Throws([&]{(void)terrain::CompressHeightBlock(heightCodes,129,1);},"compression dimensions bounded");
+  Throws([&]{(void)terrain::DecompressHeightBlock(goldenCompressed,0,1);},"decompression dimensions bounded");
+  ThrowsRuntimeError([&]{(void)terrain::CompressHeightBlock(repeatedCodes,128,4,contourStop.get_token());},
+      "compression cancellation");
+  ThrowsRuntimeError([&]{(void)terrain::DecompressHeightBlock(goldenCompressed,128,4,contourStop.get_token());},
+      "decompression cancellation");
+
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block: " << g_checks << " checks passed\n";
   return 0;
 }
