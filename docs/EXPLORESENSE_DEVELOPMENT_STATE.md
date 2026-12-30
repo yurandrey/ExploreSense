@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## API checkpoint — source selection (2026-12-30)
+
+Previous source 6622323 passed [Core Check 52802402370](https://github.com/yurandrey/ExploreSense/actions/runs/52802402370) and Repository Check 52802402471. Linux log confirms 16,274 native assertions including 78 typed measurement checks. New source adds explicit per-stream automatic/manual selection policies with stable IDs, quality and priority, immediate failover and delayed recovery, and integrates pressure selection with the existing estimator. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.
+
+
 ## API checkpoint — typed sensor measurements (2026-12-30)
 
 Previous source c1ccd7f passed [Core Check 52795935533](https://github.com/yurandrey/ExploreSense/actions/runs/52795935533) on Linux/Windows/Java and Repository Check 52795935571. Linux log confirms 16,196 native assertions including 23 TestPlatform checks and eight completed CLI scenario steps. This checkpoint introduces 16 typed measurement streams, shared source registry and pressure ingress, explicit unavailable events, unit/frame/datum validation and gravity-to-inclinometer adapter using the existing native algorithm. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "exploresense_api/sensor_api.hpp"
+#include "exploresense_api/source_selection.hpp"
 #include "exploresense_api/task_api.hpp"
 
 #include <optional>
@@ -9,7 +10,7 @@
 
 namespace exploresense::api
 {
-inline constexpr unsigned kApiMajor = 0, kApiMinor = 7;
+inline constexpr unsigned kApiMajor = 0, kApiMinor = 8;
 
 struct SensorSource
 {
@@ -30,6 +31,11 @@ public:
   // Fresh accepted event, including explicit Unavailable. Missing/stale
   // returns nullopt. Never infer a valid numeric zero from either case.
   virtual std::optional<MeasurementSample> Latest(SourceToken token, MeasurementKind kind) = 0;
+  // Configuration survives reconnect/clock reset; invalid policy changes
+  // leave the previous policy intact. Clear disables policy selection.
+  virtual bool ConfigureSelection(MeasurementKind kind, SelectionPolicy policy) = 0;
+  virtual bool ClearSelection(MeasurementKind kind) = 0;
+  virtual std::optional<SelectedMeasurement> Selected(MeasurementKind kind) = 0;
   virtual std::optional<TiltAngles> Tilt(SourceToken token, int displayQuarterTurns) = 0;
 };
 

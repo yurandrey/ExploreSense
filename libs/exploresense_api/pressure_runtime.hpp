@@ -27,6 +27,9 @@ public:
   IngressResult OfferMeasurement(SourceToken token, MeasurementSample sample) override;
   std::vector<SensorSource> MeasurementSources() override;
   std::optional<MeasurementSample> Latest(SourceToken token, MeasurementKind kind) override;
+  bool ConfigureSelection(MeasurementKind kind, SelectionPolicy policy) override;
+  bool ClearSelection(MeasurementKind kind) override;
+  std::optional<SelectedMeasurement> Selected(MeasurementKind kind) override;
   std::optional<TiltAngles> Tilt(SourceToken token, int displayQuarterTurns) override;
   std::vector<PressureSource> Sources() override;
   bool Select(std::optional<SourceToken> token) override;
@@ -38,6 +41,15 @@ private:
     SourceInfo info;
     std::map<MeasurementKind, MeasurementSample> latest;
   };
+  struct Choice
+  {
+    SelectionPolicy policy;
+    std::optional<SourceToken> current, pending;
+    std::int64_t pendingSince = 0;
+  };
+  void Evaluate(MeasurementKind kind, ClockReading const & now);
+  void SetPressureSource(std::optional<SourceToken> token);
+  std::map<MeasurementKind, Choice> m_choices;
   std::optional<ClockReading> Refresh();
   void ResetSessions();
   void ResetSelection();

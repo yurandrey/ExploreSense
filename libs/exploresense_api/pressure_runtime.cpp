@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <numbers>
+#include <tuple>
 #include <utility>
 
 namespace exploresense::api
@@ -13,13 +14,16 @@ bool Supports(SourceInfo const & info, MeasurementKind kind)
 {
   return std::find(info.streams.begin(),info.streams.end(),kind) != info.streams.end();
 }
+bool ValidId(std::string const & id)
+{
+  return !id.empty() && id.size() <= 128 &&
+      std::all_of(id.begin(), id.end(), [](char c)
+      { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+               (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.'; });
+}
 bool ValidSource(SourceInfo const & info)
 {
-  if (info.id.empty() || info.id.size() > 128 ||
-      !std::all_of(info.id.begin(), info.id.end(), [](char c)
-      { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-               (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.'; }) ||
-      info.streams.empty() || info.streams.size() > static_cast<std::size_t>(MeasurementKind::Count))
+  if (!ValidId(info.id) || info.streams.empty() || info.streams.size() > static_cast<std::size_t>(MeasurementKind::Count))
     return false;
   for (auto it = info.streams.begin(); it != info.streams.end(); ++it)
     if (!ValidMeasurementKind(*it) || std::find(info.streams.begin(),it,*it) != it)
@@ -42,6 +46,12 @@ void PressureRuntime::ResetSessions()
 {
   ResetSelection();
   m_sources.clear();
+  for (auto & [kind, choice] : m_choices)
+  {
+    (void)kind;
+    choice.current.reset();
+    choice.pending.reset();
+  }
 }
 
 std::optional<ClockReading> PressureRuntime::Refresh()
@@ -74,8 +84,14 @@ std::optional<SourceToken> PressureRuntime::Attach(SourceInfo info)
 
 bool PressureRuntime::Detach(SourceToken token)
 {
-  if (!Refresh() || m_sources.erase(token.value) == 0) return false;
+  auto const now = Refresh();
+  if (!now || m_sources.erase(token.value) == 0) return false;
   if (m_selected == token) ResetSelection();
+  for (auto const & [kind, choice] : m_choices)
+  {
+    (void)choice;
+    Evaluate(kind,*now);
+  }
   return true;
 }
 
@@ -100,7 +116,11 @@ IngressResult PressureRuntime::OfferMeasurement(SourceToken token, MeasurementSa
   if (now->monotonicNs - sample.monotonicNs > MeasurementFreshnessNs(kind) ||
       (previous != entry.latest.end() && sample.monotonicNs <= previous->second.monotonicNs))
     return IngressResult::Stale;
+  // Observe any stale gap before replacing the old event. A recovered
+  // candidate cannot inherit a pending interval across that gap.
+  Evaluate(kind,*now);
   entry.latest.insert_or_assign(kind,sample);
+  Evaluate(kind,*now);
   if (kind == MeasurementKind::Pressure && m_selected == token && m_estimator)
   {
     auto const * pressure = std::get_if<Pressure>(&sample.value);
@@ -152,17 +172,114 @@ std::optional<TiltAngles> PressureRuntime::Tilt(SourceToken token, int displayQu
   return TiltAngles{tilt->rightDeg*rad,tilt->topDeg*rad,tilt->normalDeg*rad,tilt->slopeDeg*rad};
 }
 
+void PressureRuntime::SetPressureSource(std::optional<SourceToken> token)
+{
+  if (m_selected == token) return;
+  if (!token) { ResetSelection(); return; }
+  instruments::VerticalSpeedEstimator replacement(m_sources.at(token->value).info.id);
+  m_estimator = std::move(replacement);
+  m_selected = token;
+}
+
+bool PressureRuntime::ConfigureSelection(MeasurementKind kind, SelectionPolicy policy)
+{
+  if (!ValidMeasurementKind(kind) || policy.recoveryNs < 0 || policy.recoveryNs > 60000000000LL ||
+      policy.preferred.size() > kMaxSources ||
+      (policy.mode != SelectionMode::Automatic && policy.mode != SelectionMode::Manual) ||
+      (policy.mode == SelectionMode::Manual && policy.preferred.empty()) ||
+      (policy.mode == SelectionMode::Automatic && policy.fallback))
+    return false;
+  for (auto it = policy.preferred.begin(); it != policy.preferred.end(); ++it)
+    if (!ValidId(*it) || std::find(policy.preferred.begin(),it,*it) != it) return false;
+  auto const now = Refresh();
+  m_choices.insert_or_assign(kind,Choice{std::move(policy),std::nullopt,std::nullopt,0});
+  if (kind == MeasurementKind::Pressure) ResetSelection();
+  if (now) Evaluate(kind,*now);
+  return true;
+}
+bool PressureRuntime::ClearSelection(MeasurementKind kind)
+{
+  if (!ValidMeasurementKind(kind)) return false;
+  (void)Refresh();
+  m_choices.erase(kind);
+  if (kind == MeasurementKind::Pressure) ResetSelection();
+  return true;
+}
+
+void PressureRuntime::Evaluate(MeasurementKind kind, ClockReading const & now)
+{
+  auto choiceIt = m_choices.find(kind);
+  if (choiceIt == m_choices.end()) return;
+  auto & choice = choiceIt->second;
+  auto const & policy = choice.policy;
+  // Manual primary outranks quality. Automatic: quality, then configured
+  // priority. Equal-ranked active sources remain active; ID breaks initial ties.
+  using Rank = std::tuple<int,int,std::size_t>;
+  struct Candidate { SourceToken token; Rank rank; std::string const * id; };
+  std::optional<Candidate> best, current;
+  for (auto const & [id, entry] : m_sources)
+  {
+    if ((!policy.allowTestSources && (entry.info.kind == SourceKind::Simulated ||
+                                     entry.info.kind == SourceKind::Replay)) ||
+        (!policy.allowDerived && entry.info.kind == SourceKind::Derived)) continue;
+    auto const it = entry.latest.find(kind);
+    if (it == entry.latest.end() || now.monotonicNs-it->second.monotonicNs > MeasurementFreshnessNs(kind) ||
+        std::holds_alternative<Unavailable>(it->second.value) ||
+        (!policy.allowDerived && it->second.derived)) continue;
+    auto const pref = std::find(policy.preferred.begin(),policy.preferred.end(),entry.info.id);
+    bool const primary = policy.mode == SelectionMode::Manual && pref == policy.preferred.begin();
+    if (policy.mode == SelectionMode::Manual && !primary && !policy.fallback) continue;
+    int const quality = it->second.quality == SampleQuality::Good ? 0 :
+                        it->second.quality == SampleQuality::Unspecified ? 1 : 2;
+    Candidate const c{SourceToken{id},
+        {primary ? 0 : 1,quality,static_cast<std::size_t>(pref-policy.preferred.begin())},&entry.info.id};
+    if (choice.current == c.token) current = c;
+    if (!best || c.rank < best->rank || (c.rank == best->rank && *c.id < *best->id)) best = c;
+  }
+  if (!current)
+  {
+    choice.current = best ? std::optional<SourceToken>{best->token} : std::nullopt;
+    choice.pending.reset();
+  }
+  else if (best && best->rank < current->rank)
+  {
+    if (choice.pending != best->token)
+    {
+      choice.pending = best->token;
+      choice.pendingSince = now.monotonicNs;
+    }
+    if (now.monotonicNs-choice.pendingSince >= policy.recoveryNs)
+    {
+      choice.current = best->token;
+      choice.pending.reset();
+    }
+  }
+  else choice.pending.reset();
+  if (kind == MeasurementKind::Pressure) SetPressureSource(choice.current);
+}
+std::optional<SelectedMeasurement> PressureRuntime::Selected(MeasurementKind kind)
+{
+  auto const now = Refresh();
+  if (!now) return std::nullopt;
+  Evaluate(kind,*now);
+  auto const it = m_choices.find(kind);
+  if (it == m_choices.end() || !it->second.current) return std::nullopt;
+  auto const token = *it->second.current;
+  auto const & entry = m_sources.at(token.value);
+  return SelectedMeasurement{token,entry.info,entry.latest.at(kind)};
+}
+
 bool PressureRuntime::Select(std::optional<SourceToken> token)
 {
   if (!Refresh()) return false;
-  if (!token) { ResetSelection(); return true; }
-  auto const it = m_sources.find(token->value);
-  if (it == m_sources.end() || !Supports(it->second.info,MeasurementKind::Pressure)) return false;
-  if (m_selected == token) return true;
-  // Construct before changing the active selection.
-  instruments::VerticalSpeedEstimator replacement(it->second.info.id);
-  m_estimator = std::move(replacement);
-  m_selected = token;
+  if (token)
+  {
+    auto const it = m_sources.find(token->value);
+    if (it == m_sources.end() || !Supports(it->second.info,MeasurementKind::Pressure)) return false;
+  }
+  // Existing token-based manual facade remains strict and disables policy.
+  m_choices.erase(MeasurementKind::Pressure);
+  SetPressureSource(token);
   return true;
 }
 
@@ -170,7 +287,9 @@ PressureStatus PressureRuntime::Status()
 {
   PressureStatus result;
   auto const now = Refresh();
-  if (!now || !m_selected) return result;
+  if (!now) return result;
+  Evaluate(MeasurementKind::Pressure,*now);
+  if (!m_selected) return result;
   auto const & entry = m_sources.at(m_selected->value);
   result.selected = PressureSource{*m_selected, entry.info};
   auto const it = entry.latest.find(MeasurementKind::Pressure);

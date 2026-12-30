@@ -293,3 +293,25 @@ from GNSS requires the existing independent EGM2008 provenance gate.
 TestPlatform exposes the same typed API. This is an in-process model, not
 a fixed external wire/log format. Record/replay, drivers and remaining
 consumer adapters still open; KML track format unchanged. No APK request.
+
+## Per-stream source selection (experimental API 0.8)
+
+Explicit per-quantity policies use stable source IDs; strict manual selects
+only its primary unless fallback is enabled. Automatic ranks reported
+quality then ordered preferences, keeps equal-ranked incumbent and breaks
+initial ties by ID. Manual primary ranks above quality. Unavailable/stale
+sources fail over immediately; a strictly better candidate must remain
+eligible for the configured observed recovery interval (default 2 s,
+0..60 s). Evaluation occurs on accepted updates, disconnect and queries,
+not on a background timer. Before replacing an event the previous freshness
+is checked to prevent carrying a recovery interval over a stale gap.
+Reported uncertainty is not yet a comparable cross-source accuracy score.
+Simulated/replayed and derived readings are excluded by default from this
+policy; explicit opt-in is required. This is not a permission or trusted
+provenance boundary. Policies are in-memory and survive clock epoch changes,
+but no selected session survives. Pressure policy drives the existing
+estimator with a reset on source changes; no mixing or cached replay.
+Legacy manual pressure Select remains strict token-based and clears policy.
+No automatic policy is installed by default. No cross-frame fusion or
+platform integration. Test covers fallback, recovery delay, quality,
+flapping, stale data, reconnect, epoch reset and test-source opt-in.
