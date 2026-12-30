@@ -36,4 +36,42 @@ struct MapContourTile
 // All geometry is geographic, retains +180 at the projection edge.
 MapContourTile CalculateMapContours(IElevationSurface const & surface,
     MapContourRequest const & request,std::stop_token stop = {});
+// Renderer-neutral projected line and label payload. Coordinates are in
+// Mercator degrees, x east/y north, preserving the two world edges.
+struct MapContourPoint
+{
+  double x,y;
+  auto operator<=>(MapContourPoint const &) const = default;
+};
+struct MapContourStroke
+{
+  enum class Kind { Minor, Major, Hachure };
+  MapContourPoint from,to;
+  int elevationMeters;
+  Kind kind;
+  friend bool operator==(MapContourStroke const &,MapContourStroke const &) = default;
+};
+struct MapContourLabel
+{
+  MapContourPoint position;
+  int elevationMeters;
+  double tangentDegrees;
+  friend bool operator==(MapContourLabel const &,MapContourLabel const &) = default;
+};
+struct MapContourFrame
+{
+  int zoom,intervalMeters,majorIntervalMeters;
+  std::vector<MapContourStroke> strokes;
+  std::vector<MapContourLabel> labels;
+  bool operator==(MapContourFrame const &) const = default;
+};
+
+// Combine one generation's visible tiles. Caller must hold a stable
+// source/content revision; metadata alone cannot identify mutations.
+// Exact duplicate segments are emitted once, independent of input order.
+// A bounded projected anchor-distance filter thins labels across tile
+// boundaries. Final rotated text collision against other map objects is
+// the renderer's responsibility. No geographic snapping or void bridging.
+MapContourFrame BuildMapContourFrame(std::span<MapContourTile const> tiles,
+    double labelSpacingProjectedDegrees,std::stop_token stop = {});
 }  // namespace terrain

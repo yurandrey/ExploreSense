@@ -905,3 +905,22 @@ improve native DEM resolution. Tests cover interval policy, exact
 adjacent nodes/crossings, missing and flat terrain, downhill marks,
 cancellation and source changes. The existing precomputed CoMaps
 isolines remain separate and unchanged. No Android APK request.
+
+### V0.5.2 portable vector contour frame
+
+BuildMapContourFrame combines up to 32 visible contour tiles at one zoom
+and one source/interval into projected line segments and label candidates.
+The caller supplies tiles from a single immutable content generation:
+matching metadata is necessary but does not prove same content. Major,
+minor and downhill strokes remain distinct. Identical undirected
+segments are deduplicated across tile edges in deterministic key order,
+without dropping a boundary where the neighboring tile is missing.
+Projection preserves +/-180 separately and validates tile containment.
+Frame input caps are 200000 strokes and 50000 labels, not per-tile
+multipliers. Exceeding the cap fails the whole frame; no silent omission.
+A deterministic projected minimum-anchor-distance filter uses a bounded
+spatial grid across tile boundaries. This is not text-box collision
+handling, particularly for tilted maps, and does not reserve space against
+POI or route labels. Drape must still do final label layout and GPU
+batching, bind the frame to source generation and handle failure.
+No UI framework change or new APK request.

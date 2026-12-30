@@ -4,6 +4,9 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
+#include <set>
+#include <tuple>
 #include <numbers>
 #include <utility>
 
@@ -128,5 +131,136 @@ MapContourTile CalculateMapContours(IElevationSurface const & surface,
   if(!(info==surface.GetInfo())) throw std::runtime_error("Contour surface changed");
   return {request.key,info,interval,interval*5,extracted.validCells,extracted.missingCells,
           std::move(paths),std::move(marks)};
+}
+namespace
+{
+MapContourPoint Project(ContourPoint p)
+{
+  if(!(p.longitude>=-180 && p.longitude<=180 &&
+       p.latitude>=-85.051128779807 && p.latitude<=85.051128779807))
+    throw std::invalid_argument("Invalid projected contour point");
+  // Same spherical projection as mercator::LatToY; do not canonicalize
+  // longitude +180 to -180, or a seam segment would span the world.
+  double const sine=std::sin(p.latitude*kPi/180);
+  return {p.longitude,std::clamp(0.5*std::log((1+sine)/(1-sine))*180/kPi,-180.0,180.0)};
+}
+using StrokeKey=std::tuple<int,MapContourStroke::Kind,MapContourPoint,MapContourPoint>;
+
+void CheckInTile(MapContourPoint p,MapTileBounds const & b)
+{
+  // Tolerance only for round-off of forward/inverse projection.
+  constexpr double epsilon=1e-10;
+  if(p.x<b.west-epsilon || p.x>b.east+epsilon ||
+     p.y<b.south-epsilon || p.y>b.north+epsilon)
+    throw std::invalid_argument("Contour point outside tile");
+}
+}  // namespace
+
+MapContourFrame BuildMapContourFrame(std::span<MapContourTile const> tiles,
+    double spacing,std::stop_token stop)
+{
+  if(tiles.empty() || tiles.size()>MapTileCache::kMaxVisible ||
+      !(spacing>=1e-8 && spacing<=360))
+    throw std::invalid_argument("Invalid contour frame request");
+  CheckCancelled(stop);
+  auto const & first=tiles.front();
+  first.key.Validate();
+  if(first.source.datum!=Datum::Egm2008 || first.key.zoom<10 ||
+      first.intervalMeters!=MapContourInterval(first.key.zoom,first.source) ||
+      first.majorIntervalMeters!=first.intervalMeters*5)
+    throw std::invalid_argument("Invalid contour frame source or interval");
+  MapContourFrame result{first.key.zoom,first.intervalMeters,first.majorIntervalMeters,{},{}};
+  std::map<MapTileKey,MapContourTile const *> ordered;
+  for(auto const & tile:tiles)
+  {
+    tile.key.Validate();
+    if(tile.key.zoom!=first.key.zoom || !(tile.source==first.source) ||
+        tile.intervalMeters!=first.intervalMeters ||
+        tile.majorIntervalMeters!=first.majorIntervalMeters ||
+        !ordered.emplace(tile.key,&tile).second)
+      throw std::invalid_argument("Mixed or duplicate contour tiles");
+  }
+
+  std::set<StrokeKey> seen;
+  std::vector<MapContourLabel> candidates;
+  std::size_t strokeInputs=0,labelInputs=0;
+  auto emit=[&](ContourPoint from,ContourPoint to,int level,MapContourStroke::Kind kind,
+                MapTileBounds const & bounds) {
+    CheckCancelled(stop);
+    if(++strokeInputs>kMaxContourSegments)
+      throw std::invalid_argument("Contour frame stroke budget exceeded");
+    auto a=Project(from),b=Project(to);
+    CheckInTile(a,bounds);CheckInTile(b,bounds);
+    if(a==b) return;
+    if(b<a) std::swap(a,b);
+    if(seen.emplace(level,kind,a,b).second)
+      result.strokes.push_back({a,b,level,kind});
+  };
+  for(auto const & [key,tile]:ordered)
+  {
+    CheckCancelled(stop);
+    auto const bounds=ProjectedTileBounds(key);
+    for(auto const & path:tile->paths)
+    {
+      CheckCancelled(stop);
+      if(path.steps.empty() || path.elevationMeters%result.intervalMeters!=0)
+        throw std::invalid_argument("Invalid contour frame path");
+      auto const kind=path.elevationMeters%result.majorIntervalMeters==0?
+          MapContourStroke::Kind::Major:MapContourStroke::Kind::Minor;
+      for(auto const & step:path.steps)
+      {
+        if(step.segment.elevationMeters!=path.elevationMeters)
+          throw std::invalid_argument("Mixed contour path levels");
+        emit(step.From(),step.To(),path.elevationMeters,kind,bounds);
+      }
+    }
+    for(auto const & mark:tile->marks.hachures)
+      emit(mark.from,mark.to,0,MapContourStroke::Kind::Hachure,bounds);
+    for(auto const & label:tile->marks.labels)
+    {
+      CheckCancelled(stop);
+      if(++labelInputs>kMaxContourCandidates)
+        throw std::invalid_argument("Contour frame label budget exceeded");
+      if(label.elevationMeters%result.majorIntervalMeters!=0 ||
+          !(label.tangentDegrees>=0 && label.tangentDegrees<180))
+        throw std::invalid_argument("Invalid contour frame label");
+      auto p=Project(label.point);
+      CheckInTile(p,bounds);
+      candidates.push_back({p,label.elevationMeters,label.tangentDegrees});
+    }
+  }
+
+  // Deterministic placement independent of tile arrival order. The
+  // spatial hash tests neighboring cells only, with bounded candidates.
+  std::sort(candidates.begin(),candidates.end(),[](auto const & a,auto const & b) {
+    return std::tie(a.position.x,a.position.y,a.elevationMeters,a.tangentDegrees)<
+           std::tie(b.position.x,b.position.y,b.elevationMeters,b.tangentDegrees);
+  });
+  using Cell=std::pair<std::int64_t,std::int64_t>;
+  std::map<Cell,std::vector<MapContourPoint>> occupied;
+  for(auto const & label:candidates)
+  {
+    CheckCancelled(stop);
+    auto const p=label.position;
+    auto const x=static_cast<std::int64_t>(std::floor(p.x/spacing));
+    auto const y=static_cast<std::int64_t>(std::floor(p.y/spacing));
+    bool conflict=false;
+    for(int dy=-1;dy<=1 && !conflict;++dy)
+      for(int dx=-1;dx<=1 && !conflict;++dx)
+      {
+        auto const it=occupied.find({x+dx,y+dy});
+        if(it==occupied.end()) continue;
+        for(auto const q:it->second)
+          if(std::hypot(p.x-q.x,p.y-q.y)<spacing)
+          { conflict=true;break; }
+      }
+    if(!conflict)
+    {
+      occupied[{x,y}].push_back(p);
+      result.labels.push_back(label);
+    }
+  }
+  CheckCancelled(stop);
+  return result;
 }
 }  // namespace terrain

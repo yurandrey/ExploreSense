@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — projected vector contour frames (2026-12-31)
+
+Source 9cd7537 passed all [Core Check 52844324305](https://github.com/yurandrey/ExploreSense/actions/runs/52844324305) jobs and Repository Check 52844324324. Added shared projected contour frame builder, deterministic boundary deduplication, major/minor/hachure geometry, cross-tile label anchor thinning and aggregate limits. New portable tests cover ordering, coincident boundaries, missing neighbor, source validation and cancellation. Drape vector upload and actual text collision still open. UI architecture under discussion; no framework decision or redesign implemented. No user APK request. EGM2008 and Codeberg blockers remain. Verification pending.
+
+
 ## V0.5.2 — generated DEM contour tile geometry (2026-12-31)
 
 Source 722c7b9 passed all [Core Check 52842931209](https://github.com/yurandrey/ExploreSense/actions/runs/52842931209) jobs and Repository Check 52842931476. Added portable shared XYZ contour lattice, global per-zoom/source interval selection, existing contour extraction/stitching reuse, major levels and downhill mark/label candidates. Adjacent crossing geometry, missing data and bounded sampling tested in new cases. Actual Drape contour vector pass and UI not connected yet. Full Android integration remains unverified; EGM2008 and Codeberg blockers open. No user APK request. Verification pending.

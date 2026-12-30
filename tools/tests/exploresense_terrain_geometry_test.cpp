@@ -499,6 +499,42 @@ void MapContourTileTests()
   };
   Check(!edge(a).empty() && edge(a)==edge(b),"Exact contour crossings on adjacent tiles");
   Check(!a.marks.hachures.empty(),"Detailed downhill marks");
+  auto const bounds=ProjectedTileBounds(left.key);
+  double const spacing=(bounds.east-bounds.west)/4;
+  auto const frame=BuildMapContourFrame(std::array{a,b},spacing);
+  Check(!frame.strokes.empty() && frame.intervalMeters==20 &&
+        frame.majorIntervalMeters==100,"Projected contour frame");
+  Check(frame==BuildMapContourFrame(std::array{b,a},spacing),"Arrival independent contour frame");
+  for(auto const & line:frame.strokes)
+    Check(line.from.x>=bounds.west-1e-10 && line.to.x<=bounds.east+(bounds.east-bounds.west)+1e-10 &&
+          line.from.y>=bounds.south-1e-10 && line.to.y<=bounds.north+1e-10,"Projected line bounds");
+  for(std::size_t i=0;i<frame.labels.size();++i)
+    for(std::size_t j=0;j<i;++j)
+      Check(std::hypot(frame.labels[i].position.x-frame.labels[j].position.x,
+                       frame.labels[i].position.y-frame.labels[j].position.y)>=spacing,
+            "Frame label spacing");
+  auto one=a,two=b;
+  one.paths.clear();one.marks={};two.paths.clear();two.marks={};
+  auto const p=left.NodeAt(1,32),q=left.NodeAt(2,32);
+  ContourSegment const shared{100,p,q,false};
+  one.paths.push_back({100,{{shared,true}},false});
+  two.paths.push_back({100,{{shared,false}},false});
+  one.marks.labels.push_back({100,p,0});
+  two.marks.labels.push_back({100,p,0});
+  auto const dedup=BuildMapContourFrame(std::array{one,two},spacing);
+  Check(dedup.strokes.size()==1 && dedup.labels.size()==1 &&
+        dedup.strokes.front().kind==MapContourStroke::Kind::Major,"Shared boundary emitted once");
+  Check(BuildMapContourFrame(std::array{two},spacing).strokes.size()==1,
+        "Boundary retained when other tile absent");
+  Throws([&]{(void)BuildMapContourFrame(std::array{one,one},spacing);},"Duplicate tile rejected");
+  auto bad=two;bad.source=coarse;
+  Throws([&]{(void)BuildMapContourFrame(std::array{one,bad},spacing);},"Mixed source rejected");
+  bad=two;bad.marks.labels.push_back({100,{0,150},0});
+  Throws([&]{(void)BuildMapContourFrame(std::array{one,bad},spacing);},"Outside label rejected");
+  Throws([&]{(void)BuildMapContourFrame(std::array{one},0);},"Invalid label distance rejected");
+  std::stop_source frameStop;frameStop.request_stop();
+  ThrowsRuntimeError([&]{(void)BuildMapContourFrame(std::array{one,two},spacing,frameStop.get_token());},
+      "Cancelled contour frame");
   for(auto const & h:a.marks.hachures)
     Check(h.to.latitude<h.from.latitude && h.to.longitude>=left.NodeAt(0,0).longitude &&
           h.to.longitude<=border,"Downhill hachure stays in tile");
