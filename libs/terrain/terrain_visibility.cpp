@@ -293,8 +293,8 @@ ViewshedResult CalculateViewshed(IElevationSurface const & surface, Point const 
             ApparentSlope(end, h0, ground.heightMeters + targetOffset, radius) <= horizon;
         VisibilityStatus const status = gap || !ground.IsAvailable() ? VisibilityStatus::Unknown :
             blocked ? VisibilityStatus::Blocked : VisibilityStatus::Visible;
-        cells[bearing * settings.rings + ring] = static_cast<std::uint8_t>(status) |
-            (blocked ? kObstructionBit : 0);
+        cells[bearing * settings.rings + ring] = static_cast<std::uint8_t>(
+            static_cast<std::uint8_t>(status) | (blocked ? kObstructionBit : 0));
 
         if (ground.IsAvailable())
           horizon = std::max(horizon, ApparentSlope(end, h0, ground.heightMeters, radius));

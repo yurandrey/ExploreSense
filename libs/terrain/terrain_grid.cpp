@@ -113,8 +113,8 @@ double Grid::Height(double latitude, double longitude) const
   if (!Contains(latitude, longitude))
     return std::numeric_limits<double>::quiet_NaN();
 
-  double const y = GridIndex((m_north - latitude) / (m_north - m_south) * (m_rows - 1), m_rows);
-  double const x = GridIndex((longitude - m_west) / (m_east - m_west) * (m_columns - 1), m_columns);
+  double const y = GridIndex((m_north - latitude) / (m_north - m_south) * static_cast<double>(m_rows - 1), m_rows);
+  double const x = GridIndex((longitude - m_west) / (m_east - m_west) * static_cast<double>(m_columns - 1), m_columns);
   std::size_t const row = std::min(static_cast<std::size_t>(std::floor(y)), m_rows - 2);
   std::size_t const column = std::min(static_cast<std::size_t>(std::floor(x)), m_columns - 2);
   double const fy = y - static_cast<double>(row);

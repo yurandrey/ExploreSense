@@ -12,6 +12,7 @@ on:
       - '.github/workflows/markdown-core-check.yaml'
       - 'tools/check-markdown-core.sh'
       - 'tools/check-exploresense-portable-core.sh'
+      - 'tools/portable-core/**'
       - 'tools/tests/exploresense_terrain_geometry_test.cpp'
       - 'libs/CMakeLists.txt'
       - 'libs/terrain/**'
@@ -202,3 +203,19 @@ jobs:
           bash tools/check-terrain-core.sh
       - name: Compile and run portable C++ terrain kernel
         run: bash tools/check-exploresense-portable-core.sh
+  native-cmake:
+    name: Portable native core (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure shared terrain target without Android or Qt
+        run: cmake -S tools/portable-core -B build-portable-core -DCMAKE_BUILD_TYPE=Release -DCMAKE_UNITY_BUILD=ON
+      - name: Build native core
+        run: cmake --build build-portable-core --config Release --parallel 2
+      - name: Verify native core
+        run: ctest --test-dir build-portable-core -C Release --output-on-failure --verbose
