@@ -70,4 +70,12 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_task_test.cpp \
   -o "$work/exploresense-task-test"
 "$work/exploresense-task-test"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
+  libs/instruments/instrument_math.cpp \
+  libs/exploresense_api/pressure_runtime.cpp \
+  libs/exploresense_api/task_coordinator.cpp \
+  tools/portable-core/virtual_scheduler.cpp \
+  tools/tests/exploresense_scheduler_test.cpp \
+  -o "$work/exploresense-scheduler-test"
+"$work/exploresense-scheduler-test"
 python3 tools/unix/check_exploresense_portability.py

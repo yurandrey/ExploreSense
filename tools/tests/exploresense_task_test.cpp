@@ -67,7 +67,7 @@ void Scenario()
   Check(!core.Cancel(*c), "Non-cancellable");
   Check(q.BeginCommit(*b) && !core.Cancel(*b) && !q.BeginCommit(*b), "Publication barrier");
   Check(q.ReportProgress(*b, 999) && q.Succeed(*b) && !q.Succeed(*b), "Success");
-  Check(!q.Fail(*b, TaskError::Io) && q.Find(*b)->progressPermille == 1000, "Terminal immutable");
+  Check(!q.Fail(*b, TaskError::Io) && q.Find(*b)->progressPermille == 1000u, "Terminal immutable");
   Check(q.StartNext()->id == *d, "Next admitted");
   Check(!q.Fail(*c, TaskError::None) && !q.Fail(*c, static_cast<TaskError>(99)), "Invalid error");
   Check(q.Fail(*c, TaskError::NoSpace) && q.Find(*c)->error == TaskError::NoSpace, "Failure");

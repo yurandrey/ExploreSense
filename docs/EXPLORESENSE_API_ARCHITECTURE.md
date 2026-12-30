@@ -150,3 +150,30 @@ Vertical speed retains the estimator's independent 3 s limit. The previous
 3 s pressure cutoff was provisional and inconsistent with the existing
 instrument model. Tests include the exact 30-second boundary. Existing
 Android behavior is unchanged until integration.
+
+## Virtual event scheduler (experimental API 0.3)
+
+IEventScheduler is a serialized Platform API port for delayed one-shot
+callbacks with cancellation, never inline. VirtualScheduler in the portable
+test harness implements both IClock and IEventScheduler. It advances
+monotonic time explicitly, preserves fractional milliseconds when advancing
+UTC, supports wall-clock jumps and clears scheduled events on epoch reset.
+Callbacks at equal deadlines run in insertion order. Queue capacity and
+per-advance dispatch budget are bounded, so zero-delay self-rescheduling
+cannot hang one test step. Nested advance/reset is refused; callbacks may
+schedule/cancel other events. Exceptions consume only the running event and
+leave pending events available to the test owner. Overflow is rejected.
+This is a serialized virtual adapter, not an OS scheduler or worker pool.
+
+The scenario exercises the existing pressure runtime and task coordinator
+through the public interfaces: simultaneous timed sensor updates,
+cancellation before commit, reservation release, measurement expiry,
+epoch reset and stale callback rejection. Real Android/Linux/Windows
+adapters, concurrent executor, durable journal, virtual filesystem/network
+and generalized scenario CLI are still open. No APK request.
+
+Previous Core Check 52774008484 passed Linux (16,023 native assertions,
+including 456 task checks and 124 API checks) and Java; Windows failed to
+compile the task test due to optional<unsigned> compared with int at line 70
+(C4389 treated as error). The new source corrects the literal to 1000u.
+No previous run is restarted here; Windows verification is pending.
