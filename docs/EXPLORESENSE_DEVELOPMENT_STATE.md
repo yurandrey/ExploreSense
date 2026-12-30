@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## API checkpoint — typed sensor measurements (2026-12-30)
+
+Previous source c1ccd7f passed [Core Check 52795935533](https://github.com/yurandrey/ExploreSense/actions/runs/52795935533) on Linux/Windows/Java and Repository Check 52795935571. Linux log confirms 16,196 native assertions including 23 TestPlatform checks and eight completed CLI scenario steps. This checkpoint introduces 16 typed measurement streams, shared source registry and pressure ingress, explicit unavailable events, unit/frame/datum validation and gravity-to-inclinometer adapter using the existing native algorithm. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.
+
+
 ## API checkpoint — composed test platform (2026-12-30)
 
 Previous source 490207d passed [Core Check 52781446413](https://github.com/yurandrey/ExploreSense/actions/runs/52781446413) on Linux/Windows/Java and Repository Check 52781446396. Linux log confirms 16,173 native assertions including 31 reference-network checks. This checkpoint introduces TestPlatform/TestDevice, a typed bounded scenario runner and CLI multi-device-demo, with isolated device state and restart modeled across real pressure/task/revision code and virtual adapters. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.

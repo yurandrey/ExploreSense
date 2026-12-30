@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "exploresense_api/measurement.hpp"
+
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace exploresense::api
 {
@@ -12,6 +15,8 @@ struct SourceInfo
 {
   std::string id; // Stable logical source identity, not a transport address.
   SourceKind kind;
+  // Declared streams, unique and nonempty. Default is the existing barometer.
+  std::vector<MeasurementKind> streams{MeasurementKind::Pressure};
 };
 struct SourceToken
 {
@@ -25,7 +30,7 @@ struct PressureSample
   double pascals = 0;
   std::optional<double> uncertaintyPa;
 };
-enum class IngressResult { Accepted, UnknownSource, ClockUnavailable, WrongEpoch, Invalid, Stale };
+enum class IngressResult { Accepted, UnknownSource, ClockUnavailable, WrongEpoch, Invalid, Stale, Unsupported };
 
 class IPressureIngress
 {
@@ -36,5 +41,13 @@ public:
   virtual std::optional<SourceToken> Attach(SourceInfo info) = 0;
   virtual bool Detach(SourceToken token) = 0;
   virtual IngressResult Offer(SourceToken token, PressureSample sample) = 0;
+};
+class IMeasurementIngress
+{
+public:
+  virtual ~IMeasurementIngress() = default;
+  virtual std::optional<SourceToken> Attach(SourceInfo info) = 0;
+  virtual bool Detach(SourceToken token) = 0;
+  virtual IngressResult OfferMeasurement(SourceToken token, MeasurementSample sample) = 0;
 };
 }  // namespace exploresense::api

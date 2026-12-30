@@ -56,12 +56,14 @@ trap 'rm -rf "$work"' EXIT
 "$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
   libs/instruments/instrument_math.cpp \
   libs/exploresense_api/pressure_runtime.cpp \
+  libs/exploresense_api/measurement.cpp \
   tools/tests/exploresense_api_test.cpp \
   -o "$work/exploresense-api-test"
 "$work/exploresense-api-test"
 "$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
   libs/instruments/instrument_math.cpp \
   libs/exploresense_api/pressure_runtime.cpp \
+  libs/exploresense_api/measurement.cpp \
   libs/exploresense_api/task_coordinator.cpp \
   libs/exploresense_api/reference_network.cpp \
   libs/workspace/revision.cpp \
@@ -83,6 +85,7 @@ trap 'rm -rf "$work"' EXIT
 "$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
   libs/instruments/instrument_math.cpp \
   libs/exploresense_api/pressure_runtime.cpp \
+  libs/exploresense_api/measurement.cpp \
   libs/exploresense_api/task_coordinator.cpp \
   tools/portable-core/virtual_scheduler.cpp \
   tools/tests/exploresense_scheduler_test.cpp \
@@ -108,6 +111,7 @@ trap 'rm -rf "$work"' EXIT
 "$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
   libs/instruments/instrument_math.cpp \
   libs/exploresense_api/pressure_runtime.cpp \
+  libs/exploresense_api/measurement.cpp \
   libs/exploresense_api/task_coordinator.cpp \
   libs/exploresense_api/reference_network.cpp \
   libs/workspace/revision.cpp \
@@ -120,4 +124,11 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_test_platform_test.cpp \
   -o "$work/exploresense-test-platform"
 "$work/exploresense-test-platform"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
+  libs/instruments/instrument_math.cpp \
+  libs/exploresense_api/pressure_runtime.cpp \
+  libs/exploresense_api/measurement.cpp \
+  tools/tests/exploresense_measurement_test.cpp \
+  -o "$work/exploresense-measurement-test"
+"$work/exploresense-measurement-test"
 python3 tools/unix/check_exploresense_portability.py

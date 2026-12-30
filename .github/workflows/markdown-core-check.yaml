@@ -24,6 +24,7 @@ on:
       - 'tools/tests/exploresense_record_storage_test.cpp'
       - 'tools/tests/exploresense_reference_network_test.cpp'
       - 'tools/tests/exploresense_test_platform_test.cpp'
+      - 'tools/tests/exploresense_measurement_test.cpp'
       - 'libs/workspace/**'
       - 'libs/portable_hash/**'
       - 'tools/tests/exploresense_workspace_revision_test.cpp'

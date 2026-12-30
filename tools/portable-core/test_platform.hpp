@@ -27,6 +27,8 @@ public:
   api::IReferenceTransport & Network() { return m_gate; }
   api::IPressureCore & Pressure() { return m_pressure; }
   api::IPressureIngress & Sensors() { return m_pressure; }
+  api::IMeasurementIngress & Measurements() { return m_pressure; }
+  api::IMeasurementCore & MeasurementCore() { return m_pressure; }
   api::ITaskCore & Tasks() { return m_tasks; }
   api::TaskCoordinator & Executor() { return m_tasks; }
 

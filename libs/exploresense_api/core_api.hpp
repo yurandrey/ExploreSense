@@ -9,13 +9,30 @@
 
 namespace exploresense::api
 {
-inline constexpr unsigned kApiMajor = 0, kApiMinor = 6;
+inline constexpr unsigned kApiMajor = 0, kApiMinor = 7;
 
-struct PressureSource
+struct SensorSource
 {
   SourceToken token;
   SourceInfo info;
 };
+using PressureSource = SensorSource;
+
+struct TiltAngles
+{
+  double rightRad, topRad, normalRad, slopeRad;
+};
+class IMeasurementCore
+{
+public:
+  virtual ~IMeasurementCore() = default;
+  virtual std::vector<SensorSource> MeasurementSources() = 0;
+  // Fresh accepted event, including explicit Unavailable. Missing/stale
+  // returns nullopt. Never infer a valid numeric zero from either case.
+  virtual std::optional<MeasurementSample> Latest(SourceToken token, MeasurementKind kind) = 0;
+  virtual std::optional<TiltAngles> Tilt(SourceToken token, int displayQuarterTurns) = 0;
+};
+
 struct PressureStatus
 {
   std::optional<PressureSource> selected;

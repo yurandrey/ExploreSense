@@ -101,7 +101,9 @@ add_executable(exploresense_reference_network_tests
   "${REPO_ROOT}/tools/tests/exploresense_reference_network_test.cpp"
   virtual_reference_network.cpp virtual_scheduler.cpp)
 target_link_libraries(exploresense_reference_network_tests PRIVATE exploresense_api workspace)
-foreach(target exploresense_test_platform_tests exploresense_api_tests exploresense-cli exploresense_task_tests exploresense_scheduler_tests exploresense_record_storage_tests exploresense_reference_network_tests)
+add_executable(exploresense_measurement_tests "${REPO_ROOT}/tools/tests/exploresense_measurement_test.cpp")
+target_link_libraries(exploresense_measurement_tests PRIVATE exploresense_api instruments)
+foreach(target exploresense_measurement_tests exploresense_test_platform_tests exploresense_api_tests exploresense-cli exploresense_task_tests exploresense_scheduler_tests exploresense_record_storage_tests exploresense_reference_network_tests)
   set_target_properties(${target} PROPERTIES UNITY_BUILD OFF)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4 /WX /fp:precise)
@@ -109,6 +111,7 @@ foreach(target exploresense_test_platform_tests exploresense_api_tests explorese
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-fast-math)
   endif()
 endforeach()
+add_test(NAME exploresense_measurement_tests COMMAND exploresense_measurement_tests)
 add_test(NAME exploresense_api_tests COMMAND exploresense_api_tests)
 add_test(NAME exploresense_task_tests COMMAND exploresense_task_tests)
 add_test(NAME exploresense_scheduler_tests COMMAND exploresense_scheduler_tests)

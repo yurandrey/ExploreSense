@@ -12,7 +12,8 @@ namespace exploresense::api
 {
 // Owner serializes all calls, including source callbacks. Clock outlives
 // runtime. Stop callbacks before destroying runtime; tokens cannot cross instances.
-class PressureRuntime final : public IPressureCore, public IPressureIngress
+class PressureRuntime final : public IPressureCore, public IPressureIngress,
+                              public IMeasurementCore, public IMeasurementIngress
 {
 public:
   static constexpr std::size_t kMaxSources = 64;
@@ -23,6 +24,10 @@ public:
   std::optional<SourceToken> Attach(SourceInfo info) override;
   bool Detach(SourceToken token) override;
   IngressResult Offer(SourceToken token, PressureSample sample) override;
+  IngressResult OfferMeasurement(SourceToken token, MeasurementSample sample) override;
+  std::vector<SensorSource> MeasurementSources() override;
+  std::optional<MeasurementSample> Latest(SourceToken token, MeasurementKind kind) override;
+  std::optional<TiltAngles> Tilt(SourceToken token, int displayQuarterTurns) override;
   std::vector<PressureSource> Sources() override;
   bool Select(std::optional<SourceToken> token) override;
   PressureStatus Status() override;
@@ -31,7 +36,7 @@ private:
   struct Entry
   {
     SourceInfo info;
-    std::optional<PressureSample> latest;
+    std::map<MeasurementKind, MeasurementSample> latest;
   };
   std::optional<ClockReading> Refresh();
   void ResetSessions();

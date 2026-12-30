@@ -258,3 +258,38 @@ timeline, link loss, interruption/restart, reconciliation and recovery.
 JSON is output only; external JSON scenario schema/parser, shared workspace
 sync provider, actual resource downloader, general sensor types and real
 platform adapters remain open. No APK request.
+
+## Typed Sensor API (experimental API 0.7)
+
+MeasurementValue is a typed variant covering 16 streams: pressure (Pa),
+temperature (K), humidity (fraction), illumination (lx), magnetic/true heading
+(rad), WGS84 position (rad), altitude with explicit datum and relative
+reference, gravity and acceleration (m/s²), angular velocity (rad/s), magnetic
+field (T), orientation (unit Hamilton quaternion with explicit frame), speed
+and vertical speed (m/s), cumulative step count with counter epoch. Scalar,
+vector and position uncertainty have explicit units and optional absence;
+quality, calibration and derived flags are separate metadata, not a proof of
+accuracy or source authentication. Unavailable is an explicit typed event.
+Invalid fields, nonfinite values, invalid frames/datums, undeclared streams,
+future/stale/duplicate events and old connection tokens are rejected.
+Longitude is canonical [-pi,pi); quaternions must already be normalized.
+No implicit datum/frame conversion or source authentication.
+
+The existing PressureRuntime is now the transitional common multi-stream
+registry and implements IMeasurementIngress/IMeasurementCore as well as the
+existing pressure facade. A source declares its supported streams, defaulting
+to pressure; each stream has independent latest-event ordering. The pressure
+facade and typed pressure path share the same validation, storage and
+estimator; an Unavailable pressure event clears the estimator immediately.
+Existing pressure freshness and instrument policies are reused. New
+freshness choices (position/speed 5 s, vectors/orientation 1 s, standalone
+altitude and cumulative steps 30 s) are provisional; source/consumer
+specific policies will be refined before Android integration. No automatic
+source ranking or filter fusion. Device-frame gravity is passed to the
+existing instruments::FromGravity, returning angles in radians. Other frames
+are not silently used as device axes. Sensor quality/provenance is not yet
+a fusion or independent-GNSS authorization policy; calibration of barometer
+from GNSS requires the existing independent EGM2008 provenance gate.
+TestPlatform exposes the same typed API. This is an in-process model, not
+a fixed external wire/log format. Record/replay, drivers and remaining
+consumer adapters still open; KML track format unchanged. No APK request.
