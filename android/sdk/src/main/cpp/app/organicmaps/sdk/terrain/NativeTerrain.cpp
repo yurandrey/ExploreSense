@@ -206,6 +206,29 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_na
     return Pair(env,status,reading.heightMeters);
   });
 }
+// Pure arithmetic: deliberately does not acquire the terrain I/O mutex.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeDirectionalSlope(
+    JNIEnv * env,jclass,jdouble percent,jdouble uphill,jdouble travel)
+{
+  try
+  {
+    auto const slope=CalculateDirectionalSlope(percent,uphill,travel);
+    jdouble const values[]{slope.degrees,slope.percent};
+    auto result=env->NewDoubleArray(2);
+    if(result) env->SetDoubleArrayRegion(result,0,2,values);
+    return result;
+  }
+  catch(std::invalid_argument const &)
+  {
+    Raise(env,"java/lang/IllegalArgumentException","Invalid directional slope");
+  }
+  catch(...)
+  {
+    Raise(env,"java/lang/IllegalStateException","Directional slope calculation failed");
+  }
+  return nullptr;
+}
+
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativePointSlope(
     JNIEnv * env,jclass,jlong handle,jdouble lat,jdouble lon)
 {

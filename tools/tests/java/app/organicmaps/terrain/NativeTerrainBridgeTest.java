@@ -291,6 +291,10 @@ public final class NativeTerrainBridgeTest
     assertEquals(expected.slopePercent(),slope.slopePercent(),1e-8);
     assertEquals(expected.aspectDegrees(),slope.downhillAzimuth(),1e-8);
     assertEquals((slope.downhillAzimuth()+180)%360,slope.uphillAzimuth(),1e-8);
+    assertEquals(slope.slopeDegrees(),slope.along(slope.uphillAzimuth()).degrees(),1e-8);
+    assertEquals(-slope.slopePercent(),slope.along(slope.downhillAzimuth()).percent(),1e-8);
+    assertEquals(0,slope.along((slope.uphillAzimuth()+90)%360).percent(),1e-8);
+    assertThrows(IllegalArgumentException.class,()->slope.along(361));
     try(var lease=NativeTerrain.openSurface(new File(parent,"cop"),0))
     {
       assertNotNull(lease.info());
@@ -301,6 +305,9 @@ public final class NativeTerrainBridgeTest
     assertTrue(Double.isNaN(absent.slopeDegrees()));
     assertTrue(Double.isNaN(absent.uphillAzimuth()));
     assertTrue(Double.isNaN(absent.downhillAzimuth()));
+    assertTrue(Double.isNaN(absent.along(180).degrees()));
+    var flat=new NativeTerrain.PointSlope(NativeTerrain.RasterStatus.AVAILABLE,0,0,Double.NaN,Double.NaN);
+    assertEquals(0,flat.along(90).percent(),0);
     assertThrows(java.io.InterruptedIOException.class,()->catalog.pointSlope(point,()->true));
     assertTrue(catalog.pointSlope(point,()->false).available());
   }

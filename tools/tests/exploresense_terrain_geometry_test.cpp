@@ -691,6 +691,25 @@ int main()
   Near(eastResult.SlopePercent(), 100.0, 1e-7, "east slope percent");
   Near(eastResult.aspectDegrees, 270.0, 1e-8, "east-rising slope faces west");
   Near(eastResult.UphillAzimuthDegrees(),90,1e-8,"east uphill bearing");
+  auto const alongEast=terrain::CalculateDirectionalSlope(100,90,90);
+  Near(alongEast.degrees,45,1e-12,"Directional ascent");
+  Near(alongEast.percent,100,1e-12,"Directional percent");
+  auto const alongWest=terrain::CalculateDirectionalSlope(100,90,270);
+  Near(alongWest.degrees,-45,1e-12,"Directional descent");
+  Near(alongWest.percent,-100,1e-12,"Signed descent percent");
+  auto const across=terrain::CalculateDirectionalSlope(100,90,0);
+  Check(across.degrees==0 && across.percent==0,"Exact cross slope");
+  auto const oblique=terrain::CalculateDirectionalSlope(100,90,45);
+  Near(oblique.percent,100/std::sqrt(2.0),1e-12,"Oblique slope projection");
+  Near(oblique.degrees,std::atan(1/std::sqrt(2.0))*180/std::numbers::pi_v<double>,
+       1e-12,"Oblique slope angle");
+  Near(terrain::CalculateDirectionalSlope(100,0,360).percent,100,0,"Azimuth wrap");
+  double const nan=std::numeric_limits<double>::quiet_NaN();
+  Check(terrain::CalculateDirectionalSlope(0,nan,31).percent==0,"Flat direction");
+  Check(std::isnan(terrain::CalculateDirectionalSlope(nan,nan,31).degrees),"Unknown direction");
+  Throws([]{(void)terrain::CalculateDirectionalSlope(10,0,-1);},"Invalid travel direction");
+  Throws([]{(void)terrain::CalculateDirectionalSlope(-10,0,90);},"Invalid maximum slope");
+  Throws([]{(void)terrain::CalculateDirectionalSlope(10,360,90);},"Invalid uphill bearing");
   Near(eastResult.Hillshade(270.0, 45.0), 1.0, 1e-10, "sun illuminates west-facing slope");
   Near(eastResult.Hillshade(90.0, 0.0), 0.0, 1e-12, "opposite low sun does not illuminate slope");
 

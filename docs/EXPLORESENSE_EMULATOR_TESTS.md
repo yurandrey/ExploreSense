@@ -12,9 +12,9 @@ Do not wait for all features before validating the real app boundary.
   Android API 35 emulator with KVM and software graphics, run instrumentation
   in the real application process. Only logs and test reports are retained.
   No release secrets, no user-installable APK artifact, no map downloads.
-- Authorized Android Check: unchanged explicit ARM64 build request gate.
-  Pixel 9a acceptance remains separate; no restart of a failed device APK
-  build without explicit user authorization.
+- Android Check: explicit ARM64 checkpoint gate remains; on 2026-12-31
+  user authorized the assistant to initiate necessary builds and justified
+  retries without individual approval. Pixel 9a acceptance stays separate.
 
 The separate emulator request marker is `.github/exploresense-emulator-request.txt`.
 Use it at significant integration checkpoints and for justified emulator
@@ -33,7 +33,8 @@ with airplane mode enabled after boot. A separate application geoid-service test
 A native pressure-reference session test adds quality transitions, expiry and handle lifecycle.
 A production-download handoff test exercises fixture transport, cancellation and native publication.
 A projected map raster test checks native tile generation, transparency and cancellation.
-Verify all nine test names in fresh
+A selected-point slope test includes arbitrary signed direction calculations.
+Verify all ten test names in fresh
 JUnit XML; missing/skipped/failing required tests are errors. No test-only
 code in production source sets. Test files remain only in the wiped CI AVD.
 

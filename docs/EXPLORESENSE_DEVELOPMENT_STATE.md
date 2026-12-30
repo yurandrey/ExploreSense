@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — signed directional slope and approved extensions (2026-12-31)
+
+Source 140c882 passed all [Core Check 52848791651](https://github.com/yurandrey/ExploreSense/actions/runs/52848791651) jobs and Repository Check 52848791541. User approved all seven terrain extensions and shared adaptive UI; disk cache default/contents proposed for discussion. User authorized necessary Android checkpoint builds without separate approval; explicit marker remains, no release authorization. Added native signed directional slope and point-card azimuth slider, regression assertions, stale dialog invalidation. Drape contour vector pass still open. Codeberg and geoid blockers remain; do not blindly repeat failed builds. No APK request in this slice. Verification pending.
+
+
 ## V0.5.2 — selected point slope and shared UI direction (2026-12-31)
 
 Source e6c74ca passed all [Core Check 52845455925](https://github.com/yurandrey/ExploreSense/actions/runs/52845455925) jobs and Repository Check 52845456010. User approved adaptive platform-independent UI workflow, no final toolkit choice yet. Added native point slope API (degrees/percent, true ascent/descent bearings), selected dataset and revision binding, automatic point-card preview, cancellation/flat/missing states, host/ART tests and Android service assertions. Ten mandatory emulator cases. No user APK or new emulator request. Drape contour vector pass remains next; EGM2008 and Codeberg blockers open. New checks pending.

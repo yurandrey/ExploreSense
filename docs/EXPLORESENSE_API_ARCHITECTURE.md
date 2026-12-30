@@ -956,3 +956,28 @@ slope one decimal. No claim of sub-grid terrain accuracy. Host/ART
 regressions check parity, lease contention, missing data and cancellation;
 Android service test checks stale revision. Actual card interaction
 requires emulator/device qualification. No user APK request.
+
+### Approved terrain extensions (2026-12-31)
+
+User approved combined contours/hachures/hillshade and one of slope/aspect;
+automatic/manual contour spacing (5/10/20/25/50/100/200 m); preferential
+GLO30 and explicit-provenance GLO90 fallback; preserve CoMaps precomputed
+isolines as alternative without duplicate overlays; signed slope along an
+arbitrary true azimuth; adjustable vertical exaggeration of elevation
+charts without changing data; derived disk cache. Cache design proposed:
+on-demand generated raster tiles and contour/hachure geometry, disposable,
+local only, not synchronized, bounded configurable 128 MiB default,
+eviction, content/algorithm/style keys, separate from permanent DEM/geoid.
+Default and details remain a proposal under discussion. No disk cache
+implementation yet. Fallback must not silently mix derivative stencils
+or interpolate across source datum/resolution changes; source provenance
+and seamless policy require dedicated tests. Shared adaptive UI remains
+agreed, final toolkit deferred.
+
+Signed directional slope now uses the common portable C++ projection
+of the local uphill gradient onto the requested true-north azimuth.
+JNI arithmetic runs without DEM session or terrain mutex. Point card
+opens a temporary azimuth slider, updates signed degrees and percent
+without rereading terrain, dismisses stale results on point/revision
+changes. Flat returns zero; absent data remains NaN. Not a forecast of
+slope further along the path. C++ and shared JVM/ART tests extended.

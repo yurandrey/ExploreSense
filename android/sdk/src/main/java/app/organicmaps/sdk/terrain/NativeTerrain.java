@@ -20,10 +20,18 @@ public final class NativeTerrain
 
   /** Local steepest slope. Bearings are true-north azimuths, not device
    * heading. Flat/unknown terrain has no defined ascent/descent bearing. */
+  public record DirectionalSlope(double degrees,double percent) {}
+
   public record PointSlope(RasterStatus status,double slopeDegrees,double slopePercent,
       double downhillAzimuth,double uphillAzimuth)
   {
     public boolean available() { return status==RasterStatus.AVAILABLE; }
+    /** Pure native arithmetic; no session, storage or network access. */
+    public DirectionalSlope along(double azimuth)
+    {
+      double[] result=nativeDirectionalSlope(available()?slopePercent:Double.NaN,uphillAzimuth,azimuth);
+      return new DirectionalSlope(result[0],result[1]);
+    }
   }
 
   public enum RasterLayer { SLOPE, ASPECT, HILLSHADE }
@@ -213,6 +221,7 @@ public final class NativeTerrain
   private static native long nativeOpenGeoid(String path) throws IOException;
   private static native String[] nativeInfo(long handle) throws IOException;
   private static native double[] nativeElevation(long handle,double latitude,double longitude) throws IOException;
+  private static native double[] nativeDirectionalSlope(double maximumPercent,double uphillAzimuth,double travelAzimuth);
   private static native double[] nativePointSlope(long handle,double latitude,double longitude) throws IOException;
   private static native double[] nativeSpacing(long handle,double latitude,double longitude) throws IOException;
   private static native double nativeOrthometric(long handle,double latitude,double longitude,double meters) throws IOException;

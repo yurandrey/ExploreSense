@@ -6,6 +6,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import app.organicmaps.R;
 import app.organicmaps.sdk.terrain.NativeTerrain;
 import app.organicmaps.terrain.TerrainData;
@@ -30,17 +34,22 @@ final class PointSlopePresenter
   private Demand demand;
   private Job active;
   private boolean settled;
+  private NativeTerrain.PointSlope current;
+  private AlertDialog directionDialog;
 
   PointSlopePresenter(TextView label)
   {
     this.label=Objects.requireNonNull(label);
     app=label.getContext().getApplicationContext();
+    label.setOnClickListener(v->showDirectionDialog());
+    label.setClickable(false);
   }
 
   void start() { started=true;refresh(); }
   void stop()
   {
     started=false;point=null;demand=null;settled=false;
+    invalidateResult();
     main.removeCallbacks(poll);
     if(active!=null) active.cancelled().set(true);
     label.setVisibility(View.GONE);
@@ -59,6 +68,7 @@ final class PointSlopePresenter
     if(!started || point==null)
     {
       demand=null;settled=false;
+      invalidateResult();
       if(active!=null) active.cancelled().set(true);
       label.setVisibility(View.GONE);label.setText("");
       return;
@@ -70,6 +80,7 @@ final class PointSlopePresenter
     if(!next.equals(demand))
     {
       demand=next;settled=false;
+      invalidateResult();
       if(active!=null) active.cancelled().set(true);
       label.setVisibility(View.VISIBLE);
       label.setText((rev&1)!=0?R.string.es_point_slope_busy:
@@ -123,6 +134,60 @@ final class PointSlopePresenter
     refresh();
   }
 
+  private void invalidateResult()
+  {
+    current=null;
+    label.setClickable(false);
+    if(directionDialog!=null)
+    {
+      directionDialog.dismiss();
+      directionDialog=null;
+    }
+  }
+
+  private void showDirectionDialog()
+  {
+    var value=current;
+    if(!started || value==null || !value.available() || demand==null) return;
+    if(demand.revision()!=TerrainData.renderRevision() ||
+        !Objects.equals(demand.dataset(),TerrainData.selectedId(app)))
+    { refresh();return; }
+    if(directionDialog!=null) return;
+    Context context=label.getContext();
+    var content=new LinearLayout(context);
+    content.setOrientation(LinearLayout.VERTICAL);
+    int pad=Math.round(24*context.getResources().getDisplayMetrics().density);
+    content.setPadding(pad,pad/2,pad,pad/2);
+    var result=new TextView(context);
+    content.addView(result,new LinearLayout.LayoutParams(-1,-2));
+    var slider=new SeekBar(context);
+    slider.setMax(359);
+    slider.setContentDescription(context.getString(R.string.es_point_direction_title));
+    content.addView(slider,new LinearLayout.LayoutParams(-1,-2));
+    int start=Double.isFinite(value.uphillAzimuth())?
+        (int)Math.round(value.uphillAzimuth())%360:0;
+    java.util.function.IntConsumer display=azimuth->{
+      var slope=value.along(azimuth);
+      result.setText(context.getString(R.string.es_point_direction_value,azimuth,
+          slope.degrees(),slope.percent()));
+    };
+    slider.setProgress(start);
+    display.accept(start);
+    slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener()
+    {
+      @Override public void onProgressChanged(SeekBar bar,int progress,boolean fromUser)
+      { display.accept(progress); }
+      @Override public void onStartTrackingTouch(SeekBar bar) {}
+      @Override public void onStopTrackingTouch(SeekBar bar) {}
+    });
+    var dialog=new MaterialAlertDialogBuilder(context)
+        .setTitle(R.string.es_point_direction_title).setView(content)
+        .setPositiveButton(android.R.string.ok,null).create();
+    directionDialog=dialog;
+    dialog.setOnDismissListener(d->{if(directionDialog==dialog) directionDialog=null;});
+    dialog.show();
+  }
+
   private void show(NativeTerrain.PointSlope result)
   {
     if(result==null) { label.setText(R.string.es_point_slope_error);return; }
@@ -134,6 +199,8 @@ final class PointSlopePresenter
       case UNSUPPORTED_GEOMETRY -> label.setText(R.string.es_point_slope_unsupported);
       case AVAILABLE ->
       {
+        current=result;
+        label.setClickable(true);
         if(!Double.isFinite(result.downhillAzimuth()))
           label.setText(R.string.es_point_slope_flat);
         else

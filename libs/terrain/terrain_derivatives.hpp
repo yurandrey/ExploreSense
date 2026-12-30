@@ -15,6 +15,18 @@ enum class DerivativeStatus
   UnsupportedGeometry
 };
 
+struct DirectionalSlope
+{
+  double degrees;
+  double percent;
+};
+// Signed local slope along a true-north azimuth (positive = ascent).
+// The input is maximum slope percent and its uphill azimuth. NaN maximum
+// represents unavailable terrain; flat terrain has undefined bearing.
+// No DEM reads, valid after the original surface lease is closed.
+DirectionalSlope CalculateDirectionalSlope(double maximumPercent,double uphillAzimuth,
+                                           double travelAzimuth);
+
 struct DerivativeResult
 {
   SurfaceInfo source;

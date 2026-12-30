@@ -104,6 +104,27 @@ DerivativeResult EvaluateDerivatives(SurfaceInfo const & info, Spacing const & s
   return {info, DerivativeStatus::Available, east, north, slope, aspect, spacing};
 }
 
+DirectionalSlope CalculateDirectionalSlope(double maximumPercent,double uphillAzimuth,
+                                           double travelAzimuth)
+{
+  if (!(travelAzimuth >= 0.0 && travelAzimuth <= 360.0))
+    throw std::invalid_argument("Invalid travel azimuth");
+  if (std::isnan(maximumPercent))
+    return {maximumPercent,maximumPercent};
+  if (!std::isfinite(maximumPercent) || maximumPercent < 0.0)
+    throw std::invalid_argument("Invalid maximum slope");
+  if (maximumPercent == 0.0)
+    return {0.0,0.0};
+  if (!(uphillAzimuth >= 0.0 && uphillAzimuth < 360.0))
+    throw std::invalid_argument("Invalid uphill azimuth");
+  double const delta=std::remainder(travelAzimuth-uphillAzimuth,360.0);
+  // Exact cross-slope direction is level, not a floating-point signed
+  // residual. Use a unit cosine and preserve the signed percentage.
+  double const percent=std::abs(delta)==90.0 ? 0.0 :
+      maximumPercent*std::cos(Radians(delta));
+  return {Degrees(std::atan(percent/100.0)),percent};
+}
+
 double DerivativeResult::SlopePercent() const
 {
   return IsAvailable() ? 100.0 * std::hypot(eastGradient, northGradient) :
