@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "exploresense_platform/file_record_storage.hpp"
 #include "portable_hash/sha256.hpp"
+#include "exploresense_platform/local_file_ops.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -189,25 +190,9 @@ bool SyncDirectory(fs::path const & path)
 #endif
 }  // namespace
 
-struct FileRecordStorage::Lock
+struct FileRecordStorage::Lock : detail::LocalFileLock
 {
-#ifdef _WIN32
-  HANDLE handle=INVALID_HANDLE_VALUE;
-  explicit Lock(fs::path const & path)
-    : handle(CreateFileW(path.c_str(),GENERIC_READ|GENERIC_WRITE,0,nullptr,OPEN_ALWAYS,
-                         FILE_ATTRIBUTE_NORMAL,nullptr)) {}
-  bool Held() const { return handle!=INVALID_HANDLE_VALUE; }
-  ~Lock() { if(Held()) CloseHandle(handle); }
-#else
-  int fd=-1;
-  explicit Lock(fs::path const & path)
-  {
-    fd=open(path.c_str(),O_RDWR|O_CREAT|O_CLOEXEC|O_NOFOLLOW,0600);
-    if(fd>=0 && flock(fd,LOCK_EX|LOCK_NB)!=0) { close(fd); fd=-1; }
-  }
-  bool Held() const { return fd>=0; }
-  ~Lock() { if(Held()) close(fd); }
-#endif
+  using detail::LocalFileLock::LocalFileLock;
 };
 FileRecordStorage::FileRecordStorage(fs::path directory,FileRecordLimits limits)
   : m_directory(std::move(directory)),m_limits(limits)

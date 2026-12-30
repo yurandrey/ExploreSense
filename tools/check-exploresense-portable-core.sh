@@ -227,4 +227,31 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_file_record_storage_test.cpp \
   -o "$work/exploresense-file-record-storage-test"
 "$work/exploresense-file-record-storage-test"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
+  libs/terrain/terrain_geometry.cpp \
+  libs/terrain/terrain_grid.cpp \
+  libs/terrain/terrain_surface.cpp \
+  libs/terrain/terrain_derivatives.cpp \
+  libs/terrain/terrain_profile.cpp \
+  libs/terrain/terrain_visibility.cpp \
+  libs/terrain/terrain_raster.cpp \
+  libs/terrain/terrain_contours.cpp \
+  libs/terrain/terrain_contour_lines.cpp \
+  libs/terrain/terrain_height_codec.cpp \
+  libs/terrain/terrain_height_block.cpp \
+  libs/terrain/terrain_block_file.cpp \
+  libs/terrain/terrain_block_cache.cpp \
+  libs/terrain/terrain_copernicus_record.cpp \
+  libs/terrain/terrain_copernicus_catalog.cpp \
+  libs/terrain/terrain_copernicus_surface.cpp \
+  libs/terrain/terrain_coverage.cpp \
+  libs/terrain/terrain_copernicus_import.cpp \
+  libs/terrain/terrain_geoid.cpp \
+  libs/terrain/terrain_astronomy.cpp \
+  libs/terrain/terrain_sha256.cpp \
+  libs/portable_hash/sha256.cpp \
+  libs/exploresense_platform/file_terrain.cpp \
+  tools/tests/exploresense_file_terrain_test.cpp \
+  -lz -o "$work/exploresense-file-terrain"
+"$work/exploresense-file-terrain"
 python3 tools/unix/check_exploresense_portability.py

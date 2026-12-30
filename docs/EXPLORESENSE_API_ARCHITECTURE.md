@@ -542,3 +542,41 @@ case distinction, quota, abandoned staging, checksum damage and actual
 ESC1/ESJ1 persistence. No Android wiring, real power-cut or network
 filesystem validation. Bulk DEM uses existing streaming Reader/Writer
 contracts rather than this metadata store.
+
+## Real DEM file adapter (V0.5 integration)
+
+FileTerrainDirectory connects the existing ICopernicusDirectory and
+ReaderAdapter to opened bounded local files. The canonical private root
+has an exclusive cooperative sibling lock (outside the enumerated dataset);
+opened readers retain it even if the directory facade is destroyed.
+No legacy Java or other writer may access the same dataset concurrently
+until it participates in this lock. Reject noncanonical resource names,
+symlinks/nonregular files, hardlinked aliases and unbounded enumeration.
+The adapter assumes trusted private local directories and immutable opened
+files; it is not a sandbox against hostile filesystem races. One serialized
+owner, no SAF, network filesystem, or implicit downloading.
+
+InitializeTerrainDataset, PublishTerrainTile and ImportTerrainTile
+explicitly create ESD4/EST4 using the existing kernels. Import takes a
+locally acquired immutable TIFF, validates its registration, encodes using
+the existing block writer, enforces remaining committed payload quota on
+stage writes, flushes/closes, reopens and verifies every block before
+publication. Staging is exclusive and bounded; cancellation/invalid input
+before publication removes only the owned temporary stage. AlreadyExists
+does not assert byte or sample equality. Existing records are never
+replaced by these APIs. Windows MoveFileExW omits REPLACE_EXISTING and
+uses WRITE_THROUGH. POSIX uses same-directory rename with absence checked
+under the cooperative lock, followed by directory fsync; no copy fallback.
+Publication errors are UnknownOutcome, retain any remaining stage, require
+reopen/reconciliation. Interrupted stages are visible in inventory, not
+promoted or silently deleted. Initial manifest creation requires an empty
+root; explicit maintenance of abandoned stages is still needed. Payload
+quota excludes abandoned stages, TIFF source and filesystem overhead;
+physical free space and provider identity validation are acquisition policy
+responsibilities. Native TIFF decode still allocates a Float32 grid.
+
+Real-directory tests use synthetic GLO90 samples, actual ESD4/EST4,
+random reads, block cache, inventory, lock lifetime, cancellation, invalid
+grid/TIFF, interrupted stages and corruption. Actual provider TIFFs,
+download transport, JNI/Android integration, physical power-cut tests
+and performance benchmarks remain open. No APK request.

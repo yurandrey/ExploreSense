@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "exploresense_platform/file_terrain.hpp"
+#include "exploresense_platform/local_file_ops.hpp"
+#include "terrain/terrain_copernicus_import.hpp"
+#include "terrain/terrain_io_adapters.hpp"
+
+#include <algorithm>
+#include <fstream>
+#include <limits>
+#include <stdexcept>
+#include <utility>
+
+namespace exploresense::platform
+{
+namespace fs=std::filesystem;
+using namespace terrain;
+namespace
+{
+bool IsMissing(fs::path const & path)
+{
+  std::error_code ec;
+  auto const s=fs::symlink_status(path,ec);
+  if(ec && ec!=std::errc::no_such_file_or_directory)
+    throw fs::filesystem_error("Inspect resource",path,ec);
+  return s.type()==fs::file_type::not_found || ec==std::errc::no_such_file_or_directory;
+}
+bool PlainFile(fs::path const & path)
+{
+  return fs::is_regular_file(fs::symlink_status(path)) && fs::hard_link_count(path)==1;
+}
+std::string AsciiName(fs::path const & path)
+{
+  auto const name=path.filename().u8string();
+  std::string result;
+  for(auto c:name)
+  {
+    if(c>127 || c==0) throw std::runtime_error("Non-ASCII DEM entry");
+    result.push_back(static_cast<char>(c));
+  }
+  return result;
+}
+bool CanonicalName(std::string const & name)
+{
+  if(name=="dataset.esd") return true;
+  try { (void)ParseRecordName(name); return true; }
+  catch(std::invalid_argument const &) { return false; }
+}
+class LocalReader
+{
+public:
+  LocalReader(fs::path const & path,std::shared_ptr<void const> lease,std::uint64_t limit)
+    : m_lease(std::move(lease))
+  {
+    if(!PlainFile(path)) throw std::runtime_error("Nonregular or aliased DEM file");
+    m_size=fs::file_size(path);
+    if(m_size>limit) throw std::runtime_error("Oversized DEM resource");
+    m_file.open(path,std::ios::binary);
+    if(!m_file) throw std::runtime_error("Cannot open DEM resource");
+  }
+  std::uint64_t Size() const { return m_size; }
+  void Read(std::uint64_t offset,void * out,std::size_t count) const
+  {
+    if(offset>m_size || count>m_size-offset) throw std::runtime_error("DEM read range");
+    m_file.clear();
+    m_file.seekg(static_cast<std::streamoff>(offset));
+    if(!m_file || (count!=0 && !m_file.read(static_cast<char *>(out),static_cast<std::streamsize>(count))))
+      throw std::runtime_error("Short DEM read");
+  }
+private:
+  std::shared_ptr<void const> m_lease;
+  mutable std::ifstream m_file;
+  std::uint64_t m_size=0;
+};
+std::shared_ptr<IHeightBlockReader const> OpenLocal(fs::path const & path,
+    std::shared_ptr<void const> lease,std::uint64_t limit)
+{
+  return std::make_shared<ReaderAdapter<LocalReader>>(
+      std::make_unique<LocalReader>(path,std::move(lease),limit));
+}
+class NativeStage final : public IHeightBlockStage
+{
+public:
+  NativeStage(fs::path path,std::uint64_t limit) : m_path(std::move(path)),m_limit(limit)
+  {
+#ifdef _WIN32
+    m_handle=CreateFileW(m_path.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,
+                         FILE_ATTRIBUTE_NORMAL,nullptr);
+    if(m_handle==INVALID_HANDLE_VALUE) throw std::runtime_error("Cannot create DEM stage");
+#else
+    m_fd=open(m_path.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600);
+    if(m_fd<0) throw std::runtime_error("Cannot create DEM stage");
+#endif
+  }
+  ~NativeStage() override
+  {
+    CloseNoThrow();
+    if(m_cleanup)
+    {
+      std::error_code ec;
+      fs::remove(m_path,ec);
+    }
+  }
+  NativeStage(NativeStage const &)=delete;
+  NativeStage & operator=(NativeStage const &)=delete;
+  fs::path const & Path() const { return m_path; }
+  std::uint64_t Size() const override { return m_size; }
+  void Write(std::uint64_t offset,std::span<std::uint8_t const> bytes) override
+  {
+    if(offset>m_size || offset>m_limit || bytes.size()>m_limit-offset)
+      throw std::runtime_error("DEM staging range");
+    auto const end=offset+bytes.size();
+#ifdef _WIN32
+    LARGE_INTEGER pos{};
+    pos.QuadPart=static_cast<LONGLONG>(offset);
+    if(!SetFilePointerEx(m_handle,pos,nullptr,FILE_BEGIN))
+      throw std::runtime_error("DEM stage seek");
+    while(!bytes.empty())
+    {
+      DWORD n=0;
+      auto const count=static_cast<DWORD>(std::min<std::size_t>(bytes.size(),1024*1024));
+      if(!WriteFile(m_handle,bytes.data(),count,&n,nullptr) || n==0)
+        throw std::runtime_error("DEM stage write");
+      bytes=bytes.subspan(static_cast<std::size_t>(n));
+    }
+#else
+    while(!bytes.empty())
+    {
+      auto const n=pwrite(m_fd,bytes.data(),std::min<std::size_t>(bytes.size(),1024*1024),
+                          static_cast<off_t>(offset));
+      if(n<0 && errno==EINTR) continue;
+      if(n<=0) throw std::runtime_error("DEM stage write");
+      bytes=bytes.subspan(static_cast<std::size_t>(n));
+      offset+=static_cast<std::uint64_t>(n);
+    }
+#endif
+    m_size=std::max(m_size,end);
+  }
+  void Flush() override
+  {
+#ifdef _WIN32
+    if(!FlushFileBuffers(m_handle)) throw std::runtime_error("DEM stage flush");
+#else
+    int result;
+    do { result=fsync(m_fd); } while(result<0 && errno==EINTR);
+    if(result!=0) throw std::runtime_error("DEM stage sync");
+#endif
+  }
+  void Close()
+  {
+    if(!CloseNoThrow()) throw std::runtime_error("DEM stage close");
+  }
+  // Do not clean up an uncertain publication. The stage (if still present)
+  // is visible in the catalog as interrupted; never delete the target.
+  void Retain() { m_cleanup=false; }
+private:
+  bool CloseNoThrow()
+  {
+#ifdef _WIN32
+    if(m_handle==INVALID_HANDLE_VALUE) return true;
+    auto h=std::exchange(m_handle,INVALID_HANDLE_VALUE);
+    return CloseHandle(h)!=0;
+#else
+    if(m_fd<0) return true;
+    return close(std::exchange(m_fd,-1))==0;
+#endif
+  }
+  fs::path m_path;
+  std::uint64_t m_limit,m_size=0;
+  bool m_cleanup=true;
+#ifdef _WIN32
+  HANDLE m_handle=INVALID_HANDLE_VALUE;
+#else
+  int m_fd=-1;
+#endif
+};
+fs::path StagePath(fs::path const & root)
+{
+  for(unsigned i=0;i<1024;++i)
+  {
+    auto path=root/(".tile-native-"+std::to_string(i)+".tmp");
+    if(IsMissing(path)) return path;
+  }
+  throw std::runtime_error("Too many interrupted DEM stages");
+}
+bool SyncDirectory(fs::path const & root)
+{
+#ifdef _WIN32
+  // Write-through MoveFileEx acknowledgement, not POSIX directory fsync.
+  (void)root;
+  return true;
+#else
+  int const fd=open(root.c_str(),O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW);
+  if(fd<0) return false;
+  int result;
+  do { result=fsync(fd); } while(result<0 && errno==EINTR);
+  return close(fd)==0 && result==0;
+#endif
+}
+TerrainPublication Publish(NativeStage & stage,fs::path const & target,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if(!IsMissing(target)) return TerrainPublication::AlreadyExists;
+  // Exclusive cooperative dataset lock and trusted private root prevent
+  // a competing writer between absence check and POSIX rename. No copy
+  // fallback. On Windows explicitly omit REPLACE_EXISTING.
+  stage.Retain();
+#ifdef _WIN32
+  if(!MoveFileExW(stage.Path().c_str(),target.c_str(),MOVEFILE_WRITE_THROUGH))
+    return TerrainPublication::UnknownOutcome;
+#else
+  std::error_code ec;
+  fs::rename(stage.Path(),target,ec);
+  if(ec) return TerrainPublication::UnknownOutcome;
+#endif
+  return SyncDirectory(target.parent_path()) ? TerrainPublication::Published :
+                                              TerrainPublication::UnknownOutcome;
+}
+TerrainPublication WriteTile(FileTerrainDirectory const & directory,CopernicusManifest const & manifest,
+    std::uint64_t used,TileKey key,IRegularNodeGrid const & grid,std::stop_token stop)
+{
+  auto const remaining=manifest.Budget()-used;
+  auto const limit=std::min(remaining,manifest.MaximumRecordBytes(key));
+  if(limit==0) throw std::runtime_error("DEM quota exhausted");
+  auto const root=directory.Root();
+  NativeStage stage(StagePath(root),limit);
+  WriteCopernicusRecord(stage,manifest,key,grid,stop);
+  stage.Close();
+  {
+    auto reader=OpenLocal(stage.Path(),{},limit);
+    OpenCopernicusRecord(reader,manifest,key,stop)->VerifyAll(stop);
+  }
+  return Publish(stage,root/key.RecordName(),stop);
+}
+}  // namespace
+
+FileTerrainDirectory::FileTerrainDirectory(fs::path root)
+{
+  if(!fs::is_directory(fs::symlink_status(root))) throw std::invalid_argument("Invalid DEM root");
+  m_root=fs::canonical(root);
+  if(m_root==m_root.root_path()) throw std::invalid_argument("Invalid DEM root");
+  auto lockPath=m_root;
+  lockPath+=".exploresense-dem.lock";
+  if(!IsMissing(lockPath) && !PlainFile(lockPath)) throw std::runtime_error("Invalid DEM lock");
+  m_lock=std::make_shared<detail::LocalFileLock>(lockPath);
+  if(!m_lock->Held()) throw std::runtime_error("DEM dataset busy");
+}
+std::vector<CatalogEntry> FileTerrainDirectory::List(std::size_t limit) const
+{
+  std::vector<CatalogEntry> result;
+  for(auto const & entry:fs::directory_iterator(m_root))
+  {
+    if(result.size()>=limit) throw std::runtime_error("DEM inventory limit");
+    auto const regular=PlainFile(entry.path());
+    result.push_back({AsciiName(entry.path()),regular ? fs::file_size(entry.path()) : 0,regular});
+  }
+  return result;
+}
+std::shared_ptr<IHeightBlockReader const> FileTerrainDirectory::Open(std::string const & name) const
+{
+  if(!CanonicalName(name)) throw std::invalid_argument("Invalid DEM resource name");
+  auto const path=m_root/name;
+  if(IsMissing(path)) return {};
+  return OpenLocal(path,m_lock,name=="dataset.esd" ? CopernicusManifest::kMaxBytes :
+                                                   CopernicusImportGrid::kMaxFileBytes);
+}
+TerrainPublication InitializeTerrainDataset(fs::path const & root,CopernicusManifest const & manifest,
+                                          std::stop_token stop)
+{
+  CheckCancelled(stop);
+  FileTerrainDirectory directory(root);
+  if(directory.Open("dataset.esd")) return TerrainPublication::AlreadyExists;
+  if(!directory.List(CopernicusCatalog::kMaxEntries).empty())
+    throw std::runtime_error("Nonempty uninitialized DEM root");
+  NativeStage stage(StagePath(directory.Root()),CopernicusManifest::kMaxBytes);
+  stage.Write(0,manifest.Bytes());
+  stage.Flush();
+  stage.Close();
+  if(CopernicusManifest::Read(*OpenLocal(stage.Path(),{},CopernicusManifest::kMaxBytes),stop).Binding()!=
+     manifest.Binding()) throw std::runtime_error("DEM manifest readback");
+  return Publish(stage,directory.Root()/"dataset.esd",stop);
+}
+TerrainPublication PublishTerrainTile(fs::path const & root,TileKey key,IRegularNodeGrid const & grid,
+                                      std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto directory=std::make_shared<FileTerrainDirectory>(root);
+  CopernicusManifest manifest=CopernicusManifest::Read(*OpenLocal(directory->Root()/"dataset.esd",{},
+                                                          CopernicusManifest::kMaxBytes),stop);
+  std::uint64_t used=0;
+  {
+    CopernicusCatalog catalog(directory,0,stop);
+    if(catalog.Contains(key)) return TerrainPublication::AlreadyExists;
+    used=catalog.Coverage().recordBytes;
+  }
+  return WriteTile(*directory,manifest,used,key,grid,stop);
+}
+TerrainPublication ImportTerrainTile(fs::path const & root,TileKey key,fs::path const & tiff,
+                                     std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto directory=std::make_shared<FileTerrainDirectory>(root);
+  auto const manifest=CopernicusManifest::Read(*OpenLocal(directory->Root()/"dataset.esd",{},
+                                                          CopernicusManifest::kMaxBytes),stop);
+  std::uint64_t used=0;
+  {
+    CopernicusCatalog catalog(directory,0,stop);
+    if(catalog.Contains(key)) return TerrainPublication::AlreadyExists;
+    used=catalog.Coverage().recordBytes;
+  }
+  auto const grid=CopernicusImportGrid::Read(*OpenLocal(tiff,{},CopernicusImportGrid::kMaxFileBytes),
+      key,manifest.Product(),manifest.Layout(),stop);
+  return WriteTile(*directory,manifest,used,key,grid,stop);
+}
+}  // namespace exploresense::platform

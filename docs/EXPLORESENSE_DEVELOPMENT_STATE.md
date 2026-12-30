@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5 integration — real DEM directory and publication (2026-12-30)
+
+Previous source 23e3d73 passed [Core Check 52821147961](https://github.com/yurandrey/ExploreSense/actions/runs/52821147961) Linux/Windows/Java and Repository Check 52821148221; 25 real record-storage checks, 23 CTest targets. New platform adapter connects the native catalog to real positional file reads, cooperative dataset lease, bounded exclusive staging, EST4 verification and explicit no-replacement tile publication; synthetic real-directory tests included. No real provider acquisition or JNI yet. Verification pending. No APK request. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md).
+
+
 ## V0.5 integration — real private record storage (2026-12-30)
 
 Previous source 39984ba passed [Core Check 52819304543](https://github.com/yurandrey/ExploreSense/actions/runs/52819304543) and Repository Check 52819304589: 18,865 native assertions including 61 altitude API checks, 22 CTest targets. New separate exploresense_platform target adds FileRecordStorage with real local files, exclusive owner, versioned checksummed envelopes, OS flush and same-directory atomic publication, reopen recovery and actual journal persistence tests. Existing CoMaps bulk-file infrastructure unchanged. Verification pending; no Android wiring, physical power-loss test or APK request. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md).
