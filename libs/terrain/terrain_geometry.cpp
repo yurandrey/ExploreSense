@@ -63,6 +63,10 @@ Point::Point(double latitude, double longitude)
 
 double Distance(Point const & from, Point const & to)
 {
+  // Identical coordinates have exactly zero distance, irrespective of
+  // floating-point contraction in a.Cross(a).
+  if (from == to)
+    return 0.0;
   Vector const a = ToVector(from);
   Vector const b = ToVector(to);
   return kEarthRadiusMeters * std::atan2(a.Cross(b).Norm(), a.Dot(b));
@@ -90,6 +94,10 @@ Point Destination(Point const & origin, double bearingDegrees, double distanceMe
 Arc::Arc(Point from, Point to)
   : m_from(std::move(from)), m_to(std::move(to)), m_start{}, m_tangent{}, m_angle(0.0)
 {
+  // Equality is canonicalized by Point (including date line and poles).
+  // Do not normalize a residual cross product of identical vectors.
+  if (m_from == m_to)
+    return;
   Vector const start = ToVector(m_from);
   Vector const end = ToVector(m_to);
   Vector const cross = start.Cross(end);

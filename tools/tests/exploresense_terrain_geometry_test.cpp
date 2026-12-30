@@ -1670,6 +1670,14 @@ int main()
     Check(includesTile(poleKeys,TileKey(89,w)),"north pole closed cap");
   auto const southPoleKeys=corridor(15000,{Point(-89.95,10),Point(-89.96,20)});
   Check(southPoleKeys.size()==360,"south pole cap covers all longitude tiles");
+  for (auto const p : {Point(1,1), Point(60.123,30.456), Point(-87.25,179.91),
+                       Point(90,180), Point(0,-180)})
+  {
+    Check(terrain::Distance(p,p)==0.0,"identical point distance exactly zero");
+    terrain::Arc const identical(p,p);
+    Check(identical.DistanceMeters()==0.0 && identical.At(0.5)==p,
+        "identical arc is exactly stationary");
+  }
   std::vector<Point> const repeatedRoute{Point(1,1),Point(1,1)};
   Throws([&]{(void)corridor(1000,repeatedRoute);},"empty route rejected");
   Throws([&]{(void)corridor(0,{Point(1,1),Point(2,2)});},"zero corridor radius rejected");
