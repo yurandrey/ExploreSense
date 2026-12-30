@@ -40,6 +40,8 @@ set(SRC
   terrain_copernicus_import.cpp
   terrain_geoid.hpp
   terrain_geoid.cpp
+  terrain_astronomy.hpp
+  terrain_astronomy.cpp
   terrain_sha256.cpp
   terrain_sha256.hpp
 )

@@ -18,6 +18,7 @@
 #include "terrain/terrain_coverage.hpp"
 #include "terrain/terrain_copernicus_import.hpp"
 #include "terrain/terrain_geoid.hpp"
+#include "terrain/terrain_astronomy.hpp"
 #include <bit>
 #include <zlib.h>
 
@@ -1993,6 +1994,147 @@ int main()
         "ESG1 interior corruption detected");
   }
 
-  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file/cache/manifest/catalog/surface/coverage/import/geoid: " << g_checks << " checks passed\n";
+  // Independent Swiss Ephemeris/Moshier reference positions, shared with
+  // InstrumentMathTest. Tolerances describe the approximate ephemeris.
+  namespace astro = terrain::astronomy;
+  using Body = astro::Body;
+  using State = astro::State;
+  struct AstronomyFixture
+  {
+    std::int64_t utc;
+    double lat, lon, sunAz, sunAlt, moonAz, moonAlt, illuminated;
+  };
+  std::array<AstronomyFixture,7> const astronomicalFixtures{{
+    {1798200000000LL,60.17,24.94,202.81821,3.99422,2.21804,-7.22370,.96807},
+    {1782032400000LL,60.17,24.94,149.58980,50.57903,77.52058,-7.07094,.44531},
+    {1712599200000LL,32.78,-96.8,163.55561,63.93334,164.12678,63.78394,.00001},
+    {1711350000000LL,0,0,87.90752,13.52223,268.81818,-14.02645,.99993},
+    {-2194214400000LL,-33.87,151.21,29.87704,26.33807,301.82584,24.73929,.39143},
+    {4101548400000LL,51.5,-.12,220.95311,5.17541,104.04410,23.83616,.68714},
+    {946728000000LL,89,0,179.18461,-22.03482,237.84583,-11.25717,.23009}
+  }};
+  auto angleError=[](double a,double b){return std::abs(std::remainder(a-b,360.0));};
+  for(auto const & f:astronomicalFixtures)
+  {
+    auto const sun=astro::Position(Body::Sun,f.lat,f.lon,f.utc);
+    auto const moon=astro::Position(Body::Moon,f.lat,f.lon,f.utc);
+    Check(angleError(sun.azimuthDeg,f.sunAz)<.25,"solar reference azimuth");
+    Near(sun.altitudeDeg,f.sunAlt,.25,"solar reference altitude");
+    Check(angleError(moon.azimuthDeg,f.moonAz)<.5,"lunar reference azimuth");
+    Near(moon.altitudeDeg,f.moonAlt,.25,"lunar reference altitude");
+    Near(astro::Phase(f.utc).illuminated,f.illuminated,.01,"lunar reference illuminated fraction");
+  }
+  auto const polaris=astro::Position(Body::Polaris,60.17,24.94,1798200000000LL);
+  Check(angleError(polaris.azimuthDeg,0)<2,"Polaris true north");
+  Near(polaris.altitudeDeg,60.17,1,"Polaris altitude");
+  Check(astro::Phase(1712599200000LL).sector==0,"new moon phase");
+  Check(astro::Phase(1711350000000LL).sector==4,"full moon phase");
+  auto const daytimeSun=astro::Position(Body::Sun,60.17,24.94,1782032400000LL);
+  auto const shadow=astro::CalculateShadow(daytimeSun,1);
+  Check(shadow.has_value(),"daytime shadow");
+  Near(angleError(shadow->azimuthDeg,daytimeSun.azimuthDeg+180),0,1e-10,"shadow opposite sun");
+  Near(shadow->lengthM*std::tan(daytimeSun.altitudeDeg*std::numbers::pi_v<double>/180),1,1e-10,
+      "shadow length");
+  Check(!astro::CalculateShadow(daytimeSun,0),"zero rod rejected");
+  Check(!astro::CalculateShadow({90,-1},1),"night shadow unavailable");
+  Check(!astro::CalculateShadow({std::numeric_limits<double>::quiet_NaN(),45},1),"undefined shadow direction");
+  constexpr std::int64_t dayMs=86400000LL, equinox=1710892800000LL, summer=1718928000000LL,
+      winter=1734739200000LL;
+  auto const eq=astro::Events(Body::Sun,0,0,equinox,equinox+dayMs,astro::kSunHorizon);
+  Check(eq.Complete()&&eq.aboveMs.has_value()&&eq.events.size()==2,"equinox events");
+  Check(eq.events[0].rising&&!eq.events[1].rising,"rise precedes set");
+  Near(eq.events[0].azimuthDeg,90,2,"equinox rising bearing");
+  Near(eq.events[1].azimuthDeg,270,2,"equinox setting bearing");
+  Check(std::abs(*eq.aboveMs-dayMs/2)<600000,"equinox daylight duration");
+  for(auto const & e:eq.events)
+    Near(e.azimuthDeg,astro::Position(Body::Sun,0,0,e.utcMs).azimuthDeg,0,"event uses exact instant");
+  auto const civil=astro::Events(Body::Sun,0,0,equinox,equinox+dayMs,-6);
+  auto const nautical=astro::Events(Body::Sun,0,0,equinox,equinox+dayMs,-12);
+  auto const astronomical=astro::Events(Body::Sun,0,0,equinox,equinox+dayMs,-18);
+  Check(*eq.aboveMs<*civil.aboveMs&&*civil.aboveMs<*nautical.aboveMs&&
+      *nautical.aboveMs<*astronomical.aboveMs,"twilight thresholds ordered");
+  for(auto const hours:{23,24,25,27})
+  {
+    auto const span=static_cast<std::int64_t>(hours)*3600000;
+    auto const light=astro::Events(Body::Sun,85,0,summer,summer+span,astro::kSunHorizon);
+    auto const dark=astro::Events(Body::Sun,85,0,winter,winter+span,astro::kSunHorizon);
+    Check(light.Complete()&&light.aboveMs==span&&light.events.empty(),"polar day and civil interval");
+    Check(dark.Complete()&&dark.aboveMs==0&&dark.events.empty(),"polar night and civil interval");
+  }
+  Check(astro::OrdinaryCurrent(Point(0,0),equinox).visibility==State::Below,"ordinary current night");
+  Check(astro::OrdinaryCurrent(Point(0,0),equinox+dayMs/2).visibility==State::Above,"ordinary current day");
+  Near(astro::ScreenBearing(0,90),270,0,"solar screen west of heading");
+  Near(astro::ScreenBearing(1,359),2,0,"solar screen seam");
+  Near(astro::ScreenBearing(120,std::numeric_limits<double>::quiet_NaN()),120,0,"solar north-up fallback");
+  Check(std::isnan(astro::ScreenBearing(std::numeric_limits<double>::quiet_NaN(),90)),"undefined solar direction");
+  Throws([&]{(void)astro::Position(Body::Sun,91,0,equinox);},"astronomy latitude bounds");
+  Throws([&]{(void)astro::Position(Body::Sun,0,181,equinox);},"astronomy longitude bounds");
+  Throws([&]{(void)astro::Position(static_cast<Body>(9),0,0,equinox);},"invalid celestial body");
+  Throws([&]{(void)astro::Phase(std::numeric_limits<std::int64_t>::max());},"ephemeris time bound");
+  Throws([&]{(void)astro::Events(Body::Sun,0,0,equinox,equinox,-6);},"zero day interval");
+  Throws([&]{(void)astro::Events(Body::Sun,0,0,equinox,equinox+2*dayMs,-6);},"day interval limit");
+  Throws([&]{(void)astro::Events(Body::Sun,0,0,equinox,equinox+dayMs,91);},"horizon bound");
+  ThrowsRuntimeError([&]{(void)astro::Events(Body::Sun,0,0,equinox,equinox+dayMs,-6,
+      contourStop.get_token());},"astronomy cancellation");
+
+  Point const solarObserver(45,0);
+  terrain::ViewshedSettings const solarSettings(1000,36,10,1);
+  auto constantSkyline=[&](double angle){
+    LambdaSurface surface(info,[&](Point const & p){
+      double const distance=terrain::Distance(solarObserver,p);
+      if(distance==0)return HeightReading(0);
+      double const t=distance/terrain::kEarthRadiusMeters;
+      return HeightReading(terrain::kEarthRadiusMeters/
+          (std::cos(t)-std::tan(angle*std::numbers::pi_v<double>/180)*std::sin(t))-
+          terrain::kEarthRadiusMeters);
+    });
+    return terrain::CalculateHorizon(surface,solarObserver,0,solarSettings);
+  };
+  auto const zeroSkyline=constantSkyline(0);
+  auto const highSkyline=constantSkyline(10);
+  auto const flatSolar=astro::TerrainEvents(zeroSkyline,summer,summer+dayMs);
+  auto const highSolar=astro::TerrainEvents(highSkyline,summer,summer+dayMs);
+  auto const normalSolar=astro::Events(Body::Sun,45,0,summer,summer+dayMs,astro::kSunHorizon);
+  Check(flatSolar.Complete()&&flatSolar.events.size()==2&&normalSolar.events.size()==2,"terrain zero horizon events");
+  for(std::size_t i=0;i<2;++i)
+    Check(std::abs(flatSolar.events[i].utcMs-normalSolar.events[i].utcMs)<=2000,
+        "zero skyline agrees with ordinary events");
+  Check(highSolar.Complete()&&highSolar.events.size()==2,"raised skyline events");
+  Check(highSolar.events[0].utcMs>flatSolar.events[0].utcMs&&
+      highSolar.events[1].utcMs<flatSolar.events[1].utcMs&&*highSolar.aboveMs<*flatSolar.aboveMs,
+      "raised skyline delays sunrise advances sunset");
+  auto const hiddenInstant=flatSolar.events[0].utcMs+60000;
+  Check(astro::OrdinaryCurrent(solarObserver,hiddenInstant).visibility==State::Above&&
+      astro::TerrainCurrent(highSkyline,hiddenInstant).visibility==State::Below,
+      "live sun may be hidden during ordinary day");
+  auto const blockedSkyline=constantSkyline(85);
+  auto const blockedSolar=astro::TerrainEvents(blockedSkyline,summer,summer+dayMs);
+  Check(blockedSolar.Complete()&&blockedSolar.events.empty()&&blockedSolar.aboveMs==0,
+      "terrain may block entire day");
+  auto unknownSkyline=zeroSkyline;
+  for(auto & d:unknownSkyline.directions)d.coverage=terrain::HorizonCoverage::Unknown;
+  auto const unknownSolar=astro::TerrainEvents(unknownSkyline,summer,summer+dayMs);
+  Check(!unknownSolar.Complete()&&!unknownSolar.aboveMs&&unknownSolar.events.empty()&&
+      unknownSolar.unknownEvaluations>0,"unknown skyline never treated as zero");
+  auto const unknownCurrent=astro::TerrainCurrent(unknownSkyline,summer+dayMs/2);
+  Check(unknownCurrent.visibility==State::Unknown&&std::isfinite(unknownCurrent.position.azimuthDeg),
+      "missing skyline does not erase real solar position");
+  auto eastUnknown=zeroSkyline;
+  for(auto & d:eastUnknown.directions)
+    if(d.bearingDegrees>0&&d.bearingDegrees<180)d.coverage=terrain::HorizonCoverage::Partial;
+  auto const partialSolar=astro::TerrainEvents(eastUnknown,summer,summer+dayMs);
+  Check(!partialSolar.Complete()&&!partialSolar.aboveMs&&partialSolar.events.size()==1&&
+      !partialSolar.events[0].rising,"known sunset retained when sunrise unknown");
+  auto ridgeSkyline=zeroSkyline;
+  for(auto & d:ridgeSkyline.directions)
+    if(d.bearingDegrees>=90&&d.bearingDegrees<=110)d.highestKnownDegrees=85;
+  auto const ridgeSolar=astro::TerrainEvents(ridgeSkyline,summer,summer+dayMs);
+  Check(ridgeSolar.Complete()&&ridgeSolar.events.size()==4,"ridge can cause multiple daily crossings");
+  Check(ridgeSolar.events[0].rising&&!ridgeSolar.events[1].rising&&ridgeSolar.events[2].rising&&
+      !ridgeSolar.events[3].rising,"terrain crossings preserve chronological order");
+  ThrowsRuntimeError([&]{(void)astro::TerrainEvents(zeroSkyline,summer,summer+dayMs,
+      contourStop.get_token());},"terrain solar cancellation");
+
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file/cache/manifest/catalog/surface/coverage/import/geoid/astronomy: " << g_checks << " checks passed\n";
   return 0;
 }
