@@ -1,5 +1,17 @@
 # ExploreSense V0.5 — offline terrain
 
+## Portability checkpoint — raster, contours, Linux and Windows (2026-12-30)
+
+Verified source: [97f86cb4](https://github.com/yurandrey/ExploreSense/commit/97f86cb4f393538f841fc694caebf1a99b385c83). The owner authorized applying the prepared visibility warning fix to main and repeating Core Check; commit 1f692ab6 passed 219 native checks. Subsequent commits 0ab997e6, d519391e and 97f86cb4 add the rolling-row raster, standalone CMake verification on both target operating systems, and contour extraction/downhill marks respectively.
+
+The shared C++23 terrain target now includes geometry, datum-aware grids, surface contracts, derivatives, profile, visibility/viewshed/horizon, raster and contour extraction. Raster windows share the same nine-node evaluator with point derivatives; three rolling rows reduce a 256×256 window to 66,564 height requests instead of 589,824 independent requests. Missing, unsupported geometry, and real black hillshade remain distinct. Variable native spacing requires window subdivision. Regular-node contours retain fractional source elevations, preserve positive 180° at closed tile edges, canonicalize shared triangle-edge crossings, deduplicate exact ridges and omit ambiguous downhill marks. Bounds, sample/segment budgets, cancellation, and source changes are checked; no network or renderer dependency is introduced.
+
+The native CMake harness builds the production terrain target's source list without Android SDK, Qt or map dependencies. MSVC uses /fp:precise, GCC/Clang use -fno-fast-math, and unity compilation is explicitly disabled for this target to prevent private-helper collisions. Core Check now runs the same native test executable on ubuntu-latest and windows-latest with warnings treated as errors. It is not a full desktop or Android build.
+
+[Core Check 52659164825](https://github.com/yurandrey/ExploreSense/actions/runs/52659164825): 681 native assertions passed on GNU 15.2.0 and MSVC 19.52.37032.0; the existing Linux standalone runner also passed all 681. Java: 208 workspace/Markdown + 246 terrain/track tests. MWM decoder: 13 assertions + 100 round trips; route edge projection: 11; track height provenance: 25. Architecture and IEEE build audit passed. [Repository Check 52658710792](https://github.com/yurandrey/ExploreSense/actions/runs/52658710792) passed on the preceding CMake checkpoint.
+
+Remaining: contour stitching and label/mark placement; native DEM decoding/storage/catalog and acquisition boundaries; astronomy and other domain modules; Java/C++ golden-vector parity and Android integration. The native terrain target is not yet called by Android. No APK, device acceptance, full Android/JNI compilation or full desktop build was requested or performed. The Android build-request marker is unchanged.
+
 User direction (2026-12-29): after a brief look at the redesigned V0.4.3 APK, no other major objections were reported; correct inconsistent icon colors and slow note editing, check the fixes and proceed to V0.5. This is permission to move development forward, not evidence that the ten-group device acceptance was executed. Remaining acceptance and measured UI performance checks must be retained for later checkpoints/final acceptance. Route QR exchange and Transit remain deferred. No APK request.
 
 ## First implementation

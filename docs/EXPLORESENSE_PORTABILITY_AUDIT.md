@@ -2,13 +2,25 @@
 
 Audit baseline: `d9a468aa911b463d45e18ed6cd8388c0ca730467` on canonical `main`. Scope: repository build/platform selection, existing shared native APIs, ExploreSense terrain, track, workspace, astronomy, sensors and UI source placement. This is an architectural source audit, not a full line-by-line security audit or a claim that Linux/Windows desktop builds have already passed.
 
+## Portability checkpoint — raster, contours, Linux and Windows (2026-12-30)
+
+Verified source: [97f86cb4](https://github.com/yurandrey/ExploreSense/commit/97f86cb4f393538f841fc694caebf1a99b385c83). The owner authorized applying the prepared visibility warning fix to main and repeating Core Check; commit 1f692ab6 passed 219 native checks. Subsequent commits 0ab997e6, d519391e and 97f86cb4 add the rolling-row raster, standalone CMake verification on both target operating systems, and contour extraction/downhill marks respectively.
+
+The shared C++23 terrain target now includes geometry, datum-aware grids, surface contracts, derivatives, profile, visibility/viewshed/horizon, raster and contour extraction. Raster windows share the same nine-node evaluator with point derivatives; three rolling rows reduce a 256×256 window to 66,564 height requests instead of 589,824 independent requests. Missing, unsupported geometry, and real black hillshade remain distinct. Variable native spacing requires window subdivision. Regular-node contours retain fractional source elevations, preserve positive 180° at closed tile edges, canonicalize shared triangle-edge crossings, deduplicate exact ridges and omit ambiguous downhill marks. Bounds, sample/segment budgets, cancellation, and source changes are checked; no network or renderer dependency is introduced.
+
+The native CMake harness builds the production terrain target's source list without Android SDK, Qt or map dependencies. MSVC uses /fp:precise, GCC/Clang use -fno-fast-math, and unity compilation is explicitly disabled for this target to prevent private-helper collisions. Core Check now runs the same native test executable on ubuntu-latest and windows-latest with warnings treated as errors. It is not a full desktop or Android build.
+
+[Core Check 52659164825](https://github.com/yurandrey/ExploreSense/actions/runs/52659164825): 681 native assertions passed on GNU 15.2.0 and MSVC 19.52.37032.0; the existing Linux standalone runner also passed all 681. Java: 208 workspace/Markdown + 246 terrain/track tests. MWM decoder: 13 assertions + 100 round trips; route edge projection: 11; track height provenance: 25. Architecture and IEEE build audit passed. [Repository Check 52658710792](https://github.com/yurandrey/ExploreSense/actions/runs/52658710792) passed on the preceding CMake checkpoint.
+
+Remaining: contour stitching and label/mark placement; native DEM decoding/storage/catalog and acquisition boundaries; astronomy and other domain modules; Java/C++ golden-vector parity and Android integration. The native terrain target is not yet called by Android. No APK, device acceptance, full Android/JNI compilation or full desktop build was requested or performed. The Android build-request marker is unchanged.
+
 ## Executive result
 
-The project does not need a second navigation engine. The inherited CoMaps/Organic Maps C++ core already has CMake platform selection for Linux, macOS, Windows, Android and iOS, plus shared geometry, routing, map rendering, KML, track storage and platform services. Linux and macOS native CI workflows exist. Windows is recognized by the build and has a Qt-backed platform implementation, but there is no Windows CI workflow in the current repository.
+The project does not need a second navigation engine. The inherited CoMaps/Organic Maps C++ core already has CMake platform selection for Linux, macOS, Windows, Android and iOS, plus shared geometry, routing, map rendering, KML, track storage and platform services. Linux and macOS native CI workflows exist. Windows is recognized by the build and has a Qt-backed platform implementation. The standalone shared terrain target now has Windows and Linux CI; full desktop CI remains open.
 
 The main portability debt is in the new ExploreSense functionality: important domain algorithms and data models are located in `android/app` or `android/sdk`, even when their source has no Android imports. That makes them reusable only through the Android/Java build at present, not by the future C++ desktop application. The correct direction is to move domain logic into native C++ libraries and leave Android/Qt code as thin adapters and presentation.
 
-The first extraction now includes `libs/terrain/terrain_geometry.hpp/.cpp` and `terrain_grid.hpp/.cpp`: validated geographic points, great-circle distance, direct destination, shortest-arc interpolation, immutable DEM grid storage and datum-aware bilinear interpolation. It has no Android, JNI, Qt, storage or network dependency. The standalone compiler check currently runs 66 edge-case assertions locally. It is a parity pilot only; Android continues to use the existing Java implementation until the remaining terrain kernel is migrated and wired through JNI.
+The shared terrain target now includes geographic geometry, datum-aware grids, surface contracts, derivatives, profile, visibility, viewshed, horizon, raster and contour extraction. It has no Android, JNI, Qt, storage or network dependency. The verified standalone suite runs 681 assertions on Linux and Windows. It remains a parity pilot: Android continues to use the existing Java implementation until the remaining terrain kernel is migrated and wired through JNI.
 
 ## Existing reusable foundation
 
@@ -70,18 +82,18 @@ Move solar/astronomy calculations, route-profile calculations and deterministic 
 
 ### P3 — platform verification
 
-Add a Windows native CI build before claiming Windows portability. Run the same portable-core tests on Linux and Windows, then build the full desktop application only at its separately authorized milestone. Linux AppImage and Windows packaging remain future work.
+Standalone terrain compilation and the same portable-core tests now pass on Linux and Windows. Extend this verification to each new native domain module, then build the full desktop application only at its separately authorized milestone. Linux AppImage and Windows packaging remain future work.
 
 ## Build and numerical correctness risks
 
 - Root `CMakeLists.txt` adds `-ffast-math` globally for non-MSVC compilers. ExploreSense terrain uses NaN for unavailable samples and explicit finite checks; fast-math can invalidate those assumptions. The new `terrain` target explicitly uses `-fno-fast-math`. Audit other existing targets that depend on IEEE NaN/infinity semantics before moving more terrain code.
-- Windows is recognized by CMake and has a `platform_win.cpp` implementation, but there is no Windows CI workflow at this checkpoint. A successful Linux check is not evidence of Windows compilation.
+- The shared terrain target passes Windows MSVC as well as Linux GCC. This does not verify the inherited platform adapters or full desktop application.
 - The Java-only pure algorithms are not automatically portable to a native desktop build. Keeping them in a separate Java package/module would isolate Android APIs but would not meet the project's C++ engine direction; the intended long-term destination is shared C++.
 - File formats and sync rules are compatibility boundaries. Every port must preserve exact codecs, datum labels, missing-data semantics, cancellation, ordering and deletion/conflict safety. Add golden vectors before replacing a Java implementation.
 
 ## Current pilot verification
 
-The standalone test was compiled locally with C++23, `-Wall -Wextra -Wpedantic -Werror` and `-fno-fast-math`; all 66 geometry/grid checks passed. The previous Core Check verified the 26-assertion geometry-only kernel and IEEE-safe boundary audit; CI for the new grid slice is pending. The new C++ library is not yet called by Android; no Android/JNI compilation, Windows build or device test is claimed. No APK request was made and the dedicated Android build-request marker was not changed.
+See the verified portability checkpoint above for current Linux/Windows and standalone test evidence. The native terrain library is not yet called by Android; no Android/JNI compilation, full desktop build or device test is claimed. No APK request was made and the dedicated Android build-request marker was not changed.
 
 ## IEEE floating-point build audit (2026-12-30)
 

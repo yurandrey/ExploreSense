@@ -9,7 +9,7 @@ Updated 2026-12-30. This is the short project overview; detailed historical chec
 | V0.1–V0.3 | Accepted at their respective control checkpoints |
 | V0.4.x | Track recording, notes, workspace and redesigned Android UI implemented; repeat device checks and deferred outdoor/final acceptance remain open |
 | V0.5 | Terrain algorithms, Copernicus GLO-30/GLO-90 acquisition, compressed UInt16 storage, coverage planning and geoid core implemented; integration and native portability extraction in progress |
-| Portability | Initial C++ terrain kernel and IEEE-safe build boundaries added; full Java-to-C++ migration and Windows CI remain open |
+| Portability | C++ terrain geometry, profiles, visibility, raster and contours verified on Linux/Windows; remaining native migration and Android integration open |
 | V0.6 | Map layers and display integration |
 | V0.7 | Offline-capable weather tools |
 | V0.8 | External devices and communications; define device-independent sensor API before implementation |
@@ -20,8 +20,8 @@ V0.5 remaining: real provider and EGM2008 archive validation, Android geoid down
 
 ## Evidence and open checks
 
-Last verified source: [97b2e8c](https://github.com/yurandrey/ExploreSense/commit/97b2e8c603e8b74013fbebd2d6eb6e03a6cbe1de).
-[ExploreSense Core Check 52650808988](https://github.com/yurandrey/ExploreSense/actions/runs/52650808988): 208 workspace/Markdown + 246 terrain/track JUnit tests (454 total), plus 26 standalone C++ terrain-geometry checks. [Repository Check 52650808948](https://github.com/yurandrey/ExploreSense/actions/runs/52650808948) passed. This does not include Android/JNI compilation, Windows compilation or device acceptance. Prior Android Lint issue remains open.
+Last verified source: [97f86cb4](https://github.com/yurandrey/ExploreSense/commit/97f86cb4f393538f841fc694caebf1a99b385c83).
+[ExploreSense Core Check 52659164825](https://github.com/yurandrey/ExploreSense/actions/runs/52659164825): 454 JUnit tests; 681 native terrain assertions on Linux and Windows (and the Linux standalone runner); MWM decoder 13 checks + 100 round trips, projection 11, track height 25; portability audit passed. [Repository Check 52658710792](https://github.com/yurandrey/ExploreSense/actions/runs/52658710792) passed at the preceding checkpoint. No full Android/JNI or desktop compilation or device acceptance is claimed. Prior Android Lint issue remains open.
 
 The latest branch head may contain documentation or further changes beyond this tested source. Always check the exact SHA of an artifact or CI run. A skipped device test is not a pass.
 
