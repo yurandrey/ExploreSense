@@ -24,7 +24,7 @@ add_subdirectory("${REPO_ROOT}/libs/terrain" terrain)
 
 enable_testing()
 add_executable(terrain_core_tests "${REPO_ROOT}/tools/tests/exploresense_terrain_geometry_test.cpp")
-target_link_libraries(terrain_core_tests PRIVATE terrain)
+target_link_libraries(terrain_core_tests PRIVATE terrain ZLIB::ZLIB)
 set_target_properties(terrain_core_tests PROPERTIES UNITY_BUILD OFF)
 if(MSVC)
   target_compile_options(terrain_core_tests PRIVATE /W4 /WX /fp:precise)
