@@ -98,6 +98,38 @@ public class TrackMeasurementGraphTest
     catch (IllegalArgumentException expected) {}
   }
 
+  @Test public void preferredAltitudeUsesContinuousGnssThenIndependentBarometer()
+  {
+    var gnss=TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE;
+    var baro=TrackMeasurements.Field.BAROMETER_EGM2008_ALTITUDE;
+    double[] summary=new double[TrackMeasurements.Field.values().length*7];
+    summary[(gnss.id-1)*7]=3;
+    summary[(baro.id-1)*7]=3;
+    double[] brokenGnss={
+        0,0,1000,0,0,0,-10,2,1,
+        0,2,3000,20,0,.00018,10,2,1,
+        1,0,4000,20,1,1,15,2,1};
+    double[] continuousBaro={
+        0,0,1000,0,0,0,100,1,1,
+        0,1,2000,10,0,.00009,110,1,1};
+    var selected=TrackMeasurementGraph.preferredAltitude(summary,id->
+        id==gnss.id?brokenGnss:continuousBaro);
+    assertNotNull(selected);
+    assertSame(baro,selected.field);
+    double[] continuousGnss={
+        0,0,1000,0,0,0,-10,2,1,
+        0,1,2000,10,0,.00009,0,2,1};
+    selected=TrackMeasurementGraph.preferredAltitude(summary,id->
+        id==gnss.id?continuousGnss:continuousBaro);
+    assertSame(gnss,selected.field);
+    summary[(gnss.id-1)*7]=1;
+    selected=TrackMeasurementGraph.preferredAltitude(summary,id->
+        id==gnss.id?continuousGnss:continuousBaro);
+    assertSame(baro,selected.field);
+    summary[(baro.id-1)*7]=0;
+    assertNull(TrackMeasurementGraph.preferredAltitude(summary,id->continuousGnss));
+  }
+
   @Test public void normalizedAltitudeStatsOnlyUseKnownIntervals()
   {
     var g=TrackMeasurementGraph.altitudeProfile(TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE,new double[]{

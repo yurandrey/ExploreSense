@@ -82,6 +82,29 @@ public final class TrackMeasurementGraph
     return new TrackMeasurementGraph(field, data, false, true);
   }
 
+  @FunctionalInterface
+  public interface GraphLoader { double[] load(int fieldId); }
+
+  /** Select one independently measured EGM2008 profile. Never merge channels. */
+  public static TrackMeasurementGraph preferredAltitude(double[] summary,GraphLoader loader)
+  {
+    if(summary==null || summary.length!=TrackMeasurements.Field.values().length*7 || loader==null)
+      return null;
+    for(var field:new TrackMeasurements.Field[]{TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE,
+        TrackMeasurements.Field.BAROMETER_EGM2008_ALTITUDE})
+    {
+      double count=summary[(field.id-1)*7];
+      if(!Double.isFinite(count) || count<2) continue;
+      try
+      {
+        var candidate=altitudeProfile(field,loader.load(field.id));
+        if(candidate.heightStatistics().knownIntervals()>0) return candidate;
+      }
+      catch(IllegalArgumentException ignored) {}
+    }
+    return null;
+  }
+
   private TrackMeasurementGraph(TrackMeasurements.Field field, double[] data, boolean geometry, boolean distanceAxis)
   { this(field,data,geometry,distanceAxis,DATUM_UNKNOWN); }
 

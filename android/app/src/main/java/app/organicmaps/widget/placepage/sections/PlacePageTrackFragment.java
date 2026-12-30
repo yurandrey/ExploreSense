@@ -153,26 +153,10 @@ public class PlacePageTrackFragment extends Fragment
     mPreferredProfile=null;
     mPreferredProfileLabel=null;
     double[] summary=TrackRecorder.nativeSavedMeasurementSummary(trackId);
-    var fields=TrackMeasurements.Field.values();
-    if(summary==null || summary.length!=fields.length*7) return;
-    // Prefer reliable direct GNSS; otherwise use the independent EGM2008 barometer.
-    for(var field:new TrackMeasurements.Field[]{TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE,
-        TrackMeasurements.Field.BAROMETER_EGM2008_ALTITUDE})
-    {
-      if(summary[(field.id-1)*7]<2) continue;
-      try
-      {
-        var candidate=TrackMeasurementGraph.altitudeProfile(field,
-            TrackRecorder.nativeSavedMeasurementGraph(trackId,field.id));
-        if(candidate.heightStatistics().knownIntervals()>0)
-        {
-          mPreferredProfile=candidate;
-          mPreferredProfileLabel=getString(TrackMeasurementPresentation.label(field));
-          return;
-        }
-      }
-      catch(IllegalArgumentException ignored) {}
-    }
+    mPreferredProfile=TrackMeasurementGraph.preferredAltitude(summary,
+        fieldId->TrackRecorder.nativeSavedMeasurementGraph(trackId,fieldId));
+    if(mPreferredProfile!=null)
+      mPreferredProfileLabel=getString(TrackMeasurementPresentation.label(mPreferredProfile.field));
   }
 
   private void showElevation(Track track)
