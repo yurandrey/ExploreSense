@@ -124,8 +124,11 @@ ContourResult ExtractContours(IRegularNodeGrid const & grid,
       Node const d = ReadNode(grid, row + 1, col);
       if (!(a.point.latitude > d.point.latitude && b.point.latitude == a.point.latitude &&
             c.point.latitude == d.point.latitude && a.point.longitude < b.point.longitude &&
-            d.point.longitude == a.point.longitude && c.point.longitude == b.point.longitude))
+            d.point.longitude == a.point.longitude && c.point.longitude == b.point.longitude &&
+            b.point.longitude - a.point.longitude <= 180.0))
         throw std::invalid_argument("Invalid regular contour cell");
+      if (std::isinf(a.height) || std::isinf(b.height) || std::isinf(c.height) || std::isinf(d.height))
+        throw std::invalid_argument("Infinite contour height");
       if (std::isnan(a.height) || std::isnan(b.height) || std::isnan(c.height) || std::isnan(d.height))
       {
         ++result.missingCells;

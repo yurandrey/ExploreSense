@@ -17,6 +17,8 @@ set(SRC
   terrain_raster.hpp
   terrain_contours.cpp
   terrain_contours.hpp
+  terrain_contour_lines.cpp
+  terrain_contour_lines.hpp
 )
 
 omim_add_library(${PROJECT_NAME} ${SRC})

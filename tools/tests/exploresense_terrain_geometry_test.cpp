@@ -6,6 +6,7 @@
 #include "terrain/terrain_visibility.hpp"
 #include "terrain/terrain_raster.hpp"
 #include "terrain/terrain_contours.hpp"
+#include "terrain/terrain_contour_lines.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -771,6 +772,76 @@ int main()
   ThrowsRuntimeError([&] { (void)terrain::ExtractContours(contourEast, 0, 1, 0, 1, 50, 1000,
       contourStop.get_token()); }, "contour cancellation aborts");
 
-  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours: " << g_checks << " checks passed\n";
+  // Exact contour stitching is distinct from the map generator's epsilon merge.
+  terrain::Grid const stitchGrid(60,30,61,31,3,3,terrain::Datum::Egm96,
+      {0,50,100,0,50,100,0,50,100});
+  auto topWindow=terrain::ExtractContours(stitchGrid,0,1,0,2,25);
+  auto bottomWindow=terrain::ExtractContours(stitchGrid,1,2,0,2,25);
+  topWindow.segments.insert(topWindow.segments.end(),bottomWindow.segments.begin(),bottomWindow.segments.end());
+  auto const stitched=terrain::StitchContours(topWindow.segments);
+  auto const line25=std::find_if(stitched.begin(),stitched.end(),[](auto const & p){return p.elevationMeters==25;});
+  Check(line25!=stitched.end(),"stitched contour level present");
+  Check(line25->steps.size()==4 && !line25->closed,"adjacent windows form four-step path");
+  Check(line25->steps.front().From()==terrain::ContourPoint{60,30.25},"stitched start");
+  Check(line25->steps.back().To()==terrain::ContourPoint{61,30.25},"stitched end");
+  std::reverse(topWindow.segments.begin(),topWindow.segments.end());
+  Check(stitched==terrain::StitchContours(topWindow.segments),"stitch independent of input order");
+  using CP=terrain::ContourPoint;
+  using CS=terrain::ContourSegment;
+  CP const ca{0,0},cb{0,.01},cc{.01,.01},cd{.01,0};
+  std::vector<CS> const ringSegments{{50,ca,cb,true},{50,cb,cc,true},{50,cc,cd,true},
+      {50,cd,ca,true},{100,ca,cb,true}};
+  auto const rings=terrain::StitchContours(ringSegments);
+  Check(rings.size()==2,"distinct elevation levels never merge");
+  Check(rings[0].closed && rings[0].steps.size()==4,"closed contour ring");
+  Check(!rings[1].closed && rings[1].steps.size()==1,"independent open contour");
+  std::vector<CS> const branch{{50,ca,cb,true},{50,cb,{0,.02},true},{50,cb,cc,true},
+      {50,{0,.0200001},{0,.03},true}};
+  auto const branches=terrain::StitchContours(branch);
+  Check(branches.size()==4,"branch and tiny gap remain separate");
+  for(auto const & p:branches)
+    Check(p.steps.size()==1 && !p.closed,"no guessed branch connection");
+  std::vector<CS> const same{{50,ca,cb,true},{50,ca,cb,true}};
+  auto const samePaths=terrain::StitchContours(same);
+  Check(samePaths.size()==1 && samePaths[0].steps[0].segment.hachureEligible,"same edge deduplicated");
+  std::vector<CS> const opposite{{50,ca,cb,true},{50,cb,ca,true}};
+  auto const oppositePaths=terrain::StitchContours(opposite);
+  Check(!oppositePaths[0].steps[0].segment.hachureEligible,"conflicting downhill direction disabled");
+  auto const oppositeMarks=terrain::PlaceContourMarks(oppositePaths,50,500,500,10);
+  Check(oppositeMarks.labels.size()==2 && oppositeMarks.hachures.empty(),"ambiguous edge labels only");
+  std::vector<CS> const reversed{{50,cb,ca,true}};
+  auto const reversedPaths=terrain::StitchContours(reversed);
+  Check(!reversedPaths[0].steps[0].forward,"original direction retained");
+  auto const reverseMarks=terrain::PlaceContourMarks(reversedPaths,50,500,300,10);
+  Check(reverseMarks.labels.size()==2 && reverseMarks.hachures.size()==3,"metric candidate counts");
+  for(auto const & h:reverseMarks.hachures)
+  {
+    Check(h.to.latitude>h.from.latitude,"reverse path mark still downhill");
+    Near(h.from.longitude,h.to.longitude,1e-12,"reverse path normal");
+  }
+  Near(reverseMarks.labels[0].tangentDegrees,90,1e-10,"label true-north tangent");
+  Check(terrain::PlaceContourMarks(reversedPaths,100,500,300,10).labels.empty(),"only major levels labelled");
+  std::vector<CS> const wholeLine{{50,ca,cb,true}};
+  std::vector<CS> const splitLine{{50,ca,{0,.004},true},{50,{0,.004},cb,true}};
+  auto const wholeMarks=terrain::PlaceContourMarks(terrain::StitchContours(wholeLine),50,500,300,10);
+  auto const splitMarks=terrain::PlaceContourMarks(terrain::StitchContours(splitLine),50,500,300,10);
+  Check(wholeMarks.hachures.size()==splitMarks.hachures.size(),"marks independent of subdivision");
+  for(std::size_t i=0;i<wholeMarks.hachures.size();++i)
+    Near(wholeMarks.hachures[i].from.longitude,splitMarks.hachures[i].from.longitude,1e-12,
+         "metric mark location independent of subdivision");
+  std::vector<CS> const dateSeam{{50,{0,179.9},{0,180},true},{50,{0,-180},{0,-179.9},true}};
+  Check(terrain::StitchContours(dateSeam).size()==2,"projection seams separate");
+  std::vector<CS> const badSeam{{50,{0,179.9},{0,-179.9},true}};
+  Throws([&]{(void)terrain::StitchContours(badSeam);},"world-spanning contour rejected");
+  Throws([&]{(void)terrain::PlaceContourMarks(reversedPaths,50,1,1,10,2);},"mark budget enforced");
+  auto disconnected=reversedPaths;
+  disconnected[0].steps.push_back({{50,{2,2},{2,3},true},true});
+  Throws([&]{(void)terrain::PlaceContourMarks(disconnected,50,500,500,10);},"disconnected path rejected");
+  ThrowsRuntimeError([&]{(void)terrain::StitchContours(reversed,contourStop.get_token());},"stitch cancellation");
+  ThrowsRuntimeError([&]{(void)terrain::PlaceContourMarks(reversedPaths,50,500,500,10,20,contourStop.get_token());},"mark cancellation");
+  terrain::Grid const wideContour(0,-180,1,180,2,2,terrain::Datum::Egm96,{0,100,0,100});
+  Throws([&]{(void)terrain::ExtractContours(wideContour,0,1,0,1,50);},"wide contour cell rejected");
+
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching: " << g_checks << " checks passed\n";
   return 0;
 }
