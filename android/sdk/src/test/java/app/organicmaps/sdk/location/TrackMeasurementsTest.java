@@ -36,6 +36,46 @@ public class TrackMeasurementsTest
     assertArrayEquals(new double[]{5,-2,0.1,500,1,1}, batch.encode(), 1e-10);
   }
 
+  @Test public void exactGpsHeightRequiresReliableFixAndOfflineModel()
+  {
+    TrackMeasurements.AltitudeNormalizer model=(lat,lon,h)->h-40;
+    assertEquals(0,TrackMeasurements.normalizedGnss(model,2,false,60,30,40,5),0);
+    assertEquals(-10,TrackMeasurements.normalizedGnss(model,2,false,60,30,30,5),0);
+    assertTrue(Double.isNaN(TrackMeasurements.normalizedGnss(null,2,false,60,30,40,5)));
+    for(int source:new int[]{1,3,4,5})
+      assertTrue(Double.isNaN(TrackMeasurements.normalizedGnss(model,source,false,60,30,40,5)));
+    assertTrue(Double.isNaN(TrackMeasurements.normalizedGnss(model,2,true,60,30,40,5)));
+    assertTrue(Double.isNaN(TrackMeasurements.normalizedGnss(model,2,false,60,30,40,-1)));
+    assertTrue(Double.isNaN(TrackMeasurements.normalizedGnss(model,2,false,60,30,40,31)));
+    assertTrue(Double.isNaN(TrackMeasurements.normalizedGnss(model,2,false,60,30,Double.NaN,5)));
+    var field=TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE;
+    var batch=new TrackMeasurements.Batch(field.bit,FIX,NOW,START);
+    batch.addPosition(field,123,1,2);
+    batch.addNormalizedGnss(Double.NaN);
+    batch.addNormalizedGnss(0);
+    assertArrayEquals(new double[]{13,0,-1,0,2,1},batch.encode(),0);
+  }
+
+  @Test public void legacyAutoPreferenceMigratesWithoutRelabelingExistingRecords()
+  {
+    var legacy=TrackMeasurements.Field.AUTO_ALTITUDE;
+    var baro=TrackMeasurements.Field.BAROMETER_EGM2008_ALTITUDE;
+    assertEquals(8,legacy.id);
+    assertEquals(14,baro.id);
+    assertEquals(baro.bit,TrackMeasurements.recordingMask(legacy.bit));
+    assertEquals(baro.bit,TrackMeasurements.recordingMask(legacy.bit|baro.bit));
+    assertFalse(java.util.Arrays.asList(TrackMeasurements.recordingFields()).contains(legacy));
+    assertTrue(TrackMeasurements.quantities(baro.bit).contains(Measurement.Quantity.AUTO_ALTITUDE_M));
+    assertTrue(TrackMeasurementGraph.isAltitude(baro));
+    assertTrue(TrackMeasurementGraph.isAltitude(TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE));
+    var batch=new TrackMeasurements.Batch(baro.bit,FIX,NOW,START);
+    batch.addMeasurement(baro,new Measurement("phone",baro.quantity,40,Double.NaN,FIX,false));
+    batch.addMeasurement(baro,new Measurement("phone",baro.quantity,40,Double.NaN,FIX-6_000_000_000L,true));
+    assertEquals(0,batch.encode().length);
+    batch.addMeasurement(baro,new Measurement("phone",baro.quantity,0,Double.NaN,FIX,true));
+    assertArrayEquals(new double[]{14,0,-1,0,1,1},batch.encode(),0);
+  }
+
   @Test public void positionFieldsAndMasks()
   {
     var speed = TrackMeasurements.Field.POSITION_SPEED;
@@ -49,6 +89,7 @@ public class TrackMeasurementsTest
     assertTrue(TrackMeasurements.quantities(speed.bit | altitude.bit).isEmpty());
     assertTrue(TrackMeasurements.validMask(0));
     assertTrue(TrackMeasurements.validMask(4095));
-    assertFalse(TrackMeasurements.validMask(4096));
+    assertTrue(TrackMeasurements.validMask(16383));
+    assertFalse(TrackMeasurements.validMask(16384));
   }
 }

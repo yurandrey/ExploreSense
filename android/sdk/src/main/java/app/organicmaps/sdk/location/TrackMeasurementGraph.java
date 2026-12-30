@@ -60,7 +60,9 @@ public final class TrackMeasurementGraph
     return field == TrackMeasurements.Field.PRESSURE_ALTITUDE ||
         field == TrackMeasurements.Field.CALIBRATED_ALTITUDE ||
         field == TrackMeasurements.Field.AUTO_ALTITUDE ||
-        field == TrackMeasurements.Field.ELLIPSOID_ALTITUDE;
+        field == TrackMeasurements.Field.ELLIPSOID_ALTITUDE ||
+        field == TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE ||
+        field == TrackMeasurements.Field.BAROMETER_EGM2008_ALTITUDE;
   }
 
   public static TrackMeasurementGraph altitudeProfile(TrackMeasurements.Field field, double[] data)

@@ -16,6 +16,7 @@ public class TrackRecorder
   private static int sessionMask=-1;
   private static long samplingStartedNs;
   private static TrackMeasurements.Source measurementSource;
+  private static TrackMeasurements.AltitudeNormalizer altitudeNormalizer;
   private static long restStartUtc, restStartElapsed;
 
   public static native void nativeStartTrackRecording();
@@ -53,6 +54,9 @@ public class TrackRecorder
   public static synchronized void setMeasurementSource(long token,TrackMeasurements.Source source)
   { if (isCurrentStart(token)) measurementSource=source; }
 
+  public static synchronized void setAltitudeNormalizer(long token,TrackMeasurements.AltitudeNormalizer normalizer)
+  { if (isCurrentStart(token)) altitudeNormalizer=normalizer; }
+
   public static synchronized long markStarting()
   {
     starting=true;
@@ -86,6 +90,7 @@ public class TrackRecorder
     ++generation;
     session=null;
     measurementSource=null;
+    altitudeNormalizer=null;
     starting=false;
     paused=true;
     nativeLastRecordedUtcMs(); // Drain queued samples before suspending the service.
@@ -134,6 +139,7 @@ public class TrackRecorder
     if (token!=generation) return;
     session=null;
     measurementSource=null;
+    altitudeNormalizer=null;
     starting=false;
   }
 
@@ -142,6 +148,7 @@ public class TrackRecorder
     ++generation;
     session=null;
     measurementSource=null;
+    altitudeNormalizer=null;
     sessionMask=-1;
     starting=paused=firstSample=false;
     sessionSettings=null;
@@ -167,6 +174,9 @@ public class TrackRecorder
           Build.VERSION.SDK_INT>=26 && fix.hasSpeedAccuracy()?fix.getSpeedAccuracyMetersPerSecond():-1,source);
     if (fix.hasAltitude())
       batch.addPosition(TrackMeasurements.Field.ELLIPSOID_ALTITUDE,fix.getAltitude(),vertical,source);
+    if ((sessionMask&TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE.bit)!=0 && fix.hasAltitude())
+      batch.addNormalizedGnss(TrackMeasurements.normalizedGnss(altitudeNormalizer,source,
+          fix.isFromMockProvider(),fix.getLatitude(),fix.getLongitude(),fix.getAltitude(),vertical));
     nativeRecordSample(fix.getTime(),fix.getLatitude(),fix.getLongitude(),fix.getAccuracy(),
         fix.hasAltitude() ? fix.getAltitude() : Double.NaN,
         fix.hasSpeed() ? fix.getSpeed() : -1,fix.hasBearing() ? fix.getBearing() : -1,vertical,firstSample,batch.encode());
