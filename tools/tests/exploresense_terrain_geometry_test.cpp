@@ -17,6 +17,7 @@
 #include "terrain/terrain_copernicus_surface.hpp"
 #include "terrain/terrain_coverage.hpp"
 #include "terrain/terrain_copernicus_import.hpp"
+#include "terrain/terrain_geoid.hpp"
 #include <bit>
 #include <zlib.h>
 
@@ -1923,6 +1924,75 @@ int main()
   Check(std::isnan(importedCache.HeightAt(importedRecord,1200,119)),
       "GeoTIFF to EST4 preserves cropped missing edge");
 
-  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file/cache/manifest/catalog/surface/coverage/import: " << g_checks << " checks passed\n";
+  // Match the Java Egm2008GridTest full-size synthetic PGM fixture.
+  using terrain::Egm2008Grid;
+  std::string const pgmHeader="P5\n# Description synthetic fixture\n# Offset -108\n# Scale 0.003\n4320 2161\n65535\n";
+  std::vector<std::uint8_t> pgm(pgmHeader.begin(),pgmHeader.end());
+  pgm.resize(pgmHeader.size()+Egm2008Grid::kSampleBytes);
+  for(int y=0;y<Egm2008Grid::kHeight;++y)
+    for(int x=0;x<Egm2008Grid::kWidth;++x)
+    {
+      auto const value=static_cast<std::uint16_t>(y==0?40000:y==Egm2008Grid::kHeight-1?30000:35000+2*y+x);
+      auto const index=pgmHeader.size()+2*(static_cast<std::size_t>(y)*Egm2008Grid::kWidth+static_cast<std::size_t>(x));
+      pgm[index]=static_cast<std::uint8_t>(value>>8);
+      pgm[index+1]=static_cast<std::uint8_t>(value&255);
+    }
+  {
+    MemoryHeightReader pgmReader(pgm);
+    auto const geoid=Egm2008Grid::ReadPgm(pgmReader);
+    Point const geoidPoint(60.025,30.025);
+    double const expectedGeoid=-108+.003*(35000+2*(90-60.025)*12+30.025*12);
+    Near(geoid.Separation(geoidPoint),expectedGeoid,1e-10,"geoid cubic affine interior");
+    Near(geoid.OrthometricHeight(geoidPoint,123),123-expectedGeoid,1e-10,"geoid H=h-N");
+    Near(geoid.Separation(Point(90,80)),12,1e-10,"geoid north pole");
+    Near(geoid.Separation(Point(-90,-120)),-18,1e-10,"geoid south pole");
+    Near(geoid.Separation(Point(45,180)),geoid.Separation(Point(45,-180)),0,"geoid date line exact");
+    Near(geoid.Separation(Point(45,179.999999)),geoid.Separation(Point(45,-179.999999)),1e-6,
+        "geoid date line continuous");
+    bool polarFinite=true;
+    for(int longitude=-180;longitude<180;longitude+=10)
+      for(double latitude:{89.99,-89.99,89.9,-89.9})
+        polarFinite &= std::isfinite(geoid.Separation(Point(latitude,longitude)));
+    Check(polarFinite,"geoid constrained polar stencils");
+    Throws([&]{(void)geoid.OrthometricHeight(geoidPoint,std::numeric_limits<double>::quiet_NaN());},
+        "geoid rejects nonfinite ellipsoid altitude");
+    ThrowsRuntimeError([&]{(void)Egm2008Grid::ReadPgm(pgmReader,contourStop.get_token());},"geoid cancellation");
+  }
+  {
+    auto malformed=pgm;
+    malformed[1]='2';
+    ThrowsRuntimeError([&]{(void)Egm2008Grid::ReadPgm(MemoryHeightReader(malformed));},"geoid PGM magic");
+    malformed=pgm;
+    malformed[pgmHeader.find("4320")+3]='1';
+    ThrowsRuntimeError([&]{(void)Egm2008Grid::ReadPgm(MemoryHeightReader(malformed));},"geoid dimensions");
+    malformed=pgm;
+    malformed[pgmHeader.find("65535")]='2';
+    ThrowsRuntimeError([&]{(void)Egm2008Grid::ReadPgm(MemoryHeightReader(malformed));},"geoid sample depth");
+    malformed=pgm;
+    malformed[pgmHeader.find("0.003")]='9';
+    ThrowsRuntimeError([&]{(void)Egm2008Grid::ReadPgm(MemoryHeightReader(malformed));},"geoid invalid scale");
+    malformed=pgm;
+    malformed[pgmHeader.size()+2]^=1;
+    ThrowsRuntimeError([&]{(void)Egm2008Grid::ReadPgm(MemoryHeightReader(malformed));},"geoid nonconstant pole");
+    malformed=pgm;
+    malformed.pop_back();
+    ThrowsRuntimeError([&]{(void)Egm2008Grid::ReadPgm(MemoryHeightReader(malformed));},"geoid truncated raster");
+    malformed=pgm;
+    malformed.push_back(0);
+    ThrowsRuntimeError([&]{(void)Egm2008Grid::ReadPgm(MemoryHeightReader(malformed));},"geoid trailing data");
+  }
+  {
+    std::vector<std::uint8_t> resource{'E','S','G','1'};
+    auto const hash=terrain::Sha256(pgm);
+    resource.insert(resource.end(),hash.begin(),hash.end());
+    resource.insert(resource.end(),pgm.begin(),pgm.end());
+    auto const grid=Egm2008Grid::ReadResource(MemoryHeightReader(resource));
+    Near(grid.Separation(Point(90,0)),12,1e-10,"ESG1 local resource verified");
+    resource[resource.size()-2*Egm2008Grid::kWidth*10]^=1;
+    ThrowsRuntimeError([&]{(void)Egm2008Grid::ReadResource(MemoryHeightReader(resource));},
+        "ESG1 interior corruption detected");
+  }
+
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file/cache/manifest/catalog/surface/coverage/import/geoid: " << g_checks << " checks passed\n";
   return 0;
 }
