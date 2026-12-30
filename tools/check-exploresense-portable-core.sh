@@ -32,6 +32,7 @@ trap 'rm -rf "$work"' EXIT
 "$work/exploresense-terrain-geometry"
 "$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
   libs/instruments/instrument_math.cpp \
+  libs/instruments/instrument_session.cpp \
   tools/tests/exploresense_instrument_test.cpp \
   -o "$work/exploresense-instruments"
 "$work/exploresense-instruments"

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "instruments/instrument_math.hpp"
+#include "instruments/instrument_session.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -198,5 +199,137 @@ int main()
   Near(turned->slopeDeg,tilted->slopeDeg,1e-10,"slope rotation invariant");
   Check(!FromGravity(0,0,0,0)&&!FromGravity(0,0,20,0)&&!FromGravity(kUnknown,0,9.81,0)&&
       !FromGravity(0,0,9.81,4),"invalid gravity rejected");
+  // Stopwatch and countdown cases match Java InstrumentMathTest and
+  // additionally exercise invalid timestamps and saturating arithmetic.
+  MonotonicTimer watch;
+  Check(watch.Start(1000),"stopwatch starts");
+  Check(watch.Value(999)==0&&watch.Value(4000)==3000,"stopwatch monotonic elapsed");
+  Check(!watch.Start(4000),"stopwatch repeated start ignored");
+  watch.Pause(4500);
+  Check(watch.Value(5000)==3500&&!watch.Running(5000),"stopwatch paused");
+  Check(watch.Start(10000)&&watch.Value(10250)==3750,"stopwatch resume");
+  watch.Pause(9999);
+  Check(watch.Running(10250),"invalid pause cannot stop stopwatch");
+  watch.Reset();
+  Check(watch.Value(20000)==0&&!watch.Running(20000),"stopwatch reset");
+  Check(!watch.Start(-1),"negative clock rejected");
+  constexpr auto maxClock=std::numeric_limits<std::int64_t>::max();
+  Check(watch.Start(0),"zero monotonic origin");
+  watch.Pause(maxClock-1);
+  Check(watch.Start(0)&&watch.Value(100)==maxClock,"stopwatch saturates without overflow");
+  Throws([]{MonotonicTimer invalid(false,1000);},"stopwatch has no countdown duration");
+  Throws([&]{watch.SetDuration(1000);},"stopwatch duration not mutable");
+
+  MonotonicTimer timer(true,5000);
+  Check(timer.Start(1000)&&timer.Value(3000)==3000,"countdown elapsed");
+  timer.Pause(3000);
+  Check(timer.Value(10000)==3000&&!timer.Running(10000),"countdown pause");
+  Check(timer.Start(20000)&&timer.Value(22999)==1,"countdown resume");
+  Check(timer.Value(23000)==0&&timer.Finished(100000)&&!timer.Running(100000),
+      "countdown stops at zero");
+  Check(!timer.Start(100000),"elapsed countdown requires reset");
+  timer.Reset();
+  Check(timer.Value(100001)==5000,"countdown reset");
+  timer.SetDuration(kMaxCountdownMs);
+  Check(kMaxCountdownMs==359999000&&timer.Value(100001)==kMaxCountdownMs,"99:59:59 maximum");
+  for(auto invalid:{std::int64_t{-1},std::int64_t{0},std::int64_t{999},std::int64_t{1001},
+      kMaxCountdownMs+1000,maxClock})
+    Throws([&]{timer.SetDuration(invalid);},"invalid countdown duration");
+  Check(timer.Duration()==kMaxCountdownMs,"invalid edit preserves duration");
+
+  auto deadline=DeadlineCountdown::Reset(5000).Start(1000);
+  Check(deadline.Duration()==5000&&deadline.Remaining()==5000&&deadline.Deadline()==6000,
+      "deadline state");
+  Check(deadline.Value(2500)==3500,"deadline elapsed");
+  Check(deadline.Start(2500).Deadline()==6000,"duplicate start does not move deadline");
+  Check(deadline.Pause(999).Deadline()==6000,"invalid pause preserves deadline");
+  auto restored=DeadlineCountdown::Restore(deadline.Duration(),deadline.Remaining(),deadline.Deadline(),true);
+  Check(restored.Running(5999)&&restored.Value(5999)==1,"same epoch restore");
+  Check(!restored.Due(5999)&&!restored.CompleteIfDue(5999),"no early completion");
+  Check(restored.Due(6000)&&!restored.Running(6000)&&restored.Value(100000)==0,"deadline reached");
+  auto completed=restored.CompleteIfDue(6000);
+  Check(completed&&completed->Deadline()==0&&completed->Remaining()==0,"completion state");
+  Check(!completed->Due(100000)&&!completed->CompleteIfDue(100000),"persisted completion not repeated");
+  auto paused=deadline.Pause(2500);
+  Check(paused.Value(100000)==3500&&!paused.Due(100000),"paused deadline stable");
+  Check(paused.Start(100000).Deadline()==103500,"resume paused deadline");
+  Check(restored.Start(100000).Deadline()==105000,"restart completed alarm");
+  Check(restored.Pause(6000).Deadline()==0,"pause due state");
+  auto reboot=DeadlineCountdown::Restore(5000,3500,10000,false);
+  Check(reboot.Deadline()==0&&reboot.Remaining()==5000&&!reboot.Due(maxClock),
+      "different or unknown clock epoch resets active countdown");
+  Check(DeadlineCountdown::Restore(5000,3500,0,false).Remaining()==3500,"paused state independent of epoch");
+  Check(DeadlineCountdown::Restore(5000,0,0,false).Remaining()==0,"completed state independent of epoch");
+  Check(DeadlineCountdown::Reset(5000).Start(-1).Deadline()==0,"invalid deadline start");
+  Throws([]{DeadlineCountdown invalid(1000,1001,0);},"remaining exceeds duration");
+  Throws([]{DeadlineCountdown invalid(1000,1000,999);},"deadline cannot precede elapsed origin");
+  Throws([]{DeadlineCountdown invalid(1000,0,5000);},"finished state cannot be armed");
+  Throws([]{DeadlineCountdown invalid(1000,1000,-1);},"negative deadline");
+  Throws([&]{(void)DeadlineCountdown::Reset(5000).Start(maxClock-4999);},"deadline overflow");
+  Check(DeadlineCountdown::Reset(5000).Start(maxClock-5000).Deadline()==maxClock,
+      "maximum representable deadline");
+  Check(deadline.Value(std::numeric_limits<std::int64_t>::min())==5000,"negative clock clamped safely");
+
+  StepSession steps;
+  Check(!steps.AcceptCounter(1000,sec,sec),"inactive counter rejected");
+  Check(steps.Start(StepMode::Cumulative,sec),"step counter started");
+  Check(!steps.Start(StepMode::Detector,sec),"mode locked until pause");
+  Check(!steps.AcceptCounter(999,sec-1,sec),"old event rejected at session start");
+  Check(!steps.AcceptCounter(1000,2*sec,sec),"future event rejected");
+  Check(steps.AcceptCounter(1000,sec,sec)&&steps.HasBaseline()&&steps.Count()==0,
+      "first sample establishes baseline without counting lifetime steps");
+  Check(steps.AcceptCounter(1012,2*sec,2*sec)&&steps.Count()==12,"cumulative step delta");
+  Check(!steps.AcceptCounter(1013,2*sec,2*sec)&&steps.Count()==12,"duplicate timestamp ignored");
+  Check(!steps.AcceptCounter(1013,sec,3*sec),"out-of-order event ignored");
+  Check(!steps.AcceptStep(3*sec,3*sec),"mixed detector event rejected");
+  for(double invalid:{kUnknown,-1.0,1012.5,9007199254740992.0,std::numeric_limits<double>::infinity()})
+    Check(!steps.AcceptCounter(invalid,3*sec,3*sec),"invalid cumulative sample");
+  Check(steps.AcceptCounter(2,3*sec,3*sec)&&steps.Count()==12,"hardware reset rebases");
+  Check(steps.AcceptCounter(4,4*sec,4*sec)&&steps.Count()==14,"delta after hardware reset");
+  steps.Pause();
+  Check(!steps.Active()&&!steps.HasBaseline()&&!steps.AcceptCounter(9,5*sec,5*sec),
+      "paused counter does not accumulate");
+  Check(steps.Start(StepMode::Cumulative,6*sec),"resume session");
+  Check(steps.AcceptCounter(30,6*sec,6*sec)&&steps.Count()==14,"paused steps not included");
+  Check(steps.AcceptCounter(33,7*sec,7*sec)&&steps.Count()==17,"resumed delta");
+  steps.Reset();
+  Check(!steps.Active()&&!steps.HasBaseline()&&steps.Count()==0,"reset pauses counting");
+  Check(!steps.AcceptCounter(34,8*sec,8*sec)&&!steps.AcceptStep(8*sec,8*sec),"late events after reset");
+  Check(!steps.Start(static_cast<StepMode>(9),8*sec)&&!steps.Start(StepMode::Detector,-1),
+      "invalid start mode and time");
+  StepSession detector(20);
+  Check(detector.Start(StepMode::Detector,sec),"restored count detector");
+  Check(detector.AcceptStep(sec,sec)&&!detector.AcceptStep(sec,sec),"detector duplicate rejected");
+  Check(!detector.AcceptCounter(20,2*sec,2*sec)&&detector.AcceptStep(2*sec,2*sec)&&detector.Count()==22,
+      "detector mode only");
+  detector.Pause();
+  Check(!detector.AcceptStep(3*sec,3*sec),"paused detector ignored");
+  StepSession saturated(maxClock-1);
+  Check(saturated.Start(StepMode::Cumulative,sec)&&saturated.AcceptCounter(0,sec,sec)&&
+      saturated.AcceptCounter(10,2*sec,2*sec)&&saturated.Count()==maxClock,"step count saturates");
+  Throws([]{StepSession invalid(-1);},"negative restored count");
+
+  HeadingAnimation animation;
+  Check(std::isnan(animation.Value(0))&&!animation.Running(0),"missing compass heading");
+  Check(animation.Retarget(359,0)&&animation.Retarget(1,100),"compass target across north");
+  Near(animation.Value(225),0,1e-10,"compass shortest clockwise arc");
+  Check(animation.Retarget(350,225),"compass retarget mid-transition");
+  Near(animation.Value(225),0,1e-10,"compass retarget continuous");
+  Near(animation.Value(350),355,1e-10,"compass smooth easing midpoint");
+  Check(animation.Retarget(350,350),"duplicate compass target");
+  Near(animation.Value(475),350,1e-10,"duplicate target does not delay completion");
+  Check(!animation.Running(475),"compass animation complete");
+  Check(!animation.Retarget(90,349),"stale compass update ignored");
+  Check(animation.Retarget(kUnknown,500)&&std::isnan(animation.Value(500)),"invalid heading removes arrow");
+  Check(!animation.Retarget(90,499),"stale update cannot restore missing arrow");
+  animation.Clear();
+  Check(animation.Retarget(1,600)&&animation.Retarget(359,700),"compass reverse seam");
+  Near(animation.Value(825),0,1e-10,"compass shortest counterclockwise arc");
+  Near(animation.Value(maxClock),359,1e-10,"compass elapsed overflow safe");
+  Check(!animation.Running(maxClock)&&!animation.Retarget(0,-1),"invalid animation clock");
+  animation.Clear();
+  Check(animation.Retarget(0,maxClock-100)&&animation.Retarget(90,maxClock-50),"compass high clock");
+  Near(animation.Value(maxClock),9.36,1e-10,"compass at int64 clock boundary");
+
   std::cout<<"ExploreSense portable instruments: "<<checks<<" checks passed\n";
 }
