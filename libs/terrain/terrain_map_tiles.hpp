@@ -25,6 +25,13 @@ struct MapTileKey
 // to one standard XYZ tile. The adapter rejects it instead of shifting.
 MapTileKey FromCenteredMapTile(int engineZoom, int x, int y);
 
+// Exact projected tile bounds in the engine's Mercator degree units.
+struct MapTileBounds
+{
+  double west, south, east, north;
+};
+MapTileBounds ProjectedTileBounds(MapTileKey key);
+
 struct MapTileStyle
 {
   int side = 256;
@@ -39,6 +46,29 @@ struct MapTileStyle
 struct MapTileImage
 {
   std::vector<std::uint32_t> argb;
+};
+
+// Texture upload uses explicit byte channels, independent of CPU endian.
+// Straight alpha matches the existing Drape texturing shader.
+std::vector<std::uint8_t> MapTileRgba(MapTileImage const & image, int side);
+
+struct MapTileFrameEntry
+{
+  MapTileKey key;
+  std::shared_ptr<MapTileImage const> image;
+};
+
+// Immutable-by-contract CPU snapshot for one render pass. One zoom only,
+// no overlap or cross-zoom alpha accumulation. Revision is monotonically
+// allocated by the render owner, generation identifies dataset/style.
+// Empty entries clear the layer. The frame holds shared pixel ownership.
+struct MapTileFrame
+{
+  std::uint64_t revision, generation;
+  int side;
+  float opacity;
+  std::vector<MapTileFrameEntry> entries;
+  void Validate() const;
 };
 
 struct MapTileJob
@@ -74,6 +104,7 @@ public:
   bool Fail(MapTileJob const & job);
   void RetryFailures();
   std::shared_ptr<MapTileImage const> Find(MapTileKey key);
+  MapTileFrame Snapshot(std::uint64_t revision, float opacity) const;
   std::uint64_t Generation() const { return m_generation; }
   std::size_t CachedCount() const { return m_cache.size(); }
   std::size_t CachedBytes() const;

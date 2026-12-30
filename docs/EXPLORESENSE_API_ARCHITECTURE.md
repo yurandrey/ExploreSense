@@ -805,3 +805,32 @@ call Invalidate on every dataset mutation, discard stale uploads and
 handle graphics context loss. Actual Drape GPU integration remains open.
 Existing MWM isolines manager is retained; generated DEM contours are a
 separate source and must not silently mix with precomputed isolines.
+
+### V0.5.2 Drape raster pass
+
+MapTileFrame is a validated bounded single-zoom CPU snapshot with explicit
+owner revision, dataset/style generation and opacity. Snapshot includes
+only currently visible complete tiles. ProjectedTileBounds converts XYZ
+to the exact engine Mercator-degree rect; MapTileRgba explicitly converts
+straight ARGB8888 values to RGBA8 bytes independent of machine endianness.
+New portable assertions cover geometry, alpha/channel order, complete
+image sizes, immutable frame ownership, opacity, duplicate/mixed zoom
+rejection and invalidation.
+
+DrapeEngine::SetTerrainRasterFrame sends CPU-only snapshots on the normal
+render queue. TerrainRasterRenderer accepts strictly increasing revisions,
+reuses unchanged textures within the same generation, clears old textures
+on generation change or removal and preserves CPU state across graphics
+context recreation. Uses the existing Texturing shader, dp::Texture and
+MeshObject abstraction (no direct GL/Vulkan calls). North-up, nearest
+filter to avoid blending missing transparent samples, straight alpha.
+Draws after base 2D geometry and before user lines, 3D buildings, route,
+POI/text and GUI; skips mismatched zoom and offscreen rectangles. Opacity
+is applied by the existing shader. The base road/area geometry is already
+drawn, so this is a tint over roads, not a fully split base-map pass.
+Default is empty/disabled. No producer or UI settings wired yet:
+Framework owner still must schedule viewport, data mutation notifications,
+coalesced monotonic frames and physical worker cancellation. No automatic
+tile upload until explicit frames arrive. Render-side GPU allocation,
+texture orientation and shader behavior require full engine/Android tests;
+portable checks do not compile Drape. No APK request.

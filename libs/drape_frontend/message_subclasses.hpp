@@ -22,6 +22,7 @@
 #include "drape_frontend/user_event_stream.hpp"
 #include "drape_frontend/user_mark_shapes.hpp"
 #include "drape_frontend/user_marks_provider.hpp"
+#include "terrain/terrain_map_tiles.hpp"
 
 #include "drape/accessibility_data.hpp"
 #include "drape/pointers.hpp"
@@ -1221,6 +1222,17 @@ public:
 private:
   std::string m_id;
   bool m_removeAll;
+};
+
+// CPU-only snapshot: survives graphics context recreation.
+class TerrainRasterFrameMessage : public Message
+{
+public:
+  explicit TerrainRasterFrameMessage(terrain::MapTileFrame frame) : m_frame(std::move(frame)) {}
+  Type GetType() const override { return Type::TerrainRasterFrame; }
+  terrain::MapTileFrame && AcceptFrame() { return std::move(m_frame); }
+private:
+  terrain::MapTileFrame m_frame;
 };
 
 class DrapeApiFlushMessage : public Message

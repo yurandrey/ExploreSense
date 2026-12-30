@@ -183,6 +183,8 @@ set(SRC
   text_shape.hpp
   threads_commutator.cpp
   threads_commutator.hpp
+  terrain_raster_renderer.cpp
+  terrain_raster_renderer.hpp
   tile_info.cpp
   tile_info.hpp
   tile_key.cpp
@@ -224,6 +226,7 @@ target_link_libraries(${PROJECT_NAME}
     shaders
     traffic
     transit
+    terrain
   PRIVATE
     cppjansson
     editor

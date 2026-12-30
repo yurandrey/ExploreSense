@@ -82,6 +82,7 @@ public:
     DrapeApiAddLines,
     DrapeApiRemove,
     DrapeApiFlush,
+    TerrainRasterFrame,
     SetCustomFeatures,
     RemoveCustomFeatures,
     SetTrackedFeatures,

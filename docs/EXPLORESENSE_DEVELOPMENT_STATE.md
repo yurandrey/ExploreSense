@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — Drape raster frame and texture pass (2026-12-30)
+
+Source 0e3d71d: Linux/Windows native jobs and Repository Check 52837584544 passed; Java standalone terrain step still running at initial review. Added bounded single-zoom immutable render frames, explicit RGBA packing and projected bounds tests, new Drape render-thread texture/mesh pass using existing Texturing shader, alpha and context cleanup. No producer/viewport worker or UI yet, full Drape build unverified. EGM2008 and Codeberg blockers remain open. No user APK or emulator rerun requested. Verification pending.
+
+
 ## V0.5.2 — renderer tile addressing and bounded CPU cache (2026-12-30)
 
 Source a4f06c7: Repository Check 52836207115 passed; 250 Java and seven host JNI cases passed, but portable terrain suite failed on a synthetic missing Reading with height zero. Corrected fixture to NaN. New shared tile coordinator maps signed north-up Drape keys to XYZ, retains bounded complete CPU images, uses generation/ticket rejection, viewport priorities and explicit retry; tests added to portable suite. GPU textures/scheduling/UI not connected. Prior provider real DEM passes retained; EGM2008 router/mirror loop and Codeberg dependency preflight remain unresolved. No emulator rerun or user APK request. Verification pending.

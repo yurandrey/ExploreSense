@@ -25,6 +25,7 @@
 #include "drape_frontend/screen_quad_renderer.hpp"
 #include "drape_frontend/selection_shape.hpp"
 #include "drape_frontend/traffic_renderer.hpp"
+#include "drape_frontend/terrain_raster_renderer.hpp"
 #include "drape_frontend/transit_scheme_builder.hpp"
 #include "drape_frontend/transit_scheme_renderer.hpp"
 #include "drape_frontend/user_mark_shapes.hpp"
@@ -177,6 +178,7 @@ private:
 FrontendRenderer::FrontendRenderer(Params && params)
   : BaseRenderer(ThreadsCommutator::RenderThread, params)
   , m_trafficRenderer(new TrafficRenderer())
+  , m_terrainRasterRenderer(new TerrainRasterRenderer())
   , m_transitSchemeRenderer(new TransitSchemeRenderer())
   , m_drapeApiRenderer(new DrapeApiRenderer())
   , m_overlayTree(new dp::OverlayTree(VisualParams::Instance().GetVisualScale()))
@@ -928,6 +930,14 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     break;
   }
 
+  case Message::Type::TerrainRasterFrame:
+  {
+    ref_ptr<TerrainRasterFrameMessage> msg = message;
+    if(m_terrainRasterRenderer->SetFrame(msg->AcceptFrame()))
+      m_forceUpdateScene = true;
+    break;
+  }
+
   case Message::Type::DrapeApiFlush:
   {
     ref_ptr<DrapeApiFlushMessage> msg = message;
@@ -1473,6 +1483,9 @@ void FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
     m_viewport.Apply(m_context);
 
     Render2dLayer(modelView);
+    // Terrain tint over base geometry, below labels, routes, POIs and GUI.
+    m_terrainRasterRenderer->Render(m_context,make_ref(m_gpuProgramManager),
+        modelView,GetCurrentZoom(),m_frameValues);
     RenderUserMarksLayer(modelView, DepthLayer::UserLineLayer);
 
     RenderOverlayUnderBuildingLayer(modelView);
@@ -2483,6 +2496,7 @@ void FrontendRenderer::OnContextDestroy()
   m_routeRenderer->ClearContextDependentResources();
   m_gpsTrackRenderer->ClearRenderData();
   m_trafficRenderer->ClearContextDependentResources();
+  m_terrainRasterRenderer->ClearContextDependentResources();
   m_drapeApiRenderer->Clear();
   m_postprocessRenderer->ClearContextDependentResources();
   m_transitSchemeRenderer->ClearContextDependentResources(nullptr /* overlayTree */);
@@ -2642,6 +2656,7 @@ void FrontendRenderer::ReleaseResources()
   m_routeRenderer.reset();
   m_buildingsFramebuffer.reset();
   m_screenQuadRenderer.reset();
+  m_terrainRasterRenderer.reset();
   m_trafficRenderer.reset();
   m_transitSchemeRenderer.reset();
   m_postprocessRenderer.reset();

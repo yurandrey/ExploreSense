@@ -884,6 +884,13 @@ void DrapeEngine::UpdateTransitScheme(TransitDisplayInfos && transitDisplayInfos
                                   MessagePriority::Normal);
 }
 
+void DrapeEngine::SetTerrainRasterFrame(terrain::MapTileFrame frame)
+{
+  frame.Validate();
+  m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread,
+      make_unique_dp<TerrainRasterFrameMessage>(std::move(frame)),MessagePriority::Normal);
+}
+
 void DrapeEngine::EnableIsolines(bool enable)
 {
   m_threadCommutator->PostMessage(ThreadsCommutator::ResourceUploadThread,

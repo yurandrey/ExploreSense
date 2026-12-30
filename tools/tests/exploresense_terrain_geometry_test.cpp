@@ -351,6 +351,28 @@ void MapTileCacheTests()
   Throws([&] { (void)cache.Publish(*first,MapTileImage{}); },"Reject partial texture");
   Check(cache.Publish(*first,std::move(image)),"Publish requested texture");
   Check(cache.Find(a) && cache.CachedBytes()==64,"Texture cache bytes");
+  auto const bounds=ProjectedTileBounds(MapTileKey{1,1,0});
+  Check(bounds.west==0 && bounds.south==0 && bounds.east==180 && bounds.north==180,
+      "North-east XYZ texture bounds");
+  auto const rgba=MapTileRgba(MapTileImage{{0x80402010u}},1);
+  Check(rgba==std::vector<std::uint8_t>{64,32,16,128},"Explicit RGBA byte channels");
+  auto const clearRgba=MapTileRgba(MapTileImage{{0}},1);
+  Check(clearRgba==std::vector<std::uint8_t>{0,0,0,0},"Transparent texel");
+  Throws([] { (void)MapTileRgba(MapTileImage{{0}},2); },"Reject bad texture size");
+  auto const frame=cache.Snapshot(1,0.5f);
+  Check(frame.entries.size()==1 && frame.entries.front().key==a &&
+        frame.entries.front().image==cache.Find(a) && frame.opacity==0.5f,"Visible immutable frame");
+  Throws([&] { (void)cache.Snapshot(0,0.5f); },"Frame revision required");
+  Throws([&] { (void)cache.Snapshot(2,1.1f); },"Frame opacity bounds");
+  auto invalid=frame;
+  invalid.entries.push_back(invalid.entries.front());
+  Throws([&] { invalid.Validate(); },"Reject duplicate frame tile");
+  invalid=frame;
+  invalid.entries.front().image.reset();
+  Throws([&] { invalid.Validate(); },"Reject missing CPU texture");
+  invalid=frame;
+  invalid.entries.push_back({MapTileKey{15,16384,16384},frame.entries.front().image});
+  Throws([&] { invalid.Validate(); },"Reject mixed zoom frame");
   auto second=cache.Next();
   Check(second && second->key==b,"Next visible texture");
   cache.SetViewport(std::array{a,c});
@@ -379,6 +401,7 @@ void MapTileCacheTests()
   Check(retry && retry->key==b,"Explicit retry");
   cache.Invalidate(MapTileStyle{4,MapRasterLayer::Slope,315,30});
   Check(!cache.Publish(*retry,CalculateMapTile(flat,*retry)),"Reject old layer");
+  Check(cache.Snapshot(3,0).entries.empty(),"Invalidation clears display frame");
   Throws([&] { cache.SetViewport(std::array{a,a}); },"Duplicate viewport");
   Throws([&] { cache.SetViewport(std::array{a,b,c}); },"Bounded viewport");
   auto slope=cache.Next();

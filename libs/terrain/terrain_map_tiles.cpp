@@ -21,6 +21,48 @@ MapTileKey FromCenteredMapTile(int engineZoom,int x,int y)
     throw std::invalid_argument("Centered tile outside world");
   return {engineZoom-1,x+half,half-1-y};
 }
+MapTileBounds ProjectedTileBounds(MapTileKey key)
+{
+  key.Validate();
+  double const step=360.0/static_cast<double>(1<<key.zoom);
+  double const west=-180.0+key.x*step;
+  double const north=180.0-key.y*step;
+  return {west,north-step,west+step,north};
+}
+
+std::vector<std::uint8_t> MapTileRgba(MapTileImage const & image,int side)
+{
+  if(side<1 || side>Raster::kMaxSide ||
+      image.argb.size()!=static_cast<std::size_t>(side*side))
+    throw std::invalid_argument("Invalid texture image");
+  std::vector<std::uint8_t> bytes;
+  bytes.reserve(image.argb.size()*4);
+  for(auto pixel:image.argb)
+  {
+    bytes.push_back(static_cast<std::uint8_t>(pixel>>16));
+    bytes.push_back(static_cast<std::uint8_t>(pixel>>8));
+    bytes.push_back(static_cast<std::uint8_t>(pixel));
+    bytes.push_back(static_cast<std::uint8_t>(pixel>>24));
+  }
+  return bytes;
+}
+
+void MapTileFrame::Validate() const
+{
+  if(revision==0 || generation==0 || side<1 || side>Raster::kMaxSide ||
+      !(opacity>=0.0f && opacity<=1.0f) || entries.size()>MapTileCache::kMaxVisible)
+    throw std::invalid_argument("Invalid terrain render frame");
+  std::set<MapTileKey> keys;
+  for(auto const & entry:entries)
+  {
+    entry.key.Validate();
+    if(entry.key.zoom!=entries.front().key.zoom ||
+        !keys.insert(entry.key).second || !entry.image ||
+        entry.image->argb.size()!=static_cast<std::size_t>(side*side))
+      throw std::invalid_argument("Invalid terrain frame tile");
+  }
+}
+
 void MapTileStyle::Validate() const
 {
   MapRasterRequest{0,0,0,side,azimuth,elevation}.Validate();
@@ -148,6 +190,17 @@ std::shared_ptr<MapTileImage const> MapTileCache::Find(MapTileKey key)
   if(it==m_cache.end()) return {};
   Touch(it->second);
   return it->second.image;
+}
+MapTileFrame MapTileCache::Snapshot(std::uint64_t revision,float opacity) const
+{
+  MapTileFrame frame{revision,m_generation,m_style.side,opacity,{}};
+  for(auto key:m_visible)
+  {
+    auto const it=m_cache.find(key);
+    if(it!=m_cache.end()) frame.entries.push_back({key,it->second.image});
+  }
+  frame.Validate();
+  return frame;
 }
 std::size_t MapTileCache::CachedBytes() const
 {

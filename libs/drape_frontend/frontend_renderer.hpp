@@ -71,6 +71,7 @@ class ScreenQuadRenderer;
 class SelectionShape;
 class SelectObjectMessage;
 class TrafficRenderer;
+class TerrainRasterRenderer;
 class TransitSchemeRenderer;
 struct ArrowBorders;
 struct BaseSubrouteData;
@@ -344,6 +345,7 @@ private:
 
   drape_ptr<RouteRenderer> m_routeRenderer;
   drape_ptr<TrafficRenderer> m_trafficRenderer;
+  drape_ptr<TerrainRasterRenderer> m_terrainRasterRenderer;
   drape_ptr<TransitSchemeRenderer> m_transitSchemeRenderer;
   drape_ptr<dp::Framebuffer> m_buildingsFramebuffer;
   drape_ptr<ScreenQuadRenderer> m_screenQuadRenderer;

@@ -14,6 +14,7 @@
 #include "drape_frontend/route_shape.hpp"
 #include "drape_frontend/scenario_manager.hpp"
 #include "drape_frontend/selection_shape.hpp"
+#include "terrain/terrain_map_tiles.hpp"
 
 #include "drape/accessibility_presenter.hpp"
 #include "drape/drape_global.hpp"
@@ -242,6 +243,9 @@ public:
   void ClearAllTransitSchemeCache();
 
   void EnableIsolines(bool enable);
+  // One owner posts coalesced, monotonically revised CPU frames. No GPU
+  // work on caller thread. Empty frame disables/clears the terrain layer.
+  void SetTerrainRasterFrame(terrain::MapTileFrame frame);
 
   void SetFontScaleFactor(double scaleFactor);
 
