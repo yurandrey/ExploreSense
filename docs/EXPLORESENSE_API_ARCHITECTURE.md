@@ -654,3 +654,21 @@ visible. Host JNI test exercises the production route entry point, parity
 with Java, busy lease, cancellation, reentrant mutation guard and
 conservative absence proof. Other map tools and production geoid remain
 on the previous path. No new network behavior or APK request.
+
+## Production geoid conversion (V0.5.1)
+
+GeoidData now owns one NativeGeoidCache for the existing verified ESG1
+resource. The live PhoneMeasurements GNSS conversion already calls
+GeoidData.normalize on a storage worker, and now uses the native cubic
+EGM2008 interpolation. The Java installer, archive pin, network allowlist,
+nonmock GNSS/accuracy/epoch checks and existing Java pressure-reference
+estimator are unchanged. Non-WGS84 inputs retain the existing explicit
+datum contract; no implicit network or Java fallback for damaged resources.
+One handle retained, closed on invalidation, failed read or install; ordinary
+file changes detected by canonical path/size/mtime. This is a private
+immutable-resource contract, not detection of hostile same-metadata edits.
+Thread interruption is checked before/after native load; cannot interrupt
+an in-progress JNI file read yet. Host JNI tests compare nonconstant grid
+at interior, poles and date line, validate cache lifetime and damage;
+additional Android Context test uses isolated app cache. Java parser
+retained for installer verification and regression tests.

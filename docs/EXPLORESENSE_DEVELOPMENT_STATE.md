@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.1 — production native geoid normalization (2026-12-30)
+
+Source 5524815: Repository Check 52828492587 passed; Linux/Windows portable jobs passed, Java and first Emulator Check 52828492565 running at start of this slice. NativeGeoidCache now supplies production GeoidData.normalize and state/installation readback; existing GNSS validation, pinned installer and pressure-reference logic retained. Added host/ART geoid cache parity and Android application-service test. Six required emulator cases for this source. No new emulator marker while initial run is active; next integration checkpoint verifies latest source. No user APK request. Verification pending.
+
+
 ## V0.5 integration — Android emulator verification (2026-12-30)
 
 Previous source 43e0272 passed [Core Check 52827123630](https://github.com/yurandrey/ExploreSense/actions/runs/52827123630) and Repository Check 52827123578, including the production route JNI path. User approved hybrid checkpoints and emulator testing. Added independent request-gated Android Emulator Check, actual WebDebug x86_64 AndroidTest, shared deterministic TIFF fixture, host JNI parity suite on ART and app private-storage/route instrumentation. Four required test methods; fresh XML checked, only diagnostics retained. First authorized emulator request included. No user ARM64 APK request, no release signing. See [emulator verification](EXPLORESENSE_EMULATOR_TESTS.md). First run pending.

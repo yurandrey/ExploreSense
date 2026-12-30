@@ -18,6 +18,36 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public final class AndroidTerrainIntegrationTest
 {
+  @Test public void privateGeoidService() throws Exception
+  {
+    Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
+    File root=new File(target.getCacheDir(),"geoid-ci-"+UUID.randomUUID());
+    assertTrue(root.mkdir());
+    Context context=new android.content.ContextWrapper(target)
+    { @Override public File getFilesDir() { return root; } };
+    var point=new TerrainGeometry.Point(60.025,30.025);
+    var ellipsoid=new HeightReference.Height(123,TerrainGrid.Datum.WGS84_ELLIPSOID);
+    var normalized=new HeightReference.Height(20,TerrainGrid.Datum.EGM2008);
+    try
+    {
+      assertEquals(GeoidData.State.MISSING,GeoidData.state(context));
+      assertSame(normalized,GeoidData.normalize(context,normalized,null));
+      assertThrows(java.io.IOException.class,()->GeoidData.normalize(context,ellipsoid,point));
+      File file=new File(new File(root,"geoid"),"egm2008-5.esg");
+      GeoidFixture.write(file,true);
+      assertEquals(GeoidData.State.READY,GeoidData.state(context));
+      var actual=GeoidData.normalize(context,ellipsoid,point);
+      double expected=123-(-108+.003*(35000+2*(90-60.025)*12+30.025*12));
+      assertEquals(TerrainGrid.Datum.EGM2008,actual.datum());
+      assertEquals(expected,actual.meters(),1e-8);
+      GeoidFixture.corrupt(file);
+      assertEquals(GeoidData.State.DAMAGED,GeoidData.state(context));
+      assertThrows(java.io.IOException.class,()->GeoidData.normalize(context,ellipsoid,point));
+      assertTrue(file.isFile());
+    }
+    finally { GeoidData.releaseCache(); }
+  }
+
   @Test public void privateImportSelectionAndNativeRoute() throws Exception
   {
     Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();

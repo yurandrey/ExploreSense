@@ -18,9 +18,7 @@ public final class GeoidData
 {
   public enum State { MISSING, READY, DAMAGED }
   private static final long LIMIT=32L*1024*1024;
-  private static File cachedFile;
-  private static long cachedLength,cachedModified;
-  private static Egm2008Grid cached;
+  private static final NativeGeoidCache CACHE=new NativeGeoidCache();
   private GeoidData() {}
 
   private static File directory(Context context) throws IOException
@@ -31,52 +29,44 @@ public final class GeoidData
     return dir;
   }
 
-  private static void clear()
-  { cached=null;cachedFile=null;cachedLength=0;cachedModified=0; }
-
-  public static synchronized Egm2008Grid load(Context context) throws IOException
-  {
-    File dir=directory(context),file=Egm2008Resource.destination(dir);
-    if(cached!=null && file.equals(cachedFile) && file.isFile() &&
-        file.length()==cachedLength && file.lastModified()==cachedModified)
-      return cached;
-    clear();
-    long length=file.length(),modified=file.lastModified();
-    Egm2008Grid grid=Egm2008Resource.open(dir);
-    if(length!=file.length() || modified!=file.lastModified())
-      throw new IOException("Geoid resource changed during read");
-    cachedFile=file;cachedLength=length;cachedModified=modified;cached=grid;
-    return grid;
-  }
-
   public static synchronized State state(Context context)
   {
     try
     {
       File file=Egm2008Resource.destination(directory(context));
-      if(!file.exists()) { clear();return State.MISSING; }
-      load(context);return State.READY;
+      if(!file.exists()) { CACHE.close();return State.MISSING; }
+      CACHE.verify(file);
+      return State.READY;
     }
-    catch(IOException e) { clear();return State.DAMAGED; }
+    catch(IOException e) { CACHE.close();return State.DAMAGED; }
   }
 
   /** Normalize only a declared ellipsoidal height; already-normalized
    * values never require a resource read or another correction. */
-  public static HeightReference.Height normalize(Context context,HeightReference.Height height,
+  public static synchronized HeightReference.Height normalize(Context context,HeightReference.Height height,
       TerrainGeometry.Point point) throws IOException
   {
     if(height==null) throw new IllegalArgumentException("Missing height");
-    return HeightReference.normalize(height,point,
-        height.datum()==TerrainGrid.Datum.WGS84_ELLIPSOID?load(context):null);
+    if(height.datum()!=TerrainGrid.Datum.WGS84_ELLIPSOID)
+      return HeightReference.normalize(height,point,null);
+    try
+    {
+      return CACHE.normalize(Egm2008Resource.destination(directory(context)),height,point);
+    }
+    catch(IOException failure) { CACHE.close();throw failure; }
   }
 
   /** No background acquisition: only an explicit download action calls this. */
   public static synchronized boolean install(Context context,BooleanSupplier stop) throws IOException
   {
+    CACHE.close();
     boolean created=Egm2008Resource.install(directory(context),url->open(url,stop),stop);
-    clear();load(context);
+    CACHE.verify(Egm2008Resource.destination(directory(context)));
     return created;
   }
+
+  /** Explicit invalidation for owner maintenance and isolated app tests. */
+  static synchronized void releaseCache() { CACHE.close(); }
 
   private static InputStream open(URL url,BooleanSupplier stop) throws IOException
   {

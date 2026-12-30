@@ -23,13 +23,14 @@ builds or changes to `.github/exploresense-build-request.txt`.
 
 ## Initial required tests
 
-Reuse the host JNI suite on Android ART (three tests: ESD4/EST4 parity,
-production route surface and lease, ESG1 and handle limits). Shared test-only
+Reuse the host JNI suite on Android ART (four tests: ESD4/EST4 parity,
+production route surface and lease, ESG1/handle limits, native geoid cache). Shared test-only
 TIFF fixture generates deterministic values without provider traffic.
-The fourth test exercises the actual application Context, private directory,
+The application route test exercises the actual application Context, private directory,
 ContentResolver file import, persisted selection, TerrainData route/profile
 path, cancellation, verification and no-selection behavior. Run offline
-with airplane mode enabled after boot. Verify all four test names in fresh
+with airplane mode enabled after boot. A separate application geoid-service test covers missing/ready/damaged and WGS84 normalization.
+Verify all six test names in fresh
 JUnit XML; missing/skipped/failing required tests are errors. No test-only
 code in production source sets. Test files remain only in the wiped CI AVD.
 

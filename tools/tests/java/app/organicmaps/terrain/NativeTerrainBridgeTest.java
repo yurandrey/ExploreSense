@@ -6,10 +6,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.security.MessageDigest;
-import java.util.Arrays;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -115,17 +111,56 @@ public final class NativeTerrainBridgeTest
     assertFalse(catalog.list().get(1).available());
   }
 
+  @Test public void nativeGeoidCachePreservesDatumAndInvalidates() throws Exception
+  {
+    var point=new TerrainGeometry.Point(60.025,30.025);
+    var ellipsoid=new HeightReference.Height(123,TerrainGrid.Datum.WGS84_ELLIPSOID);
+    var normalized=new HeightReference.Height(20,TerrainGrid.Datum.EGM2008);
+    File directory=folder.newFolder();
+    File file=new File(directory,"egm2008-5.esg");
+    try(var cache=new NativeGeoidCache())
+    {
+      assertSame(normalized,cache.normalize(file,normalized,null));
+      assertThrows(IOException.class,()->cache.normalize(file,
+          new HeightReference.Height(20,TerrainGrid.Datum.EGM96),point));
+      assertThrows(IOException.class,()->cache.normalize(file,ellipsoid,point));
+      GeoidFixture.write(file,true);
+      cache.verify(file);
+      var javaGrid=Egm2008Resource.open(directory);
+      for(var p:new TerrainGeometry.Point[]{point,new TerrainGeometry.Point(90,80),
+          new TerrainGeometry.Point(-90,-120),new TerrainGeometry.Point(45,180),
+          new TerrainGeometry.Point(45,-180)})
+      {
+        var result=cache.normalize(file,ellipsoid,p);
+        assertEquals(TerrainGrid.Datum.EGM2008,result.datum());
+        assertEquals(javaGrid.orthometricHeight(p,123),result.meters(),1e-8);
+      }
+      Thread.currentThread().interrupt();
+      try { assertThrows(java.io.InterruptedIOException.class,()->cache.normalize(file,ellipsoid,point)); }
+      finally { Thread.interrupted(); }
+      GeoidFixture.corrupt(file);
+      assertThrows(IOException.class,()->cache.normalize(file,ellipsoid,point));
+      assertTrue(file.isFile());
+      GeoidFixture.write(file,false);
+      assertEquals(111,cache.normalize(file,ellipsoid,point).meters(),1e-8);
+      assertTrue(file.delete());
+      assertThrows(IOException.class,()->cache.normalize(file,ellipsoid,point));
+      // Error invalidation released the cached handle.
+      GeoidFixture.write(file,false);
+      try(var a=NativeTerrain.openGeoid(file);var b=NativeTerrain.openGeoid(file);
+          var c=NativeTerrain.openGeoid(file);var d=NativeTerrain.openGeoid(file))
+      {
+        for(var handle:new NativeTerrain.Geoid[]{a,b,c,d})
+          assertEquals(111,handle.orthometricHeight(60,24,123),1e-8);
+        assertThrows(IOException.class,()->cache.verify(file));
+      }
+    }
+  }
+
   @Test public void geoidAndHandleCapacity() throws Exception
   {
     File file=folder.newFile("egm2008-5.esg");
-    byte[] header="P5\n# Offset -108\n# Scale 0.003\n4320 2161\n65535\n".getBytes(StandardCharsets.US_ASCII);
-    byte[] pgm=Arrays.copyOf(header,header.length+2*4320*2161);
-    for(int i=header.length;i<pgm.length;i+=2) { pgm[i]=(byte)0x9c;pgm[i+1]=0x40; }
-    try(var out=Files.newOutputStream(file.toPath()))
-    {
-      out.write("ESG1".getBytes(StandardCharsets.US_ASCII));
-      out.write(MessageDigest.getInstance("SHA-256").digest(pgm));out.write(pgm);
-    }
+    GeoidFixture.write(file,false);
     try(var a=NativeTerrain.openGeoid(file);var b=NativeTerrain.openGeoid(file);
         var c=NativeTerrain.openGeoid(file);var d=NativeTerrain.openGeoid(file))
     {
