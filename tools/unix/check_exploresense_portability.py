@@ -18,7 +18,8 @@ def require(condition: bool, message: str) -> None:
 for file in sorted(list((ROOT / "libs/terrain").rglob("*")) +
                    list((ROOT / "libs/instruments").rglob("*")) +
                    list((ROOT / "libs/workspace").rglob("*")) +
-                   list((ROOT / "libs/portable_hash").rglob("*"))):
+                   list((ROOT / "libs/portable_hash").rglob("*")) +
+                   list((ROOT / "libs/exploresense_api").rglob("*"))):
     if file.suffix not in (".hpp", ".cpp", ".h", ".cc"):
         continue
     path = file.relative_to(ROOT).as_posix()
@@ -70,6 +71,16 @@ require("exploresense_hash" in read("libs/terrain/CMakeLists.txt") and
         "Terrain and workspace must link the shared digest")
 require("portable_hash::Sha256" in read("libs/terrain/terrain_sha256.cpp"),
         "Terrain no longer delegates to the shared digest")
+
+require("add_subdirectory(exploresense_api)" in read("libs/CMakeLists.txt"),
+        "ExploreSense API target is not registered")
+api_cmake = read("libs/exploresense_api/CMakeLists.txt")
+require("PRIVATE -fno-fast-math" in api_cmake and "PRIVATE /fp:precise" in api_cmake,
+        "ExploreSense API must preserve IEEE validation")
+for header in ("platform_api.hpp", "sensor_api.hpp", "core_api.hpp"):
+    source = read("libs/exploresense_api/" + header)
+    for dependency in ('#include "instruments/', '#include "terrain/', '#include "workspace/', '#include "map/'):
+        require(dependency not in source, f"Public API leaks implementation: {header}")
 
 geodesic = read("libs/geometry/oblate_spheroid_geodesic.cpp")
 require('#include "platform/' not in geodesic and '#include "base/' not in geodesic,

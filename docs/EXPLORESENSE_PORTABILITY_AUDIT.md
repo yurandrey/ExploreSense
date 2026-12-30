@@ -1,5 +1,10 @@
 # ExploreSense portability audit — 2026-12-30
 
+## Approved three-API architecture (2026-12-30)
+
+See [the approved API architecture and first vertical slice](EXPLORESENSE_API_ARCHITECTURE.md). V0.5 now includes Core, Platform and Sensor contracts and headless testing before wider migration; physical external drivers remain V0.8. The first pressure slice uses injected clock, source lifecycle and typed measurements, and the existing C++ instrument estimator through the same core interface used by the headless scenario and CLI. No Android wiring yet. Remaining workspace provenance, inventory, note sync and shared Markdown work is retained and will be connected incrementally through the API. Full scheduler, virtual filesystem/network, recording/replay, diagnostics and backup remain open. No APK request.
+
+
 ## Portability checkpoint — canonical workspace revisions (2026-12-30)
 
 Source [997fffc](https://github.com/yurandrey/ExploreSense/commit/997fffc5e7568d9c447b225783bd4f97a96c1f87) adds `libs/workspace/revision.hpp/.cpp`: immutable ESR1 revisions, canonical big-endian envelope, strict bounded decoder, SHA-256 IDs, idempotent duplicate delivery, deterministic iterative topological ordering, missing ancestor detection, strict causal ancestry and reviewed-head conflict resolution. The incomplete graph cannot authorize editing, resolving or causal ownership. Limits remain 16 MiB per revision payload, 128 parents and 10,000 input revisions; the existing Java replica's independent aggregate 32 MiB cap must still be implemented at the shared replica boundary before integration. No timestamp winner and no automatic deletion based on missing files. The existing native SHA-256 implementation is shared through `libs/portable_hash` with the terrain API retained. Hashes identify content; they are not signatures.

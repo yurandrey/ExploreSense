@@ -53,4 +53,16 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_workspace_revision_test.cpp \
   -o "$work/exploresense-workspace-revision"
 "$work/exploresense-workspace-revision"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
+  libs/instruments/instrument_math.cpp \
+  libs/exploresense_api/pressure_runtime.cpp \
+  tools/tests/exploresense_api_test.cpp \
+  -o "$work/exploresense-api-test"
+"$work/exploresense-api-test"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
+  libs/instruments/instrument_math.cpp \
+  libs/exploresense_api/pressure_runtime.cpp \
+  tools/portable-core/exploresense_cli.cpp \
+  -o "$work/exploresense-cli"
+"$work/exploresense-cli" pressure-demo
 python3 tools/unix/check_exploresense_portability.py

@@ -1,0 +1,11 @@
+project(exploresense_api)
+omim_add_library(${PROJECT_NAME}
+  platform_api.hpp sensor_api.hpp core_api.hpp pressure_runtime.hpp pressure_runtime.cpp
+)
+target_link_libraries(${PROJECT_NAME} PRIVATE instruments)
+set_target_properties(${PROJECT_NAME} PROPERTIES UNITY_BUILD OFF)
+if(MSVC)
+  target_compile_options(${PROJECT_NAME} PRIVATE /fp:precise)
+else()
+  target_compile_options(${PROJECT_NAME} PRIVATE -fno-fast-math)
+endif()

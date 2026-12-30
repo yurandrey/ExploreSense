@@ -17,6 +17,8 @@ on:
       - 'libs/CMakeLists.txt'
       - 'libs/terrain/**'
       - 'libs/instruments/**'
+      - 'libs/exploresense_api/**'
+      - 'tools/tests/exploresense_api_test.cpp'
       - 'libs/workspace/**'
       - 'libs/portable_hash/**'
       - 'tools/tests/exploresense_workspace_revision_test.cpp'

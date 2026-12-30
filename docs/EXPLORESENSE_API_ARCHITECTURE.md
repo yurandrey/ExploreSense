@@ -1,0 +1,126 @@
+# ExploreSense V0.5 — approved API architecture (2026-12-30)
+
+All decisions below were approved by the project owner. They supersede the
+previous deferral of Sensor API design until V0.8; physical external-device
+drivers remain in V0.8. No fourth top-level API is required.
+
+## Boundaries and implementation order
+
+* Core API: typed C++23 commands, queries, immutable state snapshots and
+  events, typed errors, capabilities and versioned contracts. UI owns only
+  presentation state; core owns route, track, timer, download, sync, settings,
+  note and instrument sessions. Long operations have IDs, progress,
+  cancellation where safe, terminal results, and bounded resource budgets.
+* Platform API: dependency-injected clock (UTC and monotonic with epoch),
+  storage, restricted networking, transport, scheduling, permissions,
+  notifications, device capabilities, power, graphics and system services.
+  Reuse inherited native Platform, Reader/Writer, storage and scheduler
+  interfaces via adapters; no unrestricted alternate HTTP route.
+* Sensor API: independent typed data-source registration, connection state,
+  provenance, calibration, units, clock mapping, quality, freshness and
+  explicit unavailable state; transport-independent decoders. Built-in phone
+  sources, external USB/serial/BLE/local-network sources, recorded/simulated
+  and derived sources all use the same validated ingestion path. Support
+  manual/automatic selection, quality-based priority, hysteresis, fallback
+  and simultaneous sources. Never mix incompatible frames or datums or
+  silently substitute zero. Design and virtual providers now; physical
+  external drivers V0.8. Support existing protocols (e.g. NMEA/UBX as
+  applicable) and an openly documented compact custom protocol for DIY
+  devices. Wire format to be designed, not committed to yet.
+* Use explicit units (metres, m/s, radians, Pa, K; WGS84 geographic
+  coordinates with angular unit explicit; named height datum; quaternion
+  convention/frame; UTC and monotonic intervals). Existing module contracts
+  with degrees/Celsius stay at adapters, not silently reinterpreted.
+* Source timestamps map into the local clock epoch. Remote clocks and UTC
+  are never implicitly treated as local monotonic time. Clock resets,
+  disconnects and subscription generations invalidate affected state.
+* Android JNI and later native desktop frontends use the same Core API.
+  No mandatory local server, HTTP API, IPC or JSON in the production
+  in-process path. C ABI only when needed. Do not promise binary ABI
+  stability before release. CLI uses the actual production API; JSON is
+  appropriate at scenario input/output boundaries, not in hot sensor paths.
+* APIs evolve in executable vertical slices, not large unimplemented
+  interface inventories. Keep existing Framework, routing/search/storage,
+  Drape and bookmark/track implementation. Replace Java duplication only
+  after native integration and verified parity. Dependency direction must
+  remain acyclic. No new desktop UI during V0.5.
+
+## Resilience, diagnostics and tests
+
+Use centralized logical state and operation coordination, with explicit
+thread/ownership/lifetime rules. Bounded queues, backpressure, operation
+cancellation, no callbacks under locks, and revalidation before side effects.
+Reuse the existing engine scheduling mechanisms when possible. Storage
+contracts distinguish atomic publication, durability and provider
+capabilities; preserve data on failure, journal incomplete operations and
+recover safely. Local automatic recovery history/backup is separate from
+sync, with bounded retention and explicit restore; no silent deletion of
+corrupt user data. Concrete retention and storage budgets remain to be set.
+
+Local diagnostics in settings: bounded structured events, source status,
+performance, errors, crash information and explicitly exported diagnostic
+archive; no telemetry or automatic upload. Raw measurement capture and
+replay are user-accessible, off by default, local-only, bounded and
+explicitly exported. Record timestamp/frame/source metadata, not just values;
+capture before filtering with privacy controls. Production builds must not
+accidentally enable simulated measurements. Replay and fault injection must
+be explicitly isolated from ordinary navigation.
+
+TestPlatform: virtual monotonic/UTC time, separate device storage, shared
+workspace, scripted network, source simulation and replay, deterministic
+fault injection, reproducible seeds and scenarios; multi-device conflict and
+crash/restart tests. Run real algorithms and API paths, not copies. Test
+contracts against each adapter, normal/invalid inputs, cancellation, races,
+recovery, end-to-end scenarios, regressions, fuzzing, sanitizers (ASan,
+UBSan, TSan where applicable), coverage and architecture checks. Every defect
+gets a reproducer when feasible. UI, hardware accuracy, real radio/GNSS,
+OS lifecycle/permissions/background delivery and actual GPU remain separate
+device/adapter acceptance; no claim that headless tests replace those.
+
+Definition of done for each feature: shared implementation where appropriate,
+documented API contract, headless behavior where possible, normal/edge/fault
+tests, integration tests, actual adapter parity before removing old code.
+Measure scenario coverage, not just line or assertion counts.
+
+## Existing engine audit and reuse
+
+Initial targeted source audit: libs/map/framework.hpp exposes GetStorage,
+GetSearchAPI, GetBookmarkManager, OnLocationUpdate and Drape lifecycle;
+SaveRoute explicitly depends on initialized Drape. libs/platform/platform.hpp
+has path/read/storage/network status and RunTask scheduling (including GUI
+thread); it is not itself an injectable test platform. Do not pretend every
+Framework method can run headlessly. Extract/adapt actual engine dependencies
+case by case. terrain/terrain_io_adapters.hpp already abstracts readers and
+staging writers, and instruments/instrument_math.hpp has explicit timestamps
+and source identities. Use them, with conversions at boundaries. Existing
+workspace revision graph and resource policy remain the source of truth;
+resource provenance and replica capacity still need porting.
+
+## First implemented slice
+
+libs/exploresense_api contains three interfaces: IClock (first Platform
+port), IPressureIngress (first Sensor port), IPressureCore (first Core
+port). A concrete PressureRuntime implements both sensor ingestion and
+core queries, invokes the existing instruments::VerticalSpeedEstimator,
+and never calls UI or operating-system code. The slice supports concurrent
+registration of up to 64 sources, explicit selection, source connection
+tokens, typed pressure in Pa, optional uncertainty, clock epochs, freshness,
+duplicate/out-of-order and future sample rejection, and reset on selection,
+disconnect, invalid clock or epoch change. Only selected-source samples
+feed the estimator; no historical samples are silently replayed on switching.
+No automatic ranking or physical connection implementation yet.
+
+All methods must be serialized by the owning executor. Source tokens are
+runtime-instance-local; the owner must stop old callbacks before destroying
+the runtime. A clock epoch change revokes all source sessions and clears
+measurements. Invalid clock returns unavailable; no work continues until a
+valid reading. Caller must explicitly reattach sources. Test source
+registration is not a production permission mechanism. Initial interface
+version is experimental 0.1. No frozen ABI.
+
+The portable test clock and pressure scenario execute the same runtime as
+the first core client. This is a pressure-only vertical slice, not the
+complete APIs, task scheduler, CLI scenario engine, recording format, backup,
+network simulation or Android integration. Next: broaden contracts
+incrementally and add test adapters, then route remaining module migrations
+through the approved API boundaries. Keep APK request marker unchanged.

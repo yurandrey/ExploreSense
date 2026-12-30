@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include "exploresense_api/core_api.hpp"
+#include "exploresense_api/platform_api.hpp"
+#include "instruments/instrument_math.hpp"
+
+#include <cstddef>
+#include <map>
+
+namespace exploresense::api
+{
+// Owner serializes all calls, including source callbacks. Clock outlives
+// runtime. Stop callbacks before destroying runtime; tokens cannot cross instances.
+class PressureRuntime final : public IPressureCore, public IPressureIngress
+{
+public:
+  static constexpr std::size_t kMaxSources = 64;
+  explicit PressureRuntime(IClock const & clock) : m_clock(clock) {}
+  PressureRuntime(PressureRuntime const &) = delete;
+  PressureRuntime & operator=(PressureRuntime const &) = delete;
+
+  std::optional<SourceToken> Attach(SourceInfo info) override;
+  bool Detach(SourceToken token) override;
+  IngressResult Offer(SourceToken token, PressureSample sample) override;
+  std::vector<PressureSource> Sources() override;
+  bool Select(std::optional<SourceToken> token) override;
+  PressureStatus Status() override;
+
+private:
+  struct Entry
+  {
+    SourceInfo info;
+    std::optional<PressureSample> latest;
+  };
+  std::optional<ClockReading> Refresh();
+  void ResetSessions();
+  void ResetSelection();
+  IClock const & m_clock;
+  std::optional<ClockReading> m_lastClock;
+  std::uint64_t m_nextToken = 1;
+  std::map<std::uint64_t, Entry> m_sources;
+  std::optional<SourceToken> m_selected;
+  std::optional<instruments::VerticalSpeedEstimator> m_estimator;
+};
+}  // namespace exploresense::api
