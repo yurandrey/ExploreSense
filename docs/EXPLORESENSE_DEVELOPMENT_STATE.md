@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.1 — host test correction and real provider qualification (2026-12-30)
+
+Source a389045: Linux/Windows portable and Repository Check 52832323290 passed; Core Check 52832323173 Java failed before the JNI library build (RouteTerrainDownloadTest invoked production import). Fixed test boundaries and build order; production route batch now explicitly covered by host/ART suite. Emulator retry 52831204223 failed during Codeberg jndcrash/ndcrash clone with HTTP 504, before build or instrumentation; no dependency changes or blind retry. Added independent Provider Check for fixed public GLO30/GLO90 and pinned EGM2008, with strict bounded HTTPS fixture transport and native/Java parity. First provider request included. No user APK request. Verification pending.
+
+
 ## V0.5.1 — production Copernicus download handoff (2026-12-30)
 
 Source d094f59: Linux portable job and Repository Check 52831204269 passed, Windows and Java still running at start of this slice. Emulator retry 52831204223 was checking out dependencies. New source routes reviewed production ESD4 provider downloads from existing allowlisted HTTPS transport into native verified import, adds synchronous cancellation checkpoints and host/ART production batch test. Eight required instrumentation cases on next emulator checkpoint. Existing manual/legacy import and network rules unchanged. No new emulator request while previous run active, no user APK request. Verification pending.

@@ -194,9 +194,14 @@ public final class NativeTerrainBridgeTest
     assertEquals(0,catalog.list().get(0).dataset().tiles());
     assertEquals(0,catalog.list().get(0).dataset().interruptedImports());
     requests.clear();
-    var result=TerrainDownload.download(catalog,review,scratch,transport,(a,b,c)->{},()->false);
+    var routeReview=RouteTerrainDownload.prepare(catalog,null,provider,
+        java.util.List.of(new TerrainGeometry.Point(85.5,30.1),
+            new TerrainGeometry.Point(85.5,30.2)),()->false);
+    assertEquals(java.util.List.of(key),routeReview.coverage().missingPrimary());
+    assertTrue(routeReview.coverage().missingHalo().isEmpty());
+    var result=TerrainDownload.download(catalog,routeReview,scratch,transport,(a,b,c)->{},()->false);
     assertEquals(1,result.imported());
-    assertEquals(8,result.unavailable().size());
+    assertTrue(result.unavailable().isEmpty());
     assertEquals(2,requests.size());
     assertEquals(0,scratch.list().length);
     assertNull(catalog.selectedId());

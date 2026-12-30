@@ -713,3 +713,23 @@ Host/ART regression tests use the exact production batch with an offline
 fixture transport, verify native lease contention, cancellation cleanup,
 Java reading native EST4, no automatic selection, and no redundant fetch.
 Live provider HTTPS and real datasets remain unverified.
+
+## Real provider qualification (V0.5.1)
+
+Provider Check is separate from hermetic Core Check and Android Emulator
+Check. Explicit request marker or manual dispatch runs three isolated
+Linux/JVM/JNI jobs: actual GLO30 N46E007 and GLO90 N69E018 from the fixed
+Copernicus AWS provider catalog, and the pinned GeographicLib EGM2008
+archive. The two DEM cases use the production batch and native import
+with a strict host-side HTTPS test transport, verify Java and C++ decode
+of the same source, actual stored record integrity, 81 interior samples,
+and installed-resource no-fetch behavior. The geoid case uses the
+existing archive digest pin and installer, native/Java parity and
+reuse. Logs include observed source SHA-256, byte sizes and sample range;
+DEM digests are observations, not trusted pins. No external data checked
+into Git or retained as artifacts. The provider test transport is not
+the Android transport; real Android HTTP still needs its device check.
+Provider outages are visible failures, not skipped passes. The host JNI
+library now builds before any terrain tests; pure Gradle JVM route
+review regression remains Java, production route download exercised by
+the shared JNI/ART suite.

@@ -111,7 +111,9 @@ public final class RouteTerrainDownloadTest
 
   @Test public void downloaderRequestsOnlyReviewedRouteTileAndNoAutomaticSelection() throws IOException
   {
-    var catalog=TerrainCatalog.production(folder.newFolder());
+    // Pure JVM unit test; production native route acquisition is exercised
+    // by NativeTerrainBridgeTest on a host JNI library and Android ART.
+    var catalog=new TerrainCatalog(folder.newFolder());
     var review=RouteTerrainDownload.prepare(catalog,null,P,List.of(p(85.5,30.1),p(85.5,30.2)),()->false);
     var fixture=CopernicusCompressedTest.writeFixture(folder.newFile(),KEY,true,true,true,ByteOrder.LITTLE_ENDIAN,false,0);
     var requests=new ArrayList<String>();
