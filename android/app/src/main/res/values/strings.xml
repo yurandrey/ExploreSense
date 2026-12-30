@@ -2267,4 +2267,5 @@
     <string name="es_ui_route_dem_radius_error">Enter a radius from 0.1 to 500 km.</string>
     <string name="es_ui_route_dem_corridor_counts">Copernicus %1$s · EGM2008\nRadius: %2$.3f km\nArea tiles: %3$d\nExtra interpolation tiles: %4$d\nMissing: %5$d\nUp to %6$d MiB of stored data\nRemaining budget: %7$d MiB</string>
     <string name="es_ui_route_dem_corridor_notice">Whole intersecting tiles and interpolation neighbors are included; the downloaded area extends beyond the radius. Provider gaps remain unknown. Terrain beyond the chosen radius is not covered by this request.</string>
+    <string name="es_track_graph_known_intervals">Ascent and descent: %1$d known intervals only</string>
 </resources>

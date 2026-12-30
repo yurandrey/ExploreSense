@@ -58,8 +58,12 @@ public final class TrackMeasurements
         !(lat>=-90 && lat<=90 && lon>=-180 && lon<=180) ||
         !(height>=-32767 && height<=32767) ||
         !(verticalAccuracy>0 && verticalAccuracy<=30)) return Double.NaN;
-    double result=normalizer.normalize(lat,lon,height);
-    return result>=-32767 && result<=32767?result:Double.NaN;
+    try
+    {
+      double result=normalizer.normalize(lat,lon,height);
+      return result>=-32767 && result<=32767?result:Double.NaN;
+    }
+    catch(RuntimeException e) { return Double.NaN; }
   }
   public static boolean validMask(int mask) { return mask>=0 && (mask&~ALL_MASK)==0; }
   public static EnumSet<Measurement.Quantity> quantities(int mask)

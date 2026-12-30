@@ -139,6 +139,19 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
     UiUtils.show(mTitleContainer);
     mTitle.setText(mTitle.getContext().getString(graph.distanceAxis ? R.string.es_track_graph_distance_title :
         R.string.es_track_graph_title, label));
+    if(app.organicmaps.sdk.location.TrackMeasurementGraph.isAltitude(graph.field))
+    {
+      var stats=graph.heightStatistics();
+      UiUtils.show(mAltitudeStats);
+      mTitle.append("\n"+mTitle.getContext().getString(R.string.es_track_graph_known_intervals,
+          stats.knownIntervals()));
+      mAscent.setText(Double.isFinite(stats.ascentMeters())?
+          Framework.nativeFormatAltitude(stats.ascentMeters()):"—");
+      mDescent.setText(Double.isFinite(stats.descentMeters())?
+          Framework.nativeFormatAltitude(stats.descentMeters()):"—");
+      mMinAltitude.setText(Framework.nativeFormatAltitude(graph.minimum));
+      mMaxAltitude.setText(Framework.nativeFormatAltitude(graph.maximum));
+    }
     mChartController.setMeasurementData(trackId, graph);
   }
 

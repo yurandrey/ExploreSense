@@ -87,6 +87,11 @@ public final class TrackMeasurementGraph
     for (int i = 0; i < data.length; i += STRIDE)
     {
       Point p = new Point(data, i, geometry);
+      if (field==TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE &&
+          (p.source!=2 || !p.derived || p.value< -32767 || p.value>32767) ||
+          field==TrackMeasurements.Field.BAROMETER_EGM2008_ALTITUDE &&
+          (p.source!=1 || !p.derived || p.value< -500 || p.value>11000))
+        throw new IllegalArgumentException("Invalid EGM2008 height provenance");
       if (previous != null)
       {
         if (p.segment < previous.segment || (p.segment == previous.segment && p.index <= previous.index) ||
@@ -110,6 +115,31 @@ public final class TrackMeasurementGraph
     runs = Collections.unmodifiableList(groups);
     startUtcMs = runs.get(0).get(0).utcMs;
     minimum = min; maximum = max;
+  }
+
+  public record HeightStatistics(double ascentMeters,double descentMeters,int knownIntervals,
+      double knownDistanceMeters) {}
+
+  /** Only deltas inside contiguous runs of one recorded altitude channel.
+   * Neither zero-length pauses nor missing points/provider changes are bridged.
+   * No measured interval means unknown ascent/descent, not zero. */
+  public HeightStatistics heightStatistics()
+  {
+    if(!geometry && !isAltitude(field)) throw new IllegalStateException("Not an altitude graph");
+    double ascent=0,descent=0,distance=0;
+    int intervals=0;
+    for(var run:runs)
+      for(int i=1;i<run.size();i++)
+      {
+        Point previous=run.get(i-1),current=run.get(i);
+        double delta=current.value-previous.value;
+        ascent+=Math.max(0,delta);
+        descent+=Math.max(0,-delta);
+        distance+=current.distance-previous.distance;
+        intervals++;
+      }
+    return new HeightStatistics(intervals==0?Double.NaN:ascent,intervals==0?Double.NaN:descent,
+        intervals,distance);
   }
 
   public double seconds(Point p) { return (p.utcMs - startUtcMs) / 1000.0; }
