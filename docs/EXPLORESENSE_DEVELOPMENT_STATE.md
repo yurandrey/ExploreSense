@@ -1,5 +1,11 @@
 # ExploreSense — development state and roadmap
 
+## Architecture portability audit (2026-12-30)
+
+Audit baseline: `d9a468aa911b463d45e18ed6cd8388c0ca730467`. The inherited C++ engine already has Linux, macOS, Windows, Android and iOS platform selection; the main remaining issue is that many new ExploreSense domain algorithms live inside the Android application module. A first standalone C++ terrain-geometry kernel and Linux compiler check have been added without changing Android runtime behavior. The full inventory, migration priorities and platform boundaries are in [EXPLORESENSE_PORTABILITY_AUDIT.md](EXPLORESENSE_PORTABILITY_AUDIT.md).
+
+The new `libs/terrain` target has no Android, JNI, Qt, filesystem or network dependency. It deliberately disables the root build's global `-ffast-math` for correct finite/NaN handling. The Android Java implementation remains the active runtime path until the related terrain algorithms are migrated and parity-tested. No APK request; the Android build marker is unchanged.
+
 ## V0.5 — provenance-aware saved track elevation and GPX exchange (2026-12-30)
 
 Android track geometry is retained in its original WGS84 ellipsoid reference. Newly saved tracks receive the KML property `exploresense_geometry_height_reference_v1=WGS84_ELLIPSOID` only when every geometry point belongs to the Android recorder; imported, old and mixed-source geometry remains explicitly unknown. JNI exposes the stored datum to the saved-track profile UI. The original geometry is never silently rewritten.

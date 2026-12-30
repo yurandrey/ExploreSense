@@ -11,6 +11,10 @@ on:
       - 'android/gradle/libs.versions.toml'
       - '.github/workflows/markdown-core-check.yaml'
       - 'tools/check-markdown-core.sh'
+      - 'tools/check-exploresense-portable-core.sh'
+      - 'tools/tests/exploresense_terrain_geometry_test.cpp'
+      - 'libs/CMakeLists.txt'
+      - 'libs/terrain/**'
       - 'tools/check-terrain-core.sh'
       - 'android/sdk/src/test/java/app/organicmaps/sdk/location/**'
       - 'libs/kml/exploresense_height_provenance.hpp'
@@ -191,3 +195,5 @@ jobs:
           export JUNIT_JAR="$HOME/.m2/repository/junit/junit/4.13.2/junit-4.13.2.jar"
           export HAMCREST_JAR="$HOME/.m2/repository/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar"
           bash tools/check-terrain-core.sh
+      - name: Compile and run portable C++ terrain kernel
+        run: bash tools/check-exploresense-portable-core.sh

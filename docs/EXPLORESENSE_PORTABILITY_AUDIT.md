@@ -1,0 +1,84 @@
+# ExploreSense portability audit — 2026-12-30
+
+Audit baseline: `d9a468aa911b463d45e18ed6cd8388c0ca730467` on canonical `main`. Scope: repository build/platform selection, existing shared native APIs, ExploreSense terrain, track, workspace, astronomy, sensors and UI source placement. This is an architectural source audit, not a full line-by-line security audit or a claim that Linux/Windows desktop builds have already passed.
+
+## Executive result
+
+The project does not need a second navigation engine. The inherited CoMaps/Organic Maps C++ core already has CMake platform selection for Linux, macOS, Windows, Android and iOS, plus shared geometry, routing, map rendering, KML, track storage and platform services. Linux and macOS native CI workflows exist. Windows is recognized by the build and has a Qt-backed platform implementation, but there is no Windows CI workflow in the current repository.
+
+The main portability debt is in the new ExploreSense functionality: important domain algorithms and data models are located in `android/app` or `android/sdk`, even when their source has no Android imports. That makes them reusable only through the Android/Java build at present, not by the future C++ desktop application. The correct direction is to move domain logic into native C++ libraries and leave Android/Qt code as thin adapters and presentation.
+
+The first extraction is now present: `libs/terrain/terrain_geometry.hpp/.cpp` implements validated geographic points, great-circle distance, direct destination and shortest-arc interpolation without Android, JNI, Qt, storage or network dependencies. A standalone compiler check runs 26 edge-case assertions. It is a parity pilot only; Android continues to use the existing Java implementation until the related terrain kernel is migrated and wired through JNI.
+
+## Existing reusable foundation
+
+- Root CMake uses C++23 and recognizes `PLATFORM_LINUX`, `PLATFORM_MAC`, `PLATFORM_WIN`, `PLATFORM_ANDROID` and `PLATFORM_IPHONE`.
+- `libs/platform` already selects platform implementations: Android, Linux, Windows/Qt, macOS and iOS. It provides application directories, file operations, temporary storage, settings storage, thread pools, HTTP, network policy, locale, secure storage and battery tracking.
+- `platform::HttpClient`, `platform::Platform`, `settings::StringStorage` and the existing location service should be reused rather than introducing a competing generic platform framework.
+- The common C++ map engine already includes `libs/geometry`, `libs/routing`, `libs/drape`, `libs/map`, `libs/kml` and `libs/storage`. `GpsTrack`, `GpsTracker`, `TrackStatistics` and the KML serializer are native and already usable outside Android.
+- Desktop location has an existing Qt `location::LocationService`; Android location acquisition currently comes through Java/SDK services. The shared `location::GpsInfo` is a useful boundary, but some track-event source enum values still carry Android-specific names and need a compatibility-preserving cleanup.
+
+## Feature-by-feature findings
+
+| Feature | Current source placement | Portability finding | Target boundary |
+|---|---|---|---|
+| DEM geometry, grid interpolation, slope, aspect, hillshade, profile, contours, horizon and viewshed | Mostly pure Java under `android/app/.../terrain` | Many algorithms have no Android imports, but they are not reusable by the C++ desktop engine | `libs/terrain` C++ algorithms; Java/JNI adapter only |
+| DEM codecs, HGT/Copernicus readers, catalog and managed store | Java `File`, streams and random-access APIs | JDK-only but Android-module-bound; filesystem and byte format logic are mixed | C++ codecs/store core; storage adapter using `platform` and explicit Android SAF adapter |
+| DEM selection, download, app settings and worker scheduling | `TerrainData` uses Android `Context`, `SharedPreferences`, `Uri` and executor APIs | Direct Android coupling | Keep in Android adapter; desktop adapter uses platform storage/network/thread APIs |
+| Track geometry, KML/GPX measurement validation and track analysis | Existing C++ `libs/map` and `libs/kml` | Strong portable base already exists | Extend existing native track/KML libraries; avoid a parallel track engine |
+| Track acquisition, Android location and sensor collection | Java foreground service plus JNI recorder bridge | Platform-bound by design; the acquisition service must remain platform-specific | Normalize observations into a source-neutral native track input |
+| Track sampling, rest-stop, measurement graph and presentation calculations | Several pure-Java classes in `android/sdk` | Logic can be separated; current placement still ties it to the Android SDK build | Move deterministic policies/statistics to native track core; keep UI formatting in adapters |
+| Notes, revision graph, three-way synchronization and conflict rules | Many pure-Java classes in `android/app/.../workspace` | Core data and sync rules are platform-independent in concept but implemented in Java | New native workspace core with stable codec and golden vectors |
+| Markdown rendering, tasks, callouts, links and search | Java CommonMark/Markwon integration | Parser/rendering dependency is currently Java-side; not directly reusable by a C++ UI | Shared Markdown AST/parser and domain transforms; Android Markwon and desktop renderer are presentation adapters |
+| Astronomy and solar-event calculations | Pure-Java calculation classes plus Android views | Calculations can be native; chart and calendar presentation remains platform-specific | Native measurements/astronomy core |
+| Step counting and phone sensors | Android `SensorManager`, foreground service and notifications | Hardware access and lifecycle are Android-specific; deterministic session logic should be shared | Native session/filtering logic plus platform sensor/background adapters |
+| Weather | Android dialog and app-side data integration | UI and network orchestration should not own forecast-domain rules | Shared forecast model/calculations; platform HTTP and UI adapters |
+| Compass, map overlays and terrain rendering | Android views alongside existing native map renderer | Widgets are platform UI; map-scale overlays belong in shared map rendering | Keep widget views native to each UI; put map projection/render rules in `drape`/native map layer |
+
+The existing Java terrain suite is valuable as a behavioural oracle: it already covers grid interpolation, derivatives, profile sampling, contours, raster, visibility, viewshed, horizon, Copernicus data, geoid and route profiles. Keep it running while the C++ implementations are introduced; do not remove it merely because a native port exists.
+
+## Architecture target
+
+1. **Domain/core libraries:** deterministic calculations and data models in `libs`, built by the root CMake project. Core code must not include Android, JNI, Qt, Win32, UIKit or UI headers. Use the existing `base` and `geometry` libraries where appropriate.
+2. **Platform services:** reuse `libs/platform` for directories, local files, settings, HTTP, threads, secure storage and desktop location. Add a narrow adapter only for a capability that the existing API genuinely lacks.
+3. **Android adapters:** keep permissions, `LocationManager`/sensor APIs, foreground services, notifications, SAF document URIs and Android lifecycle in `android/app` or `android/sdk`. Convert platform events into source-neutral core records at the boundary.
+4. **Desktop adapters:** use existing Qt/Windows/Linux platform implementations and the same core APIs. No desktop UI is being started in this portability phase.
+5. **Presentation:** Android Views/Compose/Markwon and the future Qt UI may differ. They must consume the same core results and must not reimplement calculations or persistence rules.
+6. **Verification:** compile portable targets with Linux and Windows toolchains, use shared golden vectors for persisted formats and numerical results, and run platform-specific adapter tests separately.
+
+Do not create a second global `Platform` abstraction. The existing `libs/platform` is the integration point. Core algorithms should not depend on it; I/O and device adapters may.
+
+## Migration order
+
+### P0 — terrain kernel
+
+The first C++ geometry slice is in place. Next migrate `TerrainGrid`, `TerrainSurface`, `TerrainDerivatives` and `TerrainProfile`, then contour extraction/stitching, raster derivatives, visibility, horizon, viewshed and solar-event calculations. Preserve the Java suite as a parity oracle and keep all current source/datum/coverage distinctions. After the core API stabilizes, add a narrow JNI adapter and replace the Java numerical implementation without changing the user-visible workflow.
+
+Then migrate HGT/Copernicus/EGM2008 codecs and the catalog/store. Use portable C++ streams and the existing platform storage layer. Keep Android SAF and download-provider code as adapters; never pass `Context`, `Uri` or Android file handles into the core.
+
+### P1 — track and measurements
+
+Extend `libs/map`/`libs/kml` with source-neutral track samples, measurement channels, sampling policy, rest events, statistics and profile selection. Preserve existing GPX/KML formats and field IDs with cross-language golden vectors. Keep GPS, barometer, magnetometer and step-sensor acquisition in platform adapters. The separate device-independent external-sensor API remains deferred until immediately before V0.8, as already agreed.
+
+### P1 — workspace and notes
+
+Port the portable note envelope, revision records, history graph, replica snapshot, three-way sync, deletion proof and conflict resolution into a native workspace library. Keep the existing immutable revision formats and Markdown files byte-compatible. Reuse the repository's minizip infrastructure for archives. The Android SAF vault and desktop filesystem vault become different storage adapters. Decide on a C++ Markdown parser before moving CommonMark-dependent transforms; do not silently change Markdown rendering or task semantics.
+
+### P2 — astronomy, weather and instruments
+
+Move solar/astronomy calculations, route-profile calculations and deterministic instrument/session logic into core libraries. Keep chart widgets, permission prompts, sensor discovery, background scheduling and notifications in platform UI/adapters. Reuse existing native sunrise/sunset and geometry facilities where they already satisfy the required accuracy.
+
+### P3 — platform verification
+
+Add a Windows native CI build before claiming Windows portability. Run the same portable-core tests on Linux and Windows, then build the full desktop application only at its separately authorized milestone. Linux AppImage and Windows packaging remain future work.
+
+## Build and numerical correctness risks
+
+- Root `CMakeLists.txt` adds `-ffast-math` globally for non-MSVC compilers. ExploreSense terrain uses NaN for unavailable samples and explicit finite checks; fast-math can invalidate those assumptions. The new `terrain` target explicitly uses `-fno-fast-math`. Audit other existing targets that depend on IEEE NaN/infinity semantics before moving more terrain code.
+- Windows is recognized by CMake and has a `platform_win.cpp` implementation, but there is no Windows CI workflow at this checkpoint. A successful Linux check is not evidence of Windows compilation.
+- The Java-only pure algorithms are not automatically portable to a native desktop build. Keeping them in a separate Java package/module would isolate Android APIs but would not meet the project's C++ engine direction; the intended long-term destination is shared C++.
+- File formats and sync rules are compatibility boundaries. Every port must preserve exact codecs, datum labels, missing-data semantics, cancellation, ordering and deletion/conflict safety. Add golden vectors before replacing a Java implementation.
+
+## Current pilot verification
+
+The standalone test was compiled locally with C++23, `-Wall -Wextra -Wpedantic -Werror` and `-fno-fast-math`; all 26 checks passed. The same script is now part of ExploreSense Core Check. The new C++ library is not yet called by Android; no Android/JNI compilation, Windows build or device test is claimed. No APK request was made and the dedicated Android build-request marker was not changed.

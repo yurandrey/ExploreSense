@@ -5,6 +5,7 @@
 - [Current status and roadmap](EXPLORESENSE_STATUS.md): concise milestone overview and remaining work.
 - [Development log](EXPLORESENSE_DEVELOPMENT_STATE.md): detailed historical checkpoints, exact source and CI evidence. Kept for traceability; not a user manual.
 - [Offline terrain design](EXPLORESENSE_TERRAIN_PLAN.md): V0.5 architecture and historical decisions; newer approved decisions supersede older proposals.
+- [Platform portability audit](EXPLORESENSE_PORTABILITY_AUDIT.md): shared-core inventory, Android coupling points and Linux/Windows migration plan.
 - [V0.4.3 acceptance checklist](EXPLORESENSE_V0.4.3_ACCEPTANCE.md): device tests and deferred final acceptance.
 - [Licence migration assessment](EXPLORESENSE_LICENSE_AUDIT.md): adopted GPL policy and outstanding distribution inventory.
 

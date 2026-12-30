@@ -293,3 +293,13 @@ Next: full native KML/GPX integration verification at an authorized build contro
 7. Regional DEM data management and device/field checks, including memory, interruption, offline operation, boundaries, vertical datum and comparison with independently known terrain. Review public-source conditions before any downloader implementation.
 
 No real DEM dataset is bundled or downloaded. Raw HGT lookup, managed persistent import and regional record coverage are implemented. Point elevation and arbitrary polyline profile calculation cores are implemented. Android-facing import/selection and profile display, external source inventory, compressed Copernicus COG decoding, rendered layers and Android terrain-aware astronomy integration remain pending. A restricted original DGED GeoTIFF reader and local source adapter are implemented. Point-to-point visibility, radial viewshed, sampled skyline and terrain solar event calculation cores are implemented. V0.6 imagery/weather later milestones and pre-V0.8 sensor API decision remain unchanged.
+
+
+## Portable C++ extraction — first kernel (2026-12-30)
+
+The repository portability audit found that the existing CoMaps native engine and `libs/platform` already provide the right cross-platform foundation. ExploreSense-specific terrain calculations were nevertheless located in the Android app module, even when they used only standard Java APIs. The first extraction adds `libs/terrain/terrain_geometry.hpp/.cpp` as a native C++23 kernel: validated/canonical WGS84 points, spherical distance, direct destination and shortest-arc interpolation. It has no Android, JNI, Qt, storage or network dependency.
+
+The root build applies `-ffast-math` globally on non-MSVC compilers. This kernel explicitly opts out because the terrain stack uses NaN to represent unavailable heights and relies on finite-value validation. A standalone Linux C++ check compiles it with warnings-as-errors and `-fno-fast-math`; 26 geometry checks cover the date line, poles, antipodal arcs, destination bearings, invalid coordinates and numerical edge cases.
+
+This is a parity pilot, not yet the Android runtime implementation: current Java callers remain unchanged until the grid, surface, derivative and profile APIs are migrated together and exposed through a narrow JNI adapter. Next port `TerrainGrid`, `TerrainSurface`, `TerrainDerivatives` and `TerrainProfile`, retaining Java tests as behavioural fixtures. Then port contours, raster derivatives, visibility, horizon, viewshed and solar calculations. Keep provider acquisition, SAF and filesystem operations behind platform storage/network adapters. No new download path, APK request or Android build.
+

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+compiler="${CXX:-c++}"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
+  libs/terrain/terrain_geometry.cpp \
+  tools/tests/exploresense_terrain_geometry_test.cpp \
+  -o "$work/exploresense-terrain-geometry"
+"$work/exploresense-terrain-geometry"
