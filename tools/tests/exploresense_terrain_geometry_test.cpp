@@ -322,6 +322,30 @@ void MapRasterTests()
   Near(pixels.front().slopeDegrees,expected.slopeDegrees,1e-5,"Native spacing not pixel spacing");
   Near(pixels.front().aspectDegrees,180,1e-5,"Downhill aspect");
   Check(MapRasterArgb(MapRasterLayer::Aspect,pixels.front())==0xff28dcdcu,"Aspect palette");
+  RasterPixel lit{DerivativeStatus::Available,45,180,1};
+  Check(MapRasterArgb(MapRasterLayer::ShadedSlope,lit)==MapRasterArgb(MapRasterLayer::Slope,lit),
+        "Fully lit thematic slope unchanged");
+  Check(MapRasterArgb(MapRasterLayer::ShadedAspect,lit)==MapRasterArgb(MapRasterLayer::Aspect,lit),
+        "Fully lit aspect unchanged");
+  lit.hillshade=0;
+  Check(MapRasterArgb(MapRasterLayer::ShadedSlope,lit)==0xff8c7c23u,"Slope shadow preserves palette");
+  Check(MapRasterArgb(MapRasterLayer::ShadedAspect,lit)==0xff167979u,"Aspect shadow preserves palette");
+  lit.hillshade=.5f;
+  Check(MapRasterArgb(MapRasterLayer::ShadedAspect,lit)==0xff1fababu,"Intermediate shade");
+  Check(MapRasterArgb(MapRasterLayer::ShadedAspect,full.front())==0xff7c7c7cu,
+        "Flat shaded aspect stays gray");
+  for(auto layer:{MapRasterLayer::ShadedSlope,MapRasterLayer::ShadedAspect})
+    Check(MapRasterArgb(layer,missing.front())==0,"Shaded missing tile stays transparent");
+  lit.hillshade=std::numeric_limits<float>::quiet_NaN();
+  Throws([&]{(void)MapRasterArgb(MapRasterLayer::ShadedSlope,lit);},"Invalid composite shade");
+  Check(!IsMapRasterLayer(static_cast<MapRasterLayer>(99)),"Invalid layer rejected");
+  Throws([&]{(void)MapRasterArgb(static_cast<MapRasterLayer>(99),missing.front());},"Invalid layer even on missing data");
+  auto const beforeReads=ramp.Reads();
+  auto const colored=CalculateMapTile(ramp,{1,1,{14,8192,8192},{16,MapRasterLayer::Slope,315,30}});
+  auto const singleReads=ramp.Reads()-beforeReads;
+  auto const composite=CalculateMapTile(ramp,{2,1,{14,8192,8192},{16,MapRasterLayer::ShadedSlope,315,30}});
+  Check(ramp.Reads()-beforeReads==2*singleReads && colored.argb.size()==composite.argb.size(),
+        "Composite has one derivative pass, same sample count");
   std::stop_source stop;stop.request_stop();
   ThrowsRuntimeError([&] { (void)CalculateMapRasterRows(flat,tile,0,1,stop.get_token()); },"Cancelled map raster");
   Throws([&] { (void)CalculateMapRasterRows(flat,tile,15,2); },"Row window bounds");

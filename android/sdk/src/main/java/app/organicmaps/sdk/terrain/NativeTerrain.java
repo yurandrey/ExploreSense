@@ -49,7 +49,13 @@ public final class NativeTerrain
     }
   }
 
-  public enum RasterLayer { SLOPE, ASPECT, HILLSHADE }
+  public enum RasterLayer
+  {
+    SLOPE(0), ASPECT(1), HILLSHADE(2), SHADED_SLOPE(3), SHADED_ASPECT(4);
+    private final int code;
+    RasterLayer(int code) { this.code=code; }
+    public int code() { return code; }
+  }
   public enum RasterStatus { AVAILABLE, NO_DATA, NO_TILE, UNSUPPORTED_GEOMETRY }
   public record RasterRequest(int zoom,int x,int y,int side,double azimuth,double elevation)
   {
@@ -164,7 +170,7 @@ public final class NativeTerrain
       checkRasterCancellation(stop);
       int[] argb=new int[request.side()*request.side()];
       byte[] status=new byte[argb.length];
-      int code=switch(layer) { case SLOPE -> 0; case ASPECT -> 1; case HILLSHADE -> 2; };
+      int code=layer.code();
       for(int row=0;row<request.side();row+=8)
       {
         checkRasterCancellation(stop);

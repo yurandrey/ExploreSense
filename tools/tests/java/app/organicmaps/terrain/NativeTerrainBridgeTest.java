@@ -254,6 +254,28 @@ public final class NativeTerrainBridgeTest
         }
       }
     assertEquals(NativeTerrain.RasterStatus.AVAILABLE,raster.statusAt(8,8));
+    for(var pair:java.util.List.of(
+        java.util.List.of(NativeTerrain.RasterLayer.SLOPE,NativeTerrain.RasterLayer.SHADED_SLOPE),
+        java.util.List.of(NativeTerrain.RasterLayer.ASPECT,NativeTerrain.RasterLayer.SHADED_ASPECT)))
+    {
+      var plain=catalog.mapRaster(request,pair.get(0),()->false);
+      var composite=catalog.mapRaster(request,pair.get(1),()->false);
+      for(int row=0;row<16;row++)
+        for(int col=0;col<16;col++)
+        {
+          assertEquals(plain.statusAt(row,col),composite.statusAt(row,col));
+          assertEquals(raster.statusAt(row,col),composite.statusAt(row,col));
+          int rgb=plain.argbAt(row,col),shaded=composite.argbAt(row,col);
+          assertEquals(rgb>>>24,shaded>>>24);
+          if(composite.statusAt(row,col)==NativeTerrain.RasterStatus.AVAILABLE)
+          {
+            double light=.55+.45*(raster.argbAt(row,col)&255)/255.0;
+            for(int shift:new int[]{0,8,16})
+              assertEquals(((rgb>>>shift)&255)*light,(shaded>>>shift)&255,1.0);
+          }
+          else assertEquals(0,shaded);
+        }
+    }
     int[] copied=raster.copyArgb();copied[0]=0;
     assertNotEquals(0,raster.argbAt(0,0));
     var absent=catalog.mapRaster(new NativeTerrain.RasterRequest(14,8192,8192,8,315,45),

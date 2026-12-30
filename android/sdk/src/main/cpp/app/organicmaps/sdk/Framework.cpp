@@ -958,7 +958,8 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeTerrainUpdate(
     JNIEnv * env,jclass,jlong source,jint layer,jfloat opacity)
 {
   TerrainOwnerCall(env,[&] {
-    if(source<0 || layer<0 || layer>2) throw std::invalid_argument("Terrain owner input");
+    if(source<0 || layer<0 || layer>4 || !terrain::IsMapRasterLayer(static_cast<terrain::MapRasterLayer>(layer)))
+      throw std::invalid_argument("Terrain owner input");
     auto engine=g_framework?frm()->GetDrapeEngine():ref_ptr<df::DrapeEngine>{};
     terrain::MapTileStyle style{kTerrainPreviewSide,static_cast<terrain::MapRasterLayer>(layer),315,45};
     terrain::MapViewportSelection selection;

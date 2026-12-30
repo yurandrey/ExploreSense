@@ -328,6 +328,8 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeMapR
     case 0: selected=MapRasterLayer::Slope; break;
     case 1: selected=MapRasterLayer::Aspect; break;
     case 2: selected=MapRasterLayer::Hillshade; break;
+    case 3: selected=MapRasterLayer::ShadedSlope; break;
+    case 4: selected=MapRasterLayer::ShadedAspect; break;
     default: throw std::invalid_argument("Invalid raster layer");
     }
     auto const pixels=CalculateMapRasterRows(Get<DemSession>(handle).surface,request,firstRow,rowCount);

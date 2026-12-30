@@ -110,13 +110,17 @@ public class ToggleMapLayerFragment extends Fragment
       case HILLSHADE -> R.string.es_raster_layer_hillshade;
       case SLOPE -> R.string.es_raster_layer_slope;
       case ASPECT -> R.string.es_raster_layer_aspect;
+      case SHADED_SLOPE -> R.string.es_raster_layer_shaded_slope;
+      case SHADED_ASPECT -> R.string.es_raster_layer_shaded_aspect;
     };
   }
 
   private void updateTerrainButton(MaterialButton button)
   {
     var layer=TerrainRasterController.layer(requireContext());
-    button.setText(getString(R.string.es_raster_layer_current,getString(terrainTitle(layer))));
+    button.setText(layer==null?getString(R.string.es_raster_layer_current,getString(terrainTitle(null))):
+        getString(R.string.es_raster_layer_current_opacity,getString(terrainTitle(layer)),
+            TerrainRasterController.opacityPercent(requireContext())));
     button.setSelected(layer!=null);
   }
 
@@ -124,7 +128,8 @@ public class ToggleMapLayerFragment extends Fragment
   {
     Context context=requireContext();
     NativeTerrain.RasterLayer[] options={null,NativeTerrain.RasterLayer.HILLSHADE,
-        NativeTerrain.RasterLayer.SLOPE,NativeTerrain.RasterLayer.ASPECT};
+        NativeTerrain.RasterLayer.SLOPE,NativeTerrain.RasterLayer.ASPECT,
+        NativeTerrain.RasterLayer.SHADED_SLOPE,NativeTerrain.RasterLayer.SHADED_ASPECT};
     String[] labels=new String[options.length];
     int checked=0;
     var current=TerrainRasterController.layer(context);
@@ -133,20 +138,57 @@ public class ToggleMapLayerFragment extends Fragment
       labels[i]=getString(terrainTitle(options[i]));
       if(options[i]==current) checked=i;
     }
+    // A scrollable single custom view: avoid ambiguous AlertDialog list
+    // plus custom panel sizing on compact phones.
+    var content=new android.widget.LinearLayout(context);
+    content.setOrientation(android.widget.LinearLayout.VERTICAL);
+    int pad=(int)(16*context.getResources().getDisplayMetrics().density+0.5f);
+    content.setPadding(pad,pad,pad,pad);
+    var choices=new android.widget.RadioGroup(context);
+    choices.setOrientation(android.widget.RadioGroup.VERTICAL);
+    for(int i=0;i<labels.length;i++)
+    {
+      var radio=new android.widget.RadioButton(context);
+      radio.setId(i+1);
+      radio.setText(labels[i]);
+      choices.addView(radio);
+    }
+    choices.check(checked+1);
+    content.addView(choices);
+    var opacityLabel=new android.widget.TextView(context);
+    var opacity=new android.widget.SeekBar(context);
+    opacity.setMax(90);
+    opacity.setProgress(TerrainRasterController.opacityPercent(context)-10);
+    opacityLabel.setText(getString(R.string.es_raster_opacity,opacity.getProgress()+10));
+    opacity.setContentDescription(getString(R.string.es_raster_opacity,opacity.getProgress()+10));
+    content.addView(opacityLabel);
+    content.addView(opacity,new android.widget.LinearLayout.LayoutParams(-1,-2));
+    opacity.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener()
+    {
+      @Override public void onProgressChanged(android.widget.SeekBar bar,int progress,boolean fromUser)
+      {
+        String text=getString(R.string.es_raster_opacity,progress+10);
+        opacityLabel.setText(text);bar.setContentDescription(text);
+      }
+      @Override public void onStartTrackingTouch(android.widget.SeekBar bar) {}
+      @Override public void onStopTrackingTouch(android.widget.SeekBar bar) {}
+    });
+    var scroll=new android.widget.ScrollView(context);
+    scroll.addView(content);
     new MaterialAlertDialogBuilder(context)
         .setTitle(R.string.es_raster_layer_title)
-        .setSingleChoiceItems(labels,checked,(dialog,which)->{
-          if(options[which]!=null && TerrainData.selectedId(context)==null)
+        .setView(scroll)
+        .setPositiveButton(android.R.string.ok,(dialog,which)->{
+          var selected=options[choices.getCheckedRadioButtonId()-1];
+          if(selected!=null && TerrainData.selectedId(context)==null)
           {
             android.widget.Toast.makeText(context,R.string.es_raster_layer_select_dem,
                 android.widget.Toast.LENGTH_LONG).show();
-            dialog.dismiss();
             return;
           }
-          TerrainRasterController.setLayer(context,options[which]);
+          TerrainRasterController.configure(context,selected,opacity.getProgress()+10);
           updateTerrainButton(button);
           if(mMapButtonsController!=null) mMapButtonsController.updateLayerButton();
-          dialog.dismiss();
         })
         .setNegativeButton(android.R.string.cancel,null)
         .show();

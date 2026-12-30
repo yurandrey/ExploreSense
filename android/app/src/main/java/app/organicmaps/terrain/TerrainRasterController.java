@@ -17,7 +17,7 @@ public final class TerrainRasterController
 {
   private static final Handler MAIN=new Handler(Looper.getMainLooper());
   private static final long POLL_MS=250;
-  private static final String PREFS="exploresense_raster_layer",LAYER="layer";
+  private static final String PREFS="exploresense_raster_layer",LAYER="layer",OPACITY="opacity";
   private static Object owner;
   private static Context app;
   private static boolean ready;
@@ -37,11 +37,21 @@ public final class TerrainRasterController
     try { return NativeTerrain.RasterLayer.valueOf(value); }
     catch(IllegalArgumentException failure) { return null; }
   }
+  public static int opacityPercent(Context context)
+  {
+    int value=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getInt(OPACITY,45);
+    return value>=10 && value<=100?value:45;
+  }
   public static void setLayer(Context context,NativeTerrain.RasterLayer layer)
   {
+    configure(context,layer,opacityPercent(context));
+  }
+  public static void configure(Context context,NativeTerrain.RasterLayer layer,int opacity)
+  {
     requireMain();
+    if(opacity<10 || opacity>100) throw new IllegalArgumentException("Terrain opacity");
     context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit()
-        .putString(LAYER,layer==null?"":layer.name()).apply();
+        .putString(LAYER,layer==null?"":layer.name()).putInt(OPACITY,opacity).apply();
     if(owner!=null) tick();
   }
   public static void resume(Object token,Context context,boolean rendering)
@@ -72,16 +82,13 @@ public final class TerrainRasterController
     if(active!=null) active.cancelled().set(true);
     Framework.nativeTerrainUpdate(0,2,0);
   }
-  private static int code(NativeTerrain.RasterLayer layer)
-  { return switch(layer) { case SLOPE -> 0; case ASPECT -> 1; case HILLSHADE -> 2; }; }
-
   private static Demand update()
   {
     var layer=owner!=null && ready && Map.isEngineCreated()?layer(app):null;
     long rev=layer==null?0:TerrainData.renderRevision();
     String id=rev!=0 && (rev&1)==0?TerrainData.selectedId(app):null;
     if(id==null || rev!=TerrainData.renderRevision()) rev=0;
-    Framework.nativeTerrainUpdate(rev,layer==null?2:code(layer),rev==0?0:0.45f);
+    Framework.nativeTerrainUpdate(rev,layer==null?2:layer.code(),rev==0?0:opacityPercent(app)/100f);
     if(active!=null && !Framework.nativeTerrainWants(active.ticket()))
       active.cancelled().set(true);
     return new Demand(id,rev,layer);

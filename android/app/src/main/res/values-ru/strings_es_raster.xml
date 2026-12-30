@@ -7,4 +7,8 @@
   <string name="es_raster_layer_slope">Крутизна склонов</string>
   <string name="es_raster_layer_aspect">Экспозиция склонов</string>
   <string name="es_raster_layer_select_dem">Сначала выберите установленный набор высот в настройках рельефа.</string>
+  <string name="es_raster_layer_shaded_slope">Крутизна + отмывка</string>
+  <string name="es_raster_layer_shaded_aspect">Экспозиция + отмывка</string>
+  <string name="es_raster_opacity">Непрозрачность: %1$d%%</string>
+  <string name="es_raster_layer_current_opacity">Рельеф: %1$s · %2$d%%</string>
 </resources>

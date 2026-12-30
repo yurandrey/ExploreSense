@@ -60,7 +60,10 @@ struct MapRasterRequest
   void Validate() const;
   Point PointAt(int row, int column) const;
 };
-enum class MapRasterLayer { Slope, Aspect, Hillshade };
+// Explicit stable bridge codes. The shaded variants reuse the same
+// derivative sample as their plain color palette.
+enum class MapRasterLayer { Slope=0, Aspect=1, Hillshade=2, ShadedSlope=3, ShadedAspect=4 };
+bool IsMapRasterLayer(MapRasterLayer layer);
 
 // Bounded row window in a single tile, north-up, row-major. Caller holds
 // one immutable dataset lease across windows. No partial result on failure.

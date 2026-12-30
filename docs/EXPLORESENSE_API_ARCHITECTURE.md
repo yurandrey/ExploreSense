@@ -1069,3 +1069,21 @@ hachures; generated vs precomputed isolines mutually exclusive through
 the layer menu and restore, raster selection remains independent.
 Dark style from Android configuration, provisional. No second
 hillshade/color raster combination yet. No APK request.
+
+### V0.5.2 combined raster display and opacity
+
+Two additional render styles (shaded slope, shaded aspect) apply
+brightness 0.55 + 0.45 * hillshade to the existing thematic RGB palette.
+One derivative stencil produces slope, aspect and lighting, so these
+styles need no second DEM pass or second GPU texture. Shadow keeps a
+readable minimum brightness; missing data stays transparent. This is
+a provisional display-RGB composition, not a physical lighting model.
+Explicit layer codes 0..4, portable color validation, existing
+generation/cache invalidation on layer changes. Unshaded mode retained.
+The Android picker offers off, hillshade, slope, aspect, slope+hillshade,
+aspect+hillshade, and independent opacity 10..100% (default 45%).
+Opacity changes reuse CPU images through the existing driver; no DEM
+recalculation for opacity alone. Contour/hachure selection remains
+independent. Final legends and independent lighting strength are not
+implemented. Tests cover palette, missing data, equal sample count and
+JNI pixel parity. Full graphics qualification still pending.

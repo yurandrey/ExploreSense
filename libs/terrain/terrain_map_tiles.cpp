@@ -130,7 +130,7 @@ void MapTileFrame::Validate() const
 void MapTileStyle::Validate() const
 {
   MapRasterRequest{0,0,0,side,azimuth,elevation}.Validate();
-  if(layer!=MapRasterLayer::Slope && layer!=MapRasterLayer::Aspect && layer!=MapRasterLayer::Hillshade)
+  if(!IsMapRasterLayer(layer))
     throw std::invalid_argument("Invalid tile style");
 }
 MapRasterRequest MapTileJob::Request() const

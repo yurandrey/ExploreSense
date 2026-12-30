@@ -180,9 +180,23 @@ std::vector<RasterPixel> CalculateMapRasterRows(IElevationSurface const & surfac
   return result;
 }
 
+bool IsMapRasterLayer(MapRasterLayer layer)
+{
+  switch(layer)
+  {
+  case MapRasterLayer::Slope:
+  case MapRasterLayer::Aspect:
+  case MapRasterLayer::Hillshade:
+  case MapRasterLayer::ShadedSlope:
+  case MapRasterLayer::ShadedAspect:
+    return true;
+  }
+  return false;
+}
+
 std::uint32_t MapRasterArgb(MapRasterLayer layer, RasterPixel const & pixel)
 {
-  if (layer != MapRasterLayer::Slope && layer != MapRasterLayer::Aspect && layer != MapRasterLayer::Hillshade)
+  if (!IsMapRasterLayer(layer))
     throw std::invalid_argument("Unknown map raster layer");
   if (pixel.status != DerivativeStatus::Available)
     return 0;
@@ -193,6 +207,21 @@ std::uint32_t MapRasterArgb(MapRasterLayer layer, RasterPixel const & pixel)
   auto const rounded = [](double x) { return static_cast<int>(std::lround(x)); };
   switch (layer)
   {
+  case MapRasterLayer::ShadedSlope:
+  case MapRasterLayer::ShadedAspect:
+  {
+    // Multiplicative brightness in display RGB: retain the base palette's
+    // hue, keep shadows readable, avoid a second derivative pass and
+    // avoid blending an opaque grayscale image over the thematic colors.
+    if (!(pixel.hillshade >= 0.0f && pixel.hillshade <= 1.0f))
+      throw std::invalid_argument("Invalid hillshade");
+    auto const color=MapRasterArgb(layer==MapRasterLayer::ShadedSlope ?
+        MapRasterLayer::Slope : MapRasterLayer::Aspect,pixel);
+    double const light=0.55+0.45*static_cast<double>(pixel.hillshade);
+    return rgb(rounded(static_cast<double>((color>>16)&255u)*light),
+               rounded(static_cast<double>((color>>8)&255u)*light),
+               rounded(static_cast<double>(color&255u)*light));
+  }
   case MapRasterLayer::Hillshade:
   {
     if (!(pixel.hillshade >= 0.0f && pixel.hillshade <= 1.0f))

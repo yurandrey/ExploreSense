@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — combined raster layers and adjustable opacity (2026-12-31)
+
+Source 4707194 passed all [Core Check 52859205258](https://github.com/yurandrey/ExploreSense/actions/runs/52859205258) jobs and Repository Check 52859205231. Combined slope/aspect with hillshade in one native derivative pass and texture; independent persisted opacity 10–100% default 45%, no recalculation for opacity-only changes. Added portable and host JNI regression assertions. Contour layers remain independent. No disk cache, automatic GLO30/GLO90 or final labels yet. Full Drape/Android build unverified, EGM2008 and Codeberg remain open. No new APK request in this slice. Verification pending.
+
+
 ## V0.5.2 — live vector contour viewport (2026-12-31)
 
 Source a05fd41 passed all Core Check 52856102209 jobs and Repository Check 52856102199. Added bounded native viewport contour generator, validated transient frame packet, host JNI parity/cancellation test, Android serial worker and independent generated contour menu (off/auto/manual, hachures, excludes original isolines), Drape frame submission. 13 required emulator cases. No incremental contour cache, label drawing or full graphics verification yet. EGM2008/Codeberg remain open. No user APK request in this slice. New checks pending.
