@@ -18,6 +18,7 @@ import app.organicmaps.sdk.location.SensorHelper;
 import app.organicmaps.sdk.measurements.InstrumentMath;
 import app.organicmaps.sdk.measurements.VerticalSpeedEstimator;
 import app.organicmaps.sdk.measurements.AutomaticAltitudeReference;
+import app.organicmaps.sdk.measurements.NativeAutomaticAltitudeReference;
 import app.organicmaps.sdk.util.concurrency.ThreadPool;
 import app.organicmaps.terrain.Egm2008Fix;
 import app.organicmaps.terrain.GeoidData;
@@ -48,7 +49,7 @@ public final class PhoneMeasurements implements SensorEventListener
   private final BarometerCalibration calibration;
   private final PhoneTilt tilt;
   private final VerticalSpeedEstimator verticalSpeed = new VerticalSpeedEstimator();
-  private final AutomaticAltitudeReference automaticReference = new AutomaticAltitudeReference();
+  private final NativeAutomaticAltitudeReference automaticReference = new NativeAutomaticAltitudeReference();
   private long lastAutoFixNs = -1;
   private long autoEpoch = -1, lastConversionAttemptNs = -1;
   private Egm2008Fix normalizedFix;
@@ -202,7 +203,7 @@ public final class PhoneMeasurements implements SensorEventListener
   public boolean supportsAutomaticAltitude() { return Build.VERSION.SDK_INT >= 26; }
   public boolean isGeoidUnavailable() { return geoidUnavailable; }
 
-  public AutomaticAltitudeReference automaticReference() { return automaticReference; }
+  public NativeAutomaticAltitudeReference automaticReference() { return automaticReference; }
 
   private void resetAltitudeSession()
   {

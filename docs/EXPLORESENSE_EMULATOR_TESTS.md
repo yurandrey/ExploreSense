@@ -30,7 +30,8 @@ The application route test exercises the actual application Context, private dir
 ContentResolver file import, persisted selection, TerrainData route/profile
 path, cancellation, verification and no-selection behavior. Run offline
 with airplane mode enabled after boot. A separate application geoid-service test covers missing/ready/damaged and WGS84 normalization.
-Verify all six test names in fresh
+A native pressure-reference session test adds quality transitions, expiry and handle lifecycle.
+Verify all seven test names in fresh
 JUnit XML; missing/skipped/failing required tests are errors. No test-only
 code in production source sets. Test files remain only in the wiped CI AVD.
 
@@ -56,3 +57,11 @@ as the corresponding functionality is integrated. Real GNSS, physical
 sensors, battery consumption, touch/display fidelity and outdoor accuracy
 remain device tests. API 35 x86_64 alone does not establish ARM64,
 minimum-API, GPU or physical-device compatibility. First run not yet verified.
+
+First run 52828492565 failed before instrumentation: CMake could not find
+protobuf/src/google/protobuf/arena.cc, despite the pinned upstream tree
+containing it; transient Codeberg 504 errors also occurred. The emulator
+workflow now force-checks out pinned submodules on the disposable runner,
+verifies each HEAD, restores the tracked protobuf worktree and checks
+arena.cc before the build. Exact cause of missing worktree file not yet
+established; retry is not proof of repair. No dependency pin changes.

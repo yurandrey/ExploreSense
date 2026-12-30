@@ -29,10 +29,17 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3 4; do
-            if git submodule update --depth 1 --init --recursive --jobs=8; then exit 0; fi
+            if git submodule update --depth 1 --init --recursive --force --jobs=8 &&
+               git submodule foreach --recursive 'test "$(git rev-parse HEAD)" = "$sha1"'; then break; fi
             if [[ "$attempt" -eq 4 ]]; then exit 1; fi
             sleep "$((15 * (2 ** (attempt - 1))))"
           done
+          # The pinned protobuf tree contains arena.cc. Restore tracked files
+          # on this fresh, disposable runner; never change the gitlink.
+          git -C 3party/protobuf/protobuf restore --source=HEAD --staged --worktree -- .
+          test -s 3party/protobuf/protobuf/src/google/protobuf/arena.cc
+          git -C 3party/protobuf/protobuf rev-parse HEAD
+          git submodule status --recursive
       - name: Install build tools and enable KVM
         run: |
           set -euo pipefail

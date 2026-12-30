@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.1 — native automatic pressure reference (2026-12-30)
+
+Source a4d15f5 passed [Core Check 52829635925](https://github.com/yurandrey/ExploreSense/actions/runs/52829635925) and Repository Check 52829636041. First Emulator Check 52828492565 failed before tests because the protobuf worktree lacked arena.cc; pinned upstream contains it. Added force/pin/worktree preflight on disposable CI runner and authorized emulator retry marker. PhoneMeasurements now calls native automatic pressure reference; existing GNSS validation and lifecycle retained, host/ART regression tests added. Seven mandatory instrumentation tests. Verification pending; no device APK request.
+
+
 ## V0.5.1 — production native geoid normalization (2026-12-30)
 
 Source 5524815: Repository Check 52828492587 passed; Linux/Windows portable jobs passed, Java and first Emulator Check 52828492565 running at start of this slice. NativeGeoidCache now supplies production GeoidData.normalize and state/installation readback; existing GNSS validation, pinned installer and pressure-reference logic retained. Added host/ART geoid cache parity and Android application-service test. Six required emulator cases for this source. No new emulator marker while initial run is active; next integration checkpoint verifies latest source. No user APK request. Verification pending.

@@ -672,3 +672,20 @@ an in-progress JNI file read yet. Host JNI tests compare nonconstant grid
 at interior, poles and date line, validate cache lifetime and damage;
 additional Android Context test uses isolated app cache. Java parser
 retained for installer verification and regression tests.
+
+## Production automatic pressure reference (V0.5.1)
+
+PhoneMeasurements uses NativeAutomaticAltitudeReference, a bounded
+session-owned JNI adapter to the existing instruments::AutomaticAltitudeReference.
+Existing independent nonmock EGM2008 GNSS validation, fix pairing and
+subscription/epoch reset stay in the Android owner. No implicit weather
+or network, no Java fallback. Lazy native handle creation; clear releases
+the handle, including loss of demand or GNSS-session reset. Status is a
+typed copied snapshot, with unavailable values represented by NaN/-1/0.
+Registry separate from slow DEM/geoid I/O; maximum 16 sessions. Retains
+legacy Java estimator as an explicit regression oracle, not the live
+implementation. Native algorithm deliberately marks inconsistent windows
+provisional (stricter than old Java). Host/ART tests cover parity in
+consistent windows, stale/invalid input, hold/expiry, reset and isolation.
+Other Java measurement algorithms remain for now; no full Sensor API
+runtime integration yet.

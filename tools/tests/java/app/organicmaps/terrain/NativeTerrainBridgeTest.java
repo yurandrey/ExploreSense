@@ -157,6 +157,63 @@ public final class NativeTerrainBridgeTest
     }
   }
 
+  @Test public void nativePressureReferenceSession() throws Exception
+  {
+    final long second=1_000_000_000L;
+    var legacy=new app.organicmaps.sdk.measurements.AutomaticAltitudeReference();
+    try(var nativeRef=new app.organicmaps.sdk.measurements.NativeAutomaticAltitudeReference())
+    {
+      var unavailable=app.organicmaps.sdk.measurements.AutomaticAltitudeReference.Quality.UNAVAILABLE;
+      var provisional=app.organicmaps.sdk.measurements.AutomaticAltitudeReference.Quality.PROVISIONAL;
+      var tracking=app.organicmaps.sdk.measurements.AutomaticAltitudeReference.Quality.TRACKING;
+      var held=app.organicmaps.sdk.measurements.AutomaticAltitudeReference.Quality.HELD;
+      assertEquals(unavailable,nativeRef.quality(second));
+      assertFalse(nativeRef.offer(95000,second,500,31,second,second));
+      for(int i=0;i<5;i++)
+      {
+        long t=(1+5*i)*second;
+        assertTrue(nativeRef.offer(95000,t,500,5,t,t));
+        assertTrue(legacy.offer(95000,t,500,5,t,t));
+        assertEquals(legacy.quality(t),nativeRef.quality(t));
+        assertEquals(legacy.referencePa(t),nativeRef.referencePa(t),1e-8);
+        assertEquals(legacy.sampleCount(t),nativeRef.sampleCount(t));
+      }
+      long last=21*second;
+      assertEquals(tracking,nativeRef.quality(last));
+      assertEquals(5,nativeRef.inputAccuracyM(last),0);
+      assertFalse(nativeRef.offer(95000,last,500,5,last,last));
+      assertFalse(nativeRef.offer(95000,last,500,5,last+1,last));
+      assertEquals(unavailable,nativeRef.quality(last-1));
+      assertEquals(held,nativeRef.quality(last+31*second));
+      assertEquals(31*second,nativeRef.referenceAgeNs(last+31*second));
+      assertEquals(unavailable,nativeRef.quality(last+601*second));
+      assertTrue(Double.isNaN(nativeRef.referencePa(last+601*second)));
+      nativeRef.clear();
+      assertEquals(unavailable,nativeRef.quality(last));
+      for(int i=0;i<3;i++)
+      {
+        long t=(1+5*i)*second;
+        assertTrue(nativeRef.offer(95000,t,500,25,t,t));
+      }
+      assertEquals(provisional,nativeRef.quality(11*second));
+      // Repeated clear/recreate must release the bounded native registry.
+      for(int i=0;i<40;i++)
+      {
+        nativeRef.clear();
+        assertTrue(nativeRef.offer(95000,second,500,5,second,second));
+      }
+      try(var other=new app.organicmaps.sdk.measurements.NativeAutomaticAltitudeReference())
+      {
+        assertEquals(unavailable,other.quality(second));
+        assertTrue(other.offer(100000,second,10,5,second,second));
+        nativeRef.clear();
+        assertTrue(other.offer(100000,6*second,10,5,6*second,6*second));
+        assertTrue(other.offer(100000,11*second,10,5,11*second,11*second));
+        assertEquals(provisional,other.quality(11*second));
+      }
+    }
+  }
+
   @Test public void geoidAndHandleCapacity() throws Exception
   {
     File file=folder.newFile("egm2008-5.esg");

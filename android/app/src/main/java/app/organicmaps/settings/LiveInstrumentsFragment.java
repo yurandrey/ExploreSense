@@ -77,7 +77,7 @@ public final class LiveInstrumentsFragment extends BaseXmlSettingsFragment
           getString(R.string.es_calibration_status, reference / 100.0,
               time > 0 ? DateFormat.getDateTimeInstance().format(new Date(time)) : "—"));
       getPreference("instrument_calibration_reset").setEnabled(!Double.isNaN(reference));
-      app.organicmaps.sdk.measurements.AutomaticAltitudeReference auto = measurements.automaticReference();
+      var auto = measurements.automaticReference();
       String autoStatus;
       if (!measurements.supportsAutomaticAltitude())
         autoStatus = getString(R.string.es_auto_altitude_unsupported);
