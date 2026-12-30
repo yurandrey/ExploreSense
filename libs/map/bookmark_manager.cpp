@@ -1,6 +1,7 @@
 #include "map/bookmark_manager.hpp"
 #include "map/gps_tracker.hpp"
 #include "kml/exploresense_zero_altitude.hpp"
+#include "kml/exploresense_height_provenance.hpp"
 #include "map/search_api.hpp"
 #include "map/track_mark.hpp"
 #include "map/user_mark_id_storage.hpp"
@@ -1122,16 +1123,20 @@ kml::TrackId BookmarkManager::SaveTrackRecording(std::string trackName)
 
   kml::TrackData trackData;
   trackData.m_geometry = std::move(geometry);
-  if (kml::AllExploreSenseAltitudesZero(trackData.m_geometry))
+  bool allAndroid = true, seenAndroidPoint = false;
+  tracker.ForEachTrackPoint([&](location::GpsInfo const & p, size_t)
   {
-    bool allAndroid = true, seen = false;
-    tracker.ForEachTrackPoint([&](location::GpsInfo const & p, size_t)
-    {
-      seen = true;
-      allAndroid = p.m_source == location::EAndroidTrackSample || p.m_source == location::EAndroidTrackSegmentStart;
-      return allAndroid;
-    });
-    if (seen && allAndroid)
+    seenAndroidPoint = true;
+    allAndroid = p.m_source == location::EAndroidTrackSample ||
+        p.m_source == location::EAndroidTrackSegmentStart;
+    return allAndroid;
+  });
+  if (seenAndroidPoint && allAndroid)
+  {
+    // Android Location altitude is defined above the WGS84 reference ellipsoid.
+    // EGM2008 observations are retained separately in the measurement stream.
+    trackData.m_properties[kml::kExploreSenseGeometryHeightReferenceProperty] = "WGS84_ELLIPSOID";
+    if (kml::AllExploreSenseAltitudesZero(trackData.m_geometry))
       trackData.m_properties[kml::kExploreSenseExplicitZeroAltitude] = "1";
   }
   auto const rests=tracker.GetRestInfo();

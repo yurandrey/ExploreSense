@@ -11,6 +11,14 @@ int main()
   int checks=0;
   auto check=[&](bool result) { assert(result); ++checks; };
   check(kml::kExploreSenseMeasurementFields==14);
+  check(kml::ParseExploreSenseGeometryHeightReference("WGS84_ELLIPSOID")==
+      kml::ExploreSenseHeightReference::Wgs84Ellipsoid);
+  check(kml::ParseExploreSenseGeometryHeightReference("EGM2008")==
+      kml::ExploreSenseHeightReference::Egm2008);
+  check(kml::ParseExploreSenseGeometryHeightReference("EGM96")==
+      kml::ExploreSenseHeightReference::Egm96);
+  check(kml::ParseExploreSenseGeometryHeightReference("unknown")==
+      kml::ExploreSenseHeightReference::Unknown);
   check(ValidExploreSenseHeightProvenance(13,0,-1,0,2,true));
   check(ValidExploreSenseHeightProvenance(13,-10,-1,0,2,true));
   check(!ValidExploreSenseHeightProvenance(13,0,1,0,2,true));

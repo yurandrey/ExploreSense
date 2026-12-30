@@ -17,6 +17,7 @@ on:
       - 'libs/kml/exploresense_measurements.hpp'
       - 'libs/kml/exploresense_measurement_graph.hpp'
       - 'libs/map/gps_track_collection.cpp'
+      - 'libs/map/bookmark_manager.cpp'
       - 'libs/kml/kml_tests/serdes_tests.cpp'
       - 'tools/tests/track_height_provenance_test.cpp'
       - 'libs/indexer/altitude_loader.*'

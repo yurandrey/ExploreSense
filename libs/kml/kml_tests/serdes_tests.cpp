@@ -929,7 +929,8 @@ UNIT_TEST(ExploreSense_KmlMeasurementAssociation)
       "<when>2024-01-01T00:00:00Z</when><when>2024-01-01T00:00:10Z</when>"
       "<gx:coord>25 60 0</gx:coord><gx:coord>25 60 5</gx:coord></gx:Track>"
       "<ExtendedData><mwm:properties><mwm:value key=\"exploresense_measurements_v1\">" + payload +
-      "</mwm:value></mwm:properties></ExtendedData></Placemark></Document></kml>";
+      "</mwm:value><mwm:value key=\"exploresense_geometry_height_reference_v1\">WGS84_ELLIPSOID</mwm:value>"
+      "</mwm:properties></ExtendedData></Placemark></Document></kml>";
   kml::FileData data;
   kml::DeserializerKml(data).Deserialize(MemReader(input.data(), input.size()));
   TEST_EQUAL(data.m_tracksData.size(), 1, ());
@@ -937,12 +938,18 @@ UNIT_TEST(ExploreSense_KmlMeasurementAssociation)
   TEST_EQUAL(track.m_geometry.m_lines[0].size(), 2, ());
   TEST_EQUAL(track.m_layers.size(), 1, ());
   TEST_EQUAL(track.m_properties.at(kml::kExploreSenseMeasurementsProperty), payload, ());
+  TEST_EQUAL(kml::ParseExploreSenseGeometryHeightReference(
+      track.m_properties.at(kml::kExploreSenseGeometryHeightReferenceProperty)),
+      kml::ExploreSenseHeightReference::Wgs84Ellipsoid, ());
   std::string buffer;
   MemWriter<decltype(buffer)> sink(buffer);
   kml::SerializerKml(data).Serialize(sink);
   kml::FileData copy;
   kml::DeserializerKml(copy).Deserialize(MemReader(buffer.data(), buffer.size()));
   TEST_EQUAL(copy.m_tracksData[0].m_properties.at(kml::kExploreSenseMeasurementsProperty), payload, ());
+  TEST_EQUAL(kml::ParseExploreSenseGeometryHeightReference(
+      copy.m_tracksData[0].m_properties.at(kml::kExploreSenseGeometryHeightReferenceProperty)),
+      kml::ExploreSenseHeightReference::Wgs84Ellipsoid, ());
   auto const summary = kml::SummarizeExploreSenseMeasurements(payload, track.m_geometry);
   TEST(summary.has_value(), ());
   TEST_EQUAL((*summary)[12].m_count, 1, ());

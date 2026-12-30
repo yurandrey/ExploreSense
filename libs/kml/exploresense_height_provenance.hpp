@@ -3,10 +3,26 @@
 
 #include <cmath>
 #include <cstddef>
+#include <string_view>
 
 namespace kml
 {
 inline constexpr std::size_t kExploreSenseMeasurementFields = 14;
+inline constexpr char kExploreSenseGeometryHeightReferenceProperty[] =
+    "exploresense_geometry_height_reference_v1";
+
+enum class ExploreSenseHeightReference : int
+{
+  Unknown=0, Wgs84Ellipsoid=1, Egm2008=2, Egm96=3
+};
+
+inline ExploreSenseHeightReference ParseExploreSenseGeometryHeightReference(std::string_view value)
+{
+  if(value=="WGS84_ELLIPSOID") return ExploreSenseHeightReference::Wgs84Ellipsoid;
+  if(value=="EGM2008") return ExploreSenseHeightReference::Egm2008;
+  if(value=="EGM96") return ExploreSenseHeightReference::Egm96;
+  return ExploreSenseHeightReference::Unknown;
+}
 
 // Explicit EGM2008 observations have immutable source/derivation semantics.
 // Legacy fields retain their original validation; they are never reinterpreted.

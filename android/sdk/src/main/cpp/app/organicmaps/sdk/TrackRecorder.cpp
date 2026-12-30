@@ -4,6 +4,7 @@
 #include "map/bookmark_manager.hpp"
 #include "map/track.hpp"
 #include "kml/exploresense_measurements.hpp"
+#include "kml/exploresense_height_provenance.hpp"
 #include "kml/exploresense_measurement_graph.hpp"
 #include "kml/exploresense_track_analysis.hpp"
 
@@ -156,6 +157,17 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_n
   auto const & data = track->GetData();
   return EncodeGraph(env, kml::ExploreSenseGeometryProfile(data.m_geometry,
       kml::HasExploreSenseExplicitZeroAltitude(data)));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSavedElevationDatum(
+    JNIEnv *, jclass, jlong id)
+{
+  auto const * track = frm()->GetBookmarkManager().GetTrack(static_cast<kml::TrackId>(id));
+  if (!track) return static_cast<jint>(kml::ExploreSenseHeightReference::Unknown);
+  auto const & properties=track->GetData().m_properties;
+  auto const it=properties.find(kml::kExploreSenseGeometryHeightReferenceProperty);
+  if(it==properties.end()) return static_cast<jint>(kml::ExploreSenseHeightReference::Unknown);
+  return static_cast<jint>(kml::ParseExploreSenseGeometryHeightReference(it->second));
 }
 
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeSavedMeasurementGraph(
