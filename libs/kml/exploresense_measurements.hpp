@@ -1,6 +1,7 @@
 #pragma once
 
 #include "kml/types.hpp"
+#include "kml/exploresense_height_provenance.hpp"
 
 #include <array>
 #include <cmath>
@@ -13,22 +14,6 @@
 namespace kml
 {
 inline constexpr char kExploreSenseMeasurementsProperty[] = "exploresense_measurements_v1";
-inline constexpr size_t kExploreSenseMeasurementFields = 14;
-
-// Explicit EGM2008 observations have immutable source/derivation semantics.
-// Legacy fields retain their original validation; they are never reinterpreted.
-inline bool ValidExploreSenseHeightProvenance(int field, double value, double uncertainty,
-                                             double offset, int source, bool derived)
-{
-  if (field == 13)
-    return source == 2 && derived && offset == 0 && uncertainty == -1 &&
-           value >= -32767 && value <= 32767;
-  if (field == 14)
-    return source == 1 && derived && std::abs(offset) <= 5000 &&
-           value >= -500 && value <= 11000;
-  return true;
-}
-
 // The native recorder stores millisecond UTC and exact retained segment/point
 // indices. Legacy KML/GPX geometry serializes timestamps to whole seconds.
 // Accept that loss of precision, but never silently remap indices or fields.

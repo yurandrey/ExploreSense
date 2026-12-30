@@ -921,7 +921,8 @@ UNIT_TEST(Kml_BadTracks)
 
 UNIT_TEST(ExploreSense_KmlMeasurementAssociation)
 {
-  std::string const payload = "1;1704067200000,0,0,4,0,-1,0,1,0;1704067210000,0,1,4,10,-1,0,1,0";
+  std::string const payload = "1;1704067200000,0,0,4,0,-1,0,1,0;1704067200000,0,0,13,0,-1,0,2,1;"
+      "1704067200000,0,0,14,-10,-1,100,1,1;1704067210000,0,1,4,10,-1,0,1,0";
   std::string const input = "<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\" "
       "xmlns:mwm=\"https://maps.me\"><Document><Placemark>"
       "<Style><LineStyle><color>ffC76e00</color><width>5</width></LineStyle></Style><gx:Track>"
@@ -942,6 +943,15 @@ UNIT_TEST(ExploreSense_KmlMeasurementAssociation)
   kml::FileData copy;
   kml::DeserializerKml(copy).Deserialize(MemReader(buffer.data(), buffer.size()));
   TEST_EQUAL(copy.m_tracksData[0].m_properties.at(kml::kExploreSenseMeasurementsProperty), payload, ());
+  auto const summary = kml::SummarizeExploreSenseMeasurements(payload, track.m_geometry);
+  TEST(summary.has_value(), ());
+  TEST_EQUAL((*summary)[12].m_count, 1, ());
+  TEST_EQUAL((*summary)[12].m_min, 0, ());
+  TEST_EQUAL((*summary)[13].m_min, -10, ());
+  auto invalidProvenance = payload;
+  std::string const good = ",13,0,-1,0,2,1";
+  invalidProvenance.replace(invalidProvenance.find(good), good.size(), ",13,0,-1,0,4,1");
+  TEST(!kml::ValidateExploreSenseMeasurements(invalidProvenance, track.m_geometry), ());
   auto invalid = input;
   invalid.replace(invalid.find("1704067210000"), 13, "1704067220000");
   kml::FileData bad;
