@@ -42,12 +42,15 @@ public:
   // Only an explicit seal is evidence of normal finalization. No append
   // after seal, except an identical retry of an existing segment.
   RecordStatus Seal(std::size_t expectedSegments, bool incomplete);
-  JournalInspection Inspect() const;
+  // Optional snapshot contains the exact store versions of the segments
+  // verified against the seal, only on successful sealed inspection.
+  JournalInspection Inspect(std::vector<RecordVersion> * versions = nullptr) const;
 
 private:
   std::string Key(std::size_t index) const;
   std::string SealKey() const;
-  RecordStatus BuildSeal(std::size_t count, bool incomplete, std::vector<std::uint8_t> & bytes) const;
+  RecordStatus BuildSeal(std::size_t count, bool incomplete, std::vector<std::uint8_t> & bytes,
+                         std::vector<RecordVersion> * versions = nullptr) const;
   IRecordStorage & m_storage;
   std::string m_id;
 };

@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## API checkpoint — continuous journal replay (2026-12-30)
+
+Previous source be96437 passed [Core Check 52814349163](https://github.com/yurandrey/ExploreSense/actions/runs/52814349163) on Linux/Windows/Java and Repository Check 52814349185. Linux log confirms 18,706 native assertions including 2086 capture controller checks. New source extends MeasurementReplay to sealed segment journals, preserving timing/source sessions/estimator state, verifying snapshot versions, refusing unsealed/changed journals and known gaps, and providing bounded streaming tests. Real-time playback scheduling and OS integration remain open. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.
+
+
 ## API checkpoint — bounded capture controller and final manifest (2026-12-30)
 
 Previous source 1a774bb passed [Core Check 52810322315](https://github.com/yurandrey/ExploreSense/actions/runs/52810322315) on Linux/Windows/Java and Repository Check 52810322339. Linux log confirms 16,620 native assertions including 38 capture journal checks. New source introduces a serialized Pump/Stop controller with retained pending/tail segments and loss status, immutable ESJ1 seal binding segment count and ordered digests, and fault tests for blocked writes, retry, overflow, clock reset and modified segments. Real worker scheduling, continuous replay and physical storage remain open. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.

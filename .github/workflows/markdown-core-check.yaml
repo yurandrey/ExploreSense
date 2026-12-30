@@ -30,6 +30,7 @@ on:
       - 'tools/tests/exploresense_capture_codec_test.cpp'
       - 'tools/tests/exploresense_capture_journal_test.cpp'
       - 'tools/tests/exploresense_capture_controller_test.cpp'
+      - 'tools/tests/exploresense_journal_replay_test.cpp'
       - 'libs/workspace/**'
       - 'libs/portable_hash/**'
       - 'tools/tests/exploresense_workspace_revision_test.cpp'

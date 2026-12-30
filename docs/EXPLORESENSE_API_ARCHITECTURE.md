@@ -433,3 +433,26 @@ no authentication or guarantee that sensors supplied every measurement.
 No enumeration of arbitrary hidden slots past the first missing record.
 No cross-segment replay continuity yet. Real asynchronous worker and
 physical storage/OS integration remain open. No APK request.
+
+## Continuous journal replay (experimental API 0.13)
+
+MeasurementReplay accepts either one CaptureLog or a sealed CaptureJournal.
+Inspect verifies the ESJ1 digest and returns the exact versions of the
+verified segments. The replay cursor reads segments on demand and rejects
+any changed record version. One retained decoded segment, at most two
+during transition, plus at most 4096 version entries, 64 active sources,
+and 65536 closed session IDs (exceeding the latter fails closed).
+No whole-log allocation. The initial scan is linear and synchronous; use
+a serialized worker, not a UI callback. Store/journal outlive replay.
+
+The original first-segment time origin maps every receipt to the same new
+monotonic timeline. Source sessions, selection and actual instrument filter
+history persist across normal segment boundaries. Late delivery, backwards
+clock, epoch reset, invalid stream or chronology, modified next segment,
+and a known possible gap (Limit before another segment) fail closed,
+revoking active replay sessions. Completed counts applied events, including
+the last event before a failed transition. Unsealed journals are refused.
+Sealed incomplete logs require explicit opt-in; a verified incomplete tail
+can be replayed, but Incomplete remains true. Completion denotes cursor
+exhaustion, not absence of data loss. No live navigation ingress.
+No real-time scheduler, pause/seek or speed scaling yet. No APK request.

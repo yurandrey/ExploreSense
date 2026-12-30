@@ -143,6 +143,9 @@ trap 'rm -rf "$work"' EXIT
   libs/exploresense_api/pressure_runtime.cpp \
   libs/exploresense_api/measurement.cpp \
   libs/exploresense_api/measurement_replay.cpp \
+  libs/exploresense_api/capture_journal.cpp \
+  libs/exploresense_api/capture_codec.cpp \
+  libs/portable_hash/sha256.cpp \
   tools/tests/exploresense_capture_test.cpp \
   -o "$work/exploresense-capture-test"
 "$work/exploresense-capture-test"
@@ -151,6 +154,7 @@ trap 'rm -rf "$work"' EXIT
   libs/exploresense_api/pressure_runtime.cpp \
   libs/exploresense_api/measurement.cpp \
   libs/exploresense_api/measurement_replay.cpp \
+  libs/exploresense_api/capture_journal.cpp \
   libs/exploresense_api/capture_codec.cpp \
   libs/portable_hash/sha256.cpp \
   tools/portable-core/virtual_record_storage.cpp \
@@ -180,4 +184,16 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_capture_controller_test.cpp \
   -o "$work/exploresense-capture-controller-test"
 "$work/exploresense-capture-controller-test"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
+  libs/instruments/instrument_math.cpp \
+  libs/exploresense_api/pressure_runtime.cpp \
+  libs/exploresense_api/measurement.cpp \
+  libs/exploresense_api/measurement_replay.cpp \
+  libs/exploresense_api/capture_codec.cpp \
+  libs/exploresense_api/capture_journal.cpp \
+  libs/portable_hash/sha256.cpp \
+  tools/portable-core/virtual_record_storage.cpp \
+  tools/tests/exploresense_journal_replay_test.cpp \
+  -o "$work/exploresense-journal-replay-test"
+"$work/exploresense-journal-replay-test"
 python3 tools/unix/check_exploresense_portability.py

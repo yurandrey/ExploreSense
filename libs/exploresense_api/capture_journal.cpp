@@ -105,7 +105,8 @@ std::string CaptureJournal::SealKey() const
   return "capture-" + m_id + ".seal";
 }
 RecordStatus CaptureJournal::BuildSeal(std::size_t count, bool incomplete,
-                                       std::vector<std::uint8_t> & bytes) const
+                                       std::vector<std::uint8_t> & bytes,
+                                       std::vector<RecordVersion> * versions) const
 {
   if(count>kMaxJournalSegments) return RecordStatus::Invalid;
   std::vector<std::uint8_t> digests;
@@ -124,6 +125,7 @@ RecordStatus CaptureJournal::BuildSeal(std::size_t count, bool incomplete,
     last=log.events.back().receiptNs;
     reset=log.state==CaptureState::ClockReset;
     incomplete=incomplete || reset || log.state==CaptureState::Limit;
+    if(versions) versions->push_back(*result.version);
     auto const encoded=EncodeCapture(log);
     auto const digest=portable_hash::Sha256(encoded);
     digests.insert(digests.end(),digest.begin(),digest.end());
@@ -158,8 +160,9 @@ RecordStatus CaptureJournal::Seal(std::size_t expectedSegments,bool incomplete)
   if(existing.status!=RecordStatus::Missing) return existing.status;
   return m_storage.ReplaceRecord(SealKey(),0,bytes).status;
 }
-JournalInspection CaptureJournal::Inspect() const
+JournalInspection CaptureJournal::Inspect(std::vector<RecordVersion> * versions) const
 {
+  if(versions) versions->clear();
   auto const seal=m_storage.ReadRecord(SealKey());
   if(seal.status==RecordStatus::Missing)
   {
@@ -178,9 +181,11 @@ JournalInspection CaptureJournal::Inspect() const
   std::size_t count=0;
   for(std::size_t i=4;i<8;++i) count=(count<<8)|bytes[i];
   std::vector<std::uint8_t> expected;
-  auto const status=BuildSeal(count,bytes[8]!=0,expected);
+  std::vector<RecordVersion> snapshot;
+  auto const status=BuildSeal(count,bytes[8]!=0,expected,versions ? &snapshot : nullptr);
   if(status!=RecordStatus::Ok) return {status,0,true,false};
   if(bytes!=expected) return {RecordStatus::Invalid,0,true,false};
+  if(versions) *versions=std::move(snapshot);
   return {RecordStatus::Ok,count,true,bytes[8]==0};
 }
 }  // namespace exploresense::api
