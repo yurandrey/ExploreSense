@@ -114,6 +114,7 @@ android {
         targetSdk = providers.gradleProperty("propTargetSdkVersion").get().toInt()
         base.archivesName = "${appName.replace(" ", "")}-${defaultConfig.versionCode!!}"
         ndk.debugSymbolLevel = "full"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "REVIEW_URL", "\"\"")
         buildConfigField("String", "SUPPORT_MAIL", "\"android@comaps.app\"") // Customized in flavors.
         // Non-release variants append this git identifier to the About page version.
@@ -121,6 +122,12 @@ android {
         println("Version: ${versionName!!}")
         println("VersionCode: ${versionCode!!}")
     }
+
+    // Share deterministic fixtures and the existing JNI parity suite.
+    // These sources are never included in the production application.
+    sourceSets.getByName("test").java.srcDir("src/sharedTest/java")
+    sourceSets.getByName("androidTest").java.srcDirs(
+        "src/sharedTest/java", rootProject.file("../tools/tests/java"))
 
     flavorDimensions += "default"
 

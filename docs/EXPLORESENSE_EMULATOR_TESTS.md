@@ -1,0 +1,57 @@
+# ExploreSense — Android emulator verification
+
+Approved 2026-12-30: core-first development with vertical platform
+integration and automated Android instrumentation at integration checkpoints.
+Do not wait for all features before validating the real app boundary.
+
+## Independent verification levels
+
+- Core Check on ordinary changes: native Linux/Windows, Java and host JVM JNI.
+- Android Emulator Check on a dedicated integration request marker or manual
+  dispatch. Build actual WebDebug x86_64 and test APKs in CI, boot a fresh
+  Android API 35 emulator with KVM and software graphics, run instrumentation
+  in the real application process. Only logs and test reports are retained.
+  No release secrets, no user-installable APK artifact, no map downloads.
+- Authorized Android Check: unchanged explicit ARM64 build request gate.
+  Pixel 9a acceptance remains separate; no restart of a failed device APK
+  build without explicit user authorization.
+
+The separate emulator request marker is `.github/exploresense-emulator-request.txt`.
+Use it at significant integration checkpoints and for justified emulator
+regressions, not on every small commit. This does not authorize distribution
+builds or changes to `.github/exploresense-build-request.txt`.
+
+## Initial required tests
+
+Reuse the host JNI suite on Android ART (three tests: ESD4/EST4 parity,
+production route surface and lease, ESG1 and handle limits). Shared test-only
+TIFF fixture generates deterministic values without provider traffic.
+The fourth test exercises the actual application Context, private directory,
+ContentResolver file import, persisted selection, TerrainData route/profile
+path, cancellation, verification and no-selection behavior. Run offline
+with airplane mode enabled after boot. Verify all four test names in fresh
+JUnit XML; missing/skipped/failing required tests are errors. No test-only
+code in production source sets. Test files remain only in the wiped CI AVD.
+
+Local equivalent: on an isolated Linux machine with Android SDK, JDK 21,
+KVM and build prerequisites, assemble with `-Px86_64 -PdisableHWAsan -Pnjobs=2
+:app:assembleWebDebug :app:assembleWebDebugAndroidTest` then run
+`tools/unix/run_exploresense_emulator.sh` with a dedicated RUNNER_TEMP.
+Do not point this script at a physical phone.
+
+## V0.5 control points
+
+| Checkpoint | Scope |
+| --- | --- |
+| V0.5.1 | DEM acquisition/storage, geoid, altitude and route profile |
+| V0.5.2 | Contours, hachures, hillshade, slope and aspect map layers |
+| V0.5.3 | Line of sight, viewshed and terrain-aware astronomy |
+| V0.5 Final | Integration, workspace portability, performance, regression and acceptance |
+
+Build/checkpoints are functional boundaries, not guaranteed build counts.
+Extend instrumentation with app startup/map rendering, settings and lifecycle,
+download cancel/recovery, permissions, synthetic location, notes/track flows
+as the corresponding functionality is integrated. Real GNSS, physical
+sensors, battery consumption, touch/display fidelity and outdoor accuracy
+remain device tests. API 35 x86_64 alone does not establish ARM64,
+minimum-API, GPU or physical-device compatibility. First run not yet verified.

@@ -1,0 +1,1 @@
+2026-12-30 V0.5.1 initial authorized emulator integration: JNI and app private DEM route

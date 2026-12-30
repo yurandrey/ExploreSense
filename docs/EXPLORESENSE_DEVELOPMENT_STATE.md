@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5 integration — Android emulator verification (2026-12-30)
+
+Previous source 43e0272 passed [Core Check 52827123630](https://github.com/yurandrey/ExploreSense/actions/runs/52827123630) and Repository Check 52827123578, including the production route JNI path. User approved hybrid checkpoints and emulator testing. Added independent request-gated Android Emulator Check, actual WebDebug x86_64 AndroidTest, shared deterministic TIFF fixture, host JNI parity suite on ART and app private-storage/route instrumentation. Four required test methods; fresh XML checked, only diagnostics retained. First authorized emulator request included. No user ARM64 APK request, no release signing. See [emulator verification](EXPLORESENSE_EMULATOR_TESTS.md). First run pending.
+
+
 ## V0.5 integration — first native production route surface (2026-12-30)
 
 Previous source b00fd47 passed [Core Check 52825852490](https://github.com/yurandrey/ExploreSense/actions/runs/52825852490), including two actual host JNI tests, Linux/Windows/Java and Repository Check 52825852513. New source connects production ESD4 route-profile height queries to the native surface within the existing serialized catalog calculation scope, preserves absence/fallback rules, recognizes native lease metadata, and adds a host JVM production-path test. No APK request. Verification pending. Other terrain tools and geoid service remain on Java for now.

@@ -14,11 +14,12 @@ Android is the current development target. The inherited [build reference](INSTA
 | Level | Purpose |
 | --- | --- |
 | Lightweight core checks | Pure Java regression tests, UI syntax/resource audits and report inventory. No APK. |
+| Android Emulator Check | Separate x86_64 WebDebug instrumentation on API 35; logs and reports only. See [emulator verification](EXPLORESENSE_EMULATOR_TESTS.md). |
 | Authorized Android Check | WebBeta ARM64 (default checkpoint), Lint, Android unit tests and native regressions. |
 | Device acceptance | Test a specific APK on a device; record exact source SHA and artifact. |
 | Final release | Full acceptance, distribution licence audit, source availability and release review. |
 
-The full Android workflow runs only on an explicit build-request marker change on `main`, or an explicitly authorized manual dispatch. Do not edit the marker merely to rerun checks. Do not restart a failed APK build without approval. Use the actual workflow artifact, not an upstream APK. The application ID, signing configuration and version mechanism are not changed by repository housekeeping.
+The separate emulator workflow uses its own request marker; it does not change the device APK request marker. The full Android workflow runs only on an explicit build-request marker change on `main`, or an explicitly authorized manual dispatch. Do not edit the marker merely to rerun checks. Do not restart a failed APK build without approval. Use the actual workflow artifact, not an upstream APK. The application ID, signing configuration and version mechanism are not changed by repository housekeeping.
 
 ## Release obligations
 

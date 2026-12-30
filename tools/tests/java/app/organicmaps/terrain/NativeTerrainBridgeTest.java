@@ -15,8 +15,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import static org.junit.Assert.*;
 
-/** Actual JNI calls on host JVM; the shared library is built from the same
- * JNI source and C++ kernel as the Android target. Not an APK/device test. */
+/** Actual JNI calls on host JVM and Android ART; both use the same
+ * JNI source and C++ kernel as the Android target. Host execution alone is not an APK/device test. */
 public final class NativeTerrainBridgeTest
 {
   @Rule public TemporaryFolder folder=new TemporaryFolder();
@@ -28,7 +28,7 @@ public final class NativeTerrainBridgeTest
     var store=CopernicusStore.create(root,new CopernicusStore.Description(
         CopernicusDged.Product.GLO90,"fixture","\u00a9 DEM \ud83d\uddfa",64L*1024*1024,
         CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS));
-    assertTrue(store.importTile(key,CopernicusCompressedTest.writeFixture(folder.newFile(),
+    assertTrue(store.importTile(key,CopernicusTiffFixture.writeFixture(folder.newFile(),
         key,false,true,true,ByteOrder.LITTLE_ENDIAN,false,0)));
     var javaSurface=store.source(65536);
     try(var nativeSurface=new NativeCopernicusSurface(root,65536))
@@ -73,7 +73,7 @@ public final class NativeTerrainBridgeTest
     catalog.createCopernicus("cop",new CopernicusStore.Description(
         CopernicusDged.Product.GLO90,"fixture","fixture",64L*1024*1024,
         CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS));
-    var input=CopernicusCompressedTest.writeFixture(folder.newFile(),key,false,true,true,
+    var input=CopernicusTiffFixture.writeFixture(folder.newFile(),key,false,true,true,
         ByteOrder.LITTLE_ENDIAN,false,0);
     assertTrue(catalog.importCopernicus("cop",key,input));
     catalog.select("cop");
