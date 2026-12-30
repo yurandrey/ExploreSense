@@ -880,3 +880,28 @@ selected-source prerequisite, and active-layer indicator. Legends,
 adjustable opacity and diagnostics not wired yet. Initial preview 128px, 45% opacity, fixed 315/45 illumination
 for performance qualification; not final UI. Raster-only frames request a redraw, not a vector tile reread.
 No periodic network. Full Android/graphics compilation and runtime not yet verified.
+
+### V0.5.2 generated contour geometry
+
+MapContourRequest defines a shared power-of-two closed node lattice
+(32/64/128/256 cells) at detailed XYZ zoom 10..22. Neighboring tiles at
+the same lattice size compute the very same shared boundary coordinates.
+MapContourInterval is constant per zoom and source nominal latitude
+spacing, not adaptive per local slope: 200 m at z10–11, 100 at z12,
+50 at z13, 25 at z14, 20 at z15, 10 at z16+ (20 m floor for coarse
+sources such as GLO90). Major contours every five intervals. This is
+provisional cartographic policy, not measurement accuracy.
+
+CalculateMapContours samples each node once using the selected EGM2008
+surface, then invokes existing triangle extraction, exact endpoint
+stitching and metric-spaced label/hachure candidates. Missing cells are
+holes, never zero. Hachures optional, detailed zoom z15+, point downhill;
+candidates extending outside the tile are omitted. Coordinates retain
++180 at the map edge. No cross-tile label collision, line simplification
+or final vector draw pass yet. Exact-level coincident boundary lines may
+be emitted on both sides; render ownership/clipping remains necessary.
+Resampling may miss relief smaller than the chosen lattice and does not
+improve native DEM resolution. Tests cover interval policy, exact
+adjacent nodes/crossings, missing and flat terrain, downhill marks,
+cancellation and source changes. The existing precomputed CoMaps
+isolines remain separate and unchanged. No Android APK request.

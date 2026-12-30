@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — generated DEM contour tile geometry (2026-12-31)
+
+Source 722c7b9 passed all [Core Check 52842931209](https://github.com/yurandrey/ExploreSense/actions/runs/52842931209) jobs and Repository Check 52842931476. Added portable shared XYZ contour lattice, global per-zoom/source interval selection, existing contour extraction/stitching reuse, major levels and downhill mark/label candidates. Adjacent crossing geometry, missing data and bounded sampling tested in new cases. Actual Drape contour vector pass and UI not connected yet. Full Android integration remains unverified; EGM2008 and Codeberg blockers open. No user APK request. Verification pending.
+
+
 ## V0.5.2 — serial terrain raster worker owner (2026-12-31)
 
 Source 4235d3e: Linux/Windows portable and Repository Check 52840735961 passed, Java/JNI also passed by end of slice. Added portable MapTileDriver with one physical ticket and coalesced frames; Android main-thread JNI handoff, serial storage worker, revision invalidation across DEM mutations, MwmActivity lifecycle binding. Default disabled; added layer picker in map layer panel (off/hillshade/slope/aspect), selected DEM prerequisite and active-layer indicator. Added instrumentation assertions for storage revision changes. Initial 128px tiles, 45% opacity. Portable regression tests cover cancellation, late results, opacity-only update and physical worker acknowledgement. Full Android/graphics build remains unverified; EGM2008 and Codeberg blockers open. No user APK request. Verification pending.

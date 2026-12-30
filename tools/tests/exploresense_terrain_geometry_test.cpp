@@ -9,6 +9,7 @@
 #include "terrain/terrain_map_tiles.hpp"
 #include "terrain/terrain_contours.hpp"
 #include "terrain/terrain_contour_lines.hpp"
+#include "terrain/terrain_map_contours.hpp"
 #include "terrain/terrain_height_codec.hpp"
 #include "terrain/terrain_height_block.hpp"
 #include "terrain/terrain_block_file.hpp"
@@ -464,12 +465,73 @@ void MapTileCacheTests()
   std::stop_source stop;stop.request_stop();
   ThrowsRuntimeError([&] { (void)CalculateMapTile(flat,*slope,stop.get_token()); },"Cancelled texture");
 }
+void MapContourTileTests()
+{
+  using namespace terrain;
+  SurfaceInfo const fine("fine","1",Datum::Egm2008,"fixture",1.0/3600,1.0/3600);
+  SurfaceInfo const coarse("coarse","1",Datum::Egm2008,"fixture",1.0/1200,1.0/1200);
+  Check(MapContourInterval(10,fine)==200 && MapContourInterval(13,fine)==50 &&
+        MapContourInterval(16,fine)==10 && MapContourInterval(16,coarse)==20,
+        "Global contour interval by scale and source");
+  MapContourRequest const left{{15,16384,16384},32,true};
+  MapContourRequest const right{{15,16385,16384},32,true};
+  MapContourRequest const below{{15,16384,16385},32,true};
+  for(int i=0;i<=left.cells;++i)
+  {
+    Check(left.NodeAt(i,left.cells)==right.NodeAt(i,0),"Exact shared vertical contour lattice");
+    Check(left.NodeAt(left.cells,i)==below.NodeAt(0,i),"Exact shared horizontal contour lattice");
+  }
+  auto const border=left.NodeAt(0,left.cells).longitude;
+  LambdaSurface ramp(fine,[](Point const & p){return HeightReading(100.123+50000*p.latitude());});
+  auto const a=CalculateMapContours(ramp,left);
+  auto const b=CalculateMapContours(ramp,right);
+  Check(a.validCells==1024 && a.missingCells==0 && a.intervalMeters==20 &&
+        a.majorIntervalMeters==100 && !a.paths.empty(),"Map contour geometry");
+  Check(ramp.Reads()==2*33*33,"Sample each lattice node once");
+  auto edge=[&](MapContourTile const & tile)
+  {
+    std::set<std::pair<int,double>> crossings;
+    for(auto const & path:tile.paths)
+      for(auto const & step:path.steps)
+        for(auto p:{step.From(),step.To()})
+          if(p.longitude==border) crossings.emplace(path.elevationMeters,p.latitude);
+    return crossings;
+  };
+  Check(!edge(a).empty() && edge(a)==edge(b),"Exact contour crossings on adjacent tiles");
+  Check(!a.marks.hachures.empty(),"Detailed downhill marks");
+  for(auto const & h:a.marks.hachures)
+    Check(h.to.latitude<h.from.latitude && h.to.longitude>=left.NodeAt(0,0).longitude &&
+          h.to.longitude<=border,"Downhill hachure stays in tile");
+  auto noMarks=left;noMarks.hachures=false;
+  Check(CalculateMapContours(ramp,noMarks).marks.hachures.empty(),"Hachures optional");
+  LambdaSurface missing(fine,[](Point const &){return Reading(ReadingStatus::NoTile,
+      std::numeric_limits<double>::quiet_NaN());});
+  auto absent=CalculateMapContours(missing,left);
+  Check(absent.paths.empty() && absent.validCells==0 && absent.missingCells==1024 &&
+        absent.marks.labels.empty() && absent.marks.hachures.empty(),"No contours in missing DEM");
+  LambdaSurface flat(fine,[](Point const &){return HeightReading(100);});
+  Check(CalculateMapContours(flat,left).paths.empty(),"No fabricated flat contours");
+  LambdaSurface wrong(SurfaceInfo("fixture","1",Datum::Unknown,"fixture",.001,.001),
+      [](Point const &){return HeightReading(100);});
+  Throws([&]{(void)CalculateMapContours(wrong,left);},"Require known contour datum");
+  Throws([]{MapContourRequest{{9,0,0},32,true}.Validate();},"Contour low zoom limit");
+  Throws([]{MapContourRequest{{15,0,0},33,true}.Validate();},"Common power of two lattice");
+  ThrowsOutOfRange([&]{(void)left.NodeAt(33,0);},"Contour node bounds");
+  auto const seam=MapContourRequest{{10,1023,500},32,true};
+  Check(seam.NodeAt(0,32).longitude==180.0,"Keep positive antimeridian geometry");
+  std::stop_source stop;stop.request_stop();
+  ThrowsRuntimeError([&]{(void)CalculateMapContours(ramp,left,stop.get_token());},"Cancelled contour tile");
+  LambdaSurface changed(fine,[](Point const &){return HeightReading(100);});
+  changed.ChangeInfoAfterRead(coarse);
+  ThrowsRuntimeError([&]{(void)CalculateMapContours(changed,left);},"Changed contour source");
+}
 }  // namespace
 
 int main()
 {
   MapRasterTests();
   MapTileCacheTests();
+  MapContourTileTests();
   using terrain::Arc;
   using terrain::Destination;
   using terrain::Distance;

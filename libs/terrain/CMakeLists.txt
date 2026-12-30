@@ -21,6 +21,8 @@ set(SRC
   terrain_contours.hpp
   terrain_contour_lines.cpp
   terrain_contour_lines.hpp
+  terrain_map_contours.cpp
+  terrain_map_contours.hpp
   terrain_height_codec.cpp
   terrain_height_codec.hpp
   terrain_height_block.cpp
