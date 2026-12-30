@@ -9,7 +9,7 @@ Updated 2026-12-30. This is the short project overview; detailed historical chec
 | V0.1–V0.3 | Accepted at their respective control checkpoints |
 | V0.4.x | Track recording, notes, workspace and redesigned Android UI implemented; repeat device checks and deferred outdoor/final acceptance remain open |
 | V0.5 | Terrain algorithms, Copernicus GLO-30/GLO-90 acquisition, compressed UInt16 storage, coverage planning and geoid core implemented; integration and native portability extraction in progress |
-| Portability | Shared C++ terrain/DEM storage/catalog/coverage/import, EGM2008, astronomy and independent instrument calculations; upstream MWM isolines retained; timers, geodesy, production adapters and Android integration open |
+| Portability | Shared C++ terrain/DEM storage/catalog/coverage/import, EGM2008, astronomy, instrument calculations, timers and step sessions; upstream MWM isolines retained; geodesy, production adapters and Android integration open |
 | V0.6 | Map layers and display integration |
 | V0.7 | Offline-capable weather tools |
 | V0.8 | External devices and communications; define device-independent sensor API before implementation |
@@ -20,8 +20,8 @@ V0.5 remaining: real provider and EGM2008 archive validation, Android geoid down
 
 ## Evidence and open checks
 
-Last verified source: [1a7aa4cd](https://github.com/yurandrey/ExploreSense/commit/1a7aa4cd1f01704d92ccd033adaa599610d4eb1f).
-[ExploreSense Core Check 52747318591](https://github.com/yurandrey/ExploreSense/actions/runs/52747318591): 457 JUnit tests; 1551 terrain/astronomy + 205 instrument assertions (1756 total) on Linux/Windows and standalone Linux, plus exhaustive height-codec probes. Portability audit passed. No full Android/JNI or desktop compilation or device acceptance is claimed. Prior Android Lint issue remains open.
+Last verified source: [e3df2566](https://github.com/yurandrey/ExploreSense/commit/e3df25661341077aefb586a66a43d835b76273e0).
+[ExploreSense Core Check 52748955499](https://github.com/yurandrey/ExploreSense/actions/runs/52748955499): 457 JUnit tests; 1551 terrain/astronomy + 303 instrument assertions (1854 total) on Linux/Windows and standalone Linux, plus exhaustive height-codec probes. Portability audit passed. No full Android/JNI or desktop compilation or device acceptance is claimed. Prior Android Lint issue remains open.
 
 The latest branch head may contain documentation or further changes beyond this tested source. Always check the exact SHA of an artifact or CI run. A skipped device test is not a pass.
 
