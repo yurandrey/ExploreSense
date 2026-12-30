@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5 integration — first native production route surface (2026-12-30)
+
+Previous source b00fd47 passed [Core Check 52825852490](https://github.com/yurandrey/ExploreSense/actions/runs/52825852490), including two actual host JNI tests, Linux/Windows/Java and Repository Check 52825852513. New source connects production ESD4 route-profile height queries to the native surface within the existing serialized catalog calculation scope, preserves absence/fallback rules, recognizes native lease metadata, and adds a host JVM production-path test. No APK request. Verification pending. Other terrain tools and geoid service remain on Java for now.
+
+
 ## V0.5 integration — native resource JNI boundary (2026-12-30)
 
 Previous source bc0eaea passed [Core Check 52824279150](https://github.com/yurandrey/ExploreSense/actions/runs/52824279150) and Repository Check 52824279162; 302 real DEM checks, 24 CTest targets, 19,192 native assertions. New JNI resource sessions and Java TerrainSurface adapter connect native ESD4/EST4 and ESG1, with bounded handle registry, explicit close and exception translation. Host JVM actual JNI cross-language test added. Production selection still Java pending ownership integration; no real HTTPS or Android APK request. Verification pending. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md).

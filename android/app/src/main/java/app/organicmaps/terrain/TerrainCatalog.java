@@ -62,13 +62,34 @@ public final class TerrainCatalog
     return dir;
   }
 
+  private static final String NATIVE_LOCK_SUFFIX=".exploresense-dem.lock";
+
   private File[] entries() throws IOException
   {
     File[] files=root.listFiles();
-    if(files==null || files.length>MAX_DATASETS)
+    // Native dataset leases leave a persistent sibling lock per dataset.
+    // Count only exact, regular, unaliased lock files of existing datasets
+    // as internal metadata. Unexpected files remain visible as broken entries.
+    if(files==null || files.length>2*MAX_DATASETS)
       throw new IOException("DEM catalog unavailable or too many entries");
-    Arrays.sort(files,Comparator.comparing(File::getName));
-    return files;
+    List<File> visible=new ArrayList<>();
+    for(File file:files)
+    {
+      String name=file.getName();
+      if(name.endsWith(NATIVE_LOCK_SUFFIX))
+      {
+        String id=name.substring(0,name.length()-NATIVE_LOCK_SUFFIX.length());
+        if(ID.matcher(id).matches() && file.isFile() && file.getCanonicalFile().equals(file) &&
+            child(id).isDirectory())
+          continue;
+      }
+      visible.add(file);
+    }
+    if(visible.size()>MAX_DATASETS)
+      throw new IOException("Too many DEM datasets");
+    File[] result=visible.toArray(File[]::new);
+    Arrays.sort(result,Comparator.comparing(File::getName));
+    return result;
   }
 
   private static final class Opened
@@ -275,10 +296,33 @@ public final class TerrainCatalog
   {
     synchronized(LOCK)
     {
-      var result=calculate(cacheBytes,source->RouteTerrainProfile.calculate(source,vertices,stop));
-      if(result.state()!=RouteTerrainProfile.State.ALL_MISSING) return result;
+      mutable();
+      if(selected==null) throw new IOException("No DEM dataset selected");
+      if(cacheBytes<0 || cacheBytes>HgtTerrainSource.MAX_CACHE_BYTES)
+        throw new IllegalArgumentException("Invalid route cache");
       var opened=active(selected);
       if(opened.cop==null) throw new IOException("Route terrain requires Copernicus");
+      // The application-level catalog monitor serializes every catalog
+      // mutation, including other instances. A native lease also protects
+      // against cooperating native writers until absence proof finishes.
+      // Legacy direct store access outside this catalog remains unsupported.
+      if(production && opened.cop.blocked())
+      {
+        calculating=true;
+        try(var surface=new NativeCopernicusSurface(child(selected),
+            Math.min(cacheBytes,32L*1024*1024)))
+        {
+          var result=RouteTerrainProfile.calculate(surface,vertices,stop);
+          if(result.state()!=RouteTerrainProfile.State.ALL_MISSING) return result;
+          return RouteTerrainProfile.confirmAbsence(result,
+              new java.util.HashSet<>(opened.cop.coverage().tiles()),stop);
+        }
+        finally { calculating=false; }
+      }
+      // Explicit legacy ESD2/3 and standalone Java fixture path only.
+      // A failure opening/reading ESD4 never retries via the Java surface.
+      var result=calculate(cacheBytes,source->RouteTerrainProfile.calculate(source,vertices,stop));
+      if(result.state()!=RouteTerrainProfile.State.ALL_MISSING) return result;
       return RouteTerrainProfile.confirmAbsence(result,new java.util.HashSet<>(opened.cop.coverage().tiles()),stop);
     }
   }

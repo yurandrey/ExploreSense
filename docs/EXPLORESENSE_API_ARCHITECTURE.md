@@ -634,3 +634,23 @@ acquisition and APIs remain active. JNI compilation in host JVM is not
 Android ABI/device verification; no Android Check or APK request.
 Real provider HTTPS adapter, unified ownership, app lifecycle wiring and
 rendering integration remain open.
+
+## First production native route surface (V0.5)
+
+TerrainCatalog.routeProfile now uses the native Copernicus surface for
+production ESD4 (UINT16_BLOCKS). Java still owns route sampling and chart
+construction; height and stencil queries use the same portable C++ surface
+as the host tests. Existing catalog LOCK and calculating guard encompass
+opening, sampling, absence proof and close. Existing Java writers through
+TerrainCatalog cannot mutate in this interval; native writers respecting
+the dataset lock also cannot. Direct external/legacy store writers outside
+the catalog contract remain unsupported. ESD4 failures propagate, never
+retry through Java or authorize MWM fallback merely because of errors.
+Explicit legacy ESD2/3 remains on the existing Java path.
+The native cache is capped at 32 MiB for this route integration.
+The catalog recognizes exact regular sibling lease files belonging to
+existing datasets as internal metadata; unexpected/orphan entries remain
+visible. Host JNI test exercises the production route entry point, parity
+with Java, busy lease, cancellation, reentrant mutation guard and
+conservative absence proof. Other map tools and production geoid remain
+on the previous path. No new network behavior or APK request.

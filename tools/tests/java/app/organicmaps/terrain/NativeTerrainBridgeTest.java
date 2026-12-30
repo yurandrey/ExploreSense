@@ -65,6 +65,56 @@ public final class NativeTerrainBridgeTest
     { assertThrows(IOException.class,damaged::verifyAll); }
   }
 
+  @Test public void productionRouteUsesNativeSurfaceAndKeepsCatalogClean() throws Exception
+  {
+    File parent=folder.newFolder();
+    var catalog=TerrainCatalog.production(parent);
+    var key=new TerrainTileKey(84,30);
+    catalog.createCopernicus("cop",new CopernicusStore.Description(
+        CopernicusDged.Product.GLO90,"fixture","fixture",64L*1024*1024,
+        CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS));
+    var input=CopernicusCompressedTest.writeFixture(folder.newFile(),key,false,true,true,
+        ByteOrder.LITTLE_ENDIAN,false,0);
+    assertTrue(catalog.importCopernicus("cop",key,input));
+    catalog.select("cop");
+    var route=RouteTerrainProfile.geometry(new double[]{84.9,30.1,84.901,30.102});
+    var legacy=new TerrainCatalog(parent);
+    legacy.select("cop");
+    var expected=legacy.routeProfile(65536,route,()->false);
+    assertEquals(RouteTerrainProfile.State.COMPLETE,expected.state());
+    // Native lease busy must be an error, never a silent Java retry.
+    try(var held=NativeTerrain.openSurface(new File(parent,"cop"),0))
+    {
+      assertNotNull(held.info());
+      assertThrows(IOException.class,()->catalog.routeProfile(65536,route,()->false));
+    }
+    var actual=catalog.routeProfile(65536,route,()->{
+      assertThrows(IllegalStateException.class,catalog::clearSelection);
+      return false;
+    });
+    assertEquals(expected.state(),actual.state());
+    assertEquals(expected.profile().samples().size(),actual.profile().samples().size());
+    for(int i=0;i<actual.profile().samples().size();i++)
+    {
+      var a=actual.profile().samples().get(i);
+      var e=expected.profile().samples().get(i);
+      assertEquals(e.point(),a.point());
+      assertEquals(e.distanceMeters(),a.distanceMeters(),0);
+      assertEquals(e.reading().status(),a.reading().status());
+      assertEquals(e.reading().heightMeters(),a.reading().heightMeters(),1e-8);
+    }
+    assertTrue(new File(parent,"cop.exploresense-dem.lock").isFile());
+    assertEquals(1,catalog.list().size());
+    var absent=RouteTerrainProfile.geometry(new double[]{60,24,60.001,24.002});
+    assertTrue(catalog.routeProfile(0,absent,()->false).permitsMwmFallback());
+    assertThrows(java.io.InterruptedIOException.class,()->catalog.routeProfile(0,route,()->true));
+    assertEquals("cop",catalog.selectedId());
+    assertEquals(RouteTerrainProfile.State.COMPLETE,catalog.routeProfile(65536,route,()->false).state());
+    assertTrue(new File(parent,"unexpected.exploresense-dem.lock").createNewFile());
+    assertEquals(2,catalog.list().size());
+    assertFalse(catalog.list().get(1).available());
+  }
+
   @Test public void geoidAndHandleCapacity() throws Exception
   {
     File file=folder.newFile("egm2008-5.esg");
