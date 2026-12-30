@@ -393,7 +393,7 @@ void GpxParser::CharData(std::string & value)
     std::string const & prevTag = m_tags[count - 2];
 
     if (currTag == "es:heightReference" && prevTag == "extensions" && count > 2 &&
-        GetTagFromEnd(2) == gpx::kTrk)
+        (GetTagFromEnd(2) == gpx::kTrk || GetTagFromEnd(2) == gpx::kRte))
     {
       if (!m_geometryHeightReference.empty())
         m_duplicateHeightReference=true;

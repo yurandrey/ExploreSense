@@ -485,6 +485,20 @@ UNIT_TEST(ExploreSense_GpxHeightReferenceRejectDuplicateOrUnknown)
       unknown.m_tracksData[0].m_properties.end(), ());
 }
 
+UNIT_TEST(ExploreSense_GpxRouteHeightReferenceRoundTrip)
+{
+  auto const input=LoadGpxFromString(
+      "<gpx><rte><extensions><es:heightReference>EGM2008</es:heightReference></extensions>"
+      "<rtept lat=\"1\" lon=\"2\"/><rtept lat=\"2\" lon=\"3\"/></rte></gpx>");
+  TEST_EQUAL(input.m_tracksData.size(),1, ());
+  TEST_EQUAL(input.m_tracksData[0].m_properties.at(kml::kExploreSenseGeometryHeightReferenceProperty),
+      "EGM2008", ());
+  auto const output=Serialize(input);
+  auto const copy=LoadGpxFromString(output);
+  TEST_EQUAL(copy.m_tracksData[0].m_properties.at(kml::kExploreSenseGeometryHeightReferenceProperty),
+      "EGM2008", ());
+}
+
 UNIT_TEST(ExploreSense_MeasurementsValidateAssociation)
 {
   auto const data = LoadGpxFromString(
