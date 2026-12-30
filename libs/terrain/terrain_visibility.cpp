@@ -25,15 +25,6 @@ bool IsValidStatus(VisibilityStatus status)
 
 double Degrees(double radians) { return radians * 180.0 / kPi; }
 
-double WrapLongitude(double longitude)
-{
-  if (longitude >= 180.0)
-    return longitude - 360.0;
-  if (longitude < -180.0)
-    return longitude + 360.0;
-  return longitude;
-}
-
 std::size_t CellIndex(ViewshedSettings const & settings, std::size_t bearing, std::size_t ring)
 {
   settings.Validate();
