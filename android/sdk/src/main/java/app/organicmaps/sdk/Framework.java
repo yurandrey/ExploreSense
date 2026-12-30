@@ -134,6 +134,8 @@ public class Framework
   // Terrain render owner: main thread only. No DEM I/O in these calls.
   public static native void nativeTerrainUpdate(long sourceRevision,int layer,float opacity);
   public static native long[] nativeTerrainNext();
+  public static native int[] nativeTerrainViewport();
+  public static native void nativeTerrainContours(@Nullable double[] packet,boolean dark);
   public static native boolean nativeTerrainWants(long ticket);
   public static native void nativeTerrainComplete(long ticket,@Nullable int[] argb);
 

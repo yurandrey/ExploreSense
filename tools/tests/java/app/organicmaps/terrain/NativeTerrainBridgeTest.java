@@ -376,6 +376,46 @@ public final class NativeTerrainBridgeTest
     // Includes fresh catalog/session open and copy, not GPU or disk cache.
   }
 
+  @Test public void nativeContourViewportAndCancellation() throws Exception
+  {
+    File parent=folder.newFolder();
+    var catalog=TerrainCatalog.production(parent);
+    var key=new TerrainTileKey(84,30);
+    catalog.createCopernicus("cop",new CopernicusStore.Description(
+        CopernicusDged.Product.GLO90,"fixture","fixture",64L*1024*1024,
+        CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS));
+    assertTrue(catalog.importCopernicus("cop",key,CopernicusTiffFixture.writeFixture(folder.newFile(),
+        key,false,true,true,ByteOrder.LITTLE_ENDIAN,false,0)));
+    int zoom=14,n=1<<zoom;
+    double lat=84.5,lon=30.5;
+    int x=(int)((lon+180)/360*n),y=(int)((1-Math.log(Math.tan(Math.PI/4+Math.toRadians(lat)/2))/Math.PI)*n/2);
+    int[] keys={zoom,x,y,zoom,x+1,y};
+    assertThrows(IOException.class,()->catalog.contourFrame(keys,20,true,()->false));
+    catalog.select("cop");
+    double[] packet=catalog.contourFrame(keys,5,true,()->false);
+    assertEquals(1,packet[0],0);
+    assertEquals(zoom,packet[1],0);
+    assertEquals(5,packet[2],0);
+    assertEquals(25,packet[3],0);
+    assertTrue(packet[4]>0);
+    assertEquals(6+6*(int)packet[4]+4*(int)packet[5],packet.length);
+    assertArrayEquals(packet,catalog.contourFrame(keys,5,true,()->false),0);
+    assertThrows(IllegalArgumentException.class,()->catalog.contourFrame(
+        new int[]{zoom,x,y,zoom,x,y},5,true,()->false));
+    var checkpoints=new java.util.concurrent.atomic.AtomicInteger();
+    assertThrows(java.io.InterruptedIOException.class,()->catalog.contourFrame(
+        keys,5,true,()->checkpoints.incrementAndGet()>=4));
+    try(var lease=NativeTerrain.openSurface(new File(parent,"cop"),0))
+    {
+      assertNotNull(lease.info());
+      assertThrows(IOException.class,()->catalog.contourFrame(keys,5,true,()->false));
+    }
+    assertTrue(catalog.contourFrame(keys,5,true,()->false)[4]>0);
+    var missing=catalog.contourFrame(new int[]{14,8192,8192},0,true,()->false);
+    assertEquals(6,missing.length);
+    assertEquals(0,missing[4],0);
+  }
+
   @Test public void nativePressureReferenceSession() throws Exception
   {
     final long second=1_000_000_000L;

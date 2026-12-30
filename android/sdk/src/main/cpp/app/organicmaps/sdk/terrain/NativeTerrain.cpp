@@ -2,6 +2,7 @@
 #include "exploresense_platform/file_terrain.hpp"
 #include "terrain/terrain_copernicus_surface.hpp"
 #include "terrain/terrain_raster.hpp"
+#include "terrain/terrain_map_contours.hpp"
 
 #include <bit>
 
@@ -28,6 +29,7 @@ struct DemSession
 using Session=std::variant<std::unique_ptr<DemSession>,std::unique_ptr<Egm2008Grid>>;
 std::mutex g_mutex;
 std::mutex g_importMutex;
+std::mutex g_contourMutex;
 std::map<jlong,Session> g_sessions;
 jlong g_next=1;
 // Bound aggregate caches and geoid memory, not just individual allocations.
@@ -147,6 +149,52 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeImpo
   catch(std::invalid_argument const &) { Raise(env,"java/lang/IllegalArgumentException","Invalid DEM import argument"); }
   catch(...) { Raise(env,"java/io/IOException","Native DEM import failed"); }
   return -1;
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeContourFrame(
+    JNIEnv * env,jclass,jstring root,jintArray keys,jint interval,jboolean hachures,jobject stop)
+{
+  // Independent bounded lease. Callback never runs under registry mutex.
+  try
+  {
+    std::unique_lock lock(g_contourMutex,std::try_to_lock);
+    if(!lock.owns_lock()) throw std::runtime_error("Contour worker busy");
+    if(!keys || !stop) throw std::invalid_argument("Missing contour request");
+    auto const length=env->GetArrayLength(keys);
+    if(length<3 || length>96 || length%3!=0) throw std::invalid_argument("Contour keys");
+    std::array<jint,96> values{};
+    env->GetIntArrayRegion(keys,0,length,values.data());
+    if(env->ExceptionCheck()) return nullptr;
+    std::vector<MapTileKey> tiles;
+    for(int i=0;i<length;i+=3)
+      tiles.push_back({values[i],values[i+1],values[i+2]});
+    auto cls=env->GetObjectClass(stop);
+    if(!cls) return nullptr;
+    auto method=env->GetMethodID(cls,"getAsBoolean","()Z");
+    env->DeleteLocalRef(cls);
+    if(!method) return nullptr;
+    auto checkpoint=[&] {
+      auto const cancelled=env->CallBooleanMethod(stop,method);
+      if(env->ExceptionCheck()) throw std::runtime_error("Contour checkpoint");
+      if(cancelled==JNI_TRUE)
+      {
+        Raise(env,"java/io/InterruptedIOException","Contour cancelled");
+        throw std::runtime_error("Contour cancelled");
+      }
+    };
+    checkpoint();
+    DemSession session(Path(env,root),16*1024*1024);
+    auto const frame=CalculateMapContourViewport(session.surface,tiles,64,interval,hachures==JNI_TRUE,checkpoint);
+    auto const packet=EncodeMapContourFrame(frame);
+    checkpoint();
+    auto result=env->NewDoubleArray(static_cast<jsize>(packet.size()));
+    if(result) env->SetDoubleArrayRegion(result,0,static_cast<jsize>(packet.size()),packet.data());
+    return result;
+  }
+  catch(std::bad_alloc const &) { Raise(env,"java/lang/OutOfMemoryError","Contour allocation"); }
+  catch(std::invalid_argument const &) { Raise(env,"java/lang/IllegalArgumentException","Invalid contour viewport"); }
+  catch(...) { Raise(env,"java/io/IOException","Contour viewport unavailable"); }
+  return nullptr;
 }
 
 JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeOpenSurface(

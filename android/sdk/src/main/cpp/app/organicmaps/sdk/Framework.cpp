@@ -1,3 +1,5 @@
+#include "terrain/terrain_map_contours.hpp"
+#include <algorithm>
 #include "app/organicmaps/sdk/Framework.hpp"
 #include "drape_frontend/downloaded_coverage_diagnostics.hpp"
 #include "terrain/terrain_map_tiles.hpp"
@@ -934,6 +936,7 @@ namespace
 // Access only from Android's main thread. The actual DEM worker receives
 // an immutable ticket via Java and never touches the driver or Drape.
 terrain::MapTileDriver g_terrainDriver;
+std::uint64_t g_contourRevision=0;
 constexpr int kTerrainPreviewSide=128;
 template<class F> void TerrainOwnerCall(JNIEnv * env,F && fn)
 {
@@ -966,6 +969,47 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeTerrainUpdate(
       auto frame=g_terrainDriver.TakeFrame();
       if(frame) engine->SetTerrainRasterFrame(std::move(*frame));
     }
+  });
+}
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_sdk_Framework_nativeTerrainViewport(JNIEnv * env,jclass)
+{
+  jintArray result=nullptr;
+  TerrainOwnerCall(env,[&] {
+    auto engine=g_framework?frm()->GetDrapeEngine():ref_ptr<df::DrapeEngine>{};
+    std::vector<jint> data;
+    if(engine)
+    {
+      auto keys=engine->GetTerrainViewport().selection.keys;
+      // Stable set comparison: movement within the same tile set does
+      // not invalidate an expensive vector frame merely by reordering.
+      std::sort(keys.begin(),keys.end());
+      for(auto key:keys) data.insert(data.end(),{key.zoom,key.x,key.y});
+    }
+    result=env->NewIntArray(static_cast<jsize>(data.size()));
+    if(result && !data.empty()) env->SetIntArrayRegion(result,0,static_cast<jsize>(data.size()),data.data());
+  });
+  return result;
+}
+JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeTerrainContours(
+    JNIEnv * env,jclass,jdoubleArray packet,jboolean dark)
+{
+  TerrainOwnerCall(env,[&] {
+    auto engine=g_framework?frm()->GetDrapeEngine():ref_ptr<df::DrapeEngine>{};
+    if(!engine) return;
+    std::shared_ptr<terrain::MapContourFrame const> frame;
+    if(packet)
+    {
+      auto const length=env->GetArrayLength(packet);
+      if(length<6 || static_cast<std::size_t>(length)>terrain::kMaxContourPacket)
+        throw std::invalid_argument("Contour packet size");
+      std::vector<double> data(static_cast<std::size_t>(length));
+      env->GetDoubleArrayRegion(packet,0,length,data.data());
+      if(env->ExceptionCheck()) return;
+      frame=std::make_shared<terrain::MapContourFrame const>(terrain::DecodeMapContourFrame(data));
+    }
+    if(g_contourRevision==std::numeric_limits<std::uint64_t>::max())
+      throw std::overflow_error("Contour revision");
+    engine->SetTerrainContourFrame(++g_contourRevision,std::move(frame),dark==JNI_TRUE);
   });
 }
 JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_Framework_nativeTerrainNext(JNIEnv * env,jclass)

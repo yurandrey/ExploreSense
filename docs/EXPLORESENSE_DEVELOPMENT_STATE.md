@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — live vector contour viewport (2026-12-31)
+
+Source a05fd41 passed all Core Check 52856102209 jobs and Repository Check 52856102199. Added bounded native viewport contour generator, validated transient frame packet, host JNI parity/cancellation test, Android serial worker and independent generated contour menu (off/auto/manual, hachures, excludes original isolines), Drape frame submission. 13 required emulator cases. No incremental contour cache, label drawing or full graphics verification yet. EGM2008/Codeberg remain open. No user APK request in this slice. New checks pending.
+
+
 ## V0.5.2 — contour resource upload and manual interval (2026-12-31)
 
 Source c593d9e passed all Core Check 52852218228 jobs (250 Java + 10 host JNI tests in terrain suite) and Repository Check 52852218144. Synthetic 128px preview timing 52.962/44.432/38.435 ms (host, fresh sessions, not GPU or Pixel). Added manual contour interval, bounded validated projected batches and independent Drape line resource-thread pass with revisions/context epoch; not yet connected to a live contour producer or UI and full engine compile pending. No label drawing yet. Cache experiment pending. EGM2008 and Codeberg remain open. No APK request. New checks pending.

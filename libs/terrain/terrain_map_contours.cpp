@@ -345,4 +345,83 @@ std::vector<MapContourDrawBatch> BatchMapContourStrokes(MapContourFrame const & 
     }
   return result;
 }
+MapContourFrame CalculateMapContourViewport(IElevationSurface const & surface,
+    std::span<MapTileKey const> keys,int cells,int interval,bool hachures,
+    std::function<void()> const & checkpoint)
+{
+  if(keys.empty() || keys.size()>MapTileCache::kMaxVisible)
+    throw std::invalid_argument("Invalid contour viewport size");
+  std::set<MapTileKey> unique;
+  for(auto key:keys)
+  {
+    MapContourRequest{key,cells,hachures,interval}.Validate();
+    if(key.zoom!=keys.front().zoom || !unique.insert(key).second)
+      throw std::invalid_argument("Invalid contour viewport keys");
+  }
+  auto const info=surface.GetInfo();
+  std::vector<MapContourTile> tiles;
+  tiles.reserve(keys.size());
+  std::size_t strokes=0,labels=0;
+  auto const check=[&]{if(checkpoint) checkpoint();};
+  for(auto key:keys)
+  {
+    check();
+    auto tile=CalculateMapContours(surface,{key,cells,hachures,interval});
+    for(auto const & path:tile.paths) strokes+=path.steps.size();
+    strokes+=tile.marks.hachures.size();
+    labels+=tile.marks.labels.size();
+    if(strokes>kMaxContourSegments || labels>kMaxContourCandidates)
+      throw std::invalid_argument("Contour viewport geometry budget");
+    tiles.push_back(std::move(tile));
+  }
+  check();
+  if(!(info==surface.GetInfo())) throw std::runtime_error("Contour viewport source changed");
+  auto const result=BuildMapContourFrame(tiles,360.0/(1<<keys.front().zoom)*0.4);
+  check();
+  return result;
+}
+
+std::vector<double> EncodeMapContourFrame(MapContourFrame const & frame)
+{
+  frame.Validate();
+  std::vector<double> packet;
+  packet.reserve(6+frame.strokes.size()*6+frame.labels.size()*4);
+  packet.insert(packet.end(),{1.0,static_cast<double>(frame.zoom),static_cast<double>(frame.intervalMeters),
+      static_cast<double>(frame.majorIntervalMeters),static_cast<double>(frame.strokes.size()),
+      static_cast<double>(frame.labels.size())});
+  for(auto const & s:frame.strokes)
+    packet.insert(packet.end(),{s.from.x,s.from.y,s.to.x,s.to.y,
+        static_cast<double>(s.elevationMeters),static_cast<double>(s.kind)});
+  for(auto const & l:frame.labels)
+    packet.insert(packet.end(),{l.position.x,l.position.y,static_cast<double>(l.elevationMeters),l.tangentDegrees});
+  return packet;
+}
+
+MapContourFrame DecodeMapContourFrame(std::span<double const> packet)
+{
+  auto integer=[](double value,int lo,int hi) {
+    if(!(value>=lo && value<=hi) || std::trunc(value)!=value)
+      throw std::invalid_argument("Invalid contour packet integer");
+    return static_cast<int>(value);
+  };
+  if(packet.size()<6 || packet.size()>kMaxContourPacket || packet[0]!=1)
+    throw std::invalid_argument("Invalid contour packet");
+  MapContourFrame frame{integer(packet[1],10,22),integer(packet[2],5,200),
+      integer(packet[3],25,1000),{},{}};
+  auto const strokes=static_cast<std::size_t>(integer(packet[4],0,static_cast<int>(kMaxContourSegments)));
+  auto const labels=static_cast<std::size_t>(integer(packet[5],0,static_cast<int>(kMaxContourCandidates)));
+  if(packet.size()!=6+6*strokes+4*labels)
+    throw std::invalid_argument("Contour packet length");
+  frame.strokes.reserve(strokes);frame.labels.reserve(labels);
+  std::size_t p=6;
+  for(std::size_t i=0;i<strokes;++i,p+=6)
+    frame.strokes.push_back({{packet[p],packet[p+1]},{packet[p+2],packet[p+3]},
+        integer(packet[p+4],std::numeric_limits<int>::min(),std::numeric_limits<int>::max()),
+        static_cast<MapContourStroke::Kind>(integer(packet[p+5],0,2))});
+  for(std::size_t i=0;i<labels;++i,p+=4)
+    frame.labels.push_back({{packet[p],packet[p+1]},
+        integer(packet[p+2],std::numeric_limits<int>::min(),std::numeric_limits<int>::max()),packet[p+3]});
+  frame.Validate();
+  return frame;
+}
 }  // namespace terrain

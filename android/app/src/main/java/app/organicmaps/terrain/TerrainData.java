@@ -345,6 +345,19 @@ public final class TerrainData
     return mapRaster(context,id,request,layer,()->revision!=renderRevision || stop.getAsBoolean());
   }
 
+  static synchronized double[] renderContours(Context context,String id,long revision,int[] keys,
+      int interval,boolean hachures,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(id==null || !id.equals(selectedId(context)) || revision!=renderRevision ||
+        (revision&1)!=0 || stop.getAsBoolean())
+      throw new java.io.InterruptedIOException("Obsolete contour viewport");
+    var catalog=catalog(context);
+    catalog.select(id);
+    calculating=true;
+    try { return catalog.contourFrame(keys,interval,hachures,()->revision!=renderRevision || stop.getAsBoolean()); }
+    finally { calculating=false; }
+  }
+
   /** Point tool is independent of the currently displayed map layer.
    * Bind both selected ID and cooperative content revision under lock. */
   public static synchronized app.organicmaps.sdk.terrain.NativeTerrain.PointSlope pointSlope(

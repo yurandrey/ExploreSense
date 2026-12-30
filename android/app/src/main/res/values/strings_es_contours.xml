@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_contour_title">DEM contours</string>
+  <string name="es_contour_current">DEM contours: %1$s</string>
+  <string name="es_contour_auto">Automatic interval</string>
+  <string name="es_contour_meters">%1$d m</string>
+  <string name="es_contour_hachures">Downhill hachures</string>
+</resources>

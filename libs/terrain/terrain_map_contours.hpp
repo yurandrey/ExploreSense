@@ -3,6 +3,7 @@
 
 #include "terrain/terrain_contour_lines.hpp"
 #include "terrain/terrain_map_tiles.hpp"
+#include <functional>
 
 namespace terrain
 {
@@ -86,4 +87,14 @@ struct MapContourDrawBatch
 };
 std::vector<MapContourDrawBatch> BatchMapContourStrokes(MapContourFrame const & frame,
     std::stop_token stop = {});
+// One immutable viewport, bounded aggregate geometry. Checkpoint is an
+// owner-provided cancellation check, called between whole tile operations.
+MapContourFrame CalculateMapContourViewport(IElevationSurface const & surface,
+    std::span<MapTileKey const> keys,int cells,int interval,bool hachures,
+    std::function<void()> const & checkpoint = {});
+// Versioned, bounded value packet for platform bridges. Integral fields
+// must be exact; coordinates retain double precision. No persistent format.
+std::vector<double> EncodeMapContourFrame(MapContourFrame const & frame);
+MapContourFrame DecodeMapContourFrame(std::span<double const> packet);
+inline constexpr std::size_t kMaxContourPacket = 6+6*kMaxContourSegments+4*kMaxContourCandidates;
 }  // namespace terrain

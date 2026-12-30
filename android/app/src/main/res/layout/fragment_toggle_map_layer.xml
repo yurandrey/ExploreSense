@@ -53,4 +53,12 @@
     android:layout_marginEnd="@dimen/margin_base"
     android:layout_marginBottom="@dimen/margin_base"
     android:text="@string/es_raster_layer_title" />
+  <com.google.android.material.button.MaterialButton
+    android:id="@+id/terrain_contour_layer"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/margin_base"
+    android:layout_marginEnd="@dimen/margin_base"
+    android:layout_marginBottom="@dimen/margin_base"
+    android:text="@string/es_contour_title" />
 </LinearLayout>

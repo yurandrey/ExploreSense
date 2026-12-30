@@ -505,6 +505,26 @@ void MapContourTileTests()
   Check(!frame.strokes.empty() && frame.intervalMeters==20 &&
         frame.majorIntervalMeters==100,"Projected contour frame");
   Check(frame==BuildMapContourFrame(std::array{b,a},spacing),"Arrival independent contour frame");
+  auto const packet=EncodeMapContourFrame(frame);
+  Check(DecodeMapContourFrame(packet)==frame,"Contour bridge round trip");
+  auto invalidPacket=packet;invalidPacket.pop_back();
+  Throws([&]{(void)DecodeMapContourFrame(invalidPacket);},"Truncated contour packet");
+  invalidPacket=packet;invalidPacket[4]=1.5;
+  Throws([&]{(void)DecodeMapContourFrame(invalidPacket);},"Fractional contour count");
+  invalidPacket=packet;invalidPacket[11]=9;
+  Throws([&]{(void)DecodeMapContourFrame(invalidPacket);},"Invalid contour kind");
+  std::array viewport{left.key,right.key};
+  int checkpoints=0;
+  auto viewportFrame=CalculateMapContourViewport(ramp,viewport,32,20,true,[&]{++checkpoints;});
+  Check(checkpoints==4 && !viewportFrame.strokes.empty(),"Single surface viewport frame");
+  Check(viewportFrame==BuildMapContourFrame(std::array{a,b},(bounds.east-bounds.west)*0.4),
+        "Viewport frame parity");
+  int cancelled=0;
+  ThrowsRuntimeError([&]{(void)CalculateMapContourViewport(ramp,viewport,32,20,true,[&]{
+    if(++cancelled==2) throw std::runtime_error("cancelled");
+  });},"Viewport cancellation between tiles");
+  Throws([&]{(void)CalculateMapContourViewport(ramp,std::array{left.key,left.key},32,20,true);},
+        "Duplicate viewport tile");
   auto const batches=BatchMapContourStrokes(frame);
   std::vector<bool> submitted(frame.strokes.size(),false);
   for(auto const & batch:batches)

@@ -1042,3 +1042,30 @@ collision layout; hachures presently use the minor stroke style.
 Frame producer, user contour mode/interval picker, exclusion of CoMaps
 isolines and Android runtime verification remain open. No GPU or
 Drape compilation claimed from portable tests. No new APK requested.
+
+### V0.5.2 live generated contour viewport
+
+CalculateMapContourViewport reads one selected immutable ESD4 surface,
+validates at most 32 distinct same-zoom XYZ keys, samples 64-cell
+lattices initially, checks cancellation between complete tiles and
+before/after frame assembly, and rejects aggregate geometry overflow.
+No partial frame or implicit fetch. Versioned bounded double packet
+preserves projected precision, validates exact integral fields, lengths,
+coordinates, levels and kinds in the common encoder/decoder; transient
+JNI transport only (up to ~10.7 MiB, not a disk cache). Independent
+native contour lease and mutex; non-reentrant cancellation callback
+outside the global session registry. Android storage worker uses
+selected ID and revision under existing cooperative monitor. The
+main-thread owner polls only when enabled, compares canonical visible
+tile sets rather than priority order, clears superseded frame, waits
+for physical job acknowledgement across lifecycle, and rechecks
+selection/content/viewport on completion. Initial whole-viewport
+generation (no contour tile reuse yet), one raster and one contour
+request may be queued in the same serial executor. Large/dense frames
+can fail and remain empty until changed demand. Need performance
+qualification, incremental reuse, screen collision/labels and graphics
+build. Independent layer picker supports off/auto/manual interval and
+hachures; generated vs precomputed isolines mutually exclusive through
+the layer menu and restore, raster selection remains independent.
+Dark style from Android configuration, provisional. No second
+hillshade/color raster combination yet. No APK request.

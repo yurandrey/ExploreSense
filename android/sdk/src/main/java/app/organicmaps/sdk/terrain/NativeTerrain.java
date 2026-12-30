@@ -205,6 +205,23 @@ public final class NativeTerrain
       throw new IllegalArgumentException("Invalid DEM session");
     return new Surface(directory,cacheBytes);
   }
+  /** Complete contour viewport in one bounded independent native lease.
+   * XYZ triples. The opaque value packet is consumed by Framework only.
+   * Stop must be a nonblocking, non-reentrant cancellation predicate. */
+  public static double[] contourFrame(File directory,int[] keys,int interval,boolean hachures,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(directory==null || keys==null || keys.length==0 || keys.length>96 || keys.length%3!=0 || stop==null)
+      throw new IllegalArgumentException("Invalid contour viewport");
+    checkRasterCancellation(stop);
+    double[] packet=nativeContourFrame(directory.getCanonicalPath(),keys.clone(),interval,hachures,
+        ()->Thread.currentThread().isInterrupted() || stop.getAsBoolean());
+    checkRasterCancellation(stop);
+    return packet;
+  }
+  private static native double[] nativeContourFrame(String directory,int[] keys,int interval,boolean hachures,
+      java.util.function.BooleanSupplier stop) throws IOException;
+
   public static Geoid openGeoid(File file) throws IOException
   {
     if(file==null) throw new IllegalArgumentException("Missing geoid file");

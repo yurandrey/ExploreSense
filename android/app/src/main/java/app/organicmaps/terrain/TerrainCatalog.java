@@ -379,6 +379,26 @@ public final class TerrainCatalog
     }
   }
 
+  public double[] contourFrame(int[] keys,int interval,boolean hachures,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      mutable();
+      TerrainVisibility.check(stop);
+      if(selected==null) throw new IOException("No DEM dataset selected");
+      var opened=active(selected);
+      if(!production || opened.cop==null || !opened.cop.blocked())
+        throw new IOException("Map contours require native ESD4");
+      calculating=true;
+      try
+      {
+        return app.organicmaps.sdk.terrain.NativeTerrain.contourFrame(child(selected),keys,interval,hachures,stop);
+      }
+      finally { calculating=false; }
+    }
+  }
+
   /** One selected point, one immutable DEM lease. New production ESD4
    * uses the common native derivative kernel; older supported formats
    * explicitly retain the legacy derivative path. Never fall back on error. */
