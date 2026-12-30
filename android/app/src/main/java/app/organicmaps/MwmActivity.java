@@ -3717,19 +3717,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
     fieldPanel.setVisibility(View.GONE);
     body.addView(fieldPanel,new android.widget.LinearLayout.LayoutParams(
         android.view.ViewGroup.LayoutParams.MATCH_PARENT,android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
-    int[] fieldLabels={R.string.es_track_field_pressure,R.string.es_track_field_temperature,
-        R.string.es_track_field_humidity,R.string.es_track_field_light,R.string.es_track_field_vertical_speed,
-        R.string.es_track_field_pressure_altitude,R.string.es_track_field_calibrated_altitude,
-        R.string.es_track_field_auto_altitude,R.string.es_track_field_magnetic_heading,
-        R.string.es_track_field_true_heading,R.string.es_track_field_position_speed,
-        R.string.es_track_field_ellipsoid_altitude};
-    var fields=app.organicmaps.sdk.location.TrackMeasurements.Field.values();
+    var fields=app.organicmaps.sdk.location.TrackMeasurements.recordingFields();
     var checks=new android.widget.CheckBox[fields.length];
     int mask=app.organicmaps.sdk.util.Config.getTrackMeasurementMask();
     for (int i=0;i<fields.length;i++)
     {
       checks[i]=new android.widget.CheckBox(this);
-      checks[i].setText(fieldLabels[i]);
+      checks[i].setText(app.organicmaps.location.TrackMeasurementPresentation.label(fields[i]));
       checks[i].setChecked((mask&fields[i].bit)!=0);
       fieldPanel.addView(checks[i]);
     }

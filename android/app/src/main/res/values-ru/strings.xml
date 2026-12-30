@@ -1675,7 +1675,7 @@
     <string name="es_track_rest_on_map">Показать на карте</string>
     <string name="es_track_rest_invalid">Не удалось прочитать данные стоянок</string>
     <string name="es_track_measurements_select">Дополнительные записываемые измерения</string>
-    <string name="es_track_measurements_help">С точками трека сохраняются только выбранные, доступные и актуальные измерения. Все необязательны. На паузе и стоянке измерения не записываются.</string>
+    <string name="es_track_measurements_help">С точками трека сохраняются только выбранные, доступные и актуальные измерения. Все необязательны. Для высоты GNSS EGM2008 нужны установленная модель геоида и достоверная высота непосредственно от GPS. Недоступные измерения остаются пробелами. На паузе и стоянке измерения не записываются.</string>
     <string name="es_track_field_pressure">Давление</string>
     <string name="es_track_field_temperature">Температура воздуха</string>
     <string name="es_track_field_humidity">Влажность</string>
@@ -1683,7 +1683,9 @@
     <string name="es_track_field_vertical_speed">Барометрическая вертикальная скорость</string>
     <string name="es_track_field_pressure_altitude">Высота по стандартному давлению</string>
     <string name="es_track_field_calibrated_altitude">Высота с ручной калибровкой</string>
-    <string name="es_track_field_auto_altitude">Автоматическая барометрическая высота</string>
+    <string name="es_track_field_auto_altitude">Автоматическая барометрическая высота (исходная система отсчёта)</string>
+    <string name="es_track_field_gnss_egm2008">Высота GNSS (EGM2008)</string>
+    <string name="es_track_field_baro_egm2008">Автоматическая барометрическая высота (EGM2008)</string>
     <string name="es_track_field_magnetic_heading">Магнитный азимут телефона</string>
     <string name="es_track_field_true_heading">Истинный азимут телефона</string>
     <string name="es_track_field_position_speed">Скорость по позиционированию</string>
@@ -1706,7 +1708,7 @@
     <string name="es_track_graph_elevation">Исходный профиль высот</string>
     <string name="es_track_graph_title">%1$s · Время UTC от первого отсчёта</string>
     <string name="es_track_graph_selected">График: %1$s</string>
-    <string name="es_track_graph_original_datum">Исходная высота · сохранённая система отсчёта</string>
+    <string name="es_track_graph_original_datum">Исходная высота · сохранённая система отсчёта, не обязательно EGM2008</string>
     <string name="es_track_graph_distance_choice">%1$s · по расстоянию</string>
     <string name="es_track_graph_distance_title">%1$s · расстояние</string>
     <string name="es_track_analysis">Статистика трека</string>

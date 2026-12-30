@@ -29,6 +29,8 @@ public final class TrackMeasurementPresentation
       case TRUE_HEADING -> R.string.es_track_field_true_heading;
       case POSITION_SPEED -> R.string.es_track_field_position_speed;
       case ELLIPSOID_ALTITUDE -> R.string.es_track_field_ellipsoid_altitude;
+      case GNSS_EGM2008_ALTITUDE -> R.string.es_track_field_gnss_egm2008;
+      case BAROMETER_EGM2008_ALTITUDE -> R.string.es_track_field_baro_egm2008;
     };
   }
 

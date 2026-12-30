@@ -1762,7 +1762,7 @@
     <string name="es_track_rest_on_map">Show on map</string>
     <string name="es_track_rest_invalid">Rest stop data could not be read</string>
     <string name="es_track_measurements_select">Additional recorded measurements</string>
-    <string name="es_track_measurements_help">Only selected, available and fresh readings are stored with accepted track points. All are optional. No measurements are recorded during pauses or rest stops.</string>
+    <string name="es_track_measurements_help">Only selected, available and fresh readings are stored with accepted track points. All are optional. EGM2008 GNSS requires the installed geoid model and a reliable direct GPS altitude. Missing readings remain gaps. No measurements are recorded during pauses or rest stops.</string>
     <string name="es_track_field_pressure">Pressure</string>
     <string name="es_track_field_temperature">Ambient temperature</string>
     <string name="es_track_field_humidity">Humidity</string>
@@ -1770,7 +1770,9 @@
     <string name="es_track_field_vertical_speed">Barometric vertical speed</string>
     <string name="es_track_field_pressure_altitude">Standard pressure altitude</string>
     <string name="es_track_field_calibrated_altitude">Manually calibrated altitude</string>
-    <string name="es_track_field_auto_altitude">Automatic barometric altitude</string>
+    <string name="es_track_field_auto_altitude">Automatic barometric altitude (original reference)</string>
+    <string name="es_track_field_gnss_egm2008">GNSS altitude (EGM2008)</string>
+    <string name="es_track_field_baro_egm2008">Automatic barometric altitude (EGM2008)</string>
     <string name="es_track_field_magnetic_heading">Magnetic heading</string>
     <string name="es_track_field_true_heading">True heading</string>
     <string name="es_track_field_position_speed">Position speed</string>
@@ -1793,7 +1795,7 @@
     <string name="es_track_graph_elevation">Original elevation profile</string>
     <string name="es_track_graph_title">%1$s · UTC time since first reading</string>
     <string name="es_track_graph_selected">Graph: %1$s</string>
-    <string name="es_track_graph_original_datum">Original elevation · stored height reference</string>
+    <string name="es_track_graph_original_datum">Original elevation · reference as stored, not necessarily EGM2008</string>
     <string name="es_track_graph_distance_choice">%1$s · by distance</string>
     <string name="es_track_graph_distance_title">%1$s · distance</string>
     <string name="es_track_analysis">Track analysis</string>
