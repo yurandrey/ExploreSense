@@ -21,7 +21,8 @@ bool ValidId(std::string const & id)
       { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
                (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.'; });
 }
-bool ValidSource(SourceInfo const & info)
+}
+bool ValidSourceInfo(SourceInfo const & info)
 {
   if (!ValidId(info.id) || info.streams.empty() || info.streams.size() > static_cast<std::size_t>(MeasurementKind::Count))
     return false;
@@ -34,7 +35,6 @@ bool ValidSource(SourceInfo const & info)
   case SourceKind::Replay: case SourceKind::Derived: return true;
   }
   return false;
-}
 }
 
 void PressureRuntime::ResetSelection()
@@ -72,7 +72,7 @@ std::optional<ClockReading> PressureRuntime::Refresh()
 
 std::optional<SourceToken> PressureRuntime::Attach(SourceInfo info)
 {
-  if (!Refresh() || !ValidSource(info) || m_sources.size() >= kMaxSources || m_nextToken == 0)
+  if (!Refresh() || !ValidSourceInfo(info) || m_sources.size() >= kMaxSources || m_nextToken == 0)
     return std::nullopt;
   for (auto const & [id, entry] : m_sources)
   {

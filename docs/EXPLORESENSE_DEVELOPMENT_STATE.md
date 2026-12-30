@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## API checkpoint — portable ESC1 capture format (2026-12-30)
+
+Previous source f415da7: [Core Check 52808438082](https://github.com/yurandrey/ExploreSense/actions/runs/52808438082) native Linux and Windows passed, Linux log confirms 16,362 checks including 51 capture/replay checks; Repository Check passed. New source introduces bounded portable capture codec ESC1, SHA-256 integrity, shared semantic validation, explicit save/load through IRecordStorage and fault-injection tests. Real filesystem adapter and streaming recording remain open. No APK request. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md).
+
+
 ## API checkpoint — typed capture and replay (2026-12-30)
 
 Previous source 8ea9aeb passed [Core Check 52807334163](https://github.com/yurandrey/ExploreSense/actions/runs/52807334163) and Repository Check 52807334152. Linux log confirms 16,311 native assertions including 37 selection checks. New source adds bounded opt-in ICaptureCore, typed event trace and isolated deterministic MeasurementReplay using the same real sensor and instrument runtime. Persistence/file codec and Android UI remain open. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.

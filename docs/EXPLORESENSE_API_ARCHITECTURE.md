@@ -343,3 +343,35 @@ source selection must explicitly permit replay sources. This is a typed
 in-memory format and deterministic 1x replay cursor, not a persistent file
 codec or UI recorder. Next: portable bounded serialized format, integrity
 verification, local storage/export and replay control. No APK request.
+
+## Portable ESC1 capture envelope (experimental API 0.10)
+
+ESC1 has magic ASCII ESC1, u64 clock epoch, i64 start monotonic ns, i64
+start UTC ms, u8 terminal capture state, u32 event count, ordered events,
+and 32-byte SHA-256 of the entire preceding envelope. All integers and
+IEEE-754 binary64 fields are big-endian; signed times use two's complement.
+Current enum tags are zero-based in the order declared in measurement.hpp,
+sensor_api.hpp and capture_api.hpp; changing their encoding requires a
+new format version. Each event stores u64 session, u8-length ASCII source
+ID, source kind u8, u8 stream count and u8 stream tags, i64 receipt ns
+and UTC ms, u8 presence of sample. For present samples: i64 measurement ns,
+quality/calibration u8, strict derived boolean, kind u8, strict value
+presence boolean and type-specific fields in declaration order. Optional
+fields have strict u8 presence flags; step counters/reference IDs are u64.
+Vector and quaternion frame/datum tags are u8. Sample epoch is the common
+header epoch. The shared validator rejects invalid source declarations,
+unsupported streams, stale/duplicate events, backward receipt times,
+reused closed sessions and overlapping source IDs. Unknown or invalid
+enum tags, truncation, extra bytes and checksum mismatch are rejected.
+Maximum 16384 events and 8 MiB total encoded bytes. SHA-256 detects
+corruption, not hostile re-signing or origin authenticity. No encryption.
+No network or automatic save.
+
+SaveCapture/LoadCapture use IRecordStorage versioned atomic replacement;
+unknown outcomes require re-reading. Corrupt records are reported, not
+removed. The provider may impose smaller limits (virtual default 1 MiB
+per record). Tests use actual typed capture, all 16 streams including
+unavailable/detach, independent empty-envelope digest fixture, invalid
+data and replay, virtual storage interruption/recovery. Real filesystem
+durability, streaming/segmentation for long logs, compression, user
+export/import UI and real-time playback controller remain open.

@@ -18,6 +18,7 @@ struct SourceInfo
   // Declared streams, unique and nonempty. Default is the existing barometer.
   std::vector<MeasurementKind> streams{MeasurementKind::Pressure};
 };
+bool ValidSourceInfo(SourceInfo const & info);
 struct SourceToken
 {
   std::uint64_t value = 0; // Runtime-local connection generation; 0 is invalid.

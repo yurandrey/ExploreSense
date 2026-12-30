@@ -3,10 +3,11 @@ omim_add_library(${PROJECT_NAME}
   platform_api.hpp record_storage.hpp sensor_api.hpp core_api.hpp pressure_runtime.hpp pressure_runtime.cpp
   measurement.hpp measurement.cpp source_selection.hpp
   capture_api.hpp measurement_replay.hpp measurement_replay.cpp
+  capture_codec.hpp capture_codec.cpp
   reference_network.hpp reference_network.cpp
   task_api.hpp task_coordinator.hpp task_coordinator.cpp
 )
-target_link_libraries(${PROJECT_NAME} PRIVATE instruments)
+target_link_libraries(${PROJECT_NAME} PRIVATE instruments exploresense_hash)
 set_target_properties(${PROJECT_NAME} PROPERTIES UNITY_BUILD OFF)
 if(MSVC)
   target_compile_options(${PROJECT_NAME} PRIVATE /fp:precise)
