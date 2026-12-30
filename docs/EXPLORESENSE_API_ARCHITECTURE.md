@@ -504,3 +504,41 @@ workspace portability boundaries, verify real datasets and performance,
 then functional audit and explicitly authorized Android checkpoint.
 Physical external drivers/protocols and further recorder/player UI
 enhancements are not prerequisites for initial terrain acceptance.
+
+## Private real file record adapter (V0.5 integration)
+
+The new exploresense_platform target implements IRecordStorage separately
+from portable algorithm/API targets. Existing CoMaps FileData/FileWriter
+and WriteToTempAndRenameToFile remain unchanged: fflush alone is not
+durable, and generic MoveFileX can copy/delete. Do not use the latter as
+the atomic publication boundary.
+
+FileRecordStorage operates on one precreated trusted private local
+directory (no SAF/cloud/network filesystems, untrusted concurrent writer,
+external deletion or relocation). A persistent .owner lock file provides
+OS exclusive cooperative ownership (flock on POSIX, exclusive handle on
+Windows); no deleting the lock. A reserved .stage file is written with
+exclusive create, synced, closed, and renamed within the same directory.
+POSIX fsyncs the containing directory after rename and on open; Windows
+uses FlushFileBuffers and MoveFileExW with REPLACE_EXISTING/WRITE_THROUGH
+and no copy fallback. Windows does not implement POSIX directory fsync;
+its durability contract is the OS write-through acknowledgement, not
+tested power-loss survival. Parent directory creation/durability and
+local filesystem guarantees belong to the caller. A rename/sync error
+returns UnknownOutcome and blocks further operations until reopen.
+
+Each record filename is lowercase SHA-256 of exact ASCII key plus .esr,
+avoiding Windows case/reserved-name/length collisions; ESRS envelope:
+ASCII ESRS, big-endian u64 store version, u8 key length + key, u32 payload
+length, payload, SHA-256 over preceding bytes. Key and filename are bound.
+Scan verifies all committed files, uniqueness of versions and quota,
+reconstructs the global next version, then removes only the abandoned
+reserved stage. Corruption fails closed without deleting committed data.
+No deletion/listing/multi-record atomicity. Limits default 4096 records,
+8 MiB payload and 64 MiB total payload including simultaneous staged
+replacement; physical disk overhead/free space are separate. A real
+temporary-directory test covers reopen, exclusive ownership, stale CAS,
+case distinction, quota, abandoned staging, checksum damage and actual
+ESC1/ESJ1 persistence. No Android wiring, real power-cut or network
+filesystem validation. Bulk DEM uses existing streaming Reader/Writer
+contracts rather than this metadata store.

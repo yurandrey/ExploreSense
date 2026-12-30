@@ -18,6 +18,8 @@ on:
       - 'libs/terrain/**'
       - 'libs/instruments/**'
       - 'libs/exploresense_api/**'
+      - 'libs/exploresense_platform/**'
+      - 'tools/tests/exploresense_file_record_storage_test.cpp'
       - 'tools/tests/exploresense_api_test.cpp'
       - 'tools/tests/exploresense_task_test.cpp'
       - 'tools/tests/exploresense_scheduler_test.cpp'

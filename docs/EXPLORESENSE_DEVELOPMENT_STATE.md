@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5 integration — real private record storage (2026-12-30)
+
+Previous source 39984ba passed [Core Check 52819304543](https://github.com/yurandrey/ExploreSense/actions/runs/52819304543) and Repository Check 52819304589: 18,865 native assertions including 61 altitude API checks, 22 CTest targets. New separate exploresense_platform target adds FileRecordStorage with real local files, exclusive owner, versioned checksummed envelopes, OS flush and same-directory atomic publication, reopen recovery and actual journal persistence tests. Existing CoMaps bulk-file infrastructure unchanged. Verification pending; no Android wiring, physical power-loss test or APK request. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md).
+
+
 ## API checkpoint — qualified altitude reference (2026-12-30)
 
 Previous source dce9dc0 passed [Core Check 52817064805](https://github.com/yurandrey/ExploreSense/actions/runs/52817064805) on Linux/Windows/Java and Repository Check 52817064763. Linux log confirms 18,804 native assertions including 44 playback controller checks. This checkpoint returns to V0.5 altitude integration: existing native automatic pressure reference connected to the typed registry with explicit independent EGM2008 GNSS session authorization, source/epoch reset and typed quality. No new physical drivers, no geoid conversion or JNI in this slice. Verification pending. No APK request.

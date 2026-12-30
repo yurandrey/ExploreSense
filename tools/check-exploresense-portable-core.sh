@@ -216,4 +216,15 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_altitude_api_test.cpp \
   -o "$work/exploresense-altitude-api-test"
 "$work/exploresense-altitude-api-test"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
+  libs/instruments/instrument_math.cpp \
+  libs/exploresense_api/pressure_runtime.cpp \
+  libs/exploresense_api/measurement.cpp \
+  libs/exploresense_api/capture_codec.cpp \
+  libs/exploresense_api/capture_journal.cpp \
+  libs/portable_hash/sha256.cpp \
+  libs/exploresense_platform/file_record_storage.cpp \
+  tools/tests/exploresense_file_record_storage_test.cpp \
+  -o "$work/exploresense-file-record-storage-test"
+"$work/exploresense-file-record-storage-test"
 python3 tools/unix/check_exploresense_portability.py

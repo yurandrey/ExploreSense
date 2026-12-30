@@ -72,6 +72,8 @@ require("exploresense_hash" in read("libs/terrain/CMakeLists.txt") and
 require("portable_hash::Sha256" in read("libs/terrain/terrain_sha256.cpp"),
         "Terrain no longer delegates to the shared digest")
 
+require("add_subdirectory(exploresense_platform)" in read("libs/CMakeLists.txt"),
+        "Real platform adapter target is not registered")
 require("add_subdirectory(exploresense_api)" in read("libs/CMakeLists.txt"),
         "ExploreSense API target is not registered")
 api_cmake = read("libs/exploresense_api/CMakeLists.txt")
