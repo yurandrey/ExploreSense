@@ -3,6 +3,7 @@
 #include "terrain/terrain_grid.hpp"
 #include "terrain/terrain_derivatives.hpp"
 #include "terrain/terrain_profile.hpp"
+#include "terrain/terrain_visibility.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -415,6 +416,174 @@ int main()
   ThrowsRuntimeError([&] { (void)terrain::CalculateProfile(changingProfile, profileRoute, 30000.0); },
                      "profile rejects source changes");
 
-  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile: " << g_checks << " checks passed\n";
+  // Line-of-sight, viewshed and horizon calculations use only the shared surface contract.
+  Near(terrain::RayHeight(1000.0, 0.0, 12.0, 20.0, terrain::kEarthRadiusMeters), 12.0, 0.0,
+       "sight line exact observer endpoint");
+  Near(terrain::RayHeight(1000.0, 1.0, 12.0, 20.0, terrain::kEarthRadiusMeters), 20.0, 0.0,
+       "sight line exact target endpoint");
+  Near(terrain::RayHeight(100000.0, 0.37, 100.0, 30.0, terrain::kEarthRadiusMeters),
+       terrain::RayHeight(100000.0, 0.63, 30.0, 100.0, terrain::kEarthRadiusMeters), 1e-8,
+       "sight line is reversible");
+  Near(terrain::ApparentSlope(1000.0, 10.0, 0.0, terrain::kEarthRadiusMeters),
+       terrain::ApparentSlope(1000.0, 10.0, 0.0, terrain::kEarthRadiusMeters), 0.0,
+       "apparent slope is deterministic");
+  Throws([] { (void)terrain::RayHeight(0.0, 0.5, 0.0, 0.0, terrain::kEarthRadiusMeters); },
+         "zero-length ray rejected");
+  Throws([] { (void)terrain::ApparentSlope(0.0, 0.0, 0.0, terrain::kEarthRadiusMeters); },
+         "zero-distance apparent slope rejected");
+
+  terrain::VisibilitySettings const lineSettings(100.0, 100, 1.0);
+  LambdaSurface clearLine(info, [](terrain::Point const &) { return HeightReading(0.0); });
+  auto const clear = terrain::CalculateVisibility(clearLine, terrain::Point(0.0, 0.0),
+      terrain::Point(0.0, 0.01), 10.0, 10.0, lineSettings);
+  Check(clear.status == terrain::VisibilityStatus::Visible, "flat short sight line visible with clearance");
+  Check(clear.samples.size() == 13, "sight line includes both endpoints and fixed intervals");
+  Check(clear.samples.front().point == terrain::Point(0.0, 0.0) &&
+        clear.samples.back().point == terrain::Point(0.0, 0.01), "sight line endpoints retained");
+  Check(clear.MinimumInteriorClearanceMeters() > 0.0, "visible line has positive known clearance");
+  Check(!clear.KnownObstruction(), "clear line has no known obstruction");
+  Near(clear.samples.front().clearanceMeters, 10.0, 0.0, "observer endpoint offset");
+  Near(clear.samples.back().clearanceMeters, 10.0, 0.0, "target endpoint offset");
+
+  LambdaSurface ridgeLine(info, [](terrain::Point const & point) {
+    return std::abs(point.longitude() - 0.005) < 0.0002 ? HeightReading(100.0) : HeightReading(0.0);
+  });
+  auto const blockedLine = terrain::CalculateVisibility(ridgeLine, terrain::Point(0.0, 0.0),
+      terrain::Point(0.0, 0.01), 10.0, 10.0, lineSettings);
+  Check(blockedLine.status == terrain::VisibilityStatus::Blocked, "known ridge blocks sight line");
+  Check(blockedLine.KnownObstruction(), "blocked line retains known obstruction");
+  Check(blockedLine.MinimumInteriorClearanceMeters() <= 0.0, "ridge has non-positive clearance");
+
+  LambdaSurface gappedLine(info, [](terrain::Point const & point) {
+    if (std::abs(point.longitude() - 0.0016667) < 0.0002) return HeightReading(100.0);
+    if (point.longitude() > 0.006 && point.longitude() < 0.008)
+      return terrain::Reading(terrain::ReadingStatus::NoData, std::numeric_limits<double>::quiet_NaN());
+    return HeightReading(0.0);
+  });
+  auto const unknownLine = terrain::CalculateVisibility(gappedLine, terrain::Point(0.0, 0.0),
+      terrain::Point(0.0, 0.01), 10.0, 10.0, lineSettings);
+  Check(unknownLine.status == terrain::VisibilityStatus::Unknown, "missing sight-line data makes result unknown");
+  Check(unknownLine.voidSamples > 0, "sight line counts void samples");
+  Check(unknownLine.KnownObstruction(), "known ridge survives later missing data");
+
+  LambdaSurface missingEndpoint(info, [](terrain::Point const & point) {
+    if (point.longitude() == 0.0)
+      return terrain::Reading(terrain::ReadingStatus::NoTile, std::numeric_limits<double>::quiet_NaN());
+    return HeightReading(0.0);
+  });
+  auto const noRay = terrain::CalculateVisibility(missingEndpoint, terrain::Point(0.0, 0.0),
+      terrain::Point(0.0, 0.01), 10.0, 10.0, lineSettings);
+  Check(noRay.status == terrain::VisibilityStatus::Unknown, "missing endpoint prevents ray construction");
+  Check(std::isnan(noRay.samples[1].rayHeightMeters), "unknown endpoint makes ray heights unavailable");
+
+  LambdaSurface noReads(info, [](terrain::Point const &) { return HeightReading(0.0); });
+  Throws([&] { (void)terrain::CalculateVisibility(noReads, terrain::Point(0.0, 0.0),
+      terrain::Point(0.0, 0.01), 0.0, 0.0, terrain::VisibilitySettings(1.0, 3, 1.0)); },
+      "visibility sample limit rejected");
+  Check(noReads.Reads() == 0, "visibility sample limit checked before elevation reads");
+  Throws([&] { (void)terrain::CalculateVisibility(noReads, terrain::Point(0.0, 0.0),
+      terrain::Point(0.0, 0.000000001), 0.0, 0.0, lineSettings); }, "too-short visibility distance rejected");
+  Throws([&] { (void)terrain::CalculateVisibility(noReads, terrain::Point(0.0, 0.0),
+      terrain::Point(0.0, 5.0), 0.0, 0.0, lineSettings); }, "too-long visibility distance rejected");
+  Throws([] { terrain::VisibilitySettings(0.0, 10, 1.0); }, "invalid visibility step rejected");
+  Throws([] { terrain::VisibilitySettings(10.0, 2, 1.0); }, "visibility minimum sample count enforced");
+  Throws([] { terrain::VisibilitySettings(10.0, 10, 2.1); }, "visibility radius factor bounded");
+  auto mutatedLineSettings = lineSettings;
+  mutatedLineSettings.maxStepMeters = 0.0;
+  Throws([&] { (void)terrain::CalculateVisibility(noReads, terrain::Point(0.0, 0.0),
+      terrain::Point(0.0, 0.01), 0.0, 0.0, mutatedLineSettings); },
+      "mutated visibility settings revalidated at call boundary");
+  Throws([] { (void)terrain::RayHeight(1000.0, 1.1, 0.0, 0.0, terrain::kEarthRadiusMeters); },
+      "out-of-range ray fraction rejected");
+  Throws([] { (void)terrain::ApparentSlope(1000.0, 0.0,
+      std::numeric_limits<double>::infinity(), terrain::kEarthRadiusMeters); },
+      "non-finite apparent terrain height rejected");
+  Throws([] { terrain::RequireObserverOffset(-0.1); }, "negative observer offset rejected");
+  Throws([] { terrain::RequireObserverOffset(100001.0); }, "excessive observer offset rejected");
+
+  terrain::ViewshedSettings const polarSettings(1000.0, 8, 4, 1.0);
+  LambdaSurface flatViewshed(info, [](terrain::Point const &) { return HeightReading(0.0); });
+  auto const viewshed = terrain::CalculateViewshed(flatViewshed, terrain::Point(0.0, 0.0),
+      20.0, 0.0, polarSettings);
+  Check(viewshed.elevationReads == 1 + 2 * 8 * 4, "viewshed obeys exact bounded read budget");
+  Check(viewshed.Count(terrain::VisibilityStatus::Visible) == 32, "flat near-field viewshed visible");
+  Check(viewshed.Count(terrain::VisibilityStatus::Blocked) == 0, "flat near-field viewshed unblocked");
+  Check(viewshed.Count(terrain::VisibilityStatus::Unknown) == 0, "complete viewshed has no unknown cells");
+  Near(viewshed.BearingDegrees(2), 90.0, 0.0, "viewshed bearings clockwise from true north");
+  Near(viewshed.DistanceMeters(3), 1000.0, 0.0, "viewshed outer ring radius");
+  Near(terrain::Distance(viewshed.PointAt(0, 0), viewshed.observer), 250.0, 0.01,
+       "viewshed north cell position");
+  Check(!viewshed.KnownObstructionAt(0, 0), "flat viewshed has no obstruction flag");
+
+  LambdaSurface ridgeViewshed(info, [](terrain::Point const & point) {
+    return point.longitude() > 0.0010 && point.longitude() < 0.0015 ? HeightReading(200.0) : HeightReading(0.0);
+  });
+  auto const ridgeView = terrain::CalculateViewshed(ridgeViewshed, terrain::Point(0.0, 0.0),
+      20.0, 0.0, polarSettings);
+  Check(ridgeView.KnownObstructionAt(2, 0) || ridgeView.KnownObstructionAt(2, 1),
+        "viewshed records known east obstruction");
+  Check(ridgeView.StatusAt(2, 2) == terrain::VisibilityStatus::Blocked ||
+        ridgeView.StatusAt(2, 2) == terrain::VisibilityStatus::Unknown,
+        "viewshed obstruction affects farther cells");
+
+  LambdaSurface gappedViewshed(info, [](terrain::Point const & point) {
+    if (point.longitude() > 0.0010 && point.longitude() < 0.0015)
+      return terrain::Reading(terrain::ReadingStatus::NoTile, std::numeric_limits<double>::quiet_NaN());
+    return HeightReading(0.0);
+  });
+  auto const gappedView = terrain::CalculateViewshed(gappedViewshed, terrain::Point(0.0, 0.0),
+      20.0, 0.0, polarSettings);
+  Check(gappedView.StatusAt(2, 0) == terrain::VisibilityStatus::Unknown,
+        "viewshed missing near tile marks unknown");
+  Check(gappedView.StatusAt(2, 3) == terrain::VisibilityStatus::Unknown,
+        "viewshed missing near tile propagates outward");
+
+  LambdaSurface missingObserver(info, [](terrain::Point const &) {
+    return terrain::Reading(terrain::ReadingStatus::NoData, std::numeric_limits<double>::quiet_NaN());
+  });
+  auto const unknownView = terrain::CalculateViewshed(missingObserver, terrain::Point(0.0, 0.0),
+      20.0, 0.0, polarSettings);
+  Check(unknownView.elevationReads == 1, "unknown viewshed observer avoids unnecessary reads");
+  Check(unknownView.Count(terrain::VisibilityStatus::Unknown) == 32,
+        "unknown observer makes every viewshed cell unknown");
+  Throws([] { terrain::ViewshedSettings(1000.0, 3, 4, 1.0); }, "viewshed minimum bearing count enforced");
+  Throws([] { terrain::ViewshedSettings(1000.0, 8, 0, 1.0); }, "viewshed minimum ring count enforced");
+  Throws([] { terrain::ViewshedSettings(0.001, 8, 1, 1.0); }, "viewshed minimum radial spacing enforced");
+  auto mutatedViewshedSettings = polarSettings;
+  mutatedViewshedSettings.rings = 0;
+  Throws([&] { (void)terrain::CalculateViewshed(flatViewshed, terrain::Point(0.0, 0.0),
+      20.0, 0.0, mutatedViewshedSettings); }, "mutated viewshed settings revalidated at call boundary");
+  Throws([&] { (void)terrain::CalculateViewshed(flatViewshed, terrain::Point(90.0, 0.0),
+      20.0, 0.0, polarSettings); }, "viewshed pole observer rejected");
+
+  LambdaSurface flatHorizon(info, [](terrain::Point const &) { return HeightReading(0.0); });
+  auto const horizon = terrain::CalculateHorizon(flatHorizon, terrain::Point(0.0, 0.0),
+      20.0, polarSettings);
+  Check(horizon.elevationReads == 1 + 8 * 8, "horizon samples two points per ring and bearing");
+  Check(horizon.directions.size() == 8, "horizon returns one direction per bearing");
+  Check(horizon.directions[0].coverage == terrain::HorizonCoverage::Complete,
+        "complete horizon coverage reported");
+  Check(std::isfinite(horizon.AngleAt(0.0)), "horizon exact north angle available");
+  Near(horizon.AngleAt(360.0), horizon.AngleAt(0.0), 0.0, "horizon north seam wraps");
+  Near(horizon.AngleAt(22.5), (horizon.AngleAt(0.0) + horizon.AngleAt(45.0)) / 2.0,
+       1e-12, "horizon interpolates adjacent complete bearings");
+  LambdaSurface partialHorizon(info, [](terrain::Point const & point) {
+    if (point.latitude() > 0.0001)
+      return terrain::Reading(terrain::ReadingStatus::NoData, std::numeric_limits<double>::quiet_NaN());
+    return HeightReading(0.0);
+  });
+  auto const partial = terrain::CalculateHorizon(partialHorizon, terrain::Point(0.0, 0.0),
+      20.0, polarSettings);
+  Check(partial.directions[0].coverage == terrain::HorizonCoverage::Unknown ||
+        partial.directions[0].coverage == terrain::HorizonCoverage::Partial,
+        "horizon marks missing north samples");
+  Check(std::isnan(partial.AngleAt(0.0)), "horizon does not interpolate incomplete bearing");
+  Check(std::isnan(partial.AngleAt(22.5)), "horizon does not interpolate across incomplete direction");
+  Throws([&] { (void)horizon.AngleAt(-1.0); }, "negative horizon bearing rejected");
+  Throws([&] { (void)horizon.AngleAt(361.0); }, "excessive horizon bearing rejected");
+  Throws([&] { (void)terrain::CalculateHorizon(flatHorizon, terrain::Point(90.0, 0.0),
+      20.0, polarSettings); }, "horizon pole observer rejected");
+
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility: " << g_checks << " checks passed\n";
   return 0;
 }

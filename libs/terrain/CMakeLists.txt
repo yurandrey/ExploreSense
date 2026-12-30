@@ -11,6 +11,8 @@ set(SRC
   terrain_derivatives.hpp
   terrain_profile.cpp
   terrain_profile.hpp
+  terrain_visibility.cpp
+  terrain_visibility.hpp
 )
 
 omim_add_library(${PROJECT_NAME} ${SRC})
