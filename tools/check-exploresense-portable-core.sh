@@ -30,4 +30,9 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_terrain_geometry_test.cpp \
   -lz -o "$work/exploresense-terrain-geometry"
 "$work/exploresense-terrain-geometry"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
+  libs/instruments/instrument_math.cpp \
+  tools/tests/exploresense_instrument_test.cpp \
+  -o "$work/exploresense-instruments"
+"$work/exploresense-instruments"
 python3 tools/unix/check_exploresense_portability.py

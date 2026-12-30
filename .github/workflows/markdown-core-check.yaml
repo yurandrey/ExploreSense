@@ -16,6 +16,8 @@ on:
       - 'tools/tests/exploresense_terrain_geometry_test.cpp'
       - 'libs/CMakeLists.txt'
       - 'libs/terrain/**'
+      - 'libs/instruments/**'
+      - 'tools/tests/exploresense_instrument_test.cpp'
       - 'libs/kml/CMakeLists.txt'
       - 'libs/map/CMakeLists.txt'
       - 'libs/kml/kml_tests/CMakeLists.txt'

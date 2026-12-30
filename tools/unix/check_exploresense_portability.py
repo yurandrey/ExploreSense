@@ -15,7 +15,8 @@ def require(condition: bool, message: str) -> None:
 
 
 # Shared terrain algorithms must not acquire platform or presentation dependencies.
-for file in sorted((ROOT / "libs/terrain").rglob("*")):
+for file in sorted(list((ROOT / "libs/terrain").rglob("*")) +
+                   list((ROOT / "libs/instruments").rglob("*"))):
     if file.suffix not in (".hpp", ".cpp", ".h", ".cc"):
         continue
     path = file.relative_to(ROOT).as_posix()
@@ -41,6 +42,16 @@ require('target_compile_options(${PROJECT_NAME} PRIVATE -fno-fast-math)' in terr
         "Portable terrain target must preserve IEEE NaN/finite semantics")
 require("PRIVATE /fp:precise" in terrain_cmake and "UNITY_BUILD OFF" in terrain_cmake,
         "Portable terrain target must preserve MSVC IEEE semantics and separate translation units")
+
+require("add_subdirectory(instruments)" in read("libs/CMakeLists.txt"),
+        "Portable instrument target is not registered")
+instrument_cmake = read("libs/instruments/CMakeLists.txt")
+require("PRIVATE -fno-fast-math" in instrument_cmake and "PRIVATE /fp:precise" in instrument_cmake
+        and "UNITY_BUILD OFF" in instrument_cmake, "Instrument IEEE build options lost")
+for file in sorted((ROOT / "libs/instruments").glob("*")):
+    if file.suffix in (".hpp", ".cpp"):
+        require('#include "terrain/' not in read(file.relative_to(ROOT).as_posix()),
+                "Independent instrument target depends on terrain")
 
 # The root build enables -ffast-math. These translation units execute ExploreSense
 # validation paths that rely on NaN meaning 'unavailable', not a numeric zero.
