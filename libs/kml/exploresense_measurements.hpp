@@ -13,6 +13,21 @@
 namespace kml
 {
 inline constexpr char kExploreSenseMeasurementsProperty[] = "exploresense_measurements_v1";
+inline constexpr size_t kExploreSenseMeasurementFields = 14;
+
+// Explicit EGM2008 observations have immutable source/derivation semantics.
+// Legacy fields retain their original validation; they are never reinterpreted.
+inline bool ValidExploreSenseHeightProvenance(int field, double value, double uncertainty,
+                                             double offset, int source, bool derived)
+{
+  if (field == 13)
+    return source == 2 && derived && offset == 0 && uncertainty == -1 &&
+           value >= -32767 && value <= 32767;
+  if (field == 14)
+    return source == 1 && derived && std::abs(offset) <= 5000 &&
+           value >= -500 && value <= 11000;
+  return true;
+}
 
 // The native recorder stores millisecond UTC and exact retained segment/point
 // indices. Legacy KML/GPX geometry serializes timestamps to whole seconds.
@@ -51,11 +66,12 @@ bool VisitExploreSenseMeasurements(std::string_view encoded, MultiGeometry const
         !(in >> derived) || in.peek() != std::char_traits<char>::eof())
       return false;
 
-    if (utc <= 0 || utc >= 253402300800000LL || field < 1 || field > 12 ||
+    if (utc <= 0 || utc >= 253402300800000LL || field < 1 || field > static_cast<int>(kExploreSenseMeasurementFields) ||
         !std::isfinite(value) ||
         !(uncertainty == -1 || (std::isfinite(uncertainty) && uncertainty >= 0)) ||
         !(std::abs(offset) <= 60000) || source < 1 || source > 5 ||
         (derived != 0 && derived != 1) ||
+        !ValidExploreSenseHeightProvenance(field, value, uncertainty, offset, source, derived != 0) ||
         segment >= geometry.m_lines.size() ||
         point >= geometry.m_lines[segment].size() ||
         geometry.m_timestamps[segment].size() != geometry.m_lines[segment].size())
@@ -104,10 +120,10 @@ struct ExploreSenseFieldSummary
 
 // Sample-weighted statistics, not time-weighted. Headings are circular
 // quantities: callers must not present their linear min/max/mean as meaningful.
-inline std::optional<std::array<ExploreSenseFieldSummary, 12>> SummarizeExploreSenseMeasurements(
+inline std::optional<std::array<ExploreSenseFieldSummary, kExploreSenseMeasurementFields>> SummarizeExploreSenseMeasurements(
     std::string_view encoded, MultiGeometry const & geometry)
 {
-  std::array<ExploreSenseFieldSummary, 12> result{};
+  std::array<ExploreSenseFieldSummary, kExploreSenseMeasurementFields> result{};
   if (!VisitExploreSenseMeasurements(encoded, geometry,
       [&](size_t, size_t, int64_t, int field, double value, double uncertainty, double, int source, bool derived)
       {

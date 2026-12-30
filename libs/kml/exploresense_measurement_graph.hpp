@@ -22,7 +22,7 @@ struct ExploreSenseGraphPoint
 inline std::optional<std::vector<ExploreSenseGraphPoint>> ExploreSenseGraph(
     std::string_view encoded, MultiGeometry const & geometry, int selected)
 {
-  if (selected < 1 || selected > 12)
+  if (selected < 1 || selected > static_cast<int>(kExploreSenseMeasurementFields))
     return std::nullopt;
   std::vector<ExploreSenseGraphPoint> result;
   size_t line = 0, point = 0;

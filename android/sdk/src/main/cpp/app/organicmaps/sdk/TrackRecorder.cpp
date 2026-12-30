@@ -95,7 +95,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_n
   auto const summary = kml::SummarizeExploreSenseMeasurements(it->second, data.m_geometry);
   if (!summary) return nullptr;
   // Seven values per stable field id, in order; no full history copied via JNI.
-  std::array<jdouble, 12 * 7> values{};
+  std::array<jdouble, kml::kExploreSenseMeasurementFields * 7> values{};
   for (size_t i = 0; i < summary->size(); ++i)
   {
     auto const & field = (*summary)[i];
@@ -196,9 +196,10 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_location_TrackRecorder_nativeRec
   if (measurements)
   {
     auto const count=env->GetArrayLength(measurements);
-    if (count>0 && count<=72 && count%6==0)
+    constexpr jsize kMaxFields = static_cast<jsize>(kml::kExploreSenseMeasurementFields * 6);
+    if (count>0 && count<=kMaxFields && count%6==0)
     {
-      jdouble fields[72];
+      jdouble fields[kMaxFields];
       env->GetDoubleArrayRegion(measurements,0,count,fields);
       if (env->ExceptionCheck()) return;
       for (jsize i=0;i<count;i+=6)

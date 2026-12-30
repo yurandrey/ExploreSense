@@ -1,4 +1,5 @@
 #include "map/gps_track_collection.hpp"
+#include "kml/exploresense_measurements.hpp"
 
 #include "base/assert.hpp"
 #include "geometry/mercator.hpp"
@@ -243,12 +244,14 @@ void GpsTrackCollection::AddMeasurement(TItem const & item)
   // during a rest or against an orphaned timestamp.
   if (m_items.empty() || GetOpenRestStart()>0 || m_breakAfterRest ||
       item.m_timestamp!=m_items.back().m_timestamp ||
-      !(item.m_latitude>=1 && item.m_latitude<=12 && std::floor(item.m_latitude)==item.m_latitude) ||
+      !(item.m_latitude>=1 && item.m_latitude<=kml::kExploreSenseMeasurementFields && std::floor(item.m_latitude)==item.m_latitude) ||
       !(item.m_longitude>=1 && item.m_longitude<=5 && std::floor(item.m_longitude)==item.m_longitude) ||
       !std::isfinite(item.m_altitude) ||
       !(item.m_speed==-1 || (std::isfinite(item.m_speed) && item.m_speed>=0)) ||
       !(std::abs(item.m_bearing)<=60000) ||
-      !(item.m_horizontalAccuracy==0 || item.m_horizontalAccuracy==1))
+      !(item.m_horizontalAccuracy==0 || item.m_horizontalAccuracy==1) ||
+      !kml::ValidExploreSenseHeightProvenance(static_cast<int>(item.m_latitude), item.m_altitude,
+          item.m_speed, item.m_bearing, static_cast<int>(item.m_longitude), item.m_horizontalAccuracy==1))
     return;
   for (auto it=m_measurements.rbegin();it!=m_measurements.rend() && it->m_timestamp==item.m_timestamp;++it)
     if (it->m_latitude==item.m_latitude) return;
