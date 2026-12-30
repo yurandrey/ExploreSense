@@ -22,6 +22,7 @@ on:
       - 'tools/tests/exploresense_task_test.cpp'
       - 'tools/tests/exploresense_scheduler_test.cpp'
       - 'tools/tests/exploresense_record_storage_test.cpp'
+      - 'tools/tests/exploresense_reference_network_test.cpp'
       - 'libs/workspace/**'
       - 'libs/portable_hash/**'
       - 'tools/tests/exploresense_workspace_revision_test.cpp'

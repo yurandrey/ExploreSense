@@ -202,3 +202,34 @@ and persistent version semantics, including OS-specific flush/recovery,
 before promising this contract. Large streaming resources and providers
 that cannot offer these guarantees require separate contracts.
 No automatic deletion or backup has been implemented in this slice.
+
+## Read-only reference networking (experimental API 0.5)
+
+ReferenceGate is a bounded shared C++ capability gate, using a trusted
+provider/catalog of exact versioned logical resource identities and sizes.
+Reference kinds describe maps, map metadata, terrain, imagery and weather;
+the enum is not permission to contact arbitrary providers. Empty catalog
+denies every request. It exposes only bounded read ranges (1 MiB per call),
+no URLs, headers, uploads, credentials, user data or generic online mode.
+Invalid/unknown keys and out-of-bounds requests never reach the transport;
+short/oversized or inconsistent responses fail closed. Same-length
+corruption needs independent integrity verification by the resource consumer.
+
+The virtual adapter implements immutable fixtures, two independent links,
+offline/online state and one-shot interrupted, I/O, short and corrupt reply
+faults. The scenario reads chunks, resumes after a failure, compares a
+reference SHA-256, verifies independence of two devices, and uses the
+existing task lifecycle and virtual scheduler. No actual network traffic.
+Fixture limits 256 objects/32 MiB are test budgets only. The synchronous
+bounded port is intended for worker execution, not the UI thread.
+
+The existing Java ExploreNetworkPolicy still governs Android HTTP:
+map downloads/read-only metadata, generic online features denied, A-GPS
+separate. No existing policy is relaxed here; new reference kinds are
+contracts, not enabled real endpoints. A production adapter must separately
+validate trusted provider catalog/URL construction, endpoint and redirect
+policy, HTTPS, range/version semantics, timeout/cancellation and absence of
+unnecessary metadata, with packet-level verification. It must not expose
+arbitrary URLs through logical keys. Actual bulk staging, integrity manifest
+trust, retry/task execution and sync through explicitly selected workspace
+providers remain open. No automatic uploads or network-mode switches.

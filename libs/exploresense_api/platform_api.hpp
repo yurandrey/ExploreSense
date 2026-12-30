@@ -2,6 +2,7 @@
 #pragma once
 
 #include "exploresense_api/record_storage.hpp"
+#include "exploresense_api/reference_network.hpp"
 
 #include <cstdint>
 #include <functional>

@@ -85,4 +85,14 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_record_storage_test.cpp \
   -o "$work/exploresense-record-storage-test"
 "$work/exploresense-record-storage-test"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -Ilibs \
+  libs/exploresense_api/reference_network.cpp \
+  libs/exploresense_api/task_coordinator.cpp \
+  libs/workspace/revision.cpp \
+  libs/portable_hash/sha256.cpp \
+  tools/portable-core/virtual_reference_network.cpp \
+  tools/portable-core/virtual_scheduler.cpp \
+  tools/tests/exploresense_reference_network_test.cpp \
+  -o "$work/exploresense-reference-network-test"
+"$work/exploresense-reference-network-test"
 python3 tools/unix/check_exploresense_portability.py

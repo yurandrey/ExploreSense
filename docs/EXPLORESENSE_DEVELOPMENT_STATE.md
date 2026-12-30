@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## API checkpoint — reference networking (2026-12-30)
+
+Previous source 3a32033 passed [Core Check 52779613661](https://github.com/yurandrey/ExploreSense/actions/runs/52779613661) on Linux/Windows/Java and Repository Check 52779613665. Linux log: 16,142 native assertions including 59 virtual record-storage checks. New source introduces ReferenceGate and IReferenceTransport, exact trusted resource catalog, bounded read-only ranges and virtual independent links with simulated disconnects and corrupt/interrupted replies. Integrates task lifecycle and virtual clock in tests; no actual HTTP or sync provider implemented. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). APK marker unchanged.
+
+
 ## API checkpoint — virtual private record storage (2026-12-30)
 
 User lifted the source-fix/application approval restriction; ordinary Core and Repository checks may run automatically, including after a failed Core Check. Dedicated Android/APK authorization remains required. Applied 374aeba to main. New IRecordStorage and VirtualRecordStorage implement a small atomic version-checked metadata contract with quota, interruption and unknown-publication fault scenarios using real ESR1 envelopes. This is a virtual model, not an actual disk-backed adapter, complete filesystem, or full workspace persistence. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.

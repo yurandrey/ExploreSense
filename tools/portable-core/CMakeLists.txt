@@ -92,7 +92,11 @@ target_link_libraries(exploresense_scheduler_tests PRIVATE exploresense_api inst
 add_executable(exploresense_record_storage_tests
   "${REPO_ROOT}/tools/tests/exploresense_record_storage_test.cpp" virtual_record_storage.cpp)
 target_link_libraries(exploresense_record_storage_tests PRIVATE exploresense_api workspace)
-foreach(target exploresense_api_tests exploresense-cli exploresense_task_tests exploresense_scheduler_tests exploresense_record_storage_tests)
+add_executable(exploresense_reference_network_tests
+  "${REPO_ROOT}/tools/tests/exploresense_reference_network_test.cpp"
+  virtual_reference_network.cpp virtual_scheduler.cpp)
+target_link_libraries(exploresense_reference_network_tests PRIVATE exploresense_api workspace)
+foreach(target exploresense_api_tests exploresense-cli exploresense_task_tests exploresense_scheduler_tests exploresense_record_storage_tests exploresense_reference_network_tests)
   set_target_properties(${target} PROPERTIES UNITY_BUILD OFF)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4 /WX /fp:precise)
@@ -104,4 +108,5 @@ add_test(NAME exploresense_api_tests COMMAND exploresense_api_tests)
 add_test(NAME exploresense_task_tests COMMAND exploresense_task_tests)
 add_test(NAME exploresense_scheduler_tests COMMAND exploresense_scheduler_tests)
 add_test(NAME exploresense_record_storage_tests COMMAND exploresense_record_storage_tests)
+add_test(NAME exploresense_reference_network_tests COMMAND exploresense_reference_network_tests)
 add_test(NAME exploresense_cli_pressure COMMAND exploresense-cli pressure-demo)
