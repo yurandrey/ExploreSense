@@ -15,20 +15,10 @@ def require(condition: bool, message: str) -> None:
 
 
 # Shared terrain algorithms must not acquire platform or presentation dependencies.
-for path in (
-    "libs/terrain/terrain_geometry.hpp",
-    "libs/terrain/terrain_geometry.cpp",
-    "libs/terrain/terrain_grid.hpp",
-    "libs/terrain/terrain_grid.cpp",
-    "libs/terrain/terrain_surface.hpp",
-    "libs/terrain/terrain_surface.cpp",
-    "libs/terrain/terrain_derivatives.hpp",
-    "libs/terrain/terrain_derivatives.cpp",
-    "libs/terrain/terrain_profile.hpp",
-    "libs/terrain/terrain_profile.cpp",
-    "libs/terrain/terrain_visibility.hpp",
-    "libs/terrain/terrain_visibility.cpp",
-):
+for file in sorted((ROOT / "libs/terrain").rglob("*")):
+    if file.suffix not in (".hpp", ".cpp", ".h", ".cc"):
+        continue
+    path = file.relative_to(ROOT).as_posix()
     source = read(path)
     forbidden = (
         "#include <jni.h>",
@@ -49,6 +39,8 @@ require("add_subdirectory(terrain)" in read("libs/CMakeLists.txt"),
 terrain_cmake = read("libs/terrain/CMakeLists.txt")
 require('target_compile_options(${PROJECT_NAME} PRIVATE -fno-fast-math)' in terrain_cmake,
         "Portable terrain target must preserve IEEE NaN/finite semantics")
+require("PRIVATE /fp:precise" in terrain_cmake and "UNITY_BUILD OFF" in terrain_cmake,
+        "Portable terrain target must preserve MSVC IEEE semantics and separate translation units")
 
 # The root build enables -ffast-math. These translation units execute ExploreSense
 # validation paths that rely on NaN meaning 'unavailable', not a numeric zero.

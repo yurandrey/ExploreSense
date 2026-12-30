@@ -4,6 +4,7 @@
 #include "terrain/terrain_derivatives.hpp"
 #include "terrain/terrain_profile.hpp"
 #include "terrain/terrain_visibility.hpp"
+#include "terrain/terrain_raster.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -584,6 +585,87 @@ int main()
   Throws([&] { (void)terrain::CalculateHorizon(flatHorizon, terrain::Point(90.0, 0.0),
       20.0, polarSettings); }, "horizon pole observer rejected");
 
-  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility: " << g_checks << " checks passed\n";
+  // Three rolling rows reproduce point derivatives without nine reads per pixel.
+  double const rasterStep = 1.0 / 3600.0;
+  terrain::SurfaceInfo const rasterInfo("raster", "1", terrain::Datum::Egm2008, "fixture",
+                                       rasterStep, rasterStep);
+  LambdaSurface rasterSurface(rasterInfo, [](Point const & p) {
+    return HeightReading(p.longitude() * 20000.0 + p.latitude() * 3000.0);
+  });
+  auto const raster = terrain::Raster::Calculate(rasterSurface, Point(60.0, 30.0), 8, 12, 315.0, 30.0);
+  Check(rasterSurface.Reads() == 10 * 14, "raster reads a single rolling halo");
+  Check(raster.Source() == rasterInfo, "raster retains source");
+  Check(raster.Origin() == Point(60.0, 30.0), "raster origin");
+  Near(raster.PointAt(7, 11).latitude(), 60.0 - 7 * rasterStep, 1e-12, "raster southward rows");
+  Near(raster.PointAt(7, 11).longitude(), 30.0 + 11 * rasterStep, 1e-12, "raster eastward columns");
+  for (int row = 0; row < raster.Rows(); ++row)
+    for (int col = 0; col < raster.Columns(); ++col)
+    {
+      auto const d = terrain::CalculateDerivatives(rasterSurface, raster.PointAt(row, col));
+      auto const & pixel = raster.PixelAt(row, col);
+      Check(pixel.status == d.status, "raster matches point status");
+      Near(pixel.slopeDegrees, d.slopeDegrees, 1e-5, "raster matches point slope");
+      Near(pixel.aspectDegrees, d.aspectDegrees, 2e-5, "raster matches point aspect");
+      Near(pixel.hillshade, d.Hillshade(315.0, 30.0), 1e-6, "raster matches point hillshade");
+    }
+
+  LambdaSurface rasterFlat(rasterInfo, [](Point const &) { return HeightReading(0.0); });
+  auto const black = terrain::Raster::Calculate(rasterFlat, zero, 1, 1, 0.0, 0.0);
+  Check(black.PixelAt(0, 0).status == terrain::DerivativeStatus::Available, "real black hillshade is available");
+  Near(black.PixelAt(0, 0).hillshade, 0.0, 0.0, "black hillshade retained");
+  Check(std::isnan(black.PixelAt(0, 0).aspectDegrees), "flat aspect is undefined");
+  LambdaSurface rasterGaps(rasterInfo, [&](Point const & p) {
+    if (p.longitude() < 30.0 - rasterStep / 2.0)
+      return terrain::Reading(terrain::ReadingStatus::NoTile, std::numeric_limits<double>::quiet_NaN());
+    if (p.longitude() > 30.0 + 2.5 * rasterStep)
+      return terrain::Reading(terrain::ReadingStatus::NoData, std::numeric_limits<double>::quiet_NaN());
+    return HeightReading(0.0);
+  });
+  auto const gapRaster = terrain::Raster::Calculate(rasterGaps, Point(60.0, 30.0), 2, 4, 315.0, 45.0);
+  Check(gapRaster.PixelAt(0, 0).status == terrain::DerivativeStatus::NoTile, "missing tile raster status");
+  Check(gapRaster.PixelAt(0, 1).status == terrain::DerivativeStatus::Available, "valid pixel between gaps");
+  Check(gapRaster.PixelAt(0, 2).status == terrain::DerivativeStatus::NoData, "void raster status");
+  Check(std::isnan(gapRaster.PixelAt(0, 0).hillshade), "missing raster is not black");
+  LambdaSurface seamRaster(rasterInfo, [](Point const & p) {
+    return HeightReading((p.longitude() < 0.0 ? p.longitude() + 360.0 : p.longitude()) * 1000.0);
+  });
+  auto const seam = terrain::Raster::Calculate(seamRaster, Point(0.0, 180.0 - rasterStep), 2, 3, 270.0, 45.0);
+  Near(seam.PointAt(0, 1).longitude(), -180.0, 1e-10, "raster crosses date line");
+  for (int col = 0; col < 3; ++col)
+    Near(seam.PixelAt(0, col).aspectDegrees, 270.0, 1e-4, "raster seam aspect is continuous");
+  LambdaSurface polarRaster(rasterInfo, [](Point const & p) {
+    if (std::abs(p.latitude()) >= 90.0) throw std::runtime_error("unexpected pole read");
+    return HeightReading(0.0);
+  });
+  auto const pole = terrain::Raster::Calculate(polarRaster, Point(90.0, 0.0), 4, 2, 315.0, 45.0);
+  Check(pole.PixelAt(0, 0).status == terrain::DerivativeStatus::UnsupportedGeometry, "pole pixel unsupported");
+  Check(pole.PixelAt(1, 0).status == terrain::DerivativeStatus::UnsupportedGeometry, "pole halo unsupported");
+  Check(pole.PixelAt(3, 0).status == terrain::DerivativeStatus::Available, "valid near-pole raster");
+  ThrowsOutOfRange([&] { (void)raster.PixelAt(-1, 0); }, "raster negative row rejected");
+  ThrowsOutOfRange([&] { (void)raster.PointAt(0, 12); }, "raster out-of-range column rejected");
+
+  LambdaSurface rasterBounded(rasterInfo, [](Point const &) { return HeightReading(5.0); });
+  Throws([&] { (void)terrain::Raster::Calculate(rasterBounded, zero, 257, 2, 0, 30); }, "raster size bounded");
+  Throws([&] { (void)terrain::Raster::Calculate(rasterBounded, Point(-90, 0), 2, 1, 0, 30); }, "raster below pole rejected");
+  Throws([&] { (void)terrain::Raster::Calculate(rasterBounded, zero, 1, 1, 0, 91); }, "raster illumination bounded");
+  Check(rasterBounded.Reads() == 0, "invalid raster rejected before reads");
+  auto const largest = terrain::Raster::Calculate(rasterBounded, zero, 256, 256, 315, 30);
+  Check(rasterBounded.Reads() == 258 * 258, "largest raster bounded by halo");
+  Near(largest.PixelAt(255, 255).slopeDegrees, 0.0, 0.0, "largest raster last pixel");
+  std::stop_source rasterStop;
+  LambdaSurface rasterCancelled(rasterInfo, [&](Point const &) {
+    rasterStop.request_stop();
+    return HeightReading(0.0);
+  });
+  ThrowsRuntimeError([&] { (void)terrain::Raster::Calculate(rasterCancelled, zero, 8, 8, 315, 30,
+      rasterStop.get_token()); }, "raster cancellation aborts");
+  Check(rasterCancelled.Reads() == 1, "raster cancellation checked after read");
+  LambdaSurface rasterChanged(rasterInfo, [](Point const &) { return HeightReading(0.0); });
+  rasterChanged.ChangeInfoAfterRead(terrain::SurfaceInfo("raster", "2", terrain::Datum::Egm2008,
+      "fixture", rasterStep, rasterStep));
+  ThrowsRuntimeError([&] { (void)terrain::Raster::Calculate(rasterChanged, zero, 2, 2, 315, 30); },
+      "raster source change rejected");
+
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster: " << g_checks << " checks passed\n";
   return 0;
 }

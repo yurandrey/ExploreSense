@@ -35,8 +35,9 @@ double WrapLongitude(double longitude)
 
 bool Supported(Spacing const & spacing, Point const & center)
 {
-  double const dy = spacing.latitudeDegrees;
-  double const dx = spacing.longitudeDegrees;
+  Spacing const checked(spacing.latitudeDegrees, spacing.longitudeDegrees);
+  double const dy = checked.latitudeDegrees;
+  double const dx = checked.longitudeDegrees;
   double const latitude = center.latitude();
   double const longitude = center.longitude();
   return dy <= 1.0 && dx <= 1.0 && latitude + dy < 90.0 && latitude - dy > -90.0 &&
@@ -50,7 +51,9 @@ DerivativeResult Unknown(SurfaceInfo const & info, Spacing const & spacing, Deri
   return {info, status, nan, nan, nan, nan, spacing};
 }
 
-DerivativeResult Evaluate(SurfaceInfo const & info, Spacing const & spacing, Point const & center,
+}  // namespace
+
+DerivativeResult EvaluateDerivatives(SurfaceInfo const & info, Spacing const & spacing, Point const & center,
                           std::array<Reading, 9> const & readings)
 {
   if (!Supported(spacing, center))
@@ -70,7 +73,7 @@ DerivativeResult Evaluate(SurfaceInfo const & info, Spacing const & spacing, Poi
   bool hasMissingTiles = false;
   for (std::size_t i = 0; i < readings.size(); ++i)
   {
-    auto const & reading = readings[i];
+    Reading const reading(readings[i].status, readings[i].heightMeters);
     switch (reading.status)
     {
     case ReadingStatus::Available:
@@ -100,7 +103,6 @@ DerivativeResult Evaluate(SurfaceInfo const & info, Spacing const & spacing, Poi
       std::fmod(Degrees(std::atan2(-east, -north)) + 360.0, 360.0);
   return {info, DerivativeStatus::Available, east, north, slope, aspect, spacing};
 }
-}  // namespace
 
 double DerivativeResult::SlopePercent() const
 {
@@ -126,6 +128,7 @@ double DerivativeResult::Hillshade(double azimuthDegrees, double elevationDegree
 DerivativeResult CalculateDerivatives(IElevationSurface const & surface, Point const & center,
                                       std::stop_token stop)
 {
+  CheckCancelled(stop);
   auto const info = surface.GetInfo();
   auto const spacing = surface.GetSpacingAt(center);
   if (!Supported(spacing, center))
@@ -147,6 +150,6 @@ DerivativeResult CalculateDerivatives(IElevationSurface const & surface, Point c
   CheckCancelled(stop);
   if (!(info == surface.GetInfo()))
     throw std::runtime_error("Terrain source changed during derivative");
-  return Evaluate(info, spacing, center, readings);
+  return EvaluateDerivatives(info, spacing, center, readings);
 }
 }  // namespace terrain

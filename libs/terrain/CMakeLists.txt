@@ -13,12 +13,18 @@ set(SRC
   terrain_profile.hpp
   terrain_visibility.cpp
   terrain_visibility.hpp
+  terrain_raster.cpp
+  terrain_raster.hpp
 )
 
 omim_add_library(${PROJECT_NAME} ${SRC})
 
 # The terrain model uses NaN for unavailable samples and validates finite
 # values. The repository-wide -ffast-math flag is not valid for this target.
-if (NOT MSVC)
+if (MSVC)
+  target_compile_options(${PROJECT_NAME} PRIVATE /fp:precise)
+else()
   target_compile_options(${PROJECT_NAME} PRIVATE -fno-fast-math)
 endif()
+# Independent translation units have private helpers with common names.
+set_target_properties(${PROJECT_NAME} PROPERTIES UNITY_BUILD OFF)

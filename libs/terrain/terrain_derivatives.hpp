@@ -3,6 +3,8 @@
 
 #include "terrain/terrain_surface.hpp"
 
+#include <array>
+
 namespace terrain
 {
 enum class DerivativeStatus
@@ -29,6 +31,11 @@ struct DerivativeResult
   // Returns local Lambertian intensity in [0,1], or NaN for unavailable terrain.
   double Hillshade(double azimuthDegrees, double elevationDegrees) const;
 };
+
+// Shared stencil evaluator for point derivatives and rolling-row rasters.
+// Readings are ordered NW,N,NE,W,C,E,SW,S,SE. No source reads.
+DerivativeResult EvaluateDerivatives(SurfaceInfo const & info, Spacing const & spacing,
+    Point const & center, std::array<Reading, 9> const & readings);
 
 // Local WGS84 3x3 stencil. All nine readings must be valid; no one-sided
 // gradients or synthetic zero heights are permitted. Call off the UI thread.
