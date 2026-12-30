@@ -233,3 +233,28 @@ unnecessary metadata, with packet-level verification. It must not expose
 arbitrary URLs through logical keys. Actual bulk staging, integrity manifest
 trust, retry/task execution and sync through explicitly selected workspace
 providers remain open. No automatic uploads or network-mode switches.
+
+## Composed TestPlatform and typed scenarios (experimental API 0.6)
+
+TestPlatform owns a shared immutable reference server and up to 16 stable
+virtual devices. Each device owns its clock/event queue, record storage,
+network link and capability gate, and real pressure runtime/task coordinator.
+The script controls each device clock explicitly; there is no automatic
+global event ordering or real concurrency. TestDevice::Restart clears
+pending scheduled callbacks, revokes pressure sessions via the new clock
+epoch, restores virtual durable records, clears one-shot injected faults
+and preserves physical link availability. TaskCoordinator::InterruptAll
+may only be invoked after all work stopped; it marks unfinished records
+Interrupted and releases reservations, preserves terminal diagnostics and
+does not reuse IDs. This is a modeled restart, not actual process death or
+durable task recovery.
+
+RunScenario accepts a bounded, typed C++ sequence of named actions,
+validates setup, stops on first exception, and reports completed step count
+and failing step. No rollback or arbitrary executable script input. CLI
+multi-device-demo runs the same built-in scenario as the tests: two devices,
+real ESR1 revision persistence with unknown publication outcome, pressure
+timeline, link loss, interruption/restart, reconciliation and recovery.
+JSON is output only; external JSON scenario schema/parser, shared workspace
+sync provider, actual resource downloader, general sensor types and real
+platform adapters remain open. No APK request.

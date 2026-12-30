@@ -82,8 +82,13 @@ add_test(NAME workspace_revision_tests COMMAND workspace_revision_tests)
 
 add_executable(exploresense_api_tests "${REPO_ROOT}/tools/tests/exploresense_api_test.cpp")
 target_link_libraries(exploresense_api_tests PRIVATE exploresense_api instruments)
-add_executable(exploresense-cli exploresense_cli.cpp)
-target_link_libraries(exploresense-cli PRIVATE exploresense_api instruments)
+set(TEST_PLATFORM_SOURCES test_platform.cpp scenario_runner.cpp virtual_scheduler.cpp
+  virtual_record_storage.cpp virtual_reference_network.cpp)
+add_executable(exploresense-cli exploresense_cli.cpp ${TEST_PLATFORM_SOURCES})
+target_link_libraries(exploresense-cli PRIVATE exploresense_api instruments workspace)
+add_executable(exploresense_test_platform_tests
+  "${REPO_ROOT}/tools/tests/exploresense_test_platform_test.cpp" ${TEST_PLATFORM_SOURCES})
+target_link_libraries(exploresense_test_platform_tests PRIVATE exploresense_api instruments workspace)
 add_executable(exploresense_task_tests "${REPO_ROOT}/tools/tests/exploresense_task_test.cpp")
 target_link_libraries(exploresense_task_tests PRIVATE exploresense_api)
 add_executable(exploresense_scheduler_tests
@@ -96,7 +101,7 @@ add_executable(exploresense_reference_network_tests
   "${REPO_ROOT}/tools/tests/exploresense_reference_network_test.cpp"
   virtual_reference_network.cpp virtual_scheduler.cpp)
 target_link_libraries(exploresense_reference_network_tests PRIVATE exploresense_api workspace)
-foreach(target exploresense_api_tests exploresense-cli exploresense_task_tests exploresense_scheduler_tests exploresense_record_storage_tests exploresense_reference_network_tests)
+foreach(target exploresense_test_platform_tests exploresense_api_tests exploresense-cli exploresense_task_tests exploresense_scheduler_tests exploresense_record_storage_tests exploresense_reference_network_tests)
   set_target_properties(${target} PROPERTIES UNITY_BUILD OFF)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4 /WX /fp:precise)
@@ -110,3 +115,5 @@ add_test(NAME exploresense_scheduler_tests COMMAND exploresense_scheduler_tests)
 add_test(NAME exploresense_record_storage_tests COMMAND exploresense_record_storage_tests)
 add_test(NAME exploresense_reference_network_tests COMMAND exploresense_reference_network_tests)
 add_test(NAME exploresense_cli_pressure COMMAND exploresense-cli pressure-demo)
+add_test(NAME exploresense_test_platform_tests COMMAND exploresense_test_platform_tests)
+add_test(NAME exploresense_cli_multi_device COMMAND exploresense-cli multi-device-demo)

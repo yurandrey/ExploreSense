@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "exploresense_api/pressure_runtime.hpp"
 #include "test_clock.hpp"
+#include "scenario_runner.hpp"
 
 #include <cmath>
 #include <iostream>
@@ -9,9 +10,20 @@
 int main(int argc, char ** argv)
 {
   using namespace exploresense::api;
+  if (argc == 2 && std::string_view(argv[1]) == "multi-device-demo")
+  {
+    auto const result = exploresense::test::RunMultiDeviceScenario();
+    if (!result.passed)
+    {
+      std::cerr << result.failedStep << ": " << result.error << '\n';
+      return 1;
+    }
+    std::cout << "{\"passed\":true,\"completed_steps\":" << result.completed << "}\n";
+    return 0;
+  }
   if (argc != 2 || std::string_view(argv[1]) != "pressure-demo")
   {
-    std::cerr << "Usage: exploresense-cli pressure-demo\n";
+    std::cerr << "Usage: exploresense-cli pressure-demo | multi-device-demo\n";
     return 2;
   }
   exploresense::test::TestClock clock;

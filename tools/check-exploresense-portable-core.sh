@@ -62,9 +62,19 @@ trap 'rm -rf "$work"' EXIT
 "$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
   libs/instruments/instrument_math.cpp \
   libs/exploresense_api/pressure_runtime.cpp \
+  libs/exploresense_api/task_coordinator.cpp \
+  libs/exploresense_api/reference_network.cpp \
+  libs/workspace/revision.cpp \
+  libs/portable_hash/sha256.cpp \
+  tools/portable-core/test_platform.cpp \
+  tools/portable-core/scenario_runner.cpp \
+  tools/portable-core/virtual_scheduler.cpp \
+  tools/portable-core/virtual_record_storage.cpp \
+  tools/portable-core/virtual_reference_network.cpp \
   tools/portable-core/exploresense_cli.cpp \
   -o "$work/exploresense-cli"
 "$work/exploresense-cli" pressure-demo
+"$work/exploresense-cli" multi-device-demo
 "$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -Ilibs \
   libs/exploresense_api/task_coordinator.cpp \
   tools/tests/exploresense_task_test.cpp \
@@ -95,4 +105,19 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_reference_network_test.cpp \
   -o "$work/exploresense-reference-network-test"
 "$work/exploresense-reference-network-test"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -Ilibs \
+  libs/instruments/instrument_math.cpp \
+  libs/exploresense_api/pressure_runtime.cpp \
+  libs/exploresense_api/task_coordinator.cpp \
+  libs/exploresense_api/reference_network.cpp \
+  libs/workspace/revision.cpp \
+  libs/portable_hash/sha256.cpp \
+  tools/portable-core/test_platform.cpp \
+  tools/portable-core/scenario_runner.cpp \
+  tools/portable-core/virtual_scheduler.cpp \
+  tools/portable-core/virtual_record_storage.cpp \
+  tools/portable-core/virtual_reference_network.cpp \
+  tools/tests/exploresense_test_platform_test.cpp \
+  -o "$work/exploresense-test-platform"
+"$work/exploresense-test-platform"
 python3 tools/unix/check_exploresense_portability.py

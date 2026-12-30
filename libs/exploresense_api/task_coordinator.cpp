@@ -130,6 +130,16 @@ bool TaskCoordinator::AcknowledgeCancelled(TaskId id)
   return Finish(it->second, TaskState::Cancelled, TaskError::None);
 }
 
+void TaskCoordinator::InterruptAll()
+{
+  for (auto & [id, task] : m_tasks)
+  {
+    (void)id;
+    if (!Terminal(task.state))
+      Finish(task, TaskState::Failed, TaskError::Interrupted);
+  }
+}
+
 bool TaskCoordinator::Cancel(TaskId id)
 {
   auto it = m_tasks.find(id);

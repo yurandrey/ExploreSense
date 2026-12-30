@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## API checkpoint — composed test platform (2026-12-30)
+
+Previous source 490207d passed [Core Check 52781446413](https://github.com/yurandrey/ExploreSense/actions/runs/52781446413) on Linux/Windows/Java and Repository Check 52781446396. Linux log confirms 16,173 native assertions including 31 reference-network checks. This checkpoint introduces TestPlatform/TestDevice, a typed bounded scenario runner and CLI multi-device-demo, with isolated device state and restart modeled across real pressure/task/revision code and virtual adapters. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.
+
+
 ## API checkpoint — reference networking (2026-12-30)
 
 Previous source 3a32033 passed [Core Check 52779613661](https://github.com/yurandrey/ExploreSense/actions/runs/52779613661) on Linux/Windows/Java and Repository Check 52779613665. Linux log: 16,142 native assertions including 59 virtual record-storage checks. New source introduces ReferenceGate and IReferenceTransport, exact trusted resource catalog, bounded read-only ranges and virtual independent links with simulated disconnects and corrupt/interrupted replies. Integrates task lifecycle and virtual clock in tests; no actual HTTP or sync provider implemented. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). APK marker unchanged.

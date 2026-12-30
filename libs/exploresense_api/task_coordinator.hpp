@@ -28,6 +28,9 @@ public:
   bool Succeed(TaskId id);
   bool Fail(TaskId id, TaskError error);
   bool AcknowledgeCancelled(TaskId id);
+  // Owner only: all workers and pending callbacks must have stopped.
+  // Marks unfinished tasks interrupted; retains terminal snapshots and IDs.
+  void InterruptAll();
 
   std::vector<TaskSnapshot> Tasks() const override;
   bool Cancel(TaskId id) override;
