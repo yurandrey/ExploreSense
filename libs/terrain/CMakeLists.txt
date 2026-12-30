@@ -19,6 +19,8 @@ set(SRC
   terrain_contours.hpp
   terrain_contour_lines.cpp
   terrain_contour_lines.hpp
+  terrain_height_codec.cpp
+  terrain_height_codec.hpp
 )
 
 omim_add_library(${PROJECT_NAME} ${SRC})

@@ -15,6 +15,7 @@ trap 'rm -rf "$work"' EXIT
   libs/terrain/terrain_raster.cpp \
   libs/terrain/terrain_contours.cpp \
   libs/terrain/terrain_contour_lines.cpp \
+  libs/terrain/terrain_height_codec.cpp \
   tools/tests/exploresense_terrain_geometry_test.cpp \
   -o "$work/exploresense-terrain-geometry"
 "$work/exploresense-terrain-geometry"

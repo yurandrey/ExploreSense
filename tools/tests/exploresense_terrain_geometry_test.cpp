@@ -7,6 +7,7 @@
 #include "terrain/terrain_raster.hpp"
 #include "terrain/terrain_contours.hpp"
 #include "terrain/terrain_contour_lines.hpp"
+#include "terrain/terrain_height_codec.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -844,6 +845,56 @@ int main()
   terrain::Grid const wideContour(0,-180,1,180,2,2,terrain::Datum::Egm96,{0,100,0,100});
   Throws([&]{(void)terrain::ExtractContours(wideContour,0,1,0,1,50);},"wide contour cell rejected");
 
-  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching: " << g_checks << " checks passed\n";
+  // Canonical UInt16 DEM payload: shared Java/C++ golden vectors.
+  using terrain::HeightPayload;
+  bool codesRoundTrip = true;
+  for (std::uint32_t code = 0; code < 65535; ++code)
+    if (terrain::QuantizeHeight(terrain::DecodeHeight(static_cast<std::uint16_t>(code))) != code)
+      codesRoundTrip = false;
+  Check(codesRoundTrip,"all 65535 available height codes round trip");
+  Near(terrain::DecodeHeight(0),-1000,0,"minimum encoded height");
+  Near(terrain::DecodeHeight(65534),12106.8,0,"maximum encoded height");
+  Check(terrain::QuantizeHeight(0)==5000,"real zero encoded");
+  Check(terrain::QuantizeHeight(std::numeric_limits<double>::quiet_NaN())==65535,"missing sentinel encoded");
+  Check(std::isnan(terrain::DecodeHeight(65535)),"missing sentinel decoded");
+  Throws([]{(void)terrain::QuantizeHeight(-1000.001);},"height below range");
+  Throws([]{(void)terrain::QuantizeHeight(12106.801);},"height above range");
+  Throws([]{(void)terrain::QuantizeHeight(std::numeric_limits<double>::infinity());},"infinite height rejected");
+  Near(terrain::DecodeHeight(terrain::QuantizeHeight(-430.23)),-430.2,1e-10,"fractional height quantization");
+  bool errorBound=true;
+  for (int i=0;i<100000;++i)
+  {
+    double const z=-1000.0+13106.8*(static_cast<double>(i)/99999.0);
+    if(std::abs(z-terrain::DecodeHeight(terrain::QuantizeHeight(z)))>0.10000000001)
+      errorBound=false;
+  }
+  Check(errorBound,"quantization error at most 0.1 m over full range");
+
+  std::vector<std::uint16_t> const heightCodes{5000,65535,0,65534,1,1,0,65535};
+  std::vector<std::uint8_t> const rawPayload{0x13,0x88,0xff,0xff,0,0,0xff,0xfe,
+      0,1,0,1,0,0,0xff,0xff};
+  std::vector<std::uint8_t> const deltaPayload{0x13,0x88,0xec,0x77,0,1,0xff,0xfe,
+      0,1,0,0,0xff,0xff,0xff,0xff};
+  Check(terrain::PackHeightPayload(heightCodes,2,4,HeightPayload::Raw)==rawPayload,"raw big-endian golden bytes");
+  Check(terrain::PackHeightPayload(heightCodes,2,4,HeightPayload::RowDelta)==deltaPayload,"modular row delta golden bytes");
+  Check(terrain::UnpackHeightPayload(rawPayload,2,4,HeightPayload::Raw)==heightCodes,"raw golden codes");
+  Check(terrain::UnpackHeightPayload(deltaPayload,2,4,HeightPayload::RowDelta)==heightCodes,"delta golden codes");
+  std::vector<std::uint16_t> fullCodes(128*128);
+  for(std::size_t i=0;i<fullCodes.size();++i)
+    fullCodes[i]=static_cast<std::uint16_t>((i*7919u)&65535u);
+  auto const fullDelta=terrain::PackHeightPayload(fullCodes,128,128,HeightPayload::RowDelta);
+  Check(fullDelta.size()==32768,"height payload bounded");
+  Check(terrain::UnpackHeightPayload(fullDelta,128,128,HeightPayload::RowDelta)==fullCodes,"full block round trip");
+  Throws([&]{(void)terrain::PackHeightPayload(heightCodes,0,4,HeightPayload::Raw);},"zero dimensions rejected");
+  Throws([&]{(void)terrain::PackHeightPayload(heightCodes,129,4,HeightPayload::Raw);},"oversized dimensions rejected");
+  Throws([&]{(void)terrain::PackHeightPayload(heightCodes,2,3,HeightPayload::Raw);},"wrong code count rejected");
+  Throws([&]{(void)terrain::UnpackHeightPayload(rawPayload,2,3,HeightPayload::Raw);},"extra payload rejected");
+  Throws([&]{(void)terrain::UnpackHeightPayload(rawPayload,3,4,HeightPayload::Raw);},"truncated payload rejected");
+  Throws([&]{(void)terrain::PackHeightPayload(heightCodes,2,4,static_cast<HeightPayload>(9));},"unknown payload rejected");
+  ThrowsRuntimeError([&]{(void)terrain::UnpackHeightPayload(rawPayload,2,4,HeightPayload::Raw,
+      contourStop.get_token());},"height payload cancellation");
+  std::cout << "ExploreSense height codec exhaustive round trips: 65535, quantization probes: 100000\n";
+
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec: " << g_checks << " checks passed\n";
   return 0;
 }

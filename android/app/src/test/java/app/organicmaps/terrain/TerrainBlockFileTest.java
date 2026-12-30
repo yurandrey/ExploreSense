@@ -28,6 +28,45 @@ public final class TerrainBlockFileTest
     assertThrows(IllegalArgumentException.class,()->TerrainHeightCodec.encode(Double.POSITIVE_INFINITY));
   }
 
+  // Shared golden vectors in tools/tests/exploresense_terrain_geometry_test.cpp.
+  @Test public void nativeHeightPayloadGoldenVectors() throws Exception
+  {
+    char[] row={(char)5000,(char)65535,0,(char)65534,1,1,0,(char)65535};
+    byte[] raw={0,0x13,(byte)0x88,(byte)0xff,(byte)0xff,0,0,(byte)0xff,(byte)0xfe,
+        0,1,0,1,0,0,(byte)0xff,(byte)0xff};
+    assertArrayEquals(raw,TerrainHeightCodec.compress(row,2,4));
+    assertArrayEquals(row,TerrainHeightCodec.decompress(raw,2,4));
+    byte[] delta={0x13,(byte)0x88,(byte)0xec,0x77,0,1,(byte)0xff,(byte)0xfe,
+        0,1,0,0,(byte)0xff,(byte)0xff,(byte)0xff,(byte)0xff};
+    char[] repeated=new char[128*4];
+    byte[] expected=new byte[2*repeated.length];
+    for(int i=0;i<64;i++)
+    {
+      System.arraycopy(row,0,repeated,i*8,8);
+      System.arraycopy(delta,0,expected,i*16,16);
+    }
+    byte[] compressed=TerrainHeightCodec.compress(repeated,128,4);
+    assertEquals(1,compressed[0]);
+    var zip=new java.util.zip.Inflater();
+    try
+    {
+      zip.setInput(compressed,1,compressed.length-1);
+      byte[] decoded=new byte[expected.length+1];
+      int pos=0;
+      while(!zip.finished())
+      {
+        int n=zip.inflate(decoded,pos,decoded.length-pos);
+        if(n==0 && !zip.finished()) fail("Truncated or oversized golden vector");
+        pos+=n;
+      }
+      assertEquals(expected.length,pos);
+      assertArrayEquals(expected,Arrays.copyOf(decoded,pos));
+      assertEquals(0,zip.getRemaining());
+    }
+    finally { zip.end(); }
+    assertArrayEquals(repeated,TerrainHeightCodec.decompress(compressed,128,4));
+  }
+
   @Test public void quantizationErrorStaysWithinTenthMeter()
   {
     Random random=new Random(42);
