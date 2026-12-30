@@ -9,7 +9,7 @@ Updated 2026-12-30. This is the short project overview; detailed historical chec
 | V0.1–V0.3 | Accepted at their respective control checkpoints |
 | V0.4.x | Track recording, notes, workspace and redesigned Android UI implemented; repeat device checks and deferred outdoor/final acceptance remain open |
 | V0.5 | Terrain algorithms, Copernicus GLO-30/GLO-90 acquisition, compressed UInt16 storage, coverage planning and geoid core implemented; integration and native portability extraction in progress |
-| Portability | C++ terrain geometry, profiles, visibility, raster, contour paths/marks, UInt16 codec, zlib framing, EGB1 reader/writer, block cache and ESD4/EST4 record binding verified on Linux/Windows; upstream MWM isolines retained; native catalog and Android integration open |
+| Portability | Shared C++ terrain algorithms, compressed DEM storage/catalog/surface, route coverage, GeoTIFF import and EGM2008 geoid; upstream MWM isolines retained; astronomy, production adapters and Android integration open |
 | V0.6 | Map layers and display integration |
 | V0.7 | Offline-capable weather tools |
 | V0.8 | External devices and communications; define device-independent sensor API before implementation |
@@ -20,8 +20,8 @@ V0.5 remaining: real provider and EGM2008 archive validation, Android geoid down
 
 ## Evidence and open checks
 
-Last verified source: [41fdef57](https://github.com/yurandrey/ExploreSense/commit/41fdef577b01c69c51f6213d9e7bd0a48703096d).
-[ExploreSense Core Check 52728443112](https://github.com/yurandrey/ExploreSense/actions/runs/52728443112): 457 JUnit tests; 882 native terrain assertions on Linux and Windows (and the Linux standalone runner), plus exhaustive 65535 code round trips and 100000 quantization probes per native execution. Portability audit passed. No full Android/JNI or desktop compilation or device acceptance is claimed. Prior Android Lint issue remains open.
+Last verified source: [73b7e3c2](https://github.com/yurandrey/ExploreSense/commit/73b7e3c2ae58643f8524fd665739f62d27f901b0).
+[ExploreSense Core Check 52735364425](https://github.com/yurandrey/ExploreSense/actions/runs/52735364425): 457 JUnit tests; 1463 native terrain assertions on Linux/Windows and standalone Linux, plus exhaustive height codec probes. Portability audit passed. No full Android/JNI or desktop compilation or device acceptance is claimed. Prior Android Lint issue remains open.
 
 The latest branch head may contain documentation or further changes beyond this tested source. Always check the exact SHA of an artifact or CI run. A skipped device test is not a pass.
 
@@ -35,7 +35,7 @@ Canonical development branch: `main`. The old `v0.0-baseline` branch is preserve
 - Offline after acquiring needed resources; no telemetry; local crash reports; no unrelated network activity.
 - Map and DEM downloads are explicit resource acquisition. Keep attribution and licence information.
 - No APK build or restart of a failed APK build without explicit owner authorization.
-- Preserve user data, portable interchange formats, source attribution and history.
+- Internal pre-release backward compatibility is optional; change formats where justified. Preserve useful user data, portable interchange formats, source attribution and history.
 - Keep existing application functions unless explicitly removed or deferred.
 
 For licensing migration status, see [licence audit](EXPLORESENSE_LICENSE_AUDIT.md). For navigation through technical documents, see [documentation index](EXPLORESENSE_INDEX.md).
