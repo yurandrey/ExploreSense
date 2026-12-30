@@ -3,6 +3,7 @@
 #include "exploresense_platform/local_file_ops.hpp"
 #include "terrain/terrain_copernicus_import.hpp"
 #include "terrain/terrain_io_adapters.hpp"
+#include "portable_hash/sha256.hpp"
 
 #include <algorithm>
 #include <fstream>
@@ -310,5 +311,99 @@ TerrainPublication ImportTerrainTile(fs::path const & root,TileKey key,fs::path 
   auto const grid=CopernicusImportGrid::Read(*OpenLocal(tiff,{},CopernicusImportGrid::kMaxFileBytes),
       key,manifest.Product(),manifest.Layout(),stop);
   return WriteTile(*directory,manifest,used,key,grid,stop);
+}
+api::ReferenceResource CopernicusAwsResource(CopernicusProduct product,TileKey key)
+{
+  std::string provider,code;
+  switch(product)
+  {
+  case CopernicusProduct::Glo30: provider="copernicus-aws-30"; code="10"; break;
+  case CopernicusProduct::Glo90: provider="copernicus-aws-90"; code="30"; break;
+  default: throw std::invalid_argument("Unknown Copernicus product");
+  }
+  auto const name=key.RecordName();
+  return {api::ReferenceKind::Terrain,provider,"2021-Copernicus_DSM_COG_"+code+"_"+
+      name.substr(0,3)+"_00_"+name.substr(3,4)+"_00_DEM"};
+}
+TerrainDownloadResult DownloadCopernicusTile(fs::path const & root,TileKey key,api::ReferenceGate & gate,
+    std::optional<Sha256Digest> expectedDigest,std::stop_token stop)
+{
+  using api::FetchStatus;
+  CheckCancelled(stop);
+  auto directory=std::make_shared<FileTerrainDirectory>(root);
+  auto const manifest=CopernicusManifest::Read(*OpenLocal(directory->Root()/"dataset.esd",{},
+      CopernicusManifest::kMaxBytes),stop);
+  if(manifest.Layout()!=CopernicusLayout::CroppedCog || manifest.Release()!=u"2021 AWS")
+    throw std::invalid_argument("Wrong AWS dataset identity");
+  auto const attribution=std::u16string(u"produced using Copernicus WorldDEM-")+
+      (manifest.Product()==CopernicusProduct::Glo30 ? u"30" : u"90")+
+      u" \u00a9 DLR e.V. 2010-2014 and \u00a9 Airbus Defence and Space GmbH 2014-2018 "
+      u"provided under COPERNICUS by the European Union and ESA; all rights reserved. "
+      u"Source: https://registry.opendata.aws/copernicus-dem/";
+  if(manifest.Attribution()!=attribution) throw std::invalid_argument("Wrong AWS attribution");
+  std::uint64_t used=0;
+  {
+    CopernicusCatalog catalog(directory,0,stop);
+    if(catalog.Contains(key))
+    {
+      OpenCopernicusRecord(directory->Open(key.RecordName()),manifest,key,stop)->VerifyAll(stop);
+      return {FetchStatus::Ok,TerrainPublication::AlreadyExists,{}};
+    }
+    used=catalog.Coverage().recordBytes;
+  }
+  auto const resource=CopernicusAwsResource(manifest.Product(),key);
+  auto const size=gate.SizeOf(resource);
+  if(!size) return {FetchStatus::Denied,{},{}};
+  if(*size==0 || *size>CopernicusImportGrid::kMaxFileBytes)
+    return {FetchStatus::InvalidRange,{},{}};
+  auto const remaining=manifest.Budget()-used;
+  auto const reserve=std::min(remaining,manifest.MaximumRecordBytes(key));
+  if(reserve==0 || fs::space(directory->Root()).available<*size+reserve)
+    throw std::runtime_error("Insufficient DEM staging space");
+  NativeStage download(StagePath(directory->Root()),*size);
+  portable_hash::Sha256Stream hash;
+  constexpr std::size_t chunk=256*1024;
+  for(std::uint64_t offset=0;offset<*size;)
+  {
+    CheckCancelled(stop);
+    auto const n=static_cast<std::size_t>(std::min<std::uint64_t>(chunk,*size-offset));
+    auto result=gate.Read(resource,offset,n);
+    CheckCancelled(stop);
+    if(result.status!=FetchStatus::Ok) return {result.status,{},{}};
+    if(result.bytes.size()!=n) return {FetchStatus::InvalidResponse,{},{}};
+    download.Write(offset,result.bytes);
+    hash.Update(result.bytes);
+    offset+=n;
+  }
+  auto const digest=hash.Digest();
+  if(expectedDigest && *expectedDigest!=digest) return {FetchStatus::InvalidResponse,{},{}};
+  download.Flush();
+  download.Close();
+  auto reader=OpenLocal(download.Path(),{},*size);
+  if(reader->Size()!=*size) throw std::runtime_error("DEM scratch length changed");
+  // Independently hash staged bytes before decoding; never allocate a whole
+  // compressed TIFF merely for its checksum.
+  portable_hash::Sha256Stream verified;
+  std::vector<std::uint8_t> buffer(chunk);
+  for(std::uint64_t offset=0;offset<*size;)
+  {
+    CheckCancelled(stop);
+    auto const n=static_cast<std::size_t>(std::min<std::uint64_t>(buffer.size(),*size-offset));
+    auto part=std::span(buffer).first(n);
+    reader->Read(offset,part);
+    verified.Update(part);
+    offset+=n;
+  }
+  if(verified.Digest()!=digest) throw std::runtime_error("DEM scratch checksum mismatch");
+  auto const grid=CopernicusImportGrid::Read(*reader,key,manifest.Product(),manifest.Layout(),stop);
+  reader.reset();
+  auto const publication=WriteTile(*directory,manifest,used,key,grid,stop);
+  return {FetchStatus::Ok,publication,digest};
+}
+Egm2008Grid OpenInstalledGeoid(fs::path const & file,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  return Egm2008Grid::ReadResource(*OpenLocal(file,{},36+Egm2008Grid::kSampleBytes+
+      Egm2008Grid::kMaxHeader),stop);
 }
 }  // namespace exploresense::platform

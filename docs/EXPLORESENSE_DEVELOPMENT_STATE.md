@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5 integration — gated DEM acquisition and native ESG1 read (2026-12-30)
+
+Previous source ee4d9d7 passed [Core Check 52822699250](https://github.com/yurandrey/ExploreSense/actions/runs/52822699250) Linux/Windows/Java and Repository Check 52822699382; 27 real DEM file checks, 24 CTest targets, 18,917 native assertions. New source connects ReferenceGate, incremental shared SHA-256, native TIFF staging/import and EST4 publication; native read of existing Java-installed ESG1. Tests use virtual transport and synthetic real files, not a live provider. Actual HTTP, JNI, real provider archive validation and Android acceptance remain open. Verification pending. No APK request.
+
+
 ## V0.5 integration — real DEM directory and publication (2026-12-30)
 
 Previous source 23e3d73 passed [Core Check 52821147961](https://github.com/yurandrey/ExploreSense/actions/runs/52821147961) Linux/Windows/Java and Repository Check 52821148221; 25 real record-storage checks, 23 CTest targets. New platform adapter connects the native catalog to real positional file reads, cooperative dataset lease, bounded exclusive staging, EST4 verification and explicit no-replacement tile publication; synthetic real-directory tests included. No real provider acquisition or JNI yet. Verification pending. No APK request. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md).

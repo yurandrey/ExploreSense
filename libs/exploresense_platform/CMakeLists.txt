@@ -1,6 +1,6 @@
 project(exploresense_platform)
 omim_add_library(${PROJECT_NAME} file_record_storage.hpp file_record_storage.cpp local_file_ops.hpp file_terrain.hpp file_terrain.cpp)
-target_link_libraries(${PROJECT_NAME} PRIVATE exploresense_hash terrain)
+target_link_libraries(${PROJECT_NAME} PRIVATE exploresense_hash terrain exploresense_api)
 if (MSVC)
   target_compile_options(${PROJECT_NAME} PRIVATE /fp:precise)
 else()

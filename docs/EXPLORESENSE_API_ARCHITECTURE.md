@@ -580,3 +580,33 @@ random reads, block cache, inventory, lock lifetime, cancellation, invalid
 grid/TIFF, interrupted stages and corruption. Actual provider TIFFs,
 download transport, JNI/Android integration, physical power-cut tests
 and performance benchmarks remain open. No APK request.
+
+## Native DEM acquisition and installed geoid handoff (V0.5)
+
+DownloadCopernicusTile connects ReferenceGate to the real DEM file adapter.
+Only a derived 2021 AWS COG resource identity (product and canonical tile
+coordinates), exact trusted catalog size and matching release/layout/
+attribution are accepted. Verified existing tile is reused without a
+request. The caller must obtain and authorize immutable exact sizes from
+a trusted provider catalog; the gate does not implement HTTP/HEAD, ETag,
+redirect or TLS checks. No arbitrary URL or upload path. Explicit worker,
+256 KiB sequential requests, max 128 MiB source, free-space preflight for
+source plus bounded output, cooperative cancellation before/after each
+request. Download scratch is exclusively owned, flushed, independently
+rehashed and imported by the existing TIFF decoder and EST4 verifier.
+Failures do not publish partial tiles. Shared incremental SHA-256 reuses
+the existing transform; optional trusted digest pin detects corruption,
+but an unpinned computed digest does not authenticate a provider.
+No automatic retry, resume, real HTTP transport, batch review or Android
+wiring. Float32 decode still requires a full tile grid.
+
+OpenInstalledGeoid reads the existing Java-installed ESG1 envelope using
+the same native local reader and EGM2008 kernel; preserves existing ZIP
+acquisition and archive pin in Java, avoids duplicating ZIP parsing.
+No implicit network or replacement. Tests reuse a synthetic polar TIFF
+fixture from the existing suite, exercise virtual gated transport and
+real files, corrupt/short/interrupted responses, no-fetch installed
+reuse, exact source checksum, and a synthetic full-size ESG1 file.
+Incremental SHA split tests and existing canonical digest fixtures cover
+shared hashing regression. Real provider payloads, HTTP adapter and JNI
+remain open. No APK request.

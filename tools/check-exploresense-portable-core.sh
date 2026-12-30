@@ -251,6 +251,8 @@ trap 'rm -rf "$work"' EXIT
   libs/terrain/terrain_sha256.cpp \
   libs/portable_hash/sha256.cpp \
   libs/exploresense_platform/file_terrain.cpp \
+  libs/exploresense_api/reference_network.cpp \
+  tools/portable-core/virtual_reference_network.cpp \
   tools/tests/exploresense_file_terrain_test.cpp \
   -lz -o "$work/exploresense-file-terrain"
 "$work/exploresense-file-terrain"

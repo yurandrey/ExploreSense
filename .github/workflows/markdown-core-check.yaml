@@ -21,6 +21,7 @@ on:
       - 'libs/exploresense_platform/**'
       - 'tools/tests/exploresense_file_record_storage_test.cpp'
       - 'tools/tests/exploresense_file_terrain_test.cpp'
+      - 'tools/tests/exploresense_tiff_fixture.hpp'
       - 'tools/tests/exploresense_api_test.cpp'
       - 'tools/tests/exploresense_task_test.cpp'
       - 'tools/tests/exploresense_scheduler_test.cpp'

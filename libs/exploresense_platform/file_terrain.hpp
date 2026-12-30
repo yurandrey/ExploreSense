@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "terrain/terrain_copernicus_catalog.hpp"
+#include "terrain/terrain_geoid.hpp"
+#include "exploresense_api/reference_network.hpp"
 
 #include <filesystem>
 
@@ -36,4 +38,25 @@ TerrainPublication PublishTerrainTile(std::filesystem::path const & root,
 // and downloading are separate responsibilities of the acquisition adapter.
 TerrainPublication ImportTerrainTile(std::filesystem::path const & root,
     terrain::TileKey key, std::filesystem::path const & tiff, std::stop_token stop = {});
+// Exact logical identity of a Copernicus 2021 AWS COG tile. A provider
+// adapter must resolve only this identity, not user-supplied URLs.
+api::ReferenceResource CopernicusAwsResource(terrain::CopernicusProduct product,terrain::TileKey key);
+struct TerrainDownloadResult
+{
+  api::FetchStatus fetch;
+  std::optional<TerrainPublication> publication;
+  std::optional<terrain::Sha256Digest> sourceDigest;
+};
+// Explicit worker operation for a precreated 2021 AWS COG dataset. Gate
+// must come from trusted provider configuration with immutable exact sizes.
+// Optional expected digest is trusted metadata, not inferred from the file.
+// A computed digest without a pin is NOT proof of provider authenticity.
+// Local I/O, invalid TIFF/manifest/quota and cancellation throw.
+TerrainDownloadResult DownloadCopernicusTile(std::filesystem::path const & root,
+    terrain::TileKey key,api::ReferenceGate & gate,
+    std::optional<terrain::Sha256Digest> expectedDigest = {},std::stop_token stop = {});
+// Reads the existing Java-installed ESG1 resource. No implicit download,
+// ZIP extraction or replacement. The caller supplies its trusted path.
+terrain::Egm2008Grid OpenInstalledGeoid(std::filesystem::path const & file,
+                                      std::stop_token stop = {});
 }  // namespace exploresense::platform

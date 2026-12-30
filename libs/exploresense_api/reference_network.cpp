@@ -54,6 +54,12 @@ ReferenceGate::ReferenceGate(IReferenceTransport & transport, std::span<Referenc
       throw std::invalid_argument("Invalid or duplicate reference descriptor");
   }
 }
+std::optional<std::uint64_t> ReferenceGate::SizeOf(ReferenceResource const & resource) const
+{
+  auto const it=m_catalog.find(resource);
+  if(it==m_catalog.end()) return {};
+  return it->second;
+}
 FetchResult ReferenceGate::Read(ReferenceResource const & resource, std::uint64_t offset, std::size_t count)
 {
   if (!ValidReferenceResource(resource))

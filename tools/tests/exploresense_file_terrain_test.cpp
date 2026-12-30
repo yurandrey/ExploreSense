@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "exploresense_platform/file_terrain.hpp"
 #include "terrain/terrain_copernicus_surface.hpp"
+#include "portable_hash/sha256.hpp"
+#include "exploresense_tiff_fixture.hpp"
+#include "../portable-core/virtual_reference_network.hpp"
 
 #include <array>
 #include <chrono>
@@ -136,5 +139,94 @@ int main()
     Reject([&]{catalog.VerifyAll();},"Block corruption detected");
   }
   Check(fs::exists(root/key.RecordName()),"Corrupt data not removed");
+  // Trusted logical provider catalog and real streamed file import.
+  using namespace exploresense::api;
+  using namespace exploresense::test;
+  auto const aws=temp.path/"aws";
+  fs::create_directory(aws);
+  auto const awsManifest=CopernicusManifest::Create(CopernicusProduct::Glo90,
+      CopernicusLayout::CroppedCog,u"2021 AWS",
+      u"produced using Copernicus WorldDEM-90 \u00a9 DLR e.V. 2010-2014 and \u00a9 Airbus Defence and Space GmbH 2014-2018 "
+      u"provided under COPERNICUS by the European Union and ESA; all rights reserved. "
+      u"Source: https://registry.opendata.aws/copernicus-dem/",32*1024*1024);
+  TileKey const polar(85,30),absent(85,31);
+  auto const resource=CopernicusAwsResource(CopernicusProduct::Glo90,polar);
+  Check(resource.provider=="copernicus-aws-90" &&
+      resource.key=="2021-Copernicus_DSM_COG_30_N85_00_E030_00_DEM","Exact resource identity");
+  auto fixture=ImportFixture(true,false,false,false,true,false);
+  auto const pin=portable_hash::Sha256(fixture);
+  auto const size=static_cast<std::uint64_t>(fixture.size());
+  Check(size>256u*1024u,"Multi-chunk fixture");
+  VirtualReferenceServer server;
+  Check(server.Add(resource,std::move(fixture)),"Provider fixture");
+  VirtualReferenceLink link(server);
+  ReferenceDescriptor const descriptor{resource,size};
+  ReferenceGate gate(link,std::span(&descriptor,1));
+  Check(InitializeTerrainDataset(aws,awsManifest)==TerrainPublication::Published,"AWS manifest");
+  Check(DownloadCopernicusTile(aws,absent,gate).fetch==FetchStatus::Denied &&
+      link.Attempts()==0,"No unreviewed download");
+  link.InjectNext(VirtualReferenceLink::Fault::Interrupted);
+  Check(DownloadCopernicusTile(aws,polar,gate,pin).fetch==FetchStatus::Interrupted &&
+      !fs::exists(aws/polar.RecordName()),"Interrupted transfer not published");
+  link.InjectNext(VirtualReferenceLink::Fault::ShortResponse);
+  Check(DownloadCopernicusTile(aws,polar,gate,pin).fetch==FetchStatus::InvalidResponse,
+      "Short response");
+  link.InjectNext(VirtualReferenceLink::Fault::Corrupt);
+  Check(DownloadCopernicusTile(aws,polar,gate,pin).fetch==FetchStatus::InvalidResponse &&
+      !fs::exists(aws/polar.RecordName()),"Pinned checksum");
+  {
+    FileTerrainDirectory dir(aws);
+    Check(dir.List(10).size()==1u,"Failed download scratch cleaned");
+  }
+  auto const downloaded=DownloadCopernicusTile(aws,polar,gate,pin);
+  Check(downloaded.fetch==FetchStatus::Ok && downloaded.publication==TerrainPublication::Published &&
+      downloaded.sourceDigest==pin,"Streamed TIFF to verified EST4");
+  auto const attempts=link.Attempts();
+  Check(DownloadCopernicusTile(aws,polar,gate,pin).publication==TerrainPublication::AlreadyExists &&
+      link.Attempts()==attempts,"Installed resource requires no network");
+  {
+    auto dir=std::make_shared<FileTerrainDirectory>(aws);
+    CopernicusCatalog catalog(dir,32768);
+    auto sample=catalog.Sample(polar,20,10);
+    Check(sample.IsAvailable() && std::abs(sample.heightMeters-ImportSample(20,10))<=0.100001,
+      "Downloaded samples correct");
+    Check(!catalog.Sample(polar,1200,120).IsAvailable(),"Cropped edge retained");
+    Check(dir->List(10).size()==2u,"Successful scratch cleaned");
+  }
+  // Existing ESG1 envelope installed by Java; native read and checksum.
+  std::string const pgmHeader="P5\n# Offset -108\n# Scale 0.003\n4320 2161\n65535\n";
+  std::vector<std::uint8_t> pgm(pgmHeader.begin(),pgmHeader.end());
+  pgm.resize(pgmHeader.size()+Egm2008Grid::kSampleBytes);
+  for(std::size_t i=pgmHeader.size();i<pgm.size();i+=2)
+  { pgm[i]=0x9c; pgm[i+1]=0x40; } // 40000 => 12 m
+  auto const geoidPath=temp.path/"egm2008-5.esg";
+  {
+    auto digest=portable_hash::Sha256(pgm);
+    std::ofstream out(geoidPath,std::ios::binary);
+    out.write("ESG1",4);
+    out.write(reinterpret_cast<char const *>(digest.data()),static_cast<std::streamsize>(digest.size()));
+    out.write(reinterpret_cast<char const *>(pgm.data()),static_cast<std::streamsize>(pgm.size()));
+  }
+  auto geoid=OpenInstalledGeoid(geoidPath);
+  Check(std::abs(geoid.OrthometricHeight(Point(60,24),100)-88)<1e-8,"Native installed geoid");
+  { std::fstream file(geoidPath,std::ios::in|std::ios::out|std::ios::binary); file.seekg(4); auto const c=file.get(); file.seekp(4); file.put(static_cast<char>(c^1)); }
+  Reject([&]{(void)OpenInstalledGeoid(geoidPath);},"Damaged geoid refused");
+  // Incremental SHA-256 independent known vector and chunk boundaries.
+  std::vector<std::uint8_t> abc{'a','b','c'};
+  portable_hash::Sha256Stream stream;
+  stream.Update(std::span(abc).first(1)); stream.Update(std::span(abc).subspan(1));
+  auto const known=stream.Digest();
+  Check(known==portable_hash::Sha256Digest{0xba,0x78,0x16,0xbf,0x8f,0x01,0xcf,0xea,
+      0x41,0x41,0x40,0xde,0x5d,0xae,0x22,0x23,0xb0,0x03,0x61,0xa3,0x96,0x17,0x7a,0x9c,
+      0xb4,0x10,0xff,0x61,0xf2,0x00,0x15,0xad},"Independent SHA vector");
+  std::vector<std::uint8_t> pattern(257,42);
+  for(std::size_t split=0;split<=pattern.size();++split)
+  {
+    portable_hash::Sha256Stream incremental;
+    incremental.Update(std::span(pattern).first(split));
+    (void)incremental.Digest();
+    incremental.Update(std::span(pattern).subspan(split));
+    Check(incremental.Digest()==portable_hash::Sha256(pattern),"Incremental split");
+  }
   std::cout<<checks<<" ExploreSense real DEM file checks passed\n";
 }

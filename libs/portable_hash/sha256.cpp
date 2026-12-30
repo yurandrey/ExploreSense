@@ -52,32 +52,50 @@ void Transform(State & state, std::span<std::uint8_t const, 64> block)
 }
 }  // namespace
 
+void Sha256Stream::Update(std::span<std::uint8_t const> bytes)
+{
+  if(bytes.size()>std::numeric_limits<std::uint64_t>::max()/8-m_size)
+    throw std::invalid_argument("SHA-256 input too large");
+  auto const buffered=static_cast<std::size_t>(m_size%64);
+  m_size+=static_cast<std::uint64_t>(bytes.size());
+  if(buffered!=0)
+  {
+    auto const take=std::min(bytes.size(),64-buffered);
+    std::copy_n(bytes.begin(),take,m_tail.begin()+static_cast<std::ptrdiff_t>(buffered));
+    bytes=bytes.subspan(take);
+    if(buffered+take<64) return;
+    Transform(m_state,m_tail);
+  }
+  while(bytes.size()>=64)
+  {
+    Transform(m_state,bytes.first<64>());
+    bytes=bytes.subspan(64);
+  }
+  std::copy(bytes.begin(),bytes.end(),m_tail.begin());
+}
+Sha256Digest Sha256Stream::Digest() const
+{
+  auto state=m_state;
+  auto const bitLength=m_size*8;
+  auto const buffered=static_cast<std::size_t>(m_size%64);
+  std::array<std::uint8_t,128> tail{};
+  std::copy_n(m_tail.begin(),buffered,tail.begin());
+  tail[buffered]=0x80;
+  std::size_t const size=buffered<56 ? 64 : 128;
+  for(std::size_t i=0;i<8;++i)
+    tail[size-1-i]=static_cast<std::uint8_t>(bitLength>>(i*8));
+  Transform(state,std::span<std::uint8_t const,64>(tail.data(),64));
+  if(size==128) Transform(state,std::span<std::uint8_t const,64>(tail.data()+64,64));
+  Sha256Digest digest{};
+  for(std::size_t i=0;i<state.size();++i)
+    for(std::size_t j=0;j<4;++j)
+      digest[4*i+j]=static_cast<std::uint8_t>(state[i]>>(24-8*j));
+  return digest;
+}
 Sha256Digest Sha256(std::span<std::uint8_t const> bytes)
 {
-  if (bytes.size() > std::numeric_limits<std::uint64_t>::max() / 8)
-    throw std::invalid_argument("SHA-256 input too large");
-  auto const bitLength = static_cast<std::uint64_t>(bytes.size()) * 8;
-  State state{0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
-              0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};
-  while (bytes.size() >= 64)
-  {
-    Transform(state, bytes.first<64>());
-    bytes = bytes.subspan(64);
-  }
-  std::array<std::uint8_t, 128> tail{};
-  std::copy(bytes.begin(), bytes.end(), tail.begin());
-  tail[bytes.size()] = 0x80;
-  std::size_t const size = bytes.size() < 56 ? 64 : 128;
-  for (std::size_t i = 0; i < 8; ++i)
-    tail[size - 1 - i] = static_cast<std::uint8_t>(bitLength >> (i * 8));
-  Transform(state, std::span<std::uint8_t const, 64>(tail.data(), 64));
-  if (size == 128)
-    Transform(state, std::span<std::uint8_t const, 64>(tail.data() + 64, 64));
-
-  Sha256Digest digest{};
-  for (std::size_t i = 0; i < state.size(); ++i)
-    for (std::size_t j = 0; j < 4; ++j)
-      digest[4 * i + j] = static_cast<std::uint8_t>(state[i] >> (24 - 8 * j));
-  return digest;
+  Sha256Stream stream;
+  stream.Update(bytes);
+  return stream.Digest();
 }
 }  // namespace portable_hash

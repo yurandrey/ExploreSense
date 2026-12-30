@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -58,6 +59,9 @@ public:
   ReferenceGate(IReferenceTransport & transport, std::span<ReferenceDescriptor const> catalog);
   FetchResult Read(ReferenceResource const & resource, std::uint64_t offset,
                    std::size_t count) override;
+
+  // Exact immutable size from the authorized catalog, not user input.
+  std::optional<std::uint64_t> SizeOf(ReferenceResource const & resource) const;
 
 private:
   IReferenceTransport & m_transport;
