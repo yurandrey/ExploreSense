@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## API checkpoint — virtual private record storage (2026-12-30)
+
+User lifted the source-fix/application approval restriction; ordinary Core and Repository checks may run automatically, including after a failed Core Check. Dedicated Android/APK authorization remains required. Applied 374aeba to main. New IRecordStorage and VirtualRecordStorage implement a small atomic version-checked metadata contract with quota, interruption and unknown-publication fault scenarios using real ESR1 envelopes. This is a virtual model, not an actual disk-backed adapter, complete filesystem, or full workspace persistence. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification pending. No APK request.
+
+
 ## API checkpoint — virtual time and delayed events (2026-12-30)
 
 Previous source ecded77 [Core Check 52774008484](https://github.com/yurandrey/ExploreSense/actions/runs/52774008484): Linux and Java passed, Windows compilation failed in the task test (C4389, signed/unsigned comparison in optional<unsigned> == 1000). Repository Check passed. New source corrects the test literal, adds IEventScheduler and the virtual deterministic clock/event adapter with bounded dispatch, cancellation, UTC jumps, epoch reset and callback fault tests. The integrated scenario uses production pressure and task API implementations. See [API architecture](EXPLORESENSE_API_ARCHITECTURE.md). Verification of this checkpoint remains pending; no failed run restarted and no APK request.

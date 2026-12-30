@@ -1,6 +1,6 @@
 project(exploresense_api)
 omim_add_library(${PROJECT_NAME}
-  platform_api.hpp sensor_api.hpp core_api.hpp pressure_runtime.hpp pressure_runtime.cpp
+  platform_api.hpp record_storage.hpp sensor_api.hpp core_api.hpp pressure_runtime.hpp pressure_runtime.cpp
   task_api.hpp task_coordinator.hpp task_coordinator.cpp
 )
 target_link_libraries(${PROJECT_NAME} PRIVATE instruments)

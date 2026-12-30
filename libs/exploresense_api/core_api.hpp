@@ -9,7 +9,7 @@
 
 namespace exploresense::api
 {
-inline constexpr unsigned kApiMajor = 0, kApiMinor = 3;
+inline constexpr unsigned kApiMajor = 0, kApiMinor = 4;
 
 struct PressureSource
 {

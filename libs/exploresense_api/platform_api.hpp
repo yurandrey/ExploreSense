@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "exploresense_api/record_storage.hpp"
+
 #include <cstdint>
 #include <functional>
 #include <optional>

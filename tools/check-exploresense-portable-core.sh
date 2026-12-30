@@ -78,4 +78,11 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_scheduler_test.cpp \
   -o "$work/exploresense-scheduler-test"
 "$work/exploresense-scheduler-test"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -Ilibs \
+  libs/workspace/revision.cpp \
+  libs/portable_hash/sha256.cpp \
+  tools/portable-core/virtual_record_storage.cpp \
+  tools/tests/exploresense_record_storage_test.cpp \
+  -o "$work/exploresense-record-storage-test"
+"$work/exploresense-record-storage-test"
 python3 tools/unix/check_exploresense_portability.py

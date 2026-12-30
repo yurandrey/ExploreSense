@@ -177,3 +177,28 @@ including 456 task checks and 124 API checks) and Java; Windows failed to
 compile the task test due to optional<unsigned> compared with int at line 70
 (C4389 treated as error). The new source corrects the literal to 1000u.
 No previous run is restarted here; Windows verification is pending.
+
+## Private atomic record storage (experimental API 0.4)
+
+IRecordStorage is a small serialized Platform port for private metadata
+records. It separates read, compare-and-replace, versions scoped to a
+single store, and explicit outcomes including UnknownOutcome. A caller
+must re-read/reconcile an uncertain publication, not infer failure or
+retry unconditionally. No path strings, bulk maps/DEM, deletion, cloud
+operations, or multi-record transactions in this first port.
+
+VirtualRecordStorage is a test-only in-memory adapter with bounded record
+count, payload and peak staged bytes (old + new), one-shot pre-stage,
+post-stage and pre/post-publication uncertainty injection, availability
+failure, independent device stores and simulated restart preserving
+committed records/version sequence. Defaults are 128 records, 1 MiB per
+record and 8 MiB total staged+published payload budget, NOT final
+application limits or the workspace replica aggregate limit.
+The scenario stores actual canonical workspace::Revision envelopes and
+checks hash/bytes/version after each simulated interruption. It is not
+yet a production workspace persistence client or physical durability test.
+The real private storage adapter must establish durable atomic publication
+and persistent version semantics, including OS-specific flush/recovery,
+before promising this contract. Large streaming resources and providers
+that cannot offer these guarantees require separate contracts.
+No automatic deletion or backup has been implemented in this slice.
