@@ -2257,4 +2257,12 @@
     <string name="es_ui_route_dem_plan_error">Cannot prepare route coverage. Check the source, route length and storage limits.</string>
     <string name="es_ui_route_dem_transfer_error">Download interrupted or coverage changed. Successfully imported tiles are retained. Open the route profile to review the remaining tiles.</string>
     <string name="es_ui_route_dem_recalculate">Recalculate profile</string>
+    <string name="es_ui_route_dem_profile_only">Only along the elevation profile</string>
+    <string name="es_ui_route_dem_corridor">Area around the entire route</string>
+    <string name="es_ui_route_dem_radius">Distance from the route</string>
+    <string name="es_ui_route_dem_radius_hint">Radius, km</string>
+    <string name="es_ui_route_dem_radius_help">Enter the radius on each side of the entire route, including bends and endpoints. For terrain visibility and solar horizon calculations.</string>
+    <string name="es_ui_route_dem_radius_error">Enter a radius from 0.1 to 500 km.</string>
+    <string name="es_ui_route_dem_corridor_counts">Copernicus %1$s · EGM2008\nRadius: %2$.1f km\nArea tiles: %3$d\nExtra interpolation tiles: %4$d\nMissing: %5$d\nUp to %6$d MiB of stored data\nRemaining budget: %7$d MiB</string>
+    <string name="es_ui_route_dem_corridor_notice">Whole intersecting tiles and interpolation neighbors are included; the downloaded area extends beyond the radius. Provider gaps remain unknown. Terrain beyond the chosen radius is not covered by this request.</string>
 </resources>

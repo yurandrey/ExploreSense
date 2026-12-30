@@ -5,6 +5,9 @@ import android.app.Activity;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 import androidx.appcompat.app.AlertDialog;
 import app.organicmaps.R;
 import app.organicmaps.sdk.Framework;
@@ -27,6 +30,57 @@ final class RouteTerrainDownloadDialog
   static void show(Activity activity,long id,String selected,List<TerrainGeometry.Point> vertices)
   {
     if(!current(activity,id,selected)) return;
+    String[] modes={activity.getString(R.string.es_ui_route_dem_profile_only),
+        activity.getString(R.string.es_ui_route_dem_corridor)};
+    new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_ui_route_dem_download)
+        .setItems(modes,(dialog,index)->{
+          if(!current(activity,id,selected)) return;
+          if(index==0) chooseSource(activity,id,selected,vertices,0);
+          else chooseRadius(activity,id,selected,vertices);
+        }).setNegativeButton(android.R.string.cancel,null).show();
+  }
+
+  private static void chooseRadius(Activity activity,long id,String selected,List<TerrainGeometry.Point> vertices)
+  {
+    if(!current(activity,id,selected)) return;
+    var panel=new LinearLayout(activity);
+    panel.setOrientation(LinearLayout.VERTICAL);
+    int padding=Math.round(24*activity.getResources().getDisplayMetrics().density);
+    panel.setPadding(padding,0,padding,0);
+    var radius=new EditText(activity);
+    radius.setSingleLine(true);
+    radius.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+    radius.setHint(R.string.es_ui_route_dem_radius_hint);
+    radius.setText("50");
+    radius.setSelectAllOnFocus(true);
+    panel.addView(radius);
+    var dialog=new PaletteAlertDialogBuilder(activity).setTitle(R.string.es_ui_route_dem_radius)
+        .setMessage(R.string.es_ui_route_dem_radius_help).setView(panel)
+        .setPositiveButton(android.R.string.ok,null)
+        .setNegativeButton(android.R.string.cancel,null).create();
+    dialog.show();
+    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+      if(!current(activity,id,selected)) { dialog.dismiss();return; }
+      double km;
+      try
+      {
+        km=Double.parseDouble(radius.getText().toString().trim().replace(',','.'));
+        if(!(km>=0.1 && km<=500)) throw new NumberFormatException();
+      }
+      catch(NumberFormatException e)
+      {
+        radius.setError(activity.getString(R.string.es_ui_route_dem_radius_error));
+        return;
+      }
+      dialog.dismiss();
+      chooseSource(activity,id,selected,vertices,km*1000);
+    });
+  }
+
+  private static void chooseSource(Activity activity,long id,String selected,List<TerrainGeometry.Point> vertices,
+      double radiusMeters)
+  {
+    if(!current(activity,id,selected)) return;
     if(selected!=null)
     {
       var provider=RouteTerrainDownload.providerForSelection(selected);
@@ -37,7 +91,7 @@ final class RouteTerrainDownloadDialog
             .setPositiveButton(android.R.string.ok,null).show();
         return;
       }
-      review(activity,id,selected,vertices,provider);
+      review(activity,id,selected,vertices,provider,radiusMeters);
       return;
     }
     String[] options={activity.getString(R.string.es_ui_dem_resolution_30),
@@ -46,7 +100,7 @@ final class RouteTerrainDownloadDialog
         .setItems(options,(dialog,index)->{
           if(current(activity,id,selected))
             review(activity,id,selected,vertices,index==0?TerrainDownload.Provider.GLO30:
-                TerrainDownload.Provider.GLO90);
+                TerrainDownload.Provider.GLO90,radiusMeters);
         }).setNegativeButton(android.R.string.cancel,null).show();
   }
 
@@ -65,7 +119,7 @@ final class RouteTerrainDownloadDialog
   }
 
   private static void review(Activity activity,long id,String selected,List<TerrainGeometry.Point> vertices,
-      TerrainDownload.Provider provider)
+      TerrainDownload.Provider provider,double radiusMeters)
   {
     if(!current(activity,id,selected)) return;
     Context context=activity.getApplicationContext();
@@ -83,13 +137,18 @@ final class RouteTerrainDownloadDialog
       try
       {
         if(stop.get()) return;
-        var request=TerrainData.prepareRouteDownload(context,selected,provider,vertices,stop::get);
+        var request=TerrainData.prepareRouteDownload(context,selected,provider,vertices,radiusMeters,stop::get);
         main.post(()->{
           if(!active(activity,dialog,id,selected,stop)) return;
           var plan=request.coverage();
           String details=activity.getString(R.string.es_ui_route_dem_plan_counts,
               provider.name(),plan.primary().size(),request.missingCount(),
               (plan.missingRecordBytes()+MIB-1)/MIB,plan.remainingBudget()/MIB);
+          if(radiusMeters>0)
+            details=activity.getString(R.string.es_ui_route_dem_corridor_counts,
+                provider.name(),radiusMeters/1000,plan.primary().size(),plan.halo().size(),
+                request.missingCount(),(plan.missingRecordBytes()+MIB-1)/MIB,plan.remainingBudget()/MIB)
+                +"\n"+activity.getString(R.string.es_ui_route_dem_corridor_notice);
           dialog.setMessage(details+"\n\n"+activity.getString(R.string.es_ui_dem_download_notice));
           if(request.missingCount()==0)
           {
@@ -107,7 +166,7 @@ final class RouteTerrainDownloadDialog
           action.setOnClickListener(v->{
             if(!active(activity,dialog,id,selected,stop)) return;
             action.setEnabled(false);
-            transfer(activity,dialog,id,selected,vertices,request,context,main,stop);
+            transfer(activity,dialog,id,selected,vertices,radiusMeters,request,context,main,stop);
           });
         });
       }
@@ -123,7 +182,7 @@ final class RouteTerrainDownloadDialog
   }
 
   private static void transfer(Activity activity,AlertDialog dialog,long id,String selected,
-      List<TerrainGeometry.Point> vertices,TerrainDownload.Review request,Context context,
+      List<TerrainGeometry.Point> vertices,double radiusMeters,TerrainDownload.Review request,Context context,
       Handler main,AtomicBoolean stop)
   {
     dialog.setMessage(activity.getString(R.string.es_ui_dem_progress,0,request.missingCount(),""));
@@ -131,7 +190,7 @@ final class RouteTerrainDownloadDialog
       try
       {
         if(stop.get()) return;
-        var result=TerrainData.downloadRoute(context,selected,vertices,request,(done,total,key)->
+        var result=TerrainData.downloadRoute(context,selected,vertices,radiusMeters,request,(done,total,key)->
             main.post(()->{
               if(active(activity,dialog,id,selected,stop))
                 dialog.setMessage(activity.getString(R.string.es_ui_dem_progress,done,total,key.fileName()));

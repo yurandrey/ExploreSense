@@ -2170,4 +2170,12 @@
     <string name="es_ui_route_dem_plan_error">Не удалось подготовить покрытие маршрута. Проверьте источник, длину маршрута и лимиты хранения.</string>
     <string name="es_ui_route_dem_transfer_error">Загрузка прервана или покрытие изменилось. Успешно импортированные тайлы сохранены. Откройте профиль маршрута для повторной проверки.</string>
     <string name="es_ui_route_dem_recalculate">Пересчитать профиль</string>
+    <string name="es_ui_route_dem_profile_only">Только для профиля высот</string>
+    <string name="es_ui_route_dem_corridor">Область вокруг всего маршрута</string>
+    <string name="es_ui_route_dem_radius">Удаление от маршрута</string>
+    <string name="es_ui_route_dem_radius_hint">Радиус, км</string>
+    <string name="es_ui_route_dem_radius_help">Введите радиус по обе стороны от всей линии маршрута, включая повороты и конечные точки. Для расчёта видимости и солнечного горизонта.</string>
+    <string name="es_ui_route_dem_radius_error">Введите радиус от 0,1 до 500 км.</string>
+    <string name="es_ui_route_dem_corridor_counts">Copernicus %1$s · EGM2008\nРадиус: %2$.1f км\nТайлы области: %3$d\nДополнительные тайлы интерполяции: %4$d\nНедостающие: %5$d\nДо %6$d МиБ данных в хранилище\nОстаток лимита: %7$d МиБ</string>
+    <string name="es_ui_route_dem_corridor_notice">Включаются целые пересекающиеся тайлы и соседи для интерполяции; загружаемая область выходит за пределы радиуса. Пробелы поставщика остаются неизвестными. Рельеф за выбранным радиусом не гарантируется.</string>
 </resources>

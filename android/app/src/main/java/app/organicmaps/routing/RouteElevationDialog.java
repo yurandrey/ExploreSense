@@ -64,6 +64,16 @@ public final class RouteElevationDialog
       if(renderer[0]!=null) renderer[0].clear();
     });
     dialog.show();
+    // Corridor acquisition remains useful even when the profile is complete,
+    // unavailable, or too long for the high-resolution sampling limit.
+    var download=new com.google.android.material.button.MaterialButton(activity);
+    download.setText(R.string.es_ui_route_dem_download);
+    panel.addView(download);
+    download.setOnClickListener(v->{
+      if(!valid(activity,dialog,id,selected,stop)) return;
+      dialog.dismiss();
+      RouteTerrainDownloadDialog.show(activity,id,selected,vertices);
+    });
 
     TerrainData.execute(()->{
       try
@@ -72,17 +82,6 @@ public final class RouteElevationDialog
         var result=TerrainData.routeProfile(context,selected,vertices,stop::get);
         main.post(()->{
           if(!valid(activity,dialog,id,selected,stop)) return;
-          if(result.state()!=RouteTerrainProfile.State.COMPLETE)
-          {
-            var download=new com.google.android.material.button.MaterialButton(activity);
-            download.setText(R.string.es_ui_route_dem_download);
-            panel.addView(download);
-            download.setOnClickListener(v->{
-              if(!valid(activity,dialog,id,selected,stop)) return;
-              dialog.dismiss();
-              RouteTerrainDownloadDialog.show(activity,id,selected,vertices);
-            });
-          }
           if(result.permitsMwmFallback())
           {
             status.setText(result.state()==RouteTerrainProfile.State.NO_SELECTION?

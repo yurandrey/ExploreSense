@@ -534,6 +534,10 @@ assert "selected,vertices,stop::get).permitsMwmFallback()" in route_profile
 assert "es_ui_route_dem_changed" in route_profile
 assert "renderer[0].renderMwmRoute(profile)" in route_profile
 assert "RouteTerrainDownloadDialog.show(activity,id,selected,vertices)" in route_profile
+assert route_profile.index("RouteTerrainDownloadDialog.show(activity,id,selected,vertices)") < route_profile.index("TerrainData.execute(()->{")
+assert "es_ui_route_dem_corridor" in java("routing/RouteTerrainDownloadDialog.java")
+assert "TerrainData.prepareRouteDownload(context,selected,provider,vertices,radiusMeters,stop::get)" in java("routing/RouteTerrainDownloadDialog.java")
+assert "TerrainData.downloadRoute(context,selected,vertices,radiusMeters,request" in java("routing/RouteTerrainDownloadDialog.java")
 route_download = java("routing/RouteTerrainDownloadDialog.java")
 for action in ("TerrainData.prepareRouteDownload", "TerrainData.downloadRoute",
                "request.allowed()", "TerrainData.selectRouteSource", "action.setOnClickListener",
