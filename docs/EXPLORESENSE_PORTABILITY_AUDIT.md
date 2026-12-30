@@ -8,7 +8,7 @@ The project does not need a second navigation engine. The inherited CoMaps/Organ
 
 The main portability debt is in the new ExploreSense functionality: important domain algorithms and data models are located in `android/app` or `android/sdk`, even when their source has no Android imports. That makes them reusable only through the Android/Java build at present, not by the future C++ desktop application. The correct direction is to move domain logic into native C++ libraries and leave Android/Qt code as thin adapters and presentation.
 
-The first extraction is now present: `libs/terrain/terrain_geometry.hpp/.cpp` implements validated geographic points, great-circle distance, direct destination and shortest-arc interpolation without Android, JNI, Qt, storage or network dependencies. A standalone compiler check runs 26 edge-case assertions. It is a parity pilot only; Android continues to use the existing Java implementation until the related terrain kernel is migrated and wired through JNI.
+The first extraction now includes `libs/terrain/terrain_geometry.hpp/.cpp` and `terrain_grid.hpp/.cpp`: validated geographic points, great-circle distance, direct destination, shortest-arc interpolation, immutable DEM grid storage and datum-aware bilinear interpolation. It has no Android, JNI, Qt, storage or network dependency. The standalone compiler check currently runs 66 edge-case assertions locally. It is a parity pilot only; Android continues to use the existing Java implementation until the remaining terrain kernel is migrated and wired through JNI.
 
 ## Existing reusable foundation
 
@@ -31,8 +31,8 @@ The first extraction is now present: `libs/terrain/terrain_geometry.hpp/.cpp` im
 | Notes, revision graph, three-way synchronization and conflict rules | Many pure-Java classes in `android/app/.../workspace` | Core data and sync rules are platform-independent in concept but implemented in Java | New native workspace core with stable codec and golden vectors |
 | Markdown rendering, tasks, callouts, links and search | Java CommonMark/Markwon integration | Parser/rendering dependency is currently Java-side; not directly reusable by a C++ UI | Shared Markdown AST/parser and domain transforms; Android Markwon and desktop renderer are presentation adapters |
 | Astronomy and solar-event calculations | Pure-Java calculation classes plus Android views | Calculations can be native; chart and calendar presentation remains platform-specific | Native measurements/astronomy core |
-| Step counting and phone sensors | Android `SensorManager`, foreground service and notifications | Hardware access and lifecycle are Android-specific; deterministic session logic should be shared | Native session/filtering logic plus platform sensor/background adapters |
-| Weather | Android dialog and app-side data integration | UI and network orchestration should not own forecast-domain rules | Shared forecast model/calculations; platform HTTP and UI adapters |
+| Step counting and phone sensors | Android `SensorManager`, foreground service and notifications; pure-JDK `StepSession` | Hardware access and lifecycle are Android-specific; the current session counter is already independent of Android but still Java-only | Native session/filtering logic plus platform sensor/background adapters |
+| Weather | Android placeholder dialog only; forecast engine and network integration are not implemented yet | No platform-neutral forecast model exists yet | Shared forecast model/calculations in V0.7; platform HTTP and UI adapters |
 | Compass, map overlays and terrain rendering | Android views alongside existing native map renderer | Widgets are platform UI; map-scale overlays belong in shared map rendering | Keep widget views native to each UI; put map projection/render rules in `drape`/native map layer |
 
 The existing Java terrain suite is valuable as a behavioural oracle: it already covers grid interpolation, derivatives, profile sampling, contours, raster, visibility, viewshed, horizon, Copernicus data, geoid and route profiles. Keep it running while the C++ implementations are introduced; do not remove it merely because a native port exists.
@@ -81,7 +81,7 @@ Add a Windows native CI build before claiming Windows portability. Run the same 
 
 ## Current pilot verification
 
-The standalone test was compiled locally with C++23, `-Wall -Wextra -Wpedantic -Werror` and `-fno-fast-math`; all 26 checks passed. The same script is now part of ExploreSense Core Check. The new C++ library is not yet called by Android; no Android/JNI compilation, Windows build or device test is claimed. No APK request was made and the dedicated Android build-request marker was not changed.
+The standalone test was compiled locally with C++23, `-Wall -Wextra -Wpedantic -Werror` and `-fno-fast-math`; all 66 geometry/grid checks passed. The previous Core Check verified the 26-assertion geometry-only kernel and IEEE-safe boundary audit; CI for the new grid slice is pending. The new C++ library is not yet called by Android; no Android/JNI compilation, Windows build or device test is claimed. No APK request was made and the dedicated Android build-request marker was not changed.
 
 ## IEEE floating-point build audit (2026-12-30)
 

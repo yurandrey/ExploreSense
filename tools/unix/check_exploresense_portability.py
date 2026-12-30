@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Guard the first shared C++ kernel and its IEEE-safe build boundaries."""
 from pathlib import Path
-import re
 
 ROOT = Path(__file__).resolve().parents[2]
 

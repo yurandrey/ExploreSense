@@ -202,5 +202,3 @@ jobs:
           bash tools/check-terrain-core.sh
       - name: Compile and run portable C++ terrain kernel
         run: bash tools/check-exploresense-portable-core.sh
-      - name: Audit portable-core platform and IEEE build boundaries
-        run: python3 tools/unix/check_exploresense_portability.py

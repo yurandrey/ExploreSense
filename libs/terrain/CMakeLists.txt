@@ -3,6 +3,8 @@ project(terrain)
 set(SRC
   terrain_geometry.cpp
   terrain_geometry.hpp
+  terrain_grid.cpp
+  terrain_grid.hpp
 )
 
 omim_add_library(${PROJECT_NAME} ${SRC})

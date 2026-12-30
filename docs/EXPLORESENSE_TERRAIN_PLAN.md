@@ -303,3 +303,9 @@ The root build applies `-ffast-math` globally on non-MSVC compilers. This kernel
 
 This is a parity pilot, not yet the Android runtime implementation: current Java callers remain unchanged until the grid, surface, derivative and profile APIs are migrated together and exposed through a narrow JNI adapter. Next port `TerrainGrid`, `TerrainSurface`, `TerrainDerivatives` and `TerrainProfile`, retaining Java tests as behavioural fixtures. Then port contours, raster derivatives, visibility, horizon, viewshed and solar calculations. Keep provider acquisition, SAF and filesystem operations behind platform storage/network adapters. No new download path, APK request or Android build.
 
+
+## Portable C++ DEM grid extraction (2026-12-30)
+
+The shared `libs/terrain` kernel now also contains `Grid` and an explicit `Datum` enum. It preserves the Java grid contract: north-to-south rows, west-to-east columns, closed boundaries with sample nodes at both edges, signed integer metre elevations, a distinct no-data sentinel, immutable owned sample storage and explicit vertical reference. Bilinear interpolation treats a missing node as unknown only when its interpolation weight is positive; exact edges and vertices do not require zero-weight neighbours. Outside coverage returns NaN and never extrapolates or substitutes sea level.
+
+The native standalone test now covers the original Java grid fixtures: orientation, exact nodes, non-square grids, interpolation, negative and real-zero heights, missing-node weights, out-of-bounds/non-finite coordinates, invalid dimensions/datums and sample ownership. Geometry plus grid currently pass 66 local checks under C++23 warnings-as-errors and `-fno-fast-math`. Core Check for this expanded slice is pending. Android still uses the Java grid at runtime; JNI integration waits until the surface, derivative and profile interfaces are migrated as one coherent API.
