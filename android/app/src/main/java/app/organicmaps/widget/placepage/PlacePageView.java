@@ -411,6 +411,20 @@ public class PlacePageView extends Fragment
   }
 
   @Override
+  public void onResume()
+  {
+    super.onResume();
+    pointSlope.resume();
+  }
+
+  @Override
+  public void onPause()
+  {
+    pointSlope.pause();
+    super.onPause();
+  }
+
+  @Override
   public void onStop()
   {
     pointSlope.stop();

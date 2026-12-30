@@ -3,6 +3,7 @@ package app.organicmaps.sdk.terrain;
 
 import java.io.File;
 import java.io.IOException;
+import app.organicmaps.sdk.measurements.Measurement;
 
 /** Explicit offline native resources. Open, query and close on a worker.
  * Close deterministically (try-with-resources); handles are bounded.
@@ -22,6 +23,8 @@ public final class NativeTerrain
    * heading. Flat/unknown terrain has no defined ascent/descent bearing. */
   public record DirectionalSlope(double degrees,double percent) {}
 
+  public record HeadingSlope(double trueAzimuth,DirectionalSlope slope) {}
+
   public record PointSlope(RasterStatus status,double slopeDegrees,double slopePercent,
       double downhillAzimuth,double uphillAzimuth)
   {
@@ -31,6 +34,18 @@ public final class NativeTerrain
     {
       double[] result=nativeDirectionalSlope(available()?slopePercent:Double.NaN,uphillAzimuth,azimuth);
       return new DirectionalSlope(result[0],result[1]);
+    }
+
+    /** Live heading must be true-north and at most one second old.
+     * A device-quality check belongs to the measurement owner. No
+     * magnetic fallback and no substitution of the last known direction. */
+    public HeadingSlope alongHeading(Measurement sample,long nowNs)
+    {
+      if(!available() || sample==null ||
+          sample.quantity!=Measurement.Quantity.TRUE_HEADING_DEG ||
+          !sample.isFresh(nowNs) || sample.ageNs(nowNs)>1_000_000_000L)
+        return null;
+      return new HeadingSlope(sample.value,along(sample.value));
     }
   }
 

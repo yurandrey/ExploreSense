@@ -312,6 +312,70 @@ public final class NativeTerrainBridgeTest
     assertTrue(catalog.pointSlope(point,()->false).available());
   }
 
+  @Test public void livePhoneHeadingSlopeRejectsStaleAndMagneticSamples()
+  {
+    final long now=2_000_000_000L;
+    var slope=new NativeTerrain.PointSlope(NativeTerrain.RasterStatus.AVAILABLE,45,100,215,35);
+    var q=app.organicmaps.sdk.measurements.Measurement.Quantity.TRUE_HEADING_DEG;
+    java.util.function.DoubleFunction<app.organicmaps.sdk.measurements.Measurement> sample=
+        az->new app.organicmaps.sdk.measurements.Measurement("fixture",q,az,Double.NaN,now,true);
+    var up=slope.alongHeading(sample.apply(35),now);
+    assertNotNull(up);
+    assertEquals(35,up.trueAzimuth(),0);
+    assertEquals(45,up.slope().degrees(),1e-8);
+    assertEquals(-100,slope.alongHeading(sample.apply(215),now).slope().percent(),1e-8);
+    assertEquals(0,slope.alongHeading(sample.apply(125),now).slope().percent(),1e-8);
+    assertNotNull(slope.alongHeading(sample.apply(359.9),now+1_000_000_000L));
+    assertNull(slope.alongHeading(sample.apply(35),now+1_000_000_001L));
+    assertNull(slope.alongHeading(sample.apply(35),now-1));
+    assertNull(slope.alongHeading(null,now));
+    var magnetic=new app.organicmaps.sdk.measurements.Measurement("fixture",
+        app.organicmaps.sdk.measurements.Measurement.Quantity.MAGNETIC_HEADING_DEG,35,Double.NaN,now,false);
+    assertNull(slope.alongHeading(magnetic,now));
+    var flat=new NativeTerrain.PointSlope(NativeTerrain.RasterStatus.AVAILABLE,0,0,Double.NaN,Double.NaN);
+    assertEquals(0,flat.alongHeading(sample.apply(215),now).slope().percent(),0);
+    var missing=new NativeTerrain.PointSlope(NativeTerrain.RasterStatus.NO_TILE,
+        Double.NaN,Double.NaN,Double.NaN,Double.NaN);
+    assertNull(missing.alongHeading(sample.apply(35),now));
+  }
+
+  @Test public void previewRasterTimingBaseline() throws Exception
+  {
+    File parent=folder.newFolder();
+    var catalog=TerrainCatalog.production(parent);
+    var key=new TerrainTileKey(84,30);
+    catalog.createCopernicus("cop",new CopernicusStore.Description(
+        CopernicusDged.Product.GLO90,"timing fixture","fixture",64L*1024*1024,
+        CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS));
+    assertTrue(catalog.importCopernicus("cop",key,CopernicusTiffFixture.writeFixture(folder.newFile(),
+        key,false,true,true,ByteOrder.LITTLE_ENDIAN,false,0)));
+    catalog.select("cop");
+    int zoom=14,n=1<<zoom;
+    double lat=84.5,lon=30.5;
+    int x=(int)((lon+180)/360*n);
+    int y=(int)((1-Math.log(Math.tan(Math.PI/4+Math.toRadians(lat)/2))/Math.PI)*n/2);
+    var request=new NativeTerrain.RasterRequest(zoom,x,y,128,315,45);
+    var layer=NativeTerrain.RasterLayer.HILLSHADE;
+    long[] timings=new long[3];
+    int[] previous=null;
+    for(int i=0;i<timings.length;i++)
+    {
+      long start=System.nanoTime();
+      var image=catalog.mapRaster(request,layer,()->false);
+      int[] pixels=image.copyArgb();
+      timings[i]=System.nanoTime()-start;
+      assertEquals(128*128,pixels.length);
+      assertEquals(NativeTerrain.RasterStatus.AVAILABLE,image.statusAt(64,64));
+      if(previous!=null) assertArrayEquals(previous,pixels);
+      previous=pixels;
+    }
+    System.out.printf(java.util.Locale.ROOT,
+        "Terrain preview 128x128 first/repeat1/repeat2 ms: %.3f / %.3f / %.3f%n",
+        timings[0]/1e6,timings[1]/1e6,timings[2]/1e6);
+    // Diagnostic only: do not make test success depend on runner speed.
+    // Includes fresh catalog/session open and copy, not GPU or disk cache.
+  }
+
   @Test public void nativePressureReferenceSession() throws Exception
   {
     final long second=1_000_000_000L;

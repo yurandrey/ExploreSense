@@ -11,4 +11,9 @@
   <string name="es_point_slope_error">DEM slope: calculation unavailable</string>
   <string name="es_point_direction_title">Slope along azimuth</string>
   <string name="es_point_direction_value">True azimuth: %1$d°\nSigned slope: %2$+.1f° (%3$+.1f%%)\nPositive — ascent; negative — descent</string>
+  <string name="es_point_direction_manual">Manual direction</string>
+  <string name="es_point_heading_value">Phone direction: %1$d°\nSlope: %2$+.1f° (%3$+.1f%%)</string>
+  <string name="es_point_heading_wait">Phone direction: true azimuth unavailable</string>
+  <string name="es_point_heading_low_quality">Phone direction: compass accuracy insufficient. Calibrate the compass.</string>
+  <string name="es_point_heading_hint">Hold the phone approximately horizontal and point the top edge of the screen in the desired direction. True azimuth needs a fresh location. The calculation is for the selected point, not the phone’s tilt.</string>
 </resources>

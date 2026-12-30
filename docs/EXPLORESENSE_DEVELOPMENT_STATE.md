@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — live phone-direction slope and cache baseline (2026-12-31)
+
+Source 2cf41a4 passed all [Core Check 52850898930](https://github.com/yurandrey/ExploreSense/actions/runs/52850898930) jobs and Repository Check 52850898884. User approved disposable local LRU derived cache, configurable default 1 GiB and performance evaluation; disk cache not yet implemented. Direction dialog adds live true heading slope with manual mode retained, foreground-only demand, stale/low-quality rejection, no DEM reads or new location/network requests on rotation. Added shared heading gating test and 128px timing baseline (12 mandatory emulator cases), no timing pass threshold. Android UI/physical compass and GPU performance not verified. Drape contours, EGM2008 and Codeberg remain open. No new APK request in this slice; build authority already granted. New checks pending.
+
+
 ## V0.5.2 — signed directional slope and approved extensions (2026-12-31)
 
 Source 140c882 passed all [Core Check 52848791651](https://github.com/yurandrey/ExploreSense/actions/runs/52848791651) jobs and Repository Check 52848791541. User approved all seven terrain extensions and shared adaptive UI; disk cache default/contents proposed for discussion. User authorized necessary Android checkpoint builds without separate approval; explicit marker remains, no release authorization. Added native signed directional slope and point-card azimuth slider, regression assertions, stale dialog invalidation. Drape contour vector pass still open. Codeberg and geoid blockers remain; do not blindly repeat failed builds. No APK request in this slice. Verification pending.

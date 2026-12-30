@@ -966,9 +966,10 @@ isolines as alternative without duplicate overlays; signed slope along an
 arbitrary true azimuth; adjustable vertical exaggeration of elevation
 charts without changing data; derived disk cache. Cache design proposed:
 on-demand generated raster tiles and contour/hachure geometry, disposable,
-local only, not synchronized, bounded configurable 128 MiB default,
-eviction, content/algorithm/style keys, separate from permanent DEM/geoid.
-Default and details remain a proposal under discussion. No disk cache
+local only, not synchronized, bounded configurable 1 GiB default (user approved 2026-12-31),
+automatic least-recently-used eviction, content/algorithm/style keys,
+separate from permanent DEM/geoid. The disk cache is experimental;
+measure performance before deciding whether to retain it. No disk cache
 implementation yet. Fallback must not silently mix derivative stencils
 or interpolate across source datum/resolution changes; source provenance
 and seamless policy require dedicated tests. Shared adaptive UI remains
@@ -981,3 +982,36 @@ opens a temporary azimuth slider, updates signed degrees and percent
 without rereading terrain, dismisses stale results on point/revision
 changes. Flat returns zero; absent data remains NaN. Not a forecast of
 slope further along the path. C++ and shared JVM/ART tests extended.
+
+### Live directional slope and cache experiment (2026-12-31)
+
+The point direction dialog now shows the signed local slope along the
+phone's current screen-top azimuth and retains independent manual input.
+Use the existing foreground PhoneMeasurements TRUE_HEADING_DEG
+subscription, not a second compass or direct raw magnetometer. Subscribe
+only while the dialog is open, close on dismissal, point/source change,
+fragment pause/stop. Update at 100 ms while visible, require a true
+heading at most one second old and medium/high compass quality. Missing
+true heading or low/unknown quality is shown explicitly. True heading
+uses existing local geomagnetic correction and a fresh location; this
+tool does not request new location or network by itself. Existing
+location freshness and sensor rotation policy remain authoritative.
+Hold device roughly horizontal; screen-top azimuth is not pitch or
+slope further along the path. C++ arithmetic reuses PointSlope.along
+without terrain I/O. Host/ART tests exercise signed bearings, stale,
+future, magnetic, flat and missing samples.
+
+Disk cache approved with configurable byte cap, default 1 GiB (not
+preallocated), disable/clear controls, local disposable derived data
+only, no synchronization, LRU and DEM-content invalidation. Before
+committing to the implementation, measure cold-session generation,
+repeated generation, memory hits, then experimental disk hit/write
+times and actual bytes on the same fixtures and Pixel 9a. Log only
+aggregate durations and sizes, not coordinates or user data. Shared
+host/ART preview baseline now measures three 128px renders from a
+fixed synthetic installed tile including catalog/session open and
+pixel copy; validates identical images, no speed assertion. First
+vs repeat does not guarantee cold OS cache. Not a real phone/GPU
+benchmark; do not conclude disk cache benefit from this alone.
+Disk format, persistent content identity and storage adapter remain
+to be implemented. No new APK requested in this slice.
