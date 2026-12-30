@@ -18,6 +18,8 @@ on:
       - 'libs/terrain/**'
       - 'libs/instruments/**'
       - 'libs/workspace/**'
+      - 'libs/portable_hash/**'
+      - 'tools/tests/exploresense_workspace_revision_test.cpp'
       - 'tools/tests/exploresense_workspace_policy_test.cpp'
       - 'libs/geometry/oblate_spheroid*'
       - 'libs/geometry/CMakeLists.txt'

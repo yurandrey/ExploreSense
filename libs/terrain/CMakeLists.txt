@@ -47,7 +47,7 @@ set(SRC
 )
 
 omim_add_library(${PROJECT_NAME} ${SRC})
-target_link_libraries(${PROJECT_NAME} PRIVATE ZLIB::ZLIB)
+target_link_libraries(${PROJECT_NAME} PRIVATE ZLIB::ZLIB exploresense_hash)
 
 # The terrain model uses NaN for unavailable samples and validates finite
 # values. The repository-wide -ffast-math flag is not valid for this target.

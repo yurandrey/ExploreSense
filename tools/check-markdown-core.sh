@@ -97,3 +97,7 @@ java -cp "$cp" org.junit.runner.JUnitCore \
   app.organicmaps.workspace.MarkdownInlineBlocksTest \
   app.organicmaps.workspace.PrivateRevisionStoreTest \
   app.organicmaps.workspace.MarkdownDraftStoreTest
+
+# Verify the same canonical ESR1 fixtures as the portable native revision test.
+javac -encoding UTF-8 -Xlint:all -Werror -sourcepath "$work/empty-source" -cp "$cp" -d "$work/classes" "$testsrc/WorkspaceRevisionFixtureTest.java"
+java -cp "$cp" org.junit.runner.JUnitCore app.organicmaps.workspace.WorkspaceRevisionFixtureTest

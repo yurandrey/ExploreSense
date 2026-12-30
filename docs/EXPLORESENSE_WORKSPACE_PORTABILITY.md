@@ -31,3 +31,26 @@ only resource metadata. Select a shared Markdown parser strategy separately.
 ## Verification
 
 [Core Check 52762455671](https://github.com/yurandrey/ExploreSense/actions/runs/52762455671): 12311 workspace assertions passed on Linux GCC, Windows MSVC and standalone Linux. All prior core tests and portability checks passed. [Repository Check 52762455464](https://github.com/yurandrey/ExploreSense/actions/runs/52762455464) passed. Local GCC -O3 test of the exact committed source/test blobs also passed. No APK or full engine build.
+
+## Revision graph and canonical envelope
+
+The new portable Revision implements ESR1, including big-endian UUID bytes,
+ASCII kind and sorted lowercase SHA-256 parent IDs, canonical tombstones and
+bounded payloads (16 MiB, 128 parents). Decode checks exact content ID, strict
+field order, lengths and full consumption. The digest is an integrity check,
+not a signature. The existing terrain SHA-256 implementation is moved into
+the shared portable_hash target; terrain keeps its existing API.
+
+RevisionHistory uses a deterministic iterative topological traversal of at
+most 10,000 records. Duplicate deliveries are idempotent, wrong object/kind
+are rejected, missing parents block mutation, and every conflict resolution
+must name the exact current heads. Unlike a partial ancestry lookup, the new
+ownership ancestry predicate rejects the entire incomplete graph. It never
+uses wall-clock timestamps. Shared fixed Java/native ESR1 fixtures cover
+non-ASCII payloads, a concurrent edit and tombstone, and multi-parent merge.
+The tests also exercise byte corruption, canonical parsing and deep histories.
+
+The graph is not yet a complete resource operation evaluator or note
+synchronizer. Aggregate replica capacity, file publication, identity binding,
+and UI review revalidation remain separate layers. Android remains on Java;
+no format changes, APK request, or deletion of original implementations.

@@ -17,7 +17,8 @@ def require(condition: bool, message: str) -> None:
 # Shared terrain algorithms must not acquire platform or presentation dependencies.
 for file in sorted(list((ROOT / "libs/terrain").rglob("*")) +
                    list((ROOT / "libs/instruments").rglob("*")) +
-                   list((ROOT / "libs/workspace").rglob("*"))):
+                   list((ROOT / "libs/workspace").rglob("*")) +
+                   list((ROOT / "libs/portable_hash").rglob("*"))):
     if file.suffix not in (".hpp", ".cpp", ".h", ".cc"):
         continue
     path = file.relative_to(ROOT).as_posix()
@@ -61,6 +62,14 @@ for file in sorted((ROOT / "libs/workspace").glob("*")):
         source = read(file.relative_to(ROOT).as_posix())
         for dependency in ('#include "terrain/', '#include "instruments/', '#include "storage/', '#include "base/'):
             require(dependency not in source, f"Workspace core depends on {dependency}")
+
+require("add_subdirectory(portable_hash)" in read("libs/CMakeLists.txt"),
+        "Shared digest target is not registered")
+require("exploresense_hash" in read("libs/terrain/CMakeLists.txt") and
+        "exploresense_hash" in read("libs/workspace/CMakeLists.txt"),
+        "Terrain and workspace must link the shared digest")
+require("portable_hash::Sha256" in read("libs/terrain/terrain_sha256.cpp"),
+        "Terrain no longer delegates to the shared digest")
 
 geodesic = read("libs/geometry/oblate_spheroid_geodesic.cpp")
 require('#include "platform/' not in geodesic and '#include "base/' not in geodesic,

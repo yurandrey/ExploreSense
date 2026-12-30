@@ -27,6 +27,7 @@ trap 'rm -rf "$work"' EXIT
   libs/terrain/terrain_geoid.cpp \
   libs/terrain/terrain_astronomy.cpp \
   libs/terrain/terrain_sha256.cpp \
+  libs/portable_hash/sha256.cpp \
   tools/tests/exploresense_terrain_geometry_test.cpp \
   -lz -o "$work/exploresense-terrain-geometry"
 "$work/exploresense-terrain-geometry"
@@ -46,4 +47,10 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_workspace_policy_test.cpp \
   -o "$work/exploresense-workspace-policy"
 "$work/exploresense-workspace-policy"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -Ilibs \
+  libs/workspace/revision.cpp \
+  libs/portable_hash/sha256.cpp \
+  tools/tests/exploresense_workspace_revision_test.cpp \
+  -o "$work/exploresense-workspace-revision"
+"$work/exploresense-workspace-revision"
 python3 tools/unix/check_exploresense_portability.py
