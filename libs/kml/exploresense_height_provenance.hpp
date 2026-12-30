@@ -24,6 +24,18 @@ inline ExploreSenseHeightReference ParseExploreSenseGeometryHeightReference(std:
   return ExploreSenseHeightReference::Unknown;
 }
 
+inline std::string_view ExploreSenseHeightReferenceName(ExploreSenseHeightReference reference)
+{
+  switch(reference)
+  {
+  case ExploreSenseHeightReference::Wgs84Ellipsoid: return "WGS84_ELLIPSOID";
+  case ExploreSenseHeightReference::Egm2008: return "EGM2008";
+  case ExploreSenseHeightReference::Egm96: return "EGM96";
+  case ExploreSenseHeightReference::Unknown: return {};
+  }
+  return {};
+}
+
 // Explicit EGM2008 observations have immutable source/derivation semantics.
 // Legacy fields retain their original validation; they are never reinterpreted.
 inline bool ValidExploreSenseHeightProvenance(int field, double value, double uncertainty,

@@ -19,6 +19,11 @@ int main()
       kml::ExploreSenseHeightReference::Egm96);
   check(kml::ParseExploreSenseGeometryHeightReference("unknown")==
       kml::ExploreSenseHeightReference::Unknown);
+  check(kml::ExploreSenseHeightReferenceName(kml::ExploreSenseHeightReference::Wgs84Ellipsoid)==
+      "WGS84_ELLIPSOID");
+  check(kml::ExploreSenseHeightReferenceName(kml::ExploreSenseHeightReference::Egm2008)=="EGM2008");
+  check(kml::ExploreSenseHeightReferenceName(kml::ExploreSenseHeightReference::Egm96)=="EGM96");
+  check(kml::ExploreSenseHeightReferenceName(kml::ExploreSenseHeightReference::Unknown).empty());
   check(ValidExploreSenseHeightProvenance(13,0,-1,0,2,true));
   check(ValidExploreSenseHeightProvenance(13,-10,-1,0,2,true));
   check(!ValidExploreSenseHeightProvenance(13,0,1,0,2,true));

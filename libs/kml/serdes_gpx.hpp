@@ -92,6 +92,7 @@ private:
   std::string m_comment;
   std::string m_restStops;
   std::string m_measurements;
+  std::string m_geometryHeightReference;
   bool m_measurementGeometryChanged = false;
   bool m_duplicateMeasurements = false;
   bool m_preserveSamples = false;

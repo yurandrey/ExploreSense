@@ -441,7 +441,8 @@ UNIT_TEST(ExploreSense_GpxMeasurementsRoundTrip)
       "1;1704067200123,0,0,1,100100,-1,-50,1,0;1704067201456,0,1,4,0,0,0,1,0;"
       "1704067203000,1,0,12,23,2,0,2,0";
   std::string const rests = "1;1704067202000,1704067203000,1000,0,1704067201456,1,2";
-  std::string const input = "<gpx><trk><extensions><es:measurements>" + payload +
+  std::string const input = "<gpx><trk><extensions><es:heightReference>WGS84_ELLIPSOID</es:heightReference>"
+      "<es:measurements>" + payload +
       "</es:measurements><es:restStops>" + rests + "</es:restStops></extensions>"
       "<trkseg><trkpt lat=\"1\" lon=\"2\"><time>2024-01-01T00:00:00Z</time></trkpt>"
       "<trkpt lat=\"1\" lon=\"2\"><time>2024-01-01T00:00:01Z</time></trkpt></trkseg>"
@@ -453,11 +454,14 @@ UNIT_TEST(ExploreSense_GpxMeasurementsRoundTrip)
   auto const & track = data.m_tracksData[0];
   TEST_EQUAL(track.m_geometry.m_lines.size(), 2, ());
   TEST_EQUAL(track.m_geometry.m_lines[0].size(), 2, ());
+  TEST_EQUAL(track.m_properties.at(kml::kExploreSenseGeometryHeightReferenceProperty),"WGS84_ELLIPSOID", ());
   TEST_EQUAL(track.m_properties.at(kml::kExploreSenseMeasurementsProperty), payload, ());
   TEST_EQUAL(track.m_properties.at("exploresense_rest_stops_v1"), rests, ());
   TEST(data.m_tracksData[1].m_properties.empty(), ());
   auto const output = Serialize(data);
   TEST(output.find("xmlns:es=\"urn:exploresense:track:1\"") != std::string::npos, ());
+  TEST(output.find("<es:heightReference xmlns:es=\"urn:exploresense:track:1\">WGS84_ELLIPSOID</es:heightReference>") !=
+      std::string::npos, ());
   auto const copy = LoadGpxFromString(output);
   TEST_EQUAL(copy.m_tracksData[0].m_properties, track.m_properties, ());
   TEST_EQUAL(copy.m_tracksData[0].m_geometry, track.m_geometry, ());

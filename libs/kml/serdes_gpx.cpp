@@ -1,5 +1,6 @@
 #include "kml/serdes_gpx.hpp"
 #include "kml/exploresense_measurements.hpp"
+#include "kml/exploresense_height_provenance.hpp"
 #include "kml/exploresense_zero_altitude.hpp"
 
 #include <cmath>
@@ -68,6 +69,7 @@ void GpxParser::ResetPoint()
   m_comment.clear();
   m_restStops.clear();
   m_measurements.clear();
+  m_geometryHeightReference.clear();
   m_measurementGeometryChanged = false;
   m_duplicateMeasurements = false;
   m_preserveSamples = false;
@@ -347,6 +349,9 @@ void GpxParser::Pop(std::string_view tag)
           data.m_description[kDefaultLang] = BuildDescription();
         data.m_layers.push_back(layer);
         data.m_geometry = std::move(m_geometry);
+        if (kml::ParseExploreSenseGeometryHeightReference(m_geometryHeightReference)!=
+            kml::ExploreSenseHeightReference::Unknown)
+          data.m_properties[kml::kExploreSenseGeometryHeightReferenceProperty]=m_geometryHeightReference;
         if (!m_restStops.empty())
           data.m_properties["exploresense_rest_stops_v1"]=std::move(m_restStops);
         if (!m_measurements.empty())
@@ -385,7 +390,10 @@ void GpxParser::CharData(std::string & value)
     std::string const & currTag = m_tags[count - 1];
     std::string const & prevTag = m_tags[count - 2];
 
-    if (currTag == "es:restStops" && prevTag == "extensions" && count>2 && GetTagFromEnd(2)==gpx::kTrk)
+    if (currTag == "es:heightReference" && prevTag == "extensions" && count > 2 &&
+        GetTagFromEnd(2) == gpx::kTrk)
+      m_geometryHeightReference=value;
+    else if (currTag == "es:restStops" && prevTag == "extensions" && count>2 && GetTagFromEnd(2)==gpx::kTrk)
       m_restStops=value;
     else if (currTag == "es:preserveSamples" && prevTag == "extensions" && count > 2 &&
              GetTagFromEnd(2) == gpx::kTrk)
@@ -605,6 +613,11 @@ void SaveTrackData(Writer & writer, TrackData const & trackData)
   auto const color = TrackColor(trackData);
   auto const rests=trackData.m_properties.find("exploresense_rest_stops_v1");
   auto const measurements = trackData.m_properties.find(kExploreSenseMeasurementsProperty);
+  auto const datum=trackData.m_properties.find(kml::kExploreSenseGeometryHeightReferenceProperty);
+  auto const heightReference=datum==trackData.m_properties.end() ?
+      kml::ExploreSenseHeightReference::Unknown :
+      kml::ParseExploreSenseGeometryHeightReference(datum->second);
+  bool const hasHeightReference=heightReference!=kml::ExploreSenseHeightReference::Unknown;
   bool const hasMeasurements = measurements != trackData.m_properties.end() &&
       ValidateExploreSenseMeasurements(measurements->second, trackData.m_geometry);
   if (measurements != trackData.m_properties.end() && !hasMeasurements)
@@ -626,9 +639,13 @@ void SaveTrackData(Writer & writer, TrackData const & trackData)
         break;
     }
   }
-  if (color != kDefaultTrackColor || rests!=trackData.m_properties.end() || hasMeasurements || preserveSamples)
+  if (color != kDefaultTrackColor || rests!=trackData.m_properties.end() || hasMeasurements ||
+      hasHeightReference || preserveSamples)
   {
     writer << kIndent2 << "<extensions>\n";
+    if (hasHeightReference)
+      writer << kIndent4 << "<es:heightReference xmlns:es=\"urn:exploresense:track:1\">"
+             << kml::ExploreSenseHeightReferenceName(heightReference) << "</es:heightReference>\n";
     if (preserveSamples)
       writer << kIndent4 << "<es:preserveSamples xmlns:es=\"urn:exploresense:track:1\">1</es:preserveSamples>\n";
     if (rests!=trackData.m_properties.end())
