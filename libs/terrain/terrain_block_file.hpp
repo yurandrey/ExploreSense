@@ -3,6 +3,7 @@
 
 #include "terrain/terrain_height_block.hpp"
 #include "terrain/terrain_sha256.hpp"
+#include "terrain/terrain_grid.hpp"
 
 #include <memory>
 
@@ -18,6 +19,25 @@ public:
   virtual std::uint64_t Size() const = 0;
   virtual void Read(std::uint64_t offset, std::span<std::uint8_t> destination) const = 0;
 };
+
+// Exclusive private staging resource. Write must fill the entire span at
+// the supplied offset or throw. Flush is the adapter's file flush, not a
+// promise of directory durability. Never pass a published record here.
+class IHeightBlockStage
+{
+public:
+  virtual ~IHeightBlockStage() = default;
+  virtual std::uint64_t Size() const = 0;
+  virtual void Write(std::uint64_t offset, std::span<std::uint8_t const> bytes) = 0;
+  virtual void Flush() = 0;
+};
+
+// Append EGB1 to a stage whose current size equals base. Only one block
+// and its index are held in memory. Caller owns exclusive stage access,
+// cleanup on ANY failure and reopen/readback before atomic publication.
+// Grid contents must remain immutable for the duration of this operation.
+Sha256Digest WriteHeightBlockFile(IHeightBlockStage & stage, IRegularNodeGrid const & grid,
+                                  std::uint64_t base = 0, std::stop_token stop = {});
 
 // EGB1 payload reader. The surrounding record still owns provenance and
 // file publication. Header/index SHA-256 verified at open; block SHA-256

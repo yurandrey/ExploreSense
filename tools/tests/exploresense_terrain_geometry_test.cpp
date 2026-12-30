@@ -10,6 +10,8 @@
 #include "terrain/terrain_height_codec.hpp"
 #include "terrain/terrain_height_block.hpp"
 #include "terrain/terrain_block_file.hpp"
+#include "terrain/terrain_block_cache.hpp"
+#include "terrain/terrain_io_adapters.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -147,6 +149,72 @@ public:
 private:
   std::vector<std::uint8_t> m_bytes;
   mutable std::size_t m_reads = 0;
+};
+
+// These fixtures deliberately have the inherited Reader/FileWriter method
+// signatures, so the adapters are instantiated in the isolated native suite.
+class NativeMemoryReader
+{
+public:
+  explicit NativeMemoryReader(std::vector<std::uint8_t> bytes) : m_bytes(std::move(bytes)) {}
+  std::uint64_t Size() const { return m_bytes.size(); }
+  void Read(std::uint64_t offset, void * data, std::size_t count) const
+  {
+    auto const pos = static_cast<std::size_t>(offset);
+    if (offset > Size() || count > m_bytes.size() - pos)
+      throw std::runtime_error("Memory native reader bounds");
+    std::copy_n(m_bytes.data() + pos, count, static_cast<std::uint8_t *>(data));
+  }
+private:
+  std::vector<std::uint8_t> m_bytes;
+};
+
+class NativeMemoryWriter
+{
+public:
+  explicit NativeMemoryWriter(std::vector<std::uint8_t> prefix = {}) : bytes(std::move(prefix)) {}
+  std::uint64_t Size() const { return bytes.size(); }
+  void Seek(std::uint64_t offset) { position = static_cast<std::size_t>(offset); }
+  void Write(void const * p, std::size_t count)
+  {
+    if (writes++ == failAt) throw std::runtime_error("Injected write failure");
+    largestWrite = std::max(largestWrite, count);
+    bytes.resize(std::max(bytes.size(), position + count));
+    std::copy_n(static_cast<std::uint8_t const *>(p), count, bytes.data() + position);
+    position += count;
+  }
+  void Flush()
+  {
+    if (failFlush) throw std::runtime_error("Injected flush failure");
+    flushed = true;
+  }
+  std::vector<std::uint8_t> bytes;
+  std::size_t position = 0, writes = 0, largestWrite = 0;
+  std::size_t failAt = std::numeric_limits<std::size_t>::max();
+  bool failFlush = false, flushed = false;
+};
+
+class CodeGrid final : public terrain::IRegularNodeGrid
+{
+public:
+  using Sample = std::function<double(std::size_t, std::size_t)>;
+  CodeGrid(std::size_t rows, std::size_t columns, terrain::Datum datum, Sample sample)
+    : m_rows(rows), m_columns(columns), m_datum(datum), m_sample(std::move(sample)) {}
+  terrain::Datum GetDatum() const override { return m_datum; }
+  std::size_t Rows() const override { return m_rows; }
+  std::size_t Columns() const override { return m_columns; }
+  double LatitudeAt(std::size_t row) const override { return 1.0 - static_cast<double>(row) / 3600.0; }
+  double LongitudeAt(std::size_t col) const override { return static_cast<double>(col) / 3600.0; }
+  double HeightAt(std::size_t row, std::size_t col) const override
+  {
+    ++reads;
+    return m_sample(row, col);
+  }
+  mutable std::size_t reads = 0;
+private:
+  std::size_t m_rows, m_columns;
+  terrain::Datum m_datum;
+  Sample m_sample;
 };
 
 void AppendWord(std::vector<std::uint8_t> & bytes, std::uint32_t word)
@@ -1103,6 +1171,142 @@ int main()
   resizeReader->Truncate();
   ThrowsRuntimeError([&]{(void)changedSize.ReadBlock(0,0);},"EGB1 changed size rejected");
 
-  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file: " << g_checks << " checks passed\n";
+  // Stage writer matches existing Java EGB1 bytes for the raw golden file.
+  CodeGrid goldenGrid(2, 4, terrain::Datum::Egm2008, [&](std::size_t row, std::size_t col) {
+    return terrain::DecodeHeight(heightCodes.at(row * 4 + col));
+  });
+  NativeMemoryWriter stageWriter;
+  terrain::StageAdapter stage(stageWriter);
+  auto const writtenHash = terrain::WriteHeightBlockFile(stage, goldenGrid);
+  Check(stageWriter.bytes == goldenFile, "native stage exactly matches independent EGB1 bytes");
+  Check(stageWriter.flushed && goldenGrid.reads == 8, "one pass over stage samples and flush");
+  auto const adaptedReader = std::make_shared<terrain::ReaderAdapter<NativeMemoryReader>>(
+      std::make_unique<NativeMemoryReader>(stageWriter.bytes));
+  terrain::HeightBlockFile const adaptedFile(adaptedReader);
+  Check(adaptedFile.IndexHash() == writtenHash, "written hash matches reopened index");
+  Check(adaptedFile.ReadBlock(0,0) == heightCodes, "native reader adapter round trip");
+  std::array<std::uint8_t, 4> smallRead{};
+  ThrowsRuntimeError([&] { adaptedReader->Read(adaptedReader->Size() - 1, smallRead); },
+      "adapter rejects short read before upstream Reader");
+  ThrowsRuntimeError([&] { stage.Write(stage.Size() + 1, smallRead); }, "adapter rejects sparse write");
+  Throws([&] { (void)terrain::WriteHeightBlockFile(stage, goldenGrid); }, "writer rejects existing file");
+  NativeMemoryWriter prefixWriter(std::vector<std::uint8_t>(23, 0xab));
+  terrain::StageAdapter prefixStage(prefixWriter);
+  Check(terrain::WriteHeightBlockFile(prefixStage, goldenGrid, 23) == writtenHash,
+      "stage append hash independent of prefix");
+  Check(prefixWriter.bytes == prefixFile, "outer record prefix preserved");
+
+  CodeGrid wrongDatum(2, 4, terrain::Datum::Egm96, [](auto,auto) { return 0.0; });
+  NativeMemoryWriter refusedWriter;
+  terrain::StageAdapter refusedStage(refusedWriter);
+  Throws([&] { (void)terrain::WriteHeightBlockFile(refusedStage, wrongDatum); }, "EGM96 rejected for EGM2008 writer");
+  Check(refusedWriter.bytes.empty() && wrongDatum.reads == 0, "wrong datum rejected before writing");
+  ThrowsRuntimeError([&] { (void)terrain::WriteHeightBlockFile(refusedStage, goldenGrid, 0,
+      contourStop.get_token()); }, "pre-cancelled stage rejected");
+  Check(refusedWriter.bytes.empty(), "pre-cancelled write leaves stage empty");
+  CodeGrid badGrid(2,4,terrain::Datum::Egm2008,[](auto,auto) {
+    return std::numeric_limits<double>::infinity();
+  });
+  Throws([&] { (void)terrain::WriteHeightBlockFile(refusedStage, badGrid); }, "invalid height aborts write");
+  Check(!refusedWriter.flushed && refusedWriter.bytes.front() == 0, "failed stage never finalized");
+  NativeMemoryWriter brokenWriter;
+  terrain::StageAdapter brokenStage(brokenWriter);
+  brokenWriter.failAt = 1;
+  ThrowsRuntimeError([&] { (void)terrain::WriteHeightBlockFile(brokenStage, goldenGrid); }, "stage write failure propagates");
+  Check(!brokenWriter.flushed && brokenWriter.bytes.front() == 0, "failed payload remains unfinished");
+  NativeMemoryWriter flushWriter;
+  terrain::StageAdapter flushStage(flushWriter);
+  flushWriter.failFlush = true;
+  ThrowsRuntimeError([&] { (void)terrain::WriteHeightBlockFile(flushStage, goldenGrid); }, "flush failure propagates");
+
+  std::stop_source writeStop;
+  CodeGrid cancelledGrid(129,129,terrain::Datum::Egm2008,[&](auto row,auto col) {
+    if (row == 0 && col == 0) writeStop.request_stop();
+    return 0.0;
+  });
+  NativeMemoryWriter cancelledWriter;
+  terrain::StageAdapter cancelledStage(cancelledWriter);
+  ThrowsRuntimeError([&] { (void)terrain::WriteHeightBlockFile(cancelledStage, cancelledGrid, 0,
+      writeStop.get_token()); }, "mid-stage cancellation");
+  Check(cancelledGrid.reads <= 128 && !cancelledWriter.flushed && cancelledWriter.bytes.front() == 0,
+      "cancelled writer bounded to one row and unfinished");
+
+  CodeGrid rectangularGrid(129,257,terrain::Datum::Egm2008,[](std::size_t row,std::size_t col) {
+    return row == 128 && col == 256 ? std::numeric_limits<double>::quiet_NaN() :
+      static_cast<double>(row) + static_cast<double>(col) / 5.0;
+  });
+  NativeMemoryWriter rectangularWriter;
+  terrain::StageAdapter rectangularStage(rectangularWriter);
+  (void)terrain::WriteHeightBlockFile(rectangularStage,rectangularGrid);
+  Check(rectangularGrid.reads == 129 * 257, "streaming writer reads each sample exactly once");
+  Check(rectangularWriter.largestWrite <= 32769, "streaming writer bounded block/index write");
+  Check(rectangularWriter.bytes.size() <= terrain::HeightBlockFile::MaximumBytes(129,257),
+      "stage respects maximum size");
+  auto rectangularReader = std::make_shared<MemoryHeightReader>(rectangularWriter.bytes);
+  auto rectangularFile = std::make_shared<terrain::HeightBlockFile>(rectangularReader);
+  Check(rectangularFile->BlockRows() == 2 && rectangularFile->BlockColumns() == 3,
+      "rectangular stage partial edges");
+  rectangularFile->VerifyAll();
+
+  // LRU budget and stable file identity, including weak ownership.
+  terrain::HeightBlockCache cache(65536,2);
+  auto const before = rectangularReader->Reads();
+  Near(cache.HeightAt(rectangularFile,0,0),0,0,"cache first sample");
+  Near(cache.HeightAt(rectangularFile,10,20),14,1e-10,"cache shared block");
+  Check(rectangularReader->Reads() == before + 1 && cache.SampleBytes() == 32768,
+      "cache hit avoids repeat reading");
+  Near(cache.HeightAt(rectangularFile,0,128),25.6,1e-10,"cache second block");
+  Check(cache.EntryCount() == 2 && cache.SampleBytes() == 65536,"cache exact full budget");
+  (void)cache.HeightAt(rectangularFile,0,0); // touch A, B now oldest.
+  Check(std::isnan(cache.HeightAt(rectangularFile,128,256)),"partial missing edge cached");
+  Check(cache.EntryCount() == 2 && cache.SampleBytes() == 32770,"entry bound evicts oldest");
+  auto const beforeHit = rectangularReader->Reads();
+  (void)cache.HeightAt(rectangularFile,0,0);
+  Check(rectangularReader->Reads() == beforeHit,"recently used block retained");
+  (void)cache.HeightAt(rectangularFile,0,128);
+  Check(rectangularReader->Reads() == beforeHit + 1,"evicted block reloaded");
+  Check(cache.SampleBytes() <= 65536 && cache.EntryCount() <= 2,"cache stays bounded");
+  terrain::HeightBlockCache tinyCache(2,2);
+  (void)tinyCache.HeightAt(rectangularFile,0,0);
+  Check(tinyCache.EntryCount() == 0,"block above budget is not retained");
+  (void)tinyCache.HeightAt(rectangularFile,128,256);
+  Check(tinyCache.SampleBytes() == 2,"edge block uses actual sample bytes");
+  terrain::HeightBlockCache disabled(0);
+  (void)disabled.HeightAt(rectangularFile,0,0);
+  Check(disabled.SampleBytes() == 0 && disabled.EntryCount() == 0,"disabled cache");
+  ThrowsOutOfRange([&] { (void)cache.HeightAt(rectangularFile,129,0); },"cache sample bounds");
+  ThrowsRuntimeError([&] { (void)cache.HeightAt(rectangularFile,0,128,contourStop.get_token()); },
+      "cache hit honors cancellation");
+  cache.Clear();
+  Check(cache.SampleBytes() == 0 && cache.EntryCount() == 0,"cache clear");
+  Throws([] { terrain::HeightBlockCache invalid(terrain::HeightBlockCache::kMaxSampleBytes+1); },
+      "cache budget upper bound");
+
+  auto immutableReader = std::make_shared<MemoryHeightReader>(goldenFile);
+  auto immutableFile = std::make_shared<terrain::HeightBlockFile>(immutableReader);
+  Near(cache.HeightAt(immutableFile,0,0),0,0,"first record value");
+  auto replacedReader = std::make_shared<MemoryHeightReader>(BuildEgbFixture(2,4,
+      {terrain::CompressHeightBlock(std::vector<std::uint16_t>(8,5050),2,4)}));
+  auto replacedFile = std::make_shared<terrain::HeightBlockFile>(replacedReader);
+  Near(cache.HeightAt(replacedFile,0,0),10,0,"new opened record cannot hit old cache");
+  // Aliasing shared_ptr instances can share ownership but identify two
+  // distinct immutable records; the cache must distinguish them.
+  using FilePair = std::pair<terrain::HeightBlockFile, terrain::HeightBlockFile>;
+  auto pair = std::make_shared<FilePair>(*immutableFile, *replacedFile);
+  std::shared_ptr<terrain::HeightBlockFile const> aliasA(pair, &pair->first);
+  std::shared_ptr<terrain::HeightBlockFile const> aliasB(pair, &pair->second);
+  Near(cache.HeightAt(aliasA,0,0),0,0,"cache alias first record");
+  Near(cache.HeightAt(aliasB,0,0),10,0,"cache alias second record");
+  std::weak_ptr<terrain::HeightBlockFile> weakFile = replacedFile;
+  replacedFile.reset();
+  Check(weakFile.expired(),"cached samples do not pin record handles");
+  auto damagedReader = std::make_shared<MemoryHeightReader>(goldenFile);
+  auto damagedFile = std::make_shared<terrain::HeightBlockFile>(damagedReader);
+  damagedReader->Flip(goldenFile.size()-1);
+  auto const entriesBeforeFailure = cache.EntryCount();
+  ThrowsRuntimeError([&] { (void)cache.HeightAt(damagedFile,0,0); },"cache rejects corrupt input");
+  Check(cache.EntryCount() == entriesBeforeFailure,"failed read never inserted");
+
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file/cache: " << g_checks << " checks passed\n";
   return 0;
 }

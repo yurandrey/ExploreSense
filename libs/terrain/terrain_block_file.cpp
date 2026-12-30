@@ -4,6 +4,7 @@
 #include "terrain/terrain_surface.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -33,6 +34,12 @@ std::uint32_t ReadWord(std::span<std::uint8_t const, 4> bytes)
   return v;
 }
 
+void PutWord(std::span<std::uint8_t, 4> bytes, std::uint32_t value)
+{
+  for (std::size_t i = 0; i < bytes.size(); ++i)
+    bytes[i] = static_cast<std::uint8_t>(value >> (24 - 8 * i));
+}
+
 void ReadExact(IHeightBlockReader const & reader, std::uint64_t size, std::uint64_t offset,
                std::span<std::uint8_t> bytes, std::stop_token stop)
 {
@@ -50,6 +57,67 @@ std::uint64_t HeightBlockFile::MaximumBytes(std::size_t rows, std::size_t column
 {
   ValidateDimensions(rows, columns);
   return kHeader + Blocks(rows) * Blocks(columns) * (kEntry + 1) + 2 * rows * columns;
+}
+
+Sha256Digest WriteHeightBlockFile(IHeightBlockStage & stage, IRegularNodeGrid const & grid,
+                                  std::uint64_t base, std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto const rows = grid.Rows(), columns = grid.Columns();
+  ValidateDimensions(rows, columns);
+  if (grid.GetDatum() != Datum::Egm2008)
+    throw std::invalid_argument("EGM2008 grid required");
+  if (base > std::numeric_limits<std::uint64_t>::max() - HeightBlockFile::MaximumBytes(rows, columns) ||
+      stage.Size() != base)
+    throw std::invalid_argument("Expected exclusive empty EGB1 stage");
+
+  auto const across = Blocks(columns), down = Blocks(rows);
+  std::vector<std::uint8_t> hashed(kPrefix + kEntry * across * down);
+  PutWord(std::span(hashed).first<4>(), 0x45474231);
+  PutWord(std::span(hashed).subspan<4, 4>(), static_cast<std::uint32_t>(rows));
+  PutWord(std::span(hashed).subspan<8, 4>(), static_cast<std::uint32_t>(columns));
+
+  // Keep the stage unrecognizable until all compressed blocks are written.
+  std::vector<std::uint8_t> header(kHeader + kEntry * across * down, 0);
+  stage.Write(base, header);
+  std::uint64_t offset = base + header.size();
+  for (std::size_t by = 0; by < down; ++by)
+    for (std::size_t bx = 0; bx < across; ++bx)
+    {
+      CheckCancelled(stop);
+      auto const nr = Extent(rows, by), nc = Extent(columns, bx);
+      std::vector<std::uint16_t> codes(nr * nc);
+      for (std::size_t row = 0; row < nr; ++row)
+      {
+        CheckCancelled(stop);
+        for (std::size_t col = 0; col < nc; ++col)
+          codes[row * nc + col] = QuantizeHeight(grid.HeightAt(
+              by * kHeightBlockSide + row, bx * kHeightBlockSide + col));
+      }
+      auto const block = CompressHeightBlock(codes, nr, nc, stop);
+      auto entry = std::span(hashed).subspan(kPrefix + (by * across + bx) * kEntry, kEntry);
+      PutWord(entry.first<4>(), static_cast<std::uint32_t>(block.size()));
+      auto const hash = Sha256(block);
+      std::copy(hash.begin(), hash.end(), entry.begin() + 4);
+      CheckCancelled(stop);
+      stage.Write(offset, block);
+      offset += block.size();
+    }
+  CheckCancelled(stop);
+  if (grid.Rows() != rows || grid.Columns() != columns || grid.GetDatum() != Datum::Egm2008 ||
+      stage.Size() != offset)
+    throw std::runtime_error("EGB1 stage or source changed");
+  auto const digest = Sha256(hashed);
+  std::copy_n(hashed.begin(), kPrefix, header.begin());
+  std::copy(digest.begin(), digest.end(), header.begin() + kPrefix);
+  std::copy(hashed.begin() + kPrefix, hashed.end(), header.begin() + kHeader);
+  stage.Write(base, header);
+  CheckCancelled(stop);
+  stage.Flush();
+  CheckCancelled(stop);
+  if (stage.Size() != offset)
+    throw std::runtime_error("EGB1 stage length changed");
+  return digest;
 }
 
 HeightBlockFile::HeightBlockFile(std::shared_ptr<IHeightBlockReader const> reader,
