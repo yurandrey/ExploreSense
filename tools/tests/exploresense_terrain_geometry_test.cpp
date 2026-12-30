@@ -12,6 +12,7 @@
 #include "terrain/terrain_block_file.hpp"
 #include "terrain/terrain_block_cache.hpp"
 #include "terrain/terrain_io_adapters.hpp"
+#include "terrain/terrain_copernicus_record.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -1307,6 +1308,122 @@ int main()
   ThrowsRuntimeError([&] { (void)cache.HeightAt(damagedFile,0,0); },"cache rejects corrupt input");
   Check(cache.EntryCount() == entriesBeforeFailure,"failed read never inserted");
 
-  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file/cache: " << g_checks << " checks passed\n";
+  using terrain::CopernicusManifest;
+  using terrain::CopernicusProduct;
+  using terrain::CopernicusLayout;
+  using terrain::TileKey;
+  // Independent Java-compatible manifest including NUL and surrogate pair.
+  auto const manifestBytes = HexBytes(
+      "45534434000b43524f505045445f434f470005474c4f3930000832303236c080c3a9000745474d32303038"
+      "000dc2a92044454d20eda0bdedb7ba0000000000989680171c8cf6c34fabaa36d44159c03b84b91f81d9b1b8867d0a8aa169fa897c5bc8");
+  auto const manifest = CopernicusManifest::Create(CopernicusProduct::Glo90,
+      CopernicusLayout::CroppedCog, std::u16string{u'2',u'0',u'2',u'6',0,u'\u00e9'},
+      u"\u00a9 DEM \U0001f5fa", 10000000);
+  Check(manifest.Bytes() == manifestBytes, "ESD4 matches independent modified UTF fixture");
+  auto const parsedManifest = CopernicusManifest::Parse(manifestBytes);
+  Check(parsedManifest.Release() == manifest.Release() && parsedManifest.Attribution() == manifest.Attribution(),
+      "ESD4 Unicode round trip");
+  Check(parsedManifest.Binding() == manifest.Binding() && parsedManifest.Budget() == 10000000,
+      "ESD4 original binding and budget");
+  Check(parsedManifest.Product() == CopernicusProduct::Glo90 &&
+      parsedManifest.Layout() == CopernicusLayout::CroppedCog, "ESD4 product and layout");
+  MemoryHeightReader manifestReader(manifestBytes);
+  Check(CopernicusManifest::Read(manifestReader).Bytes() == manifestBytes, "ESD4 positional reader");
+  ThrowsRuntimeError([&] { (void)CopernicusManifest::Read(manifestReader,contourStop.get_token()); },
+      "manifest read cancellation");
+  auto corruptManifest = manifestBytes;
+  corruptManifest.back() ^= 1;
+  ThrowsRuntimeError([&] { (void)CopernicusManifest::Parse(corruptManifest); }, "manifest digest mismatch");
+  auto rehashManifest = [](std::vector<std::uint8_t> bytes) {
+    bytes.resize(bytes.size()-32);
+    auto const digest=terrain::Sha256(bytes);
+    bytes.insert(bytes.end(),digest.begin(),digest.end());
+    return bytes;
+  };
+  auto badUtf = manifestBytes;
+  badUtf[30] = 0xff;
+  ThrowsRuntimeError([&] { (void)CopernicusManifest::Parse(rehashManifest(badUtf)); }, "malformed modified UTF rejected");
+  auto legacyManifest = manifestBytes;
+  legacyManifest[3] = 0x33;
+  ThrowsRuntimeError([&] { (void)CopernicusManifest::Parse(rehashManifest(legacyManifest)); }, "legacy manifest not misread");
+  Throws([] { (void)CopernicusManifest::Create(CopernicusProduct::Glo90,CopernicusLayout::ClosedDged,
+      u" ",u"fixture",10000000); }, "blank release rejected");
+  Throws([] { (void)CopernicusManifest::Create(CopernicusProduct::Glo90,CopernicusLayout::ClosedDged,
+      u"r",u"fixture",1); }, "manifest quota minimum");
+  Throws([] { (void)CopernicusManifest::Create(CopernicusProduct::Glo90,CopernicusLayout::ClosedDged,
+      u"r",u"fixture",CopernicusManifest::kMaxBudget+1); }, "manifest quota maximum");
+  Check(TileKey(-90,-180).RecordName()=="S90W180.estb" && TileKey(0,0).RecordName()=="N00E000.estb",
+      "canonical record names");
+  Throws([] { (void)TileKey(90,0); }, "invalid tile latitude");
+  Throws([] { (void)TileKey(0,180); }, "invalid tile longitude");
+  Check(terrain::CopernicusRows(CopernicusProduct::Glo30)==3601, "GLO30 rows");
+  std::vector<std::pair<int,std::size_t>> const widths{{49,1201},{50,801},{60,601},{70,401},{80,241},{85,121}};
+  for (auto const & [south,width] : widths)
+  {
+    Check(terrain::CopernicusColumns(CopernicusProduct::Glo90,TileKey(south,0))==width,
+        "native longitude band");
+    Check(terrain::CopernicusColumns(CopernicusProduct::Glo90,TileKey(-south-1,0))==width,
+        "southern native longitude band");
+  }
+
+  // Full-sized polar GLO90 grid keeps the test cheap while exercising
+  // actual product dimensions, partial block edges and negative tile key.
+  TileKey const polarKey(-90,-180);
+  class PolarGrid final : public terrain::IRegularNodeGrid
+  {
+  public:
+    explicit PolarGrid(bool valid) : m_valid(valid) {}
+    terrain::Datum GetDatum() const override { return terrain::Datum::Egm2008; }
+    std::size_t Rows() const override { return 1201; }
+    std::size_t Columns() const override { return 121; }
+    double LatitudeAt(std::size_t r) const override { return -89.0-static_cast<double>(r)/1200.0; }
+    double LongitudeAt(std::size_t c) const override { return -180.0+static_cast<double>(c)/120.0; }
+    double HeightAt(std::size_t r,std::size_t c) const override
+    {
+      return m_valid && (r==1200 || c==120) ? std::numeric_limits<double>::quiet_NaN() : 12.4;
+    }
+  private:
+    bool m_valid;
+  };
+  PolarGrid const polarGrid(true), invalidPolarGrid(false);
+  NativeMemoryWriter polarWriter;
+  terrain::StageAdapter polarStage(polarWriter);
+  terrain::WriteCopernicusRecord(polarStage,manifest,polarKey,polarGrid);
+  Check(polarWriter.bytes.size() < manifest.MaximumRecordBytes(polarKey), "EST4 compressed record within bound");
+  Check(polarWriter.bytes[0]==0x45 && polarWriter.bytes[3]==0x34, "EST4 envelope magic");
+  auto polarReader=std::make_shared<MemoryHeightReader>(polarWriter.bytes);
+  auto polarRecord=terrain::OpenCopernicusRecord(polarReader,manifest,polarKey);
+  Check(polarReader->Reads()==3, "EST4 envelope and index only at open");
+  Check(polarRecord->Rows()==1201 && polarRecord->Columns()==121, "EST4 expected dimensions");
+  polarRecord->VerifyAll();
+  terrain::HeightBlockCache polarCache;
+  Near(polarCache.HeightAt(polarRecord,0,0),12.4,1e-10,"EST4 sample");
+  Check(std::isnan(polarCache.HeightAt(polarRecord,1200,0)), "cropped south node remains missing");
+  Check(std::isnan(polarCache.HeightAt(polarRecord,0,120)), "cropped east node remains missing");
+  ThrowsRuntimeError([&] { (void)terrain::OpenCopernicusRecord(polarReader,manifest,TileKey(-89,-180)); },
+      "EST4 wrong coordinate rejected");
+  auto const otherManifest=CopernicusManifest::Create(CopernicusProduct::Glo90,
+      CopernicusLayout::CroppedCog,u"other",u"fixture",10000000);
+  ThrowsRuntimeError([&] { (void)terrain::OpenCopernicusRecord(polarReader,otherManifest,polarKey); },
+      "EST4 wrong selected manifest rejected");
+  auto changedEnvelope=std::make_shared<MemoryHeightReader>(polarWriter.bytes);
+  changedEnvelope->Flip(44);
+  ThrowsRuntimeError([&] { (void)terrain::OpenCopernicusRecord(changedEnvelope,manifest,polarKey); },
+      "EST4 index binding mismatch");
+  NativeMemoryWriter invalidPolarWriter;
+  terrain::StageAdapter invalidPolarStage(invalidPolarWriter);
+  Throws([&] { terrain::WriteCopernicusRecord(invalidPolarStage,manifest,polarKey,invalidPolarGrid); },
+      "cropped writer rejects nonmissing artificial edge");
+  Check(invalidPolarWriter.bytes.empty(), "invalid crop rejected before stage writes");
+  Throws([&] { terrain::WriteCopernicusRecord(invalidPolarStage,manifest,TileKey(-89,-180),polarGrid); },
+      "wrong grid registration rejected");
+  // A rehashed EGB1 file is not proof of valid cropped-edge geometry.
+  auto invalidCropReader=std::make_shared<MemoryHeightReader>(goldenFile);
+  auto invalidCrop=std::make_shared<terrain::HeightBlockFile>(invalidCropReader,0,std::stop_token{},
+      terrain::BlockBoundary::CroppedSouthEast);
+  terrain::HeightBlockCache invalidCropCache;
+  ThrowsRuntimeError([&] { (void)invalidCropCache.HeightAt(invalidCrop,0,0); }, "cropped block checked before caching");
+  Check(invalidCropCache.EntryCount()==0, "invalid crop not cached");
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file/cache/manifest: " << g_checks << " checks passed\n";
   return 0;
 }

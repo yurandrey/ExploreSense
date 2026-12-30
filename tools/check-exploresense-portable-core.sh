@@ -19,6 +19,7 @@ trap 'rm -rf "$work"' EXIT
   libs/terrain/terrain_height_block.cpp \
   libs/terrain/terrain_block_file.cpp \
   libs/terrain/terrain_block_cache.cpp \
+  libs/terrain/terrain_copernicus_record.cpp \
   libs/terrain/terrain_sha256.cpp \
   tools/tests/exploresense_terrain_geometry_test.cpp \
   -lz -o "$work/exploresense-terrain-geometry"

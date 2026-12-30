@@ -39,6 +39,8 @@ public:
 Sha256Digest WriteHeightBlockFile(IHeightBlockStage & stage, IRegularNodeGrid const & grid,
                                   std::uint64_t base = 0, std::stop_token stop = {});
 
+enum class BlockBoundary { Closed, CroppedSouthEast };
+
 // EGB1 payload reader. The surrounding record still owns provenance and
 // file publication. Header/index SHA-256 verified at open; block SHA-256
 // checked on every read before decoding. No eager loading of tile samples.
@@ -46,7 +48,8 @@ class HeightBlockFile
 {
 public:
   explicit HeightBlockFile(std::shared_ptr<IHeightBlockReader const> reader,
-                           std::uint64_t base = 0, std::stop_token stop = {});
+                           std::uint64_t base = 0, std::stop_token stop = {},
+                           BlockBoundary boundary = BlockBoundary::Closed);
   static std::uint64_t MaximumBytes(std::size_t rows, std::size_t columns);
 
   std::size_t Rows() const { return m_rows; }
@@ -68,6 +71,7 @@ private:
   std::shared_ptr<IHeightBlockReader const> m_reader;
   std::uint64_t m_size = 0;
   std::size_t m_rows = 0, m_columns = 0, m_across = 0, m_down = 0;
+  BlockBoundary m_boundary;
   Sha256Digest m_indexHash{};
   std::vector<Entry> m_entries;
 };

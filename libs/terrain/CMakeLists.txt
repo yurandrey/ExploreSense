@@ -28,6 +28,8 @@ set(SRC
   terrain_block_cache.cpp
   terrain_block_cache.hpp
   terrain_io_adapters.hpp
+  terrain_copernicus_record.hpp
+  terrain_copernicus_record.cpp
   terrain_sha256.cpp
   terrain_sha256.hpp
 )

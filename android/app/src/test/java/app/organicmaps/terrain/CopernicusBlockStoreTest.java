@@ -34,6 +34,19 @@ public final class CopernicusBlockStoreTest
   private static TerrainSurface.Reading at(CopernicusTerrainSource s,double lat,double lon) throws IOException
   { return s.elevation(new TerrainGeometry.Point(lat,lon)); }
 
+  @Test public void nativeManifestGoldenVector() throws IOException
+  {
+    File root=folder.newFolder();
+    var description=new CopernicusStore.Description(PRODUCT,"2026"+(char)0+"\u00e9",
+        "\u00a9 DEM \ud83d\uddfa",10000000L,CopernicusStore.Layout.CROPPED_COG,BLOCKS);
+    CopernicusStore.create(root,description);
+    byte[] expected=java.util.HexFormat.of().parseHex(
+        "45534434000b43524f505045445f434f470005474c4f3930000832303236c080c3a9000745474d32303038"
+        +"000dc2a92044454d20eda0bdedb7ba0000000000989680171c8cf6c34fabaa36d44159c03b84b91f81d9b1b8867d0a8aa169fa897c5bc8");
+    assertArrayEquals(expected,java.nio.file.Files.readAllBytes(new File(root,"dataset.esd").toPath()));
+    assertEquals(description,CopernicusStore.open(root).description());
+  }
+
   @Test public void compressedImportReopenAndActualQuota() throws IOException
   {
     File root=folder.newFolder();

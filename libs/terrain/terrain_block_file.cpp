@@ -121,11 +121,11 @@ Sha256Digest WriteHeightBlockFile(IHeightBlockStage & stage, IRegularNodeGrid co
 }
 
 HeightBlockFile::HeightBlockFile(std::shared_ptr<IHeightBlockReader const> reader,
-                                 std::uint64_t base, std::stop_token stop)
-  : m_reader(std::move(reader))
+                                 std::uint64_t base, std::stop_token stop, BlockBoundary boundary)
+  : m_reader(std::move(reader)), m_boundary(boundary)
 {
-  if (!m_reader)
-    throw std::invalid_argument("Missing EGB1 reader");
+  if (!m_reader || (boundary != BlockBoundary::Closed && boundary != BlockBoundary::CroppedSouthEast))
+    throw std::invalid_argument("Invalid EGB1 reader or boundary policy");
   CheckCancelled(stop);
   m_size = m_reader->Size();
   std::array<std::uint8_t, kHeader> header{};
@@ -178,7 +178,21 @@ std::vector<std::uint16_t> HeightBlockFile::ReadBlock(std::size_t by, std::size_
   ReadExact(*m_reader, m_size, entry.offset, bytes, stop);
   if (Sha256(bytes) != entry.hash)
     throw std::runtime_error("EGB1 block checksum mismatch");
-  return DecompressHeightBlock(bytes, Extent(m_rows, by), Extent(m_columns, bx), stop);
+  auto const nr = Extent(m_rows, by), nc = Extent(m_columns, bx);
+  auto codes = DecompressHeightBlock(bytes, nr, nc, stop);
+  if (m_boundary == BlockBoundary::CroppedSouthEast)
+  {
+    if (by + 1 == m_down)
+      for (std::size_t c = 0; c < nc; ++c)
+        if (codes[(nr - 1) * nc + c] != kMissingHeightCode)
+          throw std::runtime_error("Invalid cropped south boundary");
+    if (bx + 1 == m_across)
+      for (std::size_t r = 0; r < nr; ++r)
+        if (codes[r * nc + nc - 1] != kMissingHeightCode)
+          throw std::runtime_error("Invalid cropped east boundary");
+  }
+  CheckCancelled(stop);
+  return codes;
 }
 
 void HeightBlockFile::VerifyAll(std::stop_token stop) const
