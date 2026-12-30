@@ -24,6 +24,7 @@ struct DemSession
 };
 using Session=std::variant<std::unique_ptr<DemSession>,std::unique_ptr<Egm2008Grid>>;
 std::mutex g_mutex;
+std::mutex g_importMutex;
 std::map<jlong,Session> g_sessions;
 jlong g_next=1;
 // Bound aggregate caches and geoid memory, not just individual allocations.
@@ -105,6 +106,46 @@ template<class T> T & Get(jlong handle)
 
 extern "C"
 {
+JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeImportDownloadedTile(
+    JNIEnv * env,jclass,jstring root,jint south,jint west,jstring input,jobject stop)
+{
+  // Independent of the surface/geoid registry; one importer at a time.
+  // Never call a Java callback while holding the registry mutex.
+  try
+  {
+    std::unique_lock lock(g_importMutex,std::try_to_lock);
+    if(!lock.owns_lock()) throw std::runtime_error("DEM importer busy");
+    if(!stop) throw std::invalid_argument("Missing cancellation");
+    auto const directory=Path(env,root),file=Path(env,input);
+    auto cls=env->GetObjectClass(stop);
+    if(!cls) return -1;
+    auto method=env->GetMethodID(cls,"getAsBoolean","()Z");
+    env->DeleteLocalRef(cls);
+    if(!method) return -1;
+    auto checkpoint=[&] {
+      auto const cancelled=env->CallBooleanMethod(stop,method);
+      if(env->ExceptionCheck()) throw std::runtime_error("DEM checkpoint exception");
+      if(cancelled==JNI_TRUE)
+      {
+        Raise(env,"java/io/InterruptedIOException","DEM import cancelled");
+        throw std::runtime_error("DEM import cancelled");
+      }
+    };
+    auto const result=ImportTerrainTile(directory,TileKey(south,west),file,{},checkpoint);
+    switch(result)
+    {
+    case TerrainPublication::Published: return 0;
+    case TerrainPublication::AlreadyExists: return 1;
+    case TerrainPublication::UnknownOutcome: return 2;
+    }
+    throw std::runtime_error("Unknown publication");
+  }
+  catch(std::bad_alloc const &) { Raise(env,"java/lang/OutOfMemoryError","Native DEM allocation"); }
+  catch(std::invalid_argument const &) { Raise(env,"java/lang/IllegalArgumentException","Invalid DEM import argument"); }
+  catch(...) { Raise(env,"java/io/IOException","Native DEM import failed"); }
+  return -1;
+}
+
 JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeOpenSurface(
     JNIEnv * env,jclass,jstring path,jlong cache)
 {

@@ -157,6 +157,62 @@ public final class NativeTerrainBridgeTest
     }
   }
 
+  @Test public void productionDownloadUsesNativeImportAndCancellation() throws Exception
+  {
+    File parent=folder.newFolder(),scratch=folder.newFolder();
+    var catalog=TerrainCatalog.production(parent);
+    var provider=TerrainDownload.Provider.GLO90;
+    var key=new TerrainTileKey(85,30);
+    var region=new TerrainRegion(85.1,30.1,85.9,30.9);
+    long budget=64L*1024*1024;
+    File input=CopernicusTiffFixture.writeFixture(folder.newFile(),key,true,true,true,
+        ByteOrder.LITTLE_ENDIAN,false,0);
+    catalog.createCopernicus(provider.id(),provider.description(budget));
+    File root=new File(parent,provider.id());
+    var review=TerrainDownload.prepare(catalog,provider,region,budget);
+    var requests=new java.util.ArrayList<String>();
+    TerrainDownload.Transport transport=url->{
+      requests.add(url.toString());
+      if(url.toString().equals(provider.index().toString()))
+        return new java.io.ByteArrayInputStream((provider.name(key)+"\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+      if(url.toString().equals(provider.tile(key).toString())) return new java.io.FileInputStream(input);
+      throw new IOException("Unexpected tile");
+    };
+    // Lease contention proves the production downloader did not use Java fallback.
+    try(var held=NativeTerrain.openSurface(root,0))
+    {
+      assertNotNull(held.info());
+      assertThrows(IOException.class,()->TerrainDownload.download(catalog,review,scratch,transport,
+          (a,b,c)->{},()->false));
+    }
+    assertEquals(0,catalog.list().get(0).dataset().tiles());
+    assertEquals(0,scratch.list().length);
+    var checkpoints=new java.util.concurrent.atomic.AtomicInteger();
+    assertThrows(java.io.InterruptedIOException.class,()->catalog.importDownloadedCopernicus(
+        provider.id(),key,input,()->checkpoints.incrementAndGet()>=10));
+    assertTrue(checkpoints.get()>=10);
+    assertEquals(0,catalog.list().get(0).dataset().tiles());
+    assertEquals(0,catalog.list().get(0).dataset().interruptedImports());
+    requests.clear();
+    var result=TerrainDownload.download(catalog,review,scratch,transport,(a,b,c)->{},()->false);
+    assertEquals(1,result.imported());
+    assertEquals(8,result.unavailable().size());
+    assertEquals(2,requests.size());
+    assertEquals(0,scratch.list().length);
+    assertNull(catalog.selectedId());
+    catalog.verify(provider.id()); // Java verifies native EST4 publication.
+    catalog.select(provider.id());
+    var point=new TerrainGeometry.Point(85.5,30.5);
+    var expected=catalog.calculate(65536,source->source.elevation(point));
+    try(var surface=NativeTerrain.openSurface(root,65536))
+    {
+      assertTrue(expected.available());
+      assertEquals(expected.heightMeters(),surface.elevation(85.5,30.5).heightMeters(),1e-8);
+    }
+    assertFalse(catalog.importDownloadedCopernicus(provider.id(),key,input,()->false));
+    assertTrue(new File(root,"N85E030.estb").isFile());
+  }
+
   @Test public void nativePressureReferenceSession() throws Exception
   {
     final long second=1_000_000_000L;

@@ -5,6 +5,7 @@
 #include "exploresense_api/reference_network.hpp"
 
 #include <filesystem>
+#include <functional>
 
 namespace exploresense::platform
 {
@@ -36,8 +37,11 @@ TerrainPublication PublishTerrainTile(std::filesystem::path const & root,
     terrain::TileKey key, terrain::IRegularNodeGrid const & grid, std::stop_token stop = {});
 // Import a locally acquired immutable TIFF. Provider identity/authentication
 // and downloading are separate responsibilities of the acquisition adapter.
+// Optional synchronous checkpoint may throw to cancel at file I/O and
+// before publication. It runs on the calling worker, never another thread.
 TerrainPublication ImportTerrainTile(std::filesystem::path const & root,
-    terrain::TileKey key, std::filesystem::path const & tiff, std::stop_token stop = {});
+    terrain::TileKey key, std::filesystem::path const & tiff, std::stop_token stop = {},
+    std::function<void()> checkpoint = {});
 // Exact logical identity of a Copernicus 2021 AWS COG tile. A provider
 // adapter must resolve only this identity, not user-supplied URLs.
 api::ReferenceResource CopernicusAwsResource(terrain::CopernicusProduct product,terrain::TileKey key);

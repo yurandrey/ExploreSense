@@ -31,7 +31,8 @@ ContentResolver file import, persisted selection, TerrainData route/profile
 path, cancellation, verification and no-selection behavior. Run offline
 with airplane mode enabled after boot. A separate application geoid-service test covers missing/ready/damaged and WGS84 normalization.
 A native pressure-reference session test adds quality transitions, expiry and handle lifecycle.
-Verify all seven test names in fresh
+A production-download handoff test exercises fixture transport, cancellation and native publication.
+Verify all eight test names in fresh
 JUnit XML; missing/skipped/failing required tests are errors. No test-only
 code in production source sets. Test files remain only in the wiped CI AVD.
 

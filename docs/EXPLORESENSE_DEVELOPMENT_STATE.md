@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.1 — production Copernicus download handoff (2026-12-30)
+
+Source d094f59: Linux portable job and Repository Check 52831204269 passed, Windows and Java still running at start of this slice. Emulator retry 52831204223 was checking out dependencies. New source routes reviewed production ESD4 provider downloads from existing allowlisted HTTPS transport into native verified import, adds synchronous cancellation checkpoints and host/ART production batch test. Eight required instrumentation cases on next emulator checkpoint. Existing manual/legacy import and network rules unchanged. No new emulator request while previous run active, no user APK request. Verification pending.
+
+
 ## V0.5.1 — native automatic pressure reference (2026-12-30)
 
 Source a4d15f5 passed [Core Check 52829635925](https://github.com/yurandrey/ExploreSense/actions/runs/52829635925) and Repository Check 52829636041. First Emulator Check 52828492565 failed before tests because the protobuf worktree lacked arena.cc; pinned upstream contains it. Added force/pin/worktree preflight on disposable CI runner and authorized emulator retry marker. PhoneMeasurements now calls native automatic pressure reference; existing GNSS validation and lifecycle retained, host/ART regression tests added. Seven mandatory instrumentation tests. Verification pending; no device APK request.

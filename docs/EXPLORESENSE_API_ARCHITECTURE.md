@@ -689,3 +689,27 @@ provisional (stricter than old Java). Host/ART tests cover parity in
 consistent windows, stale/invalid input, hold/expiry, reset and isolation.
 Other Java measurement algorithms remain for now; no full Sensor API
 runtime integration yet.
+
+## Production Copernicus acquisition handoff (V0.5.1)
+
+The existing Android HTTPS transport and reviewed provider batch remain
+authoritative for URL, index, request and response policy. Production
+ESD4 provider downloads now hand the already acquired immutable private
+TIFF to native ImportTerrainTile through JNI; no second source-file copy,
+new network path, or automatic fallback on native failure. The app
+catalog monitor spans native import; the native dataset lease prevents
+cooperating competing readers/writers. Native importer verifies existing
+EST4 before reporting AlreadyExists, refuses interrupted stages, bounds
+writes and verifies all output blocks before atomic publication.
+Cancellation is synchronous on the calling worker at file reads, staged
+writes, flush and immediately before commit. No Java callback during final
+rename/sync, no worker thread attachment, no registry mutex during import.
+Catalog scan or CPU decode between checkpoints may delay cancellation.
+Unknown publication is surfaced as IOException requiring inventory review.
+Legacy ESD2/3 and manual import retain their current Java behavior,
+including exact duplicate-content conflict comparison. The earlier
+portable ReferenceGate range acquisition is still not the live transport.
+Host/ART regression tests use the exact production batch with an offline
+fixture transport, verify native lease contention, cancellation cleanup,
+Java reading native EST4, no automatic selection, and no redundant fetch.
+Live provider HTTPS and real datasets remain unverified.

@@ -211,7 +211,7 @@ public final class TerrainDownload
           TerrainVisibility.check(stop);
           if(!created)
           { catalog.createCopernicus(provider.id(),provider.description(review.budget()));created=true; }
-          if(catalog.importCopernicus(provider.id(),key,stage)) imported++;
+          if(catalog.importDownloadedCopernicus(provider.id(),key,stage,stop)) imported++;
           else present++;
         }
         finally

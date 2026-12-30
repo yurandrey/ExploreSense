@@ -96,6 +96,28 @@ public final class NativeTerrain
     if(file==null) throw new IllegalArgumentException("Missing geoid file");
     return new Geoid(file);
   }
+  /** Import an already acquired immutable private TIFF, without a second
+   * input copy or network request. Existing verified tile is not replaced.
+   * Checkpoint executes on this worker; no callback after commit begins. */
+  public static boolean importDownloadedTile(File directory,int south,int west,File input,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(directory==null || input==null || stop==null)
+      throw new IllegalArgumentException("Missing DEM import");
+    java.util.function.BooleanSupplier cancelled=()->Thread.currentThread().isInterrupted() || stop.getAsBoolean();
+    if(cancelled.getAsBoolean()) throw new java.io.InterruptedIOException("DEM import cancelled");
+    int result=nativeImportDownloadedTile(directory.getCanonicalPath(),south,west,
+        input.getCanonicalPath(),cancelled);
+    return switch(result)
+    {
+      case 0 -> true;
+      case 1 -> false;
+      case 2 -> throw new IOException("DEM publication outcome unknown; review local inventory");
+      default -> throw new IOException("Unknown DEM import status");
+    };
+  }
+  private static native int nativeImportDownloadedTile(String directory,int south,int west,String input,
+      java.util.function.BooleanSupplier stop) throws IOException;
   private static native long nativeOpenSurface(String path,long cacheBytes) throws IOException;
   private static native long nativeOpenGeoid(String path) throws IOException;
   private static native String[] nativeInfo(long handle) throws IOException;

@@ -271,6 +271,31 @@ public final class TerrainCatalog
     }
   }
 
+  /** Reviewed provider downloads only. Manual imports retain their exact
+   * conflict-comparison contract. Legacy encodings use the legacy importer. */
+  boolean importDownloadedCopernicus(String id,TerrainTileKey key,File data,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      mutable();
+      TerrainVisibility.check(stop);
+      var opened=active(id);
+      if(opened.cop==null) throw new IOException("Selected dataset is not Copernicus");
+      if(!production || !opened.cop.blocked()) return opened.cop.importTile(key,data);
+      if(!TerrainDownload.reservedId(id) ||
+          opened.cop.description().layout()!=CopernicusStore.Layout.CROPPED_COG)
+        throw new IOException("Not a provider dataset");
+      calculating=true;
+      try
+      {
+        return app.organicmaps.sdk.terrain.NativeTerrain.importDownloadedTile(
+            child(id),key.south(),key.west(),data,stop);
+      }
+      finally { calculating=false; }
+    }
+  }
+
   public void verify(String id) throws IOException
   {
     synchronized(LOCK)

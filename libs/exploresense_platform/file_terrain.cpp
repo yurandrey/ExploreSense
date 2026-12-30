@@ -49,8 +49,9 @@ bool CanonicalName(std::string const & name)
 class LocalReader
 {
 public:
-  LocalReader(fs::path const & path,std::shared_ptr<void const> lease,std::uint64_t limit)
-    : m_lease(std::move(lease))
+  LocalReader(fs::path const & path,std::shared_ptr<void const> lease,std::uint64_t limit,
+      std::function<void()> checkpoint)
+    : m_lease(std::move(lease)),m_checkpoint(std::move(checkpoint))
   {
     if(!PlainFile(path)) throw std::runtime_error("Nonregular or aliased DEM file");
     m_size=fs::file_size(path);
@@ -61,6 +62,7 @@ public:
   std::uint64_t Size() const { return m_size; }
   void Read(std::uint64_t offset,void * out,std::size_t count) const
   {
+    if(m_checkpoint) m_checkpoint();
     if(offset>m_size || count>m_size-offset) throw std::runtime_error("DEM read range");
     m_file.clear();
     m_file.seekg(static_cast<std::streamoff>(offset));
@@ -69,19 +71,21 @@ public:
   }
 private:
   std::shared_ptr<void const> m_lease;
+  std::function<void()> m_checkpoint;
   mutable std::ifstream m_file;
   std::uint64_t m_size=0;
 };
 std::shared_ptr<IHeightBlockReader const> OpenLocal(fs::path const & path,
-    std::shared_ptr<void const> lease,std::uint64_t limit)
+    std::shared_ptr<void const> lease,std::uint64_t limit,std::function<void()> checkpoint={})
 {
   return std::make_shared<ReaderAdapter<LocalReader>>(
-      std::make_unique<LocalReader>(path,std::move(lease),limit));
+      std::make_unique<LocalReader>(path,std::move(lease),limit,std::move(checkpoint)));
 }
 class NativeStage final : public IHeightBlockStage
 {
 public:
-  NativeStage(fs::path path,std::uint64_t limit) : m_path(std::move(path)),m_limit(limit)
+  NativeStage(fs::path path,std::uint64_t limit,std::function<void()> checkpoint={})
+    : m_path(std::move(path)),m_limit(limit),m_checkpoint(std::move(checkpoint))
   {
 #ifdef _WIN32
     m_handle=CreateFileW(m_path.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,
@@ -107,6 +111,7 @@ public:
   std::uint64_t Size() const override { return m_size; }
   void Write(std::uint64_t offset,std::span<std::uint8_t const> bytes) override
   {
+    if(m_checkpoint) m_checkpoint();
     if(offset>m_size || offset>m_limit || bytes.size()>m_limit-offset)
       throw std::runtime_error("DEM staging range");
     auto const end=offset+bytes.size();
@@ -138,6 +143,7 @@ public:
   }
   void Flush() override
   {
+    if(m_checkpoint) m_checkpoint();
 #ifdef _WIN32
     if(!FlushFileBuffers(m_handle)) throw std::runtime_error("DEM stage flush");
 #else
@@ -167,6 +173,7 @@ private:
   }
   fs::path m_path;
   std::uint64_t m_limit,m_size=0;
+  std::function<void()> m_checkpoint;
   bool m_cleanup=true;
 #ifdef _WIN32
   HANDLE m_handle=INVALID_HANDLE_VALUE;
@@ -217,19 +224,22 @@ TerrainPublication Publish(NativeStage & stage,fs::path const & target,std::stop
                                               TerrainPublication::UnknownOutcome;
 }
 TerrainPublication WriteTile(FileTerrainDirectory const & directory,CopernicusManifest const & manifest,
-    std::uint64_t used,TileKey key,IRegularNodeGrid const & grid,std::stop_token stop)
+    std::uint64_t used,TileKey key,IRegularNodeGrid const & grid,std::stop_token stop,
+    std::function<void()> const & checkpoint={})
 {
+  if(checkpoint) checkpoint();
   auto const remaining=manifest.Budget()-used;
   auto const limit=std::min(remaining,manifest.MaximumRecordBytes(key));
   if(limit==0) throw std::runtime_error("DEM quota exhausted");
   auto const root=directory.Root();
-  NativeStage stage(StagePath(root),limit);
+  NativeStage stage(StagePath(root),limit,checkpoint);
   WriteCopernicusRecord(stage,manifest,key,grid,stop);
   stage.Close();
   {
-    auto reader=OpenLocal(stage.Path(),{},limit);
+    auto reader=OpenLocal(stage.Path(),{},limit,checkpoint);
     OpenCopernicusRecord(reader,manifest,key,stop)->VerifyAll(stop);
   }
+  if(checkpoint) checkpoint();
   return Publish(stage,root/key.RecordName(),stop);
 }
 }  // namespace
@@ -296,21 +306,31 @@ TerrainPublication PublishTerrainTile(fs::path const & root,TileKey key,IRegular
   return WriteTile(*directory,manifest,used,key,grid,stop);
 }
 TerrainPublication ImportTerrainTile(fs::path const & root,TileKey key,fs::path const & tiff,
-                                     std::stop_token stop)
+                                     std::stop_token stop,std::function<void()> checkpoint)
 {
   CheckCancelled(stop);
+  if(checkpoint) checkpoint();
   auto directory=std::make_shared<FileTerrainDirectory>(root);
   auto const manifest=CopernicusManifest::Read(*OpenLocal(directory->Root()/"dataset.esd",{},
-                                                          CopernicusManifest::kMaxBytes),stop);
+                                                          CopernicusManifest::kMaxBytes,checkpoint),stop);
   std::uint64_t used=0;
   {
     CopernicusCatalog catalog(directory,0,stop);
-    if(catalog.Contains(key)) return TerrainPublication::AlreadyExists;
+    if(checkpoint) checkpoint();
+    if(catalog.Coverage().interruptedImports!=0)
+      throw std::runtime_error("Review interrupted imports before continuing");
+    if(catalog.Contains(key))
+    {
+      OpenCopernicusRecord(OpenLocal(directory->Root()/key.RecordName(),{},
+          manifest.MaximumRecordBytes(key),checkpoint),manifest,key,stop)->VerifyAll(stop);
+      if(checkpoint) checkpoint();
+      return TerrainPublication::AlreadyExists;
+    }
     used=catalog.Coverage().recordBytes;
   }
-  auto const grid=CopernicusImportGrid::Read(*OpenLocal(tiff,{},CopernicusImportGrid::kMaxFileBytes),
+  auto const grid=CopernicusImportGrid::Read(*OpenLocal(tiff,{},CopernicusImportGrid::kMaxFileBytes,checkpoint),
       key,manifest.Product(),manifest.Layout(),stop);
-  return WriteTile(*directory,manifest,used,key,grid,stop);
+  return WriteTile(*directory,manifest,used,key,grid,stop,checkpoint);
 }
 api::ReferenceResource CopernicusAwsResource(CopernicusProduct product,TileKey key)
 {
