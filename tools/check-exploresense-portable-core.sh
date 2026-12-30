@@ -22,6 +22,7 @@ trap 'rm -rf "$work"' EXIT
   libs/terrain/terrain_copernicus_record.cpp \
   libs/terrain/terrain_copernicus_catalog.cpp \
   libs/terrain/terrain_copernicus_surface.cpp \
+  libs/terrain/terrain_coverage.cpp \
   libs/terrain/terrain_sha256.cpp \
   tools/tests/exploresense_terrain_geometry_test.cpp \
   -lz -o "$work/exploresense-terrain-geometry"

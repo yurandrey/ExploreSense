@@ -34,6 +34,8 @@ set(SRC
   terrain_copernicus_catalog.cpp
   terrain_copernicus_surface.hpp
   terrain_copernicus_surface.cpp
+  terrain_coverage.hpp
+  terrain_coverage.cpp
   terrain_sha256.cpp
   terrain_sha256.hpp
 )

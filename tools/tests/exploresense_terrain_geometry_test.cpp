@@ -15,6 +15,7 @@
 #include "terrain/terrain_copernicus_record.hpp"
 #include "terrain/terrain_copernicus_catalog.hpp"
 #include "terrain/terrain_copernicus_surface.hpp"
+#include "terrain/terrain_coverage.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -1632,6 +1633,109 @@ int main()
   }
   ThrowsRuntimeError([&]{terrain::CopernicusCatalog invalid(quotaDirectory);},"aggregate quota checked");
 
-  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file/cache/manifest/catalog/surface: " << g_checks << " checks passed\n";
+  // Shared route coverage fixtures mirror RouteTerrainCorridorTest and
+  // RouteTerrainDownloadTest; independent dense probes check the cap bound.
+  auto includesTile=[](std::vector<TileKey> const & keys,TileKey key) {
+    return std::find(keys.begin(),keys.end(),key)!=keys.end();
+  };
+  auto corridor=[&](double radius,std::vector<Point> const & route) {
+    return terrain::RouteCorridorTiles(route,radius);
+  };
+  auto const longRoute=corridor(12000,{Point(.1,.1),Point(.1,3.9)});
+  for(int w=-1;w<=4;++w)
+    Check(includesTile(longRoute,TileKey(0,w)),"continuous corridor includes interior and end caps");
+  Check(!includesTile(longRoute,TileKey(3,2)),"corridor excludes remote tile");
+  auto const bent=corridor(10000,{Point(.5,.5),Point(.5,4.5),Point(4.5,4.5)});
+  Check(includesTile(bent,TileKey(0,2))&&includesTile(bent,TileKey(2,4)),"bent route includes both legs");
+  Check(!includesTile(bent,TileKey(2,2)),"bent route does not fill bounding rectangle");
+  Point const routeFrom(59.9,179.7),routeTo(60.3,-179.6);
+  auto const seamKeys=corridor(30000,{routeFrom,routeTo});
+  Check(seamKeys==corridor(30000,{routeTo,routeFrom}),"corridor reversal invariant");
+  Check(std::none_of(seamKeys.begin(),seamKeys.end(),[](auto k){return std::abs(k.West())<170;}),
+      "corridor wraps date line without unrelated tiles");
+  Arc const seamArc(routeFrom,routeTo);
+  bool denseCovered=true;
+  for(int i=0;i<=100;++i)
+    for(int b=0;b<360;b+=10)
+    {
+      auto const target=terrain::Destination(seamArc.At(static_cast<double>(i)/100.0),b,30000);
+      TileKey const owner(std::min(89,static_cast<int>(std::floor(target.latitude()))),
+                          static_cast<int>(std::floor(target.longitude())));
+      denseCovered &= includesTile(seamKeys,owner);
+    }
+  Check(denseCovered,"3636 independent dense corridor probes covered");
+  auto const poleKeys=corridor(15000,{Point(89.95,10),Point(89.96,20)});
+  Check(poleKeys.size()==360,"pole cap covers all longitude tiles");
+  for(int w=-180;w<180;++w)
+    Check(includesTile(poleKeys,TileKey(89,w)),"north pole closed cap");
+  auto const southPoleKeys=corridor(15000,{Point(-89.95,10),Point(-89.96,20)});
+  Check(southPoleKeys.size()==360,"south pole cap covers all longitude tiles");
+  std::vector<Point> const repeatedRoute{Point(1,1),Point(1,1)};
+  Throws([&]{(void)corridor(1000,repeatedRoute);},"empty route rejected");
+  Throws([&]{(void)corridor(0,{Point(1,1),Point(2,2)});},"zero corridor radius rejected");
+  Throws([&]{(void)corridor(500001,{Point(1,1),Point(2,2)});},"corridor radius bounded");
+  Throws([&]{(void)corridor(std::numeric_limits<double>::quiet_NaN(),{Point(1,1),Point(2,2)});},
+      "nonfinite corridor radius rejected");
+  Throws([&]{(void)corridor(500000,{Point(89.9,0),Point(89.9,1)});},"corridor tile limit fails closed");
+  ThrowsRuntimeError([&]{(void)terrain::RouteCorridorTiles(repeatedRoute,1000,contourStop.get_token());},
+      "corridor cancellation");
+
+  auto owners=[&](double lat,double lon){return terrain::CroppedSampleOwners(CopernicusProduct::Glo90,Point(lat,lon));};
+  Check(owners(85.5,30.5)==std::vector<TileKey>{TileKey(85,30)},"profile interior owner");
+  Check(owners(85,30)==std::vector<TileKey>{TileKey(84,30)},"profile exact south owner");
+  Check(owners(85.5,31)==std::vector<TileKey>{TileKey(85,31)},"profile exact east owner");
+  Check(owners(85.0001,30.999)==std::vector<TileKey>{TileKey(84,30),TileKey(84,31),TileKey(85,30),TileKey(85,31)},
+      "profile corner four owners");
+  Check(owners(85.0001,30.994)==std::vector<TileKey>{TileKey(84,30),TileKey(85,30),TileKey(85,31)},
+      "profile south row native width");
+  Check(owners(85.5,31-1.0/120)==std::vector<TileKey>{TileKey(85,30)},"zero-weight east owner not required");
+  Check(owners(85.5,179.999)==std::vector<TileKey>{TileKey(85,-180),TileKey(85,179)},"profile date line owners");
+  Check(owners(90,180)==std::vector<TileKey>{TileKey(89,0)}&&owners(-90,20).empty(),"profile polar ownership");
+
+  using terrain::CoveragePurpose;
+  std::vector<Point> const localRoute{Point(85.5,30.2),Point(85.5,30.3)};
+  auto const opensBeforePlan=bothDirectory->opens;
+  auto const localPlan=terrain::PlanRouteCoverage(*both,localRoute,1000);
+  Check(localPlan.primary==std::vector<TileKey>{TileKey(85,30)},"corridor primary coverage");
+  Check(localPlan.halo==std::vector<TileKey>{TileKey(84,30),TileKey(84,31),TileKey(85,31)},"corridor interpolation halo");
+  Check(localPlan.missingPrimary.empty()&&localPlan.missingHalo==std::vector<TileKey>{TileKey(84,31),TileKey(85,31)},
+      "installed primary and halo skipped");
+  Check(localPlan.missingRecordBytes==manifest.MaximumRecordBytes(TileKey(84,31))+manifest.MaximumRecordBytes(TileKey(85,31)),
+      "coverage size uses native width and exact missing set");
+  Check(localPlan.manifestBinding==manifest.Binding()&&localPlan.remainingBudget==manifest.Budget()-both->Coverage().recordBytes,
+      "coverage review bound to selected manifest and remaining quota");
+  Check(localPlan.CanImport()&&!localPlan.RecordsPresent(),"missing data within budget");
+  auto const samplePlan=terrain::PlanRouteCoverage(*both,localRoute,0);
+  Check(samplePlan.primary==localPlan.primary&&samplePlan.halo.empty()&&samplePlan.RecordsPresent()&&
+      samplePlan.missingRecordBytes==0,"profile plan has exact installed owners");
+  Check(bothDirectory->opens==opensBeforePlan,"coverage planning opens no additional records");
+  std::vector<TileKey> const seamPrimary{TileKey(85,179),TileKey(85,179)};
+  auto const derivativePlan=terrain::PlanCoverage(*both,seamPrimary,CoveragePurpose::Derivatives);
+  Check(derivativePlan.primary.size()==1&&derivativePlan.halo.size()==8&&includesTile(derivativePlan.halo,TileKey(86,-180)),
+      "derivative halo wraps and deduplicates");
+  std::vector<TileKey> const polarPrimary{TileKey(89,100)};
+  auto const polePlan=terrain::PlanCoverage(*both,polarPrimary,CoveragePurpose::Interpolation);
+  Check(includesTile(polePlan.halo,TileKey(89,0)),"coverage includes canonical pole owner");
+  auto const blockedPlan=terrain::PlanCoverage(catalog,polarPrimary,CoveragePurpose::Interior);
+  Check(blockedPlan.interruptedImports==1&&!blockedPlan.CanImport(),"interrupted stage prevents import");
+  std::vector<TileKey> const worldSubset{TileKey(0,0),TileKey(0,1),TileKey(0,2),TileKey(0,3)};
+  auto const quotaPlan=terrain::PlanCoverage(*both,worldSubset,CoveragePurpose::Interior);
+  Check(!quotaPlan.FitsBudget()&&!quotaPlan.CanImport(),"coverage quota uses conservative bytes");
+  ThrowsRuntimeError([&]{(void)terrain::PlanRouteCoverage(*both,localRoute,1000,contourStop.get_token());},
+      "coverage cancellation");
+  std::vector<Point> const ownerRoute{Point(84.95,179.8),Point(85.12,-179.7)};
+  auto const ownerPlan=terrain::PlanRouteCoverage(*both,ownerRoute,10000);
+  Arc const ownerArc(ownerRoute[0],ownerRoute[1]);
+  bool allOwners=true;
+  for(int i=0;i<=50;++i)
+    for(int b=0;b<360;b+=15)
+    {
+      auto const point=terrain::Destination(ownerArc.At(static_cast<double>(i)/50.0),b,10000);
+      for(auto key:terrain::CroppedSampleOwners(CopernicusProduct::Glo90,point))
+        allOwners &= includesTile(ownerPlan.primary,key)||includesTile(ownerPlan.halo,key);
+    }
+  Check(allOwners,"1224 independent corridor probes include all interpolating owners");
+
+  std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file/cache/manifest/catalog/surface/coverage: " << g_checks << " checks passed\n";
   return 0;
 }

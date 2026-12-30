@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "terrain/terrain_coverage.hpp"
+
+#include "terrain/terrain_profile.hpp"
+#include "terrain/terrain_visibility.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <numbers>
+#include <set>
+#include <stdexcept>
+
+namespace terrain
+{
+namespace
+{
+using Keys = std::set<TileKey, TileKeyLess>;
+constexpr double kRad = std::numbers::pi_v<double> / 180.0;
+constexpr double kSubarc = 1000.0, kEpsDegrees = 1e-9, kEpsDot = 2e-14;
+constexpr std::size_t kMaxCaps = 100000, kMaxCandidates = 5000000;
+
+void Add(Keys & keys, int south, int west)
+{
+  if (south >= -90 && south <= 89)
+    keys.emplace(south, ((west + 180) % 360 + 360) % 360 - 180);
+}
+
+std::vector<TileKey> Vector(Keys const & keys) { return {keys.begin(), keys.end()}; }
+
+bool Intersects(Point const & center, double angle, TileKey key)
+{
+  double distance = 180.0;
+  for (int shift = -1; shift <= 1; ++shift)
+  {
+    double const x = center.longitude() + 360.0 * shift;
+    double const closest = std::clamp(x, static_cast<double>(key.West()),
+                                     static_cast<double>(key.West() + 1));
+    distance = std::min(distance, std::abs(x - closest));
+  }
+  double const phi = center.latitude() * kRad;
+  double const a = std::sin(phi), b = std::cos(phi) * std::cos(distance * kRad);
+  double const lo = key.South() * kRad, hi = (key.South() + 1) * kRad;
+  double best = std::max(a * std::sin(lo) + b * std::cos(lo),
+                         a * std::sin(hi) + b * std::cos(hi));
+  double const optimum = std::atan2(a, b);
+  if (optimum >= lo && optimum <= hi) best = std::max(best, std::hypot(a, b));
+  return best + kEpsDot >= std::cos(angle);
+}
+
+void AddCap(Point const & center, double radius, Keys & result, std::size_t & candidates,
+            std::stop_token stop)
+{
+  double const angle = radius / kEarthRadiusMeters;
+  double const delta = angle / kRad;
+  double const lat = center.latitude(), lon = center.longitude();
+  int const s0 = std::max(-90, static_cast<int>(std::floor(lat - delta - kEpsDegrees)));
+  int const s1 = std::min(89, static_cast<int>(std::floor(lat + delta + kEpsDegrees)));
+  double const spread = std::abs(lat) + delta >= 90.0 - kEpsDegrees ? 180.0 :
+      std::asin(std::min(1.0, std::sin(angle) / std::cos(lat * kRad))) / kRad;
+  int const w0 = spread >= 180.0 ? -180 : static_cast<int>(std::floor(lon - spread - kEpsDegrees));
+  int const w1 = spread >= 180.0 ? 179 : static_cast<int>(std::floor(lon + spread + kEpsDegrees));
+  for (int s = s0; s <= s1; ++s)
+    for (int w = w0; w <= w1; ++w)
+    {
+      CheckCancelled(stop);
+      if (++candidates > kMaxCandidates) throw std::invalid_argument("Corridor work limit");
+      TileKey const key(s, ((w + 180) % 360 + 360) % 360 - 180);
+      if (!result.contains(key) && Intersects(center, angle, key))
+      {
+        result.insert(key);
+        if (result.size() > kMaxRouteOwnerTiles) throw std::invalid_argument("Corridor tile limit");
+      }
+    }
+}
+
+double Snap(double value)
+{
+  double const nearest = std::round(value);
+  return std::abs(value - nearest) < 1e-9 ? nearest : value;
+}
+
+void RowOwners(CopernicusProduct product, TileKey key, double longitude, Keys & keys)
+{
+  double const n = static_cast<double>(CopernicusColumns(product, key) - 1);
+  double const lon = key.West() == 179 && longitude == -180.0 ? 180.0 : longitude;
+  double const x = Snap((lon - key.West()) * n);
+  if (!(x >= 0.0 && x <= n)) throw std::invalid_argument("Invalid COG sampling coordinate");
+  if (x < n) keys.insert(key);
+  if (x > n - 1.0) Add(keys, key.South(), key.West() + 1);
+}
+}  // namespace
+
+std::vector<TileKey> RouteCorridorTiles(std::span<Point const> vertices, double radius,
+    std::stop_token stop)
+{
+  if (vertices.size() < 2 || vertices.size() > kMaxProfileSamples ||
+      !(radius > 0.0 && radius <= kMaxVisibilityDistanceMeters))
+    throw std::invalid_argument("Invalid route corridor");
+  CheckCancelled(stop);
+  Keys result;
+  std::size_t caps = 0, candidates = 0;
+  for (std::size_t i = 1; i < vertices.size(); ++i)
+  {
+    CheckCancelled(stop);
+    Arc const arc(vertices[i - 1], vertices[i]);
+    double const length = arc.DistanceMeters();
+    if (length == 0.0) continue;
+    double const countValue = std::ceil(length / kSubarc);
+    if (countValue > static_cast<double>(kMaxCaps - caps))
+      throw std::invalid_argument("Corridor cap limit");
+    auto const count = static_cast<std::size_t>(countValue);
+    caps += count;
+    double const capRadius = radius + length / (2.0 * static_cast<double>(count));
+    for (std::size_t j = 0; j < count; ++j)
+      AddCap(arc.At((static_cast<double>(j) + 0.5) / static_cast<double>(count)),
+             capRadius, result, candidates, stop);
+  }
+  if (caps == 0) throw std::invalid_argument("Empty route geometry");
+  CheckCancelled(stop);
+  return Vector(result);
+}
+
+std::vector<TileKey> CroppedSampleOwners(CopernicusProduct product, Point const & point)
+{
+  auto const n = static_cast<double>(CopernicusRows(product) - 1);
+  if (point.latitude() == -90.0) return {};
+  int const south = static_cast<int>(std::ceil(point.latitude())) - 1;
+  int const west = static_cast<int>(std::floor(point.longitude()));
+  double const y = Snap((south + 1 - point.latitude()) * n);
+  Keys keys;
+  if (y == n)
+  {
+    if (south > -90) RowOwners(product, TileKey(south - 1, west), point.longitude(), keys);
+  }
+  else
+  {
+    double const row = std::floor(y);
+    RowOwners(product, TileKey(south, west), point.longitude(), keys);
+    if (y != row && row + 1.0 == n && south > -90)
+      RowOwners(product, TileKey(south - 1, west), point.longitude(), keys);
+  }
+  return Vector(keys);
+}
+
+CoveragePlan PlanCoverage(CopernicusCatalog const & catalog, std::span<TileKey const> primary,
+    CoveragePurpose purpose, std::stop_token stop)
+{
+  if (primary.empty() || primary.size() > CopernicusCatalog::kMaxTiles ||
+      (purpose != CoveragePurpose::Interior && purpose != CoveragePurpose::Interpolation &&
+       purpose != CoveragePurpose::Derivatives))
+    throw std::invalid_argument("Invalid coverage request");
+  CheckCancelled(stop);
+  Keys main(primary.begin(), primary.end()), required = main;
+  auto const & manifest = catalog.Manifest();
+  auto const & inventory = catalog.Coverage();
+  bool const cropped = manifest.Layout() == CopernicusLayout::CroppedCog;
+  for (auto key : main)
+  {
+    CheckCancelled(stop);
+    if (purpose == CoveragePurpose::Derivatives)
+      for (int ds = -1; ds <= 1; ++ds)
+        for (int dw = -1; dw <= 1; ++dw)
+          Add(required, key.South() + ds, key.West() + dw);
+    else if (purpose == CoveragePurpose::Interpolation && cropped)
+    {
+      Add(required, key.South(), key.West() + 1);
+      Add(required, key.South() - 1, key.West());
+      Add(required, key.South() - 1, key.West() + 1);
+    }
+    if (purpose != CoveragePurpose::Interior)
+    {
+      if (key.South() == 89) Add(required, 89, 0);
+      if (key.South() == -90 && !cropped) Add(required, -90, 0);
+    }
+  }
+  CoveragePlan plan{};
+  plan.manifestBinding = manifest.Binding();
+  plan.primary = Vector(main);
+  plan.remainingBudget = inventory.budget - inventory.recordBytes;
+  plan.interruptedImports = inventory.interruptedImports;
+  for (auto key : required)
+  {
+    CheckCancelled(stop);
+    bool const isPrimary = main.contains(key);
+    if (!isPrimary) plan.halo.push_back(key);
+    if (!catalog.Contains(key))
+    {
+      (isPrimary ? plan.missingPrimary : plan.missingHalo).push_back(key);
+      auto const bytes = manifest.MaximumRecordBytes(key);
+      if (bytes > std::numeric_limits<std::uint64_t>::max() - plan.missingRecordBytes)
+        throw std::runtime_error("Coverage size overflow");
+      plan.missingRecordBytes += bytes;
+    }
+  }
+  CheckCancelled(stop);
+  return plan;
+}
+
+CoveragePlan PlanRouteCoverage(CopernicusCatalog const & catalog, std::span<Point const> vertices,
+    double radius, std::stop_token stop)
+{
+  if (vertices.size() < 2 || vertices.size() > kMaxProfileSamples ||
+      !(radius >= 0.0 && radius <= kMaxVisibilityDistanceMeters))
+    throw std::invalid_argument("Invalid route coverage");
+  if (radius > 0.0)
+    return PlanCoverage(catalog, RouteCorridorTiles(vertices, radius, stop),
+                        CoveragePurpose::Interpolation, stop);
+  // Managed download products use cropped COG. A closed grid has alternative
+  // owners on boundaries, so do not silently apply the cropped owner model.
+  if (catalog.Manifest().Layout() != CopernicusLayout::CroppedCog)
+    throw std::invalid_argument("Profile acquisition requires cropped COG");
+  auto const product = catalog.Manifest().Product();
+  auto const positions = SampleProfileGeometry(std::vector<Point>(vertices.begin(), vertices.end()),
+      product == CopernicusProduct::Glo30 ? 30.0 : 90.0, kMaxProfileSamples, stop);
+  if (!(positions.back().distanceMeters > 0.0)) throw std::invalid_argument("Empty route geometry");
+  Keys keys;
+  for (auto const & position : positions)
+  {
+    CheckCancelled(stop);
+    auto const owners = CroppedSampleOwners(product, position.point);
+    keys.insert(owners.begin(), owners.end());
+    if (keys.size() > kMaxRouteOwnerTiles) throw std::invalid_argument("Route tile limit");
+  }
+  return PlanCoverage(catalog, Vector(keys), CoveragePurpose::Interior, stop);
+}
+}  // namespace terrain
