@@ -79,6 +79,41 @@ public class TrackMeasurementGraphTest
     catch (IllegalArgumentException expected) {}
   }
 
+  @Test public void normalizedAltitudeStatsOnlyUseKnownIntervals()
+  {
+    var g=TrackMeasurementGraph.altitudeProfile(TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE,new double[]{
+        0,0,1000,0,0,0,-10,2,1,
+        0,1,2000,10,0,.001,0,2,1,
+        0,3,4000,30,0,.003,100,2,1,
+        0,4,5000,40,0,.004,90,2,1,
+        1,0,9000,40,1,1,1000,2,1});
+    var stats=g.heightStatistics();
+    assertEquals(2,stats.knownIntervals());
+    assertEquals(20,stats.knownDistanceMeters(),0);
+    assertEquals(10,stats.ascentMeters(),0);
+    assertEquals(10,stats.descentMeters(),0);
+    assertEquals(-10,g.minimum,0);
+    assertEquals(1000,g.maximum,0);
+    var single=TrackMeasurementGraph.altitudeProfile(TrackMeasurements.Field.BAROMETER_EGM2008_ALTITUDE,
+        new double[]{0,0,1000,0,0,0,0,1,1});
+    assertTrue(Double.isNaN(single.heightStatistics().ascentMeters()));
+    assertTrue(Double.isNaN(single.heightStatistics().descentMeters()));
+  }
+
+  @Test public void normalizedGraphCannotClaimOtherProviderOrRawValue()
+  {
+    var gnss=TrackMeasurements.Field.GNSS_EGM2008_ALTITUDE;
+    var baro=TrackMeasurements.Field.BAROMETER_EGM2008_ALTITUDE;
+    assertThrows(IllegalArgumentException.class,()->TrackMeasurementGraph.altitudeProfile(gnss,
+        new double[]{0,0,1000,0,0,0,1,4,1}));
+    assertThrows(IllegalArgumentException.class,()->TrackMeasurementGraph.altitudeProfile(gnss,
+        new double[]{0,0,1000,0,0,0,1,2,0}));
+    assertThrows(IllegalArgumentException.class,()->TrackMeasurementGraph.altitudeProfile(baro,
+        new double[]{0,0,1000,0,0,0,1,2,1}));
+    assertThrows(IllegalArgumentException.class,()->TrackMeasurementGraph.altitudeProfile(baro,
+        new double[]{0,0,1000,0,0,0,-501,1,1}));
+  }
+
   @Test public void invalidGraphRejected()
   {
     for (double[] d : new double[][]{ {}, {1}, {0,0,1000,0,0,0,Double.NaN,1,0},
