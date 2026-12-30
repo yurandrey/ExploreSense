@@ -72,4 +72,13 @@ std::vector<RasterPixel> CalculateMapRasterRows(IElevationSurface const & surfac
 // Straight ARGB8888 preview palette; no-data and missing tiles transparent.
 // Renderer controls opacity, blending, filtering and final style.
 std::uint32_t MapRasterArgb(MapRasterLayer layer, RasterPixel const & pixel);
+// Legend values: degrees for slope/aspect, percent for hillshade.
+// Aspect -1 denotes flat ground. Colors are straight ARGB, before map
+// opacity; shadow equals lit for non-composite modes. No DEM access.
+struct MapRasterLegendEntry
+{
+  int value;
+  std::uint32_t litArgb, shadowArgb;
+};
+std::vector<MapRasterLegendEntry> MapRasterLegend(MapRasterLayer layer);
 }  // namespace terrain

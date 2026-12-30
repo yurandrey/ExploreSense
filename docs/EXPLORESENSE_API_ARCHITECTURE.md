@@ -1087,3 +1087,23 @@ recalculation for opacity alone. Contour/hachure selection remains
 independent. Final legends and independent lighting strength are not
 implemented. Tests cover palette, missing data, equal sample count and
 JNI pixel parity. Full graphics qualification still pending.
+
+### V0.5.2 shared palette legend
+
+MapRasterLegend derives exact straight-ARGB samples via MapRasterArgb
+(no duplicate color table). Slope samples every 15 degrees, aspect every
+45 degrees plus flat, hillshade 0/25/50/75/100 percent relative light.
+Shaded variants show lit and shadow endpoints for each value. The
+small JNI query does not acquire the terrain session mutex or read
+files. The temporary Android layer dialog displays these samples and
+updates when the pending layer changes; labels state true downhill
+azimuth, relative illumination, missing transparency and pre-opacity
+colors. No permanent map overlay legend yet. Shared portable tests
+and host/ART packet tests verify exact palette and flat semantics.
+ 
+Drape Compile Check is an independent Linux production CMake target
+checkpoint, not a desktop application build, not a graphics execution
+test and not Android qualification. The disposable checkout sets local
+submodule.jndcrash.update=none (Android-only dependency) before the
+normal pinned dependency/bootstrap path. No gitlink changes, substitute
+dependency versions, or modification to Android build behavior.

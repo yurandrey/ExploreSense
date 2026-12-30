@@ -312,6 +312,32 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeO
     return Get<Egm2008Grid>(handle).OrthometricHeight(Point(lat,lon),height);
   });
 }
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeRasterLegend(
+    JNIEnv * env,jclass,jint layer)
+{
+  // Pure palette calculation. Deliberately do not use Guard, whose
+  // registry mutex can be held by a worker performing DEM reads.
+  try
+  {
+    auto const entries=MapRasterLegend(static_cast<MapRasterLayer>(layer));
+    std::array<jint,27> values{};
+    std::size_t i=0;
+    for(auto const & entry:entries)
+    {
+      values.at(i++)=entry.value;
+      values.at(i++)=std::bit_cast<jint>(entry.litArgb);
+      values.at(i++)=std::bit_cast<jint>(entry.shadowArgb);
+    }
+    auto result=env->NewIntArray(static_cast<jsize>(i));
+    if(result) env->SetIntArrayRegion(result,0,static_cast<jsize>(i),values.data());
+    return result;
+  }
+  catch(std::bad_alloc const &) { Raise(env,"java/lang/OutOfMemoryError","Terrain legend allocation"); }
+  catch(std::invalid_argument const &) { Raise(env,"java/lang/IllegalArgumentException","Invalid terrain legend"); }
+  catch(...) { Raise(env,"java/lang/IllegalStateException","Terrain legend unavailable"); }
+  return nullptr;
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeMapRasterRows(
     JNIEnv * env,jclass,jlong handle,jint zoom,jint x,jint y,jint side,jint firstRow,
     jint rowCount,jdouble azimuth,jdouble elevation,jint layer,jintArray argb,jbyteArray status)

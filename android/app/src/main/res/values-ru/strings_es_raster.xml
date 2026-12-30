@@ -11,4 +11,21 @@
   <string name="es_raster_layer_shaded_aspect">Экспозиция + отмывка</string>
   <string name="es_raster_opacity">Непрозрачность: %1$d%%</string>
   <string name="es_raster_layer_current_opacity">Рельеф: %1$s · %2$d%%</string>
+  <string name="es_raster_legend_title">Легенда (образцы цветов)</string>
+  <string name="es_raster_legend_shading">Слева — свет, справа — тень</string>
+  <string name="es_raster_legend_flat">Ровная поверхность</string>
+  <string name="es_raster_legend_direction">%1$s · %2$d°</string>
+  <string name="es_raster_legend_degrees">%1$d°</string>
+  <string name="es_raster_legend_percent">%1$d%%</string>
+  <string name="es_raster_legend_aspect_note">Направление наиболее крутого спуска, от истинного севера.</string>
+  <string name="es_raster_legend_light_note">Относительная освещённость, а не угол уклона.</string>
+  <string name="es_raster_legend_coverage">Цвета без учёта непрозрачности слоя. Пропуски DEM прозрачны.</string>
+  <string name="es_raster_n">С</string>
+  <string name="es_raster_ne">СВ</string>
+  <string name="es_raster_e">В</string>
+  <string name="es_raster_se">ЮВ</string>
+  <string name="es_raster_s">Ю</string>
+  <string name="es_raster_sw">ЮЗ</string>
+  <string name="es_raster_w">З</string>
+  <string name="es_raster_nw">СЗ</string>
 </resources>

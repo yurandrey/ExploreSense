@@ -56,6 +56,21 @@ public final class NativeTerrain
     RasterLayer(int code) { this.code=code; }
     public int code() { return code; }
   }
+  public record RasterLegendEntry(int value,int litArgb,int shadowArgb) {}
+  /** Small pure value query; safe on UI thread, no storage/session lock. */
+  public static java.util.List<RasterLegendEntry> rasterLegend(RasterLayer layer)
+  {
+    if(layer==null) throw new IllegalArgumentException("Missing legend layer");
+    int[] packet=nativeRasterLegend(layer.code());
+    if(packet==null || packet.length==0 || packet.length>27 || packet.length%3!=0)
+      throw new IllegalStateException("Invalid raster legend");
+    var result=new java.util.ArrayList<RasterLegendEntry>(packet.length/3);
+    for(int i=0;i<packet.length;i+=3)
+      result.add(new RasterLegendEntry(packet[i],packet[i+1],packet[i+2]));
+    return java.util.List.copyOf(result);
+  }
+  private static native int[] nativeRasterLegend(int layer);
+
   public enum RasterStatus { AVAILABLE, NO_DATA, NO_TILE, UNSUPPORTED_GEOMETRY }
   public record RasterRequest(int zoom,int x,int y,int side,double azimuth,double elevation)
   {

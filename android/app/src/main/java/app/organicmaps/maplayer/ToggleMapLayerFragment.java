@@ -155,6 +155,12 @@ public class ToggleMapLayerFragment extends Fragment
     }
     choices.check(checked+1);
     content.addView(choices);
+    var legend=new TerrainLegendView(context);
+    legend.showLayer(current);
+    content.addView(legend,new android.widget.LinearLayout.LayoutParams(-1,-2));
+    choices.setOnCheckedChangeListener((group,id)->{
+      if(id>=1 && id<=options.length) legend.showLayer(options[id-1]);
+    });
     var opacityLabel=new android.widget.TextView(context);
     var opacity=new android.widget.SeekBar(context);
     opacity.setMax(90);

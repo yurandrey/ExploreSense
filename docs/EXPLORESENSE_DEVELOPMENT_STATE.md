@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — shared terrain legends and Drape compile checkpoint (2026-12-31)
+
+Source 3969c82 passed all Core Check 52860952430 jobs and Repository Check 52860952444. Added shared palette legend samples (including lit/shadow, flat and true downhill labels), pure JNI query and Android layer-picker presentation, 14 mandatory emulator cases. Initiated separate Linux production Drape target compile to isolate graphics compilation from Android-only Codeberg dependency. Not a full APK or GPU run. DEM source fallback, contour labels, disk cache and physical performance remain open. EGM2008 and Android dependency blockers unresolved. New checks pending.
+
+
 ## V0.5.2 — combined raster layers and adjustable opacity (2026-12-31)
 
 Source 4707194 passed all [Core Check 52859205258](https://github.com/yurandrey/ExploreSense/actions/runs/52859205258) jobs and Repository Check 52859205231. Combined slope/aspect with hillshade in one native derivative pass and texture; independent persisted opacity 10–100% default 45%, no recalculation for opacity-only changes. Added portable and host JNI regression assertions. Contour layers remain independent. No disk cache, automatic GLO30/GLO90 or final labels yet. Full Drape/Android build unverified, EGM2008 and Codeberg remain open. No new APK request in this slice. Verification pending.

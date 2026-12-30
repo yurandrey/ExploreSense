@@ -11,4 +11,21 @@
   <string name="es_raster_layer_shaded_aspect">Aspect + hillshade</string>
   <string name="es_raster_opacity">Opacity: %1$d%%</string>
   <string name="es_raster_layer_current_opacity">Terrain: %1$s · %2$d%%</string>
+  <string name="es_raster_legend_title">Legend (sample colors)</string>
+  <string name="es_raster_legend_shading">Left: lit · right: shadow</string>
+  <string name="es_raster_legend_flat">Flat ground</string>
+  <string name="es_raster_legend_direction">%1$s · %2$d°</string>
+  <string name="es_raster_legend_degrees">%1$d°</string>
+  <string name="es_raster_legend_percent">%1$d%%</string>
+  <string name="es_raster_legend_aspect_note">Direction of steepest descent, from true north.</string>
+  <string name="es_raster_legend_light_note">Relative illumination, not slope angle.</string>
+  <string name="es_raster_legend_coverage">Colors are shown before map opacity. Missing DEM data is transparent.</string>
+  <string name="es_raster_n">N</string>
+  <string name="es_raster_ne">NE</string>
+  <string name="es_raster_e">E</string>
+  <string name="es_raster_se">SE</string>
+  <string name="es_raster_s">S</string>
+  <string name="es_raster_sw">SW</string>
+  <string name="es_raster_w">W</string>
+  <string name="es_raster_nw">NW</string>
 </resources>

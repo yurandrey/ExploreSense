@@ -438,6 +438,35 @@ public final class NativeTerrainBridgeTest
     assertEquals(0,missing[4],0);
   }
 
+  @Test public void rasterLegendMatchesNativePalette()
+  {
+    var slope=NativeTerrain.rasterLegend(NativeTerrain.RasterLayer.SLOPE);
+    assertEquals(7,slope.size());
+    assertEquals(0,slope.get(0).value());
+    assertEquals(0xff309640,slope.get(0).litArgb());
+    assertEquals(90,slope.get(6).value());
+    assertEquals(0xffff2d40,slope.get(6).litArgb());
+    for(var e:slope) assertEquals(e.litArgb(),e.shadowArgb());
+    var aspect=NativeTerrain.rasterLegend(NativeTerrain.RasterLayer.ASPECT);
+    assertEquals(9,aspect.size());
+    assertEquals(-1,aspect.get(8).value());
+    assertEquals(0xffa0a0a0,aspect.get(8).litArgb());
+    var shaded=NativeTerrain.rasterLegend(NativeTerrain.RasterLayer.SHADED_ASPECT);
+    for(int i=0;i<aspect.size();i++)
+    {
+      assertEquals(aspect.get(i).value(),shaded.get(i).value());
+      assertEquals(aspect.get(i).litArgb(),shaded.get(i).litArgb());
+      assertEquals(0xff,shaded.get(i).shadowArgb()>>>24);
+      assertNotEquals(shaded.get(i).litArgb(),shaded.get(i).shadowArgb());
+    }
+    var light=NativeTerrain.rasterLegend(NativeTerrain.RasterLayer.HILLSHADE);
+    assertEquals(5,light.size());
+    assertEquals(0xff000000,light.get(0).litArgb());
+    assertEquals(0xffffffff,light.get(4).litArgb());
+    assertThrows(UnsupportedOperationException.class,()->light.clear());
+    assertThrows(IllegalArgumentException.class,()->NativeTerrain.rasterLegend(null));
+  }
+
   @Test public void nativePressureReferenceSession() throws Exception
   {
     final long second=1_000_000_000L;

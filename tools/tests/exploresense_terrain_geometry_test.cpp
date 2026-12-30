@@ -340,6 +340,26 @@ void MapRasterTests()
   Throws([&]{(void)MapRasterArgb(MapRasterLayer::ShadedSlope,lit);},"Invalid composite shade");
   Check(!IsMapRasterLayer(static_cast<MapRasterLayer>(99)),"Invalid layer rejected");
   Throws([&]{(void)MapRasterArgb(static_cast<MapRasterLayer>(99),missing.front());},"Invalid layer even on missing data");
+  for(auto layer:{MapRasterLayer::Slope,MapRasterLayer::Aspect,MapRasterLayer::Hillshade,
+                  MapRasterLayer::ShadedSlope,MapRasterLayer::ShadedAspect})
+  {
+    bool const isAspect=layer==MapRasterLayer::Aspect || layer==MapRasterLayer::ShadedAspect;
+    bool const isShade=layer==MapRasterLayer::ShadedSlope || layer==MapRasterLayer::ShadedAspect;
+    auto const legend=MapRasterLegend(layer);
+    Check(legend.size()==(isAspect?9u:layer==MapRasterLayer::Hillshade?5u:7u),"Legend sample count");
+    for(auto const & entry:legend)
+    {
+      RasterPixel pixel{DerivativeStatus::Available,
+          isAspect?30.0f:static_cast<float>(entry.value),
+          entry.value==-1?std::numeric_limits<float>::quiet_NaN():static_cast<float>(entry.value),
+          layer==MapRasterLayer::Hillshade?static_cast<float>(entry.value)/100.0f:1.0f};
+      Check(entry.litArgb==MapRasterArgb(layer,pixel),"Legend uses exact renderer palette");
+      if(isShade) pixel.hillshade=0;
+      Check(entry.shadowArgb==MapRasterArgb(layer,pixel),"Legend uses exact shadow palette");
+    }
+  }
+  Check(MapRasterLegend(MapRasterLayer::Aspect).back().value==-1,"Flat legend is explicit");
+  Throws([]{(void)MapRasterLegend(static_cast<MapRasterLayer>(99));},"Invalid legend layer");
   auto const beforeReads=ramp.Reads();
   auto const colored=CalculateMapTile(ramp,{1,1,{14,8192,8192},{16,MapRasterLayer::Slope,315,30}});
   auto const singleReads=ramp.Reads()-beforeReads;

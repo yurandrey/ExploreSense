@@ -258,4 +258,31 @@ std::uint32_t MapRasterArgb(MapRasterLayer layer, RasterPixel const & pixel)
   }
   throw std::invalid_argument("Invalid map raster color");
 }
+std::vector<MapRasterLegendEntry> MapRasterLegend(MapRasterLayer layer)
+{
+  if(!IsMapRasterLayer(layer)) throw std::invalid_argument("Invalid legend layer");
+  std::vector<MapRasterLegendEntry> entries;
+  bool const aspect=layer==MapRasterLayer::Aspect || layer==MapRasterLayer::ShadedAspect;
+  bool const shaded=layer==MapRasterLayer::ShadedSlope || layer==MapRasterLayer::ShadedAspect;
+  auto add=[&](int value,RasterPixel pixel) {
+    auto const lit=MapRasterArgb(layer,pixel);
+    if(shaded) pixel.hillshade=0;
+    entries.push_back({value,lit,MapRasterArgb(layer,pixel)});
+  };
+  if(layer==MapRasterLayer::Hillshade)
+  {
+    for(int value=0;value<=100;value+=25)
+      add(value,{DerivativeStatus::Available,0,0,static_cast<float>(value)/100.0f});
+  }
+  else if(aspect)
+  {
+    for(int value=0;value<360;value+=45)
+      add(value,{DerivativeStatus::Available,30,static_cast<float>(value),1});
+    add(-1,{DerivativeStatus::Available,0,std::numeric_limits<float>::quiet_NaN(),1});
+  }
+  else
+    for(int value=0;value<=90;value+=15)
+      add(value,{DerivativeStatus::Available,static_cast<float>(value),0,1});
+  return entries;
+}
 }  // namespace terrain

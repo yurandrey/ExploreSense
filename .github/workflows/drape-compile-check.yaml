@@ -1,0 +1,59 @@
+name: ExploreSense Drape Compile Check
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/exploresense-drape-request.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    name: Linux production Drape target
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SKIP_MAP_DOWNLOAD: '1'
+      SKIP_GENERATE_SYMBOLS: '1'
+      SKIP_GENERATE_DRULES: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - name: Pinned desktop dependencies (exclude Android-only jndcrash)
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config submodule.3party/jndcrash.update none
+          for attempt in 1 2 3; do
+            if git submodule update --depth 1 --init --recursive --jobs=8 &&
+               git submodule foreach --recursive 'test "$(git rev-parse HEAD)" = "$sha1"'; then
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then exit 1; fi
+            sleep "$((15 * attempt))"
+          done
+          git -C 3party/protobuf/protobuf restore --source=HEAD --staged --worktree -- .
+          test -s 3party/protobuf/protobuf/src/google/protobuf/arena.cc
+          git submodule status --recursive
+      - name: Install native build tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-declarative-dev qt6-positioning-dev libqt6svg6-dev optipng libfreetype-dev libharfbuzz-dev libicu-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev python3-venv zlib1g-dev
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: exploresense-drape-native
+      - name: Compile real Drape and dependencies
+        shell: bash
+        env:
+          CMAKE_CONFIG: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_UNITY_BUILD=OFF
+        run: |
+          set -euo pipefail
+          tools/unix/build_omim.sh -d -n 2 -p "$RUNNER_TEMP/es-drape" drape_frontend 2>&1 | tee "$RUNNER_TEMP/es-drape-compile.log"
+          find "$RUNNER_TEMP/es-drape" -type f -name 'libdrape_frontend.a' -print | grep .
+      - name: Retain compile log
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: exploresense-drape-compile-log
+          path: ${{ runner.temp }}/es-drape-compile.log
+          if-no-files-found: warn
+          retention-days: 14
