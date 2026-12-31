@@ -297,3 +297,24 @@ design with the user. Compact mobile exception remains available. Include
 visible credit on generated imagery exports per provider guidance. Other
 providers' attribution and acquisition/distribution gates are unchanged.
 No implementation or imagery publication in this documentation checkpoint.
+
+## OSM attribution without startup delay (2026-12-31)
+
+User requests the same clean-map objective for the Map data OSM notice,
+without artificially delaying application startup. OSMF's adopted interactive
+map attribution guideline expressly permits automatic collapse after five
+seconds or map interaction, immediate explicit dismissal, and no repeat
+on return from background: https://osmfoundation.org/wiki/Licence/Attribution_Guidelines#Interactive_maps
+
+Use readable nonmodal initial map credit (e.g. © OpenStreetMap contributors ·
+ODbL) on each actual application startup; start a five-second timer when the
+credit is actually visible, or dismiss earlier upon a genuine map interaction
+or explicit close. Do not block map gestures, delay initialization, prolong a
+splash screen, or count time while the notice is not visible. No redisplay on
+routine background/foreground transitions. Keep offline-accessible full
+attribution, ODbL information and link https://www.openstreetmap.org/copyright
+in the easily located Sources and licenses section and in OSM data metadata.
+Preserve appropriate credits in generated exports and other provider notices.
+Scope: OSM-derived offline maps, not permission to ignore tile-service terms.
+Apply to both the temporary renderer as appropriate and final common renderer.
+This is a documented UI requirement, not a code implementation or acceptance.

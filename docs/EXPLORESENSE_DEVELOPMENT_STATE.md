@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## OSM attribution without artificial startup delay (2026-12-31)
+
+User requests analogous clean-map handling of Map data OSM with no startup delay. OSMF interactive map guideline permits collapse on genuine map interaction, explicit dismissal or after five seconds, without repeat on foreground return. Document nonmodal readable startup map credit, timer from actual visibility, no blocked gestures/extra splash or launch delay, permanent accessible Sources and licenses and ODbL metadata, appropriate export credit. Applies to offline OSM-derived maps and common renderer, not a waiver of tile-service or other provider terms. Documentation only; implementation and device verification remain open.
+
 ## EOX clean-map target across platforms (2026-12-31)
 
 User explicitly requests info-section and metadata-only EOX attribution regardless of screen size/platform. Adopt uniform clean-map target on Android/Linux/Windows; supersedes earlier desktop banner design preference, not licensing obligations. CC BY-NC-SA 3(a) allows reasonable contextual attribution, EOX FAQ requests map credit with compact-mobile exception and noncommercial terms request proximity. Resolve all-platform info-only placement with EOX before shipping noncompact imagery, alongside acquisition/redistribution gate; if unresolved revisit design with user. Preserve full credit, license and processing notices offline and in imagery packs; export credit and other providers unchanged. Documentation only.
