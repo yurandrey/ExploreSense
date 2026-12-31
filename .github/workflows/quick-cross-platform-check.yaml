@@ -58,9 +58,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -x "$QT_HOST_PATH/bin/qmlimportscanner"
-          test -x "$QT_ROOT_DIR/bin/qt-cmake"
-          test -f "$QT_ROOT_DIR/src/android/templates/AndroidManifest.xml"
+          # Qt's host build tools can be in libexec rather than bin.
+          for tool in qmlimportscanner androiddeployqt moc rcc; do
+            if [[ -x "$QT_HOST_PATH/libexec/$tool" ]]; then
+              echo "$tool: $QT_HOST_PATH/libexec/$tool"
+            elif [[ -x "$QT_HOST_PATH/bin/$tool" ]]; then
+              echo "$tool: $QT_HOST_PATH/bin/$tool"
+            else
+              echo "::error::Missing Qt host tool $tool under $QT_HOST_PATH"
+              exit 1
+            fi
+          done
+          test -x "$QT_ROOT_DIR/bin/qt-cmake" || { echo "::error::Missing target qt-cmake"; exit 1; }
+          test -f "$QT_ROOT_DIR/src/android/templates/AndroidManifest.xml" || { echo "::error::Missing target Qt manifest template"; exit 1; }
+          echo "Qt host=$QT_HOST_PATH target=$QT_ROOT_DIR"
+          # Avoid loading target ARM libraries/plugins into Linux host tools.
+          unset QT_PLUGIN_PATH QML2_IMPORT_PATH
+          export LD_LIBRARY_PATH="$QT_HOST_PATH/lib"
+          export PATH="$QT_HOST_PATH/bin:$PATH"
           "$QT_ROOT_DIR/bin/qt-cmake" -S qt/quick_prototype -B "$RUNNER_TEMP/quick-arm64" -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug -DANDROID_ABI=arm64-v8a -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
             -DANDROID_SDK_ROOT="$ANDROID_HOME" \
