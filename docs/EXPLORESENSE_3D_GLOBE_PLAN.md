@@ -164,8 +164,8 @@ for whole-Earth scraping or a public offline Release asset from mere access
 to a WMS/WMTS. Confirm authorized bulk acquisition and public redistribution
 of the actual overview and regional packs; seek written clarification where
 the published terms are ambiguous. Keep imagery in separate optional packs,
-with version, credit, license, original source, modifications and visible
-map attribution. The user explicitly selected EOxCloudless 2025 and accepted the NC-SA terms
+with version, credit, license, original source, modifications and attribution
+as specified in the EOX attribution placement section below. The user explicitly selected EOxCloudless 2025 and accepted the NC-SA terms
 on 2026-12-31. This is a source decision, not authorization to buy a product,
 mass-download service tiles, or publish data before acquisition and distribution
 rights are confirmed. The noncommercial restriction applies to imagery, not
@@ -271,3 +271,8 @@ Drape overlays or UI for new features purely for transitional presentation.
 
 No choice here supersedes the existing terrain analytic data format, current
 build gates, privacy policy or GUI migration decision.
+
+## EOX attribution placement (2026-12-31)
+
+User requests no persistent EOX attribution on the map, preferring package metadata and the application information/legal sources section. EOX's official FAQ explicitly allows attribution in an on-click popup or app information for compact mobile interfaces: https://cloudless.eox.at/documentation/faq (Attribution & Screen Display). Therefore use the app's offline-accessible Sources and licenses section and imagery metadata on Android compact UI, without a persistent EOX map banner. Retain complete 2025 credit, links, license and modification notice. For desktop/noncompact interfaces keep the required readable credit near the imagery pending EOX confirmation of an alternative; the noncommercial terms require legible attribution in proximity to use (https://cloudless.eox.at/license-non-commercial). Include visible credit in generated image/video/print exports containing EOxCloudless. Do not change other providers' attribution or treat this as permission for bulk acquisition or redistribution. This is a design rule, not an implemented UI change.
+
