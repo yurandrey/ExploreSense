@@ -6,6 +6,7 @@
 #include <limits>
 #include <numbers>
 #include <stdexcept>
+#include <utility>
 
 namespace terrain::astronomy
 {
@@ -284,5 +285,59 @@ SolarBeam CalculateSolarBeam(IElevationSurface const & surface, Point const & po
   CheckCancelled(stop);
   auto const sun=Position(Body::Sun,point.latitude(),point.longitude(),utcMs);
   return {sun,CalculateShadowRay(surface,point,observerOffset,sun.azimuthDeg,sun.altitudeDeg,settings,stop)};
+}
+SolarFieldResult CalculateSolarField(IElevationSurface const & surface,
+    std::span<Point const> points,double observerOffset,std::int64_t utcMs,
+    ShadowRaySettings const & settings,std::size_t maxReads,std::stop_token stop)
+{
+  auto const intervals=settings.Intervals();
+  RequireObserverOffset(observerOffset);
+  (void)julian(utcMs);
+  if(points.size()>kMaxSolarFieldPoints || maxReads>kMaxSolarFieldReads)
+    throw std::invalid_argument("Solar field budget exceeded");
+  CheckCancelled(stop);
+  SolarFieldResult out{surface.GetInfo(),utcMs,observerOffset,settings,{},0};
+  out.samples.reserve(points.size());
+  std::size_t remaining=maxReads;
+  double const nan=std::numeric_limits<double>::quiet_NaN();
+  for(auto const & point:points)
+  {
+    CheckCancelled(stop);
+    auto const sun=Position(Body::Sun,point.latitude(),point.longitude(),utcMs);
+    bool const day=sun.altitudeDeg>0;
+    bool const zenith=sun.altitudeDeg==90;
+    bool const unsupported=day && !zenith &&
+        (std::abs(point.latitude())==90 || !std::isfinite(sun.azimuthDeg));
+    std::size_t const bound=!day || unsupported?0:zenith?1:intervals+1;
+    if(bound>remaining)
+      throw std::invalid_argument("Solar field DEM read budget exceeded");
+    remaining-=bound;
+    out.samples.push_back({point,sun,day?BeamState::Unknown:BeamState::Night,
+                          {},nan,0,0,0,0,unsupported});
+  }
+  // The ray kernel already checks per-read cancellation and source identity.
+  // Night does not need a ground lookup; leave its reading unavailable.
+  for(auto & sample:out.samples)
+  {
+    CheckCancelled(stop);
+    if(sample.state==BeamState::Night || sample.unsupportedGeometry) continue;
+    auto const ray=CalculateShadowRay(surface,sample.point,observerOffset,
+        sample.sun.azimuthDeg,sample.sun.altitudeDeg,settings,stop);
+    if(!(ray.source==out.source) || ray.elevationReads>maxReads-out.elevationReads)
+      throw std::runtime_error("Solar field source or read budget changed");
+    sample.state=ray.state;
+    sample.ground=ray.ground;
+    sample.firstObstructionMeters=ray.firstObstructionMeters;
+    sample.availableSamples=ray.availableSamples;
+    sample.missingTileSamples=ray.missingTileSamples;
+    sample.voidSamples=ray.voidSamples;
+    sample.elevationReads=ray.elevationReads;
+    out.elevationReads+=ray.elevationReads;
+  }
+  CheckCancelled(stop);
+  if(!(out.source==surface.GetInfo()))
+    throw std::runtime_error("Terrain source changed during solar field");
+  CheckCancelled(stop);
+  return out;
 }
 }  // namespace terrain::astronomy

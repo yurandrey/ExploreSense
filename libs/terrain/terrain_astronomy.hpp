@@ -76,4 +76,39 @@ struct SolarBeam
 SolarBeam CalculateSolarBeam(IElevationSurface const & surface, Point const & point,
     double observerOffsetMeters, std::int64_t utcMs, ShadowRaySettings const & settings,
     std::stop_token stop = {});
+// Geographic direct-beam field at one UTC instant, independent of raster,
+// projection and graphics. Compact samples share source/settings metadata.
+// Lit means no sampled obstruction within the finite ray radius, not an
+// irradiance prediction. The result is discrete, not a continuous shadow map.
+inline constexpr std::size_t kMaxSolarFieldPoints=65536;
+inline constexpr std::size_t kMaxSolarFieldReads=1000000;
+struct SolarFieldSample
+{
+  Point point;
+  Horizontal sun;
+  BeamState state;
+  Reading ground;
+  double firstObstructionMeters;
+  std::size_t availableSamples, missingTileSamples, voidSamples, elevationReads;
+  // Exact-pole daytime bearings and undefined non-zenith daytime azimuths
+  // cannot use the current spherical ray kernel. Distinguish from DEM gaps.
+  bool unsupportedGeometry;
+};
+struct SolarFieldResult
+{
+  SurfaceInfo source;
+  std::int64_t utcMs;
+  double observerOffsetMeters;
+  ShadowRaySettings settings;
+  std::vector<SolarFieldSample> samples;
+  std::size_t elevationReads;
+};
+// Validate and budget the worst-case reads for every supported daylight ray
+// before reading any elevations; night and unsupported geometry need none.
+// maxReads may be zero for a night-only batch. No partial publication on
+// failure/cancellation. One immutable source lease for the whole operation.
+SolarFieldResult CalculateSolarField(IElevationSurface const & surface,
+    std::span<Point const> points,double observerOffsetMeters,std::int64_t utcMs,
+    ShadowRaySettings const & settings,std::size_t maxReads=kMaxSolarFieldReads,
+    std::stop_token stop = {});
 }  // namespace terrain::astronomy

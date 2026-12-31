@@ -3000,6 +3000,76 @@ int main()
         "ephemeris drives night without DEM");
     Check(sunDay.terrain.state==BeamState::Lit && sunDay.sun.altitudeDeg>80,
         "ephemeris drives geometric daytime beam");
+
+    // Arbitrary geographic batch, not a map tile. One solar instant for
+    // all receivers; dark hemisphere consumes no DEM read budget.
+    std::array<Point,3> const receivers{origin,Point(0,180),Point(0,0.001)};
+    auto const noon=equinox+dayMs/2;
+    auto const before=beamFlatSurface.Reads();
+    auto const field=astro::CalculateSolarField(beamFlatSurface,receivers,0,noon,ray,22);
+    Check(field.source==info && field.utcMs==noon && field.samples.size()==3 &&
+        field.elevationReads==22 && beamFlatSurface.Reads()==before+22,
+        "Solar field shared source, time and bounded daylight reads");
+    Check(field.samples[0].state==BeamState::Lit && field.samples[1].state==BeamState::Night &&
+        field.samples[1].elevationReads==0 && field.samples[2].state==BeamState::Lit,
+        "Solar field day night distinction");
+    for(std::size_t i=0;i<receivers.size();++i)
+    {
+      auto const direct=astro::CalculateSolarBeam(beamFlatSurface,receivers[i],0,noon,ray);
+      auto const & sampled=field.samples[i];
+      Check(sampled.point==receivers[i] && sampled.state==direct.terrain.state &&
+          sampled.elevationReads==direct.terrain.elevationReads &&
+          sampled.sun.altitudeDeg==direct.sun.altitudeDeg && !sampled.unsupportedGeometry,
+          "Solar field point kernel parity and input order");
+    }
+    auto const beforeReject=beamFlatSurface.Reads();
+    Throws([&]{(void)astro::CalculateSolarField(beamFlatSurface,receivers,0,noon,ray,21);},
+        "Solar field rejects insufficient budget before any reads");
+    Throws([&]{(void)astro::CalculateSolarField(beamFlatSurface,{},0,astro::kMaxUtcMs+1,ray);},
+        "Empty solar field validates time");
+    Throws([&]{(void)astro::CalculateSolarField(beamFlatSurface,{},-1,noon,ray);},
+        "Empty solar field validates offset");
+    Throws([&]{(void)astro::CalculateSolarField(beamFlatSurface,{},0,noon,ray,
+        astro::kMaxSolarFieldReads+1);},"Solar field hard read cap");
+    std::vector<Point> oversized(astro::kMaxSolarFieldPoints+1,origin);
+    Throws([&]{(void)astro::CalculateSolarField(beamFlatSurface,oversized,0,noon,ray);},
+        "Solar field hard point cap");
+    Check(beamFlatSurface.Reads()==beforeReject,"Invalid solar batch performs no DEM reads");
+    auto const onlyNight=astro::CalculateSolarField(absent,std::array{origin},0,equinox,ray,0);
+    Check(onlyNight.samples[0].state==BeamState::Night && onlyNight.elevationReads==0,
+        "Night-only field accepts zero read budget");
+    auto const noCoverage=astro::CalculateSolarField(absent,std::array{origin},0,noon,ray,11);
+    Check(noCoverage.samples[0].state==BeamState::Unknown &&
+        !noCoverage.samples[0].unsupportedGeometry && noCoverage.elevationReads==1,
+        "Unknown DEM coverage is not night or unsupported geometry");
+    auto const summerPole=astro::CalculateSolarField(beamFlatSurface,std::array{Point(90,0)},
+        0,summer,ray,0);
+    Check(summerPole.samples[0].sun.altitudeDeg>0 &&
+        summerPole.samples[0].state==BeamState::Unknown &&
+        summerPole.samples[0].unsupportedGeometry && summerPole.elevationReads==0,
+        "Daytime exact pole explicitly unsupported without DEM reads");
+    std::stop_source cancelledField;cancelledField.request_stop();
+    ThrowsRuntimeError([&]{(void)astro::CalculateSolarField(beamFlatSurface,receivers,0,noon,
+        ray,22,cancelledField.get_token());},"Solar field pre-cancellation");
+    std::stop_source midField;
+    LambdaSurface fieldCancel(info,[&](Point const &){midField.request_stop();return HeightReading(0);});
+    ThrowsRuntimeError([&]{(void)astro::CalculateSolarField(fieldCancel,receivers,0,noon,
+        ray,22,midField.get_token());},"Solar field cancellation during DEM read");
+    LambdaSurface fieldChanged(info,[](Point const &){return HeightReading(0);});
+    fieldChanged.ChangeInfoAfterRead(other);
+    ThrowsRuntimeError([&]{(void)astro::CalculateSolarField(fieldChanged,receivers,0,noon,
+        ray,22);},"Solar field rejects changed source");
+    LambdaSurface fieldRidge(info,[&](Point const & p){
+      double const d=terrain::Distance(origin,p);
+      return HeightReading(d>50 && d<150?10000:0);
+    });
+    auto const cast=astro::CalculateSolarField(fieldRidge,std::array{origin},0,noon,ray,11);
+    // The actual noon solar angle may exceed this ridge's apparent angle.
+    // Check exact parity rather than assume a specific approximate ephemeris.
+    auto const castReference=astro::CalculateSolarBeam(fieldRidge,origin,0,noon,ray);
+    Check(cast.samples[0].state==castReference.terrain.state &&
+        cast.samples[0].availableSamples==castReference.terrain.availableSamples,
+        "Solar field preserves obstruction and ray coverage semantics");
   }
 
   std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file/cache/manifest/catalog/surface/coverage/import/geoid/astronomy: " << g_checks << " checks passed\n";

@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Core-first — geographic solar shadow field (2027-01-01)
+
+Geographic contours 440384f Core 53041380126 passed Linux/Windows/Java. Add bounded CalculateSolarField over arbitrary geographic points, one UTC instant/source, existing direct-beam ray kernel, ordered samples with explicit day/night/shadow/unknown and coverage, unsupported daytime pole separate. Preflight maximum 65536 points/1000000 reads with actual daylight worst-case budget, no elevation reads at night, cancellation/source stability. Direct ray parity tests and malformed/budget/gap/cancel cases. Reference field only, no automatic fallback or optimized rendering, no APK/UI changes. Core tests pending.
+
 ## Core-first — projection-independent contour lattice (2027-01-01)
 
 TerrainField 30fee01 Core 53035979033 passed Linux/Windows/Java. Move DEM lattice sampling and whole-cell fallback out of legacy XYZ contour adapter into CalculateGeographicContours (existing portable contour_lines target), explicit rectangular axes and interval, separate primary/fallback paths and coverage, same triangle and stitching kernels. Preserve legacy tile lattice and marks, cancellation, budgets, EGM2008, missing data and no mixed stencils. New direct tests for parity, rectangular high-latitude lattice beyond Mercator, mixed flat products, malformed axes and cancellation. Seam requires split; not a globe mesh renderer. No Android APK request or UI changes. Core verification pending.
