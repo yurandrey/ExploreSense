@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numbers>
 #include <stdexcept>
 #include <utility>
 
@@ -307,6 +308,82 @@ ViewshedResult CalculateViewshed(IElevationSurface const & surface, Point const 
   if (!(info == surface.GetInfo()))
     throw std::runtime_error("Terrain source changed during viewshed");
   return {info, observer, observerGround, settings, observerOffset, targetOffset, std::move(cells), reads};
+}
+
+ViewshedField::ViewshedField(ViewshedResult result)
+  : ViewshedField(result.observer,result.settings,result.observerGround.IsAvailable(),
+                     std::move(result.cells))
+{
+  RequireObserverOffset(result.observerOffsetMeters);
+  RequireObserverOffset(result.targetOffsetMeters);
+  if(result.elevationReads!=(m_observerAvailable?m_settings.MaximumReads():1))
+    throw std::invalid_argument("Invalid viewshed read count");
+}
+
+ViewshedField::ViewshedField(Point observer,ViewshedSettings settings,bool observerAvailable,
+                                     std::vector<std::uint8_t> cells)
+  : m_observer(observer),m_settings(settings),m_observerAvailable(observerAvailable),
+    m_cells(std::move(cells))
+{
+  m_settings.Validate();
+  if(std::abs(m_observer.latitude())==90.0 || m_cells.size()!=m_settings.bearings*m_settings.rings)
+    throw std::invalid_argument("Invalid viewshed field snapshot");
+  for(auto const cell:m_cells)
+  {
+    if(cell!=0 && cell!=5 && cell!=2 && cell!=6)
+      throw std::invalid_argument("Invalid viewshed field cell");
+    if(!m_observerAvailable && cell!=2)
+      throw std::invalid_argument("Viewshed has no observer height");
+  }
+}
+
+ViewshedFieldState ViewshedField::Classify(Point const & point) const
+{
+  auto const & s=m_settings;
+  double const distance=Distance(m_observer,point);
+  // A sub-micrometre tolerance includes the nominal outer sample even
+  // after spherical destination/inverse roundoff at the date line.
+  if(distance>s.radiusMeters+1e-6) return ViewshedFieldState::Outside;
+  double const step=s.RadialSpacingMeters();
+  if(distance<step*0.5 || !m_observerAvailable)
+    return ViewshedFieldState::Unknown;
+  constexpr double rad=std::numbers::pi_v<double>/180.0;
+  double const lat0=m_observer.latitude()*rad,lat1=point.latitude()*rad;
+  double const dlon=std::remainder((point.longitude()-m_observer.longitude())*rad,
+                                   2*std::numbers::pi_v<double>);
+  double const half=std::sin(dlon*0.5);
+  double const east=std::sin(dlon)*std::cos(lat1);
+  // Stable north component of the initial great-circle tangent.
+  double const north=std::sin(lat1-lat0)+2*std::sin(lat0)*std::cos(lat1)*half*half;
+  double const angle=std::atan2(east,north)/rad;
+  double const bearing=angle<0?angle+360.0:angle;
+  auto const b=static_cast<std::size_t>(std::floor(bearing/s.AngularSpacingDegrees()+0.5))%s.bearings;
+  auto const r=std::clamp(static_cast<std::size_t>(std::floor(distance/step+0.5)),
+                          std::size_t{1},s.rings)-1;
+  switch(static_cast<VisibilityStatus>(m_cells[b*s.rings+r]&3))
+  {
+  case VisibilityStatus::Visible: return ViewshedFieldState::Visible;
+  case VisibilityStatus::Blocked: return ViewshedFieldState::Blocked;
+  case VisibilityStatus::Unknown: return ViewshedFieldState::Unknown;
+  }
+  throw std::runtime_error("Invalid viewshed field status");
+}
+
+std::vector<ViewshedFieldState> ViewshedField::ClassifyBatch(std::span<Point const> points,
+    std::stop_token stop) const
+{
+  if(points.size()>kMaxBatchPoints)
+    throw std::invalid_argument("Viewshed field batch limit exceeded");
+  CheckCancelled(stop);
+  std::vector<ViewshedFieldState> states;
+  states.reserve(points.size());
+  for(auto const & point:points)
+  {
+    CheckCancelled(stop);
+    states.push_back(Classify(point));
+  }
+  CheckCancelled(stop);
+  return states;
 }
 
 HorizonResult CalculateHorizon(IElevationSurface const & surface, Point const & observer,

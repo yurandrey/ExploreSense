@@ -1514,6 +1514,28 @@ int main()
       for(std::size_t ring=0;ring<polarSettings.rings;++ring)
         Check(seamSampler.Classify(seamFixture.PointAt(bearing,ring))==
             sampler.Classify(mapFixture.PointAt(bearing,ring)),"all sample centers round trip");
+    // Globe/other projection consumers query the same underlying field
+    // without importing XYZ keys, palettes, raster sizes or graphics state.
+    terrain::ViewshedField const field(seamFixture);
+    std::vector<Point> points{seamFixture.observer,seamFixture.PointAt(2,1),
+      seamFixture.PointAt(2,2),seamFixture.PointAt(2,3),
+      terrain::Destination(seamFixture.observer,0,1001)};
+    auto const states=field.ClassifyBatch(points);
+    using State=terrain::ViewshedFieldState;
+    Check(states==std::vector<State>{State::Unknown,State::Blocked,State::Unknown,
+                                    State::Visible,State::Outside},"geographic field batch order");
+    for(std::size_t i=0;i<points.size();++i)
+      Check(states[i]==seamSampler.Classify(points[i]),"legacy adapter field parity");
+    Check(field.ClassifyBatch({}).empty(),"empty geographic field batch");
+    std::vector<Point> excessive(terrain::ViewshedField::kMaxBatchPoints+1,zero);
+    Throws([&]{(void)field.ClassifyBatch(excessive);},"geographic batch bound");
+    excessive.pop_back();
+    Check(field.ClassifyBatch(excessive).size()==terrain::ViewshedField::kMaxBatchPoints,
+        "maximum geographic batch accepted");
+    std::stop_source fieldStop;fieldStop.request_stop();
+    ThrowsRuntimeError([&]{(void)field.ClassifyBatch(points,fieldStop.get_token());},
+        "geographic field cancellation");
+    Check(flatViewshed.Reads()==mapReadCount,"geographic field does not reread DEM");
     auto const distant=seamSampler.RenderTile({3,0,0},16);
     Check(distant.argb.size()==256 &&
         std::all_of(distant.argb.begin(),distant.argb.end(),[](auto p){return p==0;}),

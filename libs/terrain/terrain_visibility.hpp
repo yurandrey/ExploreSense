@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+#include <span>
 
 namespace terrain
 {
@@ -103,6 +104,29 @@ struct ViewshedResult
 ViewshedResult CalculateViewshed(IElevationSurface const & surface, Point const & observer,
     double observerOffsetMeters, double targetOffsetMeters, ViewshedSettings const & settings,
     std::stop_token stop = {});
+
+// A categorical geographic field over the immutable sampled polar result.
+// Independent of map projection, camera, renderer, palette and DEM I/O.
+// Nearest sampled cell, NOT a new LOS calculation at every queried point.
+enum class ViewshedFieldState : std::uint8_t { Outside, Visible, Blocked, Unknown };
+class ViewshedField
+{
+public:
+  static constexpr std::size_t kMaxBatchPoints = 65536;
+  explicit ViewshedField(ViewshedResult result);
+  // Snapshot-only input; analytical provenance remains with its owner.
+  ViewshedField(Point observer, ViewshedSettings settings, bool observerAvailable,
+                std::vector<std::uint8_t> cells);
+  ViewshedFieldState Classify(Point const & point) const;
+  // One state per input point in order. No partial result on cancellation.
+  std::vector<ViewshedFieldState> ClassifyBatch(std::span<Point const> points,
+                                              std::stop_token stop = {}) const;
+private:
+  Point m_observer;
+  ViewshedSettings m_settings;
+  bool m_observerAvailable;
+  std::vector<std::uint8_t> m_cells;
+};
 
 enum class HorizonCoverage : std::uint8_t
 {

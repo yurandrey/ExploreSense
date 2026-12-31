@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Return to core-first — projection-independent viewshed field (2026-12-31)
+
+Latest Quick adapter 63f3d88 passed Android actual map APK and audits 53022117088 (artifact 18353673815), Linux real/fixture 53022116965, Windows/Android fixture 53022117082, repository 53022117037. Linux recovery passed in 970ms, center retained, scale 3 to 2, transient GL_INVALID_VALUE setup warnings with complete FBOs, no proof of Android fix. Ask only focused device recreation/resume check, no further legacy optimization before result. Resume core-first: extract ViewshedField from XYZ adapter into renderer-independent visibility service, add ordered bounded arbitrary geographic batch and tests; keep old map/JNI adapter semantics. Core verification pending. No new production APK request.
+
 ## Qt Quick — Android recreation blank scene follow-up (2026-12-31)
 
 User video shows repeated Recreate source presses (no recorded touch indicators), dark map/partial UI and intermittent recovery with copies advancing; similar on resume. Not accepted as a stable lifecycle. Linux real/fixture 53020021742 and cross 53020021652 at 552d0ba pass. Harden only experimental adapter: native texture wrapper destruction before FBO, common Qt GL state reset, consumer context identity check, retain last complete same-size frame during restart, verify actual GL copy error and bounded logs; include changed files in Android trigger. Root cause and actual device fix unconfirmed. Avoid full legacy renderer optimization; core-first plan unchanged.

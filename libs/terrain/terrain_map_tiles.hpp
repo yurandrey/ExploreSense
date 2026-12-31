@@ -82,27 +82,22 @@ std::vector<std::uint8_t> MapTileRgba(MapTileImage const & image, int side);
 // The viewshed is a separate observer-dependent, transient overlay, not a
 // terrain style or a persistent derived tile. Colors represent nearest
 // sampled polar cells, not a new line-of-sight calculation at every pixel.
-enum class ViewshedMapState { Outside, Visible, Blocked, Unknown };
+using ViewshedMapState = ViewshedFieldState;
 std::uint32_t ViewshedMapArgb(ViewshedMapState state);
 
-// Own and validate a snapshot once. Panning and zooming only project the
-// existing polar samples; no surface, JNI, renderer or file access.
-// The unsampled inner half-ring is Unknown, and beyond radius is Outside.
+// Legacy XYZ raster adapter; the actual geographic field is shared with
+// future globe renderers and other non-Mercator consumers.
 class ViewshedMapSampler
 {
 public:
   explicit ViewshedMapSampler(ViewshedResult result);
-  // Projection-only input; analytical provenance stays with the caller.
   ViewshedMapSampler(Point observer,ViewshedSettings settings,bool observerAvailable,
                     std::vector<std::uint8_t> cells);
-  ViewshedMapState Classify(Point const & point) const;
+  ViewshedMapState Classify(Point const & point) const { return m_field.Classify(point); }
   MapTileImage RenderTile(MapTileKey key,int side,std::stop_token stop = {},
                          std::function<void()> const & checkpoint = {}) const;
 private:
-  Point m_observer;
-  ViewshedSettings m_settings;
-  bool m_observerAvailable;
-  std::vector<std::uint8_t> m_cells;
+  ViewshedField m_field;
 };
 
 struct MapTileFrameEntry
