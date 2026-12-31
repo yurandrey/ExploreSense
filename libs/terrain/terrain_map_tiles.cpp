@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numbers>
 #include <stdexcept>
 #include <utility>
 
@@ -109,6 +110,88 @@ std::vector<std::uint8_t> MapTileRgba(MapTileImage const & image,int side)
     bytes.push_back(static_cast<std::uint8_t>(pixel>>24));
   }
   return bytes;
+}
+
+std::uint32_t ViewshedMapArgb(ViewshedMapState state)
+{
+  switch(state)
+  {
+  case ViewshedMapState::Outside: return 0;
+  case ViewshedMapState::Visible: return 0xff259d80u;
+  case ViewshedMapState::Blocked: return 0xffcc6942u;
+  case ViewshedMapState::Unknown: return 0xff85858bu;
+  }
+  throw std::invalid_argument("Invalid viewshed map state");
+}
+
+ViewshedMapSampler::ViewshedMapSampler(ViewshedResult result) : m_result(std::move(result))
+{
+  auto const & s=m_result.settings;
+  s.Validate();
+  RequireObserverOffset(m_result.observerOffsetMeters);
+  RequireObserverOffset(m_result.targetOffsetMeters);
+  if(std::abs(m_result.observer.latitude())==90.0 || m_result.cells.size()!=s.bearings*s.rings ||
+      m_result.elevationReads!=(m_result.observerGround.IsAvailable()?s.MaximumReads():1))
+    throw std::invalid_argument("Invalid viewshed map snapshot");
+  for(auto const cell:m_result.cells)
+  {
+    // The existing wire result uses status in bits 0..1 and a separate
+    // known-obstruction bit 2; Unknown with a known obstruction is still
+    // painted Unknown. Reject impossible/reserved encodings.
+    if(cell!=0 && cell!=5 && cell!=2 && cell!=6)
+      throw std::invalid_argument("Invalid viewshed map cell");
+    if(!m_result.observerGround.IsAvailable() && cell!=2)
+      throw std::invalid_argument("Viewshed has no observer height");
+  }
+}
+
+ViewshedMapState ViewshedMapSampler::Classify(Point const & point) const
+{
+  auto const & s=m_result.settings;
+  double const distance=Distance(m_result.observer,point);
+  // A sub-micrometre tolerance includes the nominal outer sample even
+  // after spherical destination/inverse roundoff at the date line.
+  if(distance>s.radiusMeters+1e-6) return ViewshedMapState::Outside;
+  double const step=s.RadialSpacingMeters();
+  if(distance<step*0.5 || !m_result.observerGround.IsAvailable())
+    return ViewshedMapState::Unknown;
+  constexpr double rad=std::numbers::pi_v<double>/180.0;
+  double const lat0=m_result.observer.latitude()*rad,lat1=point.latitude()*rad;
+  double const dlon=std::remainder((point.longitude()-m_result.observer.longitude())*rad,
+                                   2*std::numbers::pi_v<double>);
+  double const half=std::sin(dlon*0.5);
+  double const east=std::sin(dlon)*std::cos(lat1);
+  // Stable north component of the initial great-circle tangent.
+  double const north=std::sin(lat1-lat0)+2*std::sin(lat0)*std::cos(lat1)*half*half;
+  double const angle=std::atan2(east,north)/rad;
+  double const bearing=angle<0?angle+360.0:angle;
+  auto const b=static_cast<std::size_t>(std::floor(bearing/s.AngularSpacingDegrees()+0.5))%s.bearings;
+  auto const r=std::clamp(static_cast<std::size_t>(std::floor(distance/step+0.5)),
+                          std::size_t{1},s.rings)-1;
+  switch(m_result.StatusAt(b,r))
+  {
+  case VisibilityStatus::Visible: return ViewshedMapState::Visible;
+  case VisibilityStatus::Blocked: return ViewshedMapState::Blocked;
+  case VisibilityStatus::Unknown: return ViewshedMapState::Unknown;
+  }
+  throw std::runtime_error("Invalid viewshed map status");
+}
+
+MapTileImage ViewshedMapSampler::RenderTile(MapTileKey key,int side,std::stop_token stop) const
+{
+  MapRasterRequest const request{key.zoom,key.x,key.y,side,315,45};
+  request.Validate();
+  CheckCancelled(stop);
+  MapTileImage image;
+  image.argb.reserve(static_cast<std::size_t>(side*side));
+  for(int row=0;row<side;++row)
+    for(int col=0;col<side;++col)
+    {
+      CheckCancelled(stop);
+      image.argb.push_back(ViewshedMapArgb(Classify(request.PointAt(row,col))));
+    }
+  CheckCancelled(stop);
+  return image;
 }
 
 void MapTileFrame::Validate() const

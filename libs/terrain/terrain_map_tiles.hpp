@@ -2,6 +2,7 @@
 #pragma once
 
 #include "terrain/terrain_raster.hpp"
+#include "terrain/terrain_visibility.hpp"
 
 #include <compare>
 #include <map>
@@ -76,6 +77,26 @@ struct MapTileImage
 // Texture upload uses explicit byte channels, independent of CPU endian.
 // Straight alpha matches the existing Drape texturing shader.
 std::vector<std::uint8_t> MapTileRgba(MapTileImage const & image, int side);
+
+// The viewshed is a separate observer-dependent, transient overlay, not a
+// terrain style or a persistent derived tile. Colors represent nearest
+// sampled polar cells, not a new line-of-sight calculation at every pixel.
+enum class ViewshedMapState { Outside, Visible, Blocked, Unknown };
+std::uint32_t ViewshedMapArgb(ViewshedMapState state);
+
+// Own and validate a snapshot once. Panning and zooming only project the
+// existing polar samples; no surface, JNI, renderer or file access.
+// The unsampled inner half-ring is Unknown, and beyond radius is Outside.
+class ViewshedMapSampler
+{
+public:
+  explicit ViewshedMapSampler(ViewshedResult result);
+  ViewshedResult const & Result() const { return m_result; }
+  ViewshedMapState Classify(Point const & point) const;
+  MapTileImage RenderTile(MapTileKey key,int side,std::stop_token stop = {}) const;
+private:
+  ViewshedResult m_result;
+};
 
 struct MapTileFrameEntry
 {

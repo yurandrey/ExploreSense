@@ -1,5 +1,9 @@
 # ExploreSense V0.5 — offline terrain
 
+## V0.5.3 — transient viewshed map projection
+
+ViewshedMapSampler owns one validated immutable polar result; projects nearest bearing/ring cells into north-up standard XYZ ARGB8888 textures without DEM access. Unknown remains gray even with known-obstruction flag, visible green, blocked orange, outside transparent. Unsampled inner half-ring explicitly unknown; clip to finite radius (1 micrometre roundoff tolerance), circular bearing wrap and stable spherical inverse. Nearest-cell display is a visualization of sampled points, not proof of continuous area visibility or new per-pixel line-of-sight. Existing texture adapter reused; no persistent cache, renderer ownership or Android UI changes yet. Regression tests cover sample centers, high-latitude date line, four adjoining tiles, palette, missing observer, malformed grid, cancellation and no new DEM reads. New tests pending. No new APK request.
+
 ## Android NDK cancellation compatibility — 2026-12-31
 
 Emulator run 52877202565 passed Codeberg preflight but failed in native terrain compile: NDK 28.2.13676358 lacks std::stop_token under its default libc++ configuration. Android-only CMake compile/link capability probe, use documented -fexperimental-library only when needed, apply consistently to C++ targets and fail early if unavailable. No changes to min SDK, cancellation behavior or pinned NDK version. Retrying x86_64 emulator via explicit marker, no installable user APK. This is a proposed repair pending actual Android compilation/linking/runtime verification; no claim that other Android errors are absent. LLVM 19 libc++ documentation: https://releases.llvm.org/19.1.0/projects/libcxx/docs/UsingLibcxx.html.

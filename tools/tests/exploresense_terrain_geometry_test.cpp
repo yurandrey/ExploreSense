@@ -1410,6 +1410,82 @@ int main()
   Throws([&] { (void)terrain::CalculateHorizon(flatHorizon, terrain::Point(90.0, 0.0),
       20.0, polarSettings); }, "horizon pole observer rejected");
 
+  // A transient viewshed map reuses one polar snapshot, not the DEM.
+  {
+    using terrain::ViewshedMapState;
+    auto mapFixture=viewshed;
+    mapFixture.cells[2*polarSettings.rings+1]=5; // east, 500m, blocked
+    mapFixture.cells[2*polarSettings.rings+2]=6; // east, 750m, unknown+obstruction
+    auto const mapReadCount=flatViewshed.Reads();
+    terrain::ViewshedMapSampler const sampler(mapFixture);
+    Check(sampler.Classify(mapFixture.observer)==ViewshedMapState::Unknown,"unsampled observer disk");
+    Check(sampler.Classify(terrain::Destination(mapFixture.observer,0,124))==ViewshedMapState::Unknown,
+        "inner half-ring unknown");
+    Check(sampler.Classify(terrain::Destination(mapFixture.observer,0,126))==ViewshedMapState::Visible,
+        "first ring begins after half spacing");
+    Check(sampler.Classify(mapFixture.PointAt(2,1))==ViewshedMapState::Blocked,"blocked polar center");
+    Check(sampler.Classify(mapFixture.PointAt(2,2))==ViewshedMapState::Unknown,
+        "known obstruction does not erase unknown coverage");
+    Check(sampler.Classify(mapFixture.PointAt(2,3))==ViewshedMapState::Visible,"outer ring included");
+    Check(sampler.Classify(terrain::Destination(mapFixture.observer,0,1001))==ViewshedMapState::Outside,
+        "outside requested radius transparent");
+    Check(sampler.Classify(terrain::Destination(mapFixture.observer,359,500))==ViewshedMapState::Visible,
+        "north bearing seam");
+    Check(sampler.Classify(terrain::Destination(mapFixture.observer,91,490))==ViewshedMapState::Blocked,
+        "nearest polar sample rather than interpolated categories");
+    Check(sampler.Classify(terrain::Destination(mapFixture.observer,65,500))==ViewshedMapState::Visible,
+        "adjacent bearing sector");
+    terrain::ViewshedMapSampler const absentSampler(unknownView);
+    Check(absentSampler.Classify(unknownView.PointAt(0,0))==ViewshedMapState::Unknown,
+        "no observer ground remains unknown");
+    auto seamFixture=mapFixture;
+    seamFixture.observer=Point(60,179.999);
+    terrain::ViewshedMapSampler const seamSampler(seamFixture);
+    Check(seamFixture.PointAt(2,1).longitude()<0 &&
+        seamSampler.Classify(seamFixture.PointAt(2,1))==ViewshedMapState::Blocked,
+        "date line inverse classification at high latitude");
+    for(std::size_t bearing=0;bearing<polarSettings.bearings;++bearing)
+      for(std::size_t ring=0;ring<polarSettings.rings;++ring)
+        Check(seamSampler.Classify(seamFixture.PointAt(bearing,ring))==
+            sampler.Classify(mapFixture.PointAt(bearing,ring)),"all sample centers round trip");
+    auto const distant=seamSampler.RenderTile({3,0,0},16);
+    Check(distant.argb.size()==256 &&
+        std::all_of(distant.argb.begin(),distant.argb.end(),[](auto p){return p==0;}),
+        "outside tile entirely transparent");
+    // Observer at equator / Greenwich lies on four adjacent XYZ tiles.
+    std::set<std::uint32_t> colors;
+    for(int tileY:{16383,16384})
+      for(int tileX:{16383,16384})
+      {
+        terrain::MapTileKey const key{15,tileX,tileY};
+        auto const image=sampler.RenderTile(key,32);
+        terrain::MapRasterRequest const req{15,tileX,tileY,32,315,45};
+        for(int row=0;row<32;++row)
+          for(int col=0;col<32;++col)
+          {
+            auto const pixel=image.argb[static_cast<std::size_t>(row*32+col)];
+            colors.insert(pixel);
+            Check(pixel==terrain::ViewshedMapArgb(sampler.Classify(req.PointAt(row,col))),
+                "projected viewshed pixel classification");
+          }
+        Check(terrain::MapTileRgba(image,32).size()==4096,"existing texture byte adapter");
+      }
+    Check(colors.size()==4 && colors.count(0)==1,"visible blocked unknown and outside colors differ");
+    Check(flatViewshed.Reads()==mapReadCount,"viewshed rasterization does not read DEM");
+    auto damagedFixture=mapFixture;damagedFixture.cells.pop_back();
+    Throws([&]{terrain::ViewshedMapSampler invalid(damagedFixture);},"truncated viewshed snapshot");
+    damagedFixture=mapFixture;damagedFixture.cells[0]=3;
+    Throws([&]{terrain::ViewshedMapSampler invalid(damagedFixture);},"reserved viewshed status rejected");
+    damagedFixture=mapFixture;damagedFixture.cells[0]=0x82;
+    Throws([&]{terrain::ViewshedMapSampler invalid(damagedFixture);},"reserved viewshed bits rejected");
+    damagedFixture=unknownView;damagedFixture.cells[0]=0;
+    Throws([&]{terrain::ViewshedMapSampler invalid(damagedFixture);},"invalid missing observer state");
+    Throws([&]{(void)sampler.RenderTile({15,16384,16384},257);},"viewshed raster size bound");
+    std::stop_source viewshedRenderStop;viewshedRenderStop.request_stop();
+    ThrowsRuntimeError([&]{(void)sampler.RenderTile({15,16384,16384},32,viewshedRenderStop.get_token());},
+        "viewshed tile cancellation");
+  }
+
   // Three rolling rows reproduce point derivatives without nine reads per pixel.
   double const rasterStep = 1.0 / 3600.0;
   terrain::SurfaceInfo const rasterInfo("raster", "1", terrain::Datum::Egm2008, "fixture",
