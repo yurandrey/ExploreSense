@@ -83,6 +83,18 @@ struct MapContourFrame
 // the renderer's responsibility. No geographic snapping or void bridging.
 MapContourFrame BuildMapContourFrame(std::span<MapContourTile const> tiles,
     double labelSpacingProjectedDegrees,std::stop_token stop = {});
+// Screen-space collision pass, with existing map labels always winning.
+// Rectangles include actual glyph bounds and caller-selected padding.
+struct ContourScreenRect
+{
+  double left,top,right,bottom;
+};
+inline constexpr std::size_t kMaxDisplayedContourLabels=128;
+inline constexpr std::size_t kMaxContourLabelObstacles=4096;
+// Ordered candidates; reject offscreen/invalid/overlapping rectangles.
+// If obstacle inventory is invalid or too large, suppress all labels.
+std::vector<std::size_t> PlaceContourScreenLabels(ContourScreenRect viewport,
+    std::span<ContourScreenRect const> candidates,std::span<ContourScreenRect const> obstacles);
 // Group by projected midpoint tile, then split into bounded local batches.
 // Indices refer to the immutable frame, with no geometry copies. Using a
 // local tile center avoids loss of float precision at detailed zooms.

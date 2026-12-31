@@ -1,1 +1,1 @@
-2026-12-31 V0.5.2 first Linux production Drape compile checkpoint without Android-only jndcrash
+2026-12-31 V0.5.2 major contour labels and screen collision production Drape compile

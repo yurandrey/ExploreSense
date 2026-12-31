@@ -700,6 +700,26 @@ void MapTileCacheTests()
   std::stop_source stop;stop.request_stop();
   ThrowsRuntimeError([&] { (void)CalculateMapTile(flat,*slope,stop.get_token()); },"Cancelled texture");
 }
+void ContourScreenLabelTests()
+{
+  using namespace terrain;
+  ContourScreenRect const screen{0,0,100,100};
+  std::array<ContourScreenRect,7> const labels{{
+      {5,5,20,15},{18,8,35,20},{40,10,60,20},{90,90,110,100},
+      {65,65,80,80},{80,80,90,90},{0,0,0,1}}};
+  std::array<ContourScreenRect,1> const obstacles{{{39,9,61,21}}};
+  Check(PlaceContourScreenLabels(screen,labels,obstacles)==std::vector<std::size_t>{0,4},
+        "Existing map label priority, contour collisions, full viewport");
+  Check(PlaceContourScreenLabels(screen,labels,{})==std::vector<std::size_t>{0,2,4},
+        "Deterministic candidate order");
+  std::array<ContourScreenRect,1> const invalid{{{0,0,std::numeric_limits<double>::quiet_NaN(),10}}};
+  Check(PlaceContourScreenLabels(screen,labels,invalid).empty(),"Invalid blocker suppresses labels");
+  std::vector<ContourScreenRect> crowded(kMaxContourLabelObstacles+1,{1,1,2,2});
+  Check(PlaceContourScreenLabels(screen,labels,crowded).empty(),"Bounded blocker inventory");
+  std::vector<ContourScreenRect> excessive(kMaxDisplayedContourLabels+1,{1,1,2,2});
+  Check(PlaceContourScreenLabels(screen,excessive,{}).empty(),"Bounded candidates");
+}
+
 void MapContourTileTests()
 {
   using namespace terrain;
@@ -882,6 +902,7 @@ int main()
   PreferredProfileTests();
   MapRasterTests();
   MapTileCacheTests();
+  ContourScreenLabelTests();
   MapContourTileTests();
   using terrain::Arc;
   using terrain::Destination;

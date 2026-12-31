@@ -487,6 +487,37 @@ MapContourFrame CalculatePreferredMapContourViewport(IElevationSurface const & f
   return result;
 }
 
+std::vector<std::size_t> PlaceContourScreenLabels(ContourScreenRect viewport,
+    std::span<ContourScreenRect const> candidates,std::span<ContourScreenRect const> obstacles)
+{
+  auto const valid=[](ContourScreenRect const & r) {
+    return std::isfinite(r.left) && std::isfinite(r.top) &&
+        std::isfinite(r.right) && std::isfinite(r.bottom) &&
+        r.left<r.right && r.top<r.bottom;
+  };
+  auto const intersects=[](ContourScreenRect const & a,ContourScreenRect const & b) {
+    return a.left<=b.right && a.right>=b.left && a.top<=b.bottom && a.bottom>=b.top;
+  };
+  std::vector<std::size_t> chosen;
+  if(!valid(viewport) || candidates.size()>kMaxDisplayedContourLabels ||
+      obstacles.size()>kMaxContourLabelObstacles ||
+      !std::all_of(obstacles.begin(),obstacles.end(),valid))
+    return chosen;
+  for(std::size_t i=0;i<candidates.size();++i)
+  {
+    auto const & r=candidates[i];
+    if(!valid(r) || r.left<viewport.left || r.top<viewport.top ||
+       r.right>viewport.right || r.bottom>viewport.bottom)
+      continue;
+    if(std::any_of(obstacles.begin(),obstacles.end(),[&](auto const & o){return intersects(r,o);}))
+      continue;
+    if(std::any_of(chosen.begin(),chosen.end(),[&](auto j){return intersects(r,candidates[j]);}))
+      continue;
+    chosen.push_back(i);
+  }
+  return chosen;
+}
+
 std::vector<double> EncodeMapContourFrame(MapContourFrame const & frame)
 {
   frame.Validate();

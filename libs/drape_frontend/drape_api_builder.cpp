@@ -21,6 +21,7 @@
 
 #include "base/stl_helpers.hpp"
 #include "base/string_utils.hpp"
+#include <algorithm>
 
 namespace
 {
@@ -175,6 +176,38 @@ void DrapeApiBuilder::BuildTerrainContours(ref_ptr<dp::GraphicsContext> context,
         m2::SharedSpline spline(std::vector<m2::PointD>{a,b});
         LineShape(spline,params).Draw(context,make_ref(&batcher),textures);
       }
+    }
+    if(!property->m_buckets.empty()) properties.push_back(std::move(property));
+  }
+
+  // Text is an independent bucket per accepted anchor, so a collision
+  // can suppress one label without suppressing a whole contour batch.
+  // Limit GPU work and keep order deterministic. Existing StaticLabel
+  // shapes digits with the engine's font and real glyph pixel bounds.
+  auto const count=std::min(frame.labels.size(),terrain::kMaxDisplayedContourLabels);
+  for(std::size_t i=0;i<count;++i)
+  {
+    auto const & label=frame.labels[i];
+    auto property=make_unique_dp<DrapeApiRenderProperty>();
+    property->m_center=m2::PointD(label.position.x,label.position.y);
+    dp::FontDecl const font(dark?dp::Color(223,193,147,255):dp::Color(110,72,37,255),
+                            12.0f,dark?dp::Color(35,32,28,255):dp::Color(255,251,242,255));
+    gui::StaticLabel::LabelResult result;
+    property->m_contourLabelGlyphs=gui::StaticLabel::CacheStaticText(
+        strings::to_string(label.elevationMeters),"\n",dp::Center,font,textures,result);
+    if(result.m_buffer.empty()) continue;
+    property->m_contourLabelBounds=m2::RectD(result.m_boundRect);
+    for(auto & v:result.m_buffer) v.m_position=glsl::vec3(0,0,0);
+    dp::Batcher batcher(512,512);
+    batcher.SetBatcherHash(static_cast<uint64_t>(BatcherBucket::Default));
+    {
+      dp::SessionGuard guard(context,batcher,
+          [&property](dp::RenderState const & state,drape_ptr<dp::RenderBucket> && bucket) {
+        property->m_buckets.emplace_back(state,std::move(bucket));
+      });
+      dp::AttributeProvider provider(1,static_cast<uint32_t>(result.m_buffer.size()));
+      provider.InitStream(0,gui::StaticLabel::Vertex::GetBindingInfo(),make_ref(result.m_buffer.data()));
+      batcher.InsertListOfStrip(context,result.m_state,make_ref(&provider),dp::Batcher::VertexPerQuad);
     }
     if(!property->m_buckets.empty()) properties.push_back(std::move(property));
   }

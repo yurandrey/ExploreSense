@@ -1274,3 +1274,25 @@ requests. Tests cover pure height scaling and invalid/overflow
 dimensions. Actual touch/scroll, marker position, view resizing and
 horizontal zoom retention depend on the Android chart library and
 remain subject to emulator/device checks.
+
+### V0.5.2 major contour labels
+
+The existing projected/thinned major contour anchors now build numeric
+metre labels using Drape's StaticLabel glyph shaping and texture atlas.
+One independent bucket per label, maximum 128 candidates per frame,
+light/dark text and contrasting outline. Font size 12 scaled by existing
+visual scale. Render-thread collision pass uses actual shaped glyph
+bounds projected to the current 2D screen, plus padding. Existing
+visible map and search overlay-tree handles are obstacles, never
+displaced. Deterministic greedy acceptance rejects offscreen or
+overlapping labels; excessive or invalid blocker inventory suppresses
+labels. No file reads or new glyph allocation in the render pass.
+Labels suppressed while overlay trees need update or in perspective.
+Geometry and label resources share existing revision/context epoch
+and clear/rebuild path. Labels are horizontal for readability (tangent
+alignment deferred); not all map features are represented by overlay
+handles, so route strokes, some marks and screen GUI can still overlap.
+No claim of full collision avoidance or GPU validation. Portable
+screen placement tests exercise priorities, overlap, bounds and limits.
+Static UI audit updated to match renamed chart field and require
+vertical-scale reset. Run production Drape compile checkpoint again.

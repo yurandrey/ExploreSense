@@ -10,6 +10,8 @@ class ScreenBase;
 namespace dp
 {
 class GraphicsContext;
+class TextureManager;
+class OverlayTree;
 }  // namespace dp
 
 namespace gpu
@@ -34,6 +36,10 @@ public:
 
   void Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
               FrameValues const & frameValues);
+
+  void RenderTerrainLabels(ref_ptr<dp::GraphicsContext> context,ref_ptr<gpu::ProgramManager> mng,
+      ScreenBase const & screen,FrameValues const & values,ref_ptr<dp::TextureManager> textures,
+      ref_ptr<dp::OverlayTree> mapLabels,ref_ptr<dp::OverlayTree> searchLabels);
 
 private:
   std::vector<drape_ptr<DrapeApiRenderProperty>> m_properties;

@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — contour height labels and UI audit correction (2026-12-31)
+
+Source f0975a3 passed portable Linux/Windows and Repository Check 52871914060; JVM 52871914023 stopped at static UI audit expecting old chart.fitScreen() spelling. Updated audit to require actual renamed call and vertical reset. Added numeric major contour labels with shaped glyph bounds, limited 128 per frame, portable collision placement and read-only overlay obstacles; horizontal 2D labels only, no full GPU/Android verification. Trigger new production Linux Drape compile. Disk cache, Android emulator/EGM2008 remain open. No new APK requested. New checks pending.
+
+
 ## V0.5.2 — vertical display scale (2026-12-31)
 
 Source 8d4190a passed all Core Check 52870878383 jobs and Repository Check 52870878333. Added display-only vertical profile scale 75/100/150/200/300%, full range preserved by resizing plot area, available for route/track altitude charts, resets with existing zoom reset; non-altitude graphs unchanged. Pure Java presentation tests and documentation; Android layout/gesture qualification pending. Contour labels, disk cache, Android emulator/EGM2008 remain open. No new APK requested. New checks pending.

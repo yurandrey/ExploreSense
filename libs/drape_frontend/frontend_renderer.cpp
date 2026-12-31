@@ -1588,6 +1588,10 @@ void FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
       RenderNonDisplaceableUserMarksLayer(modelView, DepthLayer::SearchMarkLayer);
     }
 
+    if(m_terrainContourFrame && m_terrainContourFrame->zoom+1==GetCurrentZoom())
+      m_terrainContourRenderer->RenderTerrainLabels(m_context,make_ref(m_gpuProgramManager),
+          modelView,m_frameValues,m_texMng,make_ref(m_overlayTree),make_ref(m_searchMarkTextOverlayTree));
+
     m_drapeApiRenderer->Render(m_context, make_ref(m_gpuProgramManager), modelView, m_frameValues);
 
     for (auto const & arrow : m_overlayTree->GetDisplacementInfo())

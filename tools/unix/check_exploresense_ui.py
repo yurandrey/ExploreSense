@@ -158,7 +158,8 @@ for action in ("saveButton.setOnClickListener(v -> saveBookmark())", "saveButton
     assert action in editor, action
 assert "int from = mColor;" in editor
 renderer = java("widget/placepage/ElevationProfileViewRenderer.java")
-for action in ("chart.fitScreen()", "mChartController.setRouteData(profile)",
+for action in ("mProfileChart.fitScreen()", "setVerticalScale(ProfileDisplayScale.NORMAL)",
+               "scale.chartHeight(mNormalPlotHeight,mFixedVerticalPixels)", "mChartController.setRouteData(profile)",
                "mChartController.setMeasurementData(trackId, graph)", "onChartElevationActivePointChanged",
                "onChartCurrentPositionChanged"):
     assert action in renderer, action

@@ -9,6 +9,9 @@
 #include "drape/texture_manager.hpp"
 
 #include "geometry/point2d.hpp"
+#include "geometry/rect2d.hpp"
+#include "drape/glyph.hpp"
+#include <optional>
 
 #include <string>
 #include <utility>
@@ -25,6 +28,9 @@ struct DrapeApiRenderProperty
 {
   std::string m_id;
   m2::PointD m_center;
+  // Set only on standalone terrain label properties, local pixel bounds.
+  std::optional<m2::RectD> m_contourLabelBounds;
+  dp::TGlyphs m_contourLabelGlyphs;
   std::vector<std::pair<dp::RenderState, drape_ptr<dp::RenderBucket>>> m_buckets;
 };
 
