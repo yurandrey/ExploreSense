@@ -340,9 +340,43 @@ void PreferredDemTests()
   LambdaSurface changed(fineInfo,[](Point const &){return HeightReading(1);});
   changed.ChangeInfoAfterRead(coarseInfo);
   ThrowsRuntimeError([&]{(void)ReadPreferredHeight(changed,coarse,point);},"Source change rejected");
+  // A tile straddling a synthetic missing region. Different constant
+  // offsets would create an artificial slope if the stencils were mixed.
+  MapRasterRequest const tile{14,8192,8192,8,315,45};
+  double const boundary=tile.PointAt(0,4).longitude();
+  LambdaSurface patch(fineInfo,[&](Point const & p){
+    return p.longitude()>=boundary?Reading(ReadingStatus::NoTile,nan):HeightReading(100);
+  });
+  LambdaSurface broad(coarseInfo,[](Point const &){return HeightReading(500);});
+  auto const mixed=CalculatePreferredMapRasterRows(patch,broad,tile,0,8);
+  std::size_t primaryCount=0,fallbackCount=0;
+  for(auto const & px:mixed)
+  {
+    Check(px.pixel.status==DerivativeStatus::Available && px.pixel.slopeDegrees==0,
+          "No artificial raster gradient across resolution boundary");
+    primaryCount+=px.source==RasterSource::Primary?1u:0u;
+    fallbackCount+=px.source==RasterSource::Fallback?1u:0u;
+  }
+  Check(primaryCount>0 && fallbackCount>0 && primaryCount+fallbackCount==64,
+        "Per-pixel provenance in mixed tile");
+  Check(broad.Reads()==9*fallbackCount,"Coarse stencil only for missing fine pixels");
+  auto const missingPixels=CalculatePreferredMapRasterRows(voids,missing,tile,0,1);
+  for(auto const & px:missingPixels)
+    Check(px.source==RasterSource::Unavailable && MapRasterArgb(MapRasterLayer::Hillshade,px.pixel)==0,
+          "Missing raster provenance and transparency");
+  auto solar=tile;solar.solarUtcMs=1774008000000LL;
+  auto const lit=CalculatePreferredMapRasterRows(patch,broad,solar,0,1);
+  auto const pure=CalculateMapRasterRows(broad,solar,0,1);
+  for(std::size_t i=0;i<lit.size();++i)
+    Check(lit[i].pixel.hillshade==pure[i].hillshade,"Solar lighting independent of chosen product for equal normals");
+  ThrowsRuntimeError([&]{(void)CalculatePreferredMapRasterRows(damaged,broad,tile,0,1);},
+      "Raster corruption not hidden by coarse fallback");
+  Throws([&]{(void)CalculatePreferredMapRasterRows(broad,patch,tile,0,1);},"Raster source order");
   std::stop_source stop;stop.request_stop();
   ThrowsRuntimeError([&]{(void)CalculatePreferredDerivatives(fine,coarse,point,stop.get_token());},
       "Preferred derivative cancellation");
+  ThrowsRuntimeError([&]{(void)CalculatePreferredMapRasterRows(patch,broad,tile,0,1,stop.get_token());},
+      "Preferred raster cancellation");
 }
 
 void MapRasterTests()

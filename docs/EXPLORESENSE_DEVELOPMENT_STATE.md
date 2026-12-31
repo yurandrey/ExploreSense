@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — preferred DEM for raster layers (2026-12-31)
+
+Source 2adad7a passed Linux/Windows portable and Repository Check 52866773214; JVM check 52866773287 still running at start of slice. Added per-pixel full-stencil source preference, shared solar/fixed illumination, JNI source bytes and actual pixel metadata, automatic official-pair raster calculation with two bounded leases. Regression cases cover mixed resolution edge, no artificial gradient, no needless coarse reads, missing data and actual coarse parity. No coverage overlay or persistence yet; contours/profiles/visibility still single-source. Android build/EGM2008/Codeberg remain open. No new APK requested in this slice. Verification pending.
+
+
 ## V0.5.2 — resolution preference for point derivatives (2026-12-31)
 
 Source 399dbcb passed all Core Check 52865391943 jobs and Repository Check 52865391858. Linux production Drape Compile Check 52864102187 passed at d806f82; not a GPU execution test or full Android build. Added native preferred height and whole-stencil derivative policy; Android selected-point tool automatically prefers official installed GLO30 over GLO90 with explicit fallback provenance, custom selection remains explicit. Native pair and regression tests, 15 mandatory emulator cases. Other terrain consumers still single-source; no mixed-surface seam guarantees. EGM2008/Android dependency blockers remain open. No new APK requested in this slice. Verification pending.

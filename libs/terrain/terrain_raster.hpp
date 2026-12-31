@@ -75,6 +75,17 @@ bool IsMapRasterLayer(MapRasterLayer layer);
 // one immutable dataset lease across windows. No partial result on failure.
 std::vector<RasterPixel> CalculateMapRasterRows(IElevationSurface const & surface,
     MapRasterRequest const & request, int firstRow, int rowCount, std::stop_token stop = {});
+// Provenance accompanies every mixed-source pixel. No source for an
+// unavailable result; otherwise one entire derivative stencil supplies it.
+enum class RasterSource : std::uint8_t { Unavailable=0, Primary=1, Fallback=2 };
+struct SourcedRasterPixel
+{
+  RasterPixel pixel;
+  RasterSource source;
+};
+std::vector<SourcedRasterPixel> CalculatePreferredMapRasterRows(IElevationSurface const & fine,
+    IElevationSurface const & coarse,MapRasterRequest const & request,int firstRow,int rowCount,
+    std::stop_token stop = {});
 // Straight ARGB8888 preview palette; no-data and missing tiles transparent.
 // Renderer controls opacity, blending, filtering and final style.
 std::uint32_t MapRasterArgb(MapRasterLayer layer, RasterPixel const & pixel);

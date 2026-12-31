@@ -1163,3 +1163,29 @@ single-source paths. Future source picker must make manual vs automatic
 choice and source provenance consistent throughout UI. Host fixture
 tests cover whole stencil, both missing, incompatible datum, no
 fallback on error, real two-product lease, cancellation, and provenance.
+
+### V0.5.2 preferred raster resolution
+
+CalculatePreferredMapRasterRows chooses an entire derivative stencil
+per pixel, using the existing preferred derivative policy and the same
+fixed/solar lighting conversion as single-source rasters. Source enum
+Unavailable/Primary/Fallback accompanies each pixel. No coarse reads
+when fine is complete; no zero fill, cross-product gradient or masked
+read errors. Mixed tiles may still show genuine differences in
+resolution or product elevations at boundaries; no blending claimed.
+
+The JNI row bridge now also returns provenance bytes; MapRaster.info()
+describes the primary candidate, fallbackInfo() the optional coarse
+candidate and infoAt()/sourceAt() the actual pixel. Two bounded
+16 MiB sessions stay open for one tile, cancellation between eight-row
+windows. Both use the same registry serialization; no callback inside
+the lock. TerrainCatalog shares officialPair validation between raster
+and point tools. Existing revision invalidation covers mutations to
+either dataset. Explicit custom imports retain single-source behavior.
+The current Drape upload consumes only ARGB; provenance is retained in
+the calculation result, not exposed as a map coverage overlay or
+persistent cache yet. Point-card source remains explicit. Tests cover
+mixed boundary, read counts, unavailable provenance, solar parity,
+error/cancellation and real installed coarse fallback. Profiles,
+contours and visibility remain single-source until their distinct
+continuity policies are implemented.

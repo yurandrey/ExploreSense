@@ -516,6 +516,32 @@ public final class NativeTerrainBridgeTest
       assertThrows(IOException.class,()->catalog.preferredPointSlope(point,()->false));
     }
     assertEquals(result,catalog.preferredPointSlope(point,()->false));
+    int zoom=14,n=1<<zoom;
+    int x=(int)((30.5+180)/360*n);
+    int y=(int)((1-Math.log(Math.tan(Math.PI/4+Math.toRadians(84.5)/2))/Math.PI)*n/2);
+    var request=new NativeTerrain.RasterRequest(zoom,x,y,16,315,45,1782043200000L);
+    var layer=NativeTerrain.RasterLayer.SHADED_SLOPE;
+    var mixed=catalog.mapRaster(request,layer,()->false);
+    assertNotNull(mixed.fallbackInfo());
+    try(var source=NativeTerrain.openSurface(new File(parent,coarse),1024*1024))
+    {
+      var plain=source.mapRaster(request,layer,()->false);
+      assertArrayEquals(plain.copyArgb(),mixed.copyArgb());
+      for(int row=0;row<16;row++)
+        for(int col=0;col<16;col++)
+        {
+          assertEquals(plain.statusAt(row,col),mixed.statusAt(row,col));
+          assertEquals(NativeTerrain.RasterSource.FALLBACK,mixed.sourceAt(row,col));
+          assertEquals(plain.infoAt(row,col),mixed.infoAt(row,col));
+        }
+    }
+    var empty=catalog.mapRaster(new NativeTerrain.RasterRequest(14,8192,8192,8,315,45),layer,()->false);
+    assertEquals(NativeTerrain.RasterSource.UNAVAILABLE,empty.sourceAt(0,0));
+    assertNull(empty.infoAt(0,0));
+    assertEquals(0,empty.argbAt(0,0));
+    assertThrows(java.io.InterruptedIOException.class,()->catalog.mapRaster(request,layer,()->true));
+    assertThrows(IllegalArgumentException.class,()->NativeTerrain.preferredMapRaster(
+        new File(parent,coarse),new File(parent,fine),request,layer,()->false));
     assertThrows(IllegalArgumentException.class,()->NativeTerrain.preferredPointSlope(
         new File(parent,coarse),new File(parent,fine),84.5,30.5));
   }

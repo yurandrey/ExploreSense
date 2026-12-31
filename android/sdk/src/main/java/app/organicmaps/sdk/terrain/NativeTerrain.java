@@ -98,6 +98,7 @@ public final class NativeTerrain
   private static native int[] nativeRasterLegend(int layer);
 
   public enum RasterStatus { AVAILABLE, NO_DATA, NO_TILE, UNSUPPORTED_GEOMETRY }
+  public enum RasterSource { UNAVAILABLE, PRIMARY, FALLBACK }
   public static final long FIXED_MAP_LIGHTING=Long.MIN_VALUE;
   public static boolean validSolarTime(long utcMs)
   { return utcMs>=-2209161600000L && utcMs<=4134758400000L; }
@@ -123,14 +124,39 @@ public final class NativeTerrain
     private static final RasterStatus[] STATUSES=RasterStatus.values();
     private final RasterRequest request;
     private final RasterLayer layer;
-    private final Info info;
+    private final Info info,fallbackInfo;
     private final int[] argb;
-    private final byte[] status;
-    private MapRaster(RasterRequest request,RasterLayer layer,Info info,int[] argb,byte[] status)
-    { this.request=request;this.layer=layer;this.info=info;this.argb=argb;this.status=status; }
+    private final byte[] status,sources;
+    private MapRaster(RasterRequest request,RasterLayer layer,Info info,Info fallbackInfo,
+        int[] argb,byte[] status,byte[] sources)
+    {
+      this.request=request;this.layer=layer;this.info=info;this.fallbackInfo=fallbackInfo;
+      this.argb=argb;this.status=status;this.sources=sources;
+    }
     public RasterRequest request() { return request; }
     public RasterLayer layer() { return layer; }
+    /** Primary candidate metadata, not necessarily every pixel's source. */
     public Info info() { return info; }
+    public Info fallbackInfo() { return fallbackInfo; }
+    public RasterSource sourceAt(int row,int column)
+    {
+      return switch(sources[index(row,column)])
+      {
+        case 0 -> RasterSource.UNAVAILABLE;
+        case 1 -> RasterSource.PRIMARY;
+        case 2 -> RasterSource.FALLBACK;
+        default -> throw new IllegalStateException("Unknown raster provenance");
+      };
+    }
+    public Info infoAt(int row,int column)
+    {
+      return switch(sourceAt(row,column))
+      {
+        case UNAVAILABLE -> null;
+        case PRIMARY -> info;
+        case FALLBACK -> fallbackInfo;
+      };
+    }
     public int[] copyArgb() { return argb.clone(); }
     private int index(int row,int column)
     {
@@ -216,17 +242,17 @@ public final class NativeTerrain
       requireOpen();
       checkRasterCancellation(stop);
       int[] argb=new int[request.side()*request.side()];
-      byte[] status=new byte[argb.length];
+      byte[] status=new byte[argb.length],sources=new byte[argb.length];
       int code=layer.code();
       for(int row=0;row<request.side();row+=8)
       {
         checkRasterCancellation(stop);
-        nativeMapRasterRows(requireOpen(),request.zoom(),request.x(),request.y(),request.side(),
-            row,Math.min(8,request.side()-row),request.azimuth(),request.elevation(),request.solarUtcMs(),code,argb,status);
+        nativeMapRasterRows(requireOpen(),0,request.zoom(),request.x(),request.y(),request.side(),
+            row,Math.min(8,request.side()-row),request.azimuth(),request.elevation(),request.solarUtcMs(),code,argb,status,sources);
       }
       checkRasterCancellation(stop);
       requireOpen();
-      return new MapRaster(request,layer,info,argb,status);
+      return new MapRaster(request,layer,info,null,argb,status,sources);
     }
     public synchronized void verifyAll() throws IOException { nativeVerify(requireOpen()); }
     @Override public synchronized void close()
@@ -258,6 +284,31 @@ public final class NativeTerrain
       throw new IllegalArgumentException("Invalid DEM session");
     return new Surface(directory,cacheBytes);
   }
+  /** Two private temporary sessions, 16 MiB each, retained across all
+   * row windows. No partial tile escapes. No callback under JNI mutex. */
+  public static MapRaster preferredMapRaster(File fine,File coarse,RasterRequest request,
+      RasterLayer layer,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(fine==null || coarse==null || request==null || layer==null || stop==null)
+      throw new IllegalArgumentException("Missing preferred raster request");
+    checkRasterCancellation(stop);
+    try(var primary=openSurface(fine,16L*1024*1024);
+        var secondary=openSurface(coarse,16L*1024*1024))
+    {
+      int[] argb=new int[request.side()*request.side()];
+      byte[] status=new byte[argb.length],sources=new byte[argb.length];
+      for(int row=0;row<request.side();row+=8)
+      {
+        checkRasterCancellation(stop);
+        nativeMapRasterRows(primary.requireOpen(),secondary.requireOpen(),request.zoom(),request.x(),
+            request.y(),request.side(),row,Math.min(8,request.side()-row),request.azimuth(),
+            request.elevation(),request.solarUtcMs(),layer.code(),argb,status,sources);
+      }
+      checkRasterCancellation(stop);
+      return new MapRaster(request,layer,primary.info(),secondary.info(),argb,status,sources);
+    }
+  }
+
   /** Complete contour viewport in one bounded independent native lease.
    * XYZ triples. The opaque value packet is consumed by Framework only.
    * Stop must be a nonblocking, non-reentrant cancellation predicate. */
@@ -310,8 +361,9 @@ public final class NativeTerrain
   private static native double[] nativePointSlope(long handle,double latitude,double longitude) throws IOException;
   private static native double[] nativeSpacing(long handle,double latitude,double longitude) throws IOException;
   private static native double nativeOrthometric(long handle,double latitude,double longitude,double meters) throws IOException;
-  private static native void nativeMapRasterRows(long handle,int zoom,int x,int y,int side,
-      int firstRow,int rowCount,double azimuth,double elevation,long solarUtcMs,int layer,int[] argb,byte[] status)
+  private static native void nativeMapRasterRows(long handle,long fallback,int zoom,int x,int y,int side,
+      int firstRow,int rowCount,double azimuth,double elevation,long solarUtcMs,int layer,int[] argb,
+      byte[] status,byte[] sources)
       throws IOException;
   private static native void nativeVerify(long handle) throws IOException;
   private static native void nativeClose(long handle);

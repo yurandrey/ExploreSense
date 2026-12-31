@@ -162,6 +162,32 @@ Point MapRasterRequest::PointAt(int row, int column) const
           360.0 * u - 180.0};
 }
 
+namespace
+{
+RasterPixel MapPixel(DerivativeResult const & d,Point const & point,MapRasterRequest const & request)
+{
+  double light=std::numeric_limits<double>::quiet_NaN();
+  if(d.IsAvailable())
+  {
+    if(request.solarUtcMs==kFixedMapLighting)
+      light=d.Hillshade(request.azimuthDegrees,request.elevationDegrees);
+    else
+    {
+      auto const sun=astronomy::Position(astronomy::Body::Sun,point.latitude(),
+          point.longitude(),request.solarUtcMs);
+      // Local direct-beam incidence, not cast shadows or actual
+      // irradiance. No direct beam below the geometric horizon.
+      light=sun.altitudeDeg<=0?0:d.Hillshade(
+          std::isfinite(sun.azimuthDeg)?sun.azimuthDeg:0,
+          std::clamp(sun.altitudeDeg,0.0,90.0));
+    }
+  }
+  float const aspect = static_cast<float>(d.aspectDegrees);
+  return {d.status, static_cast<float>(d.slopeDegrees),
+      aspect == 360.0f ? 0.0f : aspect,static_cast<float>(light)};
+}
+}  // namespace
+
 std::vector<RasterPixel> CalculateMapRasterRows(IElevationSurface const & surface,
     MapRasterRequest const & request, int firstRow, int rowCount, std::stop_token stop)
 {
@@ -178,28 +204,40 @@ std::vector<RasterPixel> CalculateMapRasterRows(IElevationSurface const & surfac
       CheckCancelled(stop);
       auto const point=request.PointAt(row,col);
       auto const d=CalculateDerivatives(surface,point,stop);
-      double light=std::numeric_limits<double>::quiet_NaN();
-      if(d.IsAvailable())
-      {
-        if(request.solarUtcMs==kFixedMapLighting)
-          light=d.Hillshade(request.azimuthDegrees,request.elevationDegrees);
-        else
-        {
-          auto const sun=astronomy::Position(astronomy::Body::Sun,point.latitude(),
-              point.longitude(),request.solarUtcMs);
-          // Local direct-beam incidence, not cast shadows or actual
-          // irradiance. No direct beam below the geometric horizon.
-          light=sun.altitudeDeg<=0?0:d.Hillshade(
-              std::isfinite(sun.azimuthDeg)?sun.azimuthDeg:0,
-              std::clamp(sun.altitudeDeg,0.0,90.0));
-        }
-      }
-      float const aspect = static_cast<float>(d.aspectDegrees);
-      result.push_back({d.status, static_cast<float>(d.slopeDegrees),
-          aspect == 360.0f ? 0.0f : aspect,static_cast<float>(light)});
+      result.push_back(MapPixel(d,point,request));
     }
   if (!(info == surface.GetInfo()))
     throw std::runtime_error("Terrain source changed during map raster");
+  CheckCancelled(stop);
+  return result;
+}
+
+std::vector<SourcedRasterPixel> CalculatePreferredMapRasterRows(IElevationSurface const & fine,
+    IElevationSurface const & coarse,MapRasterRequest const & request,int firstRow,int rowCount,
+    std::stop_token stop)
+{
+  request.Validate();
+  if(firstRow<0 || firstRow>=request.side || rowCount<1 || rowCount>request.side-firstRow)
+    throw std::invalid_argument("Invalid preferred raster rows");
+  CheckCancelled(stop);
+  auto const a=fine.GetInfo(),b=coarse.GetInfo();
+  if(a.datum!=Datum::Egm2008 || b.datum!=Datum::Egm2008 ||
+     !(a.latitudeSpacingDegrees<b.latitudeSpacingDegrees))
+    throw std::invalid_argument("Invalid preferred raster sources");
+  std::vector<SourcedRasterPixel> result;
+  result.reserve(static_cast<std::size_t>(rowCount*request.side));
+  for(int row=firstRow;row<firstRow+rowCount;++row)
+    for(int col=0;col<request.side;++col)
+    {
+      CheckCancelled(stop);
+      auto const point=request.PointAt(row,col);
+      auto const chosen=CalculatePreferredDerivatives(fine,coarse,point,stop);
+      result.push_back({MapPixel(chosen.result,point,request),
+          !chosen.result.IsAvailable()?RasterSource::Unavailable:
+          chosen.coarse?RasterSource::Fallback:RasterSource::Primary});
+    }
+  if(!(a==fine.GetInfo()) || !(b==coarse.GetInfo()))
+    throw std::runtime_error("Preferred raster source changed");
   CheckCancelled(stop);
   return result;
 }

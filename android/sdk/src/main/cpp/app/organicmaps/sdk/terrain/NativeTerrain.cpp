@@ -371,14 +371,16 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativ
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeMapRasterRows(
-    JNIEnv * env,jclass,jlong handle,jint zoom,jint x,jint y,jint side,jint firstRow,
-    jint rowCount,jdouble azimuth,jdouble elevation,jlong solarUtcMs,jint layer,jintArray argb,jbyteArray status)
+    JNIEnv * env,jclass,jlong handle,jlong fallback,jint zoom,jint x,jint y,jint side,jint firstRow,
+    jint rowCount,jdouble azimuth,jdouble elevation,jlong solarUtcMs,jint layer,jintArray argb,jbyteArray status,
+    jbyteArray sources)
 {
   (void)Guard<bool>(env,false,[&] {
     MapRasterRequest const request{zoom,x,y,side,azimuth,elevation,solarUtcMs};
     request.Validate();
-    if(!argb || !status || env->GetArrayLength(argb)!=side*side ||
-        env->GetArrayLength(status)!=side*side || rowCount<1 || rowCount>8)
+    if(!argb || !status || !sources || env->GetArrayLength(argb)!=side*side ||
+        env->GetArrayLength(status)!=side*side || env->GetArrayLength(sources)!=side*side ||
+        rowCount<1 || rowCount>8)
       throw std::invalid_argument("Invalid map raster output");
     MapRasterLayer selected;
     switch(layer)
@@ -390,12 +392,31 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeMapR
     case 4: selected=MapRasterLayer::ShadedAspect; break;
     default: throw std::invalid_argument("Invalid raster layer");
     }
-    auto const pixels=CalculateMapRasterRows(Get<DemSession>(handle).surface,request,firstRow,rowCount);
-    std::vector<jint> colors;
-    std::vector<jbyte> states;
-    colors.reserve(pixels.size());states.reserve(pixels.size());
-    for(auto const & pixel:pixels)
+    auto & primary=Get<DemSession>(handle);
+    std::vector<SourcedRasterPixel> pixels;
+    if(fallback!=0)
     {
+      auto & secondary=Get<DemSession>(fallback);
+      if(primary.catalog->Manifest().Product()!=CopernicusProduct::Glo30 ||
+          secondary.catalog->Manifest().Product()!=CopernicusProduct::Glo90)
+        throw std::invalid_argument("Preferred raster product order");
+      pixels=CalculatePreferredMapRasterRows(primary.surface,secondary.surface,request,firstRow,rowCount);
+    }
+    else
+    {
+      auto plain=CalculateMapRasterRows(primary.surface,request,firstRow,rowCount);
+      pixels.reserve(plain.size());
+      for(auto const & pixel:plain)
+        pixels.push_back({pixel,pixel.status==DerivativeStatus::Available?
+            RasterSource::Primary:RasterSource::Unavailable});
+    }
+    std::vector<jint> colors;
+    std::vector<jbyte> states,provenance;
+    colors.reserve(pixels.size());states.reserve(pixels.size());provenance.reserve(pixels.size());
+    for(auto const & sourced:pixels)
+    {
+      auto const & pixel=sourced.pixel;
+      provenance.push_back(static_cast<jbyte>(sourced.source));
       colors.push_back(std::bit_cast<jint>(MapRasterArgb(selected,pixel)));
       switch(pixel.status)
       {
@@ -409,6 +430,8 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeMapR
     env->SetIntArrayRegion(argb,offset,static_cast<jsize>(colors.size()),colors.data());
     if(env->ExceptionCheck()) return false;
     env->SetByteArrayRegion(status,offset,static_cast<jsize>(states.size()),states.data());
+    if(env->ExceptionCheck()) return false;
+    env->SetByteArrayRegion(sources,offset,static_cast<jsize>(provenance.size()),provenance.data());
     return !env->ExceptionCheck();
   });
 }

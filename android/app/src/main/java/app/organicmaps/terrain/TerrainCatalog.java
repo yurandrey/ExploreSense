@@ -360,6 +360,22 @@ public final class TerrainCatalog
   /** Selected ESD4 only, no implicit download or legacy fallback.
    * The returned tile is an immutable snapshot. The renderer must discard
    * results of obsolete requests after dataset/settings/view changes. */
+  private record DemPair(File fine,File coarse) {}
+  /** Same official-source rule for every consumer. Caller holds LOCK. */
+  private DemPair officialPair() throws IOException
+  {
+    String fine=TerrainDownload.Provider.GLO30.id(),coarse=TerrainDownload.Provider.GLO90.id();
+    if(!production || !(fine.equals(selected) || coarse.equals(selected)) ||
+        !child(fine).exists() || !child(coarse).exists())
+      return null;
+    var a=active(fine);var b=active(coarse);
+    if(a.cop==null || b.cop==null || !a.cop.blocked() || !b.cop.blocked() ||
+        a.cop.description().product()!=CopernicusDged.Product.GLO30 ||
+        b.cop.description().product()!=CopernicusDged.Product.GLO90)
+      throw new IOException("Invalid automatic DEM pair");
+    return new DemPair(child(fine),child(coarse));
+  }
+
   public app.organicmaps.sdk.terrain.NativeTerrain.MapRaster mapRaster(
       app.organicmaps.sdk.terrain.NativeTerrain.RasterRequest request,
       app.organicmaps.sdk.terrain.NativeTerrain.RasterLayer layer,
@@ -372,9 +388,17 @@ public final class TerrainCatalog
       var opened=active(selected);
       if(!production || opened.cop==null || !opened.cop.blocked())
         throw new IOException("Map raster requires native ESD4");
+      TerrainVisibility.check(stop);
+      var pair=officialPair();
       calculating=true;
-      try(var surface=app.organicmaps.sdk.terrain.NativeTerrain.openSurface(child(selected),32L*1024*1024))
-      { return surface.mapRaster(request,layer,stop); }
+      try
+      {
+        if(pair!=null)
+          return app.organicmaps.sdk.terrain.NativeTerrain.preferredMapRaster(
+              pair.fine(),pair.coarse(),request,layer,stop);
+        try(var surface=app.organicmaps.sdk.terrain.NativeTerrain.openSurface(child(selected),32L*1024*1024))
+        { return surface.mapRaster(request,layer,stop); }
+      }
       finally { calculating=false; }
     }
   }
@@ -413,20 +437,14 @@ public final class TerrainCatalog
       if(selected==null) throw new IOException("No DEM dataset selected");
       var chosen=active(selected);
       if(chosen.cop==null) throw new IOException("No Copernicus source");
-      String fine=TerrainDownload.Provider.GLO30.id(),coarse=TerrainDownload.Provider.GLO90.id();
-      if(production && (selected.equals(fine) || selected.equals(coarse)) &&
-          child(fine).exists() && child(coarse).exists())
+      var pair=officialPair();
+      if(pair!=null)
       {
-        var a=active(fine);var b=active(coarse);
-        if(!a.cop.blocked() || !b.cop.blocked() ||
-            a.cop.description().product()!=CopernicusDged.Product.GLO30 ||
-            b.cop.description().product()!=CopernicusDged.Product.GLO90)
-          throw new IOException("Invalid automatic DEM pair");
         calculating=true;
         try
         {
           var result=app.organicmaps.sdk.terrain.NativeTerrain.preferredPointSlope(
-              child(fine),child(coarse),point.latitude(),point.longitude());
+              pair.fine(),pair.coarse(),point.latitude(),point.longitude());
           TerrainVisibility.check(stop);
           return result;
         }
