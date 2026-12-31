@@ -26,6 +26,7 @@ public:
   virtual void zoom(double factor, double x, double y) = 0;
   virtual void rotate(double degrees) = 0;
   virtual QString name() const = 0;
+  virtual bool isRealMap() const { return false; }
   // Diagnostics only: fixture never claims map availability.
   virtual bool realMapReady() const { return false; }
   virtual int drawScale() const { return 0; }

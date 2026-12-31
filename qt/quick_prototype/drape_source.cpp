@@ -38,6 +38,7 @@ public:
   }
   ~DrapeSource() override { stop(); }
   QString name() const override { return QStringLiteral("Drape — local map"); }
+  bool isRealMap() const override { return true; }
   bool realMapReady() const override
   { return m_framework->IsCountryLoadedByName("World") && m_framework->IsCountryLoadedByName("WorldCoasts"); }
   int drawScale() const override { return m_framework->GetDrawScale(); }

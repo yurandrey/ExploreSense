@@ -135,7 +135,7 @@ ApplicationWindow {
                     spacing: 10
                     Label { text: "ExploreSense"; font.pixelSize: 22; font.bold: true; color: "white" }
                     Label {
-                        text: map.graphicsStatus + "\nGPU-копии: " + map.presentedFrames + " · Запуски: " + map.sourceStarts
+                        text: map.graphicsStatus +  "\nКадры: " + map.presentedFrames + " · Запуски: " + map.sourceStarts
                         color: "#c9dfd6"; wrapMode: Text.Wrap; Layout.fillWidth: true
                     }
                     Label {

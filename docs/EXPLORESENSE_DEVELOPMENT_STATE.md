@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Quick Map diagnostic isolation after persistent Android UI defect (2026-12-31)
+
+User recheck on 63f3d88: freeze during refresh, missing zoom glyphs and diagnostic text, Canvas rotate visible, map retained, screenshot status Suspended/awaiting map after resume. Do not accept robust Android GPU lifecycle. Isolate real-map experimental producer in private offscreen GL share group, bounded 10Hz/1280px CPU readback of completed frame and Qt-owned QImage upload, no raw GL in Quick real-map sync path; original synthetic GPU fixture unchanged. Stop on hidden/suspended, restart on inactive/active, retain last image, independent scene graph lifecycle. Temporary test-only path, not final performance architecture; device verification pending. ViewshedField Core 53026381696 all three jobs passed. Core-first work independent, no production APK request.
+
 ## Return to core-first — projection-independent viewshed field (2026-12-31)
 
 Latest Quick adapter 63f3d88 passed Android actual map APK and audits 53022117088 (artifact 18353673815), Linux real/fixture 53022116965, Windows/Android fixture 53022117082, repository 53022117037. Linux recovery passed in 970ms, center retained, scale 3 to 2, transient GL_INVALID_VALUE setup warnings with complete FBOs, no proof of Android fix. Ask only focused device recreation/resume check, no further legacy optimization before result. Resume core-first: extract ViewshedField from XYZ adapter into renderer-independent visibility service, add ordered bounded arbitrary geographic batch and tests; keep old map/JNI adapter semantics. Core verification pending. No new production APK request.

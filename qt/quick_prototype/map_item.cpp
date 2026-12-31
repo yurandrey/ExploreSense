@@ -9,6 +9,8 @@
 #include <QOpenGLFramebufferObject>
 #include <QThread>
 #include <QGuiApplication>
+#include <QSurfaceFormat>
+#include <QSurface>
 #include <algorithm>
 #include <cmath>
 
@@ -115,7 +117,8 @@ MapItem::MapItem(QQuickItem * parent):QQuickItem(parent),m_source(makeSelectedSo
   {
     disconnect(m_invalidation);
     stop();
-    if(w) m_invalidation=connect(w,&QQuickWindow::sceneGraphInvalidated,this,
+    if(w && !m_source->isRealMap())
+      m_invalidation=connect(w,&QQuickWindow::sceneGraphInvalidated,this,
                                 &MapItem::stop,Qt::DirectConnection);
   });
   connect(qGuiApp,&QGuiApplication::applicationStateChanged,this,[this](Qt::ApplicationState state)
@@ -129,13 +132,13 @@ MapItem::MapItem(QQuickItem * parent):QQuickItem(parent),m_source(makeSelectedSo
       m_status=QStringLiteral("Suspended");
       emit diagnosticsChanged();
     }
-    else if(state==Qt::ApplicationActive)
+    else if(state==Qt::ApplicationActive || state==Qt::ApplicationInactive)
     {
       m_timer.start();
       update();
     }
   });
-  m_timer.setInterval(33);
+  m_timer.setInterval(m_source->isRealMap()?100:33);
   connect(&m_timer,&QTimer::timeout,this,[this]
   {
     if(m_lastReportedFrames!=m_frames)
@@ -145,7 +148,11 @@ MapItem::MapItem(QQuickItem * parent):QQuickItem(parent),m_source(makeSelectedSo
     }
     if(window() && window()->isExposed() && isVisible() &&
         QGuiApplication::applicationState()!=Qt::ApplicationSuspended &&
-        QGuiApplication::applicationState()!=Qt::ApplicationHidden) update();
+        QGuiApplication::applicationState()!=Qt::ApplicationHidden)
+    {
+      if(m_source->isRealMap()) pollIsolatedMap();
+      else update();
+    }
   });
   m_timer.start();
 }
@@ -154,8 +161,15 @@ void MapItem::stop()
 {
   if(m_started) m_source->stop();
   m_started=false;m_size={};m_consumerContext=nullptr;
+  m_lastIsolatedSequence=0;
+  if(m_isolatedContext && QOpenGLContext::currentContext()==m_isolatedContext.get())
+    m_isolatedContext->doneCurrent();
+  m_isolatedContext.reset();
+  m_isolatedSurface.reset();
 }
-void MapItem::releaseResources() { stop(); }
+// The isolated producer has no scene-graph resources. A Qt scene-graph
+// teardown must not synchronously destroy it from the rendering callback.
+void MapItem::releaseResources() { if(!m_source->isRealMap()) stop(); }
 void MapItem::recreateSource()
 {
   // Same UI and QSG window, new producer context. This is not a test of
@@ -183,6 +197,131 @@ void MapItem::rotate(double degrees)
   emit rotationChanged();
 }
 
+namespace
+{
+struct ImageNode final : QSGSimpleTextureNode
+{
+  int frame=-1;
+};
+
+// Use only the private context, never Qt Quick's GL state. The producer
+// publishes a completed texture and protects it during the synchronous read.
+// RGBA8888 rows are naturally aligned; convert GL bottom-up to Qt top-down.
+QImage readPrivateFrame(GLuint texture,QSize size)
+{
+  if(!texture || size.isEmpty() || size.width()>1280 || size.height()>1280) return {};
+  QImage image(size,QImage::Format_RGBA8888);
+  if(image.isNull()) return {};
+  auto * gl=QOpenGLContext::currentContext()->extraFunctions();
+  for(int i=0;i<16 && gl->glGetError()!=GL_NO_ERROR;++i) {}
+  GLuint fbo=0;
+  gl->glGenFramebuffers(1,&fbo);
+  gl->glBindFramebuffer(kReadFramebuffer,fbo);
+  gl->glFramebufferTexture2D(kReadFramebuffer,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,texture,0);
+  bool ok=gl->glCheckFramebufferStatus(kReadFramebuffer)==GL_FRAMEBUFFER_COMPLETE;
+  if(ok)
+  {
+    gl->glPixelStorei(GL_PACK_ALIGNMENT,4);
+    gl->glReadPixels(0,0,size.width(),size.height(),GL_RGBA,GL_UNSIGNED_BYTE,image.bits());
+    ok=gl->glGetError()==GL_NO_ERROR;
+  }
+  gl->glBindFramebuffer(kReadFramebuffer,0);
+  gl->glDeleteFramebuffers(1,&fbo);
+  return ok?image.mirrored(false,true):QImage{};
+}
+}
+
+void MapItem::pollIsolatedMap()
+{
+  if(!window() || !window()->isExposed() || width()<1 || height()<1) return;
+  double const scale=std::min({window()->devicePixelRatio(),1280.0/width(),1280.0/height()});
+  QSize const size(qMax(1,qRound(width()*scale)),qMax(1,qRound(height()*scale)));
+  // Basic render loop, GUI timer outside scene graph synchronization.
+  // Restore a previously current context if Qt kept one between frames.
+  QPointer<QOpenGLContext> previous=QOpenGLContext::currentContext();
+  auto * previousSurface=previous?previous->surface():nullptr;
+  struct RestoreContext
+  {
+    QPointer<QOpenGLContext> previous;
+    QSurface * surface;
+    ~RestoreContext()
+    {
+      auto * current=QOpenGLContext::currentContext();
+      if(current && current!=previous.data()) current->doneCurrent();
+      if(previous && surface && QOpenGLContext::currentContext()!=previous.data())
+        previous->makeCurrent(surface);
+    }
+  } restore{previous,previousSurface};
+
+  if(!m_isolatedContext)
+  {
+    m_isolatedSurface=std::make_unique<QOffscreenSurface>(window()->screen());
+    m_isolatedSurface->setFormat(QSurfaceFormat::defaultFormat());
+    m_isolatedSurface->create();
+    m_isolatedContext=std::make_unique<QOpenGLContext>();
+    m_isolatedContext->setScreen(window()->screen());
+    m_isolatedContext->setFormat(m_isolatedSurface->format());
+    // Intentionally no setShareContext with the Qt Quick context.
+    if(!m_isolatedSurface->isValid() || !m_isolatedContext->create() ||
+       m_isolatedContext->format().majorVersion()<3 ||
+       (previous && QOpenGLContext::areSharing(previous,m_isolatedContext.get())))
+    {
+      stop();
+      m_status=QStringLiteral("Isolated GL initialization failed");
+      emit diagnosticsChanged();return;
+    }
+  }
+  if(!m_isolatedContext->makeCurrent(m_isolatedSurface.get()))
+  {
+    stop();m_status=QStringLiteral("Isolated GL unavailable");
+    emit diagnosticsChanged();return;
+  }
+  if(!m_started)
+  {
+    if(!m_source->start(*m_isolatedContext,size,scale))
+    {
+      stop();m_status=QStringLiteral("Isolated producer failed");
+      emit diagnosticsChanged();return;
+    }
+    m_started=true;m_size=size;m_scale=scale;++m_starts;
+    m_status=QStringLiteral("Isolated GL · diagnostic CPU bridge");
+    emit diagnosticsChanged();
+  }
+  if(m_size!=size) { m_source->resize(size);m_size=size; }
+  m_scale=scale;
+  if(QOpenGLContext::currentContext()!=m_isolatedContext.get()) return;
+  m_source->visit([&](GLuint texture,QSize extent,uint64_t sequence)
+  {
+    if(!sequence || sequence==m_lastIsolatedSequence) return true;
+    auto image=readPrivateFrame(texture,extent);
+    if(image.isNull()) return false;
+    m_latestImage=std::move(image);
+    m_lastIsolatedSequence=sequence;
+    ++m_frames;
+    update();
+    return true;
+  });
+  m_isolatedContext->doneCurrent();
+}
+
+QSGNode * MapItem::paintIsolatedMap(QSGNode * previous)
+{
+  auto * node=static_cast<ImageNode *>(previous);
+  if(m_latestImage.isNull() || !window()) return previous;
+  if(!node || node->frame!=m_frames)
+  {
+    // All uploads and native texture lifetime are owned by Qt Quick.
+    auto * texture=window()->createTextureFromImage(m_latestImage,QQuickWindow::TextureIsOpaque);
+    if(!texture) return previous;
+    auto * next=new ImageNode;
+    next->setTexture(texture);next->setOwnsTexture(true);
+    next->setFiltering(QSGTexture::Linear);next->frame=m_frames;
+    delete node;node=next;
+  }
+  node->setRect(boundingRect());
+  return node;
+}
+
 QSGNode * MapItem::updatePaintNode(QSGNode * previous,UpdatePaintNodeData *)
 {
   // Deliberately use the basic loop for this first experiment: the existing
@@ -194,6 +333,7 @@ QSGNode * MapItem::updatePaintNode(QSGNode * previous,UpdatePaintNodeData *)
   auto const state=QGuiApplication::applicationState();
   if(state==Qt::ApplicationSuspended || state==Qt::ApplicationHidden)
     return previous;
+  if(m_source->isRealMap()) return paintIsolatedMap(previous);
   auto * context=QOpenGLContext::currentContext();
   if(!context || !window() || width()<1 || height()<1) return previous;
   if(context->format().majorVersion()<3)

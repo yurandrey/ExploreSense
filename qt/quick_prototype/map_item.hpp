@@ -5,6 +5,8 @@
 #include <QTimer>
 #include <QMetaObject>
 #include <QPointer>
+#include <QImage>
+#include <QOffscreenSurface>
 
 namespace es::quick
 {
@@ -42,7 +44,14 @@ protected:
   void releaseResources() override;
 private:
   void stop();
+  void pollIsolatedMap();
+  QSGNode * paintIsolatedMap(QSGNode * previous);
   std::unique_ptr<FrameSource> m_source;
+  // Diagnostic bridge: map producer never shares the Qt Quick GL group.
+  std::unique_ptr<QOffscreenSurface> m_isolatedSurface;
+  std::unique_ptr<QOpenGLContext> m_isolatedContext;
+  QImage m_latestImage;
+  uint64_t m_lastIsolatedSequence=0;
   QTimer m_timer;
   QMetaObject::Connection m_invalidation;
   QSize m_size;
