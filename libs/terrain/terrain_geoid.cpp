@@ -31,6 +31,7 @@
  */
 #include "terrain/terrain_geoid.hpp"
 #include "terrain/terrain_surface.hpp"
+#include "terrain/terrain_decimal.hpp"
 
 #include <algorithm>
 #include <array>
@@ -111,12 +112,19 @@ template <typename T> T Number(std::string_view s)
 {
   T result{};
   if (s.empty()) throw std::runtime_error("Missing geoid metadata number");
-  // from_chars is locale-independent. Permit a leading explicit plus sign.
+  // Metadata permits one explicit leading plus sign.
   if (s.front() == '+') s.remove_prefix(1);
   if (s.empty()) throw std::runtime_error("Invalid geoid metadata number");
-  auto const parsed = std::from_chars(s.data(),s.data()+s.size(),result);
-  if (parsed.ec != std::errc{} || parsed.ptr != s.data()+s.size())
-    throw std::runtime_error("Invalid geoid metadata number");
+  if constexpr (std::is_floating_point_v<T>)
+  {
+    if (!ParseFiniteDecimal(s,result)) throw std::runtime_error("Invalid geoid metadata number");
+  }
+  else
+  {
+    auto const parsed = std::from_chars(s.data(),s.data()+s.size(),result);
+    if (parsed.ec != std::errc{} || parsed.ptr != s.data()+s.size())
+      throw std::runtime_error("Invalid geoid metadata number");
+  }
   return result;
 }
 

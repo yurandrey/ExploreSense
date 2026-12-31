@@ -1,6 +1,7 @@
 project(terrain)
 
 set(SRC
+  terrain_decimal.hpp
   terrain_geometry.cpp
   terrain_geometry.hpp
   terrain_grid.cpp

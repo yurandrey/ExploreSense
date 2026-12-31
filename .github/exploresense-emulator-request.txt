@@ -1,1 +1,1 @@
-2026-12-31 V0.5.2/V0.5.3 Android NDK stop_token compile/link capability repair; API35 x86_64 checkpoint, pinned dependency preflight unchanged.
+2026-12-31 V0.5.3 Android NDK floating decimal parser compatibility repair after successful stop_token capability probe; API35 x86_64 checkpoint, pinned dependency preflight unchanged.

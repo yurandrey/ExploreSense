@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "terrain/terrain_geometry.hpp"
+#include "terrain/terrain_decimal.hpp"
 #include "exploresense_tiff_fixture.hpp"
 #include "terrain/terrain_grid.hpp"
 #include "terrain/terrain_derivatives.hpp"
@@ -898,6 +899,41 @@ void MapContourTileTests()
 
 int main()
 {
+  {
+    double decimalValue=99;
+    Check(terrain::ParseFiniteDecimal("-1.25e+2",decimalValue),"signed decimal exponent");
+    Near(decimalValue,-125,0,"decimal exponent value");
+    Check(terrain::ParseFiniteDecimal(".5",decimalValue),"leading decimal point");
+    Near(decimalValue,.5,0,"decimal fraction value");
+    Check(terrain::ParseFiniteDecimal("5.",decimalValue),"trailing decimal point");
+    Near(decimalValue,5,0,"decimal integer value");
+    Check(terrain::ParseFiniteDecimal("-0.0",decimalValue)&&std::signbit(decimalValue),
+        "decimal negative zero");
+    Check(terrain::ParseFiniteDecimal("0e-20",decimalValue)&&decimalValue==0,"decimal exact zero");
+    for(std::string_view invalidDecimal:{"","-",".","-.","1e","1e+","1e-","1.2.3","1,5",
+        " 1","1 ","+1","--1","nan","inf","0x1p0","1e9999","1e-9999","1junk"})
+    {
+      decimalValue=99;
+      Check(!terrain::ParseFiniteDecimal(invalidDecimal,decimalValue)&&decimalValue==99,
+          "invalid decimal leaves output unchanged");
+    }
+    float sentinelValue=0;
+    Check(terrain::ParseFiniteDecimal("-3.2767e4",sentinelValue)&&sentinelValue==-32767.0f,
+        "TIFF floating sentinel decimal");
+    Check(!terrain::ParseFiniteDecimal("1e39",sentinelValue),"float overflow rejected");
+    Check(!terrain::ParseFiniteDecimal("1e-60",sentinelValue),"float underflow rejected");
+    // Install a custom decimal punctuation temporarily to verify that the
+    // file parser does not depend on the host's current locale.
+    struct CommaDecimal : std::numpunct<char>
+    {
+      char do_decimal_point() const override { return ','; }
+    };
+    auto const oldLocale=std::locale::global(std::locale(std::locale::classic(),new CommaDecimal));
+    bool const localeIndependent=terrain::ParseFiniteDecimal("1.25",decimalValue)&&decimalValue==1.25;
+    std::locale::global(oldLocale);
+    Check(localeIndependent,"decimal parsing independent of global locale");
+  }
+
   PreferredDemTests();
   PreferredProfileTests();
   MapRasterTests();

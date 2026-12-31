@@ -1,5 +1,9 @@
 # ExploreSense V0.5 — offline terrain
 
+## Android NDK floating-point metadata compatibility — 2026-12-31
+
+Emulator run 52879253660 confirmed the experimental stop_token compile/link probe succeeded, then failed on deleted floating-point from_chars overloads in the Copernicus TIFF sentinel and EGM2008 PGM metadata parsers. Shared strict ASCII decimal helper with classic locale, explicit grammar, finite/range checks and unchanged destination on failure; integer from_chars retained. No metadata format, minimum SDK or dependency changes. Cross-platform regression cases cover exponent, syntax, sentinel, negative zero, overflow/underflow and custom global locale. Retry emulator after this targeted repair; prior viewshed projection passed all three Core Check jobs 52879914170 and Repository Check 52879914234. New checks pending, no user APK.
+
 ## V0.5.3 — transient viewshed map projection
 
 ViewshedMapSampler owns one validated immutable polar result; projects nearest bearing/ring cells into north-up standard XYZ ARGB8888 textures without DEM access. Unknown remains gray even with known-obstruction flag, visible green, blocked orange, outside transparent. Unsampled inner half-ring explicitly unknown; clip to finite radius (1 micrometre roundoff tolerance), circular bearing wrap and stable spherical inverse. Nearest-cell display is a visualization of sampled points, not proof of continuous area visibility or new per-pixel line-of-sight. Existing texture adapter reused; no persistent cache, renderer ownership or Android UI changes yet. Regression tests cover sample centers, high-latitude date line, four adjoining tiles, palette, missing observer, malformed grid, cancellation and no new DEM reads. New tests pending. No new APK request.

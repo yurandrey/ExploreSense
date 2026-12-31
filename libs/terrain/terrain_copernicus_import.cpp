@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
-#include <charconv>
+#include "terrain/terrain_decimal.hpp"
 #include <cmath>
 #include <limits>
 #include <map>
@@ -210,8 +210,7 @@ void ValidateGeo(Tiff & t, TileKey key, std::size_t rows, std::size_t cols, bool
     if (value != "nan")
     {
       float number = 0;
-      auto const parsed = std::from_chars(value.data(), value.data() + value.size(), number);
-      if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size() || number != -32767.0f)
+      if (!ParseFiniteDecimal(value, number) || number != -32767.0f)
         Bad("Unsupported TIFF no-data value");
     }
   }
