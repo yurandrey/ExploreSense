@@ -59,7 +59,8 @@ int main(int argc,char ** argv)
   if(realSmoke && (smoke || !args.contains("--drape"))) return 2;
 #ifdef ES_QUICK_ANDROID_MAP_APP
   if(smoke || realSmoke || args.contains("--drape")) return 2;
-  auto const context=QNativeInterface::QAndroidApplication::context();
+  // Qt 6.10 returns a typed Context wrapper. Use the QJniObject API explicitly.
+  QJniObject const context=QNativeInterface::QAndroidApplication::context();
   if(!context.isValid() ||
       context.callObjectMethod<jstring>("getPackageName").toString()!="org.exploresense.quickmap")
   { qCritical()<<"Unexpected Android application context";return 2; }

@@ -159,7 +159,46 @@ access mechanism and redistribution terms remain to be qualified.
   Show coverage and actual regional resolution, no false local detail.
 - Future regional route-corridor download and shared offline management.
 
-## Acceptance sequence (after current milestone)
+## Core-first development strategy (2026-12-31)
+
+User proposes completing accepted functionality in the shared core without
+unnecessary integration into the legacy 2D renderer, then implementing the
+full unified 3D renderer. Adopt as the development direction, not a waiver
+of final functional acceptance. Finish the current bounded Qt Quick real-map
+host experiment to verify actual rendering and lifecycle on Android. Keep
+the existing app usable; fix regressions but do not build redundant elaborate
+Drape overlays or UI for new features purely for transitional presentation.
+
+- Inventory existing and approved capabilities and distinguish computational,
+  platform-service, presentation and rendering responsibilities. Preserve
+  existing routing, search, map formats and proven algorithms where practical;
+  no rewrite solely for a change of renderer.
+- Implement and validate renderer-independent C++23 services and data
+  contracts first: geodetic coordinates and explicit height datum, provenance,
+  missing coverage, units, cancellation, immutable results and revisions,
+  offline datasets, routing/track/point/note models, terrain analysis and
+  platform sensor/service interfaces. Avoid exposing Mercator tile coordinates,
+  Drape types, OpenGL objects or Qt/Android types as mandatory core API types.
+  Legacy adapters may translate to these representations.
+- Define scene-facing contracts early: geographic geometry (points, lines,
+  polygons and sampled fields), elevation and imagery tile providers,
+  styling and label semantics, viewport/camera state and picking requests.
+  Rendering owns projection, tessellation, LOD, GPU resources, visibility
+  culling and screen-space placement. Interactive workflows belong to the
+  shared GUI/application layer; OS I/O remains in platform adapters.
+- Validate core functions via deterministic native Linux/Windows tests,
+  portable CLI or diagnostic harness and Android integration checks where
+  needed. Use minimal visualization only when it adds evidence. Test real
+  data, precision, error/cancellation, resource limits and lifecycle. Core
+  completion is not proof of end-user UI/graphics acceptance.
+- Do small synthetic geometry/scene contract experiments early to catch
+  assumptions that would prevent the future globe, not full parallel
+  production renderer development. After the core capability milestone,
+  implement the final globe, all required layers and the shared adaptive
+  interface. Preserve a working legacy path until verified parity, including
+  navigation in overhead view without optional global assets.
+
+## Acceptance sequence (after core capability milestone)
 
 1. Portable geodetic/LOD/tile selection and synthetic seams tests (dateline,
    poles, cube boundaries, gaps, parent fallback, height datum).
