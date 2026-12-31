@@ -6,6 +6,8 @@ GPU test as a real map acceptance.
 
 ## A. Android isolated fixture (first APK)
 
+Accepted CI source: `b058022cafb127ba02c596c0b5887f0dd2ef8e67`. Download the audited ZIP from https://github.com/yurandrey/ExploreSense/actions/runs/52969031721/artifacts/18330898501 (GitHub sign-in may be needed; expires 2027-01-14 13:02:50 UTC). Extract ExploreSense-QuickTest-arm64.apk; do not uninstall the production app. CI confirmed v2 signature, 71 ARM64 libraries with 16 KiB LOAD alignment and ZIP alignment, no Android platform permissions. A01–A12 are not yet accepted on a physical device.
+
 CI artifact: exploresense-quicktest-arm64-ci. Install only after the
 Android build job and final APK audit succeed. The package is
 org.exploresense.quickprototype, separate from the existing app. Verify

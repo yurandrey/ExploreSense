@@ -1,0 +1,70 @@
+# ExploreSense — Android real-map Qt Quick port boundary audit
+
+2026-12-31, source b058022cafb127ba02c596c0b5887f0dd2ef8e67.
+The Linux real-map smoke and Android standalone fixture package gate passed.
+Do not infer Android Drape compatibility from either independently.
+
+## Actual code boundaries
+
+| Existing source | Constraint for Android Qt Quick |
+|---|---|
+| Root CMakeLists.txt | Qt component discovery excludes PLATFORM_ANDROID; Quick Drape target is desktop-only; native SDK added on Android. |
+| android/sdk/src/main/cpp/CMakeLists.txt | Existing shared Android SDK links map and platform with a broad JNI layer. |
+| android/sdk/src/main/cpp/app/organicmaps/sdk/core/jni_helper.cpp | JNI_OnLoad eagerly resolves numerous app.organicmaps.sdk Java classes, including map objects, HTTP, sockets and logs. Cannot simply load the full SDK in the standalone Qt package without those classes. |
+| android/sdk/src/main/cpp/app/organicmaps/sdk/platform/AndroidPlatform.cpp | Platform initialization sets application context, APK resources, writable/private/temp directories and a Java-dependent GUI task loop. Several device, power, network and storage operations depend on Java. |
+| libs/platform/platform_android.cpp | Resource scope r reads assets/ from the APK through ZipFileReader; not a desktop resource directory. System fonts are enumerated from /system/fonts. |
+| android/sdk/src/main/cpp/app/organicmaps/sdk/Framework.cpp | Current rendering creation is based on a Java Surface with Android OpenGL/Vulkan context factories; Qt Quick has its own surface and graphics context. |
+| qt/quick_prototype/drape_source.cpp | Reuses common Framework and Qt offscreen factory on Linux; currently assumes desktop resource setup. |
+| libs/exploresense_platform/CMakeLists.txt | Existing platform-independent storage, terrain and cache adapters are reusable; not a replacement for the remaining legacy Platform implementation. |
+
+## Recommended implementation order (experimental, no migration yet)
+
+1. Define a minimal Android Qt runtime bootstrap alongside the old JNI host,
+   with explicit app-private resource, settings, temporary and writable paths,
+   correct worker/GUI task ownership, deterministic startup/shutdown and
+   no production workspace. Keep one Framework instance and one platform
+   singleton per process. Do not create fake app.organicmaps.sdk UI classes
+   just to satisfy eager JNI loading. Audit which Android-specific link
+   symbols are needed by map and its transitive dependencies.
+2. Build a separate opt-in native target for the common map/terrain core and
+   the Qt Quick renderer. Keep existing Android SDK and Qt Widgets targets
+   unchanged. Use actual Android platform defines, no Linux impersonation.
+   Evaluate the Qt SDK's NDK r27c compatibility with existing stop_token
+   compile/link probe and other C++23 dependencies; if necessary align
+   the native build with a compatible Qt/NDK pair before packaging.
+3. Retain existing Android resource ZIP semantics for an initial map APK:
+   build matching World/WorldCoasts and renderer assets in CI, package them
+   in the expected assets layout, pass the actual APK path to the resource
+   reader. Verify registration/version and available styles/fonts. Do not
+   install or modify existing user maps; no download permission in the
+   first real-map prototype.
+4. Use the shared Qt frame source/consumer interface and existing Qt context
+   factory with initial target size, sequence and lifetime contract.
+   Validate context sharing and worker thread ownership on actual Android.
+   Do not route frames through Java bitmap readback or the existing
+   Java Surface renderer at the same time.
+5. Implement the minimum Qt-host services for bootstrap: task dispatch,
+   resource paths and lifetime, local settings and time/locale, explicit
+   unavailable results for unsupported device functionality. Network
+   requests must fail closed in this experimental package; no fake
+   successful operations. Reuse portable Core/Platform/Sensor APIs.
+6. Native link gate and fully audited isolated real-map APK. Verify actual
+   map registration, geometry, pan, zoom, rotation, touch, keyboard,
+   compact layout, suspend/resume and graphics recovery on device.
+7. Compare against production Android using matching local data and
+   identical test conditions, then evaluate actual migration.
+
+The Qt GUI thread and Android Java main/UI thread must not be assumed
+identical; route each native or JNI callback to its correct owner.
+The current 33ms polling timer and glFinish remain experimental. Avoid
+claiming a battery improvement before measurements. Qt LGPL/GPL
+distribution and inherited map resource licensing still require review
+before release.
+
+## Current acceptance boundary
+
+Linux actual map software GL: passed, 52969031673.
+Windows fixture link: passed, 52969031721; runtime untested.
+Android fixture: audited APK, 52969031721; physical checks A01–A12 pending.
+Android real map: not compiled or run. This document records an audit,
+not an implemented Android real-map bridge.

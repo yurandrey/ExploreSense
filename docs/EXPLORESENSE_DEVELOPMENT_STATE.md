@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Qt Quick — first accepted automated prototype checkpoint (2026-12-31)
+
+Source b058022cafb127ba02c596c0b5887f0dd2ef8e67. Linux run 52969031673 passed shared-context fixture (orientation, resize, recreation, idle-copy suppression) and actual offline Drape World/WorldCoasts rendering, pixel and viewport change on zoom/pan, compact recreation. Real-map diagnostic artifact 18331412347. Windows compile/link and Android arm64 fixture package/audit passed in 52969031721; repository 52969031762 passed. APK artifact 18330898501, 21,520,250 bytes ZIP, expires 2027-01-14 13:02:50 UTC. APK Signature Scheme v2 verified; no Android platform permissions; only AndroidX app-private signature receiver permission; all 71 ARM64 libraries passed 16KiB segment alignment and ZIP alignment. Device tests A01–A12 remain open; fixture is not actual Drape Android. No main GUI migration. See EXPLORESENSE_QUICK_ANDROID_PORT.md for concrete Android platform boundaries audit and next link/runtime gates. This checkpoint is documentation only; no redundant APK rebuild.
+
 ## Qt Quick — first real map startup repair (2026-12-31)
 
 Runs 52967302676/52967302647: Windows link, Linux fixture including idle-copy suppression, repository passed; Android APK compiled/packaged and aapt confirmed package, API28/36, arm64, only AndroidX local receiver permission, but whitespace-sensitive SDK audit failed. Correct SDK patterns; inspect complete manifest and require signature-only local permission if present, forbid all platform permissions, retain strict signature/ABI/alignment checks. Offline Drape runs 52966738093 and 52967302647 loaded both world maps but aborted in GetCurrentZoom before UpdateScene. Initialize actual zoom and first viewport before first frame, initial FBO for Quick and remove redundant rendering enable. No disabled assertions. Real-map smoke and APK audit need revalidation. Production UI retained.
