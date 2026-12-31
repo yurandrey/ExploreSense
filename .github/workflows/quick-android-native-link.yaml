@@ -24,9 +24,8 @@ jobs:
       SKIP_MAP_DOWNLOAD: '1'
       SKIP_GENERATE_SYMBOLS: '1'
       SKIP_GENERATE_DRULES: '1'
-      SKIP_GENERATE_JSON_STRINGS: '1'
-      SKIP_GENERATE_STRINGS: '1'
-      SKIP_GENERATE_SERBIAN_LATIN_STRINGS: '1'
+      # Categories and localized_types_map.cpp depend on generated strings.
+      # Do not skip these even in the native-only link configuration.
     steps:
       - uses: actions/checkout@v6
       - name: Initialize pinned native dependencies
@@ -47,8 +46,14 @@ jobs:
       - name: Prepare native build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build python3-venv
-          ./configure.sh
+          sudo apt-get install -y ninja-build python3-venv jq
+          unset SKIP_GENERATE_JSON_STRINGS SKIP_GENERATE_STRINGS SKIP_GENERATE_SERBIAN_LATIN_STRINGS
+          ./configure.sh 2>&1 | tee "$RUNNER_TEMP/quick-native-resources.log"
+          test -s data/categories.txt
+          test -s libs/platform/localized_types_map.cpp
+          test -s 3party/protobuf/protobuf/src/google/protobuf/arena.cc
+      - name: Test map resource archive audit
+        run: python3 qt/quick_prototype/android_native/audit_assets.py --self-test
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -112,6 +117,7 @@ jobs:
         with:
           name: exploresense-quick-android-native-link-logs
           path: |
+            ${{ runner.temp }}/quick-native-resources.log
             ${{ runner.temp }}/quick-native-configure.log
             ${{ runner.temp }}/quick-native-build.log
             ${{ runner.temp }}/quick-native-elf.txt
