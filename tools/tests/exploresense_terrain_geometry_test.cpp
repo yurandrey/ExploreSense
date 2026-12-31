@@ -676,6 +676,37 @@ void MapContourTileTests()
   };
   Check(!edge(a).empty() && edge(a)==edge(b),"Exact contour crossings on adjacent tiles");
   Check(!a.marks.hachures.empty(),"Detailed downhill marks");
+  auto const boundary=left.NodeAt(0,16).longitude;
+  auto const nan=std::numeric_limits<double>::quiet_NaN();
+  LambdaSurface patch(fine,[&](Point const & p){
+    return p.longitude()>boundary?Reading(ReadingStatus::NoTile,nan):HeightReading(100);
+  });
+  LambdaSurface broad(coarse,[](Point const &){return HeightReading(500);});
+  auto const mixed=CalculatePreferredMapContours(patch,broad,left);
+  Check(mixed.paths.empty() && mixed.validCells==1024 && mixed.missingCells==0 &&
+        mixed.fallbackCells==512 && mixed.fallbackSource==coarse,
+        "No artificial contours across offset of two flat DEM products");
+  Check(patch.Reads()==33*33 && broad.Reads()==33*17,"Only required coarse nodes read");
+  auto const reads=broad.Reads();
+  auto const complete=CalculatePreferredMapContours(ramp,broad,left);
+  Check(complete.fallbackCells==0 && complete.paths==a.paths && broad.Reads()==reads,
+        "Complete detailed tile avoids coarse sampling");
+  LambdaSurface absent(fine,[&](Point const &){return Reading(ReadingStatus::NoTile,nan);});
+  LambdaSurface coarseRamp(coarse,[](Point const & p){return HeightReading(100.123+50000*p.latitude());});
+  auto const fallback=CalculatePreferredMapContours(absent,coarseRamp,left);
+  auto const expected=CalculateMapContours(coarseRamp,left);
+  Check(fallback.paths==expected.paths && fallback.fallbackCells==1024 &&
+        fallback.missingCells==0,"Whole coarse cell contours match direct coarse result");
+  LambdaSurface voidCoarse(coarse,[&](Point const &){return Reading(ReadingStatus::NoData,nan);});
+  auto const unknown=CalculatePreferredMapContours(absent,voidCoarse,left);
+  Check(unknown.validCells==0 && unknown.missingCells==1024 && unknown.paths.empty(),
+        "Missing both contour sources stays empty");
+  auto const paired=CalculatePreferredMapContourViewport(absent,coarseRamp,std::array{left.key,right.key},32,20,true);
+  Check(paired==CalculateMapContourViewport(coarseRamp,std::array{left.key,right.key},32,20,true),
+        "Full coarse viewport parity");
+  LambdaSurface broken(fine,[](Point const &)->Reading{throw std::runtime_error("damaged");});
+  ThrowsRuntimeError([&]{(void)CalculatePreferredMapContours(broken,broad,left);},"No fallback on contour read error");
+  Throws([&]{(void)CalculatePreferredMapContours(broad,patch,left);},"Contour source order");
   auto const bounds=ProjectedTileBounds(left.key);
   double const spacing=(bounds.east-bounds.west)/4;
   auto const frame=BuildMapContourFrame(std::array{a,b},spacing);

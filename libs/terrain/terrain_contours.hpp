@@ -4,6 +4,7 @@
 #include "terrain/terrain_surface.hpp"
 
 #include <optional>
+#include <functional>
 #include <vector>
 
 namespace terrain
@@ -50,7 +51,8 @@ struct ContourResult
 // on cancellation, invalid source geometry, read failure or segment limit.
 ContourResult ExtractContours(IRegularNodeGrid const & grid,
     std::size_t rowStart, std::size_t rowEnd, std::size_t colStart, std::size_t colEnd,
-    int interval, std::size_t segmentLimit = kMaxContourSegments, std::stop_token stop = {});
+    int interval, std::size_t segmentLimit = kMaxContourSegments, std::stop_token stop = {},
+    std::function<bool(std::size_t,std::size_t)> const & includeCell = {});
 
 // Local WGS84 downhill mark at an interior fraction of the original
 // directed segment. Projection, spacing and collision policy are external.

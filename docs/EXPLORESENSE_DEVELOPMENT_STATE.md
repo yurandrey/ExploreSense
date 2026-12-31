@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — preferred DEM contour cells (2026-12-31)
+
+Source 63420bd passed Linux/Windows portable and Repository Check 52867693636; JVM 52867693699 still running at start of slice. Added complete-cell source selection for contours, lazy coarse lattice sampling, source-separated extraction/stitching, native official-pair viewport integration and regression assertions. Mixed/incomplete tiles suppress hachures pending clipping; no fabricated cross-product contours, source seam discontinuities possible. Profiles, labels, cache and Android qualification remain open. No new APK requested. Verification pending.
+
+
 ## V0.5.2 — preferred DEM for raster layers (2026-12-31)
 
 Source 2adad7a passed Linux/Windows portable and Repository Check 52866773214; JVM check 52866773287 still running at start of slice. Added per-pixel full-stencil source preference, shared solar/fixed illumination, JNI source bytes and actual pixel metadata, automatic official-pair raster calculation with two bounded leases. Regression cases cover mixed resolution edge, no artificial gradient, no needless coarse reads, missing data and actual coarse parity. No coverage overlay or persistence yet; contours/profiles/visibility still single-source. Android build/EGM2008/Codeberg remain open. No new APK requested in this slice. Verification pending.

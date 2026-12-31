@@ -315,15 +315,22 @@ public final class NativeTerrain
   public static double[] contourFrame(File directory,int[] keys,int interval,boolean hachures,
       java.util.function.BooleanSupplier stop) throws IOException
   {
+    return contourFrame(directory,null,keys,interval,hachures,stop);
+  }
+
+  public static double[] contourFrame(File directory,File fallback,int[] keys,int interval,boolean hachures,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
     if(directory==null || keys==null || keys.length==0 || keys.length>96 || keys.length%3!=0 || stop==null)
       throw new IllegalArgumentException("Invalid contour viewport");
     checkRasterCancellation(stop);
-    double[] packet=nativeContourFrame(directory.getCanonicalPath(),keys.clone(),interval,hachures,
+    double[] packet=nativeContourFrame(directory.getCanonicalPath(),fallback==null?null:fallback.getCanonicalPath(),
+        keys.clone(),interval,hachures,
         ()->Thread.currentThread().isInterrupted() || stop.getAsBoolean());
     checkRasterCancellation(stop);
     return packet;
   }
-  private static native double[] nativeContourFrame(String directory,int[] keys,int interval,boolean hachures,
+  private static native double[] nativeContourFrame(String directory,String fallback,int[] keys,int interval,boolean hachures,
       java.util.function.BooleanSupplier stop) throws IOException;
 
   public static Geoid openGeoid(File file) throws IOException

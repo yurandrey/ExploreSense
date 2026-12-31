@@ -95,7 +95,8 @@ void Triangle(Node const & a, Node const & b, Node const & c, int level,
 
 ContourResult ExtractContours(IRegularNodeGrid const & grid,
     std::size_t rowStart, std::size_t rowEnd, std::size_t colStart, std::size_t colEnd,
-    int interval, std::size_t segmentLimit, std::stop_token stop)
+    int interval, std::size_t segmentLimit, std::stop_token stop,
+    std::function<bool(std::size_t,std::size_t)> const & includeCell)
 {
   if (interval < 1 || interval > 65535 || segmentLimit < 1 ||
       segmentLimit > kMaxContourSegments || rowStart >= rowEnd || colStart >= colEnd ||
@@ -118,6 +119,7 @@ ContourResult ExtractContours(IRegularNodeGrid const & grid,
     for (std::size_t col = colStart; col < colEnd; ++col)
     {
       CheckCancelled(stop);
+      if(includeCell && !includeCell(row,col)) continue;
       Node const a = ReadNode(grid, row, col);
       Node const b = ReadNode(grid, row, col + 1);
       Node const c = ReadNode(grid, row + 1, col + 1);

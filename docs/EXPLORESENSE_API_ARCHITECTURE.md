@@ -1189,3 +1189,25 @@ mixed boundary, read counts, unavailable provenance, solar parity,
 error/cancellation and real installed coarse fallback. Profiles,
 contours and visibility remain single-source until their distinct
 continuity policies are implemented.
+
+### V0.5.2 preferred DEM contours
+
+Preferred contour cells choose four fine heights or four coarse heights
+on the same closed XYZ lattice. No interpolation between products.
+Coarse nodes are sampled only if adjacent to an incomplete fine cell,
+once per node. A cell filter prevents extracting coarse contours in
+fine-complete cells. Extract and stitch each source separately; no
+snapping at resolution transitions. A single interval throughout the
+pair uses the coarse automatic floor, or explicit manual setting.
+Per-tile metadata retains the fallback source and number of coarse
+cells; aggregate projected frame does not yet expose these counts.
+At a mixed or incomplete tile, hachures are conservatively omitted
+until source-aware clipping is available. Real product offsets can
+cause contours to terminate or not align at resolution boundaries;
+never manufacture joining contour lines. Same-source adjacent tiles
+retain exact shared lattice. A fully available coarse-only tile
+produces the same geometry as direct coarse calculation. The native
+viewport bridge retains two 16 MiB leases, same cancellation boundary
+between tiles; officialPair validation shared with point/raster tools.
+No network or disk-cache changes. Tests include different-height
+constant surfaces, partial coverage, coarse parity and both missing.

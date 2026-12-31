@@ -535,6 +535,14 @@ public final class NativeTerrainBridgeTest
           assertEquals(plain.infoAt(row,col),mixed.infoAt(row,col));
         }
     }
+    int[] keys={zoom,x,y,zoom,x+1,y};
+    var contours=catalog.contourFrame(keys,5,true,()->false);
+    assertTrue(contours[4]>0);
+    assertArrayEquals(NativeTerrain.contourFrame(new File(parent,coarse),keys,5,true,()->false),contours,0);
+    assertEquals(6,catalog.contourFrame(new int[]{14,8192,8192},0,true,()->false).length);
+    assertThrows(java.io.InterruptedIOException.class,()->catalog.contourFrame(keys,5,true,()->true));
+    assertThrows(IllegalArgumentException.class,()->NativeTerrain.contourFrame(
+        new File(parent,coarse),new File(parent,fine),keys,5,true,()->false));
     var empty=catalog.mapRaster(new NativeTerrain.RasterRequest(14,8192,8192,8,315,45),layer,()->false);
     assertEquals(NativeTerrain.RasterSource.UNAVAILABLE,empty.sourceAt(0,0));
     assertNull(empty.infoAt(0,0));

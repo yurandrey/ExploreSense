@@ -414,9 +414,12 @@ public final class TerrainCatalog
       var opened=active(selected);
       if(!production || opened.cop==null || !opened.cop.blocked())
         throw new IOException("Map contours require native ESD4");
+      var pair=officialPair();
       calculating=true;
       try
       {
+        if(pair!=null)
+          return app.organicmaps.sdk.terrain.NativeTerrain.contourFrame(pair.fine(),pair.coarse(),keys,interval,hachures,stop);
         return app.organicmaps.sdk.terrain.NativeTerrain.contourFrame(child(selected),keys,interval,hachures,stop);
       }
       finally { calculating=false; }

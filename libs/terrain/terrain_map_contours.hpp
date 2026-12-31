@@ -29,6 +29,8 @@ struct MapContourTile
   std::size_t validCells, missingCells;
   std::vector<ContourPath> paths;
   ContourMarks marks;
+  std::optional<SurfaceInfo> fallbackSource = {};
+  std::size_t fallbackCells = 0;
 };
 
 // Samples an immutable selected surface on a common XYZ boundary lattice,
@@ -38,6 +40,10 @@ struct MapContourTile
 // All geometry is geographic, retains +180 at the projection edge.
 MapContourTile CalculateMapContours(IElevationSurface const & surface,
     MapContourRequest const & request,std::stop_token stop = {});
+// Choose one complete source per closed cell, not per height sample.
+// Separate extraction/stitching; no interpolation across product offsets.
+MapContourTile CalculatePreferredMapContours(IElevationSurface const & fine,
+    IElevationSurface const & coarse,MapContourRequest const & request,std::stop_token stop = {});
 // Renderer-neutral projected line and label payload. Coordinates are in
 // Mercator degrees, x east/y north, preserving the two world edges.
 struct MapContourPoint
@@ -91,6 +97,9 @@ std::vector<MapContourDrawBatch> BatchMapContourStrokes(MapContourFrame const & 
 // owner-provided cancellation check, called between whole tile operations.
 MapContourFrame CalculateMapContourViewport(IElevationSurface const & surface,
     std::span<MapTileKey const> keys,int cells,int interval,bool hachures,
+    std::function<void()> const & checkpoint = {});
+MapContourFrame CalculatePreferredMapContourViewport(IElevationSurface const & fine,
+    IElevationSurface const & coarse,std::span<MapTileKey const> keys,int cells,int interval,bool hachures,
     std::function<void()> const & checkpoint = {});
 // Versioned, bounded value packet for platform bridges. Integral fields
 // must be exact; coordinates retain double precision. No persistent format.

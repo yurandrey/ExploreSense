@@ -152,7 +152,7 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeImpo
 }
 
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeContourFrame(
-    JNIEnv * env,jclass,jstring root,jintArray keys,jint interval,jboolean hachures,jobject stop)
+    JNIEnv * env,jclass,jstring root,jstring fallback,jintArray keys,jint interval,jboolean hachures,jobject stop)
 {
   // Independent bounded lease. Callback never runs under registry mutex.
   try
@@ -184,7 +184,16 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_na
     };
     checkpoint();
     DemSession session(Path(env,root),16*1024*1024);
-    auto const frame=CalculateMapContourViewport(session.surface,tiles,64,interval,hachures==JNI_TRUE,checkpoint);
+    auto const frame=[&] {
+      if(!fallback)
+        return CalculateMapContourViewport(session.surface,tiles,64,interval,hachures==JNI_TRUE,checkpoint);
+      DemSession secondary(Path(env,fallback),16*1024*1024);
+      if(session.catalog->Manifest().Product()!=CopernicusProduct::Glo30 ||
+         secondary.catalog->Manifest().Product()!=CopernicusProduct::Glo90)
+        throw std::invalid_argument("Preferred contour product order");
+      return CalculatePreferredMapContourViewport(session.surface,secondary.surface,tiles,64,
+          interval,hachures==JNI_TRUE,checkpoint);
+    }();
     auto const packet=EncodeMapContourFrame(frame);
     checkpoint();
     auto result=env->NewDoubleArray(static_cast<jsize>(packet.size()));
