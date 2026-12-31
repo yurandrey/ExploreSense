@@ -81,6 +81,51 @@ if(${PLATFORM_MAC})
   endif()
 endif()
 
+# The pinned Android NDK r28 libc++ gates C++20 stop_token behind its
+# experimental-library switch. Test the actual toolchain first, and
+# propagate a consistent mode to every C++ target including JNI callers.
+# Fail during configuration if even the opt-in cannot compile AND link.
+if (PLATFORM_ANDROID)
+  include(CheckCXXSourceCompiles)
+  include(CMakePushCheckState)
+  set(ES_STOP_TOKEN_PROBE [=[
+    #include <stop_token>
+    int main()
+    {
+      std::stop_source source;
+      auto token = source.get_token();
+      source.request_stop();
+      return token.stop_requested() ? 0 : 1;
+    }
+  ]=])
+  cmake_push_check_state(RESET)
+  # Some cross builds choose STATIC_LIBRARY for try_compile; explicitly
+  # require an executable here so a missing experimental archive is caught.
+  if (DEFINED CMAKE_TRY_COMPILE_TARGET_TYPE)
+    set(ES_SAVED_TRY_COMPILE_TARGET_TYPE "${CMAKE_TRY_COMPILE_TARGET_TYPE}")
+  endif()
+  set(CMAKE_TRY_COMPILE_TARGET_TYPE EXECUTABLE)
+  check_cxx_source_compiles("${ES_STOP_TOKEN_PROBE}" ES_ANDROID_STOP_TOKEN_STANDARD)
+  if (NOT ES_ANDROID_STOP_TOKEN_STANDARD)
+    set(CMAKE_REQUIRED_FLAGS "-fexperimental-library")
+    set(CMAKE_REQUIRED_LINK_OPTIONS "-fexperimental-library")
+    check_cxx_source_compiles("${ES_STOP_TOKEN_PROBE}" ES_ANDROID_STOP_TOKEN_EXPERIMENTAL)
+    if (NOT ES_ANDROID_STOP_TOKEN_EXPERIMENTAL)
+      message(FATAL_ERROR "Android NDK cannot compile/link std::stop_token, even with -fexperimental-library")
+    endif()
+    add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-fexperimental-library>")
+    add_link_options("$<$<LINK_LANGUAGE:CXX>:-fexperimental-library>")
+  endif()
+  if (DEFINED ES_SAVED_TRY_COMPILE_TARGET_TYPE)
+    set(CMAKE_TRY_COMPILE_TARGET_TYPE "${ES_SAVED_TRY_COMPILE_TARGET_TYPE}")
+    unset(ES_SAVED_TRY_COMPILE_TARGET_TYPE)
+  else()
+    unset(CMAKE_TRY_COMPILE_TARGET_TYPE)
+  endif()
+  unset(ES_STOP_TOKEN_PROBE)
+  cmake_pop_check_state()
+endif()
+
 # Global compile options for all configurations.
 if (MSVC)
   add_compile_options(/utf-8)

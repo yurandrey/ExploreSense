@@ -1,5 +1,9 @@
 # ExploreSense V0.5 — offline terrain
 
+## Android NDK cancellation compatibility — 2026-12-31
+
+Emulator run 52877202565 passed Codeberg preflight but failed in native terrain compile: NDK 28.2.13676358 lacks std::stop_token under its default libc++ configuration. Android-only CMake compile/link capability probe, use documented -fexperimental-library only when needed, apply consistently to C++ targets and fail early if unavailable. No changes to min SDK, cancellation behavior or pinned NDK version. Retrying x86_64 emulator via explicit marker, no installable user APK. This is a proposed repair pending actual Android compilation/linking/runtime verification; no claim that other Android errors are absent. LLVM 19 libc++ documentation: https://releases.llvm.org/19.1.0/projects/libcxx/docs/UsingLibcxx.html.
+
 ## V0.5.3 — directional direct-beam reference kernel
 
 Bounded point shadow ray reuses apparent slope and geometric Sun ephemeris. Explicit Lit (sampled finite radius), Shadow (known blocker), Night (no reads), Unknown (missing observer or unblocked ray with gaps); retain sampled coverage and first blocker distance. No fabricated heights, no network, cancellation and source identity checks; sphere/no refraction. This is a reference point kernel, not yet a map raster layer. Default map shading and cache keys unchanged. Full tile optimization, dual-source policy, UI and Android qualification pending. Core checks requested by main push. Prior localization audit fix 7e5f551 passed all three Core Check jobs (52878007911); previous emulator build still active at start of slice.
