@@ -222,6 +222,7 @@ public class PlacePageView extends Fragment
   private PlacePageViewModel mViewModel;
   private MapObject mMapObject;
   private PointSlopePresenter pointSlope;
+  private PointViewshedPresenter pointViewshed;
 
   private static void refreshMetadataOrHide(@Nullable String metadata, @NonNull View metaLayout,
                                             @NonNull MaterialTextView metaTv)
@@ -267,6 +268,7 @@ public class PlacePageView extends Fragment
     mFrame.setOnClickListener((v) -> mPlacePageViewListener.onPlacePageRequestToggleState());
     mPreview = mFrame.findViewById(R.id.pp__preview);
     pointSlope=new PointSlopePresenter(mPreview.findViewById(R.id.es_point_slope));
+    pointViewshed=new PointViewshedPresenter(mPreview.findViewById(R.id.es_point_viewshed),requireActivity());
 
     mFrame.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
       final int oldHeight = oldBottom - oldTop;
@@ -415,12 +417,14 @@ public class PlacePageView extends Fragment
   {
     super.onResume();
     pointSlope.resume();
+    pointViewshed.resume();
   }
 
   @Override
   public void onPause()
   {
     pointSlope.pause();
+    pointViewshed.pause();
     super.onPause();
   }
 
@@ -1300,6 +1304,7 @@ public class PlacePageView extends Fragment
     if (mapObject == null)
     {
       pointSlope.setPoint(null);
+      pointViewshed.setPoint(null);
       releaseTargetHeading();
       UiUtils.hide(mAvDirection);
       return;
@@ -1316,8 +1321,10 @@ public class PlacePageView extends Fragment
     setCurrentCountry();
 
     mMapObject = mapObject;
-    pointSlope.setPoint(mapObject.isTrack()?null:
-        new app.organicmaps.terrain.TerrainGeometry.Point(mapObject.getLat(),mapObject.getLon()));
+    var terrainPoint=mapObject.isTrack()?null:
+        new app.organicmaps.terrain.TerrainGeometry.Point(mapObject.getLat(),mapObject.getLon());
+    pointSlope.setPoint(terrainPoint);
+    pointViewshed.setPoint(terrainPoint);
 
     refreshViews();
     // In case the place page has already some data, make sure to call the onPlacePageContentChanged callback

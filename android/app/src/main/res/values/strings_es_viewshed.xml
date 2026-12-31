@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_viewshed_title">Viewshed</string>
+  <string name="es_viewshed_coordinate">Observer: %1$.5f°, %2$.5f°</string>
+  <string name="es_viewshed_radius">Radius, km (0.1–50)</string>
+  <string name="es_viewshed_observer_height">Observer absolute EGM2008 height, m (optional)</string>
+  <string name="es_viewshed_auto_height">DEM surface + 1.5 m</string>
+  <string name="es_viewshed_target_height">Target height above DEM, m (0–100)</string>
+  <string name="es_viewshed_bearings">Number of directions</string>
+  <string name="es_viewshed_note">Uses the selected DEM, approximately 80 m spacing, up to 512 rings. Earth curvature, no refraction. Approximate result.</string>
+  <string name="es_viewshed_calculate">Calculate</string>
+  <string name="es_viewshed_calculating">Calculating visibility…</string>
+  <string name="es_viewshed_invalid">Check radius, observer height (−1000…12106.8 m) and target height.</string>
+  <string name="es_viewshed_stale">DEM source or map state changed. Calculate again.</string>
+  <string name="es_viewshed_error">Cannot calculate visibility. Check the DEM and retry.</string>
+  <string name="es_viewshed_effective">Observer height: %1$.1f m EGM2008</string>
+  <string name="es_viewshed_raised">Observer height raised to %1$.1f m EGM2008</string>
+  <string name="es_viewshed_no_observer">Surface height at the observer is unknown.</string>
+  <string name="es_viewshed_summary">Source: %1$s · %2$s\nRadius %3$.1f km · spacing %4$.1f m / %5$.2f°\n%6$s\nGreen — visible: %7$.1f%%\nOrange — blocked: %8$.1f%%\nGray — unknown: %9$.1f%%\nPercentages of samples, not area. Approximate DEM result.</string>
+  <string name="es_viewshed_show">Show on map</string>
+  <string name="es_viewshed_clear">Clear overlay</string>
+  <string name="es_viewshed_start_hint">Select a point on the map and open Viewshed in its card. After calculation, adjust opacity or clear the overlay here.</string>
+</resources>

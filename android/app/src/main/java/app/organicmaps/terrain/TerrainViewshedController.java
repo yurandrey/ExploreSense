@@ -18,7 +18,9 @@ public final class TerrainViewshedController
   private static final Runnable POLL=TerrainViewshedController::tick;
   private static Object owner;
   private static boolean ready;
-  private static long sequence,generation,sourceRevision;
+  private static long sequence,sourceRevision;
+  private static volatile long generation;
+  private static String summary;
   private static NativeTerrain.ViewshedGrid grid;
   private static float opacity;
   private static Job active;
@@ -64,13 +66,19 @@ public final class TerrainViewshedController
 
   /** Accept only the still-current calculation result. Caller retains
    * analytical provenance, observer settings and coverage details. */
-  public static boolean publish(Object token,long request,NativeTerrain.ViewshedGrid result,int percent)
+  /** Worker may read only the volatile generation, not the UI owner. */
+  public static boolean isCurrentRequest(long request)
+  { return request!=0 && generation==request; }
+
+  public static boolean publish(Object token,long request,NativeTerrain.ViewshedGrid result,int percent,
+      String description)
   {
     requireMain();
-    if(result==null || percent<10 || percent>100) throw new IllegalArgumentException("Viewshed display");
+    if(result==null || description==null || percent<10 || percent>100)
+      throw new IllegalArgumentException("Viewshed display");
     if(owner==null || owner!=token || request==0 || request!=generation ||
         sourceRevision!=TerrainData.renderRevision() || grid!=null) return false;
-    grid=result;opacity=percent/100f;tick();return true;
+    grid=result;summary=description;opacity=percent/100f;tick();return true;
   }
   public static boolean setOpacity(Object token,int percent)
   {
@@ -79,6 +87,21 @@ public final class TerrainViewshedController
     if(owner==null || owner!=token || grid==null || sourceRevision!=TerrainData.renderRevision())
       return false;
     opacity=percent/100f;tick();return true;
+  }
+  public static boolean hasOverlay(Object token)
+  {
+    requireMain();
+    return owner!=null && owner==token && grid!=null && sourceRevision==TerrainData.renderRevision();
+  }
+  public static String summary(Object token)
+  { return hasOverlay(token)?summary:null; }
+  public static int opacityPercent(Object token)
+  { return hasOverlay(token)?Math.round(opacity*100):45; }
+  /** Cancel a particular abandoned calculation, not a newer overlay. */
+  public static void cancel(Object token,long request)
+  {
+    requireMain();
+    if(owner!=null && owner==token && request!=0 && generation==request && grid==null) clear();
   }
   public static void dismiss(Object token)
   {
@@ -93,7 +116,7 @@ public final class TerrainViewshedController
   private static void clear()
   {
     MAIN.removeCallbacks(POLL);
-    grid=null;generation=0;sourceRevision=0;opacity=0;
+    grid=null;summary=null;generation=0;sourceRevision=0;opacity=0;
     hideFrame();
   }
   private static void update()

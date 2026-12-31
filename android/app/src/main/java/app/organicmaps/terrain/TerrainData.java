@@ -459,6 +459,28 @@ public final class TerrainData
     finally { calculating=false; }
   }
 
+  /** A foreground observer calculation bound to the reviewed content epoch.
+   * No resource download or fallback to MWM. */
+  public static synchronized TerrainObserverTools.Result<TerrainViewshed.Result> viewshed(
+      Context context,String id,long revision,TerrainGeometry.Point observer,
+      HeightReference.Height actual,double targetOffset,TerrainViewshed.Settings settings,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(stop==null) throw new IllegalArgumentException("Missing viewshed cancellation");
+    if(id==null || !id.equals(selectedId(context)) || revision!=renderRevision ||
+        (revision&1)!=0 || stop.getAsBoolean())
+      throw new java.io.InterruptedIOException("Obsolete viewshed");
+    var catalog=catalog(context);
+    catalog.select(id);
+    calculating=true;
+    try
+    {
+      return catalog.calculateObserver(surface->TerrainObserverTools.viewshed(surface,observer,actual,
+          targetOffset,settings,()->revision!=renderRevision || stop.getAsBoolean()));
+    }
+    finally { calculating=false; }
+  }
+
   /** Revalidate persisted ID on every operation; missing/corrupt selection
    * fails rather than falling back to another datum or dataset. */
   public static synchronized <T> T calculate(Context context,long cacheBytes,

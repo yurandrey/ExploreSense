@@ -287,6 +287,15 @@
     android:layout_marginBottom="@dimen/margin_half"
     android:textAppearance="@style/MwmTextAppearance.Body3"
     android:visibility="gone" />
+  <com.google.android.material.button.MaterialButton
+    android:id="@+id/es_point_viewshed"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/margin_base"
+    android:layout_marginEnd="@dimen/margin_base"
+    android:layout_marginBottom="@dimen/margin_half"
+    android:text="@string/es_viewshed_title"
+    android:visibility="gone" />
   <LinearLayout
     android:id="@+id/category_container"
     android:layout_width="match_parent"

@@ -52,7 +52,54 @@ public class ToggleMapLayerFragment extends Fragment
     contourButton=mRoot.findViewById(R.id.terrain_contour_layer);
     updateContourButton();
     contourButton.setOnClickListener(v->chooseContours());
+    MaterialButton viewshed=mRoot.findViewById(R.id.terrain_viewshed_layer);
+    viewshed.setSelected(app.organicmaps.terrain.TerrainViewshedController.hasOverlay(requireActivity()));
+    viewshed.setOnClickListener(v->chooseViewshed(viewshed));
     return mRoot;
+  }
+
+  private void chooseViewshed(MaterialButton button)
+  {
+    var activity=requireActivity();
+    var description=app.organicmaps.terrain.TerrainViewshedController.summary(activity);
+    if(description==null)
+    {
+      new MaterialAlertDialogBuilder(activity).setTitle(R.string.es_viewshed_title)
+          .setMessage(R.string.es_viewshed_start_hint).setPositiveButton(android.R.string.ok,null).show();
+      button.setSelected(false);
+      return;
+    }
+    var content=new android.widget.LinearLayout(activity);
+    content.setOrientation(android.widget.LinearLayout.VERTICAL);
+    int pad=Math.round(24*getResources().getDisplayMetrics().density);
+    content.setPadding(pad,pad/2,pad,pad/2);
+    var info=new android.widget.TextView(activity);
+    info.setText(description);content.addView(info);
+    var label=new android.widget.TextView(activity);
+    var opacity=new android.widget.SeekBar(activity);
+    opacity.setMax(90);
+    opacity.setProgress(app.organicmaps.terrain.TerrainViewshedController.opacityPercent(activity)-10);
+    label.setText(getString(R.string.es_raster_opacity,opacity.getProgress()+10));
+    opacity.setContentDescription(label.getText());
+    content.addView(label);content.addView(opacity);
+    opacity.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener()
+    {
+      @Override public void onProgressChanged(android.widget.SeekBar bar,int progress,boolean fromUser)
+      {
+        label.setText(getString(R.string.es_raster_opacity,progress+10));
+        bar.setContentDescription(label.getText());
+        if(fromUser) app.organicmaps.terrain.TerrainViewshedController.setOpacity(activity,progress+10);
+      }
+      @Override public void onStartTrackingTouch(android.widget.SeekBar bar) {}
+      @Override public void onStopTrackingTouch(android.widget.SeekBar bar) {}
+    });
+    var scroll=new android.widget.ScrollView(activity);scroll.addView(content);
+    new MaterialAlertDialogBuilder(activity).setTitle(R.string.es_viewshed_title).setView(scroll)
+        .setPositiveButton(android.R.string.ok,null)
+        .setNeutralButton(R.string.es_viewshed_clear,(dialog,which)->{
+          app.organicmaps.terrain.TerrainViewshedController.dismiss(activity);
+          button.setSelected(false);
+        }).show();
   }
 
   private void updateContourButton()

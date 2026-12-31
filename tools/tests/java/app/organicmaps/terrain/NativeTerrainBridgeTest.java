@@ -143,6 +143,8 @@ public final class NativeTerrainBridgeTest
     assertFalse(catalog.list().get(1).available());
   }
 
+  // Intentional early close: verify shared grid survives owner invalidation.
+  @SuppressWarnings("try")
   @Test public void nativeGeoidCachePreservesDatumAndInvalidates() throws Exception
   {
     var point=new TerrainGeometry.Point(60.025,30.025);

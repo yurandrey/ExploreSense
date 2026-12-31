@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_viewshed_title">Зона видимости</string>
+  <string name="es_viewshed_coordinate">Наблюдатель: %1$.5f°, %2$.5f°</string>
+  <string name="es_viewshed_radius">Радиус, км (0,1–50)</string>
+  <string name="es_viewshed_observer_height">Абсолютная высота наблюдателя EGM2008, м (необязательно)</string>
+  <string name="es_viewshed_auto_height">Поверхность DEM + 1,5 м</string>
+  <string name="es_viewshed_target_height">Высота цели над поверхностью DEM, м (0–100)</string>
+  <string name="es_viewshed_bearings">Число направлений</string>
+  <string name="es_viewshed_note">Расчёт по выбранной DEM, шаг около 80 м, не более 512 колец. Учитывается кривизна Земли, без рефракции. Результат приближённый.</string>
+  <string name="es_viewshed_calculate">Рассчитать</string>
+  <string name="es_viewshed_calculating">Расчёт видимости…</string>
+  <string name="es_viewshed_invalid">Проверьте радиус, высоту наблюдателя (−1000…12106,8 м) и высоту цели.</string>
+  <string name="es_viewshed_stale">Источник DEM или состояние карты изменились. Повторите расчёт.</string>
+  <string name="es_viewshed_error">Не удалось рассчитать видимость. Проверьте DEM и повторите.</string>
+  <string name="es_viewshed_effective">Высота наблюдателя: %1$.1f м EGM2008</string>
+  <string name="es_viewshed_raised">Высота наблюдателя поднята до %1$.1f м EGM2008</string>
+  <string name="es_viewshed_no_observer">Высота поверхности в точке наблюдения неизвестна.</string>
+  <string name="es_viewshed_summary">Источник: %1$s · %2$s\nРадиус %3$.1f км · шаг %4$.1f м / %5$.2f°\n%6$s\nЗелёный — видимо: %7$.1f%%\nОранжевый — закрыто: %8$.1f%%\nСерый — неизвестно: %9$.1f%%\nПроценты отсчётов, не площади. Приближённый расчёт по DEM.</string>
+  <string name="es_viewshed_show">Показать на карте</string>
+  <string name="es_viewshed_clear">Убрать слой</string>
+  <string name="es_viewshed_start_hint">Выберите точку на карте и откройте «Зона видимости» в её карточке. После расчёта здесь можно изменить прозрачность или убрать слой.</string>
+</resources>

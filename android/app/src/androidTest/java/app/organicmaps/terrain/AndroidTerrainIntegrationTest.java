@@ -112,9 +112,21 @@ public final class AndroidTerrainIntegrationTest
       var slope=TerrainData.pointSlope(context,id,revision,point,()->false);
       assertTrue(slope.available());
       assertEquals((slope.downhillAzimuth()+180)%360,slope.uphillAzimuth(),1e-8);
+      var visibilitySettings=new TerrainViewshed.Settings(200,8,4,1);
+      var visibility=TerrainData.viewshed(context,id,revision,point,null,0,visibilitySettings,()->false);
+      assertTrue(visibility.observer().isPresent());
+      assertEquals(1.5,visibility.observer().get().offsetMeters(),1e-8);
+      assertEquals(TerrainGrid.Datum.EGM2008,visibility.source().datum());
+      assertEquals(65,visibility.calculation().elevationReads());
+      assertEquals(0,visibility.calculation().count(TerrainVisibility.Status.UNKNOWN));
+      assertEquals(256,visibility.calculation().mapGrid().renderTile(3,0,0,16,()->false).length);
+      assertThrows(java.io.InterruptedIOException.class,()->TerrainData.viewshed(context,id,revision,
+          point,null,0,visibilitySettings,()->true));
       TerrainData.select(context,id);
       assertThrows(java.io.InterruptedIOException.class,
           ()->TerrainData.pointSlope(context,id,revision,point,()->false));
+      assertThrows(java.io.InterruptedIOException.class,()->TerrainData.viewshed(context,id,revision,
+          point,null,0,visibilitySettings,()->false));
       assertThrows(java.io.InterruptedIOException.class,
           ()->TerrainData.renderTile(context,id,revision,request,layer,()->false));
       var route=RouteTerrainProfile.geometry(new double[]{84.9,30.1,84.901,30.102});

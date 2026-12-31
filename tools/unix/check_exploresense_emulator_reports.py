@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("android/app/build/outputs/androidTest-results/connected")
 expected = {
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "javaStoredTileNativeReadAndLease"),
+    ("app.organicmaps.terrain.NativeTerrainBridgeTest", "viewshedProjectionBridgeWithoutDemHandles"),
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "productionRouteUsesNativeSurfaceAndKeepsCatalogClean"),
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "geoidAndHandleCapacity"),
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "nativePressureReferenceSession"),

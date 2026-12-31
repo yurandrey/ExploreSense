@@ -544,6 +544,28 @@ public final class TerrainCatalog
     }
   }
 
+  /** Selected observer calculation, native lease for production ESD4.
+   * Keep the whole sweep on one vertical datum/source. No silent retry
+   * on damage or mixing of the two official product grids. */
+  public <T> T calculateObserver(Calculation<T> calculation) throws IOException
+  {
+    if(calculation==null) throw new IllegalArgumentException("Missing observer calculation");
+    synchronized(LOCK)
+    {
+      mutable();
+      if(selected==null) throw new IOException("No DEM dataset selected");
+      var opened=active(selected);
+      if(production && opened.cop!=null && opened.cop.blocked())
+      {
+        calculating=true;
+        try(var surface=new NativeCopernicusSurface(child(selected),32L*1024*1024))
+        { return calculation.run(surface); }
+        finally { calculating=false; }
+      }
+      return calculate(64L*1024*1024,calculation);
+    }
+  }
+
   public <T> T calculate(long cacheBytes,Calculation<T> calculation) throws IOException
   {
     if(calculation==null) throw new IllegalArgumentException("Missing DEM calculation");

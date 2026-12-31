@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.3 — viewshed map workflow (2026-12-31)
+
+Independent projection JNI source e08e070 and renderer source 6f8dd1f passed all Core Check jobs 52887299732/52888241902. Android emulator 52887027120 reached app Java compile, exposing obsolete GeoidData.load; source 6790a87 added pinned native track geoid and requested 52888662990. Its native checks passed, Java gate stopped on intentional close warning, now corrected locally in test. Drape 52888328827 still compiling at slice start. Added selected point viewshed dialog, one-source observer operation with native ESD4 lease, transient overlay controls and ART fixture assertions. Manual observer EGM2008 or DSM+1.5m; no mixed-source fallback, target offset above DSM, sampled not continuous area. LOS selection workflow, optimized terrain shadows, provider EGM2008 and integration acceptance remain open. No user APK request.
+
 ## V0.5.2 — cache settings and timing (2026-12-31)
 
 Source 079bef6 passed Core Check 52875564230 and Repository Check 52875564171. Host JNI raster test 128px: normal average 30.24ms, miss+write 31.35ms, average hit 0.802ms; parity passed. Added local limit 0..16384 MiB, default 1024, clear, immediate native maintenance, corrected stale ART test API and added settings instrumentation test. Closed inventory reduction clears disposable files; no DEM changes. Android UI/runtime and performance qualification remain open. Request independent x86_64 API35 emulator checkpoint under standing user authorization; known Codeberg preflight remains mandatory. No user-installable ARM64 APK request. Checks pending.
