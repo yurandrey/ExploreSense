@@ -276,4 +276,13 @@ double ScreenBearing(double bearing,double trueHeading)
   // Normalize individually to avoid overflow for finite but extreme inputs.
   return normalize(normalize(bearing)-(std::isfinite(trueHeading)?normalize(trueHeading):0));
 }
+
+SolarBeam CalculateSolarBeam(IElevationSurface const & surface, Point const & point,
+    double observerOffset, std::int64_t utcMs, ShadowRaySettings const & settings,
+    std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto const sun=Position(Body::Sun,point.latitude(),point.longitude(),utcMs);
+  return {sun,CalculateShadowRay(surface,point,observerOffset,sun.azimuthDeg,sun.altitudeDeg,settings,stop)};
+}
 }  // namespace terrain::astronomy

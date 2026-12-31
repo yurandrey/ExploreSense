@@ -2676,6 +2676,82 @@ int main()
   ThrowsRuntimeError([&]{(void)astro::TerrainEvents(zeroSkyline,summer,summer+dayMs,
       contourStop.get_token());},"terrain solar cancellation");
 
+
+  // Direct beam terrain shadows use the directional ray, not a local slope.
+  {
+    using terrain::BeamState;
+    terrain::ShadowRaySettings const ray{1000,100,11};
+    Point const origin(0,0);
+    LambdaSurface flat(info,[](Point const &){return HeightReading(0);});
+    auto const lit=terrain::CalculateShadowRay(flat,origin,0,90,5,ray);
+    Check(lit.state==BeamState::Lit && lit.elevationReads==11 &&
+        lit.availableSamples==10 && std::isnan(lit.firstObstructionMeters),"flat beam lit");
+    LambdaSurface ridge(info,[&](Point const & p){
+      double const d=terrain::Distance(origin,p);
+      return HeightReading(p.longitude()>0 && d>450 && d<550 ? 100 : 0);
+    });
+    auto const shadow=terrain::CalculateShadowRay(ridge,origin,0,90,5,ray);
+    Check(shadow.state==BeamState::Shadow,"ridge casts shadow on flat receiver");
+    Near(shadow.firstObstructionMeters,500,0,"first sampled blocker");
+    Check(terrain::CalculateShadowRay(ridge,origin,0,270,5,ray).state==BeamState::Lit,
+        "opposite beam direction clear");
+    Check(terrain::CalculateShadowRay(ridge,origin,0,90,20,ray).state==BeamState::Lit,
+        "higher sun clears ridge");
+    Check(terrain::CalculateShadowRay(ridge,origin,100,90,5,ray).state==BeamState::Lit,
+        "observer elevation clears ridge");
+    LambdaSurface gaps(info,[&](Point const & p){
+      double const d=terrain::Distance(origin,p);
+      if(d>150 && d<250)return terrain::Reading(terrain::ReadingStatus::NoTile,std::numeric_limits<double>::quiet_NaN());
+      if(d>250 && d<350)return terrain::Reading(terrain::ReadingStatus::NoData,std::numeric_limits<double>::quiet_NaN());
+      return HeightReading(0);
+    });
+    auto const unknown=terrain::CalculateShadowRay(gaps,origin,0,90,5,ray);
+    Check(unknown.state==BeamState::Unknown && unknown.missingTileSamples==1 &&
+        unknown.voidSamples==1 && unknown.availableSamples==8,"missing samples not lit");
+    LambdaSurface gappedRidge(info,[&](Point const & p){
+      double const d=terrain::Distance(origin,p);
+      if(d>150 && d<250)return terrain::Reading(terrain::ReadingStatus::NoTile,std::numeric_limits<double>::quiet_NaN());
+      return HeightReading(d>450 && d<550 ? 100 : 0);
+    });
+    auto const known=terrain::CalculateShadowRay(gappedRidge,origin,0,90,5,ray);
+    Check(known.state==BeamState::Shadow && known.missingTileSamples==1,
+        "known blocker retained despite gap");
+    LambdaSurface absent(info,[](Point const &){return terrain::Reading(terrain::ReadingStatus::NoTile,std::numeric_limits<double>::quiet_NaN());});
+    auto const noGround=terrain::CalculateShadowRay(absent,origin,0,90,5,ray);
+    Check(noGround.state==BeamState::Unknown && noGround.elevationReads==1,"missing receiver");
+    auto const nan=std::numeric_limits<double>::quiet_NaN();
+    auto const night=terrain::CalculateShadowRay(absent,origin,0,nan,-90,ray);
+    Check(night.state==BeamState::Night && night.elevationReads==0,"night without DEM reads");
+    auto const zenith=terrain::CalculateShadowRay(flat,origin,0,nan,90,ray);
+    Check(zenith.state==BeamState::Lit && zenith.elevationReads==1,"zenith without arbitrary bearing");
+    Check(terrain::CalculateShadowRay(absent,origin,0,nan,90,ray).state==BeamState::Unknown,
+        "zenith missing receiver");
+    Check(terrain::CalculateShadowRay(flat,Point(0,179.999),0,90,5,ray).state==BeamState::Lit,
+        "shadow ray crosses antimeridian");
+    Throws([&]{(void)terrain::CalculateShadowRay(flat,origin,0,90,5,{1000,100,10});},
+        "shadow sample budget preflight");
+    Throws([&]{(void)terrain::CalculateShadowRay(flat,origin,0,nan,5,ray);},"undefined daytime azimuth");
+    Throws([&]{(void)terrain::CalculateShadowRay(flat,origin,0,90,91,ray);},"invalid solar altitude");
+    Throws([&]{(void)terrain::CalculateShadowRay(flat,origin,-1,90,5,ray);},"invalid receiver offset");
+    ThrowsRuntimeError([&]{(void)terrain::CalculateShadowRay(flat,origin,0,90,5,ray,
+        contourStop.get_token());},"shadow cancellation");
+    std::stop_source during;
+    LambdaSurface cancel(info,[&](Point const &){during.request_stop();return HeightReading(0);});
+    ThrowsRuntimeError([&]{(void)terrain::CalculateShadowRay(cancel,origin,0,90,5,ray,
+        during.get_token());},"shadow cancellation during DEM read");
+    LambdaSurface changed(info,[](Point const &){return HeightReading(0);});
+    auto other=info;other.release+="changed";
+    changed.ChangeInfoAfterRead(other);
+    ThrowsRuntimeError([&]{(void)terrain::CalculateShadowRay(changed,origin,0,90,5,ray);},
+        "shadow source change");
+    auto const sunNight=astro::CalculateSolarBeam(flat,origin,0,equinox,ray);
+    auto const sunDay=astro::CalculateSolarBeam(flat,origin,0,equinox+dayMs/2,ray);
+    Check(sunNight.terrain.state==BeamState::Night && sunNight.terrain.elevationReads==0,
+        "ephemeris drives night without DEM");
+    Check(sunDay.terrain.state==BeamState::Lit && sunDay.sun.altitudeDeg>80,
+        "ephemeris drives geometric daytime beam");
+  }
+
   std::cout << "ExploreSense portable terrain geometry/grid/derivatives/profile/visibility/raster/contours/stitching/height-codec/block/file/cache/manifest/catalog/surface/coverage/import/geoid/astronomy: " << g_checks << " checks passed\n";
   return 0;
 }

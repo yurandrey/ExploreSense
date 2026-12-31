@@ -395,4 +395,75 @@ double HorizonResult::AngleAt(double bearingDegrees) const
   return a.highestKnownDegrees + (index - static_cast<double>(left)) *
       (b.highestKnownDegrees - a.highestKnownDegrees);
 }
+
+std::size_t ShadowRaySettings::Intervals() const
+{
+  if (!(radiusMeters >= 0.002 && radiusMeters <= kMaxVisibilityDistanceMeters) ||
+      !(maxStepMeters >= 0.002) || !std::isfinite(maxStepMeters) ||
+      sampleLimit < 2 || sampleLimit > kMaxVisibilitySamples)
+    throw std::invalid_argument("Invalid shadow ray settings");
+  auto const required = std::ceil(radiusMeters / maxStepMeters);
+  if (required > static_cast<double>(sampleLimit - 1))
+    throw std::invalid_argument("Shadow ray sample limit exceeded");
+  return static_cast<std::size_t>(required);
+}
+
+ShadowRayResult CalculateShadowRay(IElevationSurface const & surface, Point const & observer,
+    double observerOffset, double azimuth, double altitude,
+    ShadowRaySettings const & settings, std::stop_token stop)
+{
+  auto const intervals = settings.Intervals();
+  RequireObserverOffset(observerOffset);
+  if (!(altitude >= -90.0 && altitude <= 90.0) ||
+      (!(azimuth >= 0.0 && azimuth <= 360.0) &&
+       !(std::isnan(azimuth) && (altitude <= 0.0 || altitude == 90.0))))
+    throw std::invalid_argument("Invalid beam direction");
+  if (altitude > 0.0 && altitude < 90.0 && std::abs(observer.latitude()) == 90.0)
+    throw std::invalid_argument("Shadow bearing at pole is unsupported");
+  CheckCancelled(stop);
+  ShadowRayResult out{surface.GetInfo(), BeamState::Unknown, {},
+      std::numeric_limits<double>::quiet_NaN(), 0, 0, 0, 0};
+  if (altitude <= 0.0)
+    out.state = BeamState::Night;
+  else
+  {
+    out.ground = ReadTerrain(surface, observer, stop);
+    ++out.elevationReads;
+    if (out.ground.IsAvailable())
+    {
+      if (altitude == 90.0)
+        out.state = BeamState::Lit;
+      else
+      {
+        double const height = out.ground.heightMeters + observerOffset;
+        double const threshold = std::tan(altitude * kPi / 180.0);
+        for (std::size_t i = 1; i <= intervals; ++i)
+        {
+          double const distance = settings.radiusMeters *
+              (static_cast<double>(i) / static_cast<double>(intervals));
+          auto const ground = ReadTerrain(surface, Destination(observer, azimuth, distance), stop);
+          ++out.elevationReads;
+          if (ground.status == ReadingStatus::NoTile)
+            ++out.missingTileSamples;
+          else if (ground.status == ReadingStatus::NoData)
+            ++out.voidSamples;
+          else
+          {
+            ++out.availableSamples;
+            if (std::isnan(out.firstObstructionMeters) &&
+                ApparentSlope(distance, height, ground.heightMeters, kEarthRadiusMeters) >= threshold)
+              out.firstObstructionMeters = distance;
+          }
+        }
+        out.state = std::isfinite(out.firstObstructionMeters) ? BeamState::Shadow :
+            out.missingTileSamples + out.voidSamples > 0 ? BeamState::Unknown : BeamState::Lit;
+      }
+    }
+  }
+  CheckCancelled(stop);
+  if (!(out.source == surface.GetInfo()))
+    throw std::runtime_error("Terrain source changed during shadow ray");
+  CheckCancelled(stop);
+  return out;
+}
 }  // namespace terrain

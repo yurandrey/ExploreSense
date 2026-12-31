@@ -1,5 +1,9 @@
 # ExploreSense V0.5 — offline terrain
 
+## V0.5.3 — directional direct-beam reference kernel
+
+Bounded point shadow ray reuses apparent slope and geometric Sun ephemeris. Explicit Lit (sampled finite radius), Shadow (known blocker), Night (no reads), Unknown (missing observer or unblocked ray with gaps); retain sampled coverage and first blocker distance. No fabricated heights, no network, cancellation and source identity checks; sphere/no refraction. This is a reference point kernel, not yet a map raster layer. Default map shading and cache keys unchanged. Full tile optimization, dual-source policy, UI and Android qualification pending. Core checks requested by main push. Prior localization audit fix 7e5f551 passed all three Core Check jobs (52878007911); previous emulator build still active at start of slice.
+
 ## Portability checkpoint — offline astronomy and terrain-aware solar events (2026-12-30)
 
 Source [c1df5645](https://github.com/yurandrey/ExploreSense/commit/c1df56458022222793bf0d6a98ec34dec1636c6a) ports the existing ExploreSense approximate offline ephemeris to `terrain_astronomy.hpp/.cpp` in the shared C++23 terrain target. Solar, lunar and Polaris horizontal coordinates, lunar phase sector and illuminated fraction, ordinary rise/set and twilight thresholds, shadow length/direction, and true-heading-relative solar bearings are implemented without platform, clock, time-zone, renderer or network dependencies. The inherited CoMaps base/sunrise_sunset day/night algorithm is retained unchanged for its existing callers. The native ephemeris preserves the Java orbital model and references; it is not a survey-grade ephemeris or a new accuracy certification.

@@ -139,4 +139,32 @@ struct HorizonResult
 
 HorizonResult CalculateHorizon(IElevationSurface const & surface, Point const & observer,
     double observerOffsetMeters, ViewshedSettings const & settings, std::stop_token stop = {});
+
+// A direct beam is geometrically blocked by the terrain along its bearing.
+// Lit means no obstruction was sampled within the requested finite radius,
+// not a guarantee of sunlight. No clouds, refraction or local incidence.
+enum class BeamState { Lit, Shadow, Night, Unknown };
+struct ShadowRaySettings
+{
+  double radiusMeters;
+  double maxStepMeters;
+  std::size_t sampleLimit = kMaxVisibilitySamples; // Includes observer.
+  std::size_t Intervals() const;
+};
+struct ShadowRayResult
+{
+  SurfaceInfo source;
+  BeamState state;
+  Reading ground;
+  double firstObstructionMeters; // NaN if none found.
+  std::size_t availableSamples, missingTileSamples, voidSamples; // Exclude observer.
+  std::size_t elevationReads;
+};
+// A known blocker proves shadow even if other samples are missing. Without
+// a blocker any missing sample makes the result unknown. The beam angle is
+// geometric (degrees); azimuth is clockwise from true north, and may be
+// NaN only when the direction is irrelevant (night or exact zenith).
+ShadowRayResult CalculateShadowRay(IElevationSurface const & surface, Point const & observer,
+    double observerOffsetMeters, double azimuthDegrees, double altitudeDegrees,
+    ShadowRaySettings const & settings, std::stop_token stop = {});
 }  // namespace terrain

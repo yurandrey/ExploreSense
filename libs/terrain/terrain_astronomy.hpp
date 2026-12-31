@@ -65,4 +65,15 @@ Current TerrainCurrent(HorizonResult const & horizon, std::int64_t utcMs);
 
 // Unknown heading uses north-up; unknown direction stays NaN.
 double ScreenBearing(double bearing, double trueHeading);
+
+struct SolarBeam
+{
+  Horizontal sun;
+  ShadowRayResult terrain;
+};
+// Uses the same geometric solar ephemeris as raster illumination, not the
+// approximate upper-limb/refraction convention of sunrise/sunset events.
+SolarBeam CalculateSolarBeam(IElevationSurface const & surface, Point const & point,
+    double observerOffsetMeters, std::int64_t utcMs, ShadowRaySettings const & settings,
+    std::stop_token stop = {});
 }  // namespace terrain::astronomy
