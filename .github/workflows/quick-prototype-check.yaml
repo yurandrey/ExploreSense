@@ -1,0 +1,83 @@
+name: ExploreSense Qt Quick Prototype
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'qt/quick_prototype/**'
+      - 'qt/qt_common/qtoglcontext*'
+      - '.github/workflows/quick-prototype-check.yaml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixture:
+    name: Qt Quick shared-context GPU smoke (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Qt and software GL test environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-declarative-dev qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-controls qml6-module-qtquick-templates qml6-module-qtquick-layouts qml6-module-qtqml qml6-module-qtqml-workerscript qml6-module-qtqml-models libgl1-mesa-dri xvfb xauth
+      - name: Compile standalone prototype
+        run: |
+          cmake -S qt/quick_prototype -B "$RUNNER_TEMP/quick-fixture" -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/quick-fixture" -j2
+      - name: Verify actual GL composition and resize
+        env:
+          QT_QPA_PLATFORM: xcb
+          QT_XCB_GL_INTEGRATION: xcb_egl
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          QT_QUICK_CONTROLS_STYLE: Basic
+          QSG_INFO: '1'
+        run: |
+          xvfb-run -a -s '-screen 0 1280x1024x24' "$RUNNER_TEMP/quick-fixture/exploresense_quick_prototype" --smoke
+  drape:
+    name: Qt Quick real Drape adapter (Linux link)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SKIP_MAP_DOWNLOAD: '1'
+      SKIP_GENERATE_SYMBOLS: '1'
+      SKIP_GENERATE_DRULES: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - name: Pinned desktop dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config submodule.3party/jndcrash.update none
+          for attempt in 1 2 3; do
+            if git submodule update --depth 1 --init --recursive --jobs=8 &&
+               git submodule foreach --recursive 'test "$(git rev-parse HEAD)" = "$sha1"'; then
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then exit 1; fi
+            sleep "$((15 * attempt))"
+          done
+          git -C 3party/protobuf/protobuf restore --source=HEAD --staged --worktree -- .
+          test -s 3party/protobuf/protobuf/src/google/protobuf/arena.cc
+      - name: Install native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-declarative-dev qt6-positioning-dev libqt6svg6-dev optipng libfreetype-dev libharfbuzz-dev libicu-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev python3-venv zlib1g-dev
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: exploresense-drape-native
+      - name: Compile and link real Qt Quick map executable
+        shell: bash
+        env:
+          CMAKE_CONFIG: -DEXPLORESENSE_QUICK_DRAPE_PROTOTYPE=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_UNITY_BUILD=OFF
+        run: |
+          set -euo pipefail
+          tools/unix/build_omim.sh -d -n 2 -p "$RUNNER_TEMP/es-quick" exploresense_quick_prototype 2>&1 | tee "$RUNNER_TEMP/es-quick-build.log"
+          find "$RUNNER_TEMP/es-quick" -type f -name 'exploresense_quick_prototype' -print | grep .
+      - name: Retain build log
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: exploresense-quick-drape-build-log
+          path: ${{ runner.temp }}/es-quick-build.log
+          if-no-files-found: warn
+          retention-days: 14

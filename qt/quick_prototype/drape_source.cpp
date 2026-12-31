@@ -42,6 +42,7 @@ public:
     m_framework->CreateDrapeEngine(make_ref(m_factory),std::move(params));
     m_framework->SetRenderingEnabled();
     m_framework->EnterForeground();
+    m_angle=0;
     m_framework->ShowAll();
     return true;
   }

@@ -19,6 +19,7 @@ namespace
 struct TextureNode final : QSGSimpleTextureNode
 {
   std::unique_ptr<QOpenGLFramebufferObject> target;
+  bool hasFrame=false;
   bool initialize(QQuickWindow * window,QSize size)
   {
     target=std::make_unique<QOpenGLFramebufferObject>(size);
@@ -138,10 +139,11 @@ QSGNode * MapItem::updatePaintNode(QSGNode * previous,UpdatePaintNodeData *)
   { return copyTexture(texture,extent,*node->target); });
   if(ready)
   {
+    node->hasFrame=true;
     ++m_frames;
     node->markDirty(QSGNode::DirtyMaterial);
   }
-  else if(m_frames==0)
+  else if(!node->hasFrame)
   { delete node;return nullptr; }
   return node;
 }

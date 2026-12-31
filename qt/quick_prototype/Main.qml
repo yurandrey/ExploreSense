@@ -98,11 +98,12 @@ ApplicationWindow {
             Layout.preferredWidth: root.wide ? 290 : -1
             Layout.preferredHeight: root.wide ? -1 : 205
             ScrollView {
+                id: toolScroll
                 anchors.fill: parent
                 anchors.margins: 12
                 contentWidth: availableWidth
                 ColumnLayout {
-                    width: parent.width
+                    width: toolScroll.availableWidth
                     spacing: 10
                     Label { text: "ExploreSense"; font.pixelSize: 22; font.bold: true; color: "white" }
                     Label { text: "Общий интерфейс · Qt Quick"; color: "#c9dfd6"; wrapMode: Text.Wrap; Layout.fillWidth: true }

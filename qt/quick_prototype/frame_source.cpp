@@ -6,6 +6,7 @@
 #include <QSurface>
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace es::quick
 {

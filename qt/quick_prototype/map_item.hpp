@@ -7,7 +7,7 @@
 
 namespace es::quick
 {
-class MapItem final : public QQuickItem
+class MapItem : public QQuickItem
 {
   Q_OBJECT
   Q_PROPERTY(QString sourceName READ sourceName CONSTANT)
