@@ -72,9 +72,16 @@ int main()
   FlatGrid grid(key,123.4);
   Check(InitializeTerrainDataset(root,manifest)==TerrainPublication::Published,"Initialize ESD4");
   Check(InitializeTerrainDataset(root,manifest)==TerrainPublication::AlreadyExists,"No overwrite manifest");
+  auto const identity=[&] {
+    auto directory=std::make_shared<FileTerrainDirectory>(root);
+    return CopernicusCatalog(directory,0).ContentIdentity();
+  };
+  auto const emptyIdentity=identity();
   Check(PublishTerrainTile(root,key,grid)==TerrainPublication::Published,"Publish EST4");
   Check(PublishTerrainTile(root,key,FlatGrid(key,999))==TerrainPublication::AlreadyExists,
         "Existing tile never overwritten");
+  auto const populatedIdentity=identity();
+  Check(populatedIdentity!=emptyIdentity && identity()==populatedIdentity,"Content identity changes on publication, stable on reopen");
   {
     auto directory=std::make_shared<FileTerrainDirectory>(root);
     auto catalog=std::make_shared<CopernicusCatalog>(directory,1024*1024);

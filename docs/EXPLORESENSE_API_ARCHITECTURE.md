@@ -1296,3 +1296,24 @@ No claim of full collision avoidance or GPU validation. Portable
 screen placement tests exercise priorities, overlap, bounds and limits.
 Static UI audit updated to match renamed chart field and require
 vertical-scale reset. Run production Drape compile checkpoint again.
+
+### V0.5.2 experimental disposable disk cache storage
+
+FileTerrainCache is a dedicated private directory adapter for derived
+data only. Default 1 GiB, adjustable 0..16 GiB (provisional upper
+bound), 65536 records, 16 MiB per payload, quota counts envelope and
+staged bytes but not filesystem allocation overhead. Logical LRU age
+is persisted in canonical filenames; touches rename entries, no wall
+clock. SHA-256 binds generation/key/payload; invalid record => miss
+and removal. On open discard abandoned stage and obsolete generations;
+reject unexpected entries/aliases before deleting anything. One
+cooperative owner, serialized operations. No fsync guarantee required:
+cache is reconstructible, never stores source DEM. Storage errors
+disable that cache instance. The caller must put its directory outside
+workspace sync, compute the generation from current immutable sources,
+and fall back to calculation on any failure. CopernicusCatalog now
+exposes stable inventory identity (manifest and ordered record
+key/size/index hashes, no full sample-block verification). Intended
+next step: combine ordered source identities and versioned style/
+geometry keys, integrate with native tile worker, add settings and
+measure real hit/miss costs. Not yet connected to Android or Drape.

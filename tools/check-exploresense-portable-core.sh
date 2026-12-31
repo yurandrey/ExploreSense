@@ -258,4 +258,10 @@ trap 'rm -rf "$work"' EXIT
   tools/tests/exploresense_file_terrain_test.cpp \
   -lz -o "$work/exploresense-file-terrain"
 "$work/exploresense-file-terrain"
+"$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Werror -Ilibs \
+  libs/portable_hash/sha256.cpp \
+  libs/exploresense_platform/file_terrain_cache.cpp \
+  tools/tests/exploresense_file_terrain_cache_test.cpp \
+  -o "$work/exploresense-file-terrain-cache"
+"$work/exploresense-file-terrain-cache"
 python3 tools/unix/check_exploresense_portability.py

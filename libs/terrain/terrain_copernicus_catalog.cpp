@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "terrain/terrain_copernicus_catalog.hpp"
+#include "portable_hash/sha256.hpp"
 
 #include <algorithm>
 #include <set>
@@ -96,6 +97,27 @@ CopernicusCatalog::CopernicusCatalog(std::shared_ptr<ICopernicusDirectory const>
     m_coverage.tiles.push_back(key);
   }
   CheckCancelled(stop);
+}
+
+Sha256Digest CopernicusCatalog::ContentIdentity() const
+{
+  portable_hash::Sha256Stream hash;
+  std::array<std::uint8_t,4> const domain{'E','S','I','4'};
+  hash.Update(domain);
+  hash.Update(m_manifest.Binding());
+  for(auto const & [key,record]:m_records)
+  {
+    std::array<std::uint8_t,12> bytes{};
+    auto const south=static_cast<unsigned>(key.South()+90);
+    auto const west=static_cast<unsigned>(key.West()+180);
+    bytes[0]=static_cast<std::uint8_t>(south>>8);bytes[1]=static_cast<std::uint8_t>(south);
+    bytes[2]=static_cast<std::uint8_t>(west>>8);bytes[3]=static_cast<std::uint8_t>(west);
+    for(std::size_t i=0;i<8;++i)
+      bytes[4+i]=static_cast<std::uint8_t>(record.size>>(56-8*i));
+    hash.Update(bytes);
+    hash.Update(record.index);
+  }
+  return hash.Digest();
 }
 
 bool CopernicusCatalog::Contains(TileKey key) const { return m_records.contains(key); }

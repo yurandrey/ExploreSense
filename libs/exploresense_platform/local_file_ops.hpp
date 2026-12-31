@@ -19,6 +19,8 @@ namespace fs=std::filesystem;
 // Internal cooperative lock. Do not remove its file while owners may exist.
 struct LocalFileLock
 {
+  LocalFileLock(LocalFileLock const &)=delete;
+  LocalFileLock & operator=(LocalFileLock const &)=delete;
 #ifdef _WIN32
   HANDLE handle=INVALID_HANDLE_VALUE;
   explicit LocalFileLock(fs::path const & path)

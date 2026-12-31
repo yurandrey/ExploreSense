@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — disposable terrain cache storage (2026-12-31)
+
+Source 95da2b1 passed portable Linux/Windows and Repository Check 52873160552; JVM 52873160702 and Drape compile 52873160612 still running at start. Added native local cache adapter (1 GiB default, persistent LRU, bounded checksummed entries, generation invalidation, disabled/clear, independent lock) and stable ESD4 catalog identity, real filesystem tests. No Android cache caller or settings yet. Cache remains experimental; no new APK requested. Verification pending.
+
+
 ## V0.5.2 — contour height labels and UI audit correction (2026-12-31)
 
 Source f0975a3 passed portable Linux/Windows and Repository Check 52871914060; JVM 52871914023 stopped at static UI audit expecting old chart.fitScreen() spelling. Updated audit to require actual renamed call and vertical reset. Added numeric major contour labels with shaped glyph bounds, limited 128 per frame, portable collision placement and read-only overlay obstacles; horizontal 2D labels only, no full GPU/Android verification. Trigger new production Linux Drape compile. Disk cache, Android emulator/EGM2008 remain open. No new APK requested. New checks pending.

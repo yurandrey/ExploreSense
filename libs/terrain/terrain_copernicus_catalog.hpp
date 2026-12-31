@@ -57,6 +57,9 @@ public:
       std::size_t cacheBytes = HeightBlockCache::kMaxSampleBytes, std::stop_token stop = {});
   CopernicusManifest const & Manifest() const { return m_manifest; }
   CatalogCoverage const & Coverage() const { return m_coverage; }
+  // Stable identity of validated manifest and ordered record indexes.
+  // Does not verify every compressed sample block; not authentication.
+  Sha256Digest ContentIdentity() const;
   bool Contains(TileKey key) const;
   Reading Sample(TileKey key, std::size_t row, std::size_t col, std::stop_token stop = {});
   void VerifyAll(std::stop_token stop = {});
