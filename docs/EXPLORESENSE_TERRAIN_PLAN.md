@@ -1,5 +1,9 @@
 # ExploreSense V0.5 — offline terrain
 
+## Core-first — geographic contour extraction
+
+Extract closed-lattice DEM sampling and complete-cell fine/coarse selection from XYZ adapter into CalculateGeographicContours in terrain_contour_lines. Arbitrary rectangular geographic axes (north-to-south, west-to-east, up to 513 nodes each and 262144 cells), explicit contour interval, EGM2008 sources, separate primary/fallback paths and coverage counts. No projection, zoom or graphic dependency; shared triangle extraction and exact path stitching, one read per necessary node, no cross-source interpolation. Legacy XYZ adapter builds the same coordinate lattice, delegates and retains its existing mark/label policy. Tests cover legacy parity, mixed flat sources, non-Mercator high latitudes, rectangular grids, invalid axes and intervals, cancellation before reads. Antimeridian patches still require explicit split; no cube-face triangulation or new renderer yet. Core verification pending.
+
 ## Core-first — reusable geographic derivative field
 
 TerrainField samples arbitrary geographic positions with immutable selected DEM lease(s), bounded to 65536 points, compact double gradients/slope/aspect and explicit per-sample source/status, shared primary/fallback metadata. Own positions and samples; no projection, palette, time or graphics dependency in sampling. IlluminateTerrainField reuses stored gradients for fixed or UTC solar local incidence without DEM reads, with bounded cancellation and unchanged legacy map lighting kernel. This is not cast shadow ray tracing, GPU rendering, or an optimized mesh stencil scheduler. Existing XYZ/JNI layer remains compatible. Tests compare fixed and solar legacy pixels, no additional DEM reads on relighting, provenance, ownership, empty/oversized requests, missing/polar geometry, corrupt source and cancellation. Core tests pending.

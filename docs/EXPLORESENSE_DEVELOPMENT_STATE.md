@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Core-first — projection-independent contour lattice (2027-01-01)
+
+TerrainField 30fee01 Core 53035979033 passed Linux/Windows/Java. Move DEM lattice sampling and whole-cell fallback out of legacy XYZ contour adapter into CalculateGeographicContours (existing portable contour_lines target), explicit rectangular axes and interval, separate primary/fallback paths and coverage, same triangle and stitching kernels. Preserve legacy tile lattice and marks, cancellation, budgets, EGM2008, missing data and no mixed stencils. New direct tests for parity, rectangular high-latitude lattice beyond Mercator, mixed flat products, malformed axes and cancellation. Seam requires split; not a globe mesh renderer. No Android APK request or UI changes. Core verification pending.
+
 ## Core-first — reusable geographic terrain field (2026-12-31)
 
 Continue after diagnostic Qt acceptance. Add projection-independent TerrainField over arbitrary geographic positions, compact numeric gradients/slope/aspect with per-sample availability and primary/fallback provenance, one source metadata pair, bounded 65536 points, immutable owned snapshot/cancellation. IlluminateTerrainField computes fixed and solar local incidence repeatedly without DEM access; reuse the same lighting kernel in legacy XYZ adapter. Regression tests cover legacy parity, no extra DEM reads, ownership, bounds, missing/polar geometry, corruption and cancellation. No UI, Drape or APK changes. Not actual 3D renderer or measured speedup; native/Java Core Check pending.

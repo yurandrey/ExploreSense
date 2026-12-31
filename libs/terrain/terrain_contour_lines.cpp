@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <limits>
 #include <numbers>
 #include <tuple>
 #include <utility>
@@ -96,6 +97,73 @@ double Tangent(ContourPoint a, ContourPoint b, ContourPoint at)
   double const north = (b.latitude - a.latitude) * (1.0 - e2) / (w * w * w);
   return std::fmod(std::atan2(east, north) / radians + 360.0, 180.0);
 }
+// Validate the full axes before any DEM read; reject oversized,
+// malformed and wraparound requests instead of silently reordering.
+void ValidateLattice(std::span<double const> latitudes,std::span<double const> longitudes)
+{
+  if(latitudes.size()<2 || latitudes.size()>513 ||
+     longitudes.size()<2 || longitudes.size()>513 ||
+     (latitudes.size()-1)>kMaxContourCells/(longitudes.size()-1))
+    throw std::invalid_argument("Invalid geographic contour lattice size");
+  for(std::size_t i=0;i<latitudes.size();++i)
+    if(!(latitudes[i]>=-90 && latitudes[i]<=90) ||
+       (i && !(latitudes[i-1]>latitudes[i])))
+      throw std::invalid_argument("Invalid geographic contour latitude axis");
+  for(std::size_t i=0;i<longitudes.size();++i)
+    if(!(longitudes[i]>=-180 && longitudes[i]<=180) ||
+       (i && (!(longitudes[i-1]<longitudes[i]) || longitudes[i]-longitudes[i-1]>180)))
+      throw std::invalid_argument("Invalid geographic contour longitude axis");
+}
+class SampledGrid final : public IRegularNodeGrid
+{
+public:
+  SampledGrid(IElevationSurface const & surface,std::span<double const> latitudes,
+      std::span<double const> longitudes,Datum datum,std::stop_token stop,
+      SampledGrid const * fine=nullptr)
+    : m_datum(datum),m_latitudes(latitudes.begin(),latitudes.end()),
+      m_longitudes(longitudes.begin(),longitudes.end())
+  {
+    m_heights.reserve(Rows()*Columns());
+    for(std::size_t row=0;row<Rows();++row)
+      for(std::size_t col=0;col<Columns();++col)
+      {
+        CheckCancelled(stop);
+        // Coarse reads only for nodes incident to incomplete fine cells.
+        bool needed=fine==nullptr;
+        if(fine)
+          for(std::size_t r=row==0?0:row-1;r<=row && r+1<Rows();++r)
+            for(std::size_t c=col==0?0:col-1;c<=col && c+1<Columns();++c)
+              needed=needed || !fine->CompleteCell(r,c);
+        if(!needed)
+        {
+          m_heights.push_back(std::numeric_limits<double>::quiet_NaN());
+          continue;
+        }
+        auto const h=surface.GetElevation(Point(m_latitudes[row],m_longitudes[col]));
+        CheckCancelled(stop);
+        m_heights.push_back(h.IsAvailable()?h.heightMeters:
+            std::numeric_limits<double>::quiet_NaN());
+      }
+  }
+  bool CompleteCell(std::size_t row,std::size_t col) const
+  {
+    return std::isfinite(HeightAt(row,col)) && std::isfinite(HeightAt(row+1,col)) &&
+           std::isfinite(HeightAt(row,col+1)) && std::isfinite(HeightAt(row+1,col+1));
+  }
+  Datum GetDatum() const override { return m_datum; }
+  std::size_t Rows() const override { return m_latitudes.size(); }
+  std::size_t Columns() const override { return m_longitudes.size(); }
+  double LatitudeAt(std::size_t row) const override { return m_latitudes.at(row); }
+  double LongitudeAt(std::size_t col) const override { return m_longitudes.at(col); }
+  double HeightAt(std::size_t row,std::size_t col) const override
+  {
+    if(row>=Rows() || col>=Columns()) throw std::out_of_range("Contour grid node");
+    return m_heights.at(row*Columns()+col);
+  }
+private:
+  Datum m_datum;
+  std::vector<double> m_latitudes,m_longitudes,m_heights;
+};
 }  // namespace
 
 std::vector<ContourPath> StitchContours(std::span<ContourSegment const> segments,
@@ -227,6 +295,43 @@ ContourMarks PlaceContourMarks(std::span<ContourPath const> paths, int majorInte
       }
     }
   }
+  CheckCancelled(stop);
+  return result;
+}
+GeographicContours CalculateGeographicContours(IElevationSurface const & primary,
+    std::span<double const> latitudes,std::span<double const> longitudes,int interval,
+    IElevationSurface const * fallback,std::stop_token stop)
+{
+  ValidateLattice(latitudes,longitudes);
+  if(interval<1 || interval>65535)
+    throw std::invalid_argument("Invalid geographic contour interval");
+  CheckCancelled(stop);
+  auto const a=primary.GetInfo();
+  std::optional<SurfaceInfo> b;
+  if(fallback) b=fallback->GetInfo();
+  if(a.datum!=Datum::Egm2008 ||
+     (b && (b->datum!=Datum::Egm2008 ||
+       !(a.latitudeSpacingDegrees<b->latitudeSpacingDegrees))))
+    throw std::invalid_argument("Geographic contours require ordered EGM2008 sources");
+  SampledGrid fine(primary,latitudes,longitudes,a.datum,stop);
+  auto const rows=latitudes.size()-1,cols=longitudes.size()-1;
+  auto first=ExtractContours(fine,0,rows,0,cols,interval,kMaxContourSegments,stop);
+  GeographicContours result{a,b,interval,first.validCells,0,first.missingCells,
+      StitchContours(first.segments,stop),{}};
+  if(fallback && first.missingCells)
+  {
+    SampledGrid coarse(*fallback,latitudes,longitudes,b->datum,stop,&fine);
+    auto second=ExtractContours(coarse,0,rows,0,cols,interval,kMaxContourSegments,stop,
+        [&](std::size_t row,std::size_t col){return !fine.CompleteCell(row,col);});
+    if(second.segments.size()>kMaxContourSegments-first.segments.size())
+      throw std::invalid_argument("Geographic contour segment budget exceeded");
+    result.fallbackCells=second.validCells;
+    result.missingCells=second.missingCells;
+    result.fallbackPaths=StitchContours(second.segments,stop);
+  }
+  CheckCancelled(stop);
+  if(!(a==primary.GetInfo()) || (fallback && !(*b==fallback->GetInfo())))
+    throw std::runtime_error("Geographic contour source changed");
   CheckCancelled(stop);
   return result;
 }

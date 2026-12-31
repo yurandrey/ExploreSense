@@ -845,6 +845,43 @@ void MapContourTileTests()
         mixed.fallbackCells==512 && mixed.fallbackSource==coarse,
         "No artificial contours across offset of two flat DEM products");
   Check(patch.Reads()==33*33 && broad.Reads()==33*17,"Only required coarse nodes read");
+  // Same geographic kernel can be called without any map tile key.
+  std::vector<double> latitudes,longitudes;
+  for(int i=0;i<=left.cells;++i)
+  {
+    latitudes.push_back(left.NodeAt(i,0).latitude);
+    longitudes.push_back(left.NodeAt(0,i).longitude);
+  }
+  auto const geographic=CalculateGeographicContours(ramp,latitudes,longitudes,20);
+  Check(geographic.primarySource==fine && !geographic.fallbackSource &&
+        geographic.primaryCells==1024 && geographic.primaryPaths==a.paths &&
+        geographic.missingCells==0,"Geographic/legacy contour path parity");
+  auto const mixedGeo=CalculateGeographicContours(patch,latitudes,longitudes,20,&broad);
+  Check(mixedGeo.primaryCells==512 && mixedGeo.fallbackCells==512 &&
+        mixedGeo.fallbackSource==coarse && mixedGeo.missingCells==0 &&
+        mixedGeo.primaryPaths.empty() && mixedGeo.fallbackPaths.empty(),
+        "Geographic mixed-source flat cells do not create artificial contours");
+  // Rectangular high-latitude lattice beyond Web Mercator's limit.
+  std::array<double,3> const polarLat{89.1,89.0,88.8};
+  std::array<double,4> const polarLon{179.7,179.8,179.9,180.0};
+  LambdaSurface polarRamp(fine,[](Point const & p){return HeightReading((p.latitude()-88.8)*1000);});
+  auto const polarGeo=CalculateGeographicContours(polarRamp,polarLat,polarLon,20);
+  Check(polarGeo.primaryCells==6 && polarGeo.missingCells==0 &&
+        !polarGeo.primaryPaths.empty() && polarRamp.Reads()==12,
+        "Rectangular high-latitude contour lattice outside Mercator");
+  auto const before=polarRamp.Reads();
+  Throws([&]{(void)CalculateGeographicContours(polarRamp,std::array{89.0,89.1},polarLon,20);},
+        "Reversed latitude rejected");
+  Throws([&]{(void)CalculateGeographicContours(polarRamp,polarLat,std::array{179.0,-179.0},20);},
+        "Unsplit antimeridian rejected");
+  Throws([&]{(void)CalculateGeographicContours(polarRamp,polarLat,polarLon,0);},
+        "Invalid interval rejected");
+  Throws([&]{(void)CalculateGeographicContours(polarRamp,polarLat,polarLon,20,&polarRamp);},
+        "Unordered sources rejected");
+  std::stop_source contourStop;contourStop.request_stop();
+  ThrowsRuntimeError([&]{(void)CalculateGeographicContours(polarRamp,polarLat,polarLon,20,
+       nullptr,contourStop.get_token());},"Geographic contour cancellation");
+  Check(polarRamp.Reads()==before,"Rejected requests perform no DEM reads");
   auto const reads=broad.Reads();
   auto const complete=CalculatePreferredMapContours(ramp,broad,left);
   Check(complete.fallbackCells==0 && complete.paths==a.paths && broad.Reads()==reads,

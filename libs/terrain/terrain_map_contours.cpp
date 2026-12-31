@@ -29,63 +29,21 @@ ContourPoint Node(MapContourRequest const & request,int row,int column)
   return {2*std::atan(std::tanh(0.5*kPi*(1-2*v)))*180/kPi,360*u-180};
 }
 
-class SampledGrid final : public IRegularNodeGrid
+GeographicContours CalculateTileGeometry(IElevationSurface const & primary,
+    MapContourRequest const & request,int interval,IElevationSurface const * fallback,
+    std::stop_token stop)
 {
-public:
-  SampledGrid(IElevationSurface const & surface,MapContourRequest const & request,
-              Datum datum,std::stop_token stop,SampledGrid const * fine=nullptr)
-    : m_request(request),m_datum(datum),m_side(static_cast<std::size_t>(request.cells+1))
+  std::vector<double> latitudes,longitudes;
+  latitudes.reserve(request.cells+1);
+  longitudes.reserve(request.cells+1);
+  for(int i=0;i<=request.cells;++i)
   {
-    m_latitudes.reserve(m_side);
-    m_longitudes.reserve(m_side);
-    m_heights.reserve(m_side*m_side);
-    for(int i=0;i<=request.cells;++i)
-    {
-      m_latitudes.push_back(Node(m_request,i,0).latitude);
-      m_longitudes.push_back(Node(m_request,0,i).longitude);
-    }
-    for(std::size_t row=0;row<m_side;++row)
-      for(std::size_t col=0;col<m_side;++col)
-      {
-        CheckCancelled(stop);
-        // Only sample coarse nodes belonging to at least one incomplete
-        // fine cell. Each necessary coarse node is read once.
-        bool needed=fine==nullptr;
-        if(fine)
-          for(std::size_t r=row==0?0:row-1;r<=row && r+1<m_side;++r)
-            for(std::size_t c=col==0?0:col-1;c<=col && c+1<m_side;++c)
-              needed=needed || !fine->CompleteCell(r,c);
-        if(!needed)
-        {
-          m_heights.push_back(std::numeric_limits<double>::quiet_NaN());
-          continue;
-        }
-        auto const h=surface.GetElevation(Point(m_latitudes[row],m_longitudes[col]));
-        m_heights.push_back(h.IsAvailable()?h.heightMeters:
-            std::numeric_limits<double>::quiet_NaN());
-      }
+    latitudes.push_back(Node(request,i,0).latitude);
+    longitudes.push_back(Node(request,0,i).longitude);
   }
-  bool CompleteCell(std::size_t row,std::size_t col) const
-  {
-    return std::isfinite(HeightAt(row,col)) && std::isfinite(HeightAt(row+1,col)) &&
-           std::isfinite(HeightAt(row,col+1)) && std::isfinite(HeightAt(row+1,col+1));
-  }
-  Datum GetDatum() const override { return m_datum; }
-  std::size_t Rows() const override { return m_side; }
-  std::size_t Columns() const override { return m_side; }
-  double LatitudeAt(std::size_t row) const override { return m_latitudes.at(row); }
-  double LongitudeAt(std::size_t col) const override { return m_longitudes.at(col); }
-  double HeightAt(std::size_t row,std::size_t col) const override
-  {
-    if(row>=m_side || col>=m_side) throw std::out_of_range("Contour grid node");
-    return m_heights.at(row*m_side+col);
-  }
-private:
-  MapContourRequest m_request;
-  Datum m_datum;
-  std::size_t m_side;
-  std::vector<double> m_latitudes,m_longitudes,m_heights;
-};
+  return CalculateGeographicContours(primary,latitudes,longitudes,interval,fallback,stop);
+}
+
 }  // namespace
 
 namespace
@@ -159,15 +117,12 @@ MapContourTile CalculateMapContours(IElevationSurface const & surface,
   if(info.datum!=Datum::Egm2008)
     throw std::invalid_argument("Map contours require EGM2008 heights");
   int const interval=request.intervalMeters==0?MapContourInterval(request.key.zoom,info):request.intervalMeters;
-  SampledGrid grid(surface,request,info.datum,stop);
-  auto const cells=static_cast<std::size_t>(request.cells);
-  auto extracted=ExtractContours(grid,0,cells,0,cells,interval,kMaxContourSegments,stop);
-  auto paths=StitchContours(extracted.segments,stop);
-  auto marks=MakeMapMarks(request,paths,interval,stop);
+  auto geometry=CalculateTileGeometry(surface,request,interval,nullptr,stop);
+  auto marks=MakeMapMarks(request,geometry.primaryPaths,interval,stop);
   CheckCancelled(stop);
   if(!(info==surface.GetInfo())) throw std::runtime_error("Contour surface changed");
-  return {request.key,info,interval,interval*5,extracted.validCells,extracted.missingCells,
-          std::move(paths),std::move(marks)};
+  return {request.key,info,interval,interval*5,geometry.primaryCells,geometry.missingCells,
+          std::move(geometry.primaryPaths),std::move(marks)};
 }
 MapContourTile CalculatePreferredMapContours(IElevationSurface const & fine,
     IElevationSurface const & coarse,MapContourRequest const & request,std::stop_token stop)
@@ -179,34 +134,22 @@ MapContourTile CalculatePreferredMapContours(IElevationSurface const & fine,
      !(a.latitudeSpacingDegrees<b.latitudeSpacingDegrees))
     throw std::invalid_argument("Invalid preferred contour sources");
   int const interval=request.intervalMeters==0?MapContourInterval(request.key.zoom,b):request.intervalMeters;
-  auto const cells=static_cast<std::size_t>(request.cells);
-  SampledGrid primary(fine,request,a.datum,stop);
-  auto first=ExtractContours(primary,0,cells,0,cells,interval,kMaxContourSegments,stop);
-  auto paths=StitchContours(first.segments,stop);
-  std::size_t coarseCells=0,missing=first.missingCells;
-  if(missing!=0)
-  {
-    SampledGrid secondary(coarse,request,b.datum,stop,&primary);
-    auto second=ExtractContours(secondary,0,cells,0,cells,interval,kMaxContourSegments,stop,
-        [&](std::size_t row,std::size_t col){return !primary.CompleteCell(row,col);});
-    if(second.segments.size()>kMaxContourSegments-first.segments.size())
-      throw std::invalid_argument("Preferred contour segment budget");
-    coarseCells=second.validCells;
-    missing=second.missingCells;
-    auto extra=StitchContours(second.segments,stop);
-    for(auto & path:extra) paths.push_back(std::move(path));
-  }
+  auto geometry=CalculateTileGeometry(fine,request,interval,&coarse,stop);
+  auto paths=std::move(geometry.primaryPaths);
+  for(auto & path:geometry.fallbackPaths) paths.push_back(std::move(path));
+  auto const primaryCells=geometry.primaryCells,coarseCells=geometry.fallbackCells,
+      missing=geometry.missingCells;
   // At a mixed or incomplete tile, a downhill mark can extend into a
   // cell from another product or into a void. Conservatively omit marks
   // until source-aware mark clipping is implemented.
   auto markRequest=request;
-  if((first.validCells!=0 && coarseCells!=0) || missing!=0)
+  if((primaryCells!=0 && coarseCells!=0) || missing!=0)
     markRequest.hachures=false;
   auto marks=MakeMapMarks(markRequest,paths,interval,stop);
   CheckCancelled(stop);
   if(!(a==fine.GetInfo()) || !(b==coarse.GetInfo()))
     throw std::runtime_error("Preferred contour source changed");
-  return {request.key,a,interval,interval*5,first.validCells+coarseCells,missing,
+  return {request.key,a,interval,interval*5,primaryCells+coarseCells,missing,
           std::move(paths),std::move(marks),b,coarseCells};
 }
 
