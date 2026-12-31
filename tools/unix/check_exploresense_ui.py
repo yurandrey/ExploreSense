@@ -555,7 +555,14 @@ for path in ROOT.rglob("*.xml"):
     if path.parent.name.startswith(("layout", "xml")):
         refs.update(re.findall(r"@string/(es_ui_\w+)", path.read_text(encoding="utf-8")))
 for locale in ("values", "values-ru"):
-    strings = Counter(node.get("name") for node in xml(locale + "/strings.xml").findall("string"))
+    # Android merges every resource XML in a values directory, not only strings.xml.
+    # Count declarations across files to detect both missing translations and duplicates.
+    strings = Counter(
+        node.get("name")
+        for path in sorted((ROOT / locale).glob("*.xml"))
+        for node in xml(path.relative_to(ROOT))
+        if node.tag == "string" or (node.tag == "item" and node.get("type") == "string")
+    )
     for name in refs:
         assert strings[name] == 1, f"{locale}: missing or duplicate {name}"
 for name in ("es_bottom_sheet_section.xml", "es_instrument_button_primary.xml",
