@@ -13,8 +13,9 @@ namespace qt
 {
 namespace common
 {
-QtRenderOGLContext::QtRenderOGLContext(QOpenGLContext * rootContext, QOffscreenSurface * surface)
+QtRenderOGLContext::QtRenderOGLContext(QOpenGLContext * rootContext, QOffscreenSurface * surface, QSize initialSize)
   : m_surface(surface)
+  , m_initialSize(initialSize)
   , m_ctx(std::make_unique<QOpenGLContext>())
   , m_isContextAvailable(false)
 {
@@ -39,6 +40,10 @@ void QtRenderOGLContext::MakeCurrent()
 {
   CHECK(m_ctx->makeCurrent(m_surface), ());
   m_isContextAvailable = true;
+  // A Quick offscreen surface has no drawable default framebuffer.
+  // Allocate the first target before Drape's initial RenderEmptyFrame().
+  if (!m_backFrame && !m_initialSize.isEmpty())
+    Resize(static_cast<uint32_t>(m_initialSize.width()), static_cast<uint32_t>(m_initialSize.height()));
 }
 
 void QtRenderOGLContext::DoneCurrent()

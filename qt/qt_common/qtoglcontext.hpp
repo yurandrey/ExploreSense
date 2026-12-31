@@ -20,7 +20,7 @@ namespace common
 class QtRenderOGLContext : public dp::OGLContext
 {
 public:
-  QtRenderOGLContext(QOpenGLContext * rootContext, QOffscreenSurface * surface);
+  QtRenderOGLContext(QOpenGLContext * rootContext, QOffscreenSurface * surface, QSize initialSize = {});
 
   void Present() override;
   void MakeCurrent() override;
@@ -36,6 +36,7 @@ public:
 
 private:
   QOffscreenSurface * m_surface = nullptr;
+  QSize m_initialSize;
   std::unique_ptr<QOpenGLContext> m_ctx;
 
   std::unique_ptr<QOpenGLFramebufferObject> m_frontFrame;

@@ -8,7 +8,8 @@ namespace qt
 {
 namespace common
 {
-QtOGLContextFactory::QtOGLContextFactory(QOpenGLContext * rootContext) : m_rootContext(rootContext)
+QtOGLContextFactory::QtOGLContextFactory(QOpenGLContext * rootContext, QSize initialSize)
+  : m_rootContext(rootContext), m_initialSize(initialSize)
 {
   m_uploadSurface = CreateSurface();
   m_drawSurface = CreateSurface();
@@ -59,7 +60,7 @@ dp::GraphicsContext * QtOGLContextFactory::GetDrawContext()
 {
   if (!m_drawContext)
   {
-    m_drawContext = std::make_unique<QtRenderOGLContext>(m_rootContext, m_drawSurface.get());
+    m_drawContext = std::make_unique<QtRenderOGLContext>(m_rootContext, m_drawSurface.get(), m_initialSize);
     m_visitContext.store(m_drawContext.get(), std::memory_order_release);
   }
 

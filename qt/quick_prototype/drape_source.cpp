@@ -34,7 +34,7 @@ public:
   bool start(QOpenGLContext & consumer,QSize size,qreal scale) override
   {
     if (!consumer.isValid() || consumer.format().majorVersion()<3) return false;
-    m_factory.reset(new qt::common::QtOGLContextFactory(&consumer));
+    m_factory.reset(new qt::common::QtOGLContextFactory(&consumer, size));
     Framework::DrapeCreationParams params;
     params.m_apiVersion=dp::ApiVersion::OpenGLES3;
     params.m_surfaceWidth=size.width();
@@ -45,7 +45,6 @@ public:
     m_skin->ForEach([&](gui::EWidget widget,gui::Position const & pos)
     { params.m_widgetsInitInfo[widget]=pos; });
     m_framework->CreateDrapeEngine(make_ref(m_factory),std::move(params));
-    m_framework->SetRenderingEnabled();
     m_framework->EnterForeground();
     m_angle=0;
     m_framework->ShowAll();

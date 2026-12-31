@@ -14,7 +14,7 @@ namespace common
 class QtOGLContextFactory : public dp::GraphicsContextFactory
 {
 public:
-  QtOGLContextFactory(QOpenGLContext * rootContext);
+  QtOGLContextFactory(QOpenGLContext * rootContext, QSize initialSize = {});
   ~QtOGLContextFactory() override;
 
   void PrepareToShutdown();
@@ -34,6 +34,7 @@ private:
   std::unique_ptr<QOffscreenSurface> CreateSurface();
 
   QOpenGLContext * m_rootContext;
+  QSize m_initialSize;
   // Published only after construction on the Drape renderer thread.
   std::atomic<QtRenderOGLContext *> m_visitContext{nullptr};
   std::unique_ptr<QtRenderOGLContext> m_drawContext;

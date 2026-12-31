@@ -100,19 +100,21 @@ jobs:
           "$tools/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/quick-apk-badging.txt"
           grep -q "^package: name='org.exploresense.quickprototype'" "$RUNNER_TEMP/quick-apk-badging.txt"
           grep -q "^native-code: 'arm64-v8a'$" "$RUNNER_TEMP/quick-apk-badging.txt"
-          grep -q "^sdkVersion: '28'$" "$RUNNER_TEMP/quick-apk-badging.txt"
-          grep -q "^targetSdkVersion: '36'$" "$RUNNER_TEMP/quick-apk-badging.txt"
+          grep -Eq "^sdkVersion:[[:space:]]*'28'[[:space:]]*$" "$RUNNER_TEMP/quick-apk-badging.txt"
+          grep -Eq "^targetSdkVersion:[[:space:]]*'36'[[:space:]]*$" "$RUNNER_TEMP/quick-apk-badging.txt"
           "$tools/apksigner" verify --verbose "$apk"
           "$tools/aapt" dump permissions "$apk" | tee "$RUNNER_TEMP/quick-apk-permissions.txt"
-          if grep -q 'uses-permission' "$RUNNER_TEMP/quick-apk-permissions.txt"; then
-            echo "::error::Unexpected permission in isolated fixture"
-            exit 1
-          fi
+          # AndroidX adds an app-private signature-level receiver permission.
+          # Verify the complete merged manifest, not just a textual allowlist.
+          command -v apkanalyzer
+          apkanalyzer manifest print "$apk" > "$RUNNER_TEMP/quick-apk-manifest.xml"
+          python3 qt/quick_prototype/audit_manifest.py --self-test
+          python3 qt/quick_prototype/audit_manifest.py "$RUNNER_TEMP/quick-apk-manifest.xml" "$RUNNER_TEMP/quick-apk-permissions.txt"
           "$tools/zipalign" -c -P 16 -v 4 "$apk"
           python3 qt/quick_prototype/audit_apk.py "$apk"
           mkdir -p "$RUNNER_TEMP/quick-fixture-package"
           cp "$apk" "$RUNNER_TEMP/quick-fixture-package/ExploreSense-QuickTest-arm64.apk"
-          cp "$RUNNER_TEMP/quick-apk-badging.txt" "$RUNNER_TEMP/quick-apk-permissions.txt" "$RUNNER_TEMP/quick-fixture-package/"
+          cp "$RUNNER_TEMP/quick-apk-badging.txt" "$RUNNER_TEMP/quick-apk-permissions.txt" "$RUNNER_TEMP/quick-apk-manifest.xml" "$RUNNER_TEMP/quick-fixture-package/"
           (cd "$RUNNER_TEMP/quick-fixture-package" && sha256sum ExploreSense-QuickTest-arm64.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v6
         with:

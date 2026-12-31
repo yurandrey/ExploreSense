@@ -199,7 +199,7 @@ FrontendRenderer::FrontendRenderer(Params && params)
   , m_requestedTiles(params.m_requestedTiles)
   , m_maxGeneration(0)
   , m_maxUserMarksGeneration(0)
-  , m_needRestoreSize(false)
+  , m_needRestoreSize(true)
   , m_trafficEnabled(params.m_trafficEnabled)
   , m_overlaysTracker(new OverlaysTracker())
   , m_overlaysShowStatsCallback(std::move(params.m_overlaysShowStatsCallback))
@@ -1905,6 +1905,17 @@ void FrontendRenderer::RenderFrame()
   ScreenBase const & modelView = ProcessEvents(modelViewChanged, viewportChanged, needActiveFrame);
   if (viewportChanged || m_needRestoreSize)
     OnResize(modelView);
+
+  // The first frame can precede the first UpdateScene(), which normally
+  // resolves the zoom after rendering. Terrain viewport publication and
+  // coverage rendering need a valid scale even on that initial frame.
+  // Resolve from the actual model view; never substitute a dummy zoom.
+  if (!IsValidCurrentZoom())
+  {
+    ResolveZoomLevel(modelView);
+    m_forceUpdateScene = true;
+    modelViewChanged = true;
+  }
 
   if (!m_context->BeginRendering())
     return;
