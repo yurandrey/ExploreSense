@@ -1,1 +1,1 @@
-2026-12-31 V0.5.2 major contour labels and screen collision production Drape compile
+2026-12-31 V0.5.3 independent transient viewshed renderer channel; production Linux Drape compile, no user APK.
