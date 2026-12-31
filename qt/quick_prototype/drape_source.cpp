@@ -26,6 +26,11 @@ public:
   }
   ~DrapeSource() override { stop(); }
   QString name() const override { return QStringLiteral("Drape — local map"); }
+  bool realMapReady() const override
+  { return m_framework->IsCountryLoadedByName("World") && m_framework->IsCountryLoadedByName("WorldCoasts"); }
+  int drawScale() const override { return m_framework->GetDrawScale(); }
+  QPointF mapCenter() const override
+  { auto const & p=m_framework->GetViewportCenter();return {p.x,p.y}; }
   bool start(QOpenGLContext & consumer,QSize size,qreal scale) override
   {
     if (!consumer.isValid() || consumer.format().majorVersion()<3) return false;

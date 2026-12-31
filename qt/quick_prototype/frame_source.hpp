@@ -2,6 +2,7 @@
 #pragma once
 #include <QOpenGLContext>
 #include <QSize>
+#include <QPointF>
 #include <QString>
 #include <functional>
 #include <memory>
@@ -23,6 +24,10 @@ public:
   virtual void zoom(double factor, double x, double y) = 0;
   virtual void rotate(double degrees) = 0;
   virtual QString name() const = 0;
+  // Diagnostics only: fixture never claims map availability.
+  virtual bool realMapReady() const { return false; }
+  virtual int drawScale() const { return 0; }
+  virtual QPointF mapCenter() const { return {}; }
 };
 std::unique_ptr<FrameSource> makeFixture();
 #ifdef ES_QUICK_DRAPE

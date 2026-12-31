@@ -14,6 +14,18 @@ namespace es::quick
 {
 namespace
 {
+// Core GL 3 / GLES 3 enums from the Khronos API. Qt on Android exposes
+// glBlitFramebuffer through QOpenGLExtraFunctions but includes GLES2
+// headers, which need not declare the corresponding enum macros.
+constexpr GLenum kReadFramebuffer=0x8CA8;
+constexpr GLenum kDrawFramebuffer=0x8CA9;
+constexpr GLenum kReadFramebufferBinding=0x8CAA;
+constexpr GLenum kDrawFramebufferBinding=0x8CA6;
+#ifdef GL_READ_FRAMEBUFFER
+static_assert(kReadFramebuffer==GL_READ_FRAMEBUFFER && kDrawFramebuffer==GL_DRAW_FRAMEBUFFER &&
+              kReadFramebufferBinding==GL_READ_FRAMEBUFFER_BINDING &&
+              kDrawFramebufferBinding==GL_DRAW_FRAMEBUFFER_BINDING);
+#endif
 // Qt owns the scene graph node; its FBO belongs to the consumer context.
 // The producer can resize or recycle its textures immediately after blit.
 struct TextureNode final : QSGSimpleTextureNode
@@ -41,25 +53,25 @@ bool copyTexture(GLuint source,QSize extent,QOpenGLFramebufferObject const & tar
   if(!source || extent.isEmpty()) return false;
   auto * gl=QOpenGLContext::currentContext()->extraFunctions();
   GLint read=0,draw=0;
-  gl->glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&read);
-  gl->glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&draw);
+  gl->glGetIntegerv(kReadFramebufferBinding,&read);
+  gl->glGetIntegerv(kDrawFramebufferBinding,&draw);
   auto const scissor=gl->glIsEnabled(GL_SCISSOR_TEST);
   gl->glDisable(GL_SCISSOR_TEST);
   GLuint fbo=0;
   gl->glGenFramebuffers(1,&fbo);
-  gl->glBindFramebuffer(GL_READ_FRAMEBUFFER,fbo);
-  gl->glFramebufferTexture2D(GL_READ_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,source,0);
-  gl->glBindFramebuffer(GL_DRAW_FRAMEBUFFER,target.handle());
-  bool const ok=gl->glCheckFramebufferStatus(GL_READ_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE &&
-      gl->glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+  gl->glBindFramebuffer(kReadFramebuffer,fbo);
+  gl->glFramebufferTexture2D(kReadFramebuffer,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,source,0);
+  gl->glBindFramebuffer(kDrawFramebuffer,target.handle());
+  bool const ok=gl->glCheckFramebufferStatus(kReadFramebuffer)==GL_FRAMEBUFFER_COMPLETE &&
+      gl->glCheckFramebufferStatus(kDrawFramebuffer)==GL_FRAMEBUFFER_COMPLETE;
   if(ok)
   {
     gl->glBlitFramebuffer(0,0,extent.width(),extent.height(),0,0,target.width(),target.height(),
                           GL_COLOR_BUFFER_BIT,GL_LINEAR);
     gl->glFinish();
   }
-  gl->glBindFramebuffer(GL_READ_FRAMEBUFFER,static_cast<GLuint>(read));
-  gl->glBindFramebuffer(GL_DRAW_FRAMEBUFFER,static_cast<GLuint>(draw));
+  gl->glBindFramebuffer(kReadFramebuffer,static_cast<GLuint>(read));
+  gl->glBindFramebuffer(kDrawFramebuffer,static_cast<GLuint>(draw));
   gl->glDeleteFramebuffers(1,&fbo);
   if(scissor) gl->glEnable(GL_SCISSOR_TEST);
   return ok;
@@ -136,6 +148,12 @@ QSGNode * MapItem::updatePaintNode(QSGNode * previous,UpdatePaintNodeData *)
     qFatal("Prototype requires QSG_RENDER_LOOP=basic");
   auto * context=QOpenGLContext::currentContext();
   if(!context || !window() || width()<1 || height()<1) return previous;
+  if(context->format().majorVersion()<3)
+  {
+    m_status=QStringLiteral("GL 3 / GLES 3 required");
+    QMetaObject::invokeMethod(this,[this]{ emit diagnosticsChanged(); },Qt::QueuedConnection);
+    return previous;
+  }
   double const scale=std::min({window()->devicePixelRatio(),4096.0/width(),4096.0/height()});
   QSize const size(qMax(1,qRound(width()*scale)),qMax(1,qRound(height()*scale)));
   if(!m_started)
@@ -161,11 +179,11 @@ QSGNode * MapItem::updatePaintNode(QSGNode * previous,UpdatePaintNodeData *)
     node=new TextureNode;
     auto * gl=context->extraFunctions();
     GLint read=0,draw=0;
-    gl->glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&read);
-    gl->glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&draw);
+    gl->glGetIntegerv(kReadFramebufferBinding,&read);
+    gl->glGetIntegerv(kDrawFramebufferBinding,&draw);
     bool const ok=node->initialize(window(),size);
-    gl->glBindFramebuffer(GL_READ_FRAMEBUFFER,static_cast<GLuint>(read));
-    gl->glBindFramebuffer(GL_DRAW_FRAMEBUFFER,static_cast<GLuint>(draw));
+    gl->glBindFramebuffer(kReadFramebuffer,static_cast<GLuint>(read));
+    gl->glBindFramebuffer(kDrawFramebuffer,static_cast<GLuint>(draw));
     if(!ok) { delete node;return nullptr; }
   }
   node->setRect(boundingRect());

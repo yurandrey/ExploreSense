@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Qt Quick — real Drape runtime checkpoint (2026-12-31)
+
+Windows x64 link 52965732898 and Linux real Drape link / shared-context fixture 52965732908 passed. Android 52965732898 configured CMake and compiled all but map_item.cpp: Qt GLES2 headers omit four core GLES3 framebuffer enums. Use common typed Khronos enum values with desktop static assertions and explicit GL3 runtime gate; no GPU-path change. Add real Drape offline smoke to Linux CI: generate matching map resources, SHA256 diagnostics, verify World/WorldCoasts registrations and visible pixel changes on zoom/pan, compact resize and source recreation, retain screenshots. Run unprivileged inside isolated network namespace; no actual map runtime success claimed yet. Android APK not yet produced. Existing GUI remains unchanged.
+
 ## Qt Quick prototype — build infrastructure repair (2026-12-31)
 
 Linux extended smoke 52964185499 passed GPU composition and producer recreation; repository check 52964185407 passed. Cross platform run 52964356941 stopped before app compilation: Windows latest now ships VS2026, no VS2022 instance; setup-android v3 default obsolete `tools` package no longer published. Pin windows-2022, request only platform-tools from setup action, retain explicit NDK/SDK install, pin Qt compile SDK/build-tools, preflight host tools/manifest and audit final SDK version/signature/permissions/ABI/16KiB alignment. See docs/EXPLORESENSE_QUICK_DEVICE_TEST.md for separate fixture and real-map acceptance gates. No user APK yet, real Drape link jobs still pending at start. No production GUI migration.

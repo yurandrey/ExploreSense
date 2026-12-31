@@ -36,7 +36,7 @@ jobs:
   drape:
     name: Qt Quick real Drape adapter (Linux link)
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       SKIP_MAP_DOWNLOAD: '1'
       SKIP_GENERATE_SYMBOLS: '1'
@@ -61,7 +61,7 @@ jobs:
       - name: Install native build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build qt6-base-dev qt6-declarative-dev qt6-positioning-dev libqt6svg6-dev optipng libfreetype-dev libharfbuzz-dev libicu-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev python3-venv zlib1g-dev
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-declarative-dev qt6-positioning-dev libqt6svg6-dev optipng libfreetype-dev libharfbuzz-dev libicu-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev python3-venv zlib1g-dev qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-controls qml6-module-qtquick-templates qml6-module-qtquick-layouts qml6-module-qtqml qml6-module-qtqml-workerscript qml6-module-qtqml-models libgl1-mesa-dri xvfb xauth
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: exploresense-drape-native
@@ -73,11 +73,44 @@ jobs:
           set -euo pipefail
           tools/unix/build_omim.sh -d -n 2 -p "$RUNNER_TEMP/es-quick" exploresense_quick_prototype 2>&1 | tee "$RUNNER_TEMP/es-quick-build.log"
           find "$RUNNER_TEMP/es-quick" -type f -name 'exploresense_quick_prototype' -print | grep .
-      - name: Retain build log
+      - name: Prepare matching local map and renderer resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Provisioning only, before entering the offline runtime sandbox.
+          # configure.sh selects the exact map series/version in countries.txt.
+          unset SKIP_MAP_DOWNLOAD SKIP_GENERATE_SYMBOLS SKIP_GENERATE_DRULES
+          export CMAKE_BUILD_PARALLEL_LEVEL=2
+          ./configure.sh 2>&1 | tee "$RUNNER_TEMP/es-quick-resources.log"
+          test -s data/World.mwm
+          test -s data/WorldCoasts.mwm
+          sha256sum data/World.mwm data/WorldCoasts.mwm | tee "$RUNNER_TEMP/es-quick-maps.sha256"
+      - name: Run real Drape in isolated offline network namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="$(find "$RUNNER_TEMP/es-quick" -type f -name exploresense_quick_prototype -print -quit)"
+          test -x "$binary"
+          mkdir -p "$RUNNER_TEMP/es-quick-captures"
+          # Root only creates the network namespace; the application runs
+          # with the ordinary runner uid/gid, with no uplink.
+          sudo unshare --net --setgid "$(id -g)" --setuid "$(id -u)" -- \
+            env HOME="$HOME" QT_QPA_PLATFORM=xcb QT_XCB_GL_INTEGRATION=xcb_egl \
+            LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_CONTROLS_STYLE=Basic QSG_INFO=1 \
+            timeout 100 xvfb-run -a -s '-screen 0 1280x1024x24' "$binary" \
+            --drape "$PWD/data" --drape-smoke --capture-dir "$RUNNER_TEMP/es-quick-captures" \
+            2>&1 | tee "$RUNNER_TEMP/es-quick-runtime.log"
+          grep -F 'Real Drape offline smoke: registered worlds, composed pixels, zoom, pan, recreate PASS' "$RUNNER_TEMP/es-quick-runtime.log"
+      - name: Retain build log and real map diagnostics
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: exploresense-quick-drape-build-log
-          path: ${{ runner.temp }}/es-quick-build.log
+          path: |
+            ${{ runner.temp }}/es-quick-build.log
+            ${{ runner.temp }}/es-quick-resources.log
+            ${{ runner.temp }}/es-quick-runtime.log
+            ${{ runner.temp }}/es-quick-maps.sha256
+            ${{ runner.temp }}/es-quick-captures/
           if-no-files-found: warn
           retention-days: 14

@@ -20,6 +20,9 @@ public:
   QString sourceName() const { return m_source->name(); }
   int frameCount() const { return m_frames; }
   int sourceStarts() const { return m_starts; }
+  bool realMapReady() const { return m_started && m_source->realMapReady(); }
+  int drawScale() const { return m_started?m_source->drawScale():0; }
+  QPointF mapCenter() const { return m_started?m_source->mapCenter():QPointF(); }
   QString graphicsStatus() const { return m_status; }
   Q_INVOKABLE void recreateSource();
   Q_INVOKABLE void pan(double dx,double dy);

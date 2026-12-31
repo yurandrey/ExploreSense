@@ -15,6 +15,9 @@
 #include <QDebug>
 #include <QtQml/qqml.h>
 #include <cmath>
+#include <QSet>
+#include <QLineF>
+#include <memory>
 
 using es::quick::MapItem;
 
@@ -40,6 +43,8 @@ int main(int argc,char ** argv)
   app.setApplicationName("ExploreSense Quick prototype");
   auto args=app.arguments();
   bool const smoke=args.contains("--smoke");
+  bool const realSmoke=args.contains("--drape-smoke");
+  if(realSmoke && (smoke || !args.contains("--drape"))) return 2;
   QTemporaryDir scratch;
   if(!scratch.isValid()) return 2;
   int const drape=args.indexOf("--drape");
@@ -103,6 +108,83 @@ int main(int argc,char ** argv)
       });
     });
     QTimer::singleShot(15000,&app,[&app]{app.exit(5);});
+  }
+  if(realSmoke)
+  {
+    auto * map=window->findChild<MapItem *>("map");
+    int const outputIndex=args.indexOf("--capture-dir");
+    if(!map || outputIndex<0 || outputIndex+1>=args.size()) return 2;
+    QString const output=args[outputIndex+1];
+    if(!QDir().mkpath(output)) return 2;
+    // Screenshot is diagnostic only. Sample the central map region,
+    // avoiding UI labels and zoom buttons. Fail for blank/uniform frames.
+    auto capture=[window,map,output](QString const & name) -> QImage
+    {
+      QImage image=window->grabWindow();
+      if(image.isNull() || !image.save(QDir(output).filePath(name+".png"))) return {};
+      QPointF const a=map->mapToScene(QPointF(.2*map->width(),.2*map->height()));
+      QPointF const b=map->mapToScene(QPointF(.8*map->width(),.8*map->height()));
+      double const sx=double(image.width())/window->width(),sy=double(image.height())/window->height();
+      QRect const region(QPoint(qRound(a.x()*sx),qRound(a.y()*sy)),
+                         QPoint(qRound(b.x()*sx),qRound(b.y()*sy)));
+      if(!image.rect().contains(region)) return {};
+      return image.copy(region).scaled(96,96,Qt::IgnoreAspectRatio,Qt::SmoothTransformation)
+          .convertToFormat(QImage::Format_RGB32);
+    };
+    auto nonuniform=[](QImage const & image)
+    {
+      if(image.isNull()) return false;
+      QSet<QRgb> colors;
+      for(int y=0;y<image.height();++y)
+        for(int x=0;x<image.width();++x) colors.insert(image.pixel(x,y)&0xfff0f0f0u);
+      return colors.size()>=4;
+    };
+    auto changed=[](QImage const & a,QImage const & b)
+    {
+      if(a.isNull() || a.size()!=b.size()) return false;
+      int different=0;
+      for(int y=0;y<a.height();++y) for(int x=0;x<a.width();++x)
+      {
+        QRgb const p=a.pixel(x,y),q=b.pixel(x,y);
+        if(std::abs(qRed(p)-qRed(q))+std::abs(qGreen(p)-qGreen(q))+
+           std::abs(qBlue(p)-qBlue(q))>36) ++different;
+      }
+      return different>a.width()*a.height()/20;
+    };
+    struct State { QImage first,zoomed;int scale=0,starts=0,frames=0;QPointF center; };
+    auto state=std::make_shared<State>();
+    QTimer::singleShot(12000,&app,[&,state,capture,nonuniform,changed,map,window]{
+      state->first=capture("01-world");
+      if(!map->realMapReady() || map->frameCount()<1 || !nonuniform(state->first))
+      { qCritical()<<"Real World/WorldCoasts or nonuniform composed map unavailable";app.exit(10);return; }
+      state->scale=map->drawScale();
+      map->zoom(2,map->width()/2,map->height()/2);
+      QTimer::singleShot(8000,&app,[&,state,capture,nonuniform,changed,map,window]{
+        state->zoomed=capture("02-zoom");
+        if(map->drawScale()<=state->scale || !nonuniform(state->zoomed) ||
+            !changed(state->first,state->zoomed))
+        { qCritical()<<"Real map zoom did not change viewport and pixels";app.exit(11);return; }
+        state->center=map->mapCenter();
+        map->pan(map->width()*.25,0);
+        QTimer::singleShot(8000,&app,[&,state,capture,nonuniform,changed,map,window]{
+          auto panned=capture("03-pan");
+          if(QLineF(state->center,map->mapCenter()).length()<1e-6 ||
+             !nonuniform(panned) || !changed(state->zoomed,panned))
+          { qCritical()<<"Real map pan did not change viewport and pixels";app.exit(12);return; }
+          state->starts=map->sourceStarts();state->frames=map->frameCount();
+          window->resize(390,780);
+          map->recreateSource();
+          QTimer::singleShot(12000,&app,[&,state,capture,nonuniform,map]{
+            if(map->sourceStarts()<=state->starts || map->frameCount()<=state->frames ||
+                !map->realMapReady() || !nonuniform(capture("04-recreated")))
+            { qCritical()<<"Real Drape recreation / compact composition failed";app.exit(13);return; }
+            qInfo()<<"Real Drape offline smoke: registered worlds, composed pixels, zoom, pan, recreate PASS";
+            app.exit(0);
+          });
+        });
+      });
+    });
+    QTimer::singleShot(70000,&app,[&app]{app.exit(14);});
   }
   return app.exec();
 }
