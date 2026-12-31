@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Qt Quick — separate desktop resource tools from Android target (2026-12-31)
+
+Real-map run 52991537189 repeated native ARM64 link successfully but resource generation failed before actual app CMake: desktop skin generator resolved Android Qt6.10.3, then could not find matching Qt6CoreTools in system Qt6.4.2. Move renderer resource generation/staging before target Qt install, force distro Linux Qt prefix, add staging self-tests (symlink materialization, equal duplicates, conflicts, out-of-repo/broken paths, missing worlds, exclusion of other MWM). Extend native job path triggers to host/app/audit files. Linux fixture+real map 52991537194, Windows/Android fixture 52991537222 and repository 52991537234 passed. No new APK for actual map yet; original device fixture 12/12 accepted. User asks to be notified when actual device verification needed. Production GUI unchanged.
+
 ## Qt Quick — native Android real map link passed; first actual map APK gate (2026-12-31)
 
 Native Android 52985282074 passed real Drape + Qt adapter ARM64 link with no legacy JNI symbols; asset audit self-test passed. Linux real-map and fixture 52985281920, cross-platform fixture 52985282022, repository 52985282076 passed. Linux recovery center unchanged, scale 3 to 2 on compact resize; exact zoom continuity not asserted. Implement opt-in actual Android map APK (org.exploresense.quickmap), Qt JNI wrapper for own package APK/cache only, private temporary workspace and Qt GUI queue before Framework, actual map startup with no fixture fallback. Resource staging + signed APK audits including stored asset hashes, map implementation symbol and packaged build marker, no platform permissions, backup disabled, 16KiB. Qt6.10.3/NDK r28c native link already validated. Packaging and physical map runtime not yet verified; no production GUI migration. Phone original fixture 12/12.

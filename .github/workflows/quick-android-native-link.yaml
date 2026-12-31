@@ -6,6 +6,12 @@ on:
       - '.github/workflows/quick-android-native-link.yaml'
       - 'qt/quick_prototype/android_native/**'
       - 'libs/platform/qt_android_offline_services.cpp'
+      - 'libs/platform/qt_android_host.hpp'
+      - 'qt/quick_prototype/CMakeLists.txt'
+      - 'qt/quick_prototype/main.cpp'
+      - 'qt/quick_prototype/drape_source.cpp'
+      - 'qt/quick_prototype/audit_manifest.py'
+      - 'qt/quick_prototype/audit_apk.py'
       - 'libs/platform/platform_android.cpp'
       - 'libs/platform/platform.hpp'
       - 'libs/platform/CMakeLists.txt'
@@ -52,8 +58,23 @@ jobs:
           test -s data/categories.txt
           test -s libs/platform/localized_types_map.cpp
           test -s 3party/protobuf/protobuf/src/google/protobuf/arena.cc
-      - name: Test map resource archive audit
-        run: python3 qt/quick_prototype/android_native/audit_assets.py --self-test
+      - name: Test map resource staging and archive audit
+        run: |
+          python3 qt/quick_prototype/android_native/audit_assets.py --self-test
+          python3 qt/quick_prototype/android_native/stage_assets.py --self-test
+      - name: Prepare real map resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y qt6-base-dev qt6-declarative-dev qt6-positioning-dev libqt6svg6-dev optipng libfreetype-dev libharfbuzz-dev libicu-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev zlib1g-dev
+          unset SKIP_MAP_DOWNLOAD SKIP_GENERATE_SYMBOLS SKIP_GENERATE_DRULES
+          export CMAKE_BUILD_PARALLEL_LEVEL=2
+          # No cross Qt installed yet. Force the distro host Qt location;
+          # this is a separate native CMake tree for the skin generator.
+          test -f /usr/lib/x86_64-linux-gnu/cmake/Qt6/Qt6Config.cmake
+          env -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH -u QT_ROOT_DIR -u QT_HOST_PATH -u Qt6_DIR -u Qt6_ROOT -u LD_LIBRARY_PATH QT_PATH=/usr/lib/x86_64-linux-gnu/cmake/Qt6 CMAKE_PREFIX_PATH=/usr/lib/x86_64-linux-gnu/cmake/Qt6 ./configure.sh 2>&1 | tee "$RUNNER_TEMP/quick-map-resources.log"
+          python3 qt/quick_prototype/android_native/stage_assets.py "$PWD" "$RUNNER_TEMP/quick-map-assets"
+          python3 qt/quick_prototype/android_native/audit_assets.py manifest "$RUNNER_TEMP/quick-map-assets" "$RUNNER_TEMP/quick-map-assets.json"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -111,16 +132,6 @@ jobs:
             exit 1
           fi
           echo 'Android real map native link PASS; no APK/runtime claim'
-      - name: Prepare real map resources
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get install -y qt6-base-dev qt6-declarative-dev qt6-positioning-dev libqt6svg6-dev optipng libfreetype-dev libharfbuzz-dev libicu-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev zlib1g-dev
-          unset SKIP_MAP_DOWNLOAD SKIP_GENERATE_SYMBOLS SKIP_GENERATE_DRULES
-          export CMAKE_BUILD_PARALLEL_LEVEL=2
-          env -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH -u QT_ROOT_DIR -u QT_HOST_PATH -u CMAKE_PREFIX_PATH -u LD_LIBRARY_PATH -u QT_PATH ./configure.sh 2>&1 | tee "$RUNNER_TEMP/quick-map-resources.log"
-          python3 qt/quick_prototype/android_native/stage_assets.py "$PWD" "$RUNNER_TEMP/quick-map-assets"
-          python3 qt/quick_prototype/android_native/audit_assets.py manifest "$RUNNER_TEMP/quick-map-assets" "$RUNNER_TEMP/quick-map-assets.json"
       - name: Build actual map APK
         shell: bash
         run: |
