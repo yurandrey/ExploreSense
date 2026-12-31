@@ -1,4 +1,4 @@
-name: ExploreSense Qt Quick Android Native Link
+name: ExploreSense Qt Quick Android Real Map
 on:
   push:
     branches: [main]
@@ -17,9 +17,9 @@ permissions:
   contents: read
 jobs:
   native:
-    name: Android ARM64 real Drape and Qt Quick native link (not APK)
+    name: Android ARM64 real Drape link and isolated APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 150
     env:
       SKIP_MAP_DOWNLOAD: '1'
       SKIP_GENERATE_SYMBOLS: '1'
@@ -111,6 +111,75 @@ jobs:
             exit 1
           fi
           echo 'Android real map native link PASS; no APK/runtime claim'
+      - name: Prepare real map resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y qt6-base-dev qt6-declarative-dev qt6-positioning-dev libqt6svg6-dev optipng libfreetype-dev libharfbuzz-dev libicu-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev zlib1g-dev
+          unset SKIP_MAP_DOWNLOAD SKIP_GENERATE_SYMBOLS SKIP_GENERATE_DRULES
+          export CMAKE_BUILD_PARALLEL_LEVEL=2
+          env -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH -u QT_ROOT_DIR -u QT_HOST_PATH -u CMAKE_PREFIX_PATH -u LD_LIBRARY_PATH -u QT_PATH ./configure.sh 2>&1 | tee "$RUNNER_TEMP/quick-map-resources.log"
+          python3 qt/quick_prototype/android_native/stage_assets.py "$PWD" "$RUNNER_TEMP/quick-map-assets"
+          python3 qt/quick_prototype/android_native/audit_assets.py manifest "$RUNNER_TEMP/quick-map-assets" "$RUNNER_TEMP/quick-map-assets.json"
+      - name: Build actual map APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset QT_PLUGIN_PATH QML2_IMPORT_PATH
+          export LD_LIBRARY_PATH="$QT_HOST_PATH/lib"
+          export PATH="$QT_HOST_PATH/bin:$PATH"
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B "$RUNNER_TEMP/quick-native" \
+            -DEXPLORESENSE_QUICK_ANDROID_MAP_APK=ON \
+            -DES_ANDROID_MAP_ASSETS="$RUNNER_TEMP/quick-map-assets" \
+            -DES_ANDROID_MANIFEST_TEMPLATE="$QT_ROOT_DIR/src/android/templates/AndroidManifest.xml" \
+            -DES_ANDROID_GRADLE_TEMPLATE="$QT_ROOT_DIR/src/android/templates/build.gradle" \
+            2>&1 | tee "$RUNNER_TEMP/quick-map-configure.log"
+          cmake --build "$RUNNER_TEMP/quick-native" --target apk --parallel 2 2>&1 | tee "$RUNNER_TEMP/quick-map-package.log"
+          # The unstripped executable itself must include the actual map.
+          bin="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mapfile -t libs < <(find "$RUNNER_TEMP/quick-native/qt/quick_prototype/android_native/app" -maxdepth 1 -name 'libexploresense_quick_prototype*.so')
+          test "${#libs[@]}" -eq 1
+          "$bin/llvm-nm" -C --defined-only "${libs[0]}" > "$RUNNER_TEMP/quick-map-unstripped-symbols.txt"
+          grep -F 'Framework::CreateDrapeEngine(' "$RUNNER_TEMP/quick-map-unstripped-symbols.txt"
+          grep -F 'es::quick::makeDrape(' "$RUNNER_TEMP/quick-map-unstripped-symbols.txt"
+      - name: Audit final real map APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find "$RUNNER_TEMP/quick-native" -type f -path '*/android-build/build/outputs/apk/debug/android-build-debug.apk')
+          test "${#apks[@]}" -eq 1
+          apk="${apks[0]}"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/quick-map-badging.txt"
+          grep -q "^package: name='org.exploresense.quickmap'" "$RUNNER_TEMP/quick-map-badging.txt"
+          grep -q "^native-code: 'arm64-v8a'$" "$RUNNER_TEMP/quick-map-badging.txt"
+          grep -Eq "^sdkVersion:[[:space:]]*'28'[[:space:]]*$" "$RUNNER_TEMP/quick-map-badging.txt"
+          grep -Eq "^targetSdkVersion:[[:space:]]*'36'[[:space:]]*$" "$RUNNER_TEMP/quick-map-badging.txt"
+          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/aapt" dump permissions "$apk" > "$RUNNER_TEMP/quick-map-permissions.txt"
+          apkanalyzer manifest print "$apk" > "$RUNNER_TEMP/quick-map-manifest.xml"
+          python3 qt/quick_prototype/audit_manifest.py "$RUNNER_TEMP/quick-map-manifest.xml" "$RUNNER_TEMP/quick-map-permissions.txt" org.exploresense.quickmap
+          python3 -c 'import sys,xml.etree.ElementTree as ET; assert ET.parse(sys.argv[1]).getroot().find("application").get("{http://schemas.android.com/apk/res/android}allowBackup") == "false"' "$RUNNER_TEMP/quick-map-manifest.xml"
+          "$tools/zipalign" -c -P 16 -v 4 "$apk"
+          python3 qt/quick_prototype/audit_apk.py "$apk"
+          python3 qt/quick_prototype/android_native/audit_assets.py verify "$apk" "$RUNNER_TEMP/quick-map-assets.json"
+          unzip -Z1 "$apk" | grep -E '^lib/arm64-v8a/libexploresense_quick_prototype[^/]*\.so$' > "$RUNNER_TEMP/quick-map-libname.txt"
+          test "$(wc -l < "$RUNNER_TEMP/quick-map-libname.txt")" -eq 1
+          unzip -p "$apk" "$(cat "$RUNNER_TEMP/quick-map-libname.txt")" > "$RUNNER_TEMP/quick-map-packaged.so"
+          bin="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$bin/llvm-nm" -D -C --defined-only "$RUNNER_TEMP/quick-map-packaged.so" > "$RUNNER_TEMP/quick-map-packaged-symbols.txt"
+          grep -E ' T es_quick_map_application_v1$' "$RUNNER_TEMP/quick-map-packaged-symbols.txt"
+          if grep -E 'Java_app_organicmaps|AndroidThreadAttachToJVM' "$RUNNER_TEMP/quick-map-packaged-symbols.txt"; then exit 1; fi
+          mkdir -p "$RUNNER_TEMP/quick-map-package"
+          cp "$apk" "$RUNNER_TEMP/quick-map-package/ExploreSense-QuickMap-arm64.apk"
+          cp "$RUNNER_TEMP/quick-map-assets.json" "$RUNNER_TEMP/quick-map-badging.txt" "$RUNNER_TEMP/quick-map-permissions.txt" "$RUNNER_TEMP/quick-map-manifest.xml" "$RUNNER_TEMP/quick-map-package/"
+          (cd "$RUNNER_TEMP/quick-map-package" && sha256sum ExploreSense-QuickMap-arm64.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: exploresense-quickmap-arm64-ci
+          path: ${{ runner.temp }}/quick-map-package/
+          if-no-files-found: error
+          retention-days: 14
       - name: Retain link diagnostics
         if: always()
         uses: actions/upload-artifact@v6
@@ -122,5 +191,11 @@ jobs:
             ${{ runner.temp }}/quick-native-build.log
             ${{ runner.temp }}/quick-native-elf.txt
             ${{ runner.temp }}/quick-native-symbols.txt
+            ${{ runner.temp }}/quick-map-resources.log
+            ${{ runner.temp }}/quick-map-configure.log
+            ${{ runner.temp }}/quick-map-package.log
+            ${{ runner.temp }}/quick-map-assets.json
+            ${{ runner.temp }}/quick-map-unstripped-symbols.txt
+            ${{ runner.temp }}/quick-map-packaged-symbols.txt
           if-no-files-found: warn
           retention-days: 14

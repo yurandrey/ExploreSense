@@ -27,6 +27,10 @@
 #endif
 
 using es::quick::MapItem;
+#ifdef ES_QUICK_ANDROID_MAP_APP
+// Export a distinct build marker for the final stripped APK audit.
+extern "C" Q_DECL_EXPORT int es_quick_map_application_v1() { return 1; }
+#endif
 
 int main(int argc,char ** argv)
 {

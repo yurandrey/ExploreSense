@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Qt Quick — native Android real map link passed; first actual map APK gate (2026-12-31)
+
+Native Android 52985282074 passed real Drape + Qt adapter ARM64 link with no legacy JNI symbols; asset audit self-test passed. Linux real-map and fixture 52985281920, cross-platform fixture 52985282022, repository 52985282076 passed. Linux recovery center unchanged, scale 3 to 2 on compact resize; exact zoom continuity not asserted. Implement opt-in actual Android map APK (org.exploresense.quickmap), Qt JNI wrapper for own package APK/cache only, private temporary workspace and Qt GUI queue before Framework, actual map startup with no fixture fallback. Resource staging + signed APK audits including stored asset hashes, map implementation symbol and packaged build marker, no platform permissions, backup disabled, 16KiB. Qt6.10.3/NDK r28c native link already validated. Packaging and physical map runtime not yet verified; no production GUI migration. Phone original fixture 12/12.
+
 ## Qt Quick — native Android build provisioning and asset audit (2026-12-31)
 
 Run 52978334494 passed both Linux fixture and real Drape recovery; Windows/Android fixture 52978334498 and repository 52978334490 passed. Native Android 52977767113 failed before CMake in configure.sh: missing data/categories-strings because JSON generation skipped. Restore JSON, desktop and Serbian Latin generation (localization_dummy requires generated localized_types_map.cpp), add jq and generated input checks/log. Add explicit staged map asset manifest + final APK verification for ZIP_STORED and SHA256, with self-tests for compressed/missing/changed/duplicate entries; Android random ZIP reader requires stored data. No real-map APK or native link success yet. This is preparation for packaging, not a complete resource staging implementation. Retest native link; production GUI unchanged; original phone fixture 12/12 remains accepted.
