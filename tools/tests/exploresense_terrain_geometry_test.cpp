@@ -396,19 +396,19 @@ void PreferredDemTests()
   Throws([&]{(void)IlluminateTerrainField(empty,{0,91});},"Empty field still validates lighting");
   std::vector<Point> tooMany(TerrainField::kMaxPoints+1,point);
   Throws([&]{(void)TerrainField::Calculate(patch,tooMany);},"Field point budget");
-  std::vector<Point> polar{{90,0},{60,179.9999}};
-  auto const missingField=TerrainField::Calculate(voids,polar,&missing);
+  std::vector<Point> fieldPoints{{90,0},{60,179.9999}};
+  auto const missingField=TerrainField::Calculate(voids,fieldPoints,&missing);
   Check(missingField.Samples()[0].status==DerivativeStatus::UnsupportedGeometry &&
         missingField.Samples()[0].source==TerrainSampleSource::Unavailable &&
         missingField.Samples()[1].status==DerivativeStatus::NoTile &&
         missingField.Samples()[1].source==TerrainSampleSource::Unavailable,
         "Field polar geometry and missing coverage distinct");
   std::stop_source fieldStop;fieldStop.request_stop();
-  ThrowsRuntimeError([&]{(void)TerrainField::Calculate(patch,polar,&broad,fieldStop.get_token());},
+  ThrowsRuntimeError([&]{(void)TerrainField::Calculate(patch,fieldPoints,&broad,fieldStop.get_token());},
         "Field sample cancellation");
   ThrowsRuntimeError([&]{(void)IlluminateTerrainField(field,{},fieldStop.get_token());},
         "Field lighting cancellation");
-  ThrowsRuntimeError([&]{(void)TerrainField::Calculate(damaged,polar,&broad);},
+  ThrowsRuntimeError([&]{(void)TerrainField::Calculate(damaged,fieldPoints,&broad);},
         "Field corrupt source not hidden by fallback");
   auto const missingPixels=CalculatePreferredMapRasterRows(voids,missing,tile,0,1);
   for(auto const & px:missingPixels)
