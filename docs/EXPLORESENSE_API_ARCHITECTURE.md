@@ -1251,3 +1251,26 @@ theme color for primary, status reports counts, excluded intervals
 and comparable distance fraction. Profile display rechecks DEM
 revision before first delivery. Final colors and vertical scaling
 remain provisional; no Android runtime qualification yet.
+
+### V0.5.2 profile presentation scale
+
+A user-controlled vertical display scale (75/100/150/200/300% of
+the default plotting area) changes the viewport height independently
+of underlying data, horizontal zoom, height labels and statistics.
+It is relative to the default auto-fitted chart, not an absolute
+vertical exaggeration ratio to physical horizontal distance.
+The pure presentation contract ProfileDisplayScale is independent
+of Android and checks pixel bounds/rounding; future platform views
+should implement the same user-facing factors. The Android shared
+profile renderer resizes its existing chart container, subtracting
+fixed vertical decorations before scaling. The full data range and
+separate source runs remain; a tall chart can scroll in the existing
+container. Available on route DEM/MWM, saved elevation and altitude
+measurement charts, hidden for non-altitude measurements. Reset
+zoom restores the normal size and horizontal fit; closing/reusing
+the renderer for non-altitude resets the view-local choice. No
+persistent preference, no recalculation or new network/storage
+requests. Tests cover pure height scaling and invalid/overflow
+dimensions. Actual touch/scroll, marker position, view resizing and
+horizontal zoom retention depend on the Android chart library and
+remain subject to emulator/device checks.

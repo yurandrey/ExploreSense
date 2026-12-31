@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_profile_vertical_scale">Vertical display scale</string>
+  <string name="es_profile_vertical_scale_value">Vertical scale: %1$d%%</string>
+  <string name="es_profile_vertical_scale_option">%1$d%% of normal plot height</string>
+</resources>

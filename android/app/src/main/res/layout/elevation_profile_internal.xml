@@ -217,6 +217,17 @@
     android:gravity="center"
     android:minHeight="@dimen/elevation_profile_chart_min_height"
     android:orientation="vertical">
+    <com.google.android.material.button.MaterialButton
+      android:id="@+id/es_chart_vertical_scale"
+      style="@style/MwmWidget.M3.Button.Secondary"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="end"
+      android:layout_marginEnd="16dp"
+      android:minHeight="48dp"
+      android:textAllCaps="false"
+      android:text="@string/es_profile_vertical_scale"
+      android:visibility="gone" />
     <include layout="@layout/elevation_profile" />
     <com.google.android.material.button.MaterialButton
       android:id="@+id/es_chart_reset_zoom"

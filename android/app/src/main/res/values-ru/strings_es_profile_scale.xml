@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_profile_vertical_scale">Вертикальный масштаб графика</string>
+  <string name="es_profile_vertical_scale_value">Вертикальный масштаб: %1$d%%</string>
+  <string name="es_profile_vertical_scale_option">%1$d%% от обычной высоты графика</string>
+</resources>

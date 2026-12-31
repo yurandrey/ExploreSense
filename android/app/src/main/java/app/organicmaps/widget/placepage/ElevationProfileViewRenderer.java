@@ -9,6 +9,8 @@ import androidx.core.widget.NestedScrollView;
 import app.organicmaps.ChartController;
 import app.organicmaps.R;
 import app.organicmaps.sdk.Framework;
+import app.organicmaps.sdk.measurements.ProfileDisplayScale;
+import app.organicmaps.util.PaletteAlertDialogBuilder;
 import app.organicmaps.sdk.bookmarks.data.ElevationInfo;
 import app.organicmaps.sdk.bookmarks.data.Track;
 import app.organicmaps.sdk.bookmarks.data.TrackStatistics;
@@ -58,9 +60,15 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
   private View mTimeContainer;
   private View mTitleContainer;
   private View mAltitudeStats;
+  private ElevationProfileChart mProfileChart;
+  private View mPlotArea;
+  private android.widget.TextView mVerticalScale;
+  private int mNormalPlotHeight,mFixedVerticalPixels;
+  private ProfileDisplayScale mScale=ProfileDisplayScale.NORMAL;
 
   public void render(@NonNull Track track)
   {
+    showVerticalScale(true);
     final Context context = mAscent.getContext();
     TrackStatistics stats = track.getTrackStatistics();
 
@@ -80,6 +88,7 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
 
   public void renderRoute(app.organicmaps.sdk.measurements.RouteElevation profile)
   {
+    showVerticalScale(true);
     UiUtils.show(mAltitudeStats);
     mElevationInfo = null;
     mChartController.setRouteData(profile);
@@ -93,6 +102,7 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
   public void renderTerrainPartial(app.organicmaps.terrain.TerrainProfile.Result profile,
       java.util.List<java.util.List<app.organicmaps.terrain.TerrainProfile.Sample>> runs)
   {
+    showVerticalScale(true);
     UiUtils.show(mAltitudeStats);
     mElevationInfo=null;
     mChartController.setTerrainRouteData(profile,runs);
@@ -108,6 +118,7 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
 
   public void renderMwmRoute(app.organicmaps.terrain.MwmRouteProfile profile)
   {
+    showVerticalScale(true);
     UiUtils.show(mAltitudeStats);
     mElevationInfo=null;
     mChartController.setMwmRouteData(profile);
@@ -120,6 +131,7 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
 
   public void renderOriginalProfile(Track track, app.organicmaps.sdk.location.TrackMeasurementGraph graph)
   {
+    showVerticalScale(true);
     mElevationInfo = null;
     UiUtils.show(mAltitudeStats, mTitleContainer);
     UiUtils.hide(mDifficultyContainer, mTimeContainer);
@@ -146,6 +158,7 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
 
   public void renderMeasurements(long trackId, app.organicmaps.sdk.location.TrackMeasurementGraph graph, String label)
   {
+    showVerticalScale(app.organicmaps.sdk.location.TrackMeasurementGraph.isAltitude(graph.field));
     mElevationInfo = null;
     UiUtils.hide(mAltitudeStats, mDifficultyContainer, mTimeContainer);
     UiUtils.show(mTitleContainer);
@@ -169,6 +182,7 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
 
   public void clear()
   {
+    showVerticalScale(false);
     mChartController.onHide();
   }
 
@@ -183,11 +197,22 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
     Objects.requireNonNull(view);
     mChartController = new ChartController(view.getContext());
     mChartController.initialize(view);
-    ElevationProfileChart chart=view.findViewById(R.id.elevation_profile_chart);
+    mProfileChart=view.findViewById(R.id.elevation_profile_chart);
+    mPlotArea=(View)mProfileChart.getParent();
+    mNormalPlotHeight=mPlotArea.getLayoutParams().height;
+    // Match ChartController's fixed vertical viewport offsets.
+    mFixedVerticalPixels=view.getResources().getDimensionPixelSize(R.dimen.margin_base_plus_quarter);
+    mVerticalScale=view.findViewById(R.id.es_chart_vertical_scale);
+    if(mVerticalScale!=null)
+    {
+      mVerticalScale.setOnClickListener(v->chooseVerticalScale());
+      showVerticalScale(false);
+    }
     View reset=view.findViewById(R.id.es_chart_reset_zoom);
     if(reset!=null) reset.setOnClickListener(v->{
-      chart.fitScreen();
-      chart.invalidate();
+      setVerticalScale(ProfileDisplayScale.NORMAL);
+      mProfileChart.fitScreen();
+      mProfileChart.invalidate();
     });
     mScrollView = (NestedScrollView) view;
     mTitle = view.findViewById(R.id.title);
@@ -203,6 +228,49 @@ public class ElevationProfileViewRenderer implements PlacePageStateListener
     mDifficultyLevels[0] = mDifficultyContainer.findViewById(R.id.difficulty_level_1);
     mDifficultyLevels[1] = mDifficultyContainer.findViewById(R.id.difficulty_level_2);
     mDifficultyLevels[2] = mDifficultyContainer.findViewById(R.id.difficulty_level_3);
+  }
+
+  private void showVerticalScale(boolean available)
+  {
+    if(mVerticalScale==null) return;
+    available=available && mNormalPlotHeight>mFixedVerticalPixels;
+    if(!available) setVerticalScale(ProfileDisplayScale.NORMAL);
+    mVerticalScale.setVisibility(available?View.VISIBLE:View.GONE);
+  }
+
+  private void setVerticalScale(ProfileDisplayScale scale)
+  {
+    mScale=scale;
+    if(mVerticalScale==null || mNormalPlotHeight<=mFixedVerticalPixels) return;
+    var params=mPlotArea.getLayoutParams();
+    int height=scale.chartHeight(mNormalPlotHeight,mFixedVerticalPixels);
+    if(params.height!=height)
+    {
+      params.height=height;
+      mPlotArea.setLayoutParams(params);
+      mProfileChart.invalidate();
+    }
+    // Values, data sets, statistics and chart's horizontal transform are
+    // untouched. The full height range stays in the chart; the containing
+    // scroll view handles a taller layout.
+    mVerticalScale.setText(mVerticalScale.getContext().getString(
+        R.string.es_profile_vertical_scale_value,scale.percent()));
+  }
+
+  private void chooseVerticalScale()
+  {
+    if(mVerticalScale==null || mVerticalScale.getVisibility()!=View.VISIBLE) return;
+    var context=mVerticalScale.getContext();
+    var options=ProfileDisplayScale.values();
+    var labels=new String[options.length];
+    for(int i=0;i<options.length;i++)
+      labels[i]=context.getString(R.string.es_profile_vertical_scale_option,options[i].percent());
+    new PaletteAlertDialogBuilder(context).setTitle(R.string.es_profile_vertical_scale)
+        .setSingleChoiceItems(labels,mScale.ordinal(),(dialog,index)->{
+          setVerticalScale(options[index]);
+          dialog.dismiss();
+        })
+        .setNegativeButton(android.R.string.cancel,null).show();
   }
 
   private void setDifficulty(int level)

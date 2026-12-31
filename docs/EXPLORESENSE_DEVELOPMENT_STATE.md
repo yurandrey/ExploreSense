@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — vertical display scale (2026-12-31)
+
+Source 8d4190a passed all Core Check 52870878383 jobs and Repository Check 52870878333. Added display-only vertical profile scale 75/100/150/200/300%, full range preserved by resizing plot area, available for route/track altitude charts, resets with existing zoom reset; non-altitude graphs unchanged. Pure Java presentation tests and documentation; Android layout/gesture qualification pending. Contour labels, disk cache, Android emulator/EGM2008 remain open. No new APK requested. New checks pending.
+
+
 ## V0.5.2 — native mixed route profile integration (2026-12-31)
 
 Source 756ec22 passed Linux Core and Repository Check 52869675630; Windows/JVM 52869675612 still running at start. Added JNI native preferred profile with two bounded leases, cancellation and dual inventory absence proof; Android packet adapter, separate chart runs, source counts and partial statistics warning, regression tests. No full Android build yet; 30m shared sample limit, chart style provisional. Vertical exaggeration, contour labels, disk cache, Android emulator/EGM2008 remain open. No new APK requested. New checks pending.
