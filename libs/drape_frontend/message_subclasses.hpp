@@ -1228,11 +1228,14 @@ private:
 class TerrainRasterFrameMessage : public Message
 {
 public:
-  explicit TerrainRasterFrameMessage(terrain::MapTileFrame frame) : m_frame(std::move(frame)) {}
+  explicit TerrainRasterFrameMessage(terrain::MapTileFrame frame,bool viewshed=false)
+    : m_frame(std::move(frame)),m_viewshed(viewshed) {}
   Type GetType() const override { return Type::TerrainRasterFrame; }
   terrain::MapTileFrame && AcceptFrame() { return std::move(m_frame); }
+  bool IsViewshed() const { return m_viewshed; }
 private:
   terrain::MapTileFrame m_frame;
+  bool const m_viewshed;
 };
 
 // CPU frame survives draw-context recreation. The upload request and

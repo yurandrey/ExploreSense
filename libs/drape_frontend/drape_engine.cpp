@@ -890,11 +890,11 @@ terrain::MapViewportSnapshot DrapeEngine::GetTerrainViewport() const
   return m_requestedTiles->GetTerrainViewport();
 }
 
-void DrapeEngine::SetTerrainRasterFrame(terrain::MapTileFrame frame)
+void DrapeEngine::SetTerrainRasterFrame(terrain::MapTileFrame frame,bool viewshed)
 {
   frame.Validate();
   m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread,
-      make_unique_dp<TerrainRasterFrameMessage>(std::move(frame)),MessagePriority::Normal);
+      make_unique_dp<TerrainRasterFrameMessage>(std::move(frame),viewshed),MessagePriority::Normal);
 }
 
 void DrapeEngine::SetTerrainContourFrame(uint64_t revision,

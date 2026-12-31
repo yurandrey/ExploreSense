@@ -138,6 +138,11 @@ public class Framework
   public static native void nativeTerrainContours(@Nullable double[] packet,boolean dark);
   public static native boolean nativeTerrainWants(long ticket);
   public static native void nativeTerrainComplete(long ticket,@Nullable int[] argb);
+  // Transient viewshed channel, independent of the thematic terrain layer.
+  public static native void nativeViewshedUpdate(long generation,float opacity);
+  public static native long[] nativeViewshedNext();
+  public static native boolean nativeViewshedWants(long ticket);
+  public static native void nativeViewshedComplete(long ticket,@Nullable int[] argb);
 
   public static native DistanceAndAzimut nativeGetDistanceAndAzimuth(double dstMerX, double dstMerY, double srcLat,
                                                                      double srcLon, double north);

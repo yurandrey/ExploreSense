@@ -246,7 +246,7 @@ public:
   void EnableIsolines(bool enable);
   // One owner posts coalesced, monotonically revised CPU frames. No GPU
   // work on caller thread. Empty frame disables/clears the terrain layer.
-  void SetTerrainRasterFrame(terrain::MapTileFrame frame);
+  void SetTerrainRasterFrame(terrain::MapTileFrame frame,bool viewshed=false);
   // One owner posts increasing revisions; null clears the separate layer.
   void SetTerrainContourFrame(uint64_t revision,std::shared_ptr<terrain::MapContourFrame const> frame,bool dark);
   // Read from the owner thread while this engine is alive. Snapshot does

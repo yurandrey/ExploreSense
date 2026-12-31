@@ -179,6 +179,7 @@ FrontendRenderer::FrontendRenderer(Params && params)
   : BaseRenderer(ThreadsCommutator::RenderThread, params)
   , m_trafficRenderer(new TrafficRenderer())
   , m_terrainRasterRenderer(new TerrainRasterRenderer())
+  , m_terrainViewshedRenderer(new TerrainRasterRenderer())
   , m_transitSchemeRenderer(new TransitSchemeRenderer())
   , m_drapeApiRenderer(new DrapeApiRenderer())
   , m_terrainContourRenderer(new DrapeApiRenderer())
@@ -934,7 +935,8 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
   case Message::Type::TerrainRasterFrame:
   {
     ref_ptr<TerrainRasterFrameMessage> msg = message;
-    if(m_terrainRasterRenderer->SetFrame(msg->AcceptFrame()))
+    auto & renderer=msg->IsViewshed()?m_terrainViewshedRenderer:m_terrainRasterRenderer;
+    if(renderer->SetFrame(msg->AcceptFrame()))
       m_frameData.m_forceFullRedrawNextFrame = true;
     break;
   }
@@ -1517,6 +1519,9 @@ void FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
     Render2dLayer(modelView);
     // Terrain tint over base geometry, below labels, routes, POIs and GUI.
     m_terrainRasterRenderer->Render(m_context,make_ref(m_gpuProgramManager),
+        modelView,GetCurrentZoom(),m_frameValues);
+    // Transient viewshed sits above thematic tint, below contours and labels.
+    m_terrainViewshedRenderer->Render(m_context,make_ref(m_gpuProgramManager),
         modelView,GetCurrentZoom(),m_frameValues);
     if(m_terrainContourFrame && m_terrainContourFrame->zoom+1==GetCurrentZoom())
       m_terrainContourRenderer->Render(m_context,make_ref(m_gpuProgramManager),modelView,m_frameValues);
@@ -2548,6 +2553,7 @@ void FrontendRenderer::OnContextDestroy()
   m_gpsTrackRenderer->ClearRenderData();
   m_trafficRenderer->ClearContextDependentResources();
   m_terrainRasterRenderer->ClearContextDependentResources();
+  m_terrainViewshedRenderer->ClearContextDependentResources();
   m_drapeApiRenderer->Clear();
   m_terrainContourRenderer->Clear();
   ++m_terrainContourContextEpoch;
@@ -2711,6 +2717,7 @@ void FrontendRenderer::ReleaseResources()
   m_buildingsFramebuffer.reset();
   m_screenQuadRenderer.reset();
   m_terrainContourRenderer.reset();
+  m_terrainViewshedRenderer.reset();
   m_terrainRasterRenderer.reset();
   m_trafficRenderer.reset();
   m_transitSchemeRenderer.reset();

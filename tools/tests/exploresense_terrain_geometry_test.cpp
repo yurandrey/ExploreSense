@@ -627,6 +627,36 @@ void MapTileCacheTests()
   Check(disabled && disabled->entries.empty() && disabled->opacity==0,"Disabled clears renderer");
   driver.Complete(pending->ticket,{});
   Check(!driver.Next(),"Disabled idle");
+
+  // A second renderer channel uses its own driver and ticket namespace.
+  MapTileDriver thematicChannel,viewshedChannel;
+  thematicChannel.Update(20,driverStyle,0.5f,all);
+  viewshedChannel.Update(20,driverStyle,0.4f,all);
+  auto thematicJob=thematicChannel.Next();
+  auto visibilityJob=viewshedChannel.Next();
+  Check(thematicJob && visibilityJob && thematicJob->ticket==visibilityJob->ticket,
+      "separate overlay ticket namespaces");
+  Check(thematicChannel.Complete(thematicJob->ticket,
+      MapTileImage{std::vector<std::uint32_t>(16,0xffffffffu)}),"thematic tile accepted");
+  Check(viewshedChannel.Complete(visibilityJob->ticket,
+      MapTileImage{std::vector<std::uint32_t>(16,0xff259d80u)}),"viewshed tile accepted");
+  auto thematicFrame=thematicChannel.TakeFrame();
+  auto visibilityFrame=viewshedChannel.TakeFrame();
+  Check(thematicFrame && visibilityFrame && thematicFrame->entries.size()==1 &&
+      visibilityFrame->entries.size()==1 && thematicFrame->entries[0].image!=visibilityFrame->entries[0].image,
+      "overlay images independent for same tile");
+  auto oldVisibilityJob=viewshedChannel.Next();
+  Check(oldVisibilityJob.has_value(),"viewshed next physical request");
+  viewshedChannel.Update(21,driverStyle,0.4f,all);
+  Check(!viewshedChannel.Wants(oldVisibilityJob->ticket) && !viewshedChannel.Next(),
+      "viewshed generation change invalidates pending tile");
+  Check(!viewshedChannel.Complete(oldVisibilityJob->ticket,
+      MapTileImage{std::vector<std::uint32_t>(16,0xffcc6942u)}),"stale viewshed image rejected");
+  auto clearedVisibility=viewshedChannel.TakeFrame();
+  Check(clearedVisibility && clearedVisibility->entries.empty() && !thematicChannel.TakeFrame(),
+      "viewshed replacement does not clear thematic frame");
+  viewshedChannel.Update(0,driverStyle,0,{});
+  Check(!viewshedChannel.Next() && thematicChannel.Next().has_value(),"viewshed disable preserves thematic jobs");
   MapTileCache cache(2);
   MapTileStyle style{4,MapRasterLayer::Hillshade,315,30};
   cache.Invalidate(style);

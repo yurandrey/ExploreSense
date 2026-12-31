@@ -329,6 +329,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     Framework.nativeSetTransitSchemeEnabled(false);
     app.organicmaps.terrain.TerrainRasterController.renderingReady(this);
     app.organicmaps.terrain.TerrainContourController.renderingReady(this);
+    app.organicmaps.terrain.TerrainViewshedController.renderingReady(this);
     ThemeSwitcher.INSTANCE.restart(true);
 
     Framework.nativeRestoreDownloadQueue();
@@ -2009,6 +2010,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     super.onResume();
     app.organicmaps.terrain.TerrainRasterController.resume(this,this,mMapController.isRenderingActive());
     app.organicmaps.terrain.TerrainContourController.resume(this,this,mMapController.isRenderingActive());
+    app.organicmaps.terrain.TerrainViewshedController.resume(this,mMapController.isRenderingActive());
     ThemeSwitcher.INSTANCE.restart(mMapController.isRenderingActive());
     refreshSearchToolbar();
     setFullscreen(isFullscreen());
@@ -2047,6 +2049,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     app.organicmaps.terrain.TerrainRasterController.pause(this);
     app.organicmaps.terrain.TerrainContourController.pause(this);
+    app.organicmaps.terrain.TerrainViewshedController.pause(this);
     invalidateNoteMapReview();
     mMixedLibraryRequest++;
     closeMixedMapPreview();

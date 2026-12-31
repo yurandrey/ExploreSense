@@ -1,5 +1,9 @@
 # ExploreSense V0.5 — offline terrain
 
+## V0.5.3 — independent transient viewshed renderer channel
+
+Reuse Drape TerrainRasterRenderer for a second independent texture channel above thematic tint and below contours/labels. Each channel has separate MapTileDriver, tickets, frame revisions, CPU and GPU caches; shared JNI marshalling, same nearest filtering and context cleanup. Main-thread TerrainViewshedController owns a foreground request generation, DEM revision and immutable grid; reject old results, cancel pending projection on replacement, clear on pause/source change, no disk cache. MwmActivity lifecycle connected; map calculation controls still pending. New portable dual-channel regression assertions, Android/graphics build not yet verified. Previous stateless bridge passed Core Check 52887299732 and Repository Check 52887299793; previous parser emulator still building at slice start. No user APK or new emulator request.
+
 ## V0.5.3 — viewshed projection JNI bridge
 
 Existing Java analytical TerrainViewshed.Result exports immutable projection-only NativeTerrain.ViewshedGrid with defensive cell copy. Native C++ sampler also accepts projection-only geometry/cells without fabricating source metadata; provenance and generation remain with analytical owner. Stateless JNI render of bounded XYZ tiles, no native handles, storage, DEM access or registry mutex; Java cancellation checkpoint once per row and before publication, exceptions preserved. Native input validated independently; host bridge tests include all four colors, defensive copy, malformed data, cancellation and callback exception/recovery. Renderer and map UI still not wired; no persistent cache or change to analytical computation. New checks pending; no new user APK.
