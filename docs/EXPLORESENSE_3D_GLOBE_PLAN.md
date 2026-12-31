@@ -1,0 +1,128 @@
+# ExploreSense — offline 3D Earth and terrain (future proposal)
+
+## User direction, 2026-12-31
+
+Provide a Google Earth-like globe, from a view of the whole Earth to close-up
+terrain. Prepare and compress a coarse global elevation and satellite dataset
+in advance, distribute via GitHub with explicit user consent at initial setup
+or on first entry into the mode, and use separate detailed regional data.
+Target approximately 500 MB–1 GB for the global download. The ordinary
+offline vector map must remain usable without this optional download.
+
+This is a proposal for later development, not a current release requirement,
+completed renderer or final data format. Current Qt Quick Android real-map
+qualification remains the priority.
+
+## Proposed data and renderer
+
+- Use one shared, platform-neutral C++23 globe/terrain engine and the common
+  adaptive QML interface on Android/Linux/Windows if that GUI experiment
+  passes. Keep the existing 2D Drape view and shared data/workspace.
+- Evaluate a six-face cube-sphere quadtree with hierarchical tiles, screen-space
+  geometric error and frustum/horizon culling. It avoids Web Mercator's polar
+  limit and supports the whole globe. Handle shared vertices/texture borders,
+  face transitions, dateline, polar coverage, and mixed-resolution LOD cracks.
+- Keep the base asset independent of all regional downloads. Load only visible
+  tiles and required parent levels, bounded asynchronous decode, bounded CPU
+  and GPU caches, no full-world mesh or texture resident in memory.
+- Derive coarse heights from licensed Copernicus GLO90 (or GLO30 where justified).
+  Retain EGM2008 orthometric heights and existing 0.2 m quantization/NoData
+  conventions where appropriate; an alternate visual-only quantization would
+  need a separately versioned format. Use local detailed ESD4/EGB1 records
+  directly or build disposable derived meshes. Do not duplicate full DEM.
+- For WGS84 ellipsoid rendering convert H to h=H+N where N is the EGM2008 geoid
+  undulation; use double-precision world coordinates and camera-relative GPU
+  positions. Vertical exaggeration is display-only (suggest 1x/2x/3x/5x).
+  Sea surface may be rendered at H=0; it is not bathymetry. Missing land
+  samples are not zero. Copernicus is a DSM, not individual building meshes,
+  tree geometry, caves or photogrammetry.
+- Separate texture resolution from elevation resolution. Candidate overview
+  image NASA Blue Marble Next Generation base image without baked hillshade;
+  optional regional Sentinel-2 imagery. Region DEM GLO30 preferred, GLO90
+  fallback with explicit provenance. Coarse globe data is visual only: do not
+  silently use it for visibility, slope, altitude profiles, route planning,
+  or local sunrise/sunset computations. Existing precise analysis stays on
+  the actual supported regional DEM and reports gaps.
+- Evaluate image tiles with WebP/JPEG or KTX2/Basis GPU-oriented texture storage;
+  no commitment to a codec or GPU backend until benchmark. Terrain lossless
+  delta/bit-pack plus bounded compression, indexed chunks. Reuse existing
+  renderer and data services where feasible rather than forcing current
+  planar Mercator Drape to pretend to be a globe. A separate view renderer
+  must share the same map state/points/routes/tracks/layers.
+
+## Illustrative size budget (decimal MB, not measured)
+
+Six faces at 8192x8192 RGB texture texels (nominal mean ground spacing 1.13 km);
+six faces at 4096x4096 height samples (nominal mean spacing 2.25 km).
+Full pyramids add approximately one third to the finest level.
+Actual geographic spacing varies with projection and latitude.
+
+| Component | Assumption | Estimate |
+|---|---|---:|
+| Texture pyramid | 536.9 million texels at 4–8 bits/texel | 268–537 MB |
+| Height pyramid | 134.2 million samples at 2–8 bits/sample after compression | 34–134 MB |
+| Index, mask and supporting data | provisional allowance | 10–50 MB |
+| Total | no regional content | 312–721 MB |
+
+Actual rate-distortion, sea/land entropy, mesh metadata and tile-border
+overhead require tests on real data. Finer 16384-square faces give roughly
+560 m mean image spacing, four times as many texels. Do not promise a package
+size or lossless compression ratio before measurement. Design for optional
+smaller preview and separate higher-detail packs only if useful.
+
+## Distribution, rights and offline operation
+
+Use versioned GitHub Release assets, not Git history or expiring Actions
+artifacts. Proposed indexed packages (e.g. 64–128 MB chunks, no one-file-per-tile
+API calls), version/coverage/datum/source/license/byte count and SHA-256
+manifest; validate against trusted release metadata, resume and check each
+chunk, atomic activation and sufficient disk budget. Download only after
+explicit consent; optional first-launch offer, 2D app works without the
+bundle. No location transmission for global download, no continuous tile
+requests, telemetry or hidden sync. Regional packs follow existing managed
+download system and no extra automatic downloads from camera movement.
+Keep alternate mirror support as future contingency for GitHub availability.
+Do not publish a release or data in this task.
+
+GitHub documents a limit of less than 2 GiB per release file, no stated
+total release/bandwidth quota: https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases
+(check service terms and operational limits before production).
+
+Copernicus GLO30/GLO90 free license, distinct terms and required
+attribution/disclaimer for redistribution and derived products:
+https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
+NASA Blue Marble Next Generation overview and credit requirements:
+https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/
+EOX 2016 CC BY 4.0 release is a candidate for regional imagery; 2018–2025
+EOX mosaics have NC-SA conditions, not automatically suitable for unrestricted
+open-source data distribution. Check exact product/download license and
+provenance, retain attribution and separate data licenses before publication:
+https://cloudless.eox.at/license-non-commercial
+https://eox.at/2017/08/sentinel-2-global-cloudless-mosaic
+https://cloudless.eox.at/documentation/license
+
+## Suggested user functionality
+
+- 2D / 3D switch, orbit, pan, zoom, tilt, north reset, fit route and point.
+- True height or exaggerated visual relief; textures off, hypsometric colors,
+  hillshade, contours, slope/aspect, existing viewshed and solar visibility
+  overlays, route/track/point geometry projected onto surface.
+- Retain selection, camera location and local analysis when switching views.
+  Show coverage and actual regional resolution, no false local detail.
+- Future regional route-corridor download and shared offline management.
+
+## Acceptance sequence (after current milestone)
+
+1. Portable geodetic/LOD/tile selection and synthetic seams tests (dateline,
+   poles, cube boundaries, gaps, parent fallback, height datum).
+2. Global dataset preparation and measured size/quality on real representative
+   regions; verify licensing, complete coverage/provenance, integrity and
+   corruption handling. Prototype bounded offline global view on Linux.
+3. Regional height/texture substitution and route/point layers. Demonstrate
+   no duplicate DEM, clear fallback and no unexpected HTTP.
+4. Android Pixel 9a and Windows actual rendering, gestures, lifecycle,
+   memory and GPU load, thermal/power/frame-time measurements, 2D/3D parity.
+5. Optional consent/download/resume/remove/update and documented offline use.
+
+No choice here supersedes the existing terrain analytic data format, current
+build gates, privacy policy or GUI migration decision.

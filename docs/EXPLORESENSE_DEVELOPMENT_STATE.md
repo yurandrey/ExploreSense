@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Future feature proposal — offline 3D Earth and terrain (2026-12-31)
+
+User proposed a Google Earth-like offline global view, with a preprocessed coarse world elevation + satellite package distributed via GitHub on explicit first-use/first-launch consent, roughly 500 MB–1 GB, and downloadable detailed regional data. Record in [EXPLORESENSE_3D_GLOBE_PLAN.md](EXPLORESENSE_3D_GLOBE_PLAN.md) as a future design proposal; no change to current Qt Quick qualification or build priority. Proposed cube-sphere LOD, size assumptions, visualization-only coarse heights, regional DEM reuse, coordinate reference, offline/privacy and data licensing gates are preliminary, not a final format or benchmark. No datasets downloaded or published in this documentation checkpoint.
+
 ## Qt Quick — separate desktop resource tools from Android target (2026-12-31)
 
 Real-map run 52991537189 repeated native ARM64 link successfully but resource generation failed before actual app CMake: desktop skin generator resolved Android Qt6.10.3, then could not find matching Qt6CoreTools in system Qt6.4.2. Move renderer resource generation/staging before target Qt install, force distro Linux Qt prefix, add staging self-tests (symlink materialization, equal duplicates, conflicts, out-of-repo/broken paths, missing worlds, exclusion of other MWM). Extend native job path triggers to host/app/audit files. Linux fixture+real map 52991537194, Windows/Android fixture 52991537222 and repository 52991537234 passed. No new APK for actual map yet; original device fixture 12/12 accepted. User asks to be notified when actual device verification needed. Production GUI unchanged.
