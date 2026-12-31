@@ -77,3 +77,7 @@ Producer sequence travels with a completed frame and its actual published extent
 ## First real-map startup repair
 
 The first offline runtime runs loaded World and WorldCoasts (261105) but hit GetCurrentZoom before initial UpdateScene. Resolve initial zoom from the actual model view before any terrain viewport publication/rendering and request the first scene update; initialize viewport size on first frame. Quick's offscreen context receives the initial size and allocates its FBO before the initial empty frame; existing Widgets API retains default parameter. No assertion disabled. Android APK builds succeeded; audit now recognizes aapt SDK fields without whitespace and permits only the optional package-private AndroidX receiver permission after verifying its signature protection and declaration in the actual merged XML. All platform permissions, including INTERNET, remain forbidden. No real map display or device success claimed until new checks pass.
+
+## Physical fixture rotation diagnostic
+
+Pixel 9a user report: 11/12 passed, two-finger rotation unconfirmed. Original marker translated horizontally for rotate, so the test was ambiguous. The replacement GPU arrow has a magenta tip and rotates about its center; QML shows angle and number of rotation commands. Linux smoke verifies the actual magenta tip moves from north to east on a 90-degree command. That checks producer output, not physical touch gesture recognition. A05 remains open until device retest. Production GUI unchanged.

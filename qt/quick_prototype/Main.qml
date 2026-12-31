@@ -110,6 +110,10 @@ ApplicationWindow {
                         text: map.graphicsStatus + "\nGPU-копии: " + map.presentedFrames + " · Запуски: " + map.sourceStarts
                         color: "#c9dfd6"; wrapMode: Text.Wrap; Layout.fillWidth: true
                     }
+                    Label {
+                        text: "Поворот (команды): " + map.rotationCommandDegrees.toFixed(1) + "° · " + map.rotationCommandCount
+                        color: "#c9dfd6"; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    }
                     Button { text: "Пересоздать источник"; Layout.fillWidth: true; onClicked: map.recreateSource() }
                     Label { text: "Общий интерфейс · Qt Quick"; color: "#c9dfd6"; wrapMode: Text.Wrap; Layout.fillWidth: true }
                     TextField { placeholderText: "Название точки"; Layout.fillWidth: true; Accessible.name: "Название точки" }

@@ -65,6 +65,6 @@ before release.
 
 Linux actual map software GL: passed, 52969031673.
 Windows fixture link: passed, 52969031721; runtime untested.
-Android fixture: audited APK, 52969031721; physical checks A01–A12 pending.
+Android fixture: audited APK, 52969031721; user reports 11/12 physical checks passed (A01–A04, A06–A12); A05 two-finger rotation unconfirmed. Revised fixture retest pending.
 Android real map: not compiled or run. This document records an audit,
 not an implemented Android real-map bridge.

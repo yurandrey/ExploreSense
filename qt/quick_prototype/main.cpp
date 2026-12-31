@@ -110,8 +110,31 @@ int main(int argc,char ** argv)
             QTimer::singleShot(800,&app,[&app,map,verify,idleCopies]{
               if(!verify() || map->frameCount()<=idleCopies)
               { qCritical()<<"Changed fixture did not trigger GPU copy";app.exit(8);return; }
-              qInfo()<<"ExploreSense Quick smoke: GPU texture, orientation, layout, recreation and idle-copy suppression PASS";
-              app.exit(0);
+              auto tipAt=[map](double x,double y)
+              {
+                auto * win=map->window();
+                QImage const image=win->grabWindow();
+                if(image.isNull()) return false;
+                auto const p=map->mapToScene(QPointF(x*map->width(),y*map->height()));
+                int const px=qRound(p.x()*image.width()/win->width());
+                int const py=qRound(p.y()*image.height()/win->height());
+                if(!image.rect().contains(px,py)) return false;
+                auto const c=image.pixelColor(px,py);
+                return c.red()>220 && c.green()<35 && c.blue()>220;
+              };
+              if(!tipAt(.5,114.0/256.0))
+              { qCritical()<<"Initial GPU arrow tip missing";app.exit(9);return; }
+              int const beforeRotation=map->frameCount(),commands=map->rotationCommandCount();
+              map->rotate(90);
+              QTimer::singleShot(800,&app,[&app,map,verify,tipAt,beforeRotation,commands]{
+                if(!verify() || map->frameCount()<=beforeRotation ||
+                   map->rotationCommandCount()!=commands+1 ||
+                   std::abs(map->rotationCommandDegrees()-90)>1e-6 ||
+                   !tipAt(142.0/256.0,.5) || tipAt(.5,114.0/256.0))
+                { qCritical()<<"GPU marker rotation failed";app.exit(15);return; }
+                qInfo()<<"ExploreSense Quick smoke: GPU texture, orientation, layout, recreation, idle-copy suppression and rotation PASS";
+                app.exit(0);
+              });
             });
           });
         });

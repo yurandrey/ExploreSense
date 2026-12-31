@@ -14,6 +14,8 @@ class MapItem : public QQuickItem
   Q_PROPERTY(int presentedFrames READ frameCount NOTIFY diagnosticsChanged)
   Q_PROPERTY(int sourceStarts READ sourceStarts NOTIFY diagnosticsChanged)
   Q_PROPERTY(QString graphicsStatus READ graphicsStatus NOTIFY diagnosticsChanged)
+  Q_PROPERTY(double rotationCommandDegrees READ rotationCommandDegrees NOTIFY rotationChanged)
+  Q_PROPERTY(int rotationCommandCount READ rotationCommandCount NOTIFY rotationChanged)
 public:
   explicit MapItem(QQuickItem * parent=nullptr);
   ~MapItem() override;
@@ -24,12 +26,15 @@ public:
   int drawScale() const { return m_started?m_source->drawScale():0; }
   QPointF mapCenter() const { return m_started?m_source->mapCenter():QPointF(); }
   QString graphicsStatus() const { return m_status; }
+  double rotationCommandDegrees() const { return m_rotationCommandDegrees; }
+  int rotationCommandCount() const { return m_rotationCommandCount; }
   Q_INVOKABLE void recreateSource();
   Q_INVOKABLE void pan(double dx,double dy);
   Q_INVOKABLE void zoom(double factor,double x,double y);
   Q_INVOKABLE void rotate(double degrees);
 signals:
   void diagnosticsChanged();
+  void rotationChanged();
 protected:
   QSGNode * updatePaintNode(QSGNode * previous,UpdatePaintNodeData *) override;
   void releaseResources() override;
@@ -44,5 +49,7 @@ private:
   int m_frames=0,m_starts=0;
   QString m_status=QStringLiteral("Waiting for GL");
   int m_lastReportedFrames=-1;
+  double m_rotationCommandDegrees=0;
+  int m_rotationCommandCount=0;
 };
 }

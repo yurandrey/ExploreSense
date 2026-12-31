@@ -6,6 +6,7 @@
 #include <QSurface>
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <utility>
 
 namespace es::quick
@@ -80,9 +81,39 @@ public:
       clear(128,128,128,128,0,1,0);
       clear(0,0,128,128,0,0,1);
       clear(128,0,128,128,1,1,0);
-      // A movable marker makes input visible while remaining deterministic.
-      clear(std::clamp(124+int(m_x),0,248),std::clamp(124+int(m_y),0,248),
-            std::clamp(int(8*m_zoom),2,8),8,1,1,1);
+      // An asymmetric directional marker distinguishes rotation from pan.
+      // Draw in the producer context, not as a QML overlay: this also
+      // verifies that the command reached the actual GPU frame source.
+      int const cx=128+int(std::lround(m_x)),cy=128+int(std::lround(m_y));
+      double const angle=m_angle*std::numbers::pi/180.0;
+      double const dx=std::sin(angle),dy=std::cos(angle);
+      int const length=std::max(10,int(std::lround(28*m_zoom)));
+      auto stroke=[&](int ax,int ay,int bx,int by,int width,float r,float g,float b)
+      {
+        int const steps=std::max(std::abs(bx-ax),std::abs(by-ay));
+        for(int i=0;i<=steps;++i)
+        {
+          double const t=steps?double(i)/steps:0;
+          int const x=int(std::lround(ax+(bx-ax)*t));
+          int const y=int(std::lround(ay+(by-ay)*t));
+          clear(x-width/2,y-width/2,width,width,r,g,b);
+        }
+      };
+      int const tx=cx+int(std::lround(length*dx)),ty=cy+int(std::lround(length*dy));
+      int const neckX=cx+int(std::lround((length-6)*dx));
+      int const neckY=cy+int(std::lround((length-6)*dy));
+      int const wingX=int(std::lround(5*dy)),wingY=int(std::lround(-5*dx));
+      for(int pass=0;pass<2;++pass)
+      {
+        int const w=pass?3:7;
+        float const v=pass?1.0f:0.0f;
+        stroke(cx,cy,tx,ty,w,v,v,v);
+        stroke(tx,ty,neckX+wingX,neckY+wingY,w,v,v,v);
+        stroke(tx,ty,neckX-wingX,neckY-wingY,w,v,v,v);
+        clear(cx-(pass?3:5),cy-(pass?3:5),pass?6:10,pass?6:10,v,v,v);
+      }
+      // Distinct magenta tip is an exact screenshot-test landmark.
+      clear(tx-2,ty-2,5,5,1,0,1);
       gl->glDisable(GL_SCISSOR_TEST);
       gl->glFinish();
       m_frame->release();
@@ -98,13 +129,14 @@ public:
   { m_x=std::clamp(m_x+dx,-124.0,124.0);m_y=std::clamp(m_y-dy,-124.0,124.0);m_dirty=true; }
   void zoom(double factor,double,double) override
   { m_zoom=std::clamp(m_zoom*factor,.25,1.0);m_dirty=true; }
-  void rotate(double degrees) override { m_x=std::clamp(m_x+degrees,-124.0,124.0);m_dirty=true; }
+  void rotate(double degrees) override
+  { m_angle=std::remainder(m_angle+degrees,360.0);m_dirty=true; }
 private:
   QOpenGLContext * m_consumer=nullptr;
   std::unique_ptr<QOffscreenSurface> m_surface;
   std::unique_ptr<QOpenGLContext> m_producer;
   std::unique_ptr<QOpenGLFramebufferObject> m_frame;
-  double m_x=0,m_y=0,m_zoom=1;
+  double m_x=0,m_y=0,m_zoom=1,m_angle=0;
   bool m_dirty=true;
   uint64_t m_sequence=0;
 };

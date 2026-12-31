@@ -6,7 +6,7 @@ GPU test as a real map acceptance.
 
 ## A. Android isolated fixture (first APK)
 
-Accepted CI source: `b058022cafb127ba02c596c0b5887f0dd2ef8e67`. Download the audited ZIP from https://github.com/yurandrey/ExploreSense/actions/runs/52969031721/artifacts/18330898501 (GitHub sign-in may be needed; expires 2027-01-14 13:02:50 UTC). Extract ExploreSense-QuickTest-arm64.apk; do not uninstall the production app. CI confirmed v2 signature, 71 ARM64 libraries with 16 KiB LOAD alignment and ZIP alignment, no Android platform permissions. A01–A12 are not yet accepted on a physical device.
+Accepted CI source: `b058022cafb127ba02c596c0b5887f0dd2ef8e67`. Download the audited ZIP from https://github.com/yurandrey/ExploreSense/actions/runs/52969031721/artifacts/18330898501 (GitHub sign-in may be needed; expires 2027-01-14 13:02:50 UTC). Extract ExploreSense-QuickTest-arm64.apk; do not uninstall the production app. CI confirmed v2 signature, 71 ARM64 libraries with 16 KiB LOAD alignment and ZIP alignment, no Android platform permissions. Physical Pixel 9a user report on 2026-12-31: A01–A04 and A06–A12 passed; A05 not confirmed. 11/12 passed; no failed test claimed. Screenshot also supplied by user. A05 remains open.
 
 CI artifact: exploresense-quicktest-arm64-ci. Install only after the
 Android build job and final APK audit succeed. The package is
@@ -25,7 +25,7 @@ orientation; no personal coordinates needed).
 | A02 | Observe the fixture | Top left red, top right green, bottom left blue, bottom right yellow |
 | A03 | Drag the fixture | White marker follows input; the panel is not dragged |
 | A04 | Zoom out and in using buttons, then pinch | Marker size changes within the fixture's small bounded range; no freeze |
-| A05 | Rotate using button and two-finger gesture | Fixture marker changes horizontally (not actual map rotation); no uncontrolled jump |
+| A05 | Rotate using button and two-finger gesture | Original build: horizontal marker movement only, so user could not confirm. Revised fixture: actual white arrow with magenta tip rotates around its unchanged center; rotation command counter and angle change. Check button and two-finger gesture separately. |
 | A06 | Type Cyrillic and Latin in both fields | IME opens, edits and caret work; app remains usable |
 | A07 | Rotate phone portrait/landscape | Same controls adapt; no clipped controls, scroll panel works |
 | A08 | Recreate producer from panel five times | Start count rises; all four colors return correctly; frame count advances |
@@ -75,3 +75,7 @@ over repeated controlled trials. Document raw measurements, not estimates.
 
 Migration requires successful B and C plus feature parity, portable
 Platform/Sensor integration, license/privacy/deployment qualification.
+
+## A05 targeted retest (revised fixture)
+
+Do not repeat all twelve checks solely because A05 was inconclusive. First confirm colored quadrants, then tap rotation button and rotate two fingers in both directions without dragging the arrow center. The arrow should rotate about its own center (not move sideways); the displayed rotation command count and angle should change. These diagnostics are commands, not measured geographic map bearing. Check one pinch zoom and one pause/resume as a short regression. Actual Drape rotation and performance remain separate tests. The new build must pass the APK audit before distribution.

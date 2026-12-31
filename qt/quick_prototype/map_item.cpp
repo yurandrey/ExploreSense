@@ -140,7 +140,15 @@ void MapItem::zoom(double factor,double x,double y)
     m_source->zoom(std::clamp(factor,.25,4.0),x*m_scale,y*m_scale);
 }
 void MapItem::rotate(double degrees)
-{ if(m_started && std::isfinite(degrees)) m_source->rotate(degrees); }
+{
+  if(!m_started || !std::isfinite(degrees) || degrees==0) return;
+  double const delta=std::remainder(degrees,360.0);
+  if(delta==0) return;
+  m_source->rotate(delta);
+  m_rotationCommandDegrees=std::remainder(m_rotationCommandDegrees+delta,360.0);
+  ++m_rotationCommandCount;
+  emit rotationChanged();
+}
 
 QSGNode * MapItem::updatePaintNode(QSGNode * previous,UpdatePaintNodeData *)
 {

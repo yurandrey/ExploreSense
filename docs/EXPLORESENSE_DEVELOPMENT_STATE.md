@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Qt Quick — physical Android fixture acceptance, 11/12 (2026-12-31)
+
+User tested audited source b058022cafb127ba02c596c0b5887f0dd2ef8e67 APK artifact 18330898501 on Pixel 9a: A01–A04 and A06–A12 passed; A05 two-finger rotation not confirmed (not a failure or waiver). Reported screenshot supplied. Original fixture rotated by translating the marker, ambiguous against pan and clipping. Revised fixture draws directional arrow in producer GL with asymmetric magenta tip, rotates independently of pan, shows commanded angle/count; Linux smoke now checks actual pixel movement by 90 degrees and no residual tip at old location. Targeted A05 device retest after audited APK; do not repeat all accepted tests. Drape actual Android and hardware performance remain unqualified. No migration of production GUI.
+
 ## Qt Quick — first accepted automated prototype checkpoint (2026-12-31)
 
 Source b058022cafb127ba02c596c0b5887f0dd2ef8e67. Linux run 52969031673 passed shared-context fixture (orientation, resize, recreation, idle-copy suppression) and actual offline Drape World/WorldCoasts rendering, pixel and viewport change on zoom/pan, compact recreation. Real-map diagnostic artifact 18331412347. Windows compile/link and Android arm64 fixture package/audit passed in 52969031721; repository 52969031762 passed. APK artifact 18330898501, 21,520,250 bytes ZIP, expires 2027-01-14 13:02:50 UTC. APK Signature Scheme v2 verified; no Android platform permissions; only AndroidX app-private signature receiver permission; all 71 ARM64 libraries passed 16KiB segment alignment and ZIP alignment. Device tests A01–A12 remain open; fixture is not actual Drape Android. No main GUI migration. See EXPLORESENSE_QUICK_ANDROID_PORT.md for concrete Android platform boundaries audit and next link/runtime gates. This checkpoint is documentation only; no redundant APK rebuild.
