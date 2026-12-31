@@ -481,6 +481,45 @@ public final class NativeTerrainBridgeTest
     assertThrows(IllegalArgumentException.class,()->NativeTerrain.rasterLegend(null));
   }
 
+  @Test public void officialDemPairFallsBackWithProvenance() throws Exception
+  {
+    File parent=folder.newFolder();
+    var catalog=TerrainCatalog.production(parent);
+    String fine=TerrainDownload.Provider.GLO30.id(),coarse=TerrainDownload.Provider.GLO90.id();
+    catalog.createCopernicus(fine,TerrainDownload.Provider.GLO30.description(64L*1024*1024));
+    // Keep fine empty; coarse has real installed fixture. A closed
+    // layout is used for the coarse fixture without requiring AWS I/O.
+    catalog.createCopernicus(coarse,new CopernicusStore.Description(
+        CopernicusDged.Product.GLO90,"fixture","fixture",64L*1024*1024,
+        CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS));
+    var key=new TerrainTileKey(84,30);
+    assertTrue(catalog.importCopernicus(coarse,key,CopernicusTiffFixture.writeFixture(folder.newFile(),
+        key,false,true,true,ByteOrder.LITTLE_ENDIAN,false,0)));
+    var point=new TerrainGeometry.Point(84.5,30.5);
+    catalog.select(coarse);
+    var expected=catalog.pointSlope(point,()->false);
+    var result=catalog.preferredPointSlope(point,()->false);
+    assertTrue(result.slope().available());
+    assertEquals(90,result.resolutionMeters());
+    assertEquals(coarse,result.datasetId());
+    assertEquals(NativeTerrain.RasterStatus.NO_TILE,result.fineMissing());
+    assertEquals(expected,result.slope());
+    catalog.select(fine);
+    assertEquals(result,catalog.preferredPointSlope(point,()->false));
+    var absent=catalog.preferredPointSlope(new TerrainGeometry.Point(0,0),()->false);
+    assertFalse(absent.slope().available());
+    assertTrue(Double.isNaN(absent.slope().slopeDegrees()));
+    assertThrows(java.io.InterruptedIOException.class,()->catalog.preferredPointSlope(point,()->true));
+    try(var locked=NativeTerrain.openSurface(new File(parent,fine),0))
+    {
+      assertNotNull(locked.info());
+      assertThrows(IOException.class,()->catalog.preferredPointSlope(point,()->false));
+    }
+    assertEquals(result,catalog.preferredPointSlope(point,()->false));
+    assertThrows(IllegalArgumentException.class,()->NativeTerrain.preferredPointSlope(
+        new File(parent,coarse),new File(parent,fine),84.5,30.5));
+  }
+
   @Test public void nativePressureReferenceSession() throws Exception
   {
     final long second=1_000_000_000L;

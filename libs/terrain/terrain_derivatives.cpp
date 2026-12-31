@@ -180,4 +180,49 @@ DerivativeResult CalculateDerivatives(IElevationSurface const & surface, Point c
     throw std::runtime_error("Terrain source changed during derivative");
   return EvaluateDerivatives(info, spacing, center, readings);
 }
+namespace
+{
+void ValidatePreferredSources(SurfaceInfo const & fine,SurfaceInfo const & coarse)
+{
+  if(fine.datum!=Datum::Egm2008 || coarse.datum!=Datum::Egm2008 ||
+     !(fine.latitudeSpacingDegrees<coarse.latitudeSpacingDegrees))
+    throw std::invalid_argument("Preferred DEM requires ordered EGM2008 sources");
+}
+void CheckPreferredSources(IElevationSurface const & fine,IElevationSurface const & coarse,
+    SurfaceInfo const & fineInfo,SurfaceInfo const & coarseInfo,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if(!(fine.GetInfo()==fineInfo) || !(coarse.GetInfo()==coarseInfo))
+    throw std::runtime_error("Preferred DEM source changed");
+}
+}  // namespace
+
+PreferredHeight ReadPreferredHeight(IElevationSurface const & fine,IElevationSurface const & coarse,
+    Point const & point,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto const fineInfo=fine.GetInfo(),coarseInfo=coarse.GetInfo();
+  ValidatePreferredSources(fineInfo,coarseInfo);
+  auto const first=fine.GetElevation(point);
+  CheckPreferredSources(fine,coarse,fineInfo,coarseInfo,stop);
+  if(first.IsAvailable()) return {fineInfo,first,false,{}};
+  auto const second=coarse.GetElevation(point);
+  CheckPreferredSources(fine,coarse,fineInfo,coarseInfo,stop);
+  return {coarseInfo,second,true,first.status};
+}
+
+PreferredDerivative CalculatePreferredDerivatives(IElevationSurface const & fine,
+    IElevationSurface const & coarse,Point const & point,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto const fineInfo=fine.GetInfo(),coarseInfo=coarse.GetInfo();
+  ValidatePreferredSources(fineInfo,coarseInfo);
+  auto const first=CalculateDerivatives(fine,point,stop);
+  CheckPreferredSources(fine,coarse,fineInfo,coarseInfo,stop);
+  if(first.status!=DerivativeStatus::NoData && first.status!=DerivativeStatus::NoTile)
+    return {first,false,{}};
+  auto const second=CalculateDerivatives(coarse,point,stop);
+  CheckPreferredSources(fine,coarse,fineInfo,coarseInfo,stop);
+  return {second,true,first.status};
+}
 }  // namespace terrain

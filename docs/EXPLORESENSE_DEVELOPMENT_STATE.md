@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — resolution preference for point derivatives (2026-12-31)
+
+Source 399dbcb passed all Core Check 52865391943 jobs and Repository Check 52865391858. Linux production Drape Compile Check 52864102187 passed at d806f82; not a GPU execution test or full Android build. Added native preferred height and whole-stencil derivative policy; Android selected-point tool automatically prefers official installed GLO30 over GLO90 with explicit fallback provenance, custom selection remains explicit. Native pair and regression tests, 15 mandatory emulator cases. Other terrain consumers still single-source; no mixed-surface seam guarantees. EGM2008/Android dependency blockers remain open. No new APK requested in this slice. Verification pending.
+
+
 ## V0.5.2 — solar terrain illumination (2026-12-31)
 
 Source d806f82 passed all Core Check 52864102213 jobs and Repository Check 52864102181. Drape Compile Check 52864102187 reached real compilation, still running at review. Added optional exact UTC solar lighting to shared raster request and immutable tile style, local direct-beam incidence using existing native ephemeris, night/missing distinction, current five-minute buckets or selected time with explicit offset, persisted provisional Android controls and regression/timing assertions. No terrain-cast shadows yet; defer to V0.5.3. No new APK requested. Source fallback, labels, cache, EGM2008 and Android emulator remain open. New checks pending.

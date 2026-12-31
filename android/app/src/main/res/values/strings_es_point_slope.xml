@@ -16,4 +16,6 @@
   <string name="es_point_heading_wait">Phone direction: true azimuth unavailable</string>
   <string name="es_point_heading_low_quality">Phone direction: compass accuracy insufficient. Calibrate the compass.</string>
   <string name="es_point_heading_hint">Hold the phone approximately horizontal and point the top edge of the screen in the desired direction. True azimuth needs a fresh location. The calculation is for the selected point, not the phone’s tilt.</string>
+  <string name="es_point_slope_dem_source">Source: Copernicus GLO%1$d</string>
+  <string name="es_point_slope_dem_fallback">Source: Copernicus GLO%1$d (detailed data incomplete)</string>
 </resources>

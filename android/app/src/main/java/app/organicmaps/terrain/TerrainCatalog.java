@@ -399,6 +399,45 @@ public final class TerrainCatalog
     }
   }
 
+  /** Official downloaded product pair only. A manually selected custom
+   * dataset remains explicit. No arbitrary choice among user imports.
+   * Both official manifests must be ESD4 and have the expected products.
+   * Failure to open/verify either installed dataset is not absence. */
+  public app.organicmaps.sdk.terrain.NativeTerrain.SourcedPointSlope preferredPointSlope(
+      TerrainGeometry.Point point,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      mutable();
+      TerrainVisibility.check(stop);
+      if(selected==null) throw new IOException("No DEM dataset selected");
+      var chosen=active(selected);
+      if(chosen.cop==null) throw new IOException("No Copernicus source");
+      String fine=TerrainDownload.Provider.GLO30.id(),coarse=TerrainDownload.Provider.GLO90.id();
+      if(production && (selected.equals(fine) || selected.equals(coarse)) &&
+          child(fine).exists() && child(coarse).exists())
+      {
+        var a=active(fine);var b=active(coarse);
+        if(!a.cop.blocked() || !b.cop.blocked() ||
+            a.cop.description().product()!=CopernicusDged.Product.GLO30 ||
+            b.cop.description().product()!=CopernicusDged.Product.GLO90)
+          throw new IOException("Invalid automatic DEM pair");
+        calculating=true;
+        try
+        {
+          var result=app.organicmaps.sdk.terrain.NativeTerrain.preferredPointSlope(
+              child(fine),child(coarse),point.latitude(),point.longitude());
+          TerrainVisibility.check(stop);
+          return result;
+        }
+        finally { calculating=false; }
+      }
+      var result=pointSlope(point,stop);
+      int resolution=chosen.cop.description().product()==CopernicusDged.Product.GLO30?30:90;
+      return new app.organicmaps.sdk.terrain.NativeTerrain.SourcedPointSlope(result,selected,resolution,null);
+    }
+  }
+
   /** One selected point, one immutable DEM lease. New production ESD4
    * uses the common native derivative kernel; older supported formats
    * explicitly retain the legacy derivative path. Never fall back on error. */

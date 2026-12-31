@@ -16,4 +16,6 @@
   <string name="es_point_heading_wait">Направление телефона: истинный азимут недоступен</string>
   <string name="es_point_heading_low_quality">Направление телефона: недостаточная точность компаса. Откалибруйте компас.</string>
   <string name="es_point_heading_hint">Держите телефон примерно горизонтально и направьте верхнюю кромку экрана в нужную сторону. Для истинного азимута нужно актуальное местоположение. Уклон рассчитывается для выбранной точки, а не по наклону телефона.</string>
+  <string name="es_point_slope_dem_source">Источник: Copernicus GLO%1$d</string>
+  <string name="es_point_slope_dem_fallback">Источник: Copernicus GLO%1$d (не хватает подробных данных)</string>
 </resources>

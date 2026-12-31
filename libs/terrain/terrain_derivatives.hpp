@@ -4,6 +4,7 @@
 #include "terrain/terrain_surface.hpp"
 
 #include <array>
+#include <optional>
 
 namespace terrain
 {
@@ -55,4 +56,25 @@ DerivativeResult EvaluateDerivatives(SurfaceInfo const & info, Spacing const & s
 // gradients or synthetic zero heights are permitted. Call off the UI thread.
 DerivativeResult CalculateDerivatives(IElevationSurface const & surface, Point const & center,
                                        std::stop_token stop = {});
+// Both inputs are immutable EGM2008 surfaces, ordered fine then coarse.
+// Prefer one complete reading/stencil from fine, then try coarse only
+// for explicit missing data/tiles. Never mask I/O errors or geometry
+// errors. No mixed-resolution stencil or synthetic boundary gradient.
+struct PreferredHeight
+{
+  SurfaceInfo source;
+  Reading reading;
+  bool coarse;
+  std::optional<ReadingStatus> fineMissing;
+};
+struct PreferredDerivative
+{
+  DerivativeResult result;
+  bool coarse;
+  std::optional<DerivativeStatus> fineMissing;
+};
+PreferredHeight ReadPreferredHeight(IElevationSurface const & fine,IElevationSurface const & coarse,
+    Point const & point,std::stop_token stop = {});
+PreferredDerivative CalculatePreferredDerivatives(IElevationSurface const & fine,
+    IElevationSurface const & coarse,Point const & point,std::stop_token stop = {});
 }  // namespace terrain

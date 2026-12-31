@@ -277,6 +277,38 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_na
   return nullptr;
 }
 
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativePreferredPointSlope(
+    JNIEnv * env,jclass,jstring fineRoot,jstring coarseRoot,jdouble lat,jdouble lon)
+{
+  return Guard<jdoubleArray>(env,nullptr,[&] {
+    // Two temporary immutable leases, 4 MiB each, under the same registry
+    // serialization as single-point queries. No Java callback here.
+    DemSession fine(Path(env,fineRoot),4*1024*1024);
+    DemSession coarse(Path(env,coarseRoot),4*1024*1024);
+    if(fine.catalog->Manifest().Product()!=CopernicusProduct::Glo30 ||
+       coarse.catalog->Manifest().Product()!=CopernicusProduct::Glo90)
+      throw std::invalid_argument("Preferred Copernicus product order");
+    auto const chosen=CalculatePreferredDerivatives(fine.surface,coarse.surface,Point(lat,lon));
+    auto const & slope=chosen.result;
+    auto code=[](DerivativeStatus status)->double {
+      switch(status)
+      {
+      case DerivativeStatus::Available: return 0;
+      case DerivativeStatus::NoData: return 1;
+      case DerivativeStatus::NoTile: return 2;
+      case DerivativeStatus::UnsupportedGeometry: return 3;
+      }
+      throw std::invalid_argument("Unknown derivative status");
+    };
+    jdouble const values[]{code(slope.status),slope.slopeDegrees,slope.SlopePercent(),
+        slope.aspectDegrees,slope.UphillAzimuthDegrees(),chosen.coarse?90.0:30.0,
+        chosen.fineMissing?code(*chosen.fineMissing):0.0};
+    auto result=env->NewDoubleArray(7);
+    if(result) env->SetDoubleArrayRegion(result,0,7,values);
+    return result;
+  });
+}
+
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativePointSlope(
     JNIEnv * env,jclass,jlong handle,jdouble lat,jdouble lon)
 {

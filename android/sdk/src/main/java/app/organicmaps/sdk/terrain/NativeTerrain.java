@@ -49,6 +49,32 @@ public final class NativeTerrain
     }
   }
 
+  /** Resolution is nominal product class, not local physical spacing.
+   * If unavailable, it identifies the last attempted source only. */
+  public record SourcedPointSlope(PointSlope slope,String datasetId,int resolutionMeters,
+      RasterStatus fineMissing)
+  {
+    public boolean usedFallback() { return fineMissing!=null; }
+  }
+
+  public static SourcedPointSlope preferredPointSlope(File fine,File coarse,
+      double latitude,double longitude) throws IOException
+  {
+    if(fine==null || coarse==null) throw new IllegalArgumentException("Missing DEM pair");
+    var packet=nativePreferredPointSlope(fine.getCanonicalPath(),coarse.getCanonicalPath(),latitude,longitude);
+    if(packet==null || packet.length!=7) throw new IOException("Invalid preferred slope packet");
+    var statuses=RasterStatus.values();
+    int status=(int)packet[0],resolution=(int)packet[5],reason=(int)packet[6];
+    if(status<0 || status>=statuses.length || (resolution!=30 && resolution!=90) ||
+       (resolution==30 && reason!=0) || (resolution==90 && reason!=1 && reason!=2))
+      throw new IOException("Invalid preferred slope source");
+    var result=new PointSlope(statuses[status],packet[1],packet[2],packet[3],packet[4]);
+    return new SourcedPointSlope(result,(resolution==30?fine:coarse).getName(),resolution,
+        reason==0?null:statuses[reason]);
+  }
+  private static native double[] nativePreferredPointSlope(String fine,String coarse,
+      double latitude,double longitude) throws IOException;
+
   public enum RasterLayer
   {
     SLOPE(0), ASPECT(1), HILLSHADE(2), SHADED_SLOPE(3), SHADED_ASPECT(4);

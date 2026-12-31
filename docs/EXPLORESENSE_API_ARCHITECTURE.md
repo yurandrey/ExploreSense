@@ -1133,3 +1133,33 @@ incidence, date bounds, stale tickets and JNI night/day fixtures.
 The native solar timing includes catalog/lease and pixel generation,
 not rendering or phone performance. Cast mountain shadows are deferred
 to V0.5.3 visibility work and require explicit missing-horizon policy.
+
+### V0.5.2 preferred DEM source and whole-stencil fallback
+
+ReadPreferredHeight and CalculatePreferredDerivatives use explicitly
+ordered immutable EGM2008 fine/coarse surfaces. Prefer complete fine
+data, retry only on NoData/NoTile, carry actual source, spacing and fine
+failure reason. Never mix products inside a derivative stencil; coarse
+gets its own native spacing and nine independent samples. Unsupported
+geometry, datum mismatch, cancellation, source change or storage error
+are not fallback reasons. Both unavailable stays unknown. This is not
+a seamless mixed surface: inter-product elevation offsets can still
+exist at transitions. Generic profile, contour and visibility policies
+need explicit treatment rather than implementing a naive composite
+IElevationSurface.
+
+Android point tool is first integration: if the selected dataset is one
+of the reserved AWS download IDs and both ESD4 products are installed,
+prefer GLO30 regardless of which official ID is selected; keep custom
+datasets explicit and do not guess among imports. Pair uses two short
+native immutable leases under existing serialization, 4 MiB each. Both
+manifests are checked; a damaged/busy installed source fails rather
+than hiding the error. Selected ID/revision binding and cancellation
+remain under storage monitor. Card shows nominal product and indicates
+coarse fallback on a successful calculation. Both absent stays unknown.
+No downloads. Native preferred height policy not yet wired to Android
+height readout; raster/contour/profile/visibility still use their
+single-source paths. Future source picker must make manual vs automatic
+choice and source provenance consistent throughout UI. Host fixture
+tests cover whole stencil, both missing, incompatible datum, no
+fallback on error, real two-product lease, cancellation, and provenance.

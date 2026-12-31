@@ -104,11 +104,11 @@ final class PointSlopePresenter
       try
       {
         TerrainData.execute(()->{
-          NativeTerrain.PointSlope result=null;
+          NativeTerrain.SourcedPointSlope result=null;
           try
           {
             if(!job.cancelled().get())
-              result=TerrainData.pointSlope(app,job.demand().dataset(),job.demand().revision(),
+              result=TerrainData.preferredPointSlope(app,job.demand().dataset(),job.demand().revision(),
                   job.demand().point(),job.cancelled()::get);
           }
           catch(IOException | RuntimeException failure)
@@ -130,7 +130,7 @@ final class PointSlopePresenter
     main.postDelayed(poll,500);
   }
 
-  private void complete(Job job,NativeTerrain.PointSlope result)
+  private void complete(Job job,NativeTerrain.SourcedPointSlope result)
   {
     if(active!=job) return;
     active=null;
@@ -284,9 +284,10 @@ final class PointSlopePresenter
     main.postDelayed(headingPoll,100);
   }
 
-  private void show(NativeTerrain.PointSlope result)
+  private void show(NativeTerrain.SourcedPointSlope sourced)
   {
-    if(result==null) { label.setText(R.string.es_point_slope_error);return; }
+    if(sourced==null) { label.setText(R.string.es_point_slope_error);return; }
+    var result=sourced.slope();
     Context context=label.getContext();
     switch(result.status())
     {
@@ -303,6 +304,8 @@ final class PointSlopePresenter
           label.setText(context.getString(R.string.es_point_slope_value,result.slopeDegrees(),
               result.slopePercent(),(int)Math.round(result.uphillAzimuth())%360,
               (int)Math.round(result.downhillAzimuth())%360));
+        label.append("\n"+context.getString(sourced.usedFallback()?R.string.es_point_slope_dem_fallback:
+            R.string.es_point_slope_dem_source,sourced.resolutionMeters()));
       }
     }
   }

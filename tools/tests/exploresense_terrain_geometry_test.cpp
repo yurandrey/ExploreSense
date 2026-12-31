@@ -285,6 +285,66 @@ std::vector<std::uint8_t> BuildEgbFixture(std::uint32_t rows, std::uint32_t colu
     file.insert(file.end(),block.begin(),block.end());
   return file;
 }
+void PreferredDemTests()
+{
+  using namespace terrain;
+  SurfaceInfo const fineInfo("GLO30","fixture",Datum::Egm2008,"fixture",1.0/3600,1.0/3600);
+  SurfaceInfo const coarseInfo("GLO90","fixture",Datum::Egm2008,"fixture",1.0/1200,1.0/1200);
+  auto const nan=std::numeric_limits<double>::quiet_NaN();
+  Point const point(0,0);
+  LambdaSurface fine(fineInfo,[](Point const & p){return HeightReading(100+p.longitude()*20000);});
+  LambdaSurface coarse(coarseInfo,[](Point const & p){return HeightReading(500+p.latitude()*10000);});
+  auto const height=ReadPreferredHeight(fine,coarse,point);
+  Check(!height.coarse && height.source==fineInfo && height.reading.heightMeters==100 &&
+        !height.fineMissing && coarse.Reads()==0,"Prefer detailed elevation");
+  auto const detailed=CalculatePreferredDerivatives(fine,coarse,point);
+  Check(!detailed.coarse && detailed.result.source==fineInfo &&
+        detailed.result.IsAvailable() && coarse.Reads()==0,"Prefer complete detailed stencil");
+  LambdaSurface edge(fineInfo,[&](Point const & p){
+    return p.longitude()>0?Reading(ReadingStatus::NoTile,nan):HeightReading(100);
+  });
+  auto const atEdge=CalculatePreferredDerivatives(edge,coarse,point);
+  auto const expected=CalculateDerivatives(coarse,point);
+  Check(atEdge.coarse && atEdge.fineMissing==DerivativeStatus::NoTile &&
+        atEdge.result.source==coarseInfo && edge.Reads()==9 && coarse.Reads()==18,
+        "Missing fine neighbor retries entire coarse stencil");
+  Near(atEdge.result.eastGradient,expected.eastGradient,0,"No cross-source east gradient");
+  Near(atEdge.result.northGradient,expected.northGradient,0,"No cross-source north gradient");
+  Near(atEdge.result.aspectDegrees,180,1e-8,"Coarse downhill direction");
+  Check(atEdge.result.spacing.latitudeDegrees==coarseInfo.latitudeSpacingDegrees,"Actual coarse spacing");
+  LambdaSurface voids(fineInfo,[&](Point const &){return Reading(ReadingStatus::NoData,nan);});
+  auto const fallback=ReadPreferredHeight(voids,coarse,point);
+  Check(fallback.coarse && fallback.fineMissing==ReadingStatus::NoData &&
+        fallback.reading.heightMeters==500,"Explicit fine void falls back");
+  Check(CalculatePreferredDerivatives(voids,coarse,point).fineMissing==DerivativeStatus::NoData,
+        "Derivative fallback reason");
+  LambdaSurface missing(coarseInfo,[&](Point const &){return Reading(ReadingStatus::NoTile,nan);});
+  auto const unavailable=ReadPreferredHeight(voids,missing,point);
+  Check(unavailable.coarse && unavailable.fineMissing==ReadingStatus::NoData &&
+        unavailable.reading.status==ReadingStatus::NoTile &&
+        std::isnan(unavailable.reading.heightMeters),"Missing both remains unknown");
+  auto const missingSlope=CalculatePreferredDerivatives(voids,missing,point);
+  Check(!missingSlope.result.IsAvailable() && std::isnan(missingSlope.result.slopeDegrees),
+        "No manufactured flat slope");
+  auto const reads=coarse.Reads();
+  LambdaSurface damaged(fineInfo,[](Point const &)->Reading{throw std::runtime_error("damage");});
+  ThrowsRuntimeError([&]{(void)ReadPreferredHeight(damaged,coarse,point);},"Read error not fallback");
+  ThrowsRuntimeError([&]{(void)CalculatePreferredDerivatives(damaged,coarse,point);},"Slope error not fallback");
+  auto const polar=CalculatePreferredDerivatives(fine,coarse,Point(90,0));
+  Check(!polar.coarse && polar.result.status==DerivativeStatus::UnsupportedGeometry &&
+        coarse.Reads()==reads,"Unsupported geometry not fallback");
+  Throws([&]{(void)ReadPreferredHeight(coarse,fine,point);},"Resolution order required");
+  LambdaSurface ellipsoid(SurfaceInfo("ellipsoid","fixture",Datum::Wgs84Ellipsoid,"fixture",
+      1.0/1200,1.0/1200),[](Point const &){return HeightReading(200);});
+  Throws([&]{(void)CalculatePreferredDerivatives(fine,ellipsoid,point);},"No mixed datum");
+  LambdaSurface changed(fineInfo,[](Point const &){return HeightReading(1);});
+  changed.ChangeInfoAfterRead(coarseInfo);
+  ThrowsRuntimeError([&]{(void)ReadPreferredHeight(changed,coarse,point);},"Source change rejected");
+  std::stop_source stop;stop.request_stop();
+  ThrowsRuntimeError([&]{(void)CalculatePreferredDerivatives(fine,coarse,point,stop.get_token());},
+      "Preferred derivative cancellation");
+}
+
 void MapRasterTests()
 {
   using namespace terrain;
@@ -695,6 +755,7 @@ void MapContourTileTests()
 
 int main()
 {
+  PreferredDemTests();
   MapRasterTests();
   MapTileCacheTests();
   MapContourTileTests();
