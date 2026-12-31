@@ -18,6 +18,7 @@
 #include <cmath>
 #include <QSet>
 #include <QLineF>
+#include <QElapsedTimer>
 #include <memory>
 
 using es::quick::MapItem;
@@ -207,15 +208,47 @@ int main(int argc,char ** argv)
              !nonuniform(panned) || !changed(state->zoomed,panned))
           { qCritical()<<"Real map pan did not change viewport and pixels";app.exit(12);return; }
           state->starts=map->sourceStarts();state->frames=map->frameCount();
-          window->resize(390,780);
+          state->center=map->mapCenter();
+          state->scale=map->drawScale();
+          // Save the previous camera before the resize events reach Drape.
           map->recreateSource();
-          QTimer::singleShot(12000,&app,[&,state,capture,nonuniform,map]{
-            if(map->sourceStarts()<=state->starts || map->frameCount()<=state->frames ||
-                !map->realMapReady() || !nonuniform(capture("04-recreated")))
-            { qCritical()<<"Real Drape recreation / compact composition failed";app.exit(13);return; }
-            qInfo()<<"Real Drape offline smoke: registered worlds, composed pixels, zoom, pan, recreate PASS";
-            app.exit(0);
+          window->resize(390,780);
+          // Software GL and tile decoding may vary considerably on CI.
+          // Require new producer, new copies, registered maps and actual
+          // nonuniform pixels together, with a bounded 25-second deadline.
+          // Always retain the final screenshot even when an earlier
+          // condition is false; log individual conditions to aid diagnosis.
+          auto * retry=new QTimer(&app);
+          retry->setInterval(1000);
+          auto elapsed=std::make_shared<QElapsedTimer>();
+          elapsed->start();
+          QObject::connect(retry,&QTimer::timeout,&app,[&,state,capture,nonuniform,map,window,retry,elapsed]{
+            auto const image=capture("04-recreated");
+            bool const starts=map->sourceStarts()>state->starts;
+            bool const frames=map->frameCount()>state->frames;
+            bool const worlds=map->realMapReady();
+            bool const pixels=nonuniform(image);
+            bool const compact=window->width()==390 && window->height()==780;
+            qInfo()<<"Drape recovery:"<<elapsed->elapsed()<<"ms"
+                   <<"starts"<<map->sourceStarts()<<"previous"<<state->starts
+                   <<"copies"<<map->frameCount()<<"previous"<<state->frames
+                   <<"worlds"<<worlds<<"pixels"<<pixels<<"compact"<<compact
+                   <<"center"<<map->mapCenter()<<"previous"<<state->center
+                   <<"scale"<<map->drawScale()<<"previous"<<state->scale;
+            if(starts && frames && worlds && pixels && compact)
+            {
+              retry->stop();
+              qInfo()<<"Real Drape offline smoke: registered worlds, composed pixels, zoom, pan, recreate PASS";
+              app.exit(0);
+            }
+            else if(elapsed->elapsed()>=25000)
+            {
+              retry->stop();
+              qCritical()<<"Real Drape recreation / compact composition failed";
+              app.exit(13);
+            }
           });
+          retry->start();
         });
       });
     });

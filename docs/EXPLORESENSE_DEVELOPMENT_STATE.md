@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Qt Quick — real-map recovery regression (2026-12-31)
+
+Run 52976046803: fixture and host smoke passed, real Drape compiled and loaded maps, zoom/pan passed, exit 13 at compact recreation (compound assertion did not isolate the failed condition). Earlier 52975412744 and 52969031673 real-map runtime passed. Identified redundant ShowAll after Framework::CreateDrapeEngine already invokes LoadViewport; stop invokes EnterBackground/SaveViewport. Remove redundant reset and accumulated rotation reset; recreate before resize to save old camera. Replace fixed 12-second recovery snapshot with bounded 25-second condition polling; retain screenshot even on failure and log frame/start counts, registered maps, pixels, compact dimensions, old/new camera. Still requires all original assertions plus actual compact window; no claim regression resolved until CI. Native Android link run 52977767113 still in dependency provisioning at check, no APK. Repository 52977767087 and Windows fixture passed. Original phone fixture accepted 12/12.
+
 ## Qt Quick — isolated Android native link probe (2026-12-31)
 
 Core 52976046829 all three passed, host/GL fixture 52976046803 passed, Windows and Android fixture 52976046864 passed, repository 52976046846 passed. Prior real-map Linux 52975412744 passed. Add opt-in Android-only native shared link probe using actual map/Drape and Qt adapter with strict unresolved-symbol gate, native GLES3 and no legacy JNI/thread hooks in this configuration, explicit offline service failures. No APK/runtime entry in probe; root option off by default, production SDK unaffected by this option. CI provision Qt 6.10.3 plus existing NDK 28.2.13676358 to verify compatibility, compile and link, inspect ELF and real symbols. No successful native link claimed until workflow finishes. Android bootstrap and resource packing remain next gates. Original physical fixture accepted 12/12.

@@ -81,3 +81,7 @@ The first offline runtime runs loaded World and WorldCoasts (261105) but hit Get
 ## Physical fixture rotation diagnostic
 
 Pixel 9a user report: 11/12 passed, two-finger rotation unconfirmed. Original marker translated horizontally for rotate, so the test was ambiguous. The replacement GPU arrow has a magenta tip and rotates about its center; QML shows angle and number of rotation commands. Linux smoke verifies the actual magenta tip moves from north to east on a 90-degree command. That checks producer output, not physical touch gesture recognition. A05 remains open until device retest. Production GUI unchanged.
+
+## Real-map recreation regression diagnostics
+
+Run 52976046803 passed compile, map load, zoom and pan but failed the compound compact-recreation assertion. Earlier real-map runs passed. The adapter no longer unconditionally ShowAll() after Framework::CreateDrapeEngine loads the saved viewport, and retains its accumulated commanded angle. Recreate before compact resize so the prior camera can be saved. Recovery now polls with a bounded 25-second deadline, requires all former conditions and compact dimensions, captures the final image even if another condition is false, and logs old/new center, scale, source starts, copies, maps and image diversity. This is a candidate repair, not a verified fix; actual camera continuity is logged but not yet independently asserted.

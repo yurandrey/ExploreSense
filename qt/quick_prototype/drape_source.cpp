@@ -46,8 +46,9 @@ public:
     { params.m_widgetsInitInfo[widget]=pos; });
     m_framework->CreateDrapeEngine(make_ref(m_factory),std::move(params));
     m_framework->EnterForeground();
-    m_angle=0;
-    m_framework->ShowAll();
+    // CreateDrapeEngine already calls LoadViewport(), with ShowAll as
+    // its first-start fallback. EnterBackground saves the last valid view.
+    // Do not overwrite the restored camera or the accumulated rotation.
     return true;
   }
   void stop() override
