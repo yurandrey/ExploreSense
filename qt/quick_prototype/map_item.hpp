@@ -4,6 +4,7 @@
 #include <QQuickItem>
 #include <QTimer>
 #include <QMetaObject>
+#include <QPointer>
 
 namespace es::quick
 {
@@ -45,6 +46,7 @@ private:
   QTimer m_timer;
   QMetaObject::Connection m_invalidation;
   QSize m_size;
+  QPointer<QOpenGLContext> m_consumerContext;
   double m_scale=1;
   bool m_started=false;
   int m_frames=0,m_starts=0;

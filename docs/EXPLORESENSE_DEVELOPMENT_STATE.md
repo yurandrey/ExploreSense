@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Qt Quick — Android recreation blank scene follow-up (2026-12-31)
+
+User video shows repeated Recreate source presses (no recorded touch indicators), dark map/partial UI and intermittent recovery with copies advancing; similar on resume. Not accepted as a stable lifecycle. Linux real/fixture 53020021742 and cross 53020021652 at 552d0ba pass. Harden only experimental adapter: native texture wrapper destruction before FBO, common Qt GL state reset, consumer context identity check, retain last complete same-size frame during restart, verify actual GL copy error and bounded logs; include changed files in Android trigger. Root cause and actual device fix unconfirmed. Avoid full legacy renderer optimization; core-first plan unchanged.
+
 ## Qt Quick corrected APK built; Linux recovery fixture refinement (2026-12-31)
 
 Android real map 53015945209 passed package/audits, artifact 18352341059; repository, Windows/Android fixture and Linux fixture passed. Linux signed drag verified center (0,0) -> (-27,25.5789); compact recovery at Atlantic scene retained center/scale/worlds and advanced GPU copies but failed pixel nonuniformity. Separate test from ocean scene by navigating to known coastal (45,0) target with checked pre-recreation pixels; keep strict post-recovery test. Canvas icon uses palette.buttonText instead of fixed dark color for dark Android contrast. No claim lag fixed or Linux recovery passed; next verification pending. Current APK suitable for focused Android gesture/recovery checks but icon contrast correction in next build. Core-first development direction unchanged.

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "map_item.hpp"
 #include <QQuickWindow>
+#include <QQuickOpenGLUtils>
+#include <QDebug>
 #include <QSGSimpleTextureNode>
 #include <QSGTexture>
 #include <QOpenGLExtraFunctions>
@@ -28,9 +30,17 @@ static_assert(kReadFramebuffer==GL_READ_FRAMEBUFFER && kDrawFramebuffer==GL_DRAW
 #endif
 // Qt owns the scene graph node; its FBO belongs to the consumer context.
 // The producer can resize or recycle its textures immediately after blit.
-struct TextureNode final : QSGSimpleTextureNode
+struct TextureNode final : QSGNode
 {
   std::unique_ptr<QOpenGLFramebufferObject> target;
+  QSGSimpleTextureNode * image=nullptr;
+  ~TextureNode() override
+  {
+    // fromNative wraps but does not own the GL texture. Destroy its
+    // scene graph/RHI wrapper before releasing the backing FBO.
+    if(image) { removeChildNode(image);delete image; }
+    target.reset();
+  }
   bool hasFrame=false;
   uint64_t sequence=0;
   int producerStart=0;
@@ -40,10 +50,12 @@ struct TextureNode final : QSGSimpleTextureNode
     if(!target->isValid()) return false;
     auto * wrapper=QNativeInterface::QSGOpenGLTexture::fromNative(target->texture(),window,size);
     if(!wrapper) return false;
-    setTexture(wrapper);
-    setOwnsTexture(true);
-    setTextureCoordinatesTransform(MirrorVertically);
-    setFiltering(QSGTexture::Linear);
+    image=new QSGSimpleTextureNode;
+    image->setTexture(wrapper);
+    image->setOwnsTexture(true);
+    image->setTextureCoordinatesTransform(QSGSimpleTextureNode::MirrorVertically);
+    image->setFiltering(QSGTexture::Linear);
+    appendChildNode(image);
     return true;
   }
 };
@@ -64,13 +76,29 @@ bool copyTexture(GLuint source,QSize extent,QOpenGLFramebufferObject const & tar
   gl->glBindFramebuffer(kReadFramebuffer,fbo);
   gl->glFramebufferTexture2D(kReadFramebuffer,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,source,0);
   gl->glBindFramebuffer(kDrawFramebuffer,target.handle());
-  bool const ok=gl->glCheckFramebufferStatus(kReadFramebuffer)==GL_FRAMEBUFFER_COMPLETE &&
-      gl->glCheckFramebufferStatus(kDrawFramebuffer)==GL_FRAMEBUFFER_COMPLETE;
+  auto const readStatus=gl->glCheckFramebufferStatus(kReadFramebuffer);
+  auto const drawStatus=gl->glCheckFramebufferStatus(kDrawFramebuffer);
+  bool ok=readStatus==GL_FRAMEBUFFER_COMPLETE && drawStatus==GL_FRAMEBUFFER_COMPLETE;
+  // A complete FBO does not establish that glBlitFramebuffer succeeded.
+  // Check pre-existing errors too; do not mark a failed copy as presented.
+  auto const setupError=gl->glGetError();
+  ok=ok && setupError==GL_NO_ERROR;
+  GLenum copyError=GL_NO_ERROR;
   if(ok)
   {
     gl->glBlitFramebuffer(0,0,extent.width(),extent.height(),0,0,target.width(),target.height(),
                           GL_COLOR_BUFFER_BIT,GL_LINEAR);
     gl->glFinish();
+    copyError=gl->glGetError();
+    ok=copyError==GL_NO_ERROR;
+  }
+  if(!ok)
+  {
+    // Keep diagnostic volume bounded even if a context fails persistently.
+    static unsigned reports=0;
+    if(reports++<20)
+      qWarning()<<"Quick map GPU copy failed: FBO read/draw"<<readStatus<<drawStatus
+                <<"setup/copy errors"<<setupError<<copyError;
   }
   gl->glBindFramebuffer(kReadFramebuffer,static_cast<GLuint>(read));
   gl->glBindFramebuffer(kDrawFramebuffer,static_cast<GLuint>(draw));
@@ -125,7 +153,7 @@ MapItem::~MapItem() { stop(); }
 void MapItem::stop()
 {
   if(m_started) m_source->stop();
-  m_started=false;m_size={};
+  m_started=false;m_size={};m_consumerContext=nullptr;
 }
 void MapItem::releaseResources() { stop(); }
 void MapItem::recreateSource()
@@ -176,6 +204,20 @@ QSGNode * MapItem::updatePaintNode(QSGNode * previous,UpdatePaintNodeData *)
   }
   double const scale=std::min({window()->devicePixelRatio(),4096.0/width(),4096.0/height()});
   QSize const size(qMax(1,qRound(width()*scale)),qMax(1,qRound(height()*scale)));
+  // A scene graph context can change without a matching windowChanged.
+  // Never keep a producer sharing the previous context.
+  if(m_started && m_consumerContext!=context) stop();
+  // Qt Quick's OpenGL renderer and external native texture operations
+  // share state. Reset its common state on all exits after native work.
+  struct ResetState
+  {
+    QOpenGLContext * context;
+    ~ResetState()
+    {
+      if(QOpenGLContext::currentContext()==context)
+        QQuickOpenGLUtils::resetOpenGLState();
+    }
+  } reset{context};
   if(!m_started)
   {
     if(!m_source->start(*context,size,scale))
@@ -184,7 +226,7 @@ QSGNode * MapItem::updatePaintNode(QSGNode * previous,UpdatePaintNodeData *)
       QMetaObject::invokeMethod(this,[this]{ emit diagnosticsChanged(); },Qt::QueuedConnection);
       return previous;
     }
-    m_started=true;m_size=size;m_scale=scale;
+    m_started=true;m_size=size;m_scale=scale;m_consumerContext=context;
     ++m_starts;
     m_status=QStringLiteral("GL %1.%2 · %3").arg(context->format().majorVersion())
         .arg(context->format().minorVersion()).arg(context->isOpenGLES()?"ES":"desktop");
@@ -206,7 +248,7 @@ QSGNode * MapItem::updatePaintNode(QSGNode * previous,UpdatePaintNodeData *)
     gl->glBindFramebuffer(kDrawFramebuffer,static_cast<GLuint>(draw));
     if(!ok) { delete node;return nullptr; }
   }
-  node->setRect(boundingRect());
+  node->image->setRect(boundingRect());
   m_source->visit([&](GLuint texture,QSize extent,uint64_t sequence)
   {
     if(sequence==0) return false;
@@ -217,10 +259,14 @@ QSGNode * MapItem::updatePaintNode(QSGNode * previous,UpdatePaintNodeData *)
     node->producerStart=m_starts;
     node->sequence=sequence;
     ++m_frames;
-    node->markDirty(QSGNode::DirtyMaterial);
+    node->image->markDirty(QSGNode::DirtyMaterial);
     return true;
   });
-  if(!node->hasFrame || node->producerStart!=m_starts)
+  // A deliberate source restart need not destroy/recreate a valid
+  // consumer texture every polling tick while the new producer warms up.
+  // Retain its last complete frame at the same size. The generation
+  // check above still requires a fresh copy from every new producer.
+  if(!node->hasFrame)
   { delete node;return nullptr; }
   return node;
 }
