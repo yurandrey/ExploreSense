@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Qt Quick prototype — build infrastructure repair (2026-12-31)
+
+Linux extended smoke 52964185499 passed GPU composition and producer recreation; repository check 52964185407 passed. Cross platform run 52964356941 stopped before app compilation: Windows latest now ships VS2026, no VS2022 instance; setup-android v3 default obsolete `tools` package no longer published. Pin windows-2022, request only platform-tools from setup action, retain explicit NDK/SDK install, pin Qt compile SDK/build-tools, preflight host tools/manifest and audit final SDK version/signature/permissions/ABI/16KiB alignment. See docs/EXPLORESENSE_QUICK_DEVICE_TEST.md for separate fixture and real-map acceptance gates. No user APK yet, real Drape link jobs still pending at start. No production GUI migration.
+
 ## Shared Qt Quick prototype — cross-platform packaging checkpoint (2026-12-31)
 
 Linux initial fixture smoke 52963324606 passed real shared-context GPU composition and wide/compact resize; real Drape link still building at start. V0.5.3 Core 52889692372 passed. Add independent Windows MSVC compile and Android arm64 isolated fixture packaging checks (Qt 6.10.3 / NDK r27c), fail-closed permission/ABI/16KiB alignment audit, diagnostic counters and producer recreation in new Linux smoke. No actual Drape on Android/Windows yet, no migration. Existing Android emulator infrastructure failure separate.

@@ -11,7 +11,8 @@ permissions:
 jobs:
   windows:
     name: Windows x64 Qt Quick fixture compile
-    runs-on: windows-latest
+    # Qt's pinned desktop build uses the MSVC 2022 toolchain.
+    runs-on: windows-2022
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
@@ -40,6 +41,9 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          # Google removed the legacy 'tools' package from its SDK index.
+          packages: 'platform-tools'
       - name: Install matching Android tools
         run: |
           sdkmanager "ndk;27.2.12479018" "platforms;android-36" "build-tools;36.0.0"
@@ -54,7 +58,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -d "$QT_HOST_PATH"
+          test -x "$QT_HOST_PATH/bin/qmlimportscanner"
+          test -x "$QT_ROOT_DIR/bin/qt-cmake"
+          test -f "$QT_ROOT_DIR/src/android/templates/AndroidManifest.xml"
           "$QT_ROOT_DIR/bin/qt-cmake" -S qt/quick_prototype -B "$RUNNER_TEMP/quick-arm64" -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug -DANDROID_ABI=arm64-v8a -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
             -DANDROID_SDK_ROOT="$ANDROID_HOME" \
@@ -73,6 +79,9 @@ jobs:
           "$tools/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/quick-apk-badging.txt"
           grep -q "^package: name='org.exploresense.quickprototype'" "$RUNNER_TEMP/quick-apk-badging.txt"
           grep -q "^native-code: 'arm64-v8a'$" "$RUNNER_TEMP/quick-apk-badging.txt"
+          grep -q "^sdkVersion: '28'$" "$RUNNER_TEMP/quick-apk-badging.txt"
+          grep -q "^targetSdkVersion: '36'$" "$RUNNER_TEMP/quick-apk-badging.txt"
+          "$tools/apksigner" verify --verbose "$apk"
           "$tools/aapt" dump permissions "$apk" | tee "$RUNNER_TEMP/quick-apk-permissions.txt"
           if grep -q 'uses-permission' "$RUNNER_TEMP/quick-apk-permissions.txt"; then
             echo "::error::Unexpected permission in isolated fixture"
@@ -82,7 +91,8 @@ jobs:
           python3 qt/quick_prototype/audit_apk.py "$apk"
           mkdir -p "$RUNNER_TEMP/quick-fixture-package"
           cp "$apk" "$RUNNER_TEMP/quick-fixture-package/ExploreSense-QuickTest-arm64.apk"
-          sha256sum "$RUNNER_TEMP/quick-fixture-package/"*.apk > "$RUNNER_TEMP/quick-fixture-package/SHA256SUMS.txt"
+          cp "$RUNNER_TEMP/quick-apk-badging.txt" "$RUNNER_TEMP/quick-apk-permissions.txt" "$RUNNER_TEMP/quick-fixture-package/"
+          (cd "$RUNNER_TEMP/quick-fixture-package" && sha256sum ExploreSense-QuickTest-arm64.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v6
         with:
           name: exploresense-quicktest-arm64-ci
