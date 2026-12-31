@@ -1211,3 +1211,21 @@ viewport bridge retains two 16 MiB leases, same cancellation boundary
 between tiles; officialPair validation shared with point/raster tools.
 No network or disk-cache changes. Tests include different-height
 constant surfaces, partial coverage, coarse parity and both missing.
+
+### V0.5.2 portable preferred elevation profile
+
+CalculatePreferredProfile reuses the bounded horizontal geometry plan
+and preferred height selection. Each available sample retains its
+actual primary/fallback source; both missing stays unavailable. Fine
+NoData plus coarse NoTile remains NoData (not evidence of absent DEM).
+A profile may have complete sample coverage but discontinuous sources.
+Statistics count fallback samples, adjacent source transitions and
+excluded transition distance; only same-source adjacent available
+samples contribute to ascent/descent and known interval distance.
+Absolute heights and min/max remain unmodified. No interpolation
+across a missing sample or source transition, no synthetic offset.
+A coarse-only result can be continuous. If no comparable intervals
+exist, ascent/descent remain undefined. Tests cover mixed offsets,
+real within-source elevation changes, coarse parity and absent/error
+cases. Java route graph still uses its existing single-source path;
+bridge, split chart runs and dual-inventory absence proof are next.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "terrain/terrain_profile.hpp"
+#include "terrain/terrain_derivatives.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -24,7 +25,8 @@ ProfileStatistics CalculateStatistics(std::vector<ProfileSample> const & samples
   double ascent = 0.0;
   double descent = 0.0;
   double knownDistance = 0.0;
-  std::size_t known = 0;
+  std::size_t known = 0, fallback = 0, transitions = 0;
+  double transitionDistance = 0.0;
   ProfileSample const * previous = nullptr;
 
   for (auto const & sample : samples)
@@ -32,22 +34,32 @@ ProfileStatistics CalculateStatistics(std::vector<ProfileSample> const & samples
     if (sample.reading.IsAvailable())
     {
       ++known;
+      if(sample.source==ProfileSource::Fallback) ++fallback;
       double const height = sample.reading.heightMeters;
       min = std::min(min, height);
       max = std::max(max, height);
       if (previous != nullptr && previous->reading.IsAvailable())
       {
-        double const delta = height - previous->reading.heightMeters;
-        ascent += std::max(0.0, delta);
-        descent += std::max(0.0, -delta);
-        knownDistance += sample.distanceMeters - previous->distanceMeters;
+        double const distance=sample.distanceMeters-previous->distanceMeters;
+        if(previous->source==sample.source)
+        {
+          double const delta = height - previous->reading.heightMeters;
+          ascent += std::max(0.0, delta);
+          descent += std::max(0.0, -delta);
+          knownDistance += distance;
+        }
+        else
+        {
+          ++transitions;
+          transitionDistance+=distance;
+        }
       }
     }
     // Never bridge a missing sample with an invented height difference.
     previous = &sample;
   }
 
-  if (!std::isfinite(ascent) || !std::isfinite(descent) || !std::isfinite(knownDistance))
+  if (!std::isfinite(ascent) || !std::isfinite(descent) || !std::isfinite(knownDistance) || !std::isfinite(transitionDistance))
     throw std::runtime_error("Terrain elevation statistics overflow");
   if (known == 0)
     min = max = std::numeric_limits<double>::quiet_NaN();
@@ -55,7 +67,8 @@ ProfileStatistics CalculateStatistics(std::vector<ProfileSample> const & samples
   if (known == 0 || (knownDistance == 0.0 && samples.size() > 1))
     ascent = descent = std::numeric_limits<double>::quiet_NaN();
 
-  return {samples.back().distanceMeters, knownDistance, known, samples.size(), min, max, ascent, descent};
+  return {samples.back().distanceMeters, knownDistance, known, samples.size(), min, max, ascent, descent,
+          fallback,transitions,transitionDistance};
 }
 }  // namespace
 
@@ -118,12 +131,42 @@ ProfileResult CalculateProfile(IElevationSurface const & surface, std::vector<Po
     CheckCancelled(stop);
     auto const reading = surface.GetElevation(position.point);
     CheckCancelled(stop);
-    samples.push_back({position.point, position.distanceMeters, reading});
+    samples.push_back({position.point, position.distanceMeters, reading,
+        reading.IsAvailable()?ProfileSource::Primary:ProfileSource::Unavailable});
   }
   CheckCancelled(stop);
   if (!(info == surface.GetInfo()))
     throw std::runtime_error("Terrain source changed during profile");
   auto statistics = CalculateStatistics(samples);
   return {info, maxStepMeters, std::move(samples), statistics};
+}
+ProfileResult CalculatePreferredProfile(IElevationSurface const & fine,IElevationSurface const & coarse,
+    std::vector<Point> const & vertices,double maxStepMeters,std::size_t sampleLimit,std::stop_token stop)
+{
+  auto const positions=SampleProfileGeometry(vertices,maxStepMeters,sampleLimit,stop);
+  auto const a=fine.GetInfo(),b=coarse.GetInfo();
+  if(a.datum!=Datum::Egm2008 || b.datum!=Datum::Egm2008 ||
+     !(a.latitudeSpacingDegrees<b.latitudeSpacingDegrees))
+    throw std::invalid_argument("Invalid preferred profile sources");
+  std::vector<ProfileSample> samples;
+  samples.reserve(positions.size());
+  for(auto const & pos:positions)
+  {
+    CheckCancelled(stop);
+    auto const chosen=ReadPreferredHeight(fine,coarse,pos.point,stop);
+    auto reading=chosen.reading;
+    // Do not turn an installed fine void into evidence of tile absence
+    // when the coarse product has no tile at this sample.
+    if(!reading.IsAvailable() && chosen.fineMissing==ReadingStatus::NoData)
+      reading=Reading(ReadingStatus::NoData,std::numeric_limits<double>::quiet_NaN());
+    samples.push_back({pos.point,pos.distanceMeters,reading,
+        !reading.IsAvailable()?ProfileSource::Unavailable:
+        chosen.coarse?ProfileSource::Fallback:ProfileSource::Primary});
+  }
+  CheckCancelled(stop);
+  if(!(a==fine.GetInfo()) || !(b==coarse.GetInfo()))
+    throw std::runtime_error("Preferred profile source changed");
+  auto const statistics=CalculateStatistics(samples);
+  return {a,maxStepMeters,std::move(samples),statistics,b};
 }
 }  // namespace terrain

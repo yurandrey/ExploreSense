@@ -379,6 +379,64 @@ void PreferredDemTests()
       "Preferred raster cancellation");
 }
 
+void PreferredProfileTests()
+{
+  using namespace terrain;
+  SurfaceInfo const a("fine","fixture",Datum::Egm2008,"fixture",1.0/3600,1.0/3600);
+  SurfaceInfo const b("coarse","fixture",Datum::Egm2008,"fixture",1.0/1200,1.0/1200);
+  double const nan=std::numeric_limits<double>::quiet_NaN();
+  std::vector<Point> const points{{0,0},{0,.001},{0,.002},{0,.003},{0,.004}};
+  LambdaSurface fine(a,[&](Point const & p){
+    return p.longitude()<.002?HeightReading(100+p.longitude()*10000):Reading(ReadingStatus::NoTile,nan);
+  });
+  LambdaSurface coarse(b,[](Point const & p){return HeightReading(500-p.longitude()*5000);});
+  auto const mixed=CalculatePreferredProfile(fine,coarse,points,120);
+  auto const & stats=mixed.statistics;
+  Check(mixed.source==a && mixed.fallbackSource==b && mixed.samples.size()==5,
+        "Preferred profile source metadata and exact vertices");
+  Check(stats.IsComplete() && !stats.IsContinuous() && stats.sourceTransitions==1 &&
+        stats.fallbackSamples==3,"Complete heights but discontinuous source");
+  Near(stats.knownAscentMeters,10,1e-8,"Only fine segment ascent");
+  Near(stats.knownDescentMeters,10,1e-8,"Only coarse segment descent");
+  Near(stats.minimumMeters,100,1e-8,"Absolute fine minimum");
+  Near(stats.maximumMeters,490,1e-8,"Absolute coarse maximum");
+  Near(stats.transitionDistanceMeters,Distance(points[1],points[2]),1e-8,"Excluded transition length");
+  Near(stats.sampledKnownDistanceMeters+stats.transitionDistanceMeters,stats.distanceMeters,1e-8,
+       "Known and transition interval accounting");
+  Check(fine.Reads()==5 && coarse.Reads()==3,"Coarse only on missing fine positions");
+  Check(mixed.samples[1].source==ProfileSource::Primary &&
+        mixed.samples[2].source==ProfileSource::Fallback,"Individual sample provenance");
+  auto const reads=coarse.Reads();
+  LambdaSurface flat(a,[](Point const &){return HeightReading(42);});
+  auto const complete=CalculatePreferredProfile(flat,coarse,points,120);
+  Check(complete.statistics.IsContinuous() && complete.statistics.fallbackSamples==0 &&
+        coarse.Reads()==reads,"Complete fine route does not read coarse");
+  LambdaSurface voidFine(a,[&](Point const &){return Reading(ReadingStatus::NoData,nan);});
+  auto const coarseOnly=CalculatePreferredProfile(voidFine,coarse,points,120);
+  auto const direct=CalculateProfile(coarse,points,120);
+  Check(coarseOnly.statistics.IsContinuous() && coarseOnly.statistics.fallbackSamples==5,
+        "Fully coarse profile is continuous");
+  Near(coarseOnly.statistics.knownDescentMeters,direct.statistics.knownDescentMeters,0,
+       "Coarse-only statistics equal direct profile");
+  LambdaSurface absentCoarse(b,[&](Point const &){return Reading(ReadingStatus::NoTile,nan);});
+  auto const unknown=CalculatePreferredProfile(voidFine,absentCoarse,points,120);
+  Check(!unknown.statistics.IsComplete() && unknown.statistics.availableSamples==0 &&
+        unknown.samples.front().reading.status==ReadingStatus::NoData &&
+        unknown.samples.front().source==ProfileSource::Unavailable &&
+        std::isnan(unknown.statistics.knownAscentMeters),"Fine void not converted to proven absence");
+  auto const pair=CalculatePreferredProfile(fine,coarse,std::vector<Point>{points[1],points[2]},120);
+  Check(pair.statistics.sourceTransitions==1 && pair.statistics.sampledKnownDistanceMeters==0 &&
+        std::isnan(pair.statistics.knownAscentMeters),"Only cross-source interval has undefined ascent");
+  LambdaSurface damaged(a,[](Point const &)->Reading{throw std::runtime_error("damaged");});
+  ThrowsRuntimeError([&]{(void)CalculatePreferredProfile(damaged,coarse,points,120);},
+      "Profile read failure does not fall back");
+  Throws([&]{(void)CalculatePreferredProfile(coarse,fine,points,120);},"Profile resolution order");
+  std::stop_source stop;stop.request_stop();
+  ThrowsRuntimeError([&]{(void)CalculatePreferredProfile(fine,coarse,points,120,kMaxProfileSamples,stop.get_token());},
+      "Preferred profile cancellation");
+  Throws([&]{(void)CalculatePreferredProfile(fine,coarse,points,1,2);},"Preferred profile sample budget");
+}
+
 void MapRasterTests()
 {
   using namespace terrain;
@@ -797,9 +855,9 @@ void MapContourTileTests()
   Check(CalculateMapContours(ramp,noMarks).marks.hachures.empty(),"Hachures optional");
   LambdaSurface missing(fine,[](Point const &){return Reading(ReadingStatus::NoTile,
       std::numeric_limits<double>::quiet_NaN());});
-  auto absent=CalculateMapContours(missing,left);
-  Check(absent.paths.empty() && absent.validCells==0 && absent.missingCells==1024 &&
-        absent.marks.labels.empty() && absent.marks.hachures.empty(),"No contours in missing DEM");
+  auto absentTile=CalculateMapContours(missing,left);
+  Check(absentTile.paths.empty() && absentTile.validCells==0 && absentTile.missingCells==1024 &&
+        absentTile.marks.labels.empty() && absentTile.marks.hachures.empty(),"No contours in missing DEM");
   LambdaSurface flat(fine,[](Point const &){return HeightReading(100);});
   Check(CalculateMapContours(flat,left).paths.empty(),"No fabricated flat contours");
   LambdaSurface wrong(SurfaceInfo("fixture","1",Datum::Unknown,"fixture",.001,.001),
@@ -821,6 +879,7 @@ void MapContourTileTests()
 int main()
 {
   PreferredDemTests();
+  PreferredProfileTests();
   MapRasterTests();
   MapTileCacheTests();
   MapContourTileTests();

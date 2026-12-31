@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — preferred profile kernel and contour test correction (2026-12-31)
+
+Source 37c94e9 Repository Check 52868699288 passed; Core Check 52868699218 failed all jobs due to duplicate local test name absent. Renamed result variable without removing assertions. Added portable preferred profile sampling with provenance, excluded cross-source intervals, explicit transition distance and fallback counts; regression tests. Android route profile integration not yet changed. No new APK requested. New checks pending.
+
+
 ## V0.5.2 — preferred DEM contour cells (2026-12-31)
 
 Source 63420bd passed Linux/Windows portable and Repository Check 52867693636; JVM 52867693699 still running at start of slice. Added complete-cell source selection for contours, lazy coarse lattice sampling, source-separated extraction/stitching, native official-pair viewport integration and regression assertions. Mixed/incomplete tiles suppress hachures pending clipping; no fabricated cross-product contours, source seam discontinuities possible. Profiles, labels, cache and Android qualification remain open. No new APK requested. Verification pending.

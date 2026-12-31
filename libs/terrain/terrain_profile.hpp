@@ -4,6 +4,7 @@
 #include "terrain/terrain_surface.hpp"
 
 #include <vector>
+#include <optional>
 
 namespace terrain
 {
@@ -15,11 +16,14 @@ struct ProfilePosition
   double distanceMeters;
 };
 
+enum class ProfileSource { Unavailable, Primary, Fallback };
+
 struct ProfileSample
 {
   Point point;
   double distanceMeters;
   Reading reading;
+  ProfileSource source = ProfileSource::Primary;
 };
 
 struct ProfileStatistics
@@ -33,7 +37,13 @@ struct ProfileStatistics
   double knownAscentMeters;
   double knownDescentMeters;
 
+  std::size_t fallbackSamples = 0;
+  std::size_t sourceTransitions = 0;
+  double transitionDistanceMeters = 0.0;
+
+  // Complete sample coverage does not guarantee a continuous profile.
   bool IsComplete() const { return availableSamples == totalSamples; }
+  bool IsContinuous() const { return IsComplete() && sourceTransitions == 0; }
 };
 
 struct ProfileResult
@@ -42,6 +52,7 @@ struct ProfileResult
   double requestedMaxStepMeters;
   std::vector<ProfileSample> samples;
   ProfileStatistics statistics;
+  std::optional<SurfaceInfo> fallbackSource = {};
 };
 
 // Exact horizontal sample plan, independent of elevation source or I/O.
@@ -55,4 +66,10 @@ std::vector<ProfilePosition> SampleProfileGeometry(std::vector<Point> const & ve
 ProfileResult CalculateProfile(IElevationSurface const & surface, std::vector<Point> const & vertices,
     double maxStepMeters, std::size_t sampleLimit = kMaxProfileSamples,
     std::stop_token stop = {});
+// Sample one common route plan, prefer fine heights at each position.
+// Retain exact source provenance; never connect different sources in
+// ascent/descent or known-distance statistics. No vertical offset fitting.
+ProfileResult CalculatePreferredProfile(IElevationSurface const & fine,IElevationSurface const & coarse,
+    std::vector<Point> const & vertices,double maxStepMeters,
+    std::size_t sampleLimit = kMaxProfileSamples,std::stop_token stop = {});
 }  // namespace terrain
