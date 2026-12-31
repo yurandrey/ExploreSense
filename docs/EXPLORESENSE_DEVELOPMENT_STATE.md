@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — native mixed route profile integration (2026-12-31)
+
+Source 756ec22 passed Linux Core and Repository Check 52869675630; Windows/JVM 52869675612 still running at start. Added JNI native preferred profile with two bounded leases, cancellation and dual inventory absence proof; Android packet adapter, separate chart runs, source counts and partial statistics warning, regression tests. No full Android build yet; 30m shared sample limit, chart style provisional. Vertical exaggeration, contour labels, disk cache, Android emulator/EGM2008 remain open. No new APK requested. New checks pending.
+
+
 ## V0.5.2 — preferred profile kernel and contour test correction (2026-12-31)
 
 Source 37c94e9 Repository Check 52868699288 passed; Core Check 52868699218 failed all jobs due to duplicate local test name absent. Renamed result variable without removing assertions. Added portable preferred profile sampling with provenance, excluded cross-source intervals, explicit transition distance and fallback counts; regression tests. Android route profile integration not yet changed. No new APK requested. New checks pending.

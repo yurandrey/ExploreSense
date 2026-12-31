@@ -93,6 +93,28 @@ public final class RouteTerrainProfileTest
     assertThrows(UnsupportedOperationException.class,()->runs.clear());
   }
 
+  @Test public void nativeMixedPacketSplitsRunsAndKeepsPartialStatistics() throws IOException
+  {
+    var fine=surface(TerrainGrid.Datum.EGM2008,1.0/3600,p->reading(TerrainSurface.Status.AVAILABLE)).info();
+    var coarse=surface(TerrainGrid.Datum.EGM2008,1.0/1200,p->reading(TerrainSurface.Status.AVAILABLE)).info();
+    double[] packet={1,4,90,60,4,100,500,10,5,2,1,30,0,
+        0,0,0,0,100,1, 0,.0001,30,0,110,1,
+        0,.0002,60,0,500,2, 0,.0003,90,0,495,2};
+    var result=RouteTerrainProfile.preferredPacket(fine,coarse,30,packet);
+    assertEquals(RouteTerrainProfile.State.INCOMPLETE,result.state());
+    assertNull(result.chart());
+    assertTrue(result.profile().statistics().complete());
+    assertFalse(result.profile().statistics().continuous());
+    assertEquals(10,result.profile().statistics().knownAscentMeters(),0);
+    assertEquals(5,result.profile().statistics().knownDescentMeters(),0);
+    var runs=RouteTerrainProfile.knownRuns(result.profile());
+    assertEquals(2,runs.size());
+    assertEquals(TerrainProfile.Source.PRIMARY,runs.get(0).get(0).source());
+    assertEquals(TerrainProfile.Source.FALLBACK,runs.get(1).get(0).source());
+    assertFalse(result.permitsMwmFallback());
+    assertThrows(IOException.class,()->RouteTerrainProfile.preferredPacket(fine,coarse,30,new double[]{1}));
+  }
+
   @Test public void wrongDatumCancellationAndLimitsAreErrors()
   {
     AtomicInteger reads=new AtomicInteger();

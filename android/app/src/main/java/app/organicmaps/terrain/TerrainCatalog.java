@@ -327,6 +327,29 @@ public final class TerrainCatalog
         throw new IllegalArgumentException("Invalid route cache");
       var opened=active(selected);
       if(opened.cop==null) throw new IOException("Route terrain requires Copernicus");
+      var pair=officialPair();
+      if(pair!=null)
+      {
+        calculating=true;
+        try
+        {
+          TerrainVisibility.check(stop);
+          var fine=active(pair.fine().getName()).source(0).info();
+          var coarse=active(pair.coarse().getName()).source(0).info();
+          double step=RouteTerrainProfile.sampleStepMeters(fine);
+          if(vertices==null || vertices.size()<2 || vertices.size()>TerrainProfile.MAX_SAMPLES)
+            throw new IllegalArgumentException("Invalid route geometry");
+          double[] geometry=new double[2*vertices.size()];
+          for(int i=0;i<vertices.size();i++)
+          {
+            geometry[2*i]=vertices.get(i).latitude();geometry[2*i+1]=vertices.get(i).longitude();
+          }
+          var packet=app.organicmaps.sdk.terrain.NativeTerrain.preferredProfile(pair.fine(),pair.coarse(),
+              geometry,step,Math.min(cacheBytes/2,16L*1024*1024),stop);
+          return RouteTerrainProfile.preferredPacket(fine,coarse,step,packet);
+        }
+        finally { calculating=false; }
+      }
       // The application-level catalog monitor serializes every catalog
       // mutation, including other instances. A native lease also protects
       // against cooperating native writers until absence proof finishes.

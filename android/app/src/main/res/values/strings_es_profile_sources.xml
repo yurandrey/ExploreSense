@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_route_dem_pair_sources">GLO30: %1$d samples (normal color); GLO90: %2$d samples (ochre).</string>
+  <string name="es_route_dem_transitions">DEM transitions: %1$d. Partial ascent/descent: %2$.1f%% of distance has comparable heights.</string>
+  <string name="es_route_dem_partial_stats">Partial ascent/descent: %1$.1f%% of distance has comparable heights.</string>
+</resources>

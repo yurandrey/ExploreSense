@@ -1229,3 +1229,25 @@ exist, ascent/descent remain undefined. Tests cover mixed offsets,
 real within-source elevation changes, coarse parity and absent/error
 cases. Java route graph still uses its existing single-source path;
 bridge, split chart runs and dual-inventory absence proof are next.
+
+### V0.5.2 Android preferred route profile bridge
+
+The official ESD4 pair uses CalculatePreferredProfile through one
+bounded JNI request with independent native leases, max 16 MiB each,
+cancellation checkpoints per sampled position and absence check.
+The transient versioned numeric packet contains original coordinates,
+height/status/source and C++ statistics. The conservative sampled
+absence proof examines BOTH native inventories while both leases
+are retained; nearby installed tiles or voids block MWM fallback.
+Java obtains source metadata from validated catalog under cooperative
+monitor, decodes the packet, keeps existing single-source paths and
+does not recompute mixed statistics. Shared route sampling step is
+30 m for the official pair, still limited to 20000 samples; longer
+routes may need a future explicit adaptive sampling policy. Complete
+sample coverage with source transitions uses incomplete state and
+separate known chart runs; no segment across a different source.
+Coarse-only is continuous. Existing chart uses ochre for coarse,
+theme color for primary, status reports counts, excluded intervals
+and comparable distance fraction. Profile display rechecks DEM
+revision before first delivery. Final colors and vertical scaling
+remain provisional; no Android runtime qualification yet.

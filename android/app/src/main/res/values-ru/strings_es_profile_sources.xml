@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_route_dem_pair_sources">GLO30: %1$d отсч. (основной цвет); GLO90: %2$d отсч. (охра).</string>
+  <string name="es_route_dem_transitions">Переходов между DEM: %1$d. Набор и сброс неполные: сопоставимые высоты на %2$.1f%% расстояния.</string>
+  <string name="es_route_dem_partial_stats">Набор и сброс неполные: сопоставимые высоты на %1$.1f%% расстояния.</string>
+</resources>

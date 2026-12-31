@@ -80,12 +80,13 @@ public final class RouteTerrainProfile
     var current=new ArrayList<TerrainProfile.Sample>();
     for(var sample:profile.samples())
     {
-      if(sample.reading().available()) current.add(sample);
-      else if(!current.isEmpty())
+      if(!current.isEmpty() && (!sample.reading().available() ||
+          current.get(current.size()-1).source()!=sample.source()))
       {
         runs.add(List.copyOf(current));
         current.clear();
       }
+      if(sample.reading().available()) current.add(sample);
     }
     if(!current.isEmpty()) runs.add(List.copyOf(current));
     return List.copyOf(runs);
@@ -101,12 +102,49 @@ public final class RouteTerrainProfile
       throw new IOException("Route terrain requires EGM2008");
     // Match nominal GLO-30/GLO-90 sampling; retain every route vertex.
     double step=sampleStepMeters(source.info());
-    var result=TerrainProfile.calculate(source,vertices,step,TerrainProfile.MAX_SAMPLES,stop);
+    return finish(TerrainProfile.calculate(source,vertices,step,TerrainProfile.MAX_SAMPLES,stop),false);
+  }
+
+  /** Decode native calculations; do not recalculate statistics in Java.
+   * Packet comes only from the in-process native bridge. */
+  static Result preferredPacket(TerrainSurface.Info fine,TerrainSurface.Info coarse,double step,double[] packet)
+      throws IOException
+  {
+    if(packet==null || packet.length<13 || packet[0]!=1 ||
+        !(packet[1]>=1 && packet[1]<=TerrainProfile.MAX_SAMPLES) || packet[1]!=(int)packet[1] ||
+        packet.length!=13+6*(int)packet[1] || (packet[12]!=0 && packet[12]!=1))
+      throw new IOException("Invalid profile packet");
+    int count=(int)packet[1];
+    var samples=new ArrayList<TerrainProfile.Sample>(count);
+    for(int i=0;i<count;i++)
+    {
+      int p=13+i*6;
+      int status=(int)packet[p+3],source=(int)packet[p+5];
+      if(status<0 || status>2 || status!=packet[p+3] || source<0 || source>2 || source!=packet[p+5])
+        throw new IOException("Invalid profile provenance");
+      samples.add(new TerrainProfile.Sample(new TerrainGeometry.Point(packet[p],packet[p+1]),
+          packet[p+2],new TerrainSurface.Reading(TerrainSurface.Status.values()[status],packet[p+4]),
+          TerrainProfile.Source.values()[source]));
+    }
+    int available=(int)packet[4],fallback=(int)packet[9],transitions=(int)packet[10];
+    if(available<0 || available>count || available!=packet[4] || fallback<0 || fallback>available ||
+        fallback!=packet[9] || transitions<0 || transitions>=count || transitions!=packet[10] ||
+        !Double.isFinite(packet[2]) || !(packet[3]>=0 && packet[3]<=packet[2]+1e-8) ||
+        !(packet[11]>=0 && packet[11]<=packet[2]+1e-8))
+      throw new IOException("Invalid profile statistics");
+    var statistics=new TerrainProfile.Statistics(packet[2],packet[3],available,count,
+        packet[5],packet[6],packet[7],packet[8],fallback,transitions,packet[11]);
+    return finish(new TerrainProfile.Result(fine,step,samples,statistics,coarse),packet[12]==1);
+  }
+
+  private static Result finish(TerrainProfile.Result result,boolean provenAbsent)
+  {
     if(!(result.statistics().distanceMeters()>0))
       throw new IllegalArgumentException("Empty route geometry");
     if(result.samples().stream().allMatch(s->s.reading().status()==TerrainSurface.Status.NO_TILE))
-      return new Result(State.ALL_MISSING,result,null);
-    if(!result.statistics().complete())
+      return new Result(provenAbsent?State.ABSENT:
+          result.fallbackSource()!=null?State.INCOMPLETE:State.ALL_MISSING,result,null);
+    if(!result.statistics().continuous())
       return new Result(State.INCOMPLETE,result,null);
     double[] pairs=new double[result.samples().size()*2];
     for(int i=0;i<result.samples().size();i++)

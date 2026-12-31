@@ -309,6 +309,25 @@ public final class NativeTerrain
     }
   }
 
+  /** Versioned profile value packet. Independent two-source leases
+   * retained through native sampled inventory proof. Cancellation
+   * predicate must be nonblocking and non-reentrant. */
+  public static double[] preferredProfile(File fine,File coarse,double[] vertices,double step,
+      long cachePerSource,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(fine==null || coarse==null || vertices==null || vertices.length<4 ||
+        vertices.length>40000 || vertices.length%2!=0 || stop==null ||
+        !(step>0) || !Double.isFinite(step) || cachePerSource<0 || cachePerSource>16L*1024*1024)
+      throw new IllegalArgumentException("Invalid profile request");
+    checkRasterCancellation(stop);
+    var packet=nativePreferredProfile(fine.getCanonicalPath(),coarse.getCanonicalPath(),
+        vertices.clone(),step,cachePerSource,()->Thread.currentThread().isInterrupted() || stop.getAsBoolean());
+    checkRasterCancellation(stop);
+    return packet;
+  }
+  private static native double[] nativePreferredProfile(String fine,String coarse,double[] vertices,
+      double step,long cachePerSource,java.util.function.BooleanSupplier stop) throws IOException;
+
   /** Complete contour viewport in one bounded independent native lease.
    * XYZ triples. The opaque value packet is consumed by Framework only.
    * Stop must be a nonblocking, non-reentrant cancellation predicate. */

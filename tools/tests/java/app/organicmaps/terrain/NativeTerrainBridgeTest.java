@@ -535,6 +535,23 @@ public final class NativeTerrainBridgeTest
           assertEquals(plain.infoAt(row,col),mixed.infoAt(row,col));
         }
     }
+    var vertices=RouteTerrainProfile.geometry(new double[]{84.5,30.5,84.501,30.5});
+    var profile=catalog.routeProfile(32L*1024*1024,vertices,()->false);
+    assertEquals(RouteTerrainProfile.State.COMPLETE,profile.state());
+    assertNotNull(profile.profile().fallbackSource());
+    assertEquals(profile.profile().samples().size(),profile.profile().statistics().fallbackSamples());
+    assertEquals(0,profile.profile().statistics().sourceTransitions());
+    assertTrue(profile.profile().samples().stream().allMatch(p->p.source()==TerrainProfile.Source.FALLBACK));
+    assertEquals(1,RouteTerrainProfile.knownRuns(profile.profile()).size());
+    var missingProfile=catalog.routeProfile(32L*1024*1024,
+        RouteTerrainProfile.geometry(new double[]{0,0,0,.001}),()->false);
+    assertEquals(RouteTerrainProfile.State.ABSENT,missingProfile.state());
+    var adjacent=catalog.routeProfile(32L*1024*1024,
+        RouteTerrainProfile.geometry(new double[]{83.5,30.5,83.501,30.5}),()->false);
+    assertEquals(RouteTerrainProfile.State.INCOMPLETE,adjacent.state());
+    assertFalse(adjacent.permitsMwmFallback());
+    assertThrows(java.io.InterruptedIOException.class,()->catalog.routeProfile(
+        32L*1024*1024,vertices,()->true));
     int[] keys={zoom,x,y,zoom,x+1,y};
     var contours=catalog.contourFrame(keys,5,true,()->false);
     assertTrue(contours[4]>0);

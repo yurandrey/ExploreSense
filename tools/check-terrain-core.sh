@@ -24,6 +24,7 @@ printf 'Terrain core at %s\n' "$(git rev-parse HEAD)"
   libs/terrain/terrain_grid.cpp \
   libs/terrain/terrain_surface.cpp \
   libs/terrain/terrain_derivatives.cpp \
+  libs/terrain/terrain_profile.cpp \
   libs/terrain/terrain_raster.cpp \
   libs/terrain/terrain_visibility.cpp \
   libs/terrain/terrain_astronomy.cpp \

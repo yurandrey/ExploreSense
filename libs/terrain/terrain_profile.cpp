@@ -141,8 +141,10 @@ ProfileResult CalculateProfile(IElevationSurface const & surface, std::vector<Po
   return {info, maxStepMeters, std::move(samples), statistics};
 }
 ProfileResult CalculatePreferredProfile(IElevationSurface const & fine,IElevationSurface const & coarse,
-    std::vector<Point> const & vertices,double maxStepMeters,std::size_t sampleLimit,std::stop_token stop)
+    std::vector<Point> const & vertices,double maxStepMeters,std::size_t sampleLimit,std::stop_token stop,
+    std::function<void()> const & checkpoint)
 {
+  if(checkpoint) checkpoint();
   auto const positions=SampleProfileGeometry(vertices,maxStepMeters,sampleLimit,stop);
   auto const a=fine.GetInfo(),b=coarse.GetInfo();
   if(a.datum!=Datum::Egm2008 || b.datum!=Datum::Egm2008 ||
@@ -153,6 +155,7 @@ ProfileResult CalculatePreferredProfile(IElevationSurface const & fine,IElevatio
   for(auto const & pos:positions)
   {
     CheckCancelled(stop);
+    if(checkpoint) checkpoint();
     auto const chosen=ReadPreferredHeight(fine,coarse,pos.point,stop);
     auto reading=chosen.reading;
     // Do not turn an installed fine void into evidence of tile absence
@@ -164,6 +167,7 @@ ProfileResult CalculatePreferredProfile(IElevationSurface const & fine,IElevatio
         chosen.coarse?ProfileSource::Fallback:ProfileSource::Primary});
   }
   CheckCancelled(stop);
+  if(checkpoint) checkpoint();
   if(!(a==fine.GetInfo()) || !(b==coarse.GetInfo()))
     throw std::runtime_error("Preferred profile source changed");
   auto const statistics=CalculateStatistics(samples);

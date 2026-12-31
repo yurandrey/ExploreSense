@@ -185,6 +185,11 @@ public class ChartController implements OnChartValueSelectedListener
         values.add(new Entry((float)sample.distanceMeters(),(float)sample.reading().heightMeters()));
       var set=new LineDataSet(values,ELEVATION_PROFILE_POINTS);
       styleDataSet(set,true,run.size()==1);
+      if(run.get(0).source()==app.organicmaps.terrain.TerrainProfile.Source.FALLBACK)
+      {
+        int color=android.graphics.Color.rgb(183,125,43);
+        set.setColor(color);set.setCircleColor(color);
+      }
       sets.add(set);
     }
     var data=new LineData(sets);

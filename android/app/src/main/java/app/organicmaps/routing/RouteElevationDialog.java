@@ -47,6 +47,7 @@ public final class RouteElevationDialog
     catch(IllegalArgumentException ex) { unavailable(activity);return; }
     var context=activity.getApplicationContext();
     String selected=TerrainData.selectedId(context);
+    long revision=TerrainData.renderRevision();
     var stop=new AtomicBoolean();
     var main=new Handler(Looper.getMainLooper());
     var panel=new LinearLayout(activity);
@@ -82,6 +83,10 @@ public final class RouteElevationDialog
         var result=TerrainData.routeProfile(context,selected,vertices,stop::get);
         main.post(()->{
           if(!valid(activity,dialog,id,selected,stop)) return;
+          if(revision!=TerrainData.renderRevision() || (revision&1)!=0)
+          {
+            status.setText(R.string.es_ui_route_dem_changed);return;
+          }
           if(result.permitsMwmFallback())
           {
             status.setText(result.state()==RouteTerrainProfile.State.NO_SELECTION?
@@ -99,6 +104,7 @@ public final class RouteElevationDialog
               status.setText(activity.getString(R.string.es_ui_route_dem_source,
                   p.source().dataset(),p.source().release(),p.requestedMaxStepMeters())+"\n"+
                   activity.getString(R.string.es_ui_route_dem_incomplete,s.availableSamples(),s.totalSamples()));
+              appendSourceDetails(activity,status,p);
               var runs=RouteTerrainProfile.knownRuns(p);
               if(runs.size()>RouteTerrainProfile.MAX_DRAWABLE_RUNS)
                 status.append("\n"+activity.getString(R.string.es_ui_route_dem_fragmented));
@@ -118,7 +124,10 @@ public final class RouteElevationDialog
               View content=LayoutInflater.from(activity).inflate(R.layout.elevation_profile_bottom_sheet,panel,false);
               renderer[0]=new ElevationProfileViewRenderer();
               renderer[0].initialize(content);
-              renderer[0].renderRoute(result.chart());
+              appendSourceDetails(activity,status,p);
+              if(p.fallbackSource()!=null)
+                renderer[0].renderTerrainPartial(p,RouteTerrainProfile.knownRuns(p));
+              else renderer[0].renderRoute(result.chart());
               panel.addView(content);
             }
           }
@@ -133,6 +142,21 @@ public final class RouteElevationDialog
         });
       }
     });
+  }
+
+  private static void appendSourceDetails(Activity activity,TextView status,
+      app.organicmaps.terrain.TerrainProfile.Result profile)
+  {
+    var s=profile.statistics();
+    if(profile.fallbackSource()!=null)
+      status.append("\n"+activity.getString(R.string.es_route_dem_pair_sources,
+          s.availableSamples()-s.fallbackSamples(),s.fallbackSamples()));
+    if(s.sourceTransitions()>0)
+      status.append("\n"+activity.getString(R.string.es_route_dem_transitions,
+          s.sourceTransitions(),100*s.sampledKnownDistanceMeters()/s.distanceMeters()));
+    else if(!s.complete())
+      status.append("\n"+activity.getString(R.string.es_route_dem_partial_stats,
+          100*s.sampledKnownDistanceMeters()/s.distanceMeters()));
   }
 
   /** Only called on GUI after DEM explicitly permitted fallback. Snapshot

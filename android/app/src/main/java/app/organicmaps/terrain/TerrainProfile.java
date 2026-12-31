@@ -13,18 +13,37 @@ public final class TerrainProfile
   public static final int MAX_SAMPLES=20000;
   private TerrainProfile() {}
 
-  public record Sample(TerrainGeometry.Point point,double distanceMeters,TerrainSurface.Reading reading) {}
+  public enum Source { UNAVAILABLE, PRIMARY, FALLBACK }
+  public record Sample(TerrainGeometry.Point point,double distanceMeters,TerrainSurface.Reading reading,Source source)
+  {
+    public Sample(TerrainGeometry.Point point,double distanceMeters,TerrainSurface.Reading reading)
+    { this(point,distanceMeters,reading,reading.available()?Source.PRIMARY:Source.UNAVAILABLE); }
+    public Sample
+    {
+      if(point==null || reading==null || source==null || !(distanceMeters>=0) ||
+          !Double.isFinite(distanceMeters) || reading.available()==(source==Source.UNAVAILABLE))
+        throw new IllegalArgumentException("Invalid profile sample");
+    }
+  }
   public record Statistics(double distanceMeters,double sampledKnownDistanceMeters,
       int availableSamples,int totalSamples,double minimumMeters,double maximumMeters,
-      double knownAscentMeters,double knownDescentMeters)
+      double knownAscentMeters,double knownDescentMeters,int fallbackSamples,int sourceTransitions,
+      double transitionDistanceMeters)
   {
+    public Statistics(double distanceMeters,double sampledKnownDistanceMeters,int availableSamples,int totalSamples,
+        double minimumMeters,double maximumMeters,double knownAscentMeters,double knownDescentMeters)
+    { this(distanceMeters,sampledKnownDistanceMeters,availableSamples,totalSamples,minimumMeters,maximumMeters,
+        knownAscentMeters,knownDescentMeters,0,0,0); }
     /** Complete sampled coverage, not proof of continuous DEM coverage. */
     public boolean complete() { return availableSamples==totalSamples; }
+    public boolean continuous() { return complete() && sourceTransitions==0; }
   }
 
   public record Result(TerrainSurface.Info source,double requestedMaxStepMeters,
-      List<Sample> samples,Statistics statistics)
+      List<Sample> samples,Statistics statistics,TerrainSurface.Info fallbackSource)
   {
+    public Result(TerrainSurface.Info source,double requestedMaxStepMeters,List<Sample> samples,Statistics statistics)
+    { this(source,requestedMaxStepMeters,samples,statistics,null); }
     public Result { samples=List.copyOf(samples); }
   }
 

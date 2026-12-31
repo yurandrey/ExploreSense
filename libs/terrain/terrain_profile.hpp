@@ -5,6 +5,7 @@
 
 #include <vector>
 #include <optional>
+#include <functional>
 
 namespace terrain
 {
@@ -71,5 +72,6 @@ ProfileResult CalculateProfile(IElevationSurface const & surface, std::vector<Po
 // ascent/descent or known-distance statistics. No vertical offset fitting.
 ProfileResult CalculatePreferredProfile(IElevationSurface const & fine,IElevationSurface const & coarse,
     std::vector<Point> const & vertices,double maxStepMeters,
-    std::size_t sampleLimit = kMaxProfileSamples,std::stop_token stop = {});
+    std::size_t sampleLimit = kMaxProfileSamples,std::stop_token stop = {},
+    std::function<void()> const & checkpoint = {});
 }  // namespace terrain

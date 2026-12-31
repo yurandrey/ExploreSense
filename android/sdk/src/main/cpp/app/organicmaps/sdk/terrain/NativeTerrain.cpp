@@ -3,6 +3,9 @@
 #include "terrain/terrain_copernicus_surface.hpp"
 #include "terrain/terrain_raster.hpp"
 #include "terrain/terrain_map_contours.hpp"
+#include "terrain/terrain_profile.hpp"
+#include <algorithm>
+#include <cmath>
 
 #include <bit>
 
@@ -30,6 +33,7 @@ using Session=std::variant<std::unique_ptr<DemSession>,std::unique_ptr<Egm2008Gr
 std::mutex g_mutex;
 std::mutex g_importMutex;
 std::mutex g_contourMutex;
+std::mutex g_profileMutex;
 std::map<jlong,Session> g_sessions;
 jlong g_next=1;
 // Bound aggregate caches and geoid memory, not just individual allocations.
@@ -149,6 +153,96 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeImpo
   catch(std::invalid_argument const &) { Raise(env,"java/lang/IllegalArgumentException","Invalid DEM import argument"); }
   catch(...) { Raise(env,"java/io/IOException","Native DEM import failed"); }
   return -1;
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativePreferredProfile(
+    JNIEnv * env,jclass,jstring root,jstring fallback,jdoubleArray geometry,jdouble step,jlong cache,jobject stop)
+{
+  try
+  {
+    std::unique_lock lock(g_profileMutex,std::try_to_lock);
+    if(!lock.owns_lock()) throw std::runtime_error("Profile worker busy");
+    if(!geometry || !stop || cache<0 || cache>16*1024*1024)
+      throw std::invalid_argument("Invalid profile request");
+    auto const length=env->GetArrayLength(geometry);
+    if(length<4 || length%2!=0 || static_cast<std::size_t>(length)>2*kMaxProfileSamples)
+      throw std::invalid_argument("Profile geometry limit");
+    std::vector<double> pairs(static_cast<std::size_t>(length));
+    env->GetDoubleArrayRegion(geometry,0,length,pairs.data());
+    if(env->ExceptionCheck()) return nullptr;
+    std::vector<Point> points;
+    points.reserve(pairs.size()/2);
+    for(std::size_t i=0;i<pairs.size();i+=2)
+      points.emplace_back(pairs[i],pairs[i+1]);
+    auto cls=env->GetObjectClass(stop);
+    if(!cls) return nullptr;
+    auto method=env->GetMethodID(cls,"getAsBoolean","()Z");
+    env->DeleteLocalRef(cls);
+    if(!method) return nullptr;
+    auto checkpoint=[&] {
+      auto const cancelled=env->CallBooleanMethod(stop,method);
+      if(env->ExceptionCheck()) throw std::runtime_error("Profile checkpoint");
+      if(cancelled==JNI_TRUE)
+      {
+        Raise(env,"java/io/InterruptedIOException","Profile cancelled");
+        throw std::runtime_error("Profile cancelled");
+      }
+    };
+    checkpoint();
+    DemSession fine(Path(env,root),static_cast<std::size_t>(cache));
+    DemSession coarse(Path(env,fallback),static_cast<std::size_t>(cache));
+    if(fine.catalog->Manifest().Product()!=CopernicusProduct::Glo30 ||
+       coarse.catalog->Manifest().Product()!=CopernicusProduct::Glo90)
+      throw std::invalid_argument("Preferred profile product order");
+    auto const profile=CalculatePreferredProfile(fine.surface,coarse.surface,points,step,kMaxProfileSamples,{},checkpoint);
+    auto const & s=profile.statistics;
+    // The existing conservative sampled absence rule, over BOTH immutable
+    // inventories. Hold both leases until the proof and packet finish.
+    bool absent=std::all_of(profile.samples.begin(),profile.samples.end(),
+        [](auto const & p){return p.reading.status==ReadingStatus::NoTile;});
+    if(absent)
+    {
+      std::array<bool,180> bands{};
+      for(auto const * catalog:{fine.catalog.get(),coarse.catalog.get()})
+        for(auto key:catalog->Coverage().tiles)
+          bands.at(static_cast<std::size_t>(key.South()+90))=true;
+      for(auto const & sample:profile.samples)
+      {
+        checkpoint();
+        auto const & p=sample.point;
+        int const south=std::min(89,static_cast<int>(std::floor(p.latitude())));
+        int const west=static_cast<int>(std::floor(p.longitude()));
+        for(int lat=std::max(-90,south-1);lat<=std::min(89,south+1);++lat)
+        {
+          if(std::abs(p.latitude())>=89)
+            absent=absent && !bands.at(static_cast<std::size_t>(lat+90));
+          else
+            for(int dx=-1;dx<=1;++dx)
+            {
+              TileKey const key(lat,(west+dx+540)%360-180);
+              absent=absent && !fine.catalog->Contains(key) && !coarse.catalog->Contains(key);
+            }
+        }
+        if(!absent) break;
+      }
+    }
+    std::vector<double> packet{1.0,static_cast<double>(profile.samples.size()),s.distanceMeters,
+        s.sampledKnownDistanceMeters,static_cast<double>(s.availableSamples),s.minimumMeters,
+        s.maximumMeters,s.knownAscentMeters,s.knownDescentMeters,static_cast<double>(s.fallbackSamples),
+        static_cast<double>(s.sourceTransitions),s.transitionDistanceMeters,absent?1.0:0.0};
+    packet.reserve(13+6*profile.samples.size());
+    for(auto const & p:profile.samples)
+      packet.insert(packet.end(),{p.point.latitude(),p.point.longitude(),p.distanceMeters,
+          static_cast<double>(p.reading.status),p.reading.heightMeters,static_cast<double>(p.source)});
+    checkpoint();
+    auto result=env->NewDoubleArray(static_cast<jsize>(packet.size()));
+    if(result) env->SetDoubleArrayRegion(result,0,static_cast<jsize>(packet.size()),packet.data());
+    return result;
+  }
+  catch(std::bad_alloc const &) { Raise(env,"java/lang/OutOfMemoryError","Profile allocation"); }
+  catch(std::invalid_argument const &) { Raise(env,"java/lang/IllegalArgumentException","Invalid profile request"); }
+  catch(...) { Raise(env,"java/io/IOException","Preferred profile unavailable"); }
+  return nullptr;
 }
 
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeContourFrame(
