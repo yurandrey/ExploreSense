@@ -354,6 +354,14 @@ public final class NativeTerrain
     private long handle;
     private Geoid(File file) throws IOException
     { handle=nativeOpenGeoid(file.getCanonicalPath()); }
+    private Geoid(long shared) { handle=shared; }
+    /** Own another reference to this exact verified immutable grid.
+     * No file I/O or copy of the raster; close each handle independently. */
+    public synchronized Geoid share() throws IOException
+    {
+      if(handle==0) throw new IllegalStateException("Closed geoid session");
+      return new Geoid(nativeShareGeoid(handle));
+    }
     public synchronized double orthometricHeight(double latitude,double longitude,
         double ellipsoidMeters) throws IOException
     {
@@ -469,6 +477,7 @@ public final class NativeTerrain
       java.util.function.BooleanSupplier stop) throws IOException;
   private static native long nativeOpenSurface(String path,long cacheBytes) throws IOException;
   private static native long nativeOpenGeoid(String path) throws IOException;
+  private static native long nativeShareGeoid(long handle) throws IOException;
   private static native String[] nativeInfo(long handle) throws IOException;
   private static native double[] nativeElevation(long handle,double latitude,double longitude) throws IOException;
   private static native double[] nativeDirectionalSlope(double maximumPercent,double uphillAzimuth,double travelAzimuth);

@@ -56,6 +56,14 @@ public final class GeoidData
     catch(IOException failure) { CACHE.close();throw failure; }
   }
 
+  /** Worker-only: pin a verified immutable grid for a recording session.
+   * The returned owner must close it. No disk access on per-fix conversion. */
+  public static synchronized app.organicmaps.sdk.terrain.NativeTerrain.Geoid openTrackSnapshot(Context context)
+      throws IOException
+  {
+    return CACHE.snapshot(Egm2008Resource.destination(directory(context)));
+  }
+
   /** No background acquisition: only an explicit download action calls this. */
   public static synchronized boolean install(Context context,BooleanSupplier stop) throws IOException
   {

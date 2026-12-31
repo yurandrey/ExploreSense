@@ -167,6 +167,18 @@ public final class NativeTerrainBridgeTest
         assertEquals(TerrainGrid.Datum.EGM2008,result.datum());
         assertEquals(javaGrid.orthometricHeight(p,123),result.meters(),1e-8);
       }
+      try(var pinned=cache.snapshot(file))
+      {
+        cache.close();
+        assertEquals(javaGrid.orthometricHeight(point,123),
+            pinned.orthometricHeight(point.latitude(),point.longitude(),123),1e-8);
+        // The recording snapshot remains valid when the cache is invalidated.
+        cache.verify(file);
+        cache.close();
+        assertEquals(javaGrid.orthometricHeight(point,123),
+            pinned.orthometricHeight(point.latitude(),point.longitude(),123),1e-8);
+      }
+      cache.verify(file);
       Thread.currentThread().interrupt();
       try { assertThrows(java.io.InterruptedIOException.class,()->cache.normalize(file,ellipsoid,point)); }
       finally { Thread.interrupted(); }

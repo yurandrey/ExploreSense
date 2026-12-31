@@ -61,6 +61,9 @@ final class NativeGeoidCache implements AutoCloseable
 
   synchronized void verify(File requested) throws IOException { ensure(requested); }
 
+  synchronized NativeTerrain.Geoid snapshot(File requested) throws IOException
+  { return ensure(requested).share(); }
+
   synchronized HeightReference.Height normalize(File requested,HeightReference.Height height,
       TerrainGeometry.Point point) throws IOException
   {

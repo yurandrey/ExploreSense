@@ -1,5 +1,9 @@
 # ExploreSense V0.5 — offline terrain
 
+## Android track geoid snapshot compatibility — 2026-12-31
+
+Emulator 52887027120 reached app Java compilation after NDK decimal repair; failed at obsolete GeoidData.load call in TrackRecordingService. Native verified geoid grid now supports independent shared immutable references within the existing bounded registry; cache invalidation/close does not invalidate a pinned recording grid. Worker-only snapshot acquisition; foreground service owns and releases its reference on restart/destroy/stale callback; per-fix arithmetic without disk/network, missing/failed conversion stays NaN. No datum/format or track quality changes. Existing geoid bridge test extended to verify lifetime after cache close. Retry emulator with latest independent viewshed channel; no installable APK. New checks pending.
+
 ## V0.5.3 — independent transient viewshed renderer channel
 
 Reuse Drape TerrainRasterRenderer for a second independent texture channel above thematic tint and below contours/labels. Each channel has separate MapTileDriver, tickets, frame revisions, CPU and GPU caches; shared JNI marshalling, same nearest filtering and context cleanup. Main-thread TerrainViewshedController owns a foreground request generation, DEM revision and immutable grid; reject old results, cancel pending projection on replacement, clear on pause/source change, no disk cache. MwmActivity lifecycle connected; map calculation controls still pending. New portable dual-channel regression assertions, Android/graphics build not yet verified. Previous stateless bridge passed Core Check 52887299732 and Repository Check 52887299793; previous parser emulator still building at slice start. No user APK or new emulator request.

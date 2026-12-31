@@ -31,7 +31,8 @@ struct DemSession
     : catalog(std::make_shared<CopernicusCatalog>(std::make_shared<FileTerrainDirectory>(root),cache)),
       surface(catalog) {}
 };
-using Session=std::variant<std::unique_ptr<DemSession>,std::unique_ptr<Egm2008Grid>>;
+using GeoidSnapshot=std::shared_ptr<Egm2008Grid const>;
+using Session=std::variant<std::unique_ptr<DemSession>,GeoidSnapshot>;
 std::mutex g_mutex;
 std::mutex g_importMutex;
 std::mutex g_contourMutex;
@@ -122,6 +123,14 @@ template<class T> T & Get(jlong handle)
   auto * value=std::get_if<std::unique_ptr<T>>(&it->second);
   if(!value) throw std::logic_error("Wrong session type");
   return **value;
+}
+GeoidSnapshot GetGeoid(jlong handle)
+{
+  auto it=g_sessions.find(handle);
+  if(it==g_sessions.end()) throw std::logic_error("Closed session");
+  auto const * value=std::get_if<GeoidSnapshot>(&it->second);
+  if(!value) throw std::logic_error("Wrong session type");
+  return *value;
 }
 // Canonical numeric key, not platform byte order or textual floats.
 // Bump the generation domain on ANY change to raster math, palette,
@@ -567,7 +576,15 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeOpe
 {
   return Guard<jlong>(env,0,[&] {
     CheckCapacity();
-    return Add(std::make_unique<Egm2008Grid>(OpenInstalledGeoid(Path(env,path))));
+    return Add(std::make_shared<Egm2008Grid const>(OpenInstalledGeoid(Path(env,path))));
+  });
+}
+JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeShareGeoid(
+    JNIEnv * env,jclass,jlong handle)
+{
+  return Guard<jlong>(env,0,[&] {
+    CheckCapacity();
+    return Add(GetGeoid(handle));
   });
 }
 JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeInfo(
@@ -696,9 +713,20 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_na
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeOrthometric(
     JNIEnv * env,jclass,jlong handle,jdouble lat,jdouble lon,jdouble height)
 {
-  return Guard<jdouble>(env,std::numeric_limits<double>::quiet_NaN(),[&] {
-    return Get<Egm2008Grid>(handle).OrthometricHeight(Point(lat,lon),height);
-  });
+  try
+  {
+    GeoidSnapshot grid;
+    {
+      std::lock_guard lock(g_mutex);
+      grid=GetGeoid(handle);
+    }
+    // Immutable grid remains alive independently of registry operations.
+    return grid->OrthometricHeight(Point(lat,lon),height);
+  }
+  catch(std::invalid_argument const &) { Raise(env,"java/lang/IllegalArgumentException","Invalid geoid argument"); }
+  catch(std::logic_error const &) { Raise(env,"java/lang/IllegalStateException","Invalid native geoid session"); }
+  catch(...) { Raise(env,"java/io/IOException","Native geoid unavailable"); }
+  return std::numeric_limits<double>::quiet_NaN();
 }
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeRasterLegend(
     JNIEnv * env,jclass,jint layer)

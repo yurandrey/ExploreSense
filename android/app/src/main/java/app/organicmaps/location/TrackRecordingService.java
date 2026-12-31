@@ -46,6 +46,7 @@ public class TrackRecordingService extends Service implements LocationListener
   private static final String START_TOKEN = "es_track_start_token";
   private long mStartToken = -1;
   private app.organicmaps.measurements.PhoneMeasurements.Subscription mMeasurements;
+  private app.organicmaps.sdk.terrain.NativeTerrain.Geoid mTrackGeoid;
 
   @Nullable
   @Override
@@ -143,6 +144,7 @@ public class TrackRecordingService extends Service implements LocationListener
     mWarningBuilder = null;
     TrackRecorder.serviceStopped(mStartToken);
     if (mMeasurements!=null) { mMeasurements.close(); mMeasurements=null; }
+    if (mTrackGeoid!=null) { mTrackGeoid.close(); mTrackGeoid=null; }
     // Explicit save/discard already stops the native tracker. An unexpected service
     // shutdown must retain the unfinished session flag and file for recovery.
     if (MwmApplication.from(this).getOrganicMaps().arePlatformAndCoreInitialized())
@@ -214,17 +216,27 @@ public class TrackRecordingService extends Service implements LocationListener
     mMeasurements=phone.subscribe(app.organicmaps.sdk.location.TrackMeasurements.quantities(
         TrackRecorder.selectedMeasurements()));
     TrackRecorder.setMeasurementSource(token,phone::latestForTrack);
-    // Load the immutable geoid once off the UI thread. GNSS EGM2008 is
-    // captured automatically when the local model and fix quality permit.
-    // Missing/corrupt resource leaves gaps; this path never downloads it.
+    // Pin the verified native grid once off the UI thread. GNSS EGM2008
+    // is captured only when the local model and fix quality permit.
+    // No disk access or downloads for accepted fixes.
+    TrackRecorder.setAltitudeNormalizer(token,null);
+    if(mTrackGeoid!=null) { mTrackGeoid.close();mTrackGeoid=null; }
     var context=getApplicationContext();
     app.organicmaps.sdk.util.concurrency.ThreadPool.getStorage().execute(()->{
       try
       {
-        var grid=app.organicmaps.terrain.GeoidData.load(context);
-        new android.os.Handler(android.os.Looper.getMainLooper()).post(()->
-            TrackRecorder.setAltitudeNormalizer(token,(lat,lon,height)->grid.orthometricHeight(
-                new app.organicmaps.terrain.TerrainGeometry.Point(lat,lon),height)));
+        var grid=app.organicmaps.terrain.GeoidData.openTrackSnapshot(context);
+        boolean posted=new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
+          if(mStartToken!=token || !TrackRecorder.isCurrentStart(token))
+          { grid.close();return; }
+          if(mTrackGeoid!=null) mTrackGeoid.close();
+          mTrackGeoid=grid;
+          TrackRecorder.setAltitudeNormalizer(token,(lat,lon,height)->{
+            try { return grid.orthometricHeight(lat,lon,height); }
+            catch(java.io.IOException | RuntimeException failure) { return Double.NaN; }
+          });
+        });
+        if(!posted) grid.close();
       }
       catch (java.io.IOException | RuntimeException e)
       { android.util.Log.w(TAG,"Offline track geoid unavailable",e); }
