@@ -9,6 +9,17 @@ or on first entry into the mode, and use separate detailed regional data.
 Target approximately 500 MB–1 GB for the global download. The ordinary
 offline vector map must remain usable without this optional download.
 
+User clarification: derive the global overview textures from the same
+Sentinel-2 mosaic as the detailed regional imagery, not a separate NASA
+basemap. Preprocess once and host in the public project repository's
+Release assets (not Git history); the app downloads those assets directly.
+User approved all proposed 3D functions and expects all existing and planned
+2D capabilities to work in 3D wherever applicable. User asks whether to
+replace distinct 2D mode with a fixed-nadir view of the same renderer.
+Recommendation: one renderer long term, with top-down/tilt camera presets;
+removal of legacy Drape is conditional on measured functional and runtime
+parity and is not yet authorized as an immediate implementation change.
+
 This is a proposal for later development, not a current release requirement,
 completed renderer or final data format. Current Qt Quick Android real-map
 qualification remains the priority.
@@ -17,7 +28,11 @@ qualification remains the priority.
 
 - Use one shared, platform-neutral C++23 globe/terrain engine and the common
   adaptive QML interface on Android/Linux/Windows if that GUI experiment
-  passes. Keep the existing 2D Drape view and shared data/workspace.
+  passes. Retain existing 2D Drape during development and qualification,
+  with shared data/workspace. Prefer one final globe renderer for both
+  overhead navigation and tilted views, rather than two parallel user-facing
+  rendering implementations. Do not remove the existing renderer until all
+  required layers, offline operation, interactions and performance pass.
 - Evaluate a six-face cube-sphere quadtree with hierarchical tiles, screen-space
   geometric error and frustum/horizon culling. It avoids Web Mercator's polar
   limit and supports the whole globe. Handle shared vertices/texture borders,
@@ -36,9 +51,17 @@ qualification remains the priority.
   Sea surface may be rendered at H=0; it is not bathymetry. Missing land
   samples are not zero. Copernicus is a DSM, not individual building meshes,
   tree geometry, caves or photogrammetry.
-- Separate texture resolution from elevation resolution. Candidate overview
-  image NASA Blue Marble Next Generation base image without baked hillshade;
-  optional regional Sentinel-2 imagery. Region DEM GLO30 preferred, GLO90
+- Separate texture resolution from elevation resolution. Use a single pinned
+  Sentinel-2 mosaic release/product with identical color processing, pixel
+  registration, ocean mask and coverage for coarse and fine imagery.
+  Derive the global pyramid from that mosaic by antialiased downsampling;
+  regional imagery selects finer levels of the same pyramid. Crossfade
+  valid parent/child imagery and retain parent when children are missing.
+  Keep dataset identity in manifests; no silently mixing different years.
+  Sentinel-2 coverage is not literally every ocean/polar pixel: use a
+  consistent explicitly identified water/no-imagery/polar treatment across
+  levels, no fabricated detail. Avoid separate Blue Marble overview.
+  Region DEM GLO30 preferred, GLO90
   fallback with explicit provenance. Coarse globe data is visual only: do not
   silently use it for visibility, slope, altitude profiles, route planning,
   or local sunrise/sunset computations. Existing precise analysis stays on
@@ -47,8 +70,9 @@ qualification remains the priority.
   no commitment to a codec or GPU backend until benchmark. Terrain lossless
   delta/bit-pack plus bounded compression, indexed chunks. Reuse existing
   renderer and data services where feasible rather than forcing current
-  planar Mercator Drape to pretend to be a globe. A separate view renderer
-  must share the same map state/points/routes/tracks/layers.
+  planar Mercator Drape to pretend to be a globe. During transition the new
+  renderer shares the same map state/points/routes/tracks/layers. In the
+  final unified renderer these are the same scene, not copied between modes.
 
 ## Illustrative size budget (decimal MB, not measured)
 
@@ -77,8 +101,10 @@ artifacts. Proposed indexed packages (e.g. 64–128 MB chunks, no one-file-per-t
 API calls), version/coverage/datum/source/license/byte count and SHA-256
 manifest; validate against trusted release metadata, resume and check each
 chunk, atomic activation and sufficient disk budget. Download only after
-explicit consent; optional first-launch offer, 2D app works without the
-bundle. No location transmission for global download, no continuous tile
+explicit consent; optional first-launch offer. Vector navigation must work
+without this bundle, even with the final unified renderer: use the reference
+ellipsoid with OSM vector styling and locally installed regional DEM if
+available, no required satellite texture or global relief download. No location transmission for global download, no continuous tile
 requests, telemetry or hidden sync. Regional packs follow existing managed
 download system and no extra automatic downloads from camera movement.
 Keep alternate mirror support as future contingency for GitHub availability.
@@ -91,23 +117,45 @@ total release/bandwidth quota: https://docs.github.com/en/repositories/releasing
 Copernicus GLO30/GLO90 free license, distinct terms and required
 attribution/disclaimer for redistribution and derived products:
 https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
-NASA Blue Marble Next Generation overview and credit requirements:
-https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/
-EOX 2016 CC BY 4.0 release is a candidate for regional imagery; 2018–2025
+EOX 2016 CC BY 4.0 release is a candidate for the single global/regional
+imagery pyramid; 2018–2025
 EOX mosaics have NC-SA conditions, not automatically suitable for unrestricted
 open-source data distribution. Check exact product/download license and
 provenance, retain attribution and separate data licenses before publication:
 https://cloudless.eox.at/license-non-commercial
 https://eox.at/2017/08/sentinel-2-global-cloudless-mosaic
 https://cloudless.eox.at/documentation/license
+https://cloudless.eox.at/pricing
+https://cloudless.eox.at/documentation/product-list
+Use a redistribution-authorized bulk source, not an assumed right to mass
+harvest public map tiles. Same Sentinel-2 raw source alone does not ensure
+matching color or acquisition dates. The exact mosaic release, coverage,
+access mechanism and redistribution terms remain to be qualified.
 
 ## Suggested user functionality
 
-- 2D / 3D switch, orbit, pan, zoom, tilt, north reset, fit route and point.
+- One scene and camera, overhead (nadir)/free tilt presets, orbit, pan,
+  zoom, north reset, fit route and point, independent tilt lock and quick
+  return to overhead. Tilt 0 degrees is down along the reference ellipsoid
+  normal at the camera target, not the local terrain normal. Keep heading
+  independent. Evaluate local orthographic/weak-perspective navigation
+  view and perspective globe view in the same renderer, with continuous
+  framing. Nadir perspective alone is not a flat projected map: terrain
+  introduces displacement and occlusion, and globe curvature changes scale.
+  For strict cartographic reading evaluate an optional flattened display
+  preset inside the same engine, not a second application or parallel
+  geometry/data pipeline; do not silently change analysis heights.
 - True height or exaggerated visual relief; textures off, hypsometric colors,
   hillshade, contours, slope/aspect, existing viewshed and solar visibility
   overlays, route/track/point geometry projected onto surface.
-- Retain selection, camera location and local analysis when switching views.
+- Preserve all existing and planned map functionality, including vector-only
+  map, labels, routing/ruler, elevation charts, map grids, points, tracks,
+  routes, terrain overlays, astronomy, visibility and offline downloads.
+  Maintain screen-readable symbols/labels and hit-testing; compute geographic
+  distance/bearing/area from geodetic coordinates, not pixels. Preserve
+  selection, camera target, approximate ground scale and local analysis when
+  changing camera preset. Top-down mode must stay useful for navigation with
+  tilt locked, north-up or heading-up; no forced satellite view.
   Show coverage and actual regional resolution, no false local detail.
 - Future regional route-corridor download and shared offline management.
 
@@ -121,7 +169,11 @@ https://cloudless.eox.at/documentation/license
 3. Regional height/texture substitution and route/point layers. Demonstrate
    no duplicate DEM, clear fallback and no unexpected HTTP.
 4. Android Pixel 9a and Windows actual rendering, gestures, lifecycle,
-   memory and GPU load, thermal/power/frame-time measurements, 2D/3D parity.
+   memory and GPU load, thermal/power/frame-time measurements, complete
+   legacy Drape feature and cartographic parity for top-down navigation,
+   including vector-only without optional global pack. Compare accuracy,
+   usability, device performance and offline resource requirements. Only
+   after these pass decide whether to retire legacy rendering.
 5. Optional consent/download/resume/remove/update and documented offline use.
 
 No choice here supersedes the existing terrain analytic data format, current

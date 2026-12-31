@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Future 3D globe — unified view and Sentinel imagery direction (2026-12-31)
+
+User explicitly wants one Sentinel-2 mosaic across global overview and detailed regional textures, preprocessed lower-resolution package downloaded directly from public GitHub Release assets (not Git history), and approves previously proposed 3D functions plus parity with all existing/planned 2D features. User asks about replacing separate 2D view with fixed overhead camera. Recommended final architecture is one scene/renderer with overhead and free-tilt presets, independent tilt lock, vector-only ellipsoid fallback without optional global pack, geodetic measurement and shared layers. Legacy Drape remains until complete functional, cartographic and measured performance parity; immediate removal not approved. Same-source release/color/ocean mask, LOD transitions, polar/missing coverage and redistribution qualification documented in EXPLORESENSE_3D_GLOBE_PLAN.md. No implementation, data acquisition, APK or release in this documentation-only step; existing Qt Quick work priority unchanged.
+
 ## Future feature proposal — offline 3D Earth and terrain (2026-12-31)
 
 User proposed a Google Earth-like offline global view, with a preprocessed coarse world elevation + satellite package distributed via GitHub on explicit first-use/first-launch consent, roughly 500 MB–1 GB, and downloadable detailed regional data. Record in [EXPLORESENSE_3D_GLOBE_PLAN.md](EXPLORESENSE_3D_GLOBE_PLAN.md) as a future design proposal; no change to current Qt Quick qualification or build priority. Proposed cube-sphere LOD, size assumptions, visualization-only coarse heights, regional DEM reuse, coordinate reference, offline/privacy and data licensing gates are preliminary, not a final format or benchmark. No datasets downloaded or published in this documentation checkpoint.
