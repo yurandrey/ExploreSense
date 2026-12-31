@@ -87,9 +87,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t apks < <(find "$RUNNER_TEMP/quick-arm64" -type f -name '*.apk')
-          test "${#apks[@]}" -eq 1
-          apk="${apks[0]}"
+          # Qt/Gradle may retain additional copies and intermediate APKs.
+          # Audit only the final signed debug output, never an arbitrary match.
+          apk="$RUNNER_TEMP/quick-arm64/android-build/build/outputs/apk/debug/android-build-debug.apk"
+          if [[ ! -s "$apk" ]]; then
+            find "$RUNNER_TEMP/quick-arm64" -type f -name '*.apk' -print
+            echo "::error::Expected final Gradle APK missing: $apk"
+            exit 1
+          fi
+          echo "Auditing $apk"
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/quick-apk-badging.txt"
           grep -q "^package: name='org.exploresense.quickprototype'" "$RUNNER_TEMP/quick-apk-badging.txt"

@@ -42,8 +42,9 @@ ADB diagnostics (local, no upload):
 
 The fixture's CPU/GPU usage cannot be used as a navigation power estimate.
 It draws synthetic frames, intentionally uses glFinish, and does not run
-Drape's map worker threads. The counters count successful texture transfers,
-not distinct map frames or display refreshes.
+Drape's map worker threads. The GPU-copy counter counts actual transfers, not display refreshes.
+In the idle-copy build it should stabilize while the fixture is stationary
+and increase after input or producer recreation. The polling timer still runs.
 
 ## B. Real Drape on Linux (separate gate)
 

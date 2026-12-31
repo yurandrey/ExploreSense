@@ -20,7 +20,7 @@ public:
   void PrepareToShutdown();
 
   bool AcquireFrame();
-  bool VisitFrame(std::function<bool(GLuint, QSize)> const & visitor);
+  bool VisitFrame(std::function<bool(GLuint, QSize, uint64_t)> const & visitor);
   GLuint GetTextureHandle() const;
   QRectF const & GetTexRect() const;
 

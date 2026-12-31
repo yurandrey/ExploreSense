@@ -5,6 +5,7 @@
 #include <QPointF>
 #include <QString>
 #include <functional>
+#include <cstdint>
 #include <memory>
 
 namespace es::quick
@@ -14,7 +15,8 @@ namespace es::quick
 class FrameSource
 {
 public:
-  using Visitor = std::function<bool(GLuint, QSize)>;
+  // Sequence is nonzero and identifies the pixels within a producer lifetime.
+  using Visitor = std::function<bool(GLuint, QSize, uint64_t)>;
   virtual ~FrameSource() = default;
   virtual bool start(QOpenGLContext & consumer, QSize size, qreal scale) = 0;
   virtual void stop() = 0;

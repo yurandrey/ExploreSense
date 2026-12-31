@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Qt Quick — Android package and idle-copy checkpoint (2026-12-31)
+
+Android run 52966738019 successfully compiled/linked and produced debug APK, but audit stopped at unique APK search before manifest inspection. Explicit final Gradle output path, retain strict audit. Windows and Linux fixture passed, real-map Linux job still running. Add published frame sequence and extent in existing Qt context producer, source-start plus sequence identity on QML consumer, skip redundant GPU blits and glFinish, keep immutable copy on destination, force copy after resize/recreation. Fixture dirty tracking and idle/input regression. No measured battery claim, timer remains. APK not yet accepted or uploaded; production GUI unchanged.
+
 ## Qt Quick — real Drape runtime checkpoint (2026-12-31)
 
 Windows x64 link 52965732898 and Linux real Drape link / shared-context fixture 52965732908 passed. Android 52965732898 configured CMake and compiled all but map_item.cpp: Qt GLES2 headers omit four core GLES3 framebuffer enums. Use common typed Khronos enum values with desktop static assertions and explicit GL3 runtime gate; no GPU-path change. Add real Drape offline smoke to Linux CI: generate matching map resources, SHA256 diagnostics, verify World/WorldCoasts registrations and visible pixel changes on zoom/pan, compact resize and source recreation, retain screenshots. Run unprivileged inside isolated network namespace; no actual map runtime success claimed yet. Android APK not yet produced. Existing GUI remains unchanged.

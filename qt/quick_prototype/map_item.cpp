@@ -32,6 +32,8 @@ struct TextureNode final : QSGSimpleTextureNode
 {
   std::unique_ptr<QOpenGLFramebufferObject> target;
   bool hasFrame=false;
+  uint64_t sequence=0;
+  int producerStart=0;
   bool initialize(QQuickWindow * window,QSize size)
   {
     target=std::make_unique<QOpenGLFramebufferObject>(size);
@@ -187,15 +189,20 @@ QSGNode * MapItem::updatePaintNode(QSGNode * previous,UpdatePaintNodeData *)
     if(!ok) { delete node;return nullptr; }
   }
   node->setRect(boundingRect());
-  bool const ready=m_source->visit([&](GLuint texture,QSize extent)
-  { return copyTexture(texture,extent,*node->target); });
-  if(ready)
+  m_source->visit([&](GLuint texture,QSize extent,uint64_t sequence)
   {
+    if(sequence==0) return false;
+    if(node->hasFrame && node->producerStart==m_starts && node->sequence==sequence)
+      return true; // Already copied: no GL work for unchanged pixels.
+    if(!copyTexture(texture,extent,*node->target)) return false;
     node->hasFrame=true;
+    node->producerStart=m_starts;
+    node->sequence=sequence;
     ++m_frames;
     node->markDirty(QSGNode::DirtyMaterial);
-  }
-  else if(!node->hasFrame)
+    return true;
+  });
+  if(!node->hasFrame || node->producerStart!=m_starts)
   { delete node;return nullptr; }
   return node;
 }

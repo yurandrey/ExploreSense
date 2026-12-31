@@ -42,7 +42,7 @@ QRectF const & QtOGLContextFactory::GetTexRect() const
   return m_drawContext->GetTexRect();
 }
 
-bool QtOGLContextFactory::VisitFrame(std::function<bool(GLuint, QSize)> const & visitor)
+bool QtOGLContextFactory::VisitFrame(std::function<bool(GLuint, QSize, uint64_t)> const & visitor)
 {
   auto * context = m_visitContext.load(std::memory_order_acquire);
   // Consumer is on the GUI thread. Engine must be joined before factory deletion.

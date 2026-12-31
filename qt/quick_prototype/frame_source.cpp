@@ -32,6 +32,7 @@ public:
     if (!m_surface->isValid() || !m_producer->create() ||
         !QOpenGLContext::areSharing(&consumer, m_producer.get()))
     { stop(); return false; }
+    m_dirty=true;
     return true;
   }
   void stop() override
@@ -49,12 +50,15 @@ public:
     m_producer.reset();
     m_surface.reset();
     m_consumer = nullptr;
+    m_dirty=true;
   }
   void resize(QSize) override {}
   bool visit(Visitor const & visitor) override
   {
     if (!m_consumer || QOpenGLContext::currentContext() != m_consumer)
       return false;
+    if (!m_dirty && m_frame && m_frame->isValid())
+      return visitor(m_frame->texture(),m_frame->size(),m_sequence);
     auto * surface = m_consumer->surface();
     if (!surface || !m_producer->makeCurrent(m_surface.get()))
       return false;
@@ -85,19 +89,24 @@ public:
     }
     m_producer->doneCurrent();
     if (!m_consumer->makeCurrent(surface)) return false;
-    return valid && visitor(m_frame->texture(),m_frame->size());
+    if (!valid) return false;
+    m_dirty=false;
+    ++m_sequence;
+    return visitor(m_frame->texture(),m_frame->size(),m_sequence);
   }
   void pan(double dx,double dy) override
-  { m_x=std::clamp(m_x+dx,-124.0,124.0);m_y=std::clamp(m_y-dy,-124.0,124.0); }
+  { m_x=std::clamp(m_x+dx,-124.0,124.0);m_y=std::clamp(m_y-dy,-124.0,124.0);m_dirty=true; }
   void zoom(double factor,double,double) override
-  { m_zoom=std::clamp(m_zoom*factor,.25,1.0); }
-  void rotate(double degrees) override { m_x=std::clamp(m_x+degrees,-124.0,124.0); }
+  { m_zoom=std::clamp(m_zoom*factor,.25,1.0);m_dirty=true; }
+  void rotate(double degrees) override { m_x=std::clamp(m_x+degrees,-124.0,124.0);m_dirty=true; }
 private:
   QOpenGLContext * m_consumer=nullptr;
   std::unique_ptr<QOffscreenSurface> m_surface;
   std::unique_ptr<QOpenGLContext> m_producer;
   std::unique_ptr<QOpenGLFramebufferObject> m_frame;
   double m_x=0,m_y=0,m_zoom=1;
+  bool m_dirty=true;
+  uint64_t m_sequence=0;
 };
 }
 std::unique_ptr<FrameSource> makeFixture() { return std::make_unique<Fixture>(); }

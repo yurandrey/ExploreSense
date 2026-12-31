@@ -102,8 +102,18 @@ int main(int argc,char ** argv)
         QTimer::singleShot(1500,&app,[&app,map,verify,starts,frames]{
           if(map->sourceStarts()<=starts || map->frameCount()<=frames || !verify())
           { qCritical()<<"GPU producer recreation failed";app.exit(6);return; }
-          qInfo()<<"ExploreSense Quick smoke: GPU texture, orientation, layout and producer recreation PASS";
-          app.exit(0);
+          int const idleCopies=map->frameCount();
+          QTimer::singleShot(800,&app,[&app,map,verify,idleCopies]{
+            if(!verify() || map->frameCount()!=idleCopies)
+            { qCritical()<<"Unchanged fixture caused redundant GPU copies";app.exit(7);return; }
+            map->zoom(.5,map->width()/2,map->height()/2);
+            QTimer::singleShot(800,&app,[&app,map,verify,idleCopies]{
+              if(!verify() || map->frameCount()<=idleCopies)
+              { qCritical()<<"Changed fixture did not trigger GPU copy";app.exit(8);return; }
+              qInfo()<<"ExploreSense Quick smoke: GPU texture, orientation, layout, recreation and idle-copy suppression PASS";
+              app.exit(0);
+            });
+          });
         });
       });
     });

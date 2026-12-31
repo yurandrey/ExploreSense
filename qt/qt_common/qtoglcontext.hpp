@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <functional>
+#include <cstdint>
 #include <memory>
 #include <mutex>
 
@@ -29,7 +30,7 @@ public:
 
   bool AcquireFrame();
   // Experimental Quick consumer: hold ownership through GPU copy completion.
-  bool VisitFrame(std::function<bool(GLuint, QSize)> const & visitor);
+  bool VisitFrame(std::function<bool(GLuint, QSize, uint64_t)> const & visitor);
   GLuint GetTextureHandle() const;
   QRectF const & GetTexRect() const;
 
@@ -42,6 +43,10 @@ private:
   std::unique_ptr<QOpenGLFramebufferObject> m_acquiredFrame;
   QRectF m_acquiredFrameRect = QRectF(0.0, 0.0, 0.0, 0.0);
   QRectF m_frameRect = QRectF(0.0, 0.0, 0.0, 0.0);
+  QRectF m_frontFrameRect;
+  uint64_t m_frontSequence = 0;
+  uint64_t m_acquiredSequence = 0;
+  uint64_t m_sequence = 0;
   bool m_frameUpdated = false;
 
   std::atomic<bool> m_isContextAvailable;
