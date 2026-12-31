@@ -61,6 +61,26 @@ Point::Point(double latitude, double longitude)
     m_longitude = 0.0;
 }
 
+EarthPosition ToEarthPosition(Point const & point,double ellipsoidalMeters)
+{
+  // Domain deliberately covers terrestrial mapping and orbital cameras,
+  // not ambiguous points near the ellipsoid center.
+  if(!(ellipsoidalMeters>=-100000.0 && ellipsoidalMeters<=1000000000.0))
+    throw std::invalid_argument("Invalid ellipsoidal height for Earth position");
+  double constexpr axis=6378137.0;
+  double constexpr flattening=1.0/298.257223563;
+  double constexpr e2=flattening*(2-flattening);
+  if(std::abs(point.latitude())==90.0)
+    return {0,0,std::copysign(axis*(1-flattening)+ellipsoidalMeters,point.latitude())};
+  double constexpr rad=std::numbers::pi_v<double>/180.0;
+  double const latitude=point.latitude()*rad,longitude=point.longitude()*rad;
+  double const sine=std::sin(latitude),cosine=std::cos(latitude);
+  double const normal=axis/std::sqrt(1-e2*sine*sine);
+  return {(normal+ellipsoidalMeters)*cosine*std::cos(longitude),
+          (normal+ellipsoidalMeters)*cosine*std::sin(longitude),
+          (normal*(1-e2)+ellipsoidalMeters)*sine};
+}
+
 double Distance(Point const & from, Point const & to)
 {
   // Identical coordinates have exactly zero distance, irrespective of

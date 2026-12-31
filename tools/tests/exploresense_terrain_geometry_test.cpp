@@ -324,12 +324,46 @@ void PreferredDemTests()
   Check(unavailable.coarse && unavailable.fineMissing==ReadingStatus::NoData &&
         unavailable.reading.status==ReadingStatus::NoTile &&
         std::isnan(unavailable.reading.heightMeters),"Missing both remains unknown");
+  // Height batches preserve source and missing reason independently of
+  // the future mesh. Negative and zero heights are valid readings.
+  std::array<Point,3> const heightPoints{point,Point(0,.001),Point(0,-.001)};
+  auto const heightBatch=CalculateHeightField(edge,heightPoints,&coarse);
+  Check(heightBatch.primarySource==fineInfo && heightBatch.fallbackSource==coarseInfo &&
+        heightBatch.samples.size()==3,"Height field source metadata");
+  Check(heightBatch.samples[0].source==TerrainSampleSource::Primary &&
+        heightBatch.samples[0].reading.heightMeters==100 &&
+        heightBatch.samples[1].source==TerrainSampleSource::Fallback &&
+        heightBatch.samples[1].primaryMissing==ReadingStatus::NoTile &&
+        heightBatch.samples[1].reading.heightMeters==500 &&
+        heightBatch.samples[2].point==heightPoints[2],"Height field preferred point order");
+  auto const missingBatch=CalculateHeightField(voids,heightPoints,&missing);
+  Check(missingBatch.samples[0].source==TerrainSampleSource::Unavailable &&
+        missingBatch.samples[0].primaryMissing==ReadingStatus::NoData &&
+        missingBatch.samples[0].reading.status==ReadingStatus::NoTile &&
+        std::isnan(missingBatch.samples[0].reading.heightMeters),"Height field missing remains missing");
+  LambdaSurface negativeHeight(fineInfo,[](Point const &){return HeightReading(-30);});
+  auto const negativeBatch=CalculateHeightField(negativeHeight,heightPoints);
+  Check(!negativeBatch.fallbackSource &&
+        negativeBatch.samples[0].reading.heightMeters==-30 &&
+        negativeBatch.samples[0].source==TerrainSampleSource::Primary,
+        "Height field below sea level valid");
+  auto const initialHeightReads=negativeHeight.Reads();
+  std::vector<Point> tooManyHeights(HeightField::kMaxPoints+1,point);
+  Throws([&]{(void)CalculateHeightField(negativeHeight,tooManyHeights);},"Height field point cap");
+  std::stop_source heightStop;heightStop.request_stop();
+  ThrowsRuntimeError([&]{(void)CalculateHeightField(negativeHeight,heightPoints,nullptr,
+        heightStop.get_token());},"Height field cancellation");
+  Check(negativeHeight.Reads()==initialHeightReads,"Invalid height batch has no reads");
   auto const missingSlope=CalculatePreferredDerivatives(voids,missing,point);
   Check(!missingSlope.result.IsAvailable() && std::isnan(missingSlope.result.slopeDegrees),
         "No manufactured flat slope");
   auto const reads=coarse.Reads();
   LambdaSurface damaged(fineInfo,[](Point const &)->Reading{throw std::runtime_error("damage");});
   ThrowsRuntimeError([&]{(void)ReadPreferredHeight(damaged,coarse,point);},"Read error not fallback");
+  ThrowsRuntimeError([&]{(void)CalculateHeightField(damaged,heightPoints,&coarse);},
+        "Height field corruption not fallback");
+  Throws([&]{(void)CalculateHeightField(coarse,heightPoints,&fine);},
+        "Height field source ordering");
   ThrowsRuntimeError([&]{(void)CalculatePreferredDerivatives(damaged,coarse,point);},"Slope error not fallback");
   auto const polar=CalculatePreferredDerivatives(fine,coarse,Point(90,0));
   Check(!polar.coarse && polar.result.status==DerivativeStatus::UnsupportedGeometry &&
@@ -2736,6 +2770,32 @@ int main()
     double const expectedGeoid=-108+.003*(35000+2*(90-60.025)*12+30.025*12);
     Near(geoid.Separation(geoidPoint),expectedGeoid,1e-10,"geoid cubic affine interior");
     Near(geoid.OrthometricHeight(geoidPoint,123),123-expectedGeoid,1e-10,"geoid H=h-N");
+    Near(geoid.EllipsoidalHeight(geoidPoint,123),123+expectedGeoid,1e-10,"geoid h=H+N");
+    Near(geoid.OrthometricHeight(geoidPoint,geoid.EllipsoidalHeight(geoidPoint,-30)),
+        -30,1e-10,"geoid round trip below sea level");
+    auto const ecefEquator=terrain::ToEarthPosition(Point(0,0),0);
+    Near(ecefEquator.x,6378137,0,"WGS84 equatorial radius");
+    Near(ecefEquator.y,0,0,"WGS84 Greenwich y");
+    Near(ecefEquator.z,0,0,"WGS84 equatorial z");
+    auto const ecefPole=terrain::ToEarthPosition(Point(90,123),0);
+    Near(ecefPole.x,0,0,"WGS84 exact pole x");
+    Near(ecefPole.y,0,0,"WGS84 exact pole y");
+    Near(ecefPole.z,6356752.314245179,1e-7,"WGS84 polar radius");
+    auto const ecefSea=geoid.EarthPositionAt(Point(90,0),0);
+    Near(ecefSea.z,ecefPole.z+12,1e-8,"Orthometric sea level includes geoid separation");
+    auto const eastEcef=terrain::ToEarthPosition(Point(0,90),-100);
+    Near(eastEcef.y,6378037,1e-8,"WGS84 east equator negative height");
+    auto const westSeam=terrain::ToEarthPosition(Point(45,-180),20);
+    auto const eastSeam=terrain::ToEarthPosition(Point(45,180),20);
+    Check(westSeam.x==eastSeam.x && westSeam.y==eastSeam.y &&
+        westSeam.z==eastSeam.z,"ECEF exact antimeridian");
+    auto const earth=geoid.EarthPositionAt(geoidPoint,123);
+    auto const earthReference=terrain::ToEarthPosition(geoidPoint,123+expectedGeoid);
+    Near(earth.x,earthReference.x,1e-8,"Geoid ECEF x");
+    Near(earth.y,earthReference.y,1e-8,"Geoid ECEF y");
+    Near(earth.z,earthReference.z,1e-8,"Geoid ECEF z");
+    Throws([&]{(void)geoid.EarthPositionAt(geoidPoint,std::numeric_limits<double>::quiet_NaN());},
+        "Missing height cannot become Earth position");
     Near(geoid.Separation(Point(90,80)),12,1e-10,"geoid north pole");
     Near(geoid.Separation(Point(-90,-120)),-18,1e-10,"geoid south pole");
     Near(geoid.Separation(Point(45,180)),geoid.Separation(Point(45,-180)),0,"geoid date line exact");
@@ -3005,10 +3065,10 @@ int main()
     // all receivers; dark hemisphere consumes no DEM read budget.
     std::array<Point,3> const receivers{origin,Point(0,180),Point(0,0.001)};
     auto const noon=equinox+dayMs/2;
-    auto const before=beamFlatSurface.Reads();
+    auto const fieldReadsBefore=beamFlatSurface.Reads();
     auto const field=astro::CalculateSolarField(beamFlatSurface,receivers,0,noon,ray,22);
     Check(field.source==info && field.utcMs==noon && field.samples.size()==3 &&
-        field.elevationReads==22 && beamFlatSurface.Reads()==before+22,
+        field.elevationReads==22 && beamFlatSurface.Reads()==fieldReadsBefore+22,
         "Solar field shared source, time and bounded daylight reads");
     Check(field.samples[0].state==BeamState::Lit && field.samples[1].state==BeamState::Night &&
         field.samples[1].elevationReads==0 && field.samples[2].state==BeamState::Lit,

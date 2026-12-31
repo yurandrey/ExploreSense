@@ -84,6 +84,29 @@ PreferredDerivative CalculatePreferredDerivatives(IElevationSurface const & fine
 // renderer, palette or lighting time in the sampling stage. Positions and
 // samples retain input ordering; source metadata is stored once per batch.
 enum class TerrainSampleSource : std::uint8_t { Unavailable=0, Primary=1, Fallback=2 };
+// Height-only geographic snapshot. Unlike derivative stencils, fallback
+// is chosen per individual point. Consumers must not infer a continuous
+// single-source triangle or normal across a source boundary.
+struct HeightFieldSample
+{
+  Point point;
+  Reading reading;
+  TerrainSampleSource source;
+  std::optional<ReadingStatus> primaryMissing;
+};
+struct HeightField
+{
+  static constexpr std::size_t kMaxPoints=65536;
+  SurfaceInfo primarySource;
+  std::optional<SurfaceInfo> fallbackSource;
+  std::vector<HeightFieldSample> samples;
+};
+// Explicit EGM2008 inputs; coarse source is optional. Missing heights
+// stay NaN. No projection, implicit download or visual sea-level fill.
+HeightField CalculateHeightField(IElevationSurface const & primary,
+    std::span<Point const> points, IElevationSurface const * fallback=nullptr,
+    std::stop_token stop = {});
+
 struct TerrainFieldSample
 {
   DerivativeStatus status;

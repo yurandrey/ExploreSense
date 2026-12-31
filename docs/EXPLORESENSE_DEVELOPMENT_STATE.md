@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Core-first — height snapshot and ellipsoid coordinates (2027-01-01)
+
+Solar field e6dfe52 Linux passed; Windows 53047708186 failed C4456 test variable shadowing, rename local without disabling warnings; Java was still running at inspection. Add independent HeightField with explicit EGM2008 and fine/coarse per-point provenance/primary gap, bounded/cancellable stable source, no implicit fill or download. Add WGS84 ECEF double coordinates and Egm2008Grid h=H+N/EarthPositionAt; tests for poles, seams, below-sea-level, missing, source and datum handling. Not a mesh or production global layer; no APK/UI changes. New core checks pending.
+
 ## Core-first — geographic solar shadow field (2027-01-01)
 
 Geographic contours 440384f Core 53041380126 passed Linux/Windows/Java. Add bounded CalculateSolarField over arbitrary geographic points, one UTC instant/source, existing direct-beam ray kernel, ordered samples with explicit day/night/shadow/unknown and coverage, unsupported daytime pole separate. Preflight maximum 65536 points/1000000 reads with actual daylight worst-case budget, no elevation reads at night, cancellation/source stability. Direct ray parity tests and malformed/budget/gap/cancel cases. Reference field only, no automatic fallback or optimized rendering, no APK/UI changes. Core tests pending.

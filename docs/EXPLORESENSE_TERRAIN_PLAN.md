@@ -1,5 +1,9 @@
 # ExploreSense V0.5 — offline terrain
 
+## Core-first — height field and WGS84 Cartesian placement
+
+Add bounded geographic HeightField sampling (65536 points, EGM2008, optional ordered coarse fallback), explicit availability/source and primary missing reason, no synthetic heights or download, cancellation and stable source. Point-wise selection does not imply a valid mixed-source mesh. Add double-precision WGS84 ECEF forward conversion and geoid inverse h=H+N plus EGM2008-to-ECEF composition; valid negative elevations, canonical seams and exact poles, finite input guard. Tests for source selection/gaps/limits/cancellation/corruption, WGS84 axes, sea-level geoid correction and round trip. No mesh, global asset, datum migration or renderer integration. Linux solar field passed; MSVC warning-as-error C4456 in test local name fixed; repeat Core Check.
+
 ## Core-first — geographic solar shadow field
 
 Add astronomy::CalculateSolarField over arbitrary geographic positions at one UTC instant, using the existing direct-beam ray kernel and one selected source lease. Ordered compact samples retain geometric solar position, Lit/Shadow/Night/Unknown, receiver reading, first sampled obstruction, coverage and read counts; exact-pole/undefined daytime bearing unsupported is explicit. Bounded to 65536 positions and 1000000 DEM reads per batch, preflight worst-case daylight read budget before elevation I/O; night uses no DEM reads. No automatic source mixing or downloads, no renderer or projection, cancellation and stable-source checks, no partial result. Tests cover point-kernel parity, day/night, gaps, pole, budgets before I/O, cancellation, source changes. This is a bounded reference calculation for sampled fields, not continuous map coverage, GPU shadows, real irradiance, terrain-event upper-limb visibility, or an optimized production tile scheduler. Core tests pending.

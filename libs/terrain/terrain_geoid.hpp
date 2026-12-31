@@ -20,6 +20,9 @@ public:
   static Egm2008Grid ReadResource(IHeightBlockReader const & reader, std::stop_token stop = {});
   double Separation(Point const & point) const;
   double OrthometricHeight(Point const & point, double ellipsoidalMeters) const;
+  double EllipsoidalHeight(Point const & point,double orthometricMeters) const;
+  // Convert EGM2008 H to WGS84 h before Cartesian placement.
+  EarthPosition EarthPositionAt(Point const & point,double orthometricMeters) const;
 private:
   Egm2008Grid(std::vector<std::uint8_t> bytes, std::size_t dataOffset, double offset, double scale);
   static Egm2008Grid Parse(std::vector<std::uint8_t> bytes, std::stop_token stop);

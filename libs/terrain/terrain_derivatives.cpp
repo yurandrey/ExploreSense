@@ -240,6 +240,37 @@ PreferredDerivative CalculatePreferredDerivatives(IElevationSurface const & fine
   CheckPreferredSources(fine,coarse,fineInfo,coarseInfo,stop);
   return {second,true,first.status};
 }
+HeightField CalculateHeightField(IElevationSurface const & primary,
+    std::span<Point const> points,IElevationSurface const * fallback,std::stop_token stop)
+{
+  if(points.size()>HeightField::kMaxPoints)
+    throw std::invalid_argument("Height field point budget exceeded");
+  CheckCancelled(stop);
+  auto const a=primary.GetInfo();
+  std::optional<SurfaceInfo> b;
+  if(fallback) b=fallback->GetInfo();
+  if(a.datum!=Datum::Egm2008)
+    throw std::invalid_argument("Height field requires EGM2008");
+  if(b) ValidatePreferredSources(a,*b);
+  HeightField out{a,b,{}};
+  out.samples.reserve(points.size());
+  for(auto const & point:points)
+  {
+    CheckCancelled(stop);
+    auto const selected=fallback?ReadPreferredHeight(primary,*fallback,point,stop):
+        PreferredHeight{a,primary.GetElevation(point),false,{}};
+    Reading const reading(selected.reading.status,selected.reading.heightMeters);
+    auto const source=!reading.IsAvailable()?TerrainSampleSource::Unavailable:
+        selected.coarse?TerrainSampleSource::Fallback:TerrainSampleSource::Primary;
+    out.samples.push_back({point,reading,source,selected.fineMissing});
+  }
+  CheckCancelled(stop);
+  if(!(a==primary.GetInfo()) || (fallback && !(*b==fallback->GetInfo())))
+    throw std::runtime_error("Terrain height source changed");
+  CheckCancelled(stop);
+  return out;
+}
+
 TerrainField::TerrainField(SurfaceInfo primary,std::optional<SurfaceInfo> fallback,
     std::vector<Point> points,std::vector<TerrainFieldSample> samples)
   : m_primary(std::move(primary)),m_fallback(std::move(fallback)),

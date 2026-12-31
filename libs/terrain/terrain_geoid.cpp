@@ -280,4 +280,18 @@ double Egm2008Grid::OrthometricHeight(Point const & point,double ellipsoidalMete
     throw std::invalid_argument("Invalid ellipsoidal height");
   return ellipsoidalMeters-Separation(point);
 }
+double Egm2008Grid::EllipsoidalHeight(Point const & point,double orthometricMeters) const
+{
+  if(!std::isfinite(orthometricMeters))
+    throw std::invalid_argument("Invalid orthometric height");
+  double const height=orthometricMeters+Separation(point);
+  if(!std::isfinite(height))
+    throw std::invalid_argument("Invalid converted ellipsoidal height");
+  return height;
+}
+
+EarthPosition Egm2008Grid::EarthPositionAt(Point const & point,double orthometricMeters) const
+{
+  return ToEarthPosition(point,EllipsoidalHeight(point,orthometricMeters));
+}
 }  // namespace terrain

@@ -22,6 +22,15 @@ private:
   double m_longitude;
 };
 
+// Earth-centered, Earth-fixed WGS84 Cartesian coordinates in metres.
+// Height here is ellipsoidal h, NOT EGM2008 orthometric H.
+// No GPU floats, map projection or visual exaggeration in this conversion.
+struct EarthPosition
+{
+  double x,y,z;
+};
+EarthPosition ToEarthPosition(Point const & point,double ellipsoidalMeters);
+
 double Distance(Point const & from, Point const & to);
 
 // Bearing is clockwise from true north. Exact-pole initial bearings are
