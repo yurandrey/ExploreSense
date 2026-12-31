@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Experimental shared Qt Quick UI — 2026-12-31
+
+Owner approved Qt 6 / QML / C++23 prototype before any GUI migration. Isolated qt/quick_prototype target: shared responsive QML layout, GPU-only texture handoff fixture and opt-in real desktop Drape adapter, no production GUI replacement. First OpenGL/ES3 basic-loop experiment uses one GPU blit and explicit completion while the producer frame is locked; no per-frame CPU readback. Native Drape adapter reuses existing Qt context factory and adds a synchronized visitor. CI smoke tests fixture with real GL and explicit diagnostic screenshot readback, separate production Drape link build. Android and Windows real map, touch/IME, lifecycle, performance and privacy qualification remain open; V0.5.3 development state retained. See qt/quick_prototype/README.md. No release or user APK request.
+
 ## V0.5.3 — viewshed map workflow (2026-12-31)
 
 Independent projection JNI source e08e070 and renderer source 6f8dd1f passed all Core Check jobs 52887299732/52888241902. Android emulator 52887027120 reached app Java compile, exposing obsolete GeoidData.load; source 6790a87 added pinned native track geoid and requested 52888662990. Its native checks passed, Java gate stopped on intentional close warning, now corrected locally in test. Drape 52888328827 still compiling at slice start. Added selected point viewshed dialog, one-source observer operation with native ESD4 lease, transient overlay controls and ART fixture assertions. Manual observer EGM2008 or DSM+1.5m; no mixed-source fallback, target offset above DSM, sampled not continuous area. LOS selection workflow, optimized terrain shadows, provider EGM2008 and integration acceptance remain open. No user APK request.

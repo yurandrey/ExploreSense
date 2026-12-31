@@ -42,6 +42,13 @@ QRectF const & QtOGLContextFactory::GetTexRect() const
   return m_drawContext->GetTexRect();
 }
 
+bool QtOGLContextFactory::VisitFrame(std::function<bool(GLuint, QSize)> const & visitor)
+{
+  auto * context = m_visitContext.load(std::memory_order_acquire);
+  // Consumer is on the GUI thread. Engine must be joined before factory deletion.
+  return !m_preparedToShutdown && context && context->VisitFrame(visitor);
+}
+
 GLuint QtOGLContextFactory::GetTextureHandle() const
 {
   ASSERT(m_drawContext != nullptr, ());
@@ -51,7 +58,10 @@ GLuint QtOGLContextFactory::GetTextureHandle() const
 dp::GraphicsContext * QtOGLContextFactory::GetDrawContext()
 {
   if (!m_drawContext)
+  {
     m_drawContext = std::make_unique<QtRenderOGLContext>(m_rootContext, m_drawSurface.get());
+    m_visitContext.store(m_drawContext.get(), std::memory_order_release);
+  }
 
   return m_drawContext.get();
 }

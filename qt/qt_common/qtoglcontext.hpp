@@ -8,6 +8,7 @@
 #include <QtGui/QOpenGLContext>
 
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <mutex>
 
@@ -27,6 +28,8 @@ public:
   void Resize(uint32_t w, uint32_t h) override;
 
   bool AcquireFrame();
+  // Experimental Quick consumer: hold ownership through GPU copy completion.
+  bool VisitFrame(std::function<bool(GLuint, QSize)> const & visitor);
   GLuint GetTextureHandle() const;
   QRectF const & GetTexRect() const;
 

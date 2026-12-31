@@ -20,6 +20,7 @@ public:
   void PrepareToShutdown();
 
   bool AcquireFrame();
+  bool VisitFrame(std::function<bool(GLuint, QSize)> const & visitor);
   GLuint GetTextureHandle() const;
   QRectF const & GetTexRect() const;
 
@@ -33,6 +34,8 @@ private:
   std::unique_ptr<QOffscreenSurface> CreateSurface();
 
   QOpenGLContext * m_rootContext;
+  // Published only after construction on the Drape renderer thread.
+  std::atomic<QtRenderOGLContext *> m_visitContext{nullptr};
   std::unique_ptr<QtRenderOGLContext> m_drawContext;
   std::unique_ptr<QOffscreenSurface> m_drawSurface;
   std::unique_ptr<QtUploadOGLContext> m_uploadContext;

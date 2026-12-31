@@ -1,0 +1,63 @@
+# ExploreSense — isolated Qt Quick prototype
+
+Status: experimental, not a replacement of the Android or Qt Widgets GUI.
+The owner approved Qt 6 / QML / C++23 on 2026-12-31. Keep the three existing
+Core/Platform/Sensor API boundaries; add a common UI command/state facade
+rather than moving domain logic into QML.
+
+## Standalone graphics/UX experiment (no map engine required)
+
+Requires Qt 6.4+ Core, Gui, Qml, Quick, QuickControls2, OpenGL, CMake and a
+C++23 compiler. Qt Quick runtime QML modules must be installed as well.
+Build on Linux or Windows in a Qt-enabled developer shell:
+
+    cmake -S qt/quick_prototype -B build/quick -DCMAKE_BUILD_TYPE=Release
+    cmake --build build/quick --config Release
+
+Run exploresense_quick_prototype (on multi-config generators under Release).
+The default source is an explicitly labelled GPU test fixture, not real map.
+Four asymmetric quadrants test vertical orientation, a marker responds to
+input. The same QML components reflow at 760 logical pixels, and include
+mouse/wheel/pinch/rotation controls and Cyrillic text entry.
+
+Desktop smoke mode (--smoke) checks the actual composed pixels in wide and
+compact windows, and verifies that frames continue after resize. Only smoke
+mode does a diagnostic grabWindow readback. The normal path creates a second
+sharing OpenGL context, produces a texture, performs one GPU-only blit into a
+consumer-owned FBO and wraps it using QSGOpenGLTexture::fromNative. No per-frame
+CPU image, Qt Widgets or QQuickFramebufferObject. The basic render loop and
+glFinish are deliberate conservative experiment choices, not a performance
+claim or final API commitment. Actual context loss / suspend / GPU profiling
+requires device testing.
+
+## Real Drape (desktop opt-in)
+
+The repository root has EXPLORESENSE_QUICK_DRAPE_PROTOTYPE=ON. The build
+script may keep SKIP_QT_GUI=ON: this experimental target does not build the
+old Widgets frontend. Example from repository root:
+
+    CMAKE_CONFIG="-DEXPLORESENSE_QUICK_DRAPE_PROTOTYPE=ON" \
+      tools/unix/build_omim.sh -d -n 2 -p /tmp/es-quick exploresense_quick_prototype
+
+Run the binary with --drape /absolute/path/to/complete/data. Supply real local
+map and renderer resources (including generated styles/symbols and MWM
+files); the prototype does not acquire maps. It uses a temporary writable
+and settings directory, not an existing user workspace. First real-engine
+runtime test must be isolated/offline because inherited desktop services
+have not undergone the production privacy audit. No network/download UI.
+The native adapter reuses existing Drape Qt context factory and adds a
+synchronized frame visitor. It pins source until GPU copy completes even
+during resize. The consumer owns the imported destination texture.
+Map commands use the real Framework. Full real-map run, physical gestures
+and context recovery are NOT certified by the compile gate.
+
+## Gates before migration
+
+1. Linux fixture and real Drape compile/link, actual map with offline data.
+2. Same standalone QML fixture on Windows and Android; actual Drape adapters
+   and packaging for both. Windows inherits legacy portability gaps.
+3. Verify actual map gestures, overlays, typography/IME, DPI, lifecycle and
+   GPU synchronization; benchmark memory, frame pacing and energy on Pixel 9a.
+4. Audit license/deployment, all network services and system API adapters.
+5. Only then migrate production UI incrementally with feature parity.
+Do not delete or replace existing screens yet.

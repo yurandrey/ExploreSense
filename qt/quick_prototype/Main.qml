@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import ExploreSense.Prototype 1.0
+
+ApplicationWindow {
+    id: root
+    width: 1050
+    height: 720
+    visible: true
+    title: "ExploreSense — Qt Quick prototype"
+    readonly property bool wide: width >= 760
+    color: "#16211f"
+
+    GridLayout {
+        anchors.fill: parent
+        columns: root.wide ? 2 : 1
+        rowSpacing: 0
+        columnSpacing: 0
+
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 200
+
+            MapSurface {
+                id: map
+                objectName: "map"
+                anchors.fill: parent
+                MouseArea {
+                    anchors.fill: parent
+                    property real lastX: 0
+                    property real lastY: 0
+                    onPressed: function(mouse) { lastX = mouse.x; lastY = mouse.y }
+                    onPositionChanged: function(mouse) {
+                        if (pressed) {
+                            map.pan(mouse.x-lastX, mouse.y-lastY)
+                            lastX=mouse.x; lastY=mouse.y
+                        }
+                    }
+                    onWheel: function(wheel) {
+                        map.zoom(Math.pow(2,wheel.angleDelta.y/120),wheel.x,wheel.y)
+                        wheel.accepted=true
+                    }
+                }
+                PinchHandler {
+                    target: null
+                    property real previousScale: 1
+                    property real previousRotation: 0
+                    onActiveChanged: {
+                        previousScale=1
+                        previousRotation=0
+                    }
+                    onActiveScaleChanged: {
+                        if (active) {
+                            map.zoom(activeScale/previousScale,centroid.position.x,centroid.position.y)
+                            previousScale=activeScale
+                        }
+                    }
+                    onActiveRotationChanged: {
+                        if (active) {
+                            map.rotate(activeRotation-previousRotation)
+                            previousRotation=activeRotation
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.margins: 12
+                radius: 8
+                color: "#dd20312e"
+                width: sourceLabel.implicitWidth+20
+                height: sourceLabel.implicitHeight+14
+                Label {
+                    id: sourceLabel
+                    anchors.centerIn: parent
+                    text: map.sourceName
+                    color: "white"
+                }
+            }
+            Column {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 12
+                spacing: 6
+                Button { text: "+"; width: 48; height: 48; onClicked: map.zoom(2,map.width/2,map.height/2) }
+                Button { text: "−"; width: 48; height: 48; onClicked: map.zoom(.5,map.width/2,map.height/2) }
+                Button { text: "↻"; width: 48; height: 48; onClicked: map.rotate(15) }
+            }
+        }
+        Rectangle {
+            color: "#263a35"
+            Layout.fillWidth: !root.wide
+            Layout.fillHeight: root.wide
+            Layout.preferredWidth: root.wide ? 290 : -1
+            Layout.preferredHeight: root.wide ? -1 : 205
+            ScrollView {
+                anchors.fill: parent
+                anchors.margins: 12
+                contentWidth: availableWidth
+                ColumnLayout {
+                    width: parent.width
+                    spacing: 10
+                    Label { text: "ExploreSense"; font.pixelSize: 22; font.bold: true; color: "white" }
+                    Label { text: "Общий интерфейс · Qt Quick"; color: "#c9dfd6"; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                    TextField { placeholderText: "Название точки"; Layout.fillWidth: true; Accessible.name: "Название точки" }
+                    TextArea { text: "Проверка кириллицы и ввода"; wrapMode: TextEdit.Wrap; Layout.fillWidth: true; Layout.preferredHeight: 76 }
+                    Label { text: "Масштаб интерфейса и расположение панелей зависят от размера окна."; wrapMode: Text.Wrap; color: "#c9dfd6"; Layout.fillWidth: true }
+                    Label { text: "Эксперимент. Данные не сохраняются."; color: "#c9dfd6"; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                }
+            }
+        }
+    }
+}
