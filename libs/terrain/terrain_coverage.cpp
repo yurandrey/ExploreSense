@@ -224,4 +224,73 @@ CoveragePlan PlanRouteCoverage(CopernicusCatalog const & catalog, std::span<Poin
   }
   return PlanCoverage(catalog, Vector(keys), CoveragePurpose::Interior, stop);
 }
+namespace
+{
+std::size_t CoverageIndex(TileKey key)
+{
+  return static_cast<std::size_t>(key.South()+90)*360+
+      static_cast<std::size_t>(key.West()+180);
+}
+}  // namespace
+
+DemCoverageField::DemCoverageField()
+  : m_cells(CopernicusCatalog::kMaxTiles,InstalledDem::None)
+{}
+
+DemCoverageField DemCoverageField::Build(std::span<TileKey const> glo30,
+    std::span<TileKey const> glo90,std::stop_token stop)
+{
+  if(glo30.size()>CopernicusCatalog::kMaxTiles || glo90.size()>CopernicusCatalog::kMaxTiles)
+    throw std::invalid_argument("DEM coverage inventory limit");
+  CheckCancelled(stop);
+  DemCoverageField out;
+  auto add=[&](std::span<TileKey const> keys,InstalledDem product)
+  {
+    for(auto key:keys)
+    {
+      CheckCancelled(stop);
+      auto & cell=out.m_cells[CoverageIndex(key)];
+      cell=static_cast<InstalledDem>(static_cast<unsigned>(cell)|static_cast<unsigned>(product));
+    }
+  };
+  add(glo30,InstalledDem::Glo30);
+  add(glo90,InstalledDem::Glo90);
+  for(int south=-90;south<90;++south)
+  {
+    CheckCancelled(stop);
+    for(int west=-180;west<180;)
+    {
+      auto const state=out.At(TileKey(south,west));
+      int east=west+1;
+      while(east<180 && out.At(TileKey(south,east))==state) ++east;
+      if(state!=InstalledDem::None) out.m_strips.push_back({south,west,east,state});
+      west=east;
+    }
+  }
+  CheckCancelled(stop);
+  return out;
+}
+
+DemCoverageField DemCoverageField::FromCatalogs(CopernicusCatalog const * glo30,
+    CopernicusCatalog const * glo90,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if((glo30 && glo30->Manifest().Product()!=CopernicusProduct::Glo30) ||
+     (glo90 && glo90->Manifest().Product()!=CopernicusProduct::Glo90))
+    throw std::invalid_argument("DEM coverage product slot mismatch");
+  auto const fine=glo30?std::span<TileKey const>(glo30->Coverage().tiles):std::span<TileKey const>{};
+  auto const coarse=glo90?std::span<TileKey const>(glo90->Coverage().tiles):std::span<TileKey const>{};
+  return Build(fine,coarse,stop);
+}
+
+InstalledDem DemCoverageField::At(TileKey key) const
+{
+  return m_cells.at(CoverageIndex(key));
+}
+InstalledDem DemCoverageField::At(Point const & point) const
+{
+  int const south=std::min(89,static_cast<int>(std::floor(point.latitude())));
+  int const west=static_cast<int>(std::floor(point.longitude()));
+  return At(TileKey(south,west));
+}
 }  // namespace terrain

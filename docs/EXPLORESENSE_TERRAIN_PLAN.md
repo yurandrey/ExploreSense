@@ -1,5 +1,9 @@
 # ExploreSense V0.5 — offline terrain
 
+## Core-first — installed DEM coverage overlay (2027-01-01)
+
+User requests highlighting downloaded elevation areas like installed map regions, distinct 30/90 m colors. Implement immutable DemCoverageField from validated GLO30/GLO90 catalog inventories or bounded tile lists, states None/Glo30/Glo90/Both, canonical geographic point lookup, ordered compact horizontal one-degree strips preserving antimeridian, no DEM sample reads or downloads. Display design: proposed green GLO30, blue GLO90, both use GLO30 color with both products retained; uninstalled transparent. Separate optional coverage layer and legend, not analytical proof of complete heights (voids and interpolation halos possible). Refresh snapshot after committed import/removal on current device; caller must bind to inventory generation and suppress stale results. Do not show overview DEM as detailed downloaded regions. UI deferred to final common renderer; no new Drape overlay. Tests cover actual catalog no additional opens, wrong slot, mixed states, merge, deletion snapshot, bounds, seam/poles/cancel. Core verification pending.
+
 ## Core-first — height field and WGS84 Cartesian placement
 
 Add bounded geographic HeightField sampling (65536 points, EGM2008, optional ordered coarse fallback), explicit availability/source and primary missing reason, no synthetic heights or download, cancellation and stable source. Point-wise selection does not imply a valid mixed-source mesh. Add double-precision WGS84 ECEF forward conversion and geoid inverse h=H+N plus EGM2008-to-ECEF composition; valid negative elevations, canonical seams and exact poles, finite input guard. Tests for source selection/gaps/limits/cancellation/corruption, WGS84 axes, sea-level geoid correction and round trip. No mesh, global asset, datum migration or renderer integration. Linux solar field passed; MSVC warning-as-error C4456 in test local name fixed; repeat Core Check.

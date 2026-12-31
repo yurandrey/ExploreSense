@@ -5,6 +5,8 @@
 #include "terrain/terrain_geometry.hpp"
 
 #include <span>
+#include <cstdint>
+#include <vector>
 
 namespace terrain
 {
@@ -42,4 +44,36 @@ std::vector<TileKey> CroppedSampleOwners(CopernicusProduct product, Point const 
 // continuous corridor for positive radius. No network, no dataset switch.
 CoveragePlan PlanRouteCoverage(CopernicusCatalog const & catalog, std::span<Point const> vertices,
     double radiusMeters, std::stop_token stop = {});
+// Download inventory, not proof of complete valid samples, interpolation
+// coverage or provider availability. Both products are retained; display
+// prefers GLO30 wherever it is installed. No elevation reads.
+enum class InstalledDem : std::uint8_t { None=0, Glo30=1, Glo90=2, Both=3 };
+struct DemCoverageStrip
+{
+  int south,west,east; // Closed geographic bounds [south,south+1], [west,east].
+  InstalledDem installed;
+  friend bool operator==(DemCoverageStrip const &,DemCoverageStrip const &) = default;
+};
+class DemCoverageField
+{
+public:
+  // Inventory-only constructor. Duplicate keys are harmless. Each input
+  // is bounded by the number of one-degree tiles on Earth.
+  static DemCoverageField Build(std::span<TileKey const> glo30,
+      std::span<TileKey const> glo90,std::stop_token stop = {});
+  // Optional immutable catalog leases; validate product slots before use.
+  static DemCoverageField FromCatalogs(CopernicusCatalog const * glo30,
+      CopernicusCatalog const * glo90,std::stop_token stop = {});
+  InstalledDem At(TileKey key) const;
+  // Nominal tile footprint only, NOT CroppedSampleOwners. Half-open
+  // coordinate convention with the north pole assigned to the last row.
+  InstalledDem At(Point const & point) const;
+  // Ordered nonempty, horizontally merged strips. Never merge across
+  // +/-180. Exact inventory states, including Both, stay distinct.
+  std::span<DemCoverageStrip const> Strips() const { return m_strips; }
+private:
+  DemCoverageField();
+  std::vector<InstalledDem> m_cells;
+  std::vector<DemCoverageStrip> m_strips;
+};
 }  // namespace terrain

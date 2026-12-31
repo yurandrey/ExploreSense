@@ -2652,6 +2652,50 @@ int main()
   Check(samplePlan.primary==localPlan.primary&&samplePlan.halo.empty()&&samplePlan.RecordsPresent()&&
       samplePlan.missingRecordBytes==0,"profile plan has exact installed owners");
   Check(bothDirectory->opens==opensBeforePlan,"coverage planning opens no additional records");
+  {
+    using terrain::DemCoverageField;
+    using terrain::DemCoverageStrip;
+    using terrain::InstalledDem;
+    auto const installed=DemCoverageField::FromCatalogs(nullptr,both.get());
+    Check(installed.At(TileKey(85,30))==InstalledDem::Glo90 &&
+          installed.At(TileKey(84,30))==InstalledDem::Glo90 &&
+          installed.At(TileKey(85,31))==InstalledDem::None,
+          "Installed DEM uses validated local catalog inventory");
+    Check(bothDirectory->opens==opensBeforePlan,"DEM overlay opens no additional records");
+    Throws([&]{(void)DemCoverageField::FromCatalogs(both.get(),nullptr);},
+        "DEM overlay rejects wrong product slot");
+    std::array<TileKey,5> const fineKeys{TileKey(0,0),TileKey(0,1),TileKey(0,2),
+        TileKey(0,2),TileKey(89,0)};
+    std::array<TileKey,5> const coarseKeys{TileKey(0,2),TileKey(0,3),TileKey(0,4),
+        TileKey(0,-180),TileKey(0,179)};
+    auto const coverageField=DemCoverageField::Build(fineKeys,coarseKeys);
+    Check(coverageField.At(Point(.5,.5))==InstalledDem::Glo30 &&
+          coverageField.At(Point(.5,2.5))==InstalledDem::Both &&
+          coverageField.At(Point(.5,3.5))==InstalledDem::Glo90 &&
+          coverageField.At(Point(.5,5))==InstalledDem::None,
+          "DEM coverage preserves overlap and missing regions");
+    Check(coverageField.At(Point(.5,180))==coverageField.At(Point(.5,-180)) &&
+          coverageField.At(Point(90,50))==InstalledDem::Glo30,
+          "DEM coverage canonical seam and pole");
+    std::vector<DemCoverageStrip> const expectedStrips{
+        {0,-180,-179,InstalledDem::Glo90},{0,0,2,InstalledDem::Glo30},
+        {0,2,3,InstalledDem::Both},{0,3,5,InstalledDem::Glo90},
+        {0,179,180,InstalledDem::Glo90},{89,0,1,InstalledDem::Glo30}};
+    Check(std::vector<DemCoverageStrip>(coverageField.Strips().begin(),coverageField.Strips().end())==
+          expectedStrips,"DEM coverage ordered merged strips retain seam and overlap");
+    auto const removed=DemCoverageField::Build({},coarseKeys);
+    Check(removed.At(Point(.5,2.5))==InstalledDem::Glo90 &&
+          removed.At(Point(.5,.5))==InstalledDem::None &&
+          coverageField.At(Point(.5,2.5))==InstalledDem::Both,
+          "New inventory snapshot reflects removal without mutating old snapshot");
+    auto const emptyCoverage=DemCoverageField::FromCatalogs(nullptr,nullptr);
+    Check(emptyCoverage.Strips().empty() && emptyCoverage.At(Point(0,0))==InstalledDem::None,
+          "No DEM installed overlay empty");
+    std::vector<TileKey> excessiveCoverage(CopernicusCatalog::kMaxTiles+1,TileKey(0,0));
+    Throws([&]{(void)DemCoverageField::Build(excessiveCoverage,{});},"DEM inventory cap");
+    ThrowsRuntimeError([&]{(void)DemCoverageField::Build(fineKeys,coarseKeys,contourStop.get_token());},
+        "DEM inventory cancellation");
+  }
   std::vector<TileKey> const seamPrimary{TileKey(85,179),TileKey(85,179)};
   auto const derivativePlan=terrain::PlanCoverage(*both,seamPrimary,CoveragePurpose::Derivatives);
   Check(derivativePlan.primary.size()==1&&derivativePlan.halo.size()==8&&includesTile(derivativePlan.halo,TileKey(86,-180)),

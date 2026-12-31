@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Core-first — downloaded DEM coverage (2027-01-01)
+
+Height field/WGS84 644a1a1 Core 53048470465 all three jobs passed, including corrected solar test on Windows. User requests installed DEM overlay distinct 30/90 m colors. Add DemCoverageField from validated catalog inventories, None/Glo30/Glo90/Both, compact geographic strips and point lookup, no sample reads; proposed GLO30 green/GLO90 blue, overlap GLO30 display with both retained. Actual record presence only, not full valid samples, exclude global overview. UI and generation-bound refresh after import/delete remain for final common renderer. Direct regression tests cover catalog, overlap, seam, pole, removal and limits. No new APK/Drape integration; Core verification pending.
+
 ## Core-first — height snapshot and ellipsoid coordinates (2027-01-01)
 
 Solar field e6dfe52 Linux passed; Windows 53047708186 failed C4456 test variable shadowing, rename local without disabling warnings; Java was still running at inspection. Add independent HeightField with explicit EGM2008 and fine/coarse per-point provenance/primary gap, bounded/cancellable stable source, no implicit fill or download. Add WGS84 ECEF double coordinates and Egm2008Grid h=H+N/EarthPositionAt; tests for poles, seams, below-sea-level, missing, source and datum handling. Not a mesh or production global layer; no APK/UI changes. New core checks pending.
