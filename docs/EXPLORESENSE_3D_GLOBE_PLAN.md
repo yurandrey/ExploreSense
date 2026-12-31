@@ -176,8 +176,8 @@ silently substitute another release.
 Required 2025 credit: EOxCloudless https://cloudless.eox.at by EOX IT Services
 GmbH (Contains modified Copernicus Sentinel data 2025). Link provider
 https://eox.at and license https://creativecommons.org/licenses/by-nc-sa/4.0/.
-Display legibly near imagery, preserve in exports where applicable, package
-metadata and release documentation; record downsampling, reprojection,
+Apply the attribution placement policy below; preserve credit in exports,
+package metadata and release documentation; record downsampling, reprojection,
 compression and other changes. Distribute adapted imagery under CC BY-NC-SA
 4.0 without additional restrictions on licensed rights; do not sublicense it
 under GPL. Avoid implying provider endorsement. Separate optional imagery
@@ -274,5 +274,26 @@ build gates, privacy policy or GUI migration decision.
 
 ## EOX attribution placement (2026-12-31)
 
-User requests no persistent EOX attribution on the map, preferring package metadata and the application information/legal sources section. EOX's official FAQ explicitly allows attribution in an on-click popup or app information for compact mobile interfaces: https://cloudless.eox.at/documentation/faq (Attribution & Screen Display). Therefore use the app's offline-accessible Sources and licenses section and imagery metadata on Android compact UI, without a persistent EOX map banner. Retain complete 2025 credit, links, license and modification notice. For desktop/noncompact interfaces keep the required readable credit near the imagery pending EOX confirmation of an alternative; the noncommercial terms require legible attribution in proximity to use (https://cloudless.eox.at/license-non-commercial). Include visible credit in generated image/video/print exports containing EOxCloudless. Do not change other providers' attribution or treat this as permission for bulk acquisition or redistribution. This is a design rule, not an implemented UI change.
+User explicitly requests a uniform clean map on Android, Linux and Windows,
+independent of screen size: no persistent EOX map attribution; put the full
+2025 credit, source and license links and modification notices in the
+offline-accessible Sources and licenses section and imagery-package metadata.
+This is the target UI design, not a verified all-platform license exception.
 
+CC BY-NC-SA 4.0 section 3(a)(2) permits reasonable contextual attribution;
+section 3(a)(1)(A)(i) includes reasonable attribution requests by the licensor:
+https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+EOX's current FAQ requests map-interface attribution and expressly allows
+app information or an on-click popup for compact mobile UI:
+https://cloudless.eox.at/documentation/faq
+The noncommercial page requests legible attribution near usage:
+https://cloudless.eox.at/license-non-commercial
+Before shipping the actual imagery with info-only desktop/noncompact UI,
+resolve this discrepancy with EOX as part of the already-open acquisition
+and distribution qualification. Do not assume permission across all display
+sizes or silently treat a desktop banner as the approved final design.
+If not resolved, keep noncompact imagery publication gated and revisit the
+design with the user. Compact mobile exception remains available. Include
+visible credit on generated imagery exports per provider guidance. Other
+providers' attribution and acquisition/distribution gates are unchanged.
+No implementation or imagery publication in this documentation checkpoint.

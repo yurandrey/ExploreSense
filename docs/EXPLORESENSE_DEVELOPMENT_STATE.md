@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## EOX clean-map target across platforms (2026-12-31)
+
+User explicitly requests info-section and metadata-only EOX attribution regardless of screen size/platform. Adopt uniform clean-map target on Android/Linux/Windows; supersedes earlier desktop banner design preference, not licensing obligations. CC BY-NC-SA 3(a) allows reasonable contextual attribution, EOX FAQ requests map credit with compact-mobile exception and noncommercial terms request proximity. Resolve all-platform info-only placement with EOX before shipping noncompact imagery, alongside acquisition/redistribution gate; if unresolved revisit design with user. Preserve full credit, license and processing notices offline and in imagery packs; export credit and other providers unchanged. Documentation only.
+
 ## EOxCloudless attribution placement (2026-12-31)
 
 User prefers no persistent source banner; EOX FAQ permits app-information or popup attribution in compact mobile UI. Adopt Android compact interface without persistent EOX credit, with full offline-readable attribution in Sources and licenses and imagery metadata; visible attribution on generated exports. Desktop/noncompact map credit retained pending provider clarification. No change to OSM/DEM credits, license or data acquisition gates. Documented in globe plan only; no application code change.
