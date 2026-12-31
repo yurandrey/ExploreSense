@@ -6,6 +6,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace terrain
 {
@@ -138,12 +139,15 @@ double DerivativeResult::UphillAzimuthDegrees() const
       std::numeric_limits<double>::quiet_NaN();
 }
 
-double DerivativeResult::Hillshade(double azimuthDegrees, double elevationDegrees) const
+namespace
+{
+double GradientHillshade(DerivativeStatus status,double eastGradient,double northGradient,
+                         double azimuthDegrees,double elevationDegrees)
 {
   if (!(azimuthDegrees >= 0.0 && azimuthDegrees <= 360.0) ||
       !(elevationDegrees >= 0.0 && elevationDegrees <= 90.0))
     throw std::invalid_argument("Invalid illumination direction");
-  if (!IsAvailable())
+  if (status != DerivativeStatus::Available)
     return std::numeric_limits<double>::quiet_NaN();
   double const azimuth = Radians(azimuthDegrees);
   double const elevation = Radians(elevationDegrees);
@@ -151,6 +155,17 @@ double DerivativeResult::Hillshade(double azimuthDegrees, double elevationDegree
   double const light = (std::sin(elevation) - eastGradient * std::cos(elevation) * std::sin(azimuth) -
                         northGradient * std::cos(elevation) * std::cos(azimuth)) / normal;
   return std::clamp(light, 0.0, 1.0);
+}
+}  // namespace
+
+double DerivativeResult::Hillshade(double azimuthDegrees,double elevationDegrees) const
+{
+  return GradientHillshade(status,eastGradient,northGradient,azimuthDegrees,elevationDegrees);
+}
+
+double TerrainFieldSample::Hillshade(double azimuthDegrees,double elevationDegrees) const
+{
+  return GradientHillshade(status,eastGradient,northGradient,azimuthDegrees,elevationDegrees);
 }
 
 DerivativeResult CalculateDerivatives(IElevationSurface const & surface, Point const & center,
@@ -224,5 +239,46 @@ PreferredDerivative CalculatePreferredDerivatives(IElevationSurface const & fine
   auto const second=CalculateDerivatives(coarse,point,stop);
   CheckPreferredSources(fine,coarse,fineInfo,coarseInfo,stop);
   return {second,true,first.status};
+}
+TerrainField::TerrainField(SurfaceInfo primary,std::optional<SurfaceInfo> fallback,
+    std::vector<Point> points,std::vector<TerrainFieldSample> samples)
+  : m_primary(std::move(primary)),m_fallback(std::move(fallback)),
+    m_points(std::move(points)),m_samples(std::move(samples))
+{}
+
+TerrainField TerrainField::Calculate(IElevationSurface const & primary,
+    std::span<Point const> points,IElevationSurface const * fallback,std::stop_token stop)
+{
+  if(points.size()>kMaxPoints)
+    throw std::invalid_argument("Terrain field point budget exceeded");
+  CheckCancelled(stop);
+  auto const primaryInfo=primary.GetInfo();
+  std::optional<SurfaceInfo> fallbackInfo;
+  if(fallback)
+  {
+    fallbackInfo=fallback->GetInfo();
+    ValidatePreferredSources(primaryInfo,*fallbackInfo);
+  }
+  // Own coordinates as well as samples: later shading may outlive the
+  // caller's positions and the DEM lease.
+  std::vector<Point> owned(points.begin(),points.end());
+  std::vector<TerrainFieldSample> samples;
+  samples.reserve(owned.size());
+  for(auto const & point:owned)
+  {
+    CheckCancelled(stop);
+    auto chosen=fallback?CalculatePreferredDerivatives(primary,*fallback,point,stop):
+        PreferredDerivative{CalculateDerivatives(primary,point,stop),false,{}};
+    auto const & d=chosen.result;
+    auto const source=!d.IsAvailable()?TerrainSampleSource::Unavailable:
+        chosen.coarse?TerrainSampleSource::Fallback:TerrainSampleSource::Primary;
+    samples.push_back({d.status,source,d.eastGradient,d.northGradient,d.slopeDegrees,d.aspectDegrees});
+  }
+  CheckCancelled(stop);
+  if(!(primaryInfo==primary.GetInfo()) ||
+     (fallback && !(*fallbackInfo==fallback->GetInfo())))
+    throw std::runtime_error("Terrain field source changed");
+  CheckCancelled(stop);
+  return TerrainField(primaryInfo,std::move(fallbackInfo),std::move(owned),std::move(samples));
 }
 }  // namespace terrain

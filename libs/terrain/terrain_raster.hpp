@@ -77,12 +77,23 @@ std::vector<RasterPixel> CalculateMapRasterRows(IElevationSurface const & surfac
     MapRasterRequest const & request, int firstRow, int rowCount, std::stop_token stop = {});
 // Provenance accompanies every mixed-source pixel. No source for an
 // unavailable result; otherwise one entire derivative stencil supplies it.
-enum class RasterSource : std::uint8_t { Unavailable=0, Primary=1, Fallback=2 };
+using RasterSource = TerrainSampleSource;
 struct SourcedRasterPixel
 {
   RasterPixel pixel;
   RasterSource source;
 };
+// Geographic illumination is independent of XYZ and has no DEM access.
+// Fixed light or one UTC instant for the entire batch; same local
+// Lambertian incidence as existing map raster, not terrain cast shadows.
+struct TerrainLighting
+{
+  double azimuthDegrees=315, elevationDegrees=45;
+  std::int64_t solarUtcMs=kFixedMapLighting;
+  void Validate() const;
+};
+std::vector<SourcedRasterPixel> IlluminateTerrainField(TerrainField const & field,
+    TerrainLighting const & lighting,std::stop_token stop = {});
 std::vector<SourcedRasterPixel> CalculatePreferredMapRasterRows(IElevationSurface const & fine,
     IElevationSurface const & coarse,MapRasterRequest const & request,int firstRow,int rowCount,
     std::stop_token stop = {});

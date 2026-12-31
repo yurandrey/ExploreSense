@@ -135,12 +135,17 @@ bool ValidMapLightingTime(std::int64_t utcMs)
       (utcMs>=astronomy::kMinUtcMs && utcMs<=astronomy::kMaxUtcMs);
 }
 
+void TerrainLighting::Validate() const
+{
+  if(!(azimuthDegrees>=0 && azimuthDegrees<=360) ||
+     !(elevationDegrees>=0 && elevationDegrees<=90) || !ValidMapLightingTime(solarUtcMs))
+    throw std::invalid_argument("Invalid terrain lighting");
+}
+
 void MapRasterRequest::Validate() const
 {
-  if (zoom < 0 || zoom > 22 || side < 1 || side > Raster::kMaxSide ||
-      !(azimuthDegrees >= 0.0 && azimuthDegrees <= 360.0) ||
-      !(elevationDegrees >= 0.0 && elevationDegrees <= 90.0) ||
-      !ValidMapLightingTime(solarUtcMs))
+  TerrainLighting{azimuthDegrees,elevationDegrees,solarUtcMs}.Validate();
+  if (zoom < 0 || zoom > 22 || side < 1 || side > Raster::kMaxSide)
     throw std::invalid_argument("Invalid map raster request");
   int const count = 1 << zoom;
   if (x < 0 || y < 0 || x >= count || y >= count)
@@ -164,17 +169,18 @@ Point MapRasterRequest::PointAt(int row, int column) const
 
 namespace
 {
-RasterPixel MapPixel(DerivativeResult const & d,Point const & point,MapRasterRequest const & request)
+template <typename Sample>
+RasterPixel LitPixel(Sample const & d,Point const & point,TerrainLighting const & lighting)
 {
   double light=std::numeric_limits<double>::quiet_NaN();
-  if(d.IsAvailable())
+  if(d.status==DerivativeStatus::Available)
   {
-    if(request.solarUtcMs==kFixedMapLighting)
-      light=d.Hillshade(request.azimuthDegrees,request.elevationDegrees);
+    if(lighting.solarUtcMs==kFixedMapLighting)
+      light=d.Hillshade(lighting.azimuthDegrees,lighting.elevationDegrees);
     else
     {
       auto const sun=astronomy::Position(astronomy::Body::Sun,point.latitude(),
-          point.longitude(),request.solarUtcMs);
+          point.longitude(),lighting.solarUtcMs);
       // Local direct-beam incidence, not cast shadows or actual
       // irradiance. No direct beam below the geometric horizon.
       light=sun.altitudeDeg<=0?0:d.Hillshade(
@@ -186,7 +192,29 @@ RasterPixel MapPixel(DerivativeResult const & d,Point const & point,MapRasterReq
   return {d.status, static_cast<float>(d.slopeDegrees),
       aspect == 360.0f ? 0.0f : aspect,static_cast<float>(light)};
 }
+RasterPixel MapPixel(DerivativeResult const & d,Point const & point,MapRasterRequest const & request)
+{
+  return LitPixel(d,point,{request.azimuthDegrees,request.elevationDegrees,request.solarUtcMs});
+}
 }  // namespace
+
+std::vector<SourcedRasterPixel> IlluminateTerrainField(TerrainField const & field,
+    TerrainLighting const & lighting,std::stop_token stop)
+{
+  lighting.Validate();
+  CheckCancelled(stop);
+  auto const points=field.Points();
+  auto const samples=field.Samples();
+  std::vector<SourcedRasterPixel> result;
+  result.reserve(samples.size());
+  for(std::size_t i=0;i<samples.size();++i)
+  {
+    CheckCancelled(stop);
+    result.push_back({LitPixel(samples[i],points[i],lighting),samples[i].source});
+  }
+  CheckCancelled(stop);
+  return result;
+}
 
 std::vector<RasterPixel> CalculateMapRasterRows(IElevationSurface const & surface,
     MapRasterRequest const & request, int firstRow, int rowCount, std::stop_token stop)

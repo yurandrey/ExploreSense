@@ -361,6 +361,55 @@ void PreferredDemTests()
   Check(primaryCount>0 && fallbackCount>0 && primaryCount+fallbackCount==64,
         "Per-pixel provenance in mixed tile");
   Check(broad.Reads()==9*fallbackCount,"Coarse stencil only for missing fine pixels");
+  // Geographic field uses the same complete stencils and provenance
+  // without any dependency on the XYZ projection or render requests.
+  std::vector<Point> locations;
+  for(int row=0;row<8;++row)
+    for(int col=0;col<8;++col)
+      locations.push_back(tile.PointAt(row,col));
+  auto const field=TerrainField::Calculate(patch,locations,&broad);
+  Check(field.PrimarySource()==fineInfo && field.FallbackSource()==coarseInfo,
+        "Terrain field provenance stored once");
+  Check(field.Points().size()==64 && field.Samples().size()==64,"Terrain field shape");
+  auto const readsA=patch.Reads(),readsB=broad.Reads();
+  auto const fixed=IlluminateTerrainField(field,{315,45});
+  auto const low=IlluminateTerrainField(field,{0,0});
+  auto const sunlit=IlluminateTerrainField(field,{315,45,1774008000000LL});
+  auto const atSun=CalculatePreferredMapRasterRows(patch,broad,{14,8192,8192,8,315,45,1774008000000LL},0,8);
+  for(std::size_t i=0;i<fixed.size();++i)
+  {
+    Check(field.Points()[i]==locations[i] && fixed[i].source==mixed[i].source &&
+          fixed[i].pixel.status==mixed[i].pixel.status &&
+          fixed[i].pixel.slopeDegrees==mixed[i].pixel.slopeDegrees &&
+          fixed[i].pixel.hillshade==mixed[i].pixel.hillshade &&
+          std::isnan(fixed[i].pixel.aspectDegrees),"Field legacy raster parity");
+    Check(low[i].pixel.hillshade==0 && sunlit[i].pixel.hillshade==atSun[i].pixel.hillshade,
+          "Field relighting matches legacy solar and fixed kernels");
+  }
+  // Exactly one additional legacy reference calculation above.
+  Check(patch.Reads()==readsA+64*9 && broad.Reads()==readsB+fallbackCount*9,
+        "Repeated field lighting does not read DEM");
+  locations.clear();
+  Check(field.Points().size()==64,"Terrain field owns geographic positions");
+  auto const empty=TerrainField::Calculate(patch,{});
+  Check(empty.Samples().empty() && IlluminateTerrainField(empty,{}).empty(),"Empty field");
+  Throws([&]{(void)IlluminateTerrainField(empty,{0,91});},"Empty field still validates lighting");
+  std::vector<Point> tooMany(TerrainField::kMaxPoints+1,point);
+  Throws([&]{(void)TerrainField::Calculate(patch,tooMany);},"Field point budget");
+  std::vector<Point> polar{{90,0},{60,179.9999}};
+  auto const missingField=TerrainField::Calculate(voids,polar,&missing);
+  Check(missingField.Samples()[0].status==DerivativeStatus::UnsupportedGeometry &&
+        missingField.Samples()[0].source==TerrainSampleSource::Unavailable &&
+        missingField.Samples()[1].status==DerivativeStatus::NoTile &&
+        missingField.Samples()[1].source==TerrainSampleSource::Unavailable,
+        "Field polar geometry and missing coverage distinct");
+  std::stop_source fieldStop;fieldStop.request_stop();
+  ThrowsRuntimeError([&]{(void)TerrainField::Calculate(patch,polar,&broad,fieldStop.get_token());},
+        "Field sample cancellation");
+  ThrowsRuntimeError([&]{(void)IlluminateTerrainField(field,{},fieldStop.get_token());},
+        "Field lighting cancellation");
+  ThrowsRuntimeError([&]{(void)TerrainField::Calculate(damaged,polar,&broad);},
+        "Field corrupt source not hidden by fallback");
   auto const missingPixels=CalculatePreferredMapRasterRows(voids,missing,tile,0,1);
   for(auto const & px:missingPixels)
     Check(px.source==RasterSource::Unavailable && MapRasterArgb(MapRasterLayer::Hillshade,px.pixel)==0,

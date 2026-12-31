@@ -5,6 +5,9 @@
 
 #include <array>
 #include <optional>
+#include <span>
+#include <vector>
+#include <cstdint>
 
 namespace terrain
 {
@@ -77,4 +80,38 @@ PreferredHeight ReadPreferredHeight(IElevationSurface const & fine,IElevationSur
     Point const & point,std::stop_token stop = {});
 PreferredDerivative CalculatePreferredDerivatives(IElevationSurface const & fine,
     IElevationSurface const & coarse,Point const & point,std::stop_token stop = {});
+// Compact immutable geographic derivative snapshot. No map projection,
+// renderer, palette or lighting time in the sampling stage. Positions and
+// samples retain input ordering; source metadata is stored once per batch.
+enum class TerrainSampleSource : std::uint8_t { Unavailable=0, Primary=1, Fallback=2 };
+struct TerrainFieldSample
+{
+  DerivativeStatus status;
+  TerrainSampleSource source;
+  double eastGradient, northGradient, slopeDegrees, aspectDegrees;
+  double Hillshade(double azimuthDegrees,double elevationDegrees) const;
+};
+
+class TerrainField
+{
+public:
+  static constexpr std::size_t kMaxPoints=65536;
+  // Caller holds immutable dataset lease(s) through the whole calculation.
+  // No reads for a missing coarse source; no fallback on corrupt data or
+  // unsupported geometry. All-or-nothing result, including cancellation.
+  static TerrainField Calculate(IElevationSurface const & primary,
+      std::span<Point const> points, IElevationSurface const * fallback=nullptr,
+      std::stop_token stop = {});
+  SurfaceInfo const & PrimarySource() const { return m_primary; }
+  std::optional<SurfaceInfo> const & FallbackSource() const { return m_fallback; }
+  std::span<Point const> Points() const { return m_points; }
+  std::span<TerrainFieldSample const> Samples() const { return m_samples; }
+private:
+  TerrainField(SurfaceInfo primary,std::optional<SurfaceInfo> fallback,
+      std::vector<Point> points,std::vector<TerrainFieldSample> samples);
+  SurfaceInfo m_primary;
+  std::optional<SurfaceInfo> m_fallback;
+  std::vector<Point> m_points;
+  std::vector<TerrainFieldSample> m_samples;
+};
 }  // namespace terrain

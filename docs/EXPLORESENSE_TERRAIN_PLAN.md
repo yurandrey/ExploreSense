@@ -1,5 +1,9 @@
 # ExploreSense V0.5 — offline terrain
 
+## Core-first — reusable geographic derivative field
+
+TerrainField samples arbitrary geographic positions with immutable selected DEM lease(s), bounded to 65536 points, compact double gradients/slope/aspect and explicit per-sample source/status, shared primary/fallback metadata. Own positions and samples; no projection, palette, time or graphics dependency in sampling. IlluminateTerrainField reuses stored gradients for fixed or UTC solar local incidence without DEM reads, with bounded cancellation and unchanged legacy map lighting kernel. This is not cast shadow ray tracing, GPU rendering, or an optimized mesh stencil scheduler. Existing XYZ/JNI layer remains compatible. Tests compare fixed and solar legacy pixels, no additional DEM reads on relighting, provenance, ownership, empty/oversized requests, missing/polar geometry, corrupt source and cancellation. Core tests pending.
+
 ## Core-first — projection-independent viewshed field
 
 Extract validated polar snapshot classification from legacy XYZ map tiles into terrain_visibility.hpp/.cpp as ViewshedField. Single geographic query and bounded batch (65536 points, ordered categorical results, cancellation, no partial publication) use identical nearest bearing/ring semantics, including unsampled center, outside radius, unknown gaps and date-line handling. No DEM reread, color, projection, rendering or platform dependency. Existing ViewshedMapSampler delegates to field and preserves palette, JNI constructor, row callback, XYZ tile and tests. Add direct high-latitude date-line batch status/parity, bounds and cancellation tests. No changes to analytical coverage or accuracy, no new legacy UI integration or APK request. New core tests pending.
