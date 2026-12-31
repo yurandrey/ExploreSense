@@ -20,6 +20,11 @@
 #include <QLineF>
 #include <QElapsedTimer>
 #include <memory>
+#ifdef ES_QUICK_ANDROID_MAP_APP
+#include <QJniObject>
+#include <QCoreApplication>
+#include "platform/qt_android_host.hpp"
+#endif
 
 using es::quick::MapItem;
 
@@ -48,6 +53,25 @@ int main(int argc,char ** argv)
   bool const smoke=args.contains("--smoke");
   bool const realSmoke=args.contains("--drape-smoke");
   if(realSmoke && (smoke || !args.contains("--drape"))) return 2;
+#ifdef ES_QUICK_ANDROID_MAP_APP
+  if(smoke || realSmoke || args.contains("--drape")) return 2;
+  auto const context=QNativeInterface::QAndroidApplication::context();
+  if(!context.isValid() ||
+      context.callObjectMethod<jstring>("getPackageName").toString()!="org.exploresense.quickmap")
+  { qCritical()<<"Unexpected Android application context";return 2; }
+  auto const info=context.callObjectMethod("getApplicationInfo","()Landroid/content/pm/ApplicationInfo;");
+  auto const cache=context.callObjectMethod("getCacheDir","()Ljava/io/File;");
+  if(!info.isValid() || !cache.isValid()) return 2;
+  QString const apk=info.getObjectField<jstring>("sourceDir").toString();
+  QString const cachePath=cache.callObjectMethod<jstring>("getAbsolutePath").toString();
+  if(!QFileInfo(apk).isFile() || !QFileInfo(cachePath).isDir()) return 2;
+  QTemporaryDir scratch(QDir(cachePath).filePath("quick-map-XXXXXX"));
+  if(!scratch.isValid()) return 2;
+  if(!es::quick::prepareAndroidHost(apk.toStdString(),scratch.path().toStdString(),
+        std::make_unique<es::quick::QtHostTaskLoop>())) return 2;
+  struct AndroidHostGuard { ~AndroidHostGuard() { es::quick::shutdownAndroidHost(); } } host;
+  es::quick::selectDrape(apk,scratch.path());
+#else
   QTemporaryDir scratch;
   if(!scratch.isValid()) return 2;
   int const drape=args.indexOf("--drape");
@@ -64,6 +88,7 @@ int main(int argc,char ** argv)
     qCritical()<<"This standalone build contains the GPU fixture only";return 2;
 #endif
   }
+#endif
   qmlRegisterType<MapItem>("ExploreSense.Prototype",1,0,"MapSurface");
   QQmlApplicationEngine engine;
   engine.load(QUrl("qrc:/Main.qml"));

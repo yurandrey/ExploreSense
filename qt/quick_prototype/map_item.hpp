@@ -13,6 +13,7 @@ class MapItem : public QQuickItem
   Q_PROPERTY(QString sourceName READ sourceName CONSTANT)
   Q_PROPERTY(int presentedFrames READ frameCount NOTIFY diagnosticsChanged)
   Q_PROPERTY(int sourceStarts READ sourceStarts NOTIFY diagnosticsChanged)
+  Q_PROPERTY(bool realMapReady READ realMapReady NOTIFY diagnosticsChanged)
   Q_PROPERTY(QString graphicsStatus READ graphicsStatus NOTIFY diagnosticsChanged)
   Q_PROPERTY(double rotationCommandDegrees READ rotationCommandDegrees NOTIFY rotationChanged)
   Q_PROPERTY(int rotationCommandCount READ rotationCommandCount NOTIFY rotationChanged)

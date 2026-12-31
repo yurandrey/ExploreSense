@@ -9,9 +9,10 @@ PACKAGE = "org.exploresense.quickprototype"
 PRIVATE = PACKAGE + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
-def check(xml, dump):
+def check(xml, dump, package=PACKAGE):
+    private = package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
     root = ET.fromstring(xml)
-    if root.tag != "manifest" or root.get("package") != PACKAGE:
+    if root.tag != "manifest" or root.get("package") != package:
         raise ValueError("Unexpected manifest package")
     declarations = {}
     requested = set()
@@ -19,11 +20,11 @@ def check(xml, dump):
         tag = node.tag
         name = node.get(ANDROID + "name")
         if tag.startswith("uses-permission"):
-            if name != PRIVATE:
+            if name != private:
                 raise ValueError(f"Unexpected requested permission: {name!r}")
             requested.add(name)
         if tag == "permission":
-            if name != PRIVATE or name in declarations:
+            if name != private or name in declarations:
                 raise ValueError(f"Unexpected permission declaration: {name!r}")
             protection = node.get(ANDROID + "protectionLevel", "")
             if protection not in ("signature", "0x2", "0x00000002", "2"):
@@ -61,4 +62,7 @@ if __name__ == "__main__":
         selftest()
     else:
         with open(sys.argv[1], encoding="utf-8") as xml, open(sys.argv[2], encoding="utf-8") as dump:
-            check(xml.read(), dump.read())
+            package = sys.argv[3] if len(sys.argv) == 4 else PACKAGE
+            if package not in (PACKAGE, "org.exploresense.quickmap"):
+                raise ValueError("Unexpected audit package selector")
+            check(xml.read(), dump.read(), package)

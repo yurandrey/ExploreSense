@@ -2,6 +2,8 @@
 // Only built for the isolated Qt Android native link probe.
 // No production workspace, Java SDK or network services in this target.
 #include "platform/platform.hpp"
+#include "platform/qt_android_host.hpp"
+#include "base/file_name_utils.hpp"
 #include "platform/http_client.hpp"
 #include "platform/http_request.hpp"
 #include "platform/http_thread_callback.hpp"
@@ -18,12 +20,39 @@
 #include <QTimer>
 #include <QObject>
 
-Platform & GetPlatform()
+namespace
 {
-  // Link-only target, not yet a runnable application host. Initialization
-  // of resource/settings/workspace and GUI queue is a separate runtime gate.
-  static Platform platform;
+class QtOfflinePlatform final : public Platform
+{
+public:
+  bool Prepare(std::string const & apk,std::string const & scratch,std::unique_ptr<base::TaskLoop> gui)
+  {
+    if(m_prepared || !gui || apk.empty() || scratch.empty() ||
+        !QCoreApplication::instance() ||
+        QThread::currentThread()!=QCoreApplication::instance()->thread()) return false;
+    auto const path=base::AddSlashIfNeeded(scratch);
+    ConfigureAndroidHost(apk,path,path,false,std::move(gui));
+    SetSettingsDir(path);
+    m_prepared=true;
+    return true;
+  }
+  void Shutdown() { SetGuiThread(nullptr); }
+private:
+  bool m_prepared=false;
+};
+QtOfflinePlatform & offlinePlatform()
+{
+  static QtOfflinePlatform platform;
   return platform;
+}
+}
+Platform & GetPlatform() { return offlinePlatform(); }
+namespace es::quick
+{
+bool prepareAndroidHost(std::string const & apk,std::string const & scratch,
+                        std::unique_ptr<base::TaskLoop> gui)
+{ return offlinePlatform().Prepare(apk,scratch,std::move(gui)); }
+void shutdownAndroidHost() { offlinePlatform().Shutdown(); }
 }
 
 std::string Platform::DeviceName() const { return "Android Qt link probe"; }

@@ -3,6 +3,8 @@
 #include "qt/qt_common/qtoglcontextfactory.hpp"
 #include "map/framework.hpp"
 #include "platform/platform.hpp"
+#include "base/file_name_utils.hpp"
+#include <QDebug>
 #include "drape_frontend/gui/skin.hpp"
 #include <numbers>
 #include <cmath>
@@ -17,12 +19,22 @@ public:
   DrapeSource(QString const & resources,QString const & scratch)
   {
     auto & platform=GetPlatform();
+#ifdef ES_QUICK_ANDROID_MAP_APP
+    if(platform.ResourcesDir()!=resources.toStdString() ||
+        platform.WritableDir()!=base::AddSlashIfNeeded(scratch.toStdString()))
+      qFatal("Android map host resource/workspace mismatch");
+#else
     platform.SetResourceDir(resources.toStdString());
     platform.SetWritableDirForTests(scratch.toStdString());
     platform.SetSettingsDir(scratch.toStdString());
+#endif
     platform.SetupMeasurementSystem();
     m_framework=std::make_unique<Framework>(FrameworkParams(false));
     m_framework->DrivingMapModeSetTraffic(false);
+#ifdef ES_QUICK_ANDROID_MAP_APP
+    if(!realMapReady()) qFatal("Bundled World/WorldCoasts did not register; no fixture fallback");
+    qInfo("ExploreSense Quick Map: real World and WorldCoasts registered");
+#endif
   }
   ~DrapeSource() override { stop(); }
   QString name() const override { return QStringLiteral("Drape — local map"); }

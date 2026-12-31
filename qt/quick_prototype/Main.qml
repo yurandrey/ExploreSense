@@ -115,6 +115,11 @@ ApplicationWindow {
                         color: "#c9dfd6"; wrapMode: Text.Wrap; Layout.fillWidth: true
                     }
                     Button { text: "Пересоздать источник"; Layout.fillWidth: true; onClicked: map.recreateSource() }
+                    Label {
+                        visible: map.sourceName.indexOf("Drape") === 0
+                        text: map.realMapReady ? "World и WorldCoasts загружены" : "Ожидание карты"
+                        color: "#c9dfd6"; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    }
                     Label { text: "Общий интерфейс · Qt Quick"; color: "#c9dfd6"; wrapMode: Text.Wrap; Layout.fillWidth: true }
                     TextField { placeholderText: "Название точки"; Layout.fillWidth: true; Accessible.name: "Название точки" }
                     TextArea { text: "Проверка кириллицы и ввода"; wrapMode: TextEdit.Wrap; Layout.fillWidth: true; Layout.preferredHeight: 76 }

@@ -23,3 +23,9 @@ target_link_libraries(exploresense_quick_android_native PRIVATE
 # This is not a dummy main() that allows the map to be garbage collected.
 target_link_options(exploresense_quick_android_native PRIVATE
   LINKER:--no-undefined LINKER:--no-gc-sections)
+
+option(EXPLORESENSE_QUICK_ANDROID_MAP_APK "Package the isolated Android Drape application" OFF)
+if(EXPLORESENSE_QUICK_ANDROID_MAP_APK)
+  set(EXPLORESENSE_QUICK_DRAPE_PROTOTYPE ON)
+  add_subdirectory(.. app)
+endif()
