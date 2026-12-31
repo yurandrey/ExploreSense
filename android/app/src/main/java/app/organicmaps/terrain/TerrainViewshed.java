@@ -55,6 +55,13 @@ public final class TerrainViewshed
     public double observerOffsetMeters() { return observerOffset; }
     public double targetOffsetMeters() { return targetOffset; }
     public int elevationReads() { return reads; }
+    /** Snapshot for transient map rendering; no surface ownership escapes. */
+    public app.organicmaps.sdk.terrain.NativeTerrain.ViewshedGrid mapGrid()
+    {
+      return new app.organicmaps.sdk.terrain.NativeTerrain.ViewshedGrid(observer.latitude(),
+          observer.longitude(),settings.radiusMeters(),settings.bearings(),settings.rings(),
+          observerGround.available(),cells);
+    }
 
     private int index(int bearing,int ring)
     {

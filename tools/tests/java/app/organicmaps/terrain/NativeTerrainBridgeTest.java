@@ -17,6 +17,38 @@ public final class NativeTerrainBridgeTest
 {
   @Rule public TemporaryFolder folder=new TemporaryFolder();
 
+  @Test public void viewshedProjectionBridgeWithoutDemHandles() throws Exception
+  {
+    byte[] cells=new byte[32];
+    cells[2*4+1]=5;cells[2*4+2]=6;
+    var grid=new NativeTerrain.ViewshedGrid(0,0,1000,8,4,true,cells);
+    java.util.Arrays.fill(cells,(byte)2); // Snapshot is independent.
+    var colors=new java.util.HashSet<Integer>();
+    for(int y:new int[]{16383,16384})
+      for(int x:new int[]{16383,16384})
+      {
+        var pixels=grid.renderTile(15,x,y,32,()->false);
+        assertEquals(1024,pixels.length);
+        for(int pixel:pixels) colors.add(pixel);
+      }
+    assertEquals(java.util.Set.of(0,0xff259d80,0xffcc6942,0xff85858b),colors);
+    var outside=grid.renderTile(3,0,0,16,()->false);
+    for(int pixel:outside) assertEquals(0,pixel);
+    assertThrows(IllegalArgumentException.class,()->grid.renderTile(15,16384,16384,257,()->false));
+    assertThrows(IllegalArgumentException.class,()->new NativeTerrain.ViewshedGrid(0,0,1000,8,4,true,new byte[1]));
+    cells[0]=3;
+    assertThrows(IllegalArgumentException.class,()->new NativeTerrain.ViewshedGrid(0,0,1000,8,4,true,cells));
+    cells[0]=0;
+    assertThrows(IllegalArgumentException.class,()->new NativeTerrain.ViewshedGrid(0,0,1000,8,4,false,cells));
+    var checkpoints=new java.util.concurrent.atomic.AtomicInteger();
+    assertThrows(java.io.InterruptedIOException.class,()->grid.renderTile(15,16384,16384,32,
+        ()->checkpoints.incrementAndGet()>=5));
+    assertEquals(5,checkpoints.get());
+    assertThrows(IllegalStateException.class,()->grid.renderTile(15,16384,16384,32,
+        ()->{if(checkpoints.incrementAndGet()>=8)throw new IllegalStateException("fixture");return false;}));
+    assertEquals(1024,grid.renderTile(15,16384,16384,32,()->false).length);
+  }
+
   @Test public void javaStoredTileNativeReadAndLease() throws Exception
   {
     File root=folder.newFolder("terrain-\u00e9");

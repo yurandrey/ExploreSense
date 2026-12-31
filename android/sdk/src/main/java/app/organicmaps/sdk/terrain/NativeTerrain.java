@@ -117,6 +117,49 @@ public final class NativeTerrain
         throw new IllegalArgumentException("Invalid XYZ tile");
     }
   }
+  /** Immutable projection snapshot, independent of DEM resources and handles.
+   * Keep source provenance and generation with the analytical result owner.
+   * Wire cells are bearing-major: visible=0, blocked=5, unknown=2 or 6. */
+  public static final class ViewshedGrid
+  {
+    private final double latitude,longitude,radius;
+    private final int bearings,rings;
+    private final boolean observerAvailable;
+    private final byte[] cells;
+    public ViewshedGrid(double latitude,double longitude,double radius,int bearings,int rings,
+        boolean observerAvailable,byte[] cells)
+    {
+      if(!(latitude>-90 && latitude<90) || !(longitude>=-180 && longitude<=180) ||
+          !(radius>=0.002 && radius<=500000) || bearings<4 || bearings>720 ||
+          rings<1 || rings>512 || !(radius/rings>=0.002) ||
+          cells==null || cells.length!=bearings*rings)
+        throw new IllegalArgumentException("Invalid viewshed projection grid");
+      this.latitude=latitude;this.longitude=longitude;this.radius=radius;
+      this.bearings=bearings;this.rings=rings;this.observerAvailable=observerAvailable;
+      this.cells=cells.clone();
+      for(byte cell:this.cells)
+        if((cell!=0 && cell!=5 && cell!=2 && cell!=6) || (!observerAvailable && cell!=2))
+          throw new IllegalArgumentException("Invalid viewshed cell");
+    }
+    /** Worker-only, straight ARGB north-up tile. No DEM reads or disk cache. */
+    public int[] renderTile(int zoom,int x,int y,int side,java.util.function.BooleanSupplier stop)
+        throws IOException
+    {
+      if(stop==null) throw new IllegalArgumentException("Missing viewshed cancellation");
+      var request=new RasterRequest(zoom,x,y,side,315,45);
+      checkRasterCancellation(stop);
+      int[] pixels=nativeViewshedTile(latitude,longitude,radius,bearings,rings,observerAvailable,
+          cells,request.zoom(),request.x(),request.y(),request.side(),
+          ()->Thread.currentThread().isInterrupted() || stop.getAsBoolean());
+      checkRasterCancellation(stop);
+      if(pixels==null || pixels.length!=side*side) throw new IOException("Invalid viewshed tile packet");
+      return pixels;
+    }
+  }
+  private static native int[] nativeViewshedTile(double latitude,double longitude,double radius,
+      int bearings,int rings,boolean observerAvailable,byte[] cells,int zoom,int x,int y,int side,
+      java.util.function.BooleanSupplier stop) throws IOException;
+
   public static final long DEFAULT_RASTER_CACHE_BYTES=1024L*1024*1024;
   public static final long MAX_RASTER_CACHE_BYTES=16*DEFAULT_RASTER_CACHE_BYTES;
   public record RenderedRaster(int[] argb,boolean cacheHit) {}

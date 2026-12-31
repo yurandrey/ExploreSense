@@ -1,5 +1,9 @@
 # ExploreSense V0.5 — offline terrain
 
+## V0.5.3 — viewshed projection JNI bridge
+
+Existing Java analytical TerrainViewshed.Result exports immutable projection-only NativeTerrain.ViewshedGrid with defensive cell copy. Native C++ sampler also accepts projection-only geometry/cells without fabricating source metadata; provenance and generation remain with analytical owner. Stateless JNI render of bounded XYZ tiles, no native handles, storage, DEM access or registry mutex; Java cancellation checkpoint once per row and before publication, exceptions preserved. Native input validated independently; host bridge tests include all four colors, defensive copy, malformed data, cancellation and callback exception/recovery. Renderer and map UI still not wired; no persistent cache or change to analytical computation. New checks pending; no new user APK.
+
 ## Android NDK floating-point metadata compatibility — 2026-12-31
 
 Emulator run 52879253660 confirmed the experimental stop_token compile/link probe succeeded, then failed on deleted floating-point from_chars overloads in the Copernicus TIFF sentinel and EGM2008 PGM metadata parsers. Shared strict ASCII decimal helper with classic locale, explicit grammar, finite/range checks and unchanged destination on failure; integer from_chars retained. No metadata format, minimum SDK or dependency changes. Cross-platform regression cases cover exponent, syntax, sentinel, negative zero, overflow/underflow and custom global locale. Retry emulator after this targeted repair; prior viewshed projection passed all three Core Check jobs 52879914170 and Repository Check 52879914234. New checks pending, no user APK.

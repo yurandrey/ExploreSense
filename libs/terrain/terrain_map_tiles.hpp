@@ -5,6 +5,7 @@
 #include "terrain/terrain_visibility.hpp"
 
 #include <compare>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -91,11 +92,17 @@ class ViewshedMapSampler
 {
 public:
   explicit ViewshedMapSampler(ViewshedResult result);
-  ViewshedResult const & Result() const { return m_result; }
+  // Projection-only input; analytical provenance stays with the caller.
+  ViewshedMapSampler(Point observer,ViewshedSettings settings,bool observerAvailable,
+                    std::vector<std::uint8_t> cells);
   ViewshedMapState Classify(Point const & point) const;
-  MapTileImage RenderTile(MapTileKey key,int side,std::stop_token stop = {}) const;
+  MapTileImage RenderTile(MapTileKey key,int side,std::stop_token stop = {},
+                         std::function<void()> const & checkpoint = {}) const;
 private:
-  ViewshedResult m_result;
+  Point m_observer;
+  ViewshedSettings m_settings;
+  bool m_observerAvailable;
+  std::vector<std::uint8_t> m_cells;
 };
 
 struct MapTileFrameEntry

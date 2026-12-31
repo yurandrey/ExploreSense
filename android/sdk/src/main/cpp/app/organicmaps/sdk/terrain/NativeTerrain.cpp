@@ -3,6 +3,7 @@
 #include "exploresense_platform/file_terrain_cache.hpp"
 #include "terrain/terrain_copernicus_surface.hpp"
 #include "terrain/terrain_raster.hpp"
+#include "terrain/terrain_map_tiles.hpp"
 #include "terrain/terrain_map_contours.hpp"
 #include "terrain/terrain_profile.hpp"
 #include <algorithm>
@@ -169,6 +170,54 @@ FileTerrainCache * OpenRasterCache(std::filesystem::path const & root,
 
 extern "C"
 {
+// Pure projection: no session, source lease, file or registry lock.
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeViewshedTile(
+    JNIEnv * env,jclass,jdouble lat,jdouble lon,jdouble radius,jint bearings,jint rings,
+    jboolean observerAvailable,jbyteArray cells,jint zoom,jint x,jint y,jint side,jobject stop)
+{
+  try
+  {
+    if(!cells || !stop || bearings<4 || bearings>720 || rings<1 || rings>512)
+      throw std::invalid_argument("Invalid viewshed tile input");
+    ViewshedSettings const settings(radius,static_cast<std::size_t>(bearings),
+        static_cast<std::size_t>(rings),1.0); // Curvature already evaluated by the producer.
+    auto const size=bearings*rings;
+    if(env->GetArrayLength(cells)!=size) throw std::invalid_argument("Viewshed grid size");
+    MapRasterRequest{zoom,x,y,side,315,45}.Validate();
+    auto cls=env->GetObjectClass(stop);
+    if(!cls) return nullptr;
+    auto method=env->GetMethodID(cls,"getAsBoolean","()Z");
+    env->DeleteLocalRef(cls);
+    if(!method) return nullptr;
+    auto checkpoint=[&] {
+      auto const cancelled=env->CallBooleanMethod(stop,method);
+      if(env->ExceptionCheck()) throw std::runtime_error("Viewshed checkpoint");
+      if(cancelled==JNI_TRUE)
+      {
+        Raise(env,"java/io/InterruptedIOException","Viewshed tile cancelled");
+        throw OperationCancelled();
+      }
+    };
+    checkpoint();
+    std::vector<jbyte> wire(static_cast<std::size_t>(size));
+    env->GetByteArrayRegion(cells,0,size,wire.data());
+    if(env->ExceptionCheck()) return nullptr;
+    std::vector<std::uint8_t> grid(wire.begin(),wire.end());
+    ViewshedMapSampler const sampler(Point(lat,lon),settings,observerAvailable==JNI_TRUE,std::move(grid));
+    auto const image=sampler.RenderTile({zoom,x,y},side,{},checkpoint);
+    std::vector<jint> pixels;
+    pixels.reserve(image.argb.size());
+    for(auto color:image.argb) pixels.push_back(std::bit_cast<jint>(color));
+    checkpoint();
+    auto result=env->NewIntArray(static_cast<jsize>(pixels.size()));
+    if(result) env->SetIntArrayRegion(result,0,static_cast<jsize>(pixels.size()),pixels.data());
+    return result;
+  }
+  catch(std::bad_alloc const &) { Raise(env,"java/lang/OutOfMemoryError","Viewshed tile allocation"); }
+  catch(std::invalid_argument const &) { Raise(env,"java/lang/IllegalArgumentException","Invalid viewshed tile"); }
+  catch(...) { Raise(env,"java/io/IOException","Viewshed tile failed"); }
+  return nullptr;
+}
 JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeImportDownloadedTile(
     JNIEnv * env,jclass,jstring root,jint south,jint west,jstring input,jobject stop)
 {

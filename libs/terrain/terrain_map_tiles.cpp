@@ -124,40 +124,46 @@ std::uint32_t ViewshedMapArgb(ViewshedMapState state)
   throw std::invalid_argument("Invalid viewshed map state");
 }
 
-ViewshedMapSampler::ViewshedMapSampler(ViewshedResult result) : m_result(std::move(result))
+ViewshedMapSampler::ViewshedMapSampler(ViewshedResult result)
+  : ViewshedMapSampler(result.observer,result.settings,result.observerGround.IsAvailable(),
+                     std::move(result.cells))
 {
-  auto const & s=m_result.settings;
-  s.Validate();
-  RequireObserverOffset(m_result.observerOffsetMeters);
-  RequireObserverOffset(m_result.targetOffsetMeters);
-  if(std::abs(m_result.observer.latitude())==90.0 || m_result.cells.size()!=s.bearings*s.rings ||
-      m_result.elevationReads!=(m_result.observerGround.IsAvailable()?s.MaximumReads():1))
+  RequireObserverOffset(result.observerOffsetMeters);
+  RequireObserverOffset(result.targetOffsetMeters);
+  if(result.elevationReads!=(m_observerAvailable?m_settings.MaximumReads():1))
+    throw std::invalid_argument("Invalid viewshed read count");
+}
+
+ViewshedMapSampler::ViewshedMapSampler(Point observer,ViewshedSettings settings,bool observerAvailable,
+                                     std::vector<std::uint8_t> cells)
+  : m_observer(observer),m_settings(settings),m_observerAvailable(observerAvailable),
+    m_cells(std::move(cells))
+{
+  m_settings.Validate();
+  if(std::abs(m_observer.latitude())==90.0 || m_cells.size()!=m_settings.bearings*m_settings.rings)
     throw std::invalid_argument("Invalid viewshed map snapshot");
-  for(auto const cell:m_result.cells)
+  for(auto const cell:m_cells)
   {
-    // The existing wire result uses status in bits 0..1 and a separate
-    // known-obstruction bit 2; Unknown with a known obstruction is still
-    // painted Unknown. Reject impossible/reserved encodings.
     if(cell!=0 && cell!=5 && cell!=2 && cell!=6)
       throw std::invalid_argument("Invalid viewshed map cell");
-    if(!m_result.observerGround.IsAvailable() && cell!=2)
+    if(!m_observerAvailable && cell!=2)
       throw std::invalid_argument("Viewshed has no observer height");
   }
 }
 
 ViewshedMapState ViewshedMapSampler::Classify(Point const & point) const
 {
-  auto const & s=m_result.settings;
-  double const distance=Distance(m_result.observer,point);
+  auto const & s=m_settings;
+  double const distance=Distance(m_observer,point);
   // A sub-micrometre tolerance includes the nominal outer sample even
   // after spherical destination/inverse roundoff at the date line.
   if(distance>s.radiusMeters+1e-6) return ViewshedMapState::Outside;
   double const step=s.RadialSpacingMeters();
-  if(distance<step*0.5 || !m_result.observerGround.IsAvailable())
+  if(distance<step*0.5 || !m_observerAvailable)
     return ViewshedMapState::Unknown;
   constexpr double rad=std::numbers::pi_v<double>/180.0;
-  double const lat0=m_result.observer.latitude()*rad,lat1=point.latitude()*rad;
-  double const dlon=std::remainder((point.longitude()-m_result.observer.longitude())*rad,
+  double const lat0=m_observer.latitude()*rad,lat1=point.latitude()*rad;
+  double const dlon=std::remainder((point.longitude()-m_observer.longitude())*rad,
                                    2*std::numbers::pi_v<double>);
   double const half=std::sin(dlon*0.5);
   double const east=std::sin(dlon)*std::cos(lat1);
@@ -168,7 +174,7 @@ ViewshedMapState ViewshedMapSampler::Classify(Point const & point) const
   auto const b=static_cast<std::size_t>(std::floor(bearing/s.AngularSpacingDegrees()+0.5))%s.bearings;
   auto const r=std::clamp(static_cast<std::size_t>(std::floor(distance/step+0.5)),
                           std::size_t{1},s.rings)-1;
-  switch(m_result.StatusAt(b,r))
+  switch(static_cast<VisibilityStatus>(m_cells[b*s.rings+r]&3))
   {
   case VisibilityStatus::Visible: return ViewshedMapState::Visible;
   case VisibilityStatus::Blocked: return ViewshedMapState::Blocked;
@@ -177,7 +183,8 @@ ViewshedMapState ViewshedMapSampler::Classify(Point const & point) const
   throw std::runtime_error("Invalid viewshed map status");
 }
 
-MapTileImage ViewshedMapSampler::RenderTile(MapTileKey key,int side,std::stop_token stop) const
+MapTileImage ViewshedMapSampler::RenderTile(MapTileKey key,int side,std::stop_token stop,
+    std::function<void()> const & checkpoint) const
 {
   MapRasterRequest const request{key.zoom,key.x,key.y,side,315,45};
   request.Validate();
@@ -185,11 +192,16 @@ MapTileImage ViewshedMapSampler::RenderTile(MapTileKey key,int side,std::stop_to
   MapTileImage image;
   image.argb.reserve(static_cast<std::size_t>(side*side));
   for(int row=0;row<side;++row)
+  {
+    CheckCancelled(stop);
+    if(checkpoint) checkpoint();
     for(int col=0;col<side;++col)
     {
       CheckCancelled(stop);
       image.argb.push_back(ViewshedMapArgb(Classify(request.PointAt(row,col))));
     }
+  }
+  if(checkpoint) checkpoint();
   CheckCancelled(stop);
   return image;
 }
