@@ -8,8 +8,10 @@ endif()
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Quick Qml OpenGL QuickControls2)
 qt_add_executable(exploresense_quick_prototype
   MANUAL_FINALIZATION
-  main.cpp map_item.cpp map_item.hpp frame_source.cpp frame_source.hpp)
+  main.cpp map_item.cpp map_item.hpp frame_source.cpp frame_source.hpp
+  qt_host_task_loop.cpp qt_host_task_loop.hpp host_smoke.cpp)
 set_target_properties(exploresense_quick_prototype PROPERTIES AUTOMOC ON)
+target_include_directories(exploresense_quick_prototype PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../libs")
 target_link_libraries(exploresense_quick_prototype PRIVATE
   Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml Qt6::OpenGL Qt6::QuickControls2)
 qt_add_resources(exploresense_quick_prototype "quick_prototype_qml"

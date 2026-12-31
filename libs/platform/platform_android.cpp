@@ -25,6 +25,20 @@ Platform::Platform()
   /// @see initialization routine in android/sdk/src/main/cpp/com/.../Platform.hpp
 }
 
+void Platform::ConfigureAndroidHost(std::string apkPath, std::string writablePath,
+                                    std::string temporaryPath, bool isTablet,
+                                    std::unique_ptr<base::TaskLoop> guiThread)
+{
+  // No Java objects or GUI-specific types in the platform's path setup.
+  // Do not append a slash to the APK filename used by ZipFileReader.
+  CHECK(guiThread != nullptr, ());
+  m_resourcesDir = std::move(apkPath);
+  m_writableDir = std::move(writablePath);
+  m_tmpDir = std::move(temporaryPath);
+  m_isTablet = isTablet;
+  m_guiThread = std::move(guiThread);
+}
+
 #ifdef DEBUG
 namespace
 {

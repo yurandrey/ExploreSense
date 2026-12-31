@@ -65,6 +65,10 @@ before release.
 
 Linux actual map software GL: passed, 52969031673.
 Windows fixture link: passed, 52969031721; runtime untested.
-Android fixture: audited APK, 52969031721; user reports 11/12 physical checks passed (A01–A04, A06–A12); A05 two-finger rotation unconfirmed. Revised fixture retest pending.
+Android fixture: audited APK, 52969031721; user reports 12/12 original physical checks passed, including horizontal marker movement on two-finger rotation. Actual map rotation remains untested.
 Android real map: not compiled or run. This document records an audit,
 not an implemented Android real-map bridge.
+
+## First host implementation checkpoint
+
+Extract the JNI-free Android path/task-loop setup into protected Platform::ConfigureAndroidHost in platform_android.cpp. The existing Android SDK calls it with its original Java GuiThread and the same raw path strings; settings initialization remains separate. The APK filename is not passed through the desktop trailing-slash setter. Introduce QtHostTaskLoop implementing the existing base::TaskLoop interface, using explicit queued Qt dispatch even for calls originating on the GUI thread. Reject new work after Close; pending callbacks are discarded, not executed during shutdown. The caller must stop and join producers before destroying the loop. Standalone host smoke exercises worker-to-Qt thread delivery, asynchronous same-thread posting, close/reject and pending callback cancellation. Qt host implementation is not yet wired to the real Android map executable. Existing Java platform retains its GUI queue. No JNI SDK link bypass, no claims of native map compile. The next gate is selection of the Qt-host platform implementation and its transitive native link dependencies.

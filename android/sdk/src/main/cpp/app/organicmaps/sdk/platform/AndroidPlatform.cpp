@@ -137,17 +137,17 @@ void Platform::Initialize(JNIEnv * env, jobject context, jstring apkPath, jstrin
                           jstring tmpPath, jstring flavorName, jstring buildType, bool isTablet)
 {
   m_context = env->NewGlobalRef(context);
-  m_guiThread = std::make_unique<GuiThread>();
+  auto guiThread = std::make_unique<GuiThread>();
 
   std::string const flavor = jni::ToNativeString(env, flavorName);
   std::string const build = jni::ToNativeString(env, buildType);
   LOG(LINFO, ("Flavor name:", flavor));
   LOG(LINFO, ("Build type name:", build));
 
-  m_isTablet = isTablet;
-  m_resourcesDir = jni::ToNativeString(env, apkPath);
-  m_tmpDir = jni::ToNativeString(env, tmpPath);
-  SetWritableDir(jni::ToNativeString(env, writablePath));
+  ConfigureAndroidHost(jni::ToNativeString(env, apkPath),
+                       jni::ToNativeString(env, writablePath),
+                       jni::ToNativeString(env, tmpPath), isTablet, std::move(guiThread));
+  LOG(LINFO, ("Writable path = ", m_writableDir));
   LOG(LINFO, ("Apk path = ", m_resourcesDir));
   LOG(LINFO, ("Temporary path = ", m_tmpDir));
 

@@ -101,6 +101,14 @@ protected:
   /// Used in Android only to get corret GUI elements layout.
   bool m_isTablet = false;
 
+  // Android host initialization, independent of JNI and the choice of GUI.
+  // Call once before Framework construction and before posting tasks.
+  // Resources is the APK file, not a directory. Preserve host path semantics.
+  // Settings are configured separately by the caller, as in the Android SDK.
+  void ConfigureAndroidHost(std::string apkPath, std::string writablePath,
+                            std::string temporaryPath, bool isTablet,
+                            std::unique_ptr<base::TaskLoop> guiThread);
+
   /// Returns last system call error as EError.
   static EError ErrnoToError();
 

@@ -5,6 +5,8 @@ on:
     paths:
       - 'qt/quick_prototype/**'
       - 'qt/qt_common/qtoglcontext*'
+      - 'libs/platform/platform_android.cpp'
+      - 'libs/platform/platform.hpp'
       - '.github/workflows/quick-prototype-check.yaml'
   workflow_dispatch:
 permissions:
@@ -24,6 +26,11 @@ jobs:
         run: |
           cmake -S qt/quick_prototype -B "$RUNNER_TEMP/quick-fixture" -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build "$RUNNER_TEMP/quick-fixture" -j2
+      - name: Verify Qt host task dispatch and shutdown
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          "$RUNNER_TEMP/quick-fixture/exploresense_quick_prototype" --host-smoke
       - name: Verify actual GL composition and resize
         env:
           QT_QPA_PLATFORM: xcb

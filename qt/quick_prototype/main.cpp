@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "map_item.hpp"
+#include "qt_host_task_loop.hpp"
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
@@ -42,6 +43,7 @@ int main(int argc,char ** argv)
   QQuickStyle::setStyle("Basic");
   app.setApplicationName("ExploreSense Quick prototype");
   auto args=app.arguments();
+  if(args.contains("--host-smoke")) return es::quick::runHostSmoke(app);
   bool const smoke=args.contains("--smoke");
   bool const realSmoke=args.contains("--drape-smoke");
   if(realSmoke && (smoke || !args.contains("--drape"))) return 2;

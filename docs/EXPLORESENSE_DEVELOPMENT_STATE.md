@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Qt Quick — original fixture 12/12 physical acceptance; Android host separation (2026-12-31)
+
+User explicitly confirms original two-finger rotation horizontal marker movement, completing A05 and 12/12 on Pixel 9a. Screenshot GL ES 3.2, 88 GPU copies, 19 source starts; no quantitative performance conclusion. Enhanced directional fixture is diagnostic only, no repeat acceptance required. Extract Android host path and task-loop initialization into JNI-free Platform::ConfigureAndroidHost while retaining original SDK Java dispatch and raw paths; add common QtHostTaskLoop implementing existing base::TaskLoop with queued GUI ownership and shutdown rejection/cancellation, plus independent Linux host smoke. Actual Android Drape link remains pending; no production GUI migration. Existing Android bootstrap change requires production Android compile/runtime revalidation.
+
 ## Qt Quick — physical Android fixture acceptance, 11/12 (2026-12-31)
 
 User tested audited source b058022cafb127ba02c596c0b5887f0dd2ef8e67 APK artifact 18330898501 on Pixel 9a: A01–A04 and A06–A12 passed; A05 two-finger rotation not confirmed (not a failure or waiver). Reported screenshot supplied. Original fixture rotated by translating the marker, ambiguous against pan and clipping. Revised fixture draws directional arrow in producer GL with asymmetric magenta tip, rotates independently of pan, shows commanded angle/count; Linux smoke now checks actual pixel movement by 90 degrees and no residual tip at old location. Targeted A05 device retest after audited APK; do not repeat all accepted tests. Drape actual Android and hardware performance remain unqualified. No migration of production GUI.
