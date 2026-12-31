@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Confirmed imagery source — EOxCloudless 2025 (2026-12-31)
+
+User selects EOxCloudless 2025 Sentinel-2 for the same global overview and fine regional pyramid, accepts CC BY-NC-SA 4.0 imagery license and confirms noncommercial project. GPL-3.0-or-later code remains separate, no NC limitation on program code. Preserve 2025 attribution, license link, source identity, processing notices and share-alike in imagery packages, display credit with imagery and in exports where applicable. GitHub Releases remains distribution target, but exact authorized bulk acquisition channel and public pack distribution terms need confirmation; no purchase, scraping, data publication or change of provider authorized. Updated globe plan. Documentation-only checkpoint, current Qt qualification and core-first policy unchanged.
+
 ## Confirmed core-first direction and imagery licensing gate (2026-12-31)
 
 User explicitly confirms core-first development: Drape receives only the minimal support required for testing new functionality and keeping the existing app working; no full legacy visualization integration gate for every new capability. Final unified 3D renderer after main core functionality, with full feature parity and validation before retiring legacy. Existing Qt Quick experiment remains bounded. User asks about modern Sentinel-2 mosaic licensing; EOX public 2018–2025 layers CC BY-NC-SA 4.0, 2016 CC BY 4.0, raw Copernicus Sentinel data separately open including commercial use. Separate GPL code and optional licensed imagery packs, preserve attribution/SA, respect NC limits, distinguish lawful bulk acquisition and public redistribution from endpoint access; exact product/terms and provider selection remain open. No imagery release approved or published. Updated EXPLORESENSE_3D_GLOBE_PLAN.md; documentation only.

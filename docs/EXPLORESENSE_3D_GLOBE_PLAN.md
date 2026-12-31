@@ -52,7 +52,7 @@ qualification remains the priority.
   samples are not zero. Copernicus is a DSM, not individual building meshes,
   tree geometry, caves or photogrammetry.
 - Separate texture resolution from elevation resolution. Use a single pinned
-  Sentinel-2 mosaic release/product with identical color processing, pixel
+  EOxCloudless 2025 Sentinel-2 mosaic product with identical color processing, pixel
   registration, ocean mask and coverage for coarse and fine imagery.
   Derive the global pyramid from that mosaic by antialiased downsampling;
   regional imagery selects finer levels of the same pyramid. Crossfade
@@ -117,11 +117,11 @@ total release/bandwidth quota: https://docs.github.com/en/repositories/releasing
 Copernicus GLO30/GLO90 free license, distinct terms and required
 attribution/disclaimer for redistribution and derived products:
 https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
-EOX 2016 CC BY 4.0 release is a candidate for the single global/regional
-imagery pyramid; 2018–2025
-EOX mosaics have NC-SA conditions, not automatically suitable for unrestricted
-open-source data distribution. Check exact product/download license and
-provenance, retain attribution and separate data licenses before publication:
+User selected EOxCloudless 2025 as the common global/regional imagery
+source and accepts CC BY-NC-SA 4.0 for the noncommercial imagery packs.
+Keep GPL-3.0-or-later program code independent and unrestricted by NC.
+Exact acquisition product/channel and redistribution terms must be verified
+before bulk acquisition or publication. Retain attribution and separate data licenses:
 https://cloudless.eox.at/license-non-commercial
 https://eox.at/2017/08/sentinel-2-global-cloudless-mosaic
 https://cloudless.eox.at/documentation/license
@@ -129,7 +129,7 @@ https://cloudless.eox.at/pricing
 https://cloudless.eox.at/documentation/product-list
 Use a redistribution-authorized bulk source, not an assumed right to mass
 harvest public map tiles. Same Sentinel-2 raw source alone does not ensure
-matching color or acquisition dates. The exact mosaic release, coverage,
+matching color or acquisition dates. The selected mosaic year is 2025; exact product, coverage,
 access mechanism and redistribution terms remain to be qualified.
 
 ### Imagery licensing clarification (2026-12-31)
@@ -165,11 +165,23 @@ to a WMS/WMTS. Confirm authorized bulk acquisition and public redistribution
 of the actual overview and regional packs; seek written clarification where
 the published terms are ambiguous. Keep imagery in separate optional packs,
 with version, credit, license, original source, modifications and visible
-map attribution. No final imagery release/provider choice, data acquisition,
-commercial restriction on ExploreSense code, or publication is approved by
-this clarification. Alternatives: use authorized 2016 CC BY material, obtain
-EOX permission, or generate a consistent mosaic from original Sentinel-2
-data (substantial processing and storage). Do not mix mosaic years silently.
+map attribution. The user explicitly selected EOxCloudless 2025 and accepted the NC-SA terms
+on 2026-12-31. This is a source decision, not authorization to buy a product,
+mass-download service tiles, or publish data before acquisition and distribution
+rights are confirmed. The noncommercial restriction applies to imagery, not
+ExploreSense code. If the chosen acquisition route does not permit planned
+public offline packs, seek an authorized route or EOX clarification; do not
+silently substitute another release.
+
+Required 2025 credit: EOxCloudless https://cloudless.eox.at by EOX IT Services
+GmbH (Contains modified Copernicus Sentinel data 2025). Link provider
+https://eox.at and license https://creativecommons.org/licenses/by-nc-sa/4.0/.
+Display legibly near imagery, preserve in exports where applicable, package
+metadata and release documentation; record downsampling, reprojection,
+compression and other changes. Distribute adapted imagery under CC BY-NC-SA
+4.0 without additional restrictions on licensed rights; do not sublicense it
+under GPL. Avoid implying provider endorsement. Separate optional imagery
+assets from program code and independently licensed elevation data.
 
 ## Suggested user functionality
 
