@@ -132,6 +132,45 @@ harvest public map tiles. Same Sentinel-2 raw source alone does not ensure
 matching color or acquisition dates. The exact mosaic release, coverage,
 access mechanism and redistribution terms remain to be qualified.
 
+### Imagery licensing clarification (2026-12-31)
+
+EOX explicitly lists 2016 imagery as CC BY 4.0 and 2018–2025 public
+WM(T)S layers as CC BY-NC-SA 4.0. Copernicus source Sentinel data have
+separate free/open terms permitting commercial use, redistribution and
+modification with source notices:
+https://cds.climate.copernicus.eu/licences/ec-sentinel
+https://cloudless.eox.at/license-non-commercial
+https://cloudless.eox.at/documentation/faq
+https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+
+For imagery actually licensed CC BY-NC-SA, noncommercial redistribution
+and adaptations (including a reduced-resolution pyramid) are permitted with
+attribution, modification notices and the applicable share-alike license.
+Do not apply GPL to the imagery. Separately distributed independent program
+code remains GPL-3.0-or-later, without a noncommercial restriction on code.
+The NC limitation follows the data, including use by downstream forks and
+users; free/open-source software alone does not establish that all uses are
+noncommercial. EOX FAQ specifically excludes paid/freemium, B2B and internal
+government agency uses from its noncommercial access policy; donations and
+affiliate arrangements may require review. The EOX commercial license is
+not a blanket unrestricted redistribution right.
+
+Distinguish rights to licensed data from the means of acquisition. Current
+EOX FAQ cautions against redistribution of standalone raw source tiles and
+applies fair-use rules to the public endpoint, including for the 2016
+release. The Creative Commons permissions and any service/access terms must
+be evaluated for the specific acquired product. Do not assume permission
+for whole-Earth scraping or a public offline Release asset from mere access
+to a WMS/WMTS. Confirm authorized bulk acquisition and public redistribution
+of the actual overview and regional packs; seek written clarification where
+the published terms are ambiguous. Keep imagery in separate optional packs,
+with version, credit, license, original source, modifications and visible
+map attribution. No final imagery release/provider choice, data acquisition,
+commercial restriction on ExploreSense code, or publication is approved by
+this clarification. Alternatives: use authorized 2016 CC BY material, obtain
+EOX permission, or generate a consistent mosaic from original Sentinel-2
+data (substantial processing and storage). Do not mix mosaic years silently.
+
 ## Suggested user functionality
 
 - One scene and camera, overhead (nadir)/free tilt presets, orbit, pan,
@@ -161,10 +200,13 @@ access mechanism and redistribution terms remain to be qualified.
 
 ## Core-first development strategy (2026-12-31)
 
-User proposes completing accepted functionality in the shared core without
-unnecessary integration into the legacy 2D renderer, then implementing the
-full unified 3D renderer. Adopt as the development direction, not a waiver
-of final functional acceptance. Finish the current bounded Qt Quick real-map
+User explicitly approved the core-first strategy on 2026-12-31: complete
+all accepted functional capabilities in the shared portable C++23 core,
+develop the current 2D Drape renderer only as necessary to validate new
+functions and keep the application working, and implement the final unified
+3D renderer after the core capability milestone. This is the accepted
+development direction, not a waiver of final functional acceptance. Do not
+treat full legacy UI/renderer integration as a gate for every new core feature. Finish the current bounded Qt Quick real-map
 host experiment to verify actual rendering and lifecycle on Android. Keep
 the existing app usable; fix regressions but do not build redundant elaborate
 Drape overlays or UI for new features purely for transitional presentation.
