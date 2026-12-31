@@ -89,6 +89,7 @@ ApplicationWindow {
                 Button { text: "+"; width: 48; height: 48; onClicked: map.zoom(2,map.width/2,map.height/2) }
                 Button { text: "−"; width: 48; height: 48; onClicked: map.zoom(.5,map.width/2,map.height/2) }
                 Button {
+                    id: rotateButton
                     width: 48; height: 48
                     Accessible.name: "Повернуть карту на 15 градусов"
                     onClicked: map.rotate(15)
@@ -99,7 +100,7 @@ ApplicationWindow {
                             ctx.clearRect(0, 0, width, height)
                             var x = width / 2, y = height / 2
                             var r = Math.min(width, height) * 0.29
-                            ctx.strokeStyle = "#202020"
+                            ctx.strokeStyle = rotateButton.palette.buttonText
                             ctx.lineWidth = 2
                             ctx.lineCap = "round"
                             ctx.lineJoin = "round"

@@ -242,8 +242,18 @@ int main(int argc,char ** argv)
              center.y()<=state->center.y()+1e-6 ||
              !nonuniform(panned) || !changed(state->zoomed,panned))
           { qCritical()<<"Real map drag direction or composed pixels incorrect";app.exit(12);return; }
+          // Direction assertions moved the center into the Atlantic.
+          // Recovery needs a known nonuniform coastal scene, not open water:
+          // the earlier passing test recovered around (45,0).
+          map->pan(-map->width()*.4,-map->height()*.15);
+          QTimer::singleShot(8000,&app,[&,state,capture,nonuniform,map,window]{
+          auto coastal=capture("03b-recovery-target");
+          QPointF const target=map->mapCenter();
+          qInfo()<<"Drape recovery target:"<<target;
+          if(std::abs(target.x()-45)>3 || std::abs(target.y())>3 || !nonuniform(coastal))
+          { qCritical()<<"Could not establish coastal recovery fixture";app.exit(15);return; }
           state->starts=map->sourceStarts();state->frames=map->frameCount();
-          state->center=map->mapCenter();
+          state->center=target;
           state->scale=map->drawScale();
           // Save the previous camera before the resize events reach Drape.
           map->recreateSource();
@@ -284,10 +294,11 @@ int main(int argc,char ** argv)
             }
           });
           retry->start();
+          });
         });
       });
     });
-    QTimer::singleShot(70000,&app,[&app]{app.exit(14);});
+    QTimer::singleShot(80000,&app,[&app]{app.exit(14);});
   }
   return app.exec();
 }

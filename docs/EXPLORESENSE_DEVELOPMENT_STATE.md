@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Qt Quick corrected APK built; Linux recovery fixture refinement (2026-12-31)
+
+Android real map 53015945209 passed package/audits, artifact 18352341059; repository, Windows/Android fixture and Linux fixture passed. Linux signed drag verified center (0,0) -> (-27,25.5789); compact recovery at Atlantic scene retained center/scale/worlds and advanced GPU copies but failed pixel nonuniformity. Separate test from ocean scene by navigating to known coastal (45,0) target with checked pre-recreation pixels; keep strict post-recovery test. Canvas icon uses palette.buttonText instead of fixed dark color for dark Android contrast. No claim lag fixed or Linux recovery passed; next verification pending. Current APK suitable for focused Android gesture/recovery checks but icon contrast correction in next build. Core-first development direction unchanged.
+
 ## Qt Quick — first physical actual map runtime passed with defects (2026-12-31)
 
 Pixel 9a user completed all 14 actual-map scenarios on 4186d984/53009554192 (offline, true map, zoom/rotate, recreation, background, lock, orientation, IME, restart). Reports both axes of drag reversed, absent rotate glyph, occasional lag after repeated recreation/resume; GPU copy counter cumulative ~100/interaction/recreate and ~300 initial, not proof of leak. Accept host feasibility, not defect-free UX or performance. Correct Drape adapter Scroll sign only, draw Canvas rotation icon, suspend polling and guard against queued hidden restarts; signed pan test in Linux smoke. Builds and focused device recheck pending. No elaborate transitional rendering work; resume common core under agreed direction.
