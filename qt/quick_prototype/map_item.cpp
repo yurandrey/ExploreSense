@@ -96,11 +96,16 @@ MapItem::MapItem(QQuickItem * parent):QQuickItem(parent),m_source(makeSelectedSo
     // sceneGraphInvalidated path. No background frame generation.
     if(state==Qt::ApplicationSuspended || state==Qt::ApplicationHidden)
     {
+      m_timer.stop();
       stop();
       m_status=QStringLiteral("Suspended");
       emit diagnosticsChanged();
     }
-    else if(state==Qt::ApplicationActive) update();
+    else if(state==Qt::ApplicationActive)
+    {
+      m_timer.start();
+      update();
+    }
   });
   m_timer.setInterval(33);
   connect(&m_timer,&QTimer::timeout,this,[this]
@@ -156,6 +161,11 @@ QSGNode * MapItem::updatePaintNode(QSGNode * previous,UpdatePaintNodeData *)
   // Drape Framework and offscreen surface creation require the GUI thread.
   if(QThread::currentThread()!=QGuiApplication::instance()->thread())
     qFatal("Prototype requires QSG_RENDER_LOOP=basic");
+  // A queued scene update may outlive the suspend notification. Never
+  // recreate a stopped producer until the application is visible again.
+  auto const state=QGuiApplication::applicationState();
+  if(state==Qt::ApplicationSuspended || state==Qt::ApplicationHidden)
+    return previous;
   auto * context=QOpenGLContext::currentContext();
   if(!context || !window() || width()<1 || height()<1) return previous;
   if(context->format().majorVersion()<3)

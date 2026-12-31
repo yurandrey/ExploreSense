@@ -231,12 +231,17 @@ int main(int argc,char ** argv)
             !changed(state->first,state->zoomed))
         { qCritical()<<"Real map zoom did not change viewport and pixels";app.exit(11);return; }
         state->center=map->mapCenter();
-        map->pan(map->width()*.25,0);
+        // A drag to the right/down must move the camera west/north.
+        // This fixture starts north-up near the center of the world.
+        map->pan(map->width()*.15,map->height()*.15);
         QTimer::singleShot(8000,&app,[&,state,capture,nonuniform,changed,map,window]{
           auto panned=capture("03-pan");
-          if(QLineF(state->center,map->mapCenter()).length()<1e-6 ||
+          QPointF const center=map->mapCenter();
+          qInfo()<<"Drape finger drag right/down: center"<<state->center<<"->"<<center;
+          if(center.x()>=state->center.x()-1e-6 ||
+             center.y()<=state->center.y()+1e-6 ||
              !nonuniform(panned) || !changed(state->zoomed,panned))
-          { qCritical()<<"Real map pan did not change viewport and pixels";app.exit(12);return; }
+          { qCritical()<<"Real map drag direction or composed pixels incorrect";app.exit(12);return; }
           state->starts=map->sourceStarts();state->frames=map->frameCount();
           state->center=map->mapCenter();
           state->scale=map->drawScale();

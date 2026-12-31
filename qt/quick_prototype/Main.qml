@@ -88,7 +88,34 @@ ApplicationWindow {
                 spacing: 6
                 Button { text: "+"; width: 48; height: 48; onClicked: map.zoom(2,map.width/2,map.height/2) }
                 Button { text: "−"; width: 48; height: 48; onClicked: map.zoom(.5,map.width/2,map.height/2) }
-                Button { text: "↻"; width: 48; height: 48; onClicked: map.rotate(15) }
+                Button {
+                    width: 48; height: 48
+                    Accessible.name: "Повернуть карту на 15 градусов"
+                    onClicked: map.rotate(15)
+                    // Do not depend on a system font containing U+21BB.
+                    contentItem: Canvas {
+                        onPaint: {
+                            var ctx = getContext("2d")
+                            ctx.clearRect(0, 0, width, height)
+                            var x = width / 2, y = height / 2
+                            var r = Math.min(width, height) * 0.29
+                            ctx.strokeStyle = "#202020"
+                            ctx.lineWidth = 2
+                            ctx.lineCap = "round"
+                            ctx.lineJoin = "round"
+                            ctx.beginPath()
+                            ctx.arc(x, y, r, Math.PI / 2, 2 * Math.PI, false)
+                            ctx.stroke()
+                            ctx.beginPath()
+                            ctx.moveTo(x + r - 4, y - 4)
+                            ctx.lineTo(x + r, y)
+                            ctx.lineTo(x + r + 4, y - 4)
+                            ctx.stroke()
+                        }
+                        onWidthChanged: requestPaint()
+                        onHeightChanged: requestPaint()
+                    }
+                }
             }
         }
         Rectangle {

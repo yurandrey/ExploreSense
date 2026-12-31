@@ -86,7 +86,12 @@ public:
   bool visit(Visitor const & visitor) override
   { return m_factory && m_factory->VisitFrame(visitor); }
   void pan(double dx,double dy) override
-  { if(m_factory) m_framework->Scroll(dx,dy); }
+  {
+    // FrameSource pan is a screen-space finger/content displacement.
+    // Framework::Scroll is a camera scroll (UserEventStream::OnScroll
+    // moves the screen by the negative of its parameters).
+    if(m_factory) m_framework->Scroll(-dx,-dy);
+  }
   void zoom(double factor,double x,double y) override
   { if(m_factory) m_framework->Scale(factor,m2::PointD(x,y),false); }
   void rotate(double degrees) override
