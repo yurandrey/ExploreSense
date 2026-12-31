@@ -426,6 +426,30 @@ public final class TerrainCatalog
     }
   }
 
+  public app.organicmaps.sdk.terrain.NativeTerrain.RenderedRaster renderRaster(
+      app.organicmaps.sdk.terrain.NativeTerrain.RasterRequest request,
+      app.organicmaps.sdk.terrain.NativeTerrain.RasterLayer layer,File cache,long limit,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      mutable();
+      TerrainVisibility.check(stop);
+      if(selected==null) throw new IOException("No DEM dataset selected");
+      var opened=active(selected);
+      if(!production || opened.cop==null || !opened.cop.blocked())
+        throw new IOException("Map raster requires native ESD4");
+      var pair=officialPair();
+      calculating=true;
+      try
+      {
+        return app.organicmaps.sdk.terrain.NativeTerrain.cachedRaster(
+            pair==null?child(selected):pair.fine(),pair==null?null:pair.coarse(),cache,limit,request,layer,stop);
+      }
+      finally { calculating=false; }
+    }
+  }
+
   public double[] contourFrame(int[] keys,int interval,boolean hachures,
       java.util.function.BooleanSupplier stop) throws IOException
   {

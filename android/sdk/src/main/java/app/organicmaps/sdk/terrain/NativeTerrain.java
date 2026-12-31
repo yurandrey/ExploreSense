@@ -117,6 +117,42 @@ public final class NativeTerrain
         throw new IllegalArgumentException("Invalid XYZ tile");
     }
   }
+  public static final long DEFAULT_RASTER_CACHE_BYTES=1024L*1024*1024;
+  public static final long MAX_RASTER_CACHE_BYTES=16*DEFAULT_RASTER_CACHE_BYTES;
+  public record RenderedRaster(int[] argb,boolean cacheHit) {}
+  /** Render-only image; a private dedicated cache directory may be null.
+   * Cache entries never replace the analytical MapRaster API. */
+  public static RenderedRaster cachedRaster(File primary,File fallback,File cache,long limit,
+      RasterRequest request,RasterLayer layer,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(primary==null || request==null || layer==null || stop==null || limit<0 || limit>MAX_RASTER_CACHE_BYTES)
+      throw new IllegalArgumentException("Invalid raster cache request");
+    checkRasterCancellation(stop);
+    String cachePath=null;
+    if(cache!=null)
+    {
+      try { cachePath=cache.getCanonicalPath(); }
+      catch(IOException | SecurityException ignored) {} // Optional cache.
+    }
+    var packet=nativeCachedRaster(primary.getCanonicalPath(),fallback==null?null:fallback.getCanonicalPath(),
+        cachePath,limit,request.zoom(),request.x(),request.y(),request.side(),request.azimuth(),
+        request.elevation(),request.solarUtcMs(),layer.code(),
+        ()->Thread.currentThread().isInterrupted() || stop.getAsBoolean());
+    checkRasterCancellation(stop);
+    if(packet==null || packet.length!=1+request.side()*request.side() || (packet[0]!=0 && packet[0]!=1))
+      throw new IOException("Invalid raster cache packet");
+    return new RenderedRaster(java.util.Arrays.copyOfRange(packet,1,packet.length),packet[0]==1);
+  }
+  private static native int[] nativeCachedRaster(String primary,String fallback,String cache,long limit,
+      int zoom,int x,int y,int side,double azimuth,double elevation,long utc,int layer,
+      java.util.function.BooleanSupplier stop) throws IOException;
+  public static boolean clearRasterCache(File cache) throws IOException
+  {
+    if(cache==null) return false;
+    return nativeClearRasterCache(cache.getCanonicalPath());
+  }
+  private static native boolean nativeClearRasterCache(String cache);
+
   /** Immutable straight-ARGB image and independent coverage status.
    * XYZ north-up. Render opacity and texture upload belong to the UI. */
   public static final class MapRaster

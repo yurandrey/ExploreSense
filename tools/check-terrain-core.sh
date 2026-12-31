@@ -44,6 +44,7 @@ printf 'Terrain core at %s\n' "$(git rev-parse HEAD)"
   libs/terrain/terrain_sha256.cpp \
   libs/portable_hash/sha256.cpp \
   libs/exploresense_platform/file_terrain.cpp \
+  libs/exploresense_platform/file_terrain_cache.cpp \
   libs/exploresense_api/reference_network.cpp \
   libs/instruments/instrument_math.cpp \
   android/sdk/src/main/cpp/app/organicmaps/sdk/measurements/NativeAutomaticAltitudeReference.cpp \

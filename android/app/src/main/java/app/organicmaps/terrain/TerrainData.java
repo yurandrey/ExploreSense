@@ -334,7 +334,7 @@ public final class TerrainData
     finally { calculating=false; }
   }
 
-  static synchronized app.organicmaps.sdk.terrain.NativeTerrain.MapRaster renderTile(
+  static synchronized app.organicmaps.sdk.terrain.NativeTerrain.RenderedRaster renderTile(
       Context context,String id,long revision,
       app.organicmaps.sdk.terrain.NativeTerrain.RasterRequest request,
       app.organicmaps.sdk.terrain.NativeTerrain.RasterLayer layer,
@@ -342,7 +342,25 @@ public final class TerrainData
   {
     if((revision&1)!=0 || revision!=renderRevision || stop.getAsBoolean())
       throw new java.io.InterruptedIOException("Obsolete terrain tile");
-    return mapRaster(context,id,request,layer,()->revision!=renderRevision || stop.getAsBoolean());
+    if(id==null || !id.equals(selectedId(context)))
+      throw new IOException("Terrain selection changed");
+    var catalog=catalog(context);
+    catalog.select(id);
+    // App-private disposable cache, outside the synchronized workspace.
+    File cache=new File(context.getCacheDir(),"exploresense-derived-terrain");
+    try
+    {
+      if(!cache.isDirectory() && !cache.mkdir()) cache=null;
+    }
+    catch(SecurityException failure) { cache=null; }
+    calculating=true;
+    try
+    {
+      return catalog.renderRaster(request,layer,cache,
+          app.organicmaps.sdk.terrain.NativeTerrain.DEFAULT_RASTER_CACHE_BYTES,
+          ()->revision!=renderRevision || stop.getAsBoolean());
+    }
+    finally { calculating=false; }
   }
 
   static synchronized double[] renderContours(Context context,String id,long revision,int[] keys,

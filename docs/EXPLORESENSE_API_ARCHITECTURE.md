@@ -1317,3 +1317,28 @@ key/size/index hashes, no full sample-block verification). Intended
 next step: combine ordered source identities and versioned style/
 geometry keys, integrate with native tile worker, add settings and
 measure real hit/miss costs. Not yet connected to Android or Drape.
+
+### V0.5.2 experimental render-only raster cache integration
+
+The Android raster worker now calls one native cachedRaster request,
+keeping immutable ESD4 lease(s) from validated inventory to completion.
+The generation hashes ordered content identities and ESR1 algorithm
+domain; key hashes XYZ/side/layer/fixed lighting/UTC instant, canonical
+big-endian fields. Opacity is excluded. Bump ESR1 whenever the math,
+palette, sampling or format changes. Store only straight ARGB bytes,
+not analytical heights, statuses or provenance. The analytical
+MapRaster API remains uncached. Transparent entirely missing images
+are not persisted. One cache owner retains the LRU inventory between
+jobs; changing generation/root opens a new owner and discards stale
+records. Failure of cache I/O falls back to original computation.
+Native callbacks run outside the session registry, at eight-row
+boundaries and before return. Uses dedicated app-private getCacheDir
+subdirectory outside sync, default 1 GiB. Limit and clear APIs exist,
+but user settings not connected yet. Every job still validates source
+inventory (including cache hits); index identity does not verify all
+compressed samples, so latent block damage not reflected in the index
+may remain undetected by cached rendering until verification. No
+persistent contour cache. New real JNI timing/bit parity test includes
+miss+write and three hits, source publication, style/time, zero limit,
+explicit clear and unavailable cache directory. No speed threshold;
+measure Android actual behavior before deciding to retain the cache.

@@ -160,7 +160,7 @@ public final class TerrainRasterController
             {
               if(!request.cancelled().get())
                 pixels=TerrainData.renderTile(context,demand.id(),demand.revision(),raster,
-                    demand.layer(),request.cancelled()::get).copyArgb();
+                    demand.layer(),request.cancelled()::get).argb();
             }
             catch(IOException | RuntimeException failure)
             {

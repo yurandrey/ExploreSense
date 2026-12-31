@@ -412,6 +412,70 @@ public final class NativeTerrainBridgeTest
     // Includes fresh catalog/session open and copy, not GPU or disk cache.
   }
 
+  @Test public void cachedRasterParityInvalidationAndTiming() throws Exception
+  {
+    File parent=folder.newFolder(),cache=folder.newFolder();
+    var catalog=TerrainCatalog.production(parent);
+    var key=new TerrainTileKey(84,30);
+    catalog.createCopernicus("cop",new CopernicusStore.Description(
+        CopernicusDged.Product.GLO90,"cache fixture","fixture",64L*1024*1024,
+        CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS));
+    catalog.select("cop");
+    assertTrue(catalog.importCopernicus("cop",key,CopernicusTiffFixture.writeFixture(folder.newFile(),
+        key,false,true,true,ByteOrder.LITTLE_ENDIAN,false,0)));
+    int zoom=14,n=1<<zoom;
+    int x=(int)((30.5+180)/360*n),y=(int)((1-Math.log(Math.tan(Math.PI/4+Math.toRadians(84.5)/2))/Math.PI)*n/2);
+    var req=new NativeTerrain.RasterRequest(zoom,x,y,128,315,45);
+    var layer=NativeTerrain.RasterLayer.HILLSHADE;
+    long limit=4L*1024*1024;
+    try
+    {
+      var plain=catalog.mapRaster(req,layer,()->false);
+      long start=System.nanoTime();
+      var first=catalog.renderRaster(req,layer,cache,limit,()->false);
+      long missNs=System.nanoTime()-start;
+      assertFalse(first.cacheHit());
+      assertArrayEquals(plain.copyArgb(),first.argb());
+      long[] hits=new long[3];
+      for(int i=0;i<hits.length;i++)
+      {
+        start=System.nanoTime();
+        var hit=catalog.renderRaster(req,layer,cache,limit,()->false);
+        hits[i]=System.nanoTime()-start;
+        assertTrue(hit.cacheHit());
+        assertArrayEquals(first.argb(),hit.argb());
+      }
+      System.out.printf(java.util.Locale.ROOT,
+          "Raster cache 128x128 miss+write/hits ms: %.3f / %.3f / %.3f / %.3f%n",
+          missNs/1e6,hits[0]/1e6,hits[1]/1e6,hits[2]/1e6);
+      var night=new NativeTerrain.RasterRequest(zoom,x,y,128,315,45,1797854400000L);
+      var solar=catalog.renderRaster(night,layer,cache,limit,()->false);
+      assertFalse(solar.cacheHit());
+      assertEquals(0xff000000,solar.argb()[64*128+64]);
+      assertTrue(catalog.renderRaster(night,layer,cache,limit,()->false).cacheHit());
+      assertFalse(catalog.renderRaster(req,NativeTerrain.RasterLayer.SLOPE,cache,limit,()->false).cacheHit());
+      assertThrows(java.io.InterruptedIOException.class,()->catalog.renderRaster(req,layer,cache,limit,()->true));
+      var other=new TerrainTileKey(84,31);
+      assertTrue(catalog.importCopernicus("cop",other,CopernicusTiffFixture.writeFixture(folder.newFile(),
+          other,false,true,true,ByteOrder.LITTLE_ENDIAN,false,0)));
+      var changed=catalog.renderRaster(req,layer,cache,limit,()->false);
+      assertFalse(changed.cacheHit());
+      assertArrayEquals(first.argb(),changed.argb());
+      assertTrue(catalog.renderRaster(req,layer,cache,limit,()->false).cacheHit());
+      var disabled=catalog.renderRaster(req,layer,cache,0,()->false);
+      assertFalse(disabled.cacheHit());
+      assertArrayEquals(first.argb(),disabled.argb());
+      assertFalse(catalog.renderRaster(req,layer,cache,limit,()->false).cacheHit());
+      assertTrue(NativeTerrain.clearRasterCache(cache));
+      assertFalse(catalog.renderRaster(req,layer,cache,limit,()->false).cacheHit());
+      File unavailable=new File(parent,"not-created-cache");
+      var noCache=catalog.renderRaster(req,layer,unavailable,limit,()->false);
+      assertFalse(noCache.cacheHit());
+      assertArrayEquals(first.argb(),noCache.argb());
+    }
+    finally { assertTrue(NativeTerrain.clearRasterCache(cache)); }
+  }
+
   @Test public void nativeContourViewportAndCancellation() throws Exception
   {
     File parent=folder.newFolder();

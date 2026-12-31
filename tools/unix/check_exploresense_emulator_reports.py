@@ -14,6 +14,7 @@ expected = {
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "selectedPointSlopeUsesNativeDerivatives"),
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "livePhoneHeadingSlopeRejectsStaleAndMagneticSamples"),
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "previewRasterTimingBaseline"),
+    ("app.organicmaps.terrain.NativeTerrainBridgeTest", "cachedRasterParityInvalidationAndTiming"),
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "nativeContourViewportAndCancellation"),
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "rasterLegendMatchesNativePalette"),
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "officialDemPairFallsBackWithProvenance"),

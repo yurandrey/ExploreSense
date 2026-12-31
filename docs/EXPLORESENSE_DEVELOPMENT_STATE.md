@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — render-only disk cache integration (2026-12-31)
+
+Source 656d6bc passed all Core Check 52874496158 jobs and Repository Check 52874496188. Native cached raster worker now uses local 1 GiB disposable cache, content/algorithm/style/time key, independent analytical API, bit-exact render parity and timing test (16 required emulator cases). User limit/clear UI and actual performance qualification still pending. No APK requested. New checks pending.
+
+
 ## V0.5.2 — disposable terrain cache storage (2026-12-31)
 
 Source 95da2b1 passed portable Linux/Windows and Repository Check 52873160552; JVM 52873160702 and Drape compile 52873160612 still running at start. Added native local cache adapter (1 GiB default, persistent LRU, bounded checksummed entries, generation invalidation, disabled/clear, independent lock) and stable ESD4 catalog identity, real filesystem tests. No Android cache caller or settings yet. Cache remains experimental; no new APK requested. Verification pending.

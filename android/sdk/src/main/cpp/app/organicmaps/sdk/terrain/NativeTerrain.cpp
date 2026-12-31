@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "exploresense_platform/file_terrain.hpp"
+#include "exploresense_platform/file_terrain_cache.hpp"
 #include "terrain/terrain_copernicus_surface.hpp"
 #include "terrain/terrain_raster.hpp"
 #include "terrain/terrain_map_contours.hpp"
@@ -34,6 +35,16 @@ std::mutex g_mutex;
 std::mutex g_importMutex;
 std::mutex g_contourMutex;
 std::mutex g_profileMutex;
+std::mutex g_rasterCacheMutex;
+// Only accessed by the cached raster worker or explicit cache reset.
+struct RasterCacheOwner
+{
+  std::filesystem::path root;
+  FileTerrainCache::Digest generation;
+  std::unique_ptr<FileTerrainCache> cache;
+};
+std::optional<RasterCacheOwner> g_rasterCache;
+
 std::map<jlong,Session> g_sessions;
 jlong g_next=1;
 // Bound aggregate caches and geoid memory, not just individual allocations.
@@ -111,6 +122,49 @@ template<class T> T & Get(jlong handle)
   if(!value) throw std::logic_error("Wrong session type");
   return **value;
 }
+// Canonical numeric key, not platform byte order or textual floats.
+// Bump the generation domain on ANY change to raster math, palette,
+// sampling, selection or encoding. Opacity is intentionally excluded.
+FileTerrainCache::Digest RasterGeneration(DemSession const & primary,DemSession const * secondary)
+{
+  portable_hash::Sha256Stream hash;
+  std::array<std::uint8_t,5> const domain{'E','S','R','1',static_cast<std::uint8_t>(secondary?2:1)};
+  hash.Update(domain);
+  hash.Update(primary.catalog->ContentIdentity());
+  if(secondary) hash.Update(secondary->catalog->ContentIdentity());
+  return hash.Digest();
+}
+FileTerrainCache::Digest RasterKey(MapRasterRequest const & req,MapRasterLayer layer)
+{
+  std::array<std::uint64_t,8> const fields{static_cast<std::uint64_t>(req.zoom),
+      static_cast<std::uint64_t>(req.x),static_cast<std::uint64_t>(req.y),
+      static_cast<std::uint64_t>(req.side),static_cast<std::uint64_t>(layer),
+      std::bit_cast<std::uint64_t>(req.azimuthDegrees),std::bit_cast<std::uint64_t>(req.elevationDegrees),
+      static_cast<std::uint64_t>(req.solarUtcMs)};
+  std::array<std::uint8_t,64> bytes{};
+  for(std::size_t i=0;i<fields.size();++i)
+    for(std::size_t j=0;j<8;++j)
+      bytes[8*i+j]=static_cast<std::uint8_t>(fields[i]>>(56-8*j));
+  return portable_hash::Sha256(bytes);
+}
+FileTerrainCache * OpenRasterCache(std::filesystem::path const & root,
+    FileTerrainCache::Digest const & generation,std::uint64_t limit)
+{
+  try
+  {
+    if(!g_rasterCache || g_rasterCache->root!=root || g_rasterCache->generation!=generation ||
+       !g_rasterCache->cache->Ready())
+    {
+      g_rasterCache.reset();
+      g_rasterCache.emplace(RasterCacheOwner{root,generation,
+          std::make_unique<FileTerrainCache>(root,generation,limit)});
+    }
+    auto & cache=*g_rasterCache->cache;
+    if(!cache.Ready() || !cache.SetLimit(limit)) return nullptr;
+    return &cache;
+  }
+  catch(std::exception const &) { g_rasterCache.reset();return nullptr; }
+}
 }  // namespace
 
 extern "C"
@@ -153,6 +207,134 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeImpo
   catch(std::invalid_argument const &) { Raise(env,"java/lang/IllegalArgumentException","Invalid DEM import argument"); }
   catch(...) { Raise(env,"java/io/IOException","Native DEM import failed"); }
   return -1;
+}
+
+// Rendering-only ARGB cache. Analytical callers continue using MapRaster
+// with full coverage and provenance, and never trust cached colors as heights.
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeCachedRaster(
+    JNIEnv * env,jclass,jstring root,jstring fallback,jstring cacheRoot,jlong limit,
+    jint zoom,jint x,jint y,jint side,jdouble azimuth,jdouble elevation,jlong utc,jint layer,jobject stop)
+{
+  try
+  {
+    std::unique_lock lock(g_rasterCacheMutex,std::try_to_lock);
+    if(!lock.owns_lock()) throw std::runtime_error("Raster worker busy");
+    if(!stop || limit<0 || static_cast<std::uint64_t>(limit)>FileTerrainCache::kMaxLimit)
+      throw std::invalid_argument("Raster cache request");
+    MapRasterRequest const req{zoom,x,y,side,azimuth,elevation,utc};
+    req.Validate();
+    auto const mode=static_cast<MapRasterLayer>(layer);
+    if(!IsMapRasterLayer(mode)) throw std::invalid_argument("Raster layer");
+    auto cls=env->GetObjectClass(stop);
+    if(!cls) return nullptr;
+    auto method=env->GetMethodID(cls,"getAsBoolean","()Z");
+    env->DeleteLocalRef(cls);
+    if(!method) return nullptr;
+    auto checkpoint=[&] {
+      auto const cancelled=env->CallBooleanMethod(stop,method);
+      if(env->ExceptionCheck()) throw std::runtime_error("Raster checkpoint");
+      if(cancelled==JNI_TRUE)
+      {
+        Raise(env,"java/io/InterruptedIOException","Raster cancelled");
+        throw std::runtime_error("Raster cancelled");
+      }
+    };
+    checkpoint();
+    DemSession primary(Path(env,root),fallback?16*1024*1024:32*1024*1024);
+    std::unique_ptr<DemSession> secondary;
+    if(fallback)
+    {
+      secondary=std::make_unique<DemSession>(Path(env,fallback),16*1024*1024);
+      if(primary.catalog->Manifest().Product()!=CopernicusProduct::Glo30 ||
+         secondary->catalog->Manifest().Product()!=CopernicusProduct::Glo90)
+        throw std::invalid_argument("Raster product order");
+    }
+    checkpoint();
+    // Source leases cover both cache hit and miss, including publication.
+    FileTerrainCache * cache=nullptr;
+    auto const key=RasterKey(req,mode);
+    if(cacheRoot)
+      cache=OpenRasterCache(Path(env,cacheRoot),RasterGeneration(primary,secondary.get()),
+          static_cast<std::uint64_t>(limit));
+    auto const count=static_cast<std::size_t>(side*side);
+    std::vector<jint> packet(1+count);
+    bool hit=false;
+    if(cache)
+    {
+      auto bytes=cache->Get(key);
+      if(bytes && bytes->size()==4*count)
+      {
+        hit=true;
+        for(std::size_t i=0;i<count;++i)
+        {
+          std::uint32_t color=0;
+          for(std::size_t j=0;j<4;++j) color=(color<<8)|(*bytes)[4*i+j];
+          packet[i+1]=std::bit_cast<jint>(color);
+        }
+      }
+    }
+    if(!hit)
+    {
+      std::size_t i=1;
+      bool available=false;
+      auto add=[&](RasterPixel const & px) {
+        available=available || px.status==DerivativeStatus::Available;
+        packet.at(i++)=std::bit_cast<jint>(MapRasterArgb(mode,px));
+      };
+      for(int row=0;row<side;row+=8)
+      {
+        checkpoint();
+        auto const rows=std::min(8,side-row);
+        if(secondary)
+          for(auto const & px:CalculatePreferredMapRasterRows(primary.surface,secondary->surface,req,row,rows))
+            add(px.pixel);
+        else
+          for(auto const & px:CalculateMapRasterRows(primary.surface,req,row,rows))
+            add(px);
+      }
+      checkpoint();
+      // Entirely missing tiles do not occupy persistent cache space.
+      if(cache && limit>0 && available)
+      {
+        try
+        {
+          FileTerrainCache::Bytes bytes;
+          bytes.reserve(4*count);
+          for(std::size_t p=1;p<packet.size();++p)
+          {
+            auto const color=std::bit_cast<std::uint32_t>(packet[p]);
+            for(int shift=24;shift>=0;shift-=8)
+              bytes.push_back(static_cast<std::uint8_t>(color>>shift));
+          }
+          (void)cache->Put(key,bytes);
+        }
+        catch(std::exception const &) {}  // Derived storage is optional.
+      }
+    }
+    checkpoint();
+    packet[0]=hit?1:0;
+    auto result=env->NewIntArray(static_cast<jsize>(packet.size()));
+    if(result) env->SetIntArrayRegion(result,0,static_cast<jsize>(packet.size()),packet.data());
+    return result;
+  }
+  catch(std::bad_alloc const &) { Raise(env,"java/lang/OutOfMemoryError","Raster allocation"); }
+  catch(std::invalid_argument const &) { Raise(env,"java/lang/IllegalArgumentException","Invalid cached raster request"); }
+  catch(...) { Raise(env,"java/io/IOException","Raster unavailable"); }
+  return nullptr;
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeClearRasterCache(
+    JNIEnv * env,jclass,jstring root)
+{
+  try
+  {
+    std::unique_lock lock(g_rasterCacheMutex,std::try_to_lock);
+    if(!lock.owns_lock()) return JNI_FALSE;
+    g_rasterCache.reset();
+    FileTerrainCache cache(Path(env,root),{},0);
+    return cache.Ready()?JNI_TRUE:JNI_FALSE;
+  }
+  catch(std::exception const &) { return JNI_FALSE; }
 }
 
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativePreferredProfile(
