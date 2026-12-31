@@ -93,6 +93,12 @@ elseif(${PLATFORM_ANDROID})
     trace_android.cpp
     crypto/ed25519_monocypher.cpp
   )
+  if (EXPLORESENSE_QUICK_ANDROID_LINK_PROBE)
+    append(SRC
+      qt_android_offline_services.cpp
+      localization_dummy.cpp
+    )
+  endif()
 else() # neither iPhone nor Android
   # Find bash first, on Windows it can be either in Git or in WSL
   find_program(BASH bash REQUIRED HINTS "$ENV{ProgramFiles}/Git/bin")
@@ -176,6 +182,10 @@ endif()
 
 if (PLATFORM_LINUX OR PLATFORM_WIN)
   set_target_properties(${PROJECT_NAME} PROPERTIES AUTOMOC ON)
+endif()
+
+if (EXPLORESENSE_QUICK_ANDROID_LINK_PROBE)
+  target_link_libraries(${PROJECT_NAME} PUBLIC Qt6::Core)
 endif()
 
 if (NOT PLATFORM_IPHONE)

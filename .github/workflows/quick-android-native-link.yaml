@@ -1,0 +1,120 @@
+name: ExploreSense Qt Quick Android Native Link
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/quick-android-native-link.yaml'
+      - 'qt/quick_prototype/android_native/**'
+      - 'libs/platform/qt_android_offline_services.cpp'
+      - 'libs/platform/platform_android.cpp'
+      - 'libs/platform/platform.hpp'
+      - 'libs/platform/CMakeLists.txt'
+      - 'libs/base/thread.cpp'
+      - 'libs/drape/gl_includes.hpp'
+      - 'CMakeLists.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    name: Android ARM64 real Drape and Qt Quick native link (not APK)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      SKIP_MAP_DOWNLOAD: '1'
+      SKIP_GENERATE_SYMBOLS: '1'
+      SKIP_GENERATE_DRULES: '1'
+      SKIP_GENERATE_JSON_STRINGS: '1'
+      SKIP_GENERATE_STRINGS: '1'
+      SKIP_GENERATE_SERBIAN_LATIN_STRINGS: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - name: Initialize pinned native dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config submodule.3party/jndcrash.update none
+          for attempt in 1 2 3; do
+            if git submodule update --depth 1 --init --recursive --jobs=8 &&
+               git submodule foreach --recursive 'test "$(git rev-parse HEAD)" = "$sha1"'; then
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then exit 1; fi
+            sleep "$((15 * attempt))"
+          done
+          git -C 3party/protobuf/protobuf restore --source=HEAD --staged --worktree -- .
+          test -s 3party/protobuf/protobuf/src/google/protobuf/arena.cc
+      - name: Prepare native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build python3-venv
+          ./configure.sh
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - name: Install production Android NDK and SDK
+        run: sdkmanager "ndk;28.2.13676358" "platforms;android-36" "build-tools;36.0.0"
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.10.3'
+          host: all_os
+          target: android
+          arch: android_arm64_v8a
+          aqtversion: '==3.3.0'
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: exploresense-quick-android-native-r28
+      - name: Compile and link actual map and Qt adapter
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset QT_PLUGIN_PATH QML2_IMPORT_PATH
+          export LD_LIBRARY_PATH="$QT_HOST_PATH/lib"
+          export PATH="$QT_HOST_PATH/bin:$PATH"
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B "$RUNNER_TEMP/quick-native" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug -DSKIP_TESTS=ON -DSKIP_QT_GUI=ON \
+            -DCMAKE_UNITY_BUILD=OFF -DEXPLORESENSE_QUICK_ANDROID_LINK_PROBE=ON \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 \
+            -DANDROID_STL=c++_shared -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+            -DANDROID_SDK_ROOT="$ANDROID_HOME" \
+            -DANDROID_NDK_ROOT="$ANDROID_HOME/ndk/28.2.13676358" \
+            -DQT_HOST_PATH="$QT_HOST_PATH" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            2>&1 | tee "$RUNNER_TEMP/quick-native-configure.log"
+          cmake --build "$RUNNER_TEMP/quick-native" --target exploresense_quick_android_native --parallel 2 \
+            2>&1 | tee "$RUNNER_TEMP/quick-native-build.log"
+      - name: Verify ARM64 ELF and real map symbols
+        shell: bash
+        run: |
+          set -euo pipefail
+          so="$RUNNER_TEMP/quick-native/qt/quick_prototype/android_native/libexploresense_quick_android_native.so"
+          test -s "$so"
+          bin="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$bin/llvm-readelf" -h -l -d "$so" > "$RUNNER_TEMP/quick-native-elf.txt"
+          grep -E 'Machine:.*AArch64' "$RUNNER_TEMP/quick-native-elf.txt"
+          grep -E 'Type:.*DYN' "$RUNNER_TEMP/quick-native-elf.txt"
+          "$bin/llvm-nm" -C --defined-only "$so" > "$RUNNER_TEMP/quick-native-symbols.txt"
+          grep -F 'Framework::CreateDrapeEngine(' "$RUNNER_TEMP/quick-native-symbols.txt"
+          grep -F 'es::quick::makeDrape(' "$RUNNER_TEMP/quick-native-symbols.txt"
+          grep -F 'es::quick::MapItem::updatePaintNode(' "$RUNNER_TEMP/quick-native-symbols.txt"
+          if grep -E 'Java_app_organicmaps|JNI_OnLoad|AndroidThreadAttachToJVM' "$RUNNER_TEMP/quick-native-symbols.txt"; then
+            echo "::error::Unexpected legacy JNI host symbols"
+            exit 1
+          fi
+          echo 'Android real map native link PASS; no APK/runtime claim'
+      - name: Retain link diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: exploresense-quick-android-native-link-logs
+          path: |
+            ${{ runner.temp }}/quick-native-configure.log
+            ${{ runner.temp }}/quick-native-build.log
+            ${{ runner.temp }}/quick-native-elf.txt
+            ${{ runner.temp }}/quick-native-symbols.txt
+          if-no-files-found: warn
+          retention-days: 14

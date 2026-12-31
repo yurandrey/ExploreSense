@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Qt Quick — isolated Android native link probe (2026-12-31)
+
+Core 52976046829 all three passed, host/GL fixture 52976046803 passed, Windows and Android fixture 52976046864 passed, repository 52976046846 passed. Prior real-map Linux 52975412744 passed. Add opt-in Android-only native shared link probe using actual map/Drape and Qt adapter with strict unresolved-symbol gate, native GLES3 and no legacy JNI/thread hooks in this configuration, explicit offline service failures. No APK/runtime entry in probe; root option off by default, production SDK unaffected by this option. CI provision Qt 6.10.3 plus existing NDK 28.2.13676358 to verify compatibility, compile and link, inspect ELF and real symbols. No successful native link claimed until workflow finishes. Android bootstrap and resource packing remain next gates. Original physical fixture accepted 12/12.
+
 ## Qt Quick — original fixture 12/12 physical acceptance; Android host separation (2026-12-31)
 
 User explicitly confirms original two-finger rotation horizontal marker movement, completing A05 and 12/12 on Pixel 9a. Screenshot GL ES 3.2, 88 GPU copies, 19 source starts; no quantitative performance conclusion. Enhanced directional fixture is diagnostic only, no repeat acceptance required. Extract Android host path and task-loop initialization into JNI-free Platform::ConfigureAndroidHost while retaining original SDK Java dispatch and raw paths; add common QtHostTaskLoop implementing existing base::TaskLoop with queued GUI ownership and shutdown rejection/cancellation, plus independent Linux host smoke. Actual Android Drape link remains pending; no production GUI migration. Existing Android bootstrap change requires production Android compile/runtime revalidation.

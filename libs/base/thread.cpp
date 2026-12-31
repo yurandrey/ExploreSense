@@ -7,7 +7,11 @@
 #include <chrono>
 #include <exception>
 
-#if defined(OMIM_OS_ANDROID)
+// The isolated native Qt host has no legacy Java callbacks. Its C++
+// workers do not attach to the old SDK JVM bridge. Future Qt JNI calls
+// must use Qt's own scoped JNI environment, not this legacy hook.
+
+#if defined(OMIM_OS_ANDROID) && !defined(ES_QUICK_ANDROID_NATIVE_HOST)
 void AndroidThreadAttachToJVM();
 void AndroidThreadDetachFromJVM();
 #endif  // defined(OMIM_OS_ANDROID)
@@ -19,13 +23,13 @@ namespace
 /// Prepares worker thread and runs routine.
 void RunRoutine(std::shared_ptr<IRoutine> routine)
 {
-#if defined(OMIM_OS_ANDROID)
+#if defined(OMIM_OS_ANDROID) && !defined(ES_QUICK_ANDROID_NATIVE_HOST)
   AndroidThreadAttachToJVM();
 #endif  // defined(OMIM_OS_ANDROID)
 
   routine->Do();
 
-#if defined(OMIM_OS_ANDROID)
+#if defined(OMIM_OS_ANDROID) && !defined(ES_QUICK_ANDROID_NATIVE_HOST)
   AndroidThreadDetachFromJVM();
 #endif  // defined(OMIM_OS_ANDROID)
 }
@@ -101,7 +105,7 @@ ThreadID GetCurrentThreadID()
 
 void SimpleThread::ThreadFunc(std::function<void()> && fn)
 {
-#if defined(OMIM_OS_ANDROID)
+#if defined(OMIM_OS_ANDROID) && !defined(ES_QUICK_ANDROID_NATIVE_HOST)
   AndroidThreadAttachToJVM();
 #endif  // defined(OMIM_OS_ANDROID)
 
@@ -112,7 +116,7 @@ void SimpleThread::ThreadFunc(std::function<void()> && fn)
   // Manually clear function object to free possible captured data/resources/lambdas _inside_ Attach/Detach context.
   fn = {};
 
-#if defined(OMIM_OS_ANDROID)
+#if defined(OMIM_OS_ANDROID) && !defined(ES_QUICK_ANDROID_NATIVE_HOST)
   AndroidThreadDetachFromJVM();
 #endif  // defined(OMIM_OS_ANDROID)
 }

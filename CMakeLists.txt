@@ -35,6 +35,17 @@ include(OmimConfig)
 include(OmimHelpers)
 include(OmimTesting)
 
+# Deliberately a separate native link gate, not a runnable APK or a
+# change to the production Android SDK. No legacy Java host in this build.
+option(EXPLORESENSE_QUICK_ANDROID_LINK_PROBE "Link the isolated Qt Quick Android map adapter" OFF)
+if (EXPLORESENSE_QUICK_ANDROID_LINK_PROBE)
+  if (NOT PLATFORM_ANDROID OR NOT SKIP_QT_GUI OR NOT SKIP_TESTS)
+    message(FATAL_ERROR "Qt Android link probe requires Android, SKIP_QT_GUI=ON and SKIP_TESTS=ON")
+  endif()
+  find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Quick Qml OpenGL)
+  add_compile_definitions(ES_QUICK_ANDROID_NATIVE_HOST=1)
+endif()
+
 if (APPLE AND NOT ("${CMAKE_SYSTEM_NAME}" STREQUAL Android))
   # OBJC/OBJCXX are needed to skip m/mm files in Unity builds.
   # https://gitlab.kitware.com/cmake/cmake/-/issues/21963
@@ -334,5 +345,9 @@ endif()
 omim_add_test_subdirectory(libs/qt_tstfrm)
 
 if (PLATFORM_ANDROID)
-  add_subdirectory(android/sdk/src/main/cpp)
+  if (EXPLORESENSE_QUICK_ANDROID_LINK_PROBE)
+    add_subdirectory(qt/quick_prototype/android_native)
+  else()
+    add_subdirectory(android/sdk/src/main/cpp)
+  endif()
 endif()
