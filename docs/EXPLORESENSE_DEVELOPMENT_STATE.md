@@ -1,5 +1,10 @@
 # ExploreSense — development state and roadmap
 
+## V0.5.2 — cache settings and timing (2026-12-31)
+
+Source 079bef6 passed Core Check 52875564230 and Repository Check 52875564171. Host JNI raster test 128px: normal average 30.24ms, miss+write 31.35ms, average hit 0.802ms; parity passed. Added local limit 0..16384 MiB, default 1024, clear, immediate native maintenance, corrected stale ART test API and added settings instrumentation test. Closed inventory reduction clears disposable files; no DEM changes. Android UI/runtime and performance qualification remain open. Request independent x86_64 API35 emulator checkpoint under standing user authorization; known Codeberg preflight remains mandatory. No user-installable ARM64 APK request. Checks pending.
+
+
 ## V0.5.2 — render-only disk cache integration (2026-12-31)
 
 Source 656d6bc passed all Core Check 52874496158 jobs and Repository Check 52874496188. Native cached raster worker now uses local 1 GiB disposable cache, content/algorithm/style/time key, independent analytical API, bit-exact render parity and timing test (16 required emulator cases). User limit/clear UI and actual performance qualification still pending. No APK requested. New checks pending.

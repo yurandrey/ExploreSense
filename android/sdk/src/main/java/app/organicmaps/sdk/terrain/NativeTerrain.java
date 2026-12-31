@@ -146,6 +146,15 @@ public final class NativeTerrain
   private static native int[] nativeCachedRaster(String primary,String fallback,String cache,long limit,
       int zoom,int x,int y,int side,double azimuth,double elevation,long utc,int layer,
       java.util.function.BooleanSupplier stop) throws IOException;
+  /** Apply quota immediately. A reduced quota with no open inventory
+   * discards old derived records rather than guessing their generation. */
+  public static boolean resizeRasterCache(File cache,long limit,boolean reduced) throws IOException
+  {
+    if(cache==null || limit<0 || limit>MAX_RASTER_CACHE_BYTES)
+      throw new IllegalArgumentException("Invalid raster cache limit");
+    return nativeResizeRasterCache(cache.getCanonicalPath(),limit,reduced);
+  }
+  private static native boolean nativeResizeRasterCache(String cache,long limit,boolean reduced);
   public static boolean clearRasterCache(File cache) throws IOException
   {
     if(cache==null) return false;

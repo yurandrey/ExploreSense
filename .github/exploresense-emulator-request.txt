@@ -1,1 +1,1 @@
-2026-12-30 V0.5.1 pinned Codeberg early preflight HTTP/1.1; full native integration checkpoint
+2026-12-31 V0.5.2 terrain layers, profiles, native cache and 17 required instrumentation cases; API35 x86_64 checkpoint, pinned dependency preflight unchanged.

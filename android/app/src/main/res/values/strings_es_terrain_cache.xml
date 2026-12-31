@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_ui_terrain_cache_title">Terrain cache (experimental)</string>
+  <string name="es_ui_terrain_cache_info">Local derived raster images only. Not synchronized. Clearing or reducing the cache may discard images, but never downloaded DEM data.</string>
+  <string name="es_ui_terrain_cache_disabled">Disk cache disabled</string>
+  <string name="es_ui_terrain_cache_current">Limit: %1$d MiB</string>
+  <string name="es_ui_terrain_cache_limit">Cache limit, MiB (0 = off)</string>
+  <string name="es_ui_terrain_cache_limit_error">Enter an integer from 0 to 16384.</string>
+  <string name="es_ui_terrain_cache_clear">Clear terrain cache</string>
+  <string name="es_ui_terrain_cache_clear_confirm">Delete generated disk images? Downloaded elevation data and settings will be retained.</string>
+</resources>

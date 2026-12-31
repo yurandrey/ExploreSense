@@ -323,6 +323,28 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativ
   return nullptr;
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeResizeRasterCache(
+    JNIEnv * env,jclass,jstring root,jlong limit,jboolean reduced)
+{
+  try
+  {
+    std::unique_lock lock(g_rasterCacheMutex,std::try_to_lock);
+    if(!lock.owns_lock() || limit<0 || static_cast<std::uint64_t>(limit)>FileTerrainCache::kMaxLimit)
+      return JNI_FALSE;
+    auto const directory=Path(env,root);
+    if(g_rasterCache && g_rasterCache->root==directory && g_rasterCache->cache->Ready())
+      return g_rasterCache->cache->SetLimit(static_cast<std::uint64_t>(limit))?JNI_TRUE:JNI_FALSE;
+    // Without an open inventory do not guess the last DEM generation.
+    // A reduced limit clears the disposable directory immediately;
+    // increasing the limit does not discard existing records.
+    if(limit!=0 && reduced!=JNI_TRUE) return JNI_TRUE;
+    g_rasterCache.reset();
+    FileTerrainCache cache(directory,{},0);
+    return cache.Ready()?JNI_TRUE:JNI_FALSE;
+  }
+  catch(std::exception const &) { return JNI_FALSE; }
+}
+
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeClearRasterCache(
     JNIEnv * env,jclass,jstring root)
 {

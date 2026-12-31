@@ -462,6 +462,11 @@ public final class NativeTerrainBridgeTest
       assertFalse(changed.cacheHit());
       assertArrayEquals(first.argb(),changed.argb());
       assertTrue(catalog.renderRaster(req,layer,cache,limit,()->false).cacheHit());
+      assertTrue(NativeTerrain.resizeRasterCache(cache,65536,true));
+      assertFalse(catalog.renderRaster(req,layer,cache,65536,()->false).cacheHit());
+      assertTrue(NativeTerrain.resizeRasterCache(cache,limit,false));
+      assertFalse(catalog.renderRaster(req,layer,cache,limit,()->false).cacheHit());
+      assertTrue(catalog.renderRaster(req,layer,cache,limit,()->false).cacheHit());
       var disabled=catalog.renderRaster(req,layer,cache,0,()->false);
       assertFalse(disabled.cacheHit());
       assertArrayEquals(first.argb(),disabled.argb());

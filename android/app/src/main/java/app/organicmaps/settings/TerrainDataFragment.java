@@ -330,6 +330,15 @@ public final class TerrainDataFragment extends Fragment
     page.button(overview,R.string.es_ui_dem_create).setOnClickListener(v->create());
     page.button(overview,R.string.es_ui_dem_refresh).setOnClickListener(v->refresh());
 
+    var cache=page.card(page.body);
+    page.heading(cache,R.string.es_ui_terrain_cache_title);
+    page.description(cache,R.string.es_ui_terrain_cache_info);
+    int limit=TerrainData.rasterCacheLimitMiB(requireContext());
+    page.text(cache,14,false).setText(limit==0?getString(R.string.es_ui_terrain_cache_disabled):
+        getString(R.string.es_ui_terrain_cache_current,limit));
+    page.button(cache,R.string.es_ui_terrain_cache_limit).setOnClickListener(v->chooseCacheLimit());
+    page.button(cache,R.string.es_ui_terrain_cache_clear).setOnClickListener(v->confirmCacheClear());
+
     var geoid=page.card(page.body);
     page.heading(geoid,R.string.es_ui_geoid_title);
     page.description(geoid,R.string.es_ui_geoid_info);
@@ -417,6 +426,54 @@ public final class TerrainDataFragment extends Fragment
       case GLO30 -> R.string.es_ui_dem_bundle_30;
       case GLO90 -> R.string.es_ui_dem_bundle_90;
     });
+  }
+
+  private void chooseCacheLimit()
+  {
+    if(page==null || busy || !isResumed()) return;
+    dismissDialog();
+    var box=form();
+    var value=field(box,R.string.es_ui_terrain_cache_limit,
+        Integer.toString(TerrainData.rasterCacheLimitMiB(requireContext())),InputType.TYPE_CLASS_NUMBER);
+    dialog=new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.es_ui_terrain_cache_title).setView(box)
+        .setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(android.R.string.ok,null).create();
+    var reviewed=dialog;
+    reviewed.setOnDismissListener(d->{ if(dialog==reviewed) dialog=null; });
+    reviewed.show();
+    reviewed.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+      if(dialog!=reviewed || !isResumed() || busy) return;
+      int mib;
+      try
+      {
+        mib=Integer.parseInt(value.getText().toString().trim());
+        if(mib<0 || mib>TerrainData.MAX_CACHE_MIB) throw new IllegalArgumentException();
+      }
+      catch(IllegalArgumentException failure)
+      { value.setError(getString(R.string.es_ui_terrain_cache_limit_error));return; }
+      Context context=app();
+      reviewed.dismiss();
+      mutate(()->{ TerrainData.setRasterCacheLimitMiB(context,mib);return null; });
+    });
+  }
+
+  private void confirmCacheClear()
+  {
+    if(page==null || busy || !isResumed()) return;
+    dismissDialog();
+    dialog=new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.es_ui_terrain_cache_clear)
+        .setMessage(R.string.es_ui_terrain_cache_clear_confirm)
+        .setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(android.R.string.ok,(d,w)->{
+          if(dialog!=d || !isResumed() || busy) return;
+          Context context=app();
+          mutate(()->{ TerrainData.clearRasterCache(context);return null; });
+        }).create();
+    var reviewed=dialog;
+    reviewed.setOnDismissListener(d->{ if(dialog==reviewed) dialog=null; });
+    reviewed.show();
   }
 
   private void chooseMapPolicy()

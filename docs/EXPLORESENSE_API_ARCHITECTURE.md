@@ -1342,3 +1342,22 @@ persistent contour cache. New real JNI timing/bit parity test includes
 miss+write and three hits, source publication, style/time, zero limit,
 explicit clear and unavailable cache directory. No speed threshold;
 measure Android actual behavior before deciding to retain the cache.
+
+### V0.5.2 experimental cache controls and first measurement
+
+Terrain data management has local-only cache quota (integer MiB,
+0..16384, default 1024) and explicit disk clear. Changes use the serial
+storage worker, no source DEM mutation/revision or sync/network.
+A live native inventory trims by LRU immediately. If no inventory is
+open, reducing the quota clears old disposable entries instead of
+guessing their generation; increasing it preserves the files. A zero
+quota does not create a directory, and settings clear existing records.
+Errors are reported instead of pretending maintenance succeeded.
+Android can independently reclaim its cache directory. A clear does not
+purge the currently visible in-memory textures. First host measurement
+at 079bef6: ordinary 30.323/30.069/30.324 ms, miss+write 31.350 ms,
+hits 1.040/0.742/0.623 ms (one small synthetic dataset, likely warm OS
+file cache; not physical flash or phone benchmark). Keep experimental
+until device qualification. Fixed Android instrumentation call to use
+analytical API for status and render-only API for colors, added isolated
+local quota test. 17 mandatory Android instrumentation cases.

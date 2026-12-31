@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_ui_terrain_cache_title">Кеш рельефа (экспериментальный)</string>
+  <string name="es_ui_terrain_cache_info">Только локальные вычисленные изображения. Не синхронизируются. При очистке или уменьшении лимита изображения могут быть удалены, но загруженные высоты сохраняются.</string>
+  <string name="es_ui_terrain_cache_disabled">Дисковый кеш отключён</string>
+  <string name="es_ui_terrain_cache_current">Лимит: %1$d МиБ</string>
+  <string name="es_ui_terrain_cache_limit">Лимит кеша, МиБ (0 — отключить)</string>
+  <string name="es_ui_terrain_cache_limit_error">Введите целое число от 0 до 16384.</string>
+  <string name="es_ui_terrain_cache_clear">Очистить кеш рельефа</string>
+  <string name="es_ui_terrain_cache_clear_confirm">Удалить вычисленные изображения с диска? Загруженные высоты и настройки сохранятся.</string>
+</resources>

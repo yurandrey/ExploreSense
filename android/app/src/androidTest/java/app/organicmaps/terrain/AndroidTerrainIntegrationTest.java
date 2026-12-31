@@ -48,6 +48,37 @@ public final class AndroidTerrainIntegrationTest
     finally { GeoidData.releaseCache(); }
   }
 
+  @Test public void privateRasterCacheSettings() throws Exception
+  {
+    Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
+    File root=new File(target.getCacheDir(),"raster-settings-ci-"+UUID.randomUUID());
+    assertTrue(root.mkdir());
+    String preferences="raster-settings-ci-"+UUID.randomUUID();
+    Context context=new android.content.ContextWrapper(target)
+    {
+      @Override public File getCacheDir() { return root; }
+      @Override public android.content.SharedPreferences getSharedPreferences(String name,int mode)
+      { return target.getSharedPreferences(preferences+"-"+name,mode); }
+    };
+    assertEquals(1024,TerrainData.rasterCacheLimitMiB(context));
+    long revision=TerrainData.renderRevision();
+    try
+    {
+      TerrainData.setRasterCacheLimitMiB(context,128);
+      assertEquals(128,TerrainData.rasterCacheLimitMiB(context));
+      File cache=new File(root,"exploresense-derived-terrain");
+      assertTrue(cache.mkdir());
+      TerrainData.setRasterCacheLimitMiB(context,0);
+      assertEquals(0,TerrainData.rasterCacheLimitMiB(context));
+      TerrainData.clearRasterCache(context);
+      TerrainData.setRasterCacheLimitMiB(context,1024);
+      assertEquals(1024,TerrainData.rasterCacheLimitMiB(context));
+      assertThrows(IllegalArgumentException.class,()->TerrainData.setRasterCacheLimitMiB(context,16385));
+      assertEquals(revision,TerrainData.renderRevision());
+    }
+    finally { target.deleteSharedPreferences(preferences+"-exploresense_local_terrain_cache"); }
+  }
+
   @Test public void privateImportSelectionAndNativeRoute() throws Exception
   {
     Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -73,7 +104,10 @@ public final class AndroidTerrainIntegrationTest
       var request=new app.organicmaps.sdk.terrain.NativeTerrain.RasterRequest(14,8192,8192,8,315,45);
       var layer=app.organicmaps.sdk.terrain.NativeTerrain.RasterLayer.HILLSHADE;
       assertEquals(app.organicmaps.sdk.terrain.NativeTerrain.RasterStatus.NO_TILE,
-          TerrainData.renderTile(context,id,revision,request,layer,()->false).statusAt(0,0));
+          TerrainData.mapRaster(context,id,request,layer,()->false).statusAt(0,0));
+      var rendered=TerrainData.renderTile(context,id,revision,request,layer,()->false);
+      assertEquals(0,rendered.argb()[0]);
+      assertFalse(rendered.cacheHit());
       var point=new TerrainGeometry.Point(84.5,30.5);
       var slope=TerrainData.pointSlope(context,id,revision,point,()->false);
       assertTrue(slope.available());

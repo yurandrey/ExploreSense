@@ -38,6 +38,56 @@ public final class TerrainData
   private static SharedPreferences preferences(Context context)
   { return context.getSharedPreferences(PREFS,Context.MODE_PRIVATE); }
 
+  private static final String CACHE_PREFS="exploresense_local_terrain_cache";
+  private static final String CACHE_LIMIT="limit_mib";
+  public static final int DEFAULT_CACHE_MIB=1024,MAX_CACHE_MIB=16384;
+  private static final long MIB=1024L*1024;
+  private static SharedPreferences cachePreferences(Context context)
+  { return context.getSharedPreferences(CACHE_PREFS,Context.MODE_PRIVATE); }
+  public static int rasterCacheLimitMiB(Context context)
+  {
+    try
+    {
+      int value=cachePreferences(context).getInt(CACHE_LIMIT,DEFAULT_CACHE_MIB);
+      return value>=0 && value<=MAX_CACHE_MIB?value:DEFAULT_CACHE_MIB;
+    }
+    catch(ClassCastException failure) { return DEFAULT_CACHE_MIB; }
+  }
+  private static File rasterCacheDirectory(Context context,boolean create) throws IOException
+  {
+    File root=new File(context.getCacheDir().getCanonicalFile(),"exploresense-derived-terrain");
+    if(!root.equals(root.getCanonicalFile())) throw new IOException("Aliased terrain cache");
+    if(!root.exists() && !create) return null;
+    if(!root.isDirectory() && (!create || !root.mkdir()))
+      throw new IOException("Terrain cache directory unavailable");
+    return root;
+  }
+  /** Called on the serial storage worker; no DEM revision or network work.
+   * Apply storage change before persisting new quota. On error the old
+   * setting is retained (some disposable entries may have been evicted). */
+  public static synchronized void setRasterCacheLimitMiB(Context context,int mib) throws IOException
+  {
+    if(mib<0 || mib>MAX_CACHE_MIB) throw new IllegalArgumentException("Terrain cache limit");
+    if(calculating) throw new IllegalStateException("DEM calculation in progress");
+    int previous=rasterCacheLimitMiB(context);
+    File root=rasterCacheDirectory(context,false);
+    if(root!=null && !app.organicmaps.sdk.terrain.NativeTerrain.resizeRasterCache(root,mib*MIB,mib<previous))
+      throw new IOException("Cannot resize terrain cache");
+    if(!cachePreferences(context).edit().putInt(CACHE_LIMIT,mib).commit())
+    {
+      // SharedPreferences can update memory even on failed disk commit.
+      cachePreferences(context).edit().putInt(CACHE_LIMIT,previous).commit();
+      throw new IOException("Cannot persist terrain cache limit");
+    }
+  }
+  public static synchronized void clearRasterCache(Context context) throws IOException
+  {
+    if(calculating) throw new IllegalStateException("DEM calculation in progress");
+    File root=rasterCacheDirectory(context,false);
+    if(root!=null && !app.organicmaps.sdk.terrain.NativeTerrain.clearRasterCache(root))
+      throw new IOException("Cannot clear terrain cache");
+  }
+
   public enum MapDownloadMode
   {
     OFF, GLO30, GLO90;
@@ -347,17 +397,18 @@ public final class TerrainData
     var catalog=catalog(context);
     catalog.select(id);
     // App-private disposable cache, outside the synchronized workspace.
-    File cache=new File(context.getCacheDir(),"exploresense-derived-terrain");
+    long limit=rasterCacheLimitMiB(context)*MIB;
+    File cache=null;
     try
     {
-      if(!cache.isDirectory() && !cache.mkdir()) cache=null;
+      cache=rasterCacheDirectory(context,limit>0);
     }
-    catch(SecurityException failure) { cache=null; }
+    catch(IOException | SecurityException failure) { /* Optional storage. */ }
     calculating=true;
     try
     {
       return catalog.renderRaster(request,layer,cache,
-          app.organicmaps.sdk.terrain.NativeTerrain.DEFAULT_RASTER_CACHE_BYTES,
+          limit,
           ()->revision!=renderRevision || stop.getAsBoolean());
     }
     finally { calculating=false; }
