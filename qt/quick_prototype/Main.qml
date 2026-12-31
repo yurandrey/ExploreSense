@@ -106,6 +106,11 @@ ApplicationWindow {
                     width: toolScroll.availableWidth
                     spacing: 10
                     Label { text: "ExploreSense"; font.pixelSize: 22; font.bold: true; color: "white" }
+                    Label {
+                        text: map.graphicsStatus + "\nКадры: " + map.presentedFrames + " · Запуски: " + map.sourceStarts
+                        color: "#c9dfd6"; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    }
+                    Button { text: "Пересоздать источник"; Layout.fillWidth: true; onClicked: map.recreateSource() }
                     Label { text: "Общий интерфейс · Qt Quick"; color: "#c9dfd6"; wrapMode: Text.Wrap; Layout.fillWidth: true }
                     TextField { placeholderText: "Название точки"; Layout.fillWidth: true; Accessible.name: "Название точки" }
                     TextArea { text: "Проверка кириллицы и ввода"; wrapMode: TextEdit.Wrap; Layout.fillWidth: true; Layout.preferredHeight: 76 }

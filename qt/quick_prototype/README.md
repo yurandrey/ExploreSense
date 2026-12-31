@@ -61,3 +61,7 @@ and context recovery are NOT certified by the compile gate.
 4. Audit license/deployment, all network services and system API adapters.
 5. Only then migrate production UI incrementally with feature parity.
 Do not delete or replace existing screens yet.
+
+## Cross-platform fixture gate (second experiment)
+
+Windows x64 MSVC and Android arm64 use pinned Qt 6.10.3, not a production dependency decision. The Android job uses Qt's matching NDK r27c, SDK 36 and JDK 17. Standalone fixture only; separate package org.exploresense.quickprototype; generated SDK manifest without automatic permissions. Final package audit requires no requested permissions, correct ID, arm64 native libraries and 16 KiB ELF/ZIP alignment. No release or actual navigation functionality. Check the CI logs; a compiled or packaged fixture is not device acceptance. The same QML displays graphics backend, frame count and producer start count. Explicit producer recreation is included in Linux smoke, and can be triggered by a button on device. Actual Android app suspend/resume and GPU context loss remain distinct tests. The fixture never reads user data or downloads maps.

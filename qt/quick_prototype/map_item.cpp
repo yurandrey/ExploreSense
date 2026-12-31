@@ -76,9 +76,26 @@ MapItem::MapItem(QQuickItem * parent):QQuickItem(parent),m_source(makeSelectedSo
     if(w) m_invalidation=connect(w,&QQuickWindow::sceneGraphInvalidated,this,
                                 &MapItem::stop,Qt::DirectConnection);
   });
+  connect(qGuiApp,&QGuiApplication::applicationStateChanged,this,[this](Qt::ApplicationState state)
+  {
+    // Test an explicit producer stop/restart as well as Qt's native
+    // sceneGraphInvalidated path. No background frame generation.
+    if(state==Qt::ApplicationSuspended || state==Qt::ApplicationHidden)
+    {
+      stop();
+      m_status=QStringLiteral("Suspended");
+      emit diagnosticsChanged();
+    }
+    else if(state==Qt::ApplicationActive) update();
+  });
   m_timer.setInterval(33);
   connect(&m_timer,&QTimer::timeout,this,[this]
   {
+    if(m_lastReportedFrames!=m_frames)
+    {
+      m_lastReportedFrames=m_frames;
+      emit diagnosticsChanged();
+    }
     if(window() && window()->isExposed() && isVisible() &&
         QGuiApplication::applicationState()!=Qt::ApplicationSuspended &&
         QGuiApplication::applicationState()!=Qt::ApplicationHidden) update();
@@ -92,6 +109,15 @@ void MapItem::stop()
   m_started=false;m_size={};
 }
 void MapItem::releaseResources() { stop(); }
+void MapItem::recreateSource()
+{
+  // Same UI and QSG window, new producer context. This is not a test of
+  // loss of Qt's own context; actual app suspend remains a separate test.
+  stop();
+  m_status=QStringLiteral("Recreating producer");
+  emit diagnosticsChanged();
+  update();
+}
 void MapItem::pan(double dx,double dy)
 { if(m_started && std::isfinite(dx) && std::isfinite(dy)) m_source->pan(dx*m_scale,dy*m_scale); }
 void MapItem::zoom(double factor,double x,double y)
@@ -114,8 +140,16 @@ QSGNode * MapItem::updatePaintNode(QSGNode * previous,UpdatePaintNodeData *)
   QSize const size(qMax(1,qRound(width()*scale)),qMax(1,qRound(height()*scale)));
   if(!m_started)
   {
-    if(!m_source->start(*context,size,scale)) return previous;
+    if(!m_source->start(*context,size,scale))
+    {
+      m_status=QStringLiteral("Producer GL initialization failed");
+      QMetaObject::invokeMethod(this,[this]{ emit diagnosticsChanged(); },Qt::QueuedConnection);
+      return previous;
+    }
     m_started=true;m_size=size;m_scale=scale;
+    ++m_starts;
+    m_status=QStringLiteral("GL %1.%2 · %3").arg(context->format().majorVersion())
+        .arg(context->format().minorVersion()).arg(context->isOpenGLES()?"ES":"desktop");
   }
   if(m_size!=size)
   { m_source->resize(size);m_size=size; }

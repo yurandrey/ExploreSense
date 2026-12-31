@@ -5,6 +5,7 @@
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 #include <QSurfaceFormat>
+#include <QQuickStyle>
 #include <QTemporaryDir>
 #include <QDir>
 #include <QFileInfo>
@@ -35,6 +36,7 @@ int main(int argc,char ** argv)
   format.setStencilBufferSize(8);
   QSurfaceFormat::setDefaultFormat(format);
   QGuiApplication app(argc,argv);
+  QQuickStyle::setStyle("Basic");
   app.setApplicationName("ExploreSense Quick prototype");
   auto args=app.arguments();
   bool const smoke=args.contains("--smoke");
@@ -90,8 +92,14 @@ int main(int argc,char ** argv)
       QTimer::singleShot(1500,&app,[&app,map,verify,before] {
         if(map->frameCount()<=before || !verify())
         { qCritical()<<"GPU fixture composition failed (compact)";app.exit(4);return; }
-        qInfo()<<"ExploreSense Quick smoke: shared-context GPU texture, orientation, wide/compact layout PASS";
-        app.exit(0);
+        int const starts=map->sourceStarts(),frames=map->frameCount();
+        map->recreateSource();
+        QTimer::singleShot(1500,&app,[&app,map,verify,starts,frames]{
+          if(map->sourceStarts()<=starts || map->frameCount()<=frames || !verify())
+          { qCritical()<<"GPU producer recreation failed";app.exit(6);return; }
+          qInfo()<<"ExploreSense Quick smoke: GPU texture, orientation, layout and producer recreation PASS";
+          app.exit(0);
+        });
       });
     });
     QTimer::singleShot(15000,&app,[&app]{app.exit(5);});

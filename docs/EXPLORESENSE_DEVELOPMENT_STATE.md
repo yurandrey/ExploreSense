@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Shared Qt Quick prototype — cross-platform packaging checkpoint (2026-12-31)
+
+Linux initial fixture smoke 52963324606 passed real shared-context GPU composition and wide/compact resize; real Drape link still building at start. V0.5.3 Core 52889692372 passed. Add independent Windows MSVC compile and Android arm64 isolated fixture packaging checks (Qt 6.10.3 / NDK r27c), fail-closed permission/ABI/16KiB alignment audit, diagnostic counters and producer recreation in new Linux smoke. No actual Drape on Android/Windows yet, no migration. Existing Android emulator infrastructure failure separate.
+
 ## Experimental shared Qt Quick UI — 2026-12-31
 
 Owner approved Qt 6 / QML / C++23 prototype before any GUI migration. Isolated qt/quick_prototype target: shared responsive QML layout, GPU-only texture handoff fixture and opt-in real desktop Drape adapter, no production GUI replacement. First OpenGL/ES3 basic-loop experiment uses one GPU blit and explicit completion while the producer frame is locked; no per-frame CPU readback. Native Drape adapter reuses existing Qt context factory and adds a synchronized visitor. CI smoke tests fixture with real GL and explicit diagnostic screenshot readback, separate production Drape link build. Android and Windows real map, touch/IME, lifecycle, performance and privacy qualification remain open; V0.5.3 development state retained. See qt/quick_prototype/README.md. No release or user APK request.
