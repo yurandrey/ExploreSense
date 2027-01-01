@@ -78,6 +78,7 @@ target_link_libraries(${PROJECT_NAME}
     cppjansson
     tess2
     terrain
+    exploresense_platform
 )
 
 target_link_libraries(${PROJECT_NAME}

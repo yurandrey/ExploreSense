@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Regional MWM archive adapters (2027-01-01)
+
+Cross-quota 7b7913e Core Linux/Windows passed, Java running at inspection; combined export ec3c931 all three passed. Add map-only selected current MWM archive export/import with trusted descriptor and independent validation, no overwrite, missing/stale reporting; Storage read-only snapshot and trusted current country catalog SHA1/size validator. Fix SHA1 >4GiB read count narrowing. Synthetic native tests for selection/roundtrip/validator/conflict, actual MWM and storage compilation/registration, common mixed archive, reservations and SAF still pending. No APK. CI pending.
+
 ## DEM archive import independent of device quota (2027-01-01)
 
 Combined export ec3c931 Core Linux passed at inspection; Windows/Java still running. Add explicit verified EST4 envelope rebinding across same model with different ESD4 budget, unchanged compressed payload, source/destination quota checks, reverse-binding full SHA readback and native block verification. Batch source metadata read once, exact verified repeat across quota, no destination budget change. Tests include two-record cross-quota import and invalid original binding. No format migration, raw directory copy unchanged, UI/SAF pending. New CI pending.

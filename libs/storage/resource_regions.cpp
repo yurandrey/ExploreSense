@@ -2,6 +2,7 @@
 #include "storage/resource_regions.hpp"
 #include "storage/country_info_getter.hpp"
 #include "storage/storage.hpp"
+#include "coding/sha1.hpp"
 
 #include <set>
 #include <stdexcept>
@@ -67,6 +68,60 @@ ResourceRegionSelection ResolveResourceRegions(Storage const & storage,
       throw std::invalid_argument("Excessive resource tile memberships");
     memberships+=tiles.size();
     out.demRegions.push_back({id,std::move(tiles)});
+  }
+  terrain::CheckCancelled(stop);
+  return out;
+}
+namespace
+{
+bool IsRegionalLeaf(Storage const & storage,CountryId const & id)
+{
+  return id!="World" && id!="WorldCoasts" && storage.IsNode(id) && storage.IsLeaf(id);
+}
+}
+exploresense::platform::MapArchiveFile DescribeMapArchiveDestination(Storage const & storage,
+    CountryId const & leaf,std::filesystem::path const & path)
+{
+  if(!IsRegionalLeaf(storage,leaf) || storage.GetCurrentDataVersion()<=0)
+    throw std::invalid_argument("Unknown current regional map");
+  auto const & country=storage.GetCountryFile(leaf);
+  auto const sha=country.GetSha1();
+  auto const bytes=country.GetRemoteSize();
+  if(bytes==0 || sha.empty())
+    throw std::runtime_error("Missing trusted map catalog checksum");
+  return {leaf,path,static_cast<std::uint64_t>(storage.GetCurrentDataVersion()),bytes,
+      [sha](std::filesystem::path const & file){
+        auto const utf8=file.u8string();
+        return coding::SHA1::CalculateBase64(std::string(utf8.begin(),utf8.end()))==sha;
+      }};
+}
+
+MapArchiveSelection ResolveMapArchiveSelection(Storage const & storage,
+    std::span<CountryId const> selectedLeaves,std::stop_token stop)
+{
+  if(selectedLeaves.empty() || selectedLeaves.size()>exploresense::api::kMaxPackageRegions ||
+     storage.GetCurrentDataVersion()<=0)
+    throw std::invalid_argument("Invalid map archive leaf selection");
+  std::set<CountryId> leaves(selectedLeaves.begin(),selectedLeaves.end());
+  MapArchiveSelection out{static_cast<std::uint64_t>(storage.GetCurrentDataVersion()),{},{}};
+  for(auto const & id:leaves)
+  {
+    terrain::CheckCancelled(stop);
+    if(!IsRegionalLeaf(storage,id))
+      throw std::invalid_argument("Map archive requires known regional leaf");
+    NodeAttrs attrs;
+    storage.GetNodeAttrs(id,attrs);
+    out.regions.push_back({id,attrs.m_nodeLocalName.empty()?id:attrs.m_nodeLocalName});
+    auto file=storage.GetLatestLocalFile(id);
+    if(!file || file->IsInBundle() || !file->OnDisk(MapFileType::Map) ||
+       file->GetVersion()!=storage.GetCurrentDataVersion() ||
+       attrs.m_status!=NodeStatus::OnDisk)
+      continue;
+    auto descriptor=DescribeMapArchiveDestination(storage,id,
+        std::filesystem::u8path(file->GetPath(MapFileType::Map)));
+    if(file->GetSize(MapFileType::Map)!=descriptor.bytes)
+      throw std::runtime_error("Map size differs from current catalog");
+    out.installed.push_back(std::move(descriptor));
   }
   terrain::CheckCancelled(stop);
   return out;

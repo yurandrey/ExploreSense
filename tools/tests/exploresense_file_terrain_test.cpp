@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 
 namespace
 {
@@ -69,6 +70,52 @@ private:
 int main()
 {
   Temp temp;
+  {
+    namespace api=exploresense::api;
+    auto const parent=fs::canonical(temp.path);
+    auto const mapPath=parent/"selected.mwm";
+    std::string const payload="synthetic map bytes";
+    {std::ofstream out(mapPath,std::ios::binary);out<<payload;}
+    auto const validator=[&](fs::path const & path){
+      std::ifstream in(path,std::ios::binary);
+      std::string bytes((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());
+      return bytes==payload;
+    };
+    MapArchiveFile const map{"Region A",mapPath,261105,payload.size(),validator};
+    MapArchiveFile const unrelated{"Region C",mapPath,261105,payload.size(),validator};
+    std::array<MapArchiveFile,2> const maps{map,unrelated};
+    std::array<api::PackageRegion,2> const regions{
+        api::PackageRegion{"Region B","B"},api::PackageRegion{"Region A","A"}};
+    auto const target=parent/"maps.espack";
+    auto const result=ExportSelectedMapArchive(target,regions,maps,{},261105);
+    Check(result.publication==TerrainPublication::Published &&
+          result.missing==std::vector<std::string>{"Region B"} &&
+          result.payloadBytes==payload.size(),"Map export selected current resource only");
+    auto const archive=OpenResourceArchiveFile(target);
+    Check(archive.Manifest().resources.size()==1 &&
+          archive.Manifest().resources.front().key=="Region A",
+          "Map export excludes unrelated region");
+    auto destination=map;destination.path=parent/"imported.mwm";
+    Check(ImportMapArchiveFile(destination,archive,0)==TerrainPublication::Published &&
+          ImportMapArchiveFile(destination,archive,0)==TerrainPublication::AlreadyExists,
+          "Verified map publication and repeat");
+    auto wrong=destination;wrong.path=parent/"wrong.mwm";wrong.version++;
+    Reject([&]{(void)ImportMapArchiveFile(wrong,archive,0);},"Wrong map version");
+    wrong=destination;wrong.path=parent/"wrong.mwm";wrong.regionId="Region B";
+    Reject([&]{(void)ImportMapArchiveFile(wrong,archive,0);},"Wrong map identity");
+    wrong=destination;wrong.path=parent/"wrong.mwm";
+    wrong.verify=[](fs::path const &){return false;};
+    Reject([&]{(void)ImportMapArchiveFile(wrong,archive,0);},"Independent catalog check required");
+    Check(!fs::exists(wrong.path),"Rejected map never published");
+    {std::ofstream out(destination.path,std::ios::binary|std::ios::trunc);out<<"conflict";}
+    Reject([&]{(void)ImportMapArchiveFile(destination,archive,0);},"Existing map conflict");
+    Check(fs::file_size(destination.path)==8,"Existing conflicting map preserved");
+    auto badMap=map;badMap.verify=[](fs::path const &){return false;};
+    std::array<MapArchiveFile,1> const badMaps{badMap};
+    Reject([&]{(void)ExportSelectedMapArchive(parent/"bad-map.espack",regions,badMaps,{},261105);},
+        "Export rejects map failing trusted catalog check");
+    Check(!fs::exists(parent/"bad-map.espack"),"Invalid map export not published");
+  }
   {
     auto const workspace=WorkspaceLayout::Initialize(fs::canonical(temp.path));
     Check(workspace.Root()==fs::canonical(temp.path)/"ExploreSense","Workspace root");

@@ -19,6 +19,36 @@ TerrainPublication ExportResourceArchiveFile(std::filesystem::path const & targe
 api::ResourceZip OpenResourceArchiveFile(std::filesystem::path const & path,
     std::stop_token stop={});
 
+// Trusted catalog descriptor, obtained independently of the archive.
+// Validator checks the actual file against the trusted provider catalog
+// (not merely against the archive's own SHA-256). Paths are supplied by
+// the application, never derived from untrusted manifest keys.
+struct MapArchiveFile
+{
+  std::string regionId;
+  std::filesystem::path path;
+  std::uint64_t version,bytes;
+  std::function<bool(std::filesystem::path const &)> verify;
+};
+struct MapArchiveExportResult
+{
+  TerrainPublication publication;
+  std::vector<std::string> missing;
+  std::uint64_t payloadBytes;
+};
+// Export current catalog maps for explicit leaf regions only. No
+// bundled world, diff files, old versions or automatic download.
+// Caller must hold a quiescent map-storage lease through the operation.
+MapArchiveExportResult ExportSelectedMapArchive(std::filesystem::path const & target,
+    std::span<api::PackageRegion const> regions,std::span<MapArchiveFile const> installed,
+    terrain::Sha256Digest const & boundaryDigest,std::uint64_t mapVersion,std::stop_token stop={});
+// Verify/stage a single map against independent trusted metadata and
+// publish to an application-selected canonical location. Caller owns
+// storage reservation, registration and any map lifecycle callbacks.
+// Never overwrite an existing conflicting map.
+TerrainPublication ImportMapArchiveFile(MapArchiveFile const & destination,
+    api::ResourceZip const & archive,std::size_t index,std::stop_token stop={});
+
 // A caller-resolved leaf region with its display name. Boundary digest
 // and map version refer to the same immutable geometry catalog.
 // License/attribution are trusted provider metadata, not user guesses.

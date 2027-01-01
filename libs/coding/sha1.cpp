@@ -45,7 +45,7 @@ SHA1::Hash SHA1::Calculate(std::string const & filePath)
     unsigned char buffer[kFileBufferSize];
     while (currSize < fileSize)
     {
-      auto const toRead = std::min(kFileBufferSize, static_cast<uint32_t>(fileSize - currSize));
+      auto const toRead = static_cast<uint32_t>(std::min<uint64_t>(kFileBufferSize, fileSize - currSize));
       file.Read(currSize, buffer, toRead);
       sha1.process_bytes(buffer, toRead);
       currSize += toRead;

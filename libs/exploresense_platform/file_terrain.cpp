@@ -616,6 +616,115 @@ TerrainPublication PublishDemExport(fs::path const & target,api::ResourcePackage
 }
 } // namespace
 
+MapArchiveExportResult ExportSelectedMapArchive(fs::path const & target,
+    std::span<api::PackageRegion const> regions,std::span<MapArchiveFile const> installed,
+    Sha256Digest const & boundaryDigest,std::uint64_t mapVersion,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if(regions.empty() || regions.size()>api::kMaxPackageRegions ||
+     installed.size()>api::kMaxPackageResources || mapVersion==0)
+    throw std::invalid_argument("Invalid map archive selection");
+  std::map<std::string,MapArchiveFile const *> files;
+  for(auto const & file:installed)
+  {
+    CheckCancelled(stop);
+    if(!files.emplace(file.regionId,&file).second)
+      throw std::invalid_argument("Duplicate map catalog identity");
+  }
+  api::ResourcePackage package{boundaryDigest,mapVersion,{regions.begin(),regions.end()},{}};
+  std::sort(package.regions.begin(),package.regions.end(),[](auto const & a,auto const & b){
+    return a.id<b.id;
+  });
+  MapArchiveExportResult out{TerrainPublication::AlreadyExists,{},0};
+  std::vector<MapArchiveFile const *> chosen;
+  for(std::size_t i=0;i<package.regions.size();++i)
+  {
+    CheckCancelled(stop);
+    auto const & region=package.regions[i];
+    if(region.id=="World" || region.id=="WorldCoasts" ||
+       (i && package.regions[i-1].id==region.id))
+      throw std::invalid_argument("Invalid or duplicate regional map selection");
+    auto const it=files.find(region.id);
+    if(it==files.end() || it->second->version!=mapVersion)
+    {
+      out.missing.push_back(region.id);
+      continue;
+    }
+    auto const & file=*it->second;
+    if(file.path.extension()!=".mwm" || !file.verify || file.bytes==0 ||
+       file.bytes>api::kMaxPackagePayload-out.payloadBytes)
+      throw std::invalid_argument("Invalid trusted map descriptor");
+    auto reader=OpenLocal(file.path,{},file.bytes);
+    if(reader->Size()!=file.bytes || !file.verify(file.path))
+      throw std::runtime_error("Installed map differs from trusted catalog");
+    CheckCancelled(stop);
+    package.resources.push_back({api::PackageKind::Map,"CoMaps",region.id,
+        std::to_string(mapVersion),"ODbL-1.0","OpenStreetMap contributors; CoMaps",
+        file.bytes,HashResource(*reader,stop),{static_cast<std::uint32_t>(i)}});
+    chosen.push_back(&file);
+    out.payloadBytes+=file.bytes;
+  }
+  if(chosen.empty()) throw std::runtime_error("No selected current maps installed");
+  std::shared_ptr<IHeightBlockReader const> current;
+  std::size_t currentIndex=chosen.size();
+  out.publication=ExportResourceArchiveFile(target,package,
+      [&](std::size_t index,std::uint64_t offset,std::span<std::uint8_t> bytes){
+        if(index!=currentIndex)
+        {
+          current=OpenLocal(chosen.at(index)->path,{},chosen[index]->bytes);
+          if(current->Size()!=chosen[index]->bytes)
+            throw std::runtime_error("Map source changed");
+          currentIndex=index;
+        }
+        current->Read(offset,bytes);
+      },stop);
+  return out;
+}
+
+TerrainPublication ImportMapArchiveFile(MapArchiveFile const & destination,
+    api::ResourceZip const & archive,std::size_t index,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto const & path=destination.path;
+  auto const & package=archive.Manifest();
+  if(index>=package.resources.size() || !destination.verify || destination.bytes==0 ||
+     !path.is_absolute() || path.extension()!=".mwm" ||
+     !fs::is_directory(path.parent_path()) || fs::canonical(path.parent_path())!=path.parent_path())
+    throw std::invalid_argument("Invalid trusted map destination");
+  auto const & resource=package.resources[index];
+  if(resource.kind!=api::PackageKind::Map || resource.provider!="CoMaps" ||
+     resource.key!=destination.regionId || resource.version!=std::to_string(destination.version) ||
+     package.mapVersion!=destination.version || resource.bytes!=destination.bytes ||
+     resource.regions.size()!=1 ||
+     package.regions.at(resource.regions.front()).id!=destination.regionId ||
+     destination.regionId=="World" || destination.regionId=="WorldCoasts")
+    throw std::invalid_argument("Archive map does not match trusted destination");
+  if(!IsMissing(path))
+  {
+    auto existing=OpenLocal(path,{},destination.bytes);
+    if(existing->Size()!=destination.bytes || HashResource(*existing,stop)!=resource.digest ||
+       !destination.verify(path))
+      throw std::runtime_error("Existing map conflicts with archive");
+    archive.CopyVerified(index,[](std::span<std::uint8_t const>){},stop);
+    return TerrainPublication::AlreadyExists;
+  }
+  NativeStage stage(PackageStagePath(path.parent_path()),resource.bytes);
+  archive.CopyVerified(index,[&](std::span<std::uint8_t const> bytes){
+    stage.Write(stage.Size(),bytes);
+  },stop);
+  stage.Flush();stage.Close();
+  {
+    auto staged=OpenLocal(stage.Path(),{},resource.bytes);
+    if(staged->Size()!=resource.bytes || HashResource(*staged,stop)!=resource.digest ||
+       !destination.verify(stage.Path()))
+      throw std::runtime_error("Staged map differs from trusted catalog");
+  }
+  auto const result=PublishWithoutReplacement(stage,path,stop);
+  if(result==TerrainPublication::AlreadyExists)
+    throw std::runtime_error("Map destination appeared during publication");
+  return result;
+}
+
 DemArchiveExportResult ExportSelectedDemArchive(fs::path const & root,fs::path const & target,
     std::span<NamedDemArchiveRegion const> regions,CoveragePurpose purpose,
     Sha256Digest const & reviewedIdentity,Sha256Digest const & boundaryDigest,
