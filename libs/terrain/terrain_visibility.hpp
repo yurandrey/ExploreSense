@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <vector>
 #include <span>
+#include <optional>
 
 namespace terrain
 {
@@ -61,6 +62,35 @@ struct VisibilityResult
   double MinimumInteriorClearanceMeters() const;
   bool KnownObstruction() const;
 };
+
+// Renderer-neutral explanation of the sampled sightline. A run is the
+// extent of consecutive sampled points, NOT a surveyed obstacle polygon.
+// Single-point runs must be drawn as markers. Do not bridge missing data
+// or infer the transverse width or the type of DSM objects.
+struct SightlineRun
+{
+  std::size_t firstIndex,lastIndex;
+  Point firstPoint,lastPoint;
+  double firstDistanceMeters,lastDistanceMeters;
+};
+struct SightlineObstruction
+{
+  SightlineRun run;
+  std::size_t minimumClearanceIndex;
+  double minimumClearanceMeters;
+};
+enum class SightlineConclusion { Visible, Blocked, Unknown, BlockedWithGaps };
+struct SightlineExplanation
+{
+  SightlineConclusion conclusion;
+  std::vector<SightlineObstruction> obstructions;
+  std::vector<SightlineRun> unknownRuns;
+  std::optional<std::size_t> firstObstructionIndex,criticalObstructionIndex;
+};
+// No DEM I/O. Preserve existing conservative VisibilityResult::status
+// for legacy consumers; a known interior blocker with defined ray is
+// conclusive even if other samples are missing.
+SightlineExplanation ExplainSightline(VisibilityResult const & result,std::stop_token stop = {});
 
 void RequireObserverOffset(double offsetMeters);
 Reading ReadTerrain(IElevationSurface const & surface, Point const & point, std::stop_token stop = {});

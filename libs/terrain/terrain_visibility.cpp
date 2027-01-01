@@ -73,6 +73,69 @@ bool VisibilityResult::KnownObstruction() const
   return lowestClearanceIndex >= 0 && MinimumInteriorClearanceMeters() <= 0.0;
 }
 
+SightlineExplanation ExplainSightline(VisibilityResult const & result,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto const & samples=result.samples;
+  if(samples.size()<3 || samples.size()>kMaxVisibilitySamples ||
+     !std::isfinite(result.distanceMeters) || !(result.distanceMeters>0) ||
+     samples.front().distanceMeters!=0 ||
+     samples.back().distanceMeters!=result.distanceMeters)
+    throw std::invalid_argument("Invalid sightline explanation input");
+  bool const rayKnown=samples.front().ground.IsAvailable() &&
+      samples.back().ground.IsAvailable();
+  enum class State { Clear,Blocked,Unknown };
+  auto classify=[&](std::size_t i)
+  {
+    auto const & s=samples[i];
+    if(!rayKnown || !s.ground.IsAvailable() ||
+       !std::isfinite(s.rayHeightMeters) || !std::isfinite(s.clearanceMeters))
+      return State::Unknown;
+    // Contact at the observer/target itself is not an interior obstacle.
+    return i>0 && i+1<samples.size() && s.clearanceMeters<=0 ?
+        State::Blocked:State::Clear;
+  };
+  for(std::size_t i=0;i<samples.size();++i)
+  {
+    CheckCancelled(stop);
+    if(!std::isfinite(samples[i].distanceMeters) ||
+       (i && samples[i].distanceMeters<=samples[i-1].distanceMeters))
+      throw std::invalid_argument("Unordered sightline samples");
+  }
+  SightlineExplanation out{SightlineConclusion::Visible,{},{},{},{}};
+  for(std::size_t i=0;i<samples.size();)
+  {
+    CheckCancelled(stop);
+    auto const state=classify(i);
+    std::size_t last=i,minimum=i;
+    while(last+1<samples.size() && classify(last+1)==state)
+    {
+      CheckCancelled(stop);
+      ++last;
+      if(state==State::Blocked && samples[last].clearanceMeters<samples[minimum].clearanceMeters)
+        minimum=last;
+    }
+    SightlineRun const run{i,last,samples[i].point,samples[last].point,
+        samples[i].distanceMeters,samples[last].distanceMeters};
+    if(state==State::Unknown) out.unknownRuns.push_back(run);
+    if(state==State::Blocked)
+    {
+      out.obstructions.push_back({run,minimum,samples[minimum].clearanceMeters});
+      if(!out.firstObstructionIndex) out.firstObstructionIndex=i;
+      if(!out.criticalObstructionIndex ||
+         samples[minimum].clearanceMeters<samples[*out.criticalObstructionIndex].clearanceMeters)
+        out.criticalObstructionIndex=minimum;
+    }
+    i=last+1;
+  }
+  if(!out.obstructions.empty())
+    out.conclusion=out.unknownRuns.empty()?SightlineConclusion::Blocked:
+        SightlineConclusion::BlockedWithGaps;
+  else if(!out.unknownRuns.empty()) out.conclusion=SightlineConclusion::Unknown;
+  CheckCancelled(stop);
+  return out;
+}
+
 void RequireObserverOffset(double offset)
 {
   if (!(offset >= 0.0 && offset <= kMaxObserverOffsetMeters))

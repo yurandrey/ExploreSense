@@ -1465,6 +1465,25 @@ int main()
   Check(blockedLine.status == terrain::VisibilityStatus::Blocked, "known ridge blocks sight line");
   Check(blockedLine.KnownObstruction(), "blocked line retains known obstruction");
   Check(blockedLine.MinimumInteriorClearanceMeters() <= 0.0, "ridge has non-positive clearance");
+  using terrain::SightlineConclusion;
+  auto const clearExplanation=terrain::ExplainSightline(clear);
+  Check(clearExplanation.conclusion==SightlineConclusion::Visible &&
+        clearExplanation.obstructions.empty() && clearExplanation.unknownRuns.empty(),
+        "Visible sightline explanation");
+  auto const ridgeExplanation=terrain::ExplainSightline(blockedLine);
+  Check(ridgeExplanation.conclusion==SightlineConclusion::Blocked &&
+        ridgeExplanation.obstructions.size()==1 &&
+        ridgeExplanation.firstObstructionIndex==6 &&
+        ridgeExplanation.criticalObstructionIndex==6,
+        "Single blocking sample explained as marker");
+  auto const & single=ridgeExplanation.obstructions.front();
+  Check(single.run.firstIndex==6 && single.run.lastIndex==6 &&
+        single.run.firstPoint==blockedLine.samples[6].point &&
+        single.minimumClearanceMeters==blockedLine.MinimumInteriorClearanceMeters(),
+        "Sightline marker geographic provenance");
+  auto const ridgeReads=ridgeLine.Reads();
+  (void)terrain::ExplainSightline(blockedLine);
+  Check(ridgeLine.Reads()==ridgeReads,"Sightline explanation never reads DEM");
 
   LambdaSurface gappedLine(info, [](terrain::Point const & point) {
     if (std::abs(point.longitude() - 0.0016667) < 0.0002) return HeightReading(100.0);
@@ -1477,6 +1496,45 @@ int main()
   Check(unknownLine.status == terrain::VisibilityStatus::Unknown, "missing sight-line data makes result unknown");
   Check(unknownLine.voidSamples > 0, "sight line counts void samples");
   Check(unknownLine.KnownObstruction(), "known ridge survives later missing data");
+  auto const gapExplanation=terrain::ExplainSightline(unknownLine);
+  Check(gapExplanation.conclusion==SightlineConclusion::BlockedWithGaps &&
+        gapExplanation.obstructions.size()==1 && gapExplanation.unknownRuns.size()==1 &&
+        gapExplanation.obstructions[0].run.lastIndex<gapExplanation.unknownRuns[0].firstIndex,
+        "Known blocker distinct from missing samples");
+  LambdaSurface separateRidges(info,[](terrain::Point const & p){
+    if(p.longitude()>.001 && p.longitude()<.003) return HeightReading(80);
+    if(p.longitude()>.006 && p.longitude()<.008) return HeightReading(150);
+    return HeightReading(0);
+  });
+  auto const multiLine=terrain::CalculateVisibility(separateRidges,terrain::Point(0,0),
+      terrain::Point(0,.01),10,10,lineSettings);
+  auto const multiExplanation=terrain::ExplainSightline(multiLine);
+  Check(multiExplanation.obstructions.size()==2 &&
+        multiExplanation.obstructions[0].run.firstIndex==2 &&
+        multiExplanation.obstructions[0].run.lastIndex==3 &&
+        multiExplanation.obstructions[1].run.firstIndex==8 &&
+        multiExplanation.obstructions[1].run.lastIndex==9 &&
+        multiExplanation.firstObstructionIndex==2 &&
+        multiExplanation.criticalObstructionIndex==8,
+        "Separate obstruction runs and strongest obstruction");
+  Check(multiExplanation.obstructions[1].run.firstDistanceMeters==
+        multiLine.samples[8].distanceMeters,"Sightline distance retained");
+  auto touchLine=clear;
+  touchLine.samples[4].clearanceMeters=0;
+  touchLine.samples[4].ground=HeightReading(touchLine.samples[4].rayHeightMeters);
+  auto const touchExplanation=terrain::ExplainSightline(touchLine);
+  Check(touchExplanation.conclusion==SightlineConclusion::Blocked &&
+        touchExplanation.firstObstructionIndex==4,"Zero interior clearance counts as blocker");
+  auto const endpointContact=terrain::CalculateVisibility(clearLine,terrain::Point(0,0),
+      terrain::Point(0,.01),0,100,lineSettings);
+  Check(terrain::ExplainSightline(endpointContact).obstructions.empty(),
+        "Observer contact is not an interior obstruction");
+  auto corruptLine=clear;
+  corruptLine.samples[2].distanceMeters=corruptLine.samples[1].distanceMeters;
+  Throws([&]{(void)terrain::ExplainSightline(corruptLine);},"Unordered sightline rejected");
+  std::stop_source explainStop;explainStop.request_stop();
+  ThrowsRuntimeError([&]{(void)terrain::ExplainSightline(clear,explainStop.get_token());},
+        "Sightline explanation cancellation");
 
   LambdaSurface missingEndpoint(info, [](terrain::Point const & point) {
     if (point.longitude() == 0.0)
@@ -1487,6 +1545,12 @@ int main()
       terrain::Point(0.0, 0.01), 10.0, 10.0, lineSettings);
   Check(noRay.status == terrain::VisibilityStatus::Unknown, "missing endpoint prevents ray construction");
   Check(std::isnan(noRay.samples[1].rayHeightMeters), "unknown endpoint makes ray heights unavailable");
+  auto const noRayExplanation=terrain::ExplainSightline(noRay);
+  Check(noRayExplanation.conclusion==SightlineConclusion::Unknown &&
+        noRayExplanation.obstructions.empty() && noRayExplanation.unknownRuns.size()==1 &&
+        noRayExplanation.unknownRuns.front().firstIndex==0 &&
+        noRayExplanation.unknownRuns.front().lastIndex==noRay.samples.size()-1,
+        "Undefined ray cannot invent obstructions");
 
   LambdaSurface noReads(info, [](terrain::Point const &) { return HeightReading(0.0); });
   Throws([&] { (void)terrain::CalculateVisibility(noReads, terrain::Point(0.0, 0.0),

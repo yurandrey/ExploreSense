@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.5 — approved obstacle explanations and bundled EGM2008 (2027-01-01)
+
+15b57bc Core 53120404690 passed Linux/Windows/Java. Emulator 53120404562 booted and connected Gradle task succeeded but required XML test gate found all 18 names absent; do not count as passed or blindly retry. User approved LOS obstruction highlight map/profile and separate gaps, first/critical blockers; new ExplainSightline groups sampled geographic runs without DEM reads, preserves conservative legacy status and provides blocked-with-gaps. User wants EGM2008 bundled in app (5-minute unchanged), replace separate runtime download after verified pinned archive/license and immutable packaged reader integration, avoid duplicate storage and startup blocking. No actual geoid payload or APK yet. New core tests pending.
+
 ## V0.5 closeout checkpoint — coverage planning and emulator boot repair (2027-01-01)
 
 ad69fa8 Core 53071264444 all three jobs passed. Add exact sampled LOS acquisition review and observer radius cap/halo, shared visibility sample policy; source-independent geometry and no sample I/O. New core verification pending. Last emulator 52888662990 built actual app/test APK and installed API35 image/KVM, then exit127 before boot because adb executable unavailable to timeout. Fix explicit SDK adb, PATH, bounded boot probe, request integration retry. Remaining V0.5 core gates: selected-pair LOS/observer workflow, explicit analysis coverage acquisition/consistency, real pinned EGM2008 installation, regional data checks, Android integration and cache/resource audit. Full final globe visualization and optimized interactive shadow rendering deferred under approved core-first direction, final functional/device acceptance remains mandatory. No user APK request.
