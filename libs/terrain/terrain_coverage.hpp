@@ -133,6 +133,20 @@ struct CoverageRecheck
 CoverageRecheck RecheckCoverage(CopernicusCatalog const & catalog,
     CoverageOffer const & prior,CoverageSpace space,std::stop_token stop = {});
 
+// Native packed map region outer paths in CoMaps Mercator degrees.
+// Coordinates retain both +/-180 world edges. The adapter supplies the
+// original planar polygons (seam-split as encoded by the map catalog);
+// never reinterpret long edges as shortest spherical arcs. Multiple
+// paths are a union, as in CountryInfoReader. No hole reconstruction.
+// Only the represented Mercator latitude domain is covered.
+struct RegionMapPoint { double x,y; };
+using RegionMapPolygon=std::vector<RegionMapPoint>;
+// Conservative closed intersection: boundary-only contacts may add a
+// tile, but a polygon wholly inside a tile and a tile wholly inside a
+// polygon are both included. Bounded scanline work; cancellation throws.
+std::vector<TileKey> RegionPolygonTiles(std::span<RegionMapPolygon const> polygons,
+    std::stop_token stop = {});
+
 // Archive selection consumes resolved leaf-region tile membership from
 // the region geometry adapter. Stable IDs are metadata, never paths.
 // A selected group is expanded to leaves by the caller. No implicit

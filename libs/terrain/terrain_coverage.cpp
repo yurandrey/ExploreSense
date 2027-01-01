@@ -443,6 +443,95 @@ CoverageRecheck RecheckCoverage(CopernicusCatalog const & catalog,
   return {std::move(updated),unchanged};
 }
 
+std::vector<TileKey> RegionPolygonTiles(std::span<RegionMapPolygon const> polygons,
+    std::stop_token stop)
+{
+  constexpr std::size_t kMaxVertices=2000000,kMaxWork=100000000;
+  if(polygons.empty() || polygons.size()>65536)
+    throw std::invalid_argument("Invalid map region polygons");
+  CheckCancelled(stop);
+  // Match the CoMaps Mercator clamp and straight edges in that plane,
+  // rather than approximating them by straight latitude/longitude lines.
+  auto yFor=[](int lat)
+  {
+    double const s=std::sin(std::clamp(static_cast<double>(lat),-86.0,86.0)*kRad);
+    return std::clamp(.5*std::log((1+s)/(1-s))/kRad,-180.0,180.0);
+  };
+  Keys result;
+  std::size_t vertices=0,work=0;
+  auto addSpan=[&](int row,double a,double b)
+  {
+    if(a>b) std::swap(a,b);
+    int const first=std::max(-180,static_cast<int>(std::ceil(a-1e-10))-1);
+    int const last=std::min(179,static_cast<int>(std::floor(b+1e-10)));
+    for(int col=first;col<=last;++col)
+    {
+      CheckCancelled(stop);
+      if(++work>kMaxWork) throw std::invalid_argument("Region tile work limit");
+      result.emplace(row,col);
+    }
+  };
+  for(auto const & polygon:polygons)
+  {
+    CheckCancelled(stop);
+    if(polygon.size()<3 || polygon.size()>kMaxVertices-vertices)
+      throw std::invalid_argument("Invalid map region vertex count");
+    vertices+=polygon.size();
+    double low=180,high=-180,left=180,right=-180;
+    for(auto const & p:polygon)
+    {
+      CheckCancelled(stop);
+      if(!(p.x>=-180 && p.x<=180 && p.y>=-180 && p.y<=180))
+        throw std::invalid_argument("Invalid map region coordinate");
+      low=std::min(low,p.y);high=std::max(high,p.y);
+      left=std::min(left,p.x);right=std::max(right,p.x);
+    }
+    if(!(low<high && left<right))
+      throw std::invalid_argument("Degenerate map region");
+    for(int row=-90;row<90;++row)
+    {
+      CheckCancelled(stop);
+      double const bottom=yFor(row),top=yFor(row+1);
+      if(!(bottom<top) || top<low || bottom>high) continue;
+      if(polygon.size()>kMaxWork-work)
+        throw std::invalid_argument("Region polygon work limit");
+      work+=polygon.size();
+      double const mid=(bottom+top)/2;
+      std::vector<double> crossings;
+      // Every edge's intersection with this horizontal strip projects
+      // to an interval of x. Mark all touched cells, including tiny
+      // islands that do not contain a tile center.
+      for(std::size_t i=0,j=polygon.size()-1;i<polygon.size();j=i++)
+      {
+        CheckCancelled(stop);
+        auto a=polygon[j],b=polygon[i];
+        if(a.y>b.y) std::swap(a,b);
+        if(b.y<bottom || a.y>top) continue;
+        if(a.y==b.y)
+        {
+          addSpan(row,a.x,b.x);
+          continue;
+        }
+        auto xAt=[&](double y)
+        {
+          return std::clamp(std::lerp(a.x,b.x,(y-a.y)/(b.y-a.y)),-180.0,180.0);
+        };
+        addSpan(row,xAt(std::max(bottom,a.y)),xAt(std::min(top,b.y)));
+        if(a.y<=mid && mid<b.y) crossings.push_back(xAt(mid));
+      }
+      // Cells wholly inside a polygon may have no edge in this strip.
+      // Fill paired even-odd scanline intervals to include those cells.
+      std::sort(crossings.begin(),crossings.end());
+      if(crossings.size()%2!=0)
+        throw std::invalid_argument("Unpaired map region crossings");
+      for(std::size_t i=0;i<crossings.size();i+=2)
+        addSpan(row,crossings[i],crossings[i+1]);
+    }
+  }
+  CheckCancelled(stop);
+  return Vector(result);
+}
+
 DemArchivePlan PlanDemArchive(CopernicusCatalog const & catalog,
     std::span<DemArchiveRegion const> regions,CoveragePurpose purpose,std::stop_token stop)
 {

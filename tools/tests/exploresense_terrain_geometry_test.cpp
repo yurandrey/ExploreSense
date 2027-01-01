@@ -2718,6 +2718,37 @@ int main()
   Check(bothDirectory->opens==opensBeforePlan,"coverage planning opens no additional records");
   {
     using terrain::DemArchiveRegion;
+    using terrain::RegionMapPolygon;
+    auto const polygonTiles=[](std::initializer_list<RegionMapPolygon> rings)
+    {
+      return terrain::RegionPolygonTiles(std::span<RegionMapPolygon const>(rings.begin(),rings.size()));
+    };
+    Check(polygonTiles({{{.1,.1},{.2,.1},{.2,.2},{.1,.2}}})==
+        std::vector<TileKey>{TileKey(0,0)},"Region tiny island inside tile");
+    auto const concave=polygonTiles({{{.1,.1},{3.9,.1},{3.9,.9},{.9,.9},
+        {.9,3.9},{.1,3.9}}});
+    Check(concave==std::vector<TileKey>{TileKey(0,0),TileKey(0,1),TileKey(0,2),
+        TileKey(0,3),TileKey(1,0),TileKey(2,0),TileKey(3,0)},
+        "Region concavity does not export bounding rectangle");
+    auto const enclosing=polygonTiles({{{.1,.1},{3.9,.1},{3.9,3.9},{.1,3.9}}});
+    Check(enclosing.size()==16 &&
+        std::find(enclosing.begin(),enclosing.end(),TileKey(1,1))!=enclosing.end(),
+        "Region includes tiles wholly inside outer polygon");
+    Check(polygonTiles({{{179.2,.1},{180,.1},{180,.2},{179.2,.2}},
+        {{-180,.1},{-179.2,.1},{-179.2,.2},{-180,.2}},
+        {{179.2,.1},{180,.1},{180,.2},{179.2,.2}}})==
+        std::vector<TileKey>{TileKey(0,-180),TileKey(0,179)},
+        "Region seam parts and repeated polygons deduplicate");
+    auto const highLatitude=polygonTiles({{{.1,179.8},{.2,179.8},{.2,180},{.1,180}}});
+    Check(highLatitude==std::vector<TileKey>{TileKey(85,0)},
+        "Region clipped Mercator cap does not claim polar coverage");
+    Throws([&]{(void)polygonTiles({{{0,0},{1,0},{2,0}}});},"Region degenerate");
+    Throws([&]{(void)polygonTiles({{{0,0},{181,1},{0,1}}});},"Region invalid coordinate");
+    Throws([&]{(void)polygonTiles({});},"Region empty polygon list");
+    std::array<RegionMapPolygon,1> const cancelledPolygon{
+        RegionMapPolygon{{.1,.1},{.2,.1},{.2,.2}}};
+    ThrowsRuntimeError([&]{(void)terrain::RegionPolygonTiles(cancelledPolygon,
+        contourStop.get_token());},"Region intersection cancellation");
     std::vector<DemArchiveRegion> const regions{
         {"Region B",{TileKey(85,30),TileKey(85,31)}},
         {"Region A",{TileKey(85,30),TileKey(85,30)}}};

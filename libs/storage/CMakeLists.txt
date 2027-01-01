@@ -6,6 +6,8 @@ set(SRC
   country_decl.hpp
   country_info_getter.cpp
   country_info_getter.hpp
+  resource_regions.hpp
+  resource_regions.cpp
   country_name_getter.cpp
   country_name_getter.hpp
   country_info_reader_light.cpp
@@ -75,6 +77,7 @@ target_link_libraries(${PROJECT_NAME}
   PRIVATE
     cppjansson
     tess2
+    terrain
 )
 
 target_link_libraries(${PROJECT_NAME}
