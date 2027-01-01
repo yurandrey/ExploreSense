@@ -9,9 +9,10 @@ omim_add_library(${PROJECT_NAME}
   replay_controller.hpp replay_controller.cpp
   reference_network.hpp reference_network.cpp
   resource_package.hpp resource_package.cpp
+  resource_zip.hpp resource_zip.cpp
   task_api.hpp task_coordinator.hpp task_coordinator.cpp
 )
-target_link_libraries(${PROJECT_NAME} PRIVATE instruments exploresense_hash)
+target_link_libraries(${PROJECT_NAME} PRIVATE instruments exploresense_hash ZLIB::ZLIB)
 set_target_properties(${PROJECT_NAME} PROPERTIES UNITY_BUILD OFF)
 if(MSVC)
   target_compile_options(${PROJECT_NAME} PRIVATE /fp:precise)

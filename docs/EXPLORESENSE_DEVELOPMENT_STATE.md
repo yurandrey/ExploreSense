@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Selective archives — streaming ZIP64 container (2027-01-01)
+
+16921a7 Core 53142245144 all three jobs passed. Implement strict canonical stored ZIP64 writer and reader with 64 KiB streamed payload, CRC32 and SHA-256, exact headers/offsets/entry order, no extraction paths, no extras/encryption/compression; metadata open separate from payload verification. Immutable input and staged output required of adapters. Native tests for roundtrip, corruption, malformed headers, bounded chunks and cancellation. Independent ZIP interoperability, large-file actual I/O, platform staging/publish and resource-specific import, real region adapter and UI pending. New CI pending; no APK.
+
 ## Selective archives — manifest and import review (2027-01-01)
 
 b38b64d Core 53134389839 Linux/Java passed, Windows failed C4456 test highLatitude shadowing; rename. Add portable ESPM1 canonical manifest with region/boundary identity, resource types/version/provenance/size/SHA-256 and membership, safe generated entry names, bounded decoder, exact container entry metadata review and installed/new/conflict preflight. Tests >4GiB, invalid input and cancellation. ZIP64 parser/writer, streaming verification, real packed polygon/storage build and UI remain open. No APK or release. New Core pending.
