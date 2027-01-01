@@ -96,6 +96,7 @@
     <string name="maps_storage_free_size">%1$s free of %2$s</string>
     <!-- Question dialog for transferring maps from one storage to another -->
     <string name="move_maps">Move maps?</string>
+    <string name="exploresense_map_copy_retains_source">Maps will be copied and verified before switching storage. For now, the original copies remain in the old storage.</string>
     <!-- Error moving map files from one storage to another -->
     <string name="move_maps_error">Error moving map files</string>
     <!-- Ask user to wait several minutes (some long process in modal dialog). -->

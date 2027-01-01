@@ -230,6 +230,8 @@ public class Framework
   // Owner (main) thread only. Hold across the entire worker copy/move
   // and final writable-directory switch, not just the native switch.
   public static native boolean nativeTryBeginMapStorageMove();
+  // Worker only, while the owner holds the move lease. Never deletes sources.
+  public static native boolean nativeCopyMapStorage(String oldPath,String newPath);
   public static native void nativeEndMapStorageMove();
   public static native boolean nativeMapStorageOperationBusy();
 

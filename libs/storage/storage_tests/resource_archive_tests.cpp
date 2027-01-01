@@ -124,6 +124,15 @@ UNIT_TEST(StorageTest_RegionalArchiveRegistration)
   auto const archive = es::OpenResourceArchiveFile(path);
   using Result = Storage::MapArchiveInstallResult;
   TEST(!storage.GetLatestLocalFile("ArchiveRegion"), ());
+  TEST(storage.TryBeginMapStorageMove(), ());
+  TEST(!storage.TryBeginMapStorageMove(), ());
+  storage.DownloadNode("ArchiveRegion");
+  TEST(!storage.IsDownloadInProgress(), ());
+  bool moveRejectedImport=false;
+  try { (void)storage.DescribeNewRegionalMapImport("ArchiveRegion"); }
+  catch(std::runtime_error const &) { moveRejectedImport=true; }
+  TEST(moveRejectedImport, ());
+  storage.EndMapStorageMove();
   auto const target = storage.DescribeNewRegionalMapImport("ArchiveRegion");
   auto const owner = std::this_thread::get_id();
   auto prepare = [&] {
@@ -230,6 +239,12 @@ UNIT_TEST(StorageTest_RegionalArchiveRegistration)
   TEST(storage.ImportRegionalMapArchive("ArchiveRegion", archive, 0) == Result::AlreadyInstalled, ());
   TEST_EQUAL(callbacks, 1, ());
   TEST(storage.GetWorkspaceMapOwner("ArchiveRegion").empty(), ());
+  TEST(storage.TryBeginMapStorageMove(), ());
+  storage.DeleteNode("ArchiveRegion");
+  TEST(!storage.DeleteWorkspaceMap("ArchiveRegion"), ());
+  TEST(fs::exists(target.path), ());
+  TEST(storage.GetLatestLocalFile("ArchiveRegion")==imported, ());
+  storage.EndMapStorageMove();
   TEST(!storage.IsDownloadInProgress(), ());
   auto reject = [&](CountryId const & id, size_t index)
   {

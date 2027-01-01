@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Connect safe copy to Android storage settings (2027-01-01)
+
+Replace legacy destructive moveStorage with native verified copy worker, retain old maps and explicitly warn in RU/EN confirmation. Configured available root remains authoritative even if empty; fallback when unavailable still requires audit. Storage owner lease now also rejects pending downloads, catalog updates, active diff work and blocks new ordinary/workspace download/delete/import admission. No source retirement until durable root journal, settings persistence and restart recovery are implemented. Native stage naming supports full map inventory rather than 1024 archive slots. Added native lease assertions. Current copy is MWM only; derived indexes rebuilt and unrelated files not moved. No new Android checkpoint until current 23-case run completes. Native storage and Android compilation for this revision pending.
+
 ## Non-destructive map storage copy primitive (2027-01-01)
 
 Core 53190997167 (Linux/Windows/Java), Resource Storage 53190997194 and Repository 53191320096 passed; 23-case emulator 53191320032 still active. Legacy move deletes successfully moved files on later failure, and native settings Save ignores I/O failures. Introduce portable native copy primitive for root/version-directory MWM only, cooperative root locks, preflight conflicts/space, bounded inventory, stage all new maps with flush and SHA-256 readback, verify source again, no-replace publication. Identical existing maps accepted. No source deletion, no switch on failure; publication failure can leave verified copies. Derived indexes/fonts and unrelated data stay in old root. Source retirement requires durable root-switch journal and recovery, not implemented here. Add native and exFAT regression. Android integration follows; no new emulator request yet.

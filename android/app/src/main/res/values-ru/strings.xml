@@ -91,6 +91,7 @@
     <string name="maps_storage_free_size">%1$s свободно из %2$s</string>
     <!-- Question dialog for transferring maps from one storage to another -->
     <string name="move_maps">Переместить карты?</string>
+    <string name="exploresense_map_copy_retains_source">Перед переключением хранилища карты будут скопированы и проверены. Пока исходные копии сохраняются в старом хранилище.</string>
     <!-- Error moving map files from one storage to another -->
     <string name="move_maps_error">Ошибка перемещения файлов карт</string>
     <!-- Ask user to wait several minutes (some long process in modal dialog). -->

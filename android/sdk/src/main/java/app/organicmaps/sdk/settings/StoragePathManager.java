@@ -13,7 +13,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.R;
-import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.util.StorageUtils;
 import app.organicmaps.sdk.util.log.Logger;
@@ -27,16 +26,8 @@ public class StoragePathManager
 {
   private static final String TAG = StoragePathManager.class.getSimpleName();
   private static final String DATA_FILE_EXT = Framework.nativeGetDataFileExt();
-  private static final String[] MOVABLE_EXTS = Framework.nativeGetMovableFilesExts();
   private static final int THREEHUNDRED_MB = 300000000;
-  public static final FilenameFilter MOVABLE_FILES_FILTER = (dir, filename) ->
-  {
-    for (String ext : MOVABLE_EXTS)
-      if (filename.endsWith(ext))
-        return true;
-
-    return false;
-  };
+  public static final FilenameFilter MOVABLE_FILES_FILTER = (dir, filename) -> filename.endsWith(DATA_FILE_EXT);
 
   public interface OnStorageListChangedListener
   {
@@ -334,15 +325,11 @@ public class StoragePathManager
     if (currentIdx != -1)
     {
       path = storages.get(currentIdx).mPath;
-      if (containsMapData(path))
-      {
-        Logger.i(TAG, "Found map files at the currently configured " + path);
-        return path;
-      }
-      else
-      {
-        Logger.w(TAG, "No map files found at the currenly configured " + path);
-      }
+      // An explicitly configured available root is authoritative even
+      // when empty. Retained copies in another root must not resurrect
+      // maps that the user deleted from the active root.
+      Logger.i(TAG, "Using configured map storage " + path);
+      return path;
     }
 
     Logger.i(TAG, "Looking for map files in available storages...");
@@ -367,46 +354,12 @@ public class StoragePathManager
     return path;
   }
 
-  /**
-   * Moves map files.
-   */
-  @SuppressWarnings("ResultOfMethodCallIgnored")
+  /** Copy and verify map files on a worker under the owner move lease.
+   * Source files remain until a separate durable retirement protocol exists. */
   public static boolean moveStorage(@NonNull final String newPath, @NonNull final String oldPath)
   {
-    Logger.i(TAG, "Begin moving maps from " + oldPath + " to " + newPath);
-
-    final File oldDir = new File(oldPath);
-    final File newDir = new File(newPath);
-
-    ArrayList<String> relPaths = new ArrayList<>();
-    StorageUtils.listFilesRecursively(oldDir, "", MOVABLE_FILES_FILTER, relPaths);
-
-    File[] oldFiles = new File[relPaths.size()];
-    File[] newFiles = new File[relPaths.size()];
-    for (int i = 0; i < relPaths.size(); ++i)
-    {
-      oldFiles[i] = new File(oldDir.getAbsolutePath() + File.separator + relPaths.get(i));
-      newFiles[i] = new File(newDir.getAbsolutePath() + File.separator + relPaths.get(i));
-    }
-
-    for (int i = 0; i < oldFiles.length; ++i)
-    {
-      Logger.i(TAG, "Moving " + oldFiles[i].getPath() + " to " + newFiles[i].getPath());
-      File parent = newFiles[i].getParentFile();
-      if (parent != null)
-        parent.mkdirs();
-      if (!MapManager.nativeMoveFile(oldFiles[i].getPath(), newFiles[i].getPath()))
-      {
-        Logger.e(TAG, "Failed to move " + oldFiles[i].getPath() + " to " + newFiles[i].getPath());
-        // In the case of failure delete all new files.  Old files will
-        // be lost if new files were just moved from old locations.
-        // TODO: Delete old files only after all of them were copied to the new location.
-        StorageUtils.removeFilesInDirectory(newDir, newFiles);
-        return false;
-      }
-    }
-    Logger.i(TAG, "End moving maps");
-
-    return true;
+    if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper())
+      throw new IllegalStateException("Map storage copy requires worker");
+    return Framework.nativeCopyMapStorage(oldPath,newPath);
   }
 }

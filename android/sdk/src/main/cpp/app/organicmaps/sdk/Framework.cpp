@@ -530,7 +530,7 @@ bool Framework::MapImportBusy() const
 
 bool Framework::TryBeginMapStorageMove()
 {
-  if (m_mapStorageMove || MapImportBusy() || GetStorage().IsDownloadInProgress())
+  if (m_mapStorageMove || MapImportBusy() || !GetStorage().TryBeginMapStorageMove())
     return false;
   m_mapStorageMove=true;
   return true;
@@ -538,6 +538,7 @@ bool Framework::TryBeginMapStorageMove()
 
 void Framework::EndMapStorageMove()
 {
+  GetStorage().EndMapStorageMove();
   m_mapStorageMove=false;
 }
 
@@ -1575,6 +1576,26 @@ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeEndMapStorageMov
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeMapStorageOperationBusy(JNIEnv *,jclass)
 {
   return g_framework && (g_framework->MapStorageMoveActive() || g_framework->MapImportBusy());
+}
+
+// Worker-only filesystem adapter; never touches Framework/Storage.
+// Caller holds the owner-thread move lease until the switch completes.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeCopyMapStorage(
+    JNIEnv * env,jclass,jstring oldPath,jstring newPath)
+{
+  try
+  {
+    if (!oldPath || !newPath) return false;
+    (void)exploresense::platform::CopyMapStorage(
+        std::filesystem::u8path(jni::ToNativeString(env,oldPath)),
+        std::filesystem::u8path(jni::ToNativeString(env,newPath)));
+    return true;
+  }
+  catch (std::exception const & error)
+  {
+    LOG(LWARNING, ("Map storage copy failed", error.what()));
+    return false;
+  }
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeChangeWritableDir(JNIEnv * env, jclass,

@@ -203,6 +203,7 @@ private:
   int64_t m_pendingCountriesVersion = 0;
   bool m_hasPendingCountries = false;
   bool m_isCheckUpdatesRunning = false;
+  bool m_mapStorageMoveActive = false;
 
   inline bool IsIdleForCountriesApply() const { return m_downloadingCountries.empty() && m_diffsBeingApplied.empty(); }
   inline bool IsInitialResourcesDownloadRequired() const
@@ -649,6 +650,10 @@ public:
   void DeleteCustomCountryVersion(platform::LocalCountryFile const & localFile);
 
   bool IsDownloadInProgress() const;
+  // Owner-thread lease for an external, non-destructive storage copy.
+  // Excludes download/delete/import and catalog updates until root switch.
+  bool TryBeginMapStorageMove();
+  void EndMapStorageMove();
 
   /// @param[out] res Populated with oudated countries.
   // void GetOutdatedCountries(std::vector<Country const *> & countries) const;

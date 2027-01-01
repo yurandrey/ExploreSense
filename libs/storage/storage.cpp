@@ -353,6 +353,8 @@ void Storage::NotifyCheckUpdatesResult(storage::CheckUpdatesStatus const status)
 
 void Storage::RunCountriesCheckAsyncSaveOnly()
 {
+  if (m_mapStorageMoveActive)
+    return;
   if (m_isCheckUpdatesRunning)
   {
     LOG(LWARNING, ("COUNTRIES: check updates is running already - skipping"));
@@ -758,7 +760,7 @@ bool Storage::CanDeleteWorkspaceMap(CountryId const & countryId) const
 bool Storage::DeleteWorkspaceMap(CountryId const & countryId)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
-  if (!CanDeleteWorkspaceMap(countryId))
+  if (m_mapStorageMoveActive || !CanDeleteWorkspaceMap(countryId))
     return false;
   // Do not use DeleteNode: it traverses descendants and may follow aliases.
   // DeleteCountry already clears the download queue and respects deferred deletion.
@@ -793,7 +795,7 @@ void Storage::SaveWorkspaceOwnership(CountryId const & countryId, LocalFilePtr c
 bool Storage::DownloadWorkspaceMap(CountryId const & countryId, std::string const & token)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
-  if (!workspace_provenance::ValidToken(token) || IsWorldCountryID(countryId) || !IsLeaf(countryId) ||
+  if (m_mapStorageMoveActive || !workspace_provenance::ValidToken(token) || IsWorldCountryID(countryId) || !IsLeaf(countryId) ||
       GetLatestLocalFile(countryId) || CountryStatusEx(countryId) != Status::NotDownloaded ||
       m_downloader->GetPendingRequests().Contains(countryId))
     return false;
@@ -850,7 +852,7 @@ LocalFilePtr Storage::PrepareRegionalMapImport(CountryId const & countryId, bool
   if (!m_didDownload || !m_willDelete || !m_downloader || m_currentVersion <= 0 ||
       !IsLeaf(countryId) || IsWorldCountryID(countryId))
     throw std::invalid_argument("Storage is not ready for regional archive import");
-  if (m_isCheckUpdatesRunning || m_hasPendingCountries || !IsIdleForCountriesApply() ||
+  if (m_mapStorageMoveActive || m_isCheckUpdatesRunning || m_hasPendingCountries || !IsIdleForCountriesApply() ||
       IsDownloadInProgress() || !m_downloader->GetPendingRequests().IsEmpty())
     throw std::runtime_error("Map storage is busy");
   // This initial path intentionally refuses version replacement, including
@@ -1134,6 +1136,8 @@ void Storage::DownloadCountry(CountryId const & countryId, MapFileType type)
 void Storage::DownloadCountryWithOwner(CountryId const & countryId, MapFileType type, std::string const & workspaceToken)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (m_mapStorageMoveActive)
+    return;
   RevokeWorkspaceOwnership(countryId);
 
   if (IsCountryInQueue(countryId) || IsDiffApplyingInProgressToCountry(countryId))
@@ -1180,6 +1184,8 @@ void Storage::DownloadCountryWithOwner(CountryId const & countryId, MapFileType 
 
 void Storage::DeleteCountry(CountryId const & countryId, MapFileType type)
 {
+  if (m_mapStorageMoveActive)
+    return;
   ASSERT(m_willDelete, ("Storage::Init wasn't called"));
 
   LocalFilePtr localFile = GetLatestLocalFile(countryId);
@@ -1197,6 +1203,8 @@ void Storage::DeleteCountry(CountryId const & countryId, MapFileType type)
 
 bool Storage::DeleteFakeCountry(CountryId const & countryId)
 {
+  if (m_mapStorageMoveActive)
+    return false;
   auto const iFile = m_localFilesForFakeCountries.find(CountryFile(countryId));
   if (iFile != m_localFilesForFakeCountries.end())
   {
@@ -1242,6 +1250,23 @@ void Storage::NotifyStatusChangedForHierarchy(CountryId const & countryId)
   // Notification status changing for ancestors in country tree.
   ForEachAncestorExceptForTheRoot(
       countryId, [&](CountryId const & parentId, CountryTree::Node const &) { NotifyStatusChanged(parentId); });
+}
+
+bool Storage::TryBeginMapStorageMove()
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (m_mapStorageMoveActive || !m_downloader || m_isCheckUpdatesRunning ||
+      m_hasPendingCountries || !IsIdleForCountriesApply() ||
+      IsDownloadInProgress() || !m_downloader->GetPendingRequests().IsEmpty())
+    return false;
+  m_mapStorageMoveActive = true;
+  return true;
+}
+
+void Storage::EndMapStorageMove()
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  m_mapStorageMoveActive = false;
 }
 
 bool Storage::IsDownloadInProgress() const
@@ -1684,6 +1709,8 @@ bool Storage::CheckFailedCountries(CountriesVec const & countries) const
 /// @todo(pastk): cleanup unused functions
 void Storage::RunCountriesCheckAsync()
 {
+  if (m_mapStorageMoveActive)
+    return;
   m_downloader->DownloadAsString(SERVER_MAPS_FILE, [this](std::string const & buffer)
   {
     LOG(LDEBUG, (SERVER_MAPS_FILE, "downloaded"));
@@ -1987,6 +2014,8 @@ int64_t Storage::GetVersion(CountryId const & countryId) const
 void Storage::DownloadNode(CountryId const & countryId, bool isUpdate /* = false */)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (m_mapStorageMoveActive)
+    return;
 
   LOG(LINFO, ("Downloading", countryId));
 
@@ -2022,6 +2051,8 @@ void Storage::DownloadNode(CountryId const & countryId, bool isUpdate /* = false
 void Storage::DeleteNode(CountryId const & countryId)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (m_mapStorageMoveActive)
+    return;
 
   CountryTree::Node const * const node = m_countries.FindFirst(countryId);
 
@@ -2497,6 +2528,8 @@ void Storage::UpdateNode(CountryId const & countryId)
 void Storage::CancelDownloadNode(CountryId const & countryId)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (m_mapStorageMoveActive)
+    return;
 
   LOG(LINFO, ("Cancelling the downloading of", countryId));
 

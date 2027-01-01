@@ -575,6 +575,7 @@ MapStorageCopyResult CopyMapStorage(fs::path const & source,fs::path const & des
   if(fs::space(to).available<result.copiedBytes)
     throw std::runtime_error("Insufficient map copy space");
   std::array<std::uint8_t,api::kPackageTransferChunk> buffer{};
+  std::size_t nextStage=0;
   for(auto & entry:entries)
   {
     CheckCancelled(stop);
@@ -591,7 +592,16 @@ MapStorageCopyResult CopyMapStorage(fs::path const & source,fs::path const & des
     auto input=OpenLocal(from/entry.relative,{},entry.size);
     if(input->Size()!=entry.size)
       throw std::runtime_error("Map source changed");
-    entry.stage=std::make_unique<NativeStage>(PackageStagePath(parent),entry.size);
+    // A region catalog can contain more than the archive stage helper's
+    // 1024 slots. Monotonic names avoid quadratic directory probing.
+    fs::path stagePath;
+    do
+    {
+      if(nextStage>=2ULL*api::kMaxPackageResources)
+        throw std::runtime_error("Too many interrupted map copy stages");
+      stagePath=parent/(".es-map-copy-"+std::to_string(nextStage++)+".tmp");
+    } while(!IsMissing(stagePath));
+    entry.stage=std::make_unique<NativeStage>(stagePath,entry.size);
     portable_hash::Sha256Stream hash;
     for(std::uint64_t offset=0;offset<entry.size;)
     {

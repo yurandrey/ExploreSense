@@ -102,6 +102,7 @@ public class StoragePathFragment extends BaseSettingsFragment
     new MaterialAlertDialogBuilder(requireActivity())
         .setCancelable(false)
         .setTitle(R.string.move_maps)
+        .setMessage(R.string.exploresense_map_copy_retains_source)
         .setPositiveButton(R.string.ok, (dlg, which) -> moveStorage(newPath, oldPath))
         .setNegativeButton(R.string.cancel, (dlg, which) -> dlg.dismiss())
         .create()
@@ -113,7 +114,8 @@ public class StoragePathFragment extends BaseSettingsFragment
    */
   private void moveStorage(@NonNull final String newPath, @NonNull final String oldPath)
   {
-    if (!Framework.nativeTryBeginMapStorageMove())
+    if (!StorageUtils.addTrailingSeparator(Framework.nativeGetWritableDir()).equals(oldPath) ||
+        !Framework.nativeTryBeginMapStorageMove())
     {
       new MaterialAlertDialogBuilder(requireActivity())
           .setMessage(R.string.cant_change_this_setting)
