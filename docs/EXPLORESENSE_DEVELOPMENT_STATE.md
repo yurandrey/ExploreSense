@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Native resource storage compile gate (2027-01-01)
+
+Add separate Linux CI compiling the actual root CoMaps storage target (including resource_regions, platform archive code, coding/SHA1 and transitive native dependencies), using pinned submodules and existing native build setup, with map downloads and renderer resource generation skipped. This is a compilation checkpoint, not a real MWM import, polygon runtime fixture, full application link or APK. Future storage registration and actual packed-region tests remain necessary. Mixed export c26f591 Core 53155518397 pending at creation. Native storage check pending.
+
 ## Mixed regional resource export (2027-01-01)
 
 2806541 Core 53151847942 all three passed; Repository 53151848030 passed. Add ExportRegionalArchive with explicit optional maps/GLO30/GLO90, shared canonical region table, one streaming ZIP64 publication, no temporary intermediate archives. Empty installed product/missing maps reported while other selected installed resources exported; no entirely empty archive. Existing typed import APIs select mixed entries independently. Tests cover all three kinds, missing products and subset import; actual MWM/storage lifecycle still unqualified. New CI pending.

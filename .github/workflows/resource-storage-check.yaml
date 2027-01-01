@@ -1,0 +1,63 @@
+name: ExploreSense Resource Storage Check
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'libs/storage/resource_regions.*'
+      - 'libs/storage/CMakeLists.txt'
+      - 'libs/exploresense_platform/file_resource_package.hpp'
+      - 'libs/coding/sha1.cpp'
+      - '.github/workflows/resource-storage-check.yaml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  storage:
+    name: Native CoMaps resource storage (Linux compile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SKIP_MAP_DOWNLOAD: '1'
+      SKIP_GENERATE_SYMBOLS: '1'
+      SKIP_GENERATE_DRULES: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - name: Pinned native dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config submodule.3party/jndcrash.update none
+          for attempt in 1 2 3; do
+            if git submodule update --depth 1 --init --recursive --jobs=8 &&
+               git submodule foreach --recursive 'test "$(git rev-parse HEAD)" = "$sha1"'; then
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then exit 1; fi
+            sleep "$((15 * attempt))"
+          done
+          git -C 3party/protobuf/protobuf restore --source=HEAD --staged --worktree -- .
+          test -s 3party/protobuf/protobuf/src/google/protobuf/arena.cc
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-declarative-dev qt6-positioning-dev libqt6svg6-dev optipng libfreetype-dev libharfbuzz-dev libicu-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev python3-venv zlib1g-dev libcurl4-openssl-dev jq
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: exploresense-resource-storage-native
+      - name: Build actual CoMaps storage target
+        shell: bash
+        env:
+          CMAKE_CONFIG: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_UNITY_BUILD=OFF
+        run: |
+          set -euo pipefail
+          tools/unix/build_omim.sh -r -n 2 -p "$RUNNER_TEMP/es-storage" storage 2>&1 | tee "$RUNNER_TEMP/es-storage-build.log"
+          find "$RUNNER_TEMP/es-storage" -type f -name libstorage.a -print | grep .
+          find "$RUNNER_TEMP/es-storage" -type f -name 'resource_regions.cpp.o' -print | grep .
+      - name: Retain native compilation log
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: exploresense-resource-storage-build-log
+          path: ${{ runner.temp }}/es-storage-build.log
+          if-no-files-found: warn
+          retention-days: 14
