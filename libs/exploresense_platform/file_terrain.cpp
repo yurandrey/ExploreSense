@@ -529,7 +529,7 @@ PreparedDemExport PrepareDemExport(DemExportLease const & source,
     selected.push_back(region.selection);
   }
   auto plan=PlanDemArchive(catalog,selected,purpose,stop);
-  if(!plan.CanExport()) throw std::runtime_error("No exportable DEM records or interrupted import");
+  if(plan.interruptedImports) throw std::runtime_error("Review interrupted DEM imports first");
   auto const & manifest=catalog.Manifest();
   bool const fine=manifest.Product()==CopernicusProduct::Glo30;
   std::string version;
@@ -582,6 +582,7 @@ PreparedDemExport PrepareDemExport(DemExportLease const & source,
         HashResource(*input,stop),membership.at(record.key)});
   }
   if(membership.size()!=plan.records.size()) throw std::runtime_error("DEM export membership mismatch");
+  if(plan.records.empty()) return {std::move(package),std::move(plan)};
   package.resources.push_back({fine?api::PackageKind::Dem30Metadata:api::PackageKind::Dem90Metadata,
       "Copernicus","dataset.esd",version,license,attribution,manifest.Bytes().size(),
       portable_hash::Sha256(manifest.Bytes()),std::move(metadataRegions)});
@@ -592,7 +593,8 @@ PreparedDemExport PrepareDemExport(DemExportLease const & source,
   return {std::move(package),std::move(plan)};
 }
 
-TerrainPublication PublishDemExport(fs::path const & target,api::ResourcePackage const & package,
+TerrainPublication PublishRegionalExport(fs::path const & target,api::ResourcePackage const & package,
+    std::span<MapArchiveFile const * const> maps,
     FileTerrainDirectory const * fine,FileTerrainDirectory const * coarse,std::stop_token stop)
 {
   std::shared_ptr<IHeightBlockReader const> current;
@@ -602,11 +604,24 @@ TerrainPublication PublishDemExport(fs::path const & target,api::ResourcePackage
         if(index!=currentIndex)
         {
           auto const & resource=package.resources.at(index);
-          bool const isFine=resource.kind==api::PackageKind::Dem30 ||
-              resource.kind==api::PackageKind::Dem30Metadata;
-          auto const * directory=isFine?fine:coarse;
-          if(!directory) throw std::runtime_error("Missing DEM export source");
-          current=directory->Open(resource.key);
+          if(resource.kind==api::PackageKind::Map)
+          {
+            // Map is the first canonical kind. Prepared map descriptors
+            // are ordered by the same region ID as their manifest entries.
+            if(index>=maps.size() || maps[index]->regionId!=resource.key)
+              throw std::runtime_error("Missing map export source");
+            current=OpenLocal(maps[index]->path,{},resource.bytes);
+          }
+          else
+          {
+            bool const isFine=resource.kind==api::PackageKind::Dem30 ||
+                resource.kind==api::PackageKind::Dem30Metadata;
+            bool const isCoarse=resource.kind==api::PackageKind::Dem90 ||
+                resource.kind==api::PackageKind::Dem90Metadata;
+            auto const * directory=isFine?fine:isCoarse?coarse:nullptr;
+            if(!directory) throw std::runtime_error("Missing DEM export source");
+            current=directory->Open(resource.key);
+          }
           currentIndex=index;
           if(!current || current->Size()!=resource.bytes)
             throw std::runtime_error("DEM export resource changed");
@@ -614,9 +629,14 @@ TerrainPublication PublishDemExport(fs::path const & target,api::ResourcePackage
         current->Read(offset,bytes);
       },stop);
 }
-} // namespace
-
-MapArchiveExportResult ExportSelectedMapArchive(fs::path const & target,
+struct PreparedMapExport
+{
+  api::ResourcePackage package;
+  std::vector<MapArchiveFile const *> chosen;
+  std::vector<std::string> missing;
+  std::uint64_t bytes;
+};
+PreparedMapExport PrepareMapExport(
     std::span<api::PackageRegion const> regions,std::span<MapArchiveFile const> installed,
     Sha256Digest const & boundaryDigest,std::uint64_t mapVersion,std::stop_token stop)
 {
@@ -664,21 +684,18 @@ MapArchiveExportResult ExportSelectedMapArchive(fs::path const & target,
     chosen.push_back(&file);
     out.payloadBytes+=file.bytes;
   }
-  if(chosen.empty()) throw std::runtime_error("No selected current maps installed");
-  std::shared_ptr<IHeightBlockReader const> current;
-  std::size_t currentIndex=chosen.size();
-  out.publication=ExportResourceArchiveFile(target,package,
-      [&](std::size_t index,std::uint64_t offset,std::span<std::uint8_t> bytes){
-        if(index!=currentIndex)
-        {
-          current=OpenLocal(chosen.at(index)->path,{},chosen[index]->bytes);
-          if(current->Size()!=chosen[index]->bytes)
-            throw std::runtime_error("Map source changed");
-          currentIndex=index;
-        }
-        current->Read(offset,bytes);
-      },stop);
-  return out;
+  return {std::move(package),std::move(chosen),std::move(out.missing),out.payloadBytes};
+}
+} // namespace
+
+MapArchiveExportResult ExportSelectedMapArchive(fs::path const & target,
+    std::span<api::PackageRegion const> regions,std::span<MapArchiveFile const> installed,
+    Sha256Digest const & boundaryDigest,std::uint64_t mapVersion,std::stop_token stop)
+{
+  auto prepared=PrepareMapExport(regions,installed,boundaryDigest,mapVersion,stop);
+  if(prepared.chosen.empty()) throw std::runtime_error("No selected current maps installed");
+  auto const result=PublishRegionalExport(target,prepared.package,prepared.chosen,nullptr,nullptr,stop);
+  return {result,std::move(prepared.missing),prepared.bytes};
 }
 
 TerrainPublication ImportMapArchiveFile(MapArchiveFile const & destination,
@@ -735,7 +752,8 @@ DemArchiveExportResult ExportSelectedDemArchive(fs::path const & root,fs::path c
   auto prepared=PrepareDemExport(source,regions,purpose,reviewedIdentity,boundaryDigest,mapVersion,
       license,attribution,stop);
   bool const fine=source.catalog.Manifest().Product()==CopernicusProduct::Glo30;
-  auto const result=PublishDemExport(target,prepared.package,fine?source.directory.get():nullptr,
+  if(prepared.package.resources.empty()) throw std::runtime_error("No selected DEM installed");
+  auto const result=PublishRegionalExport(target,prepared.package,{},fine?source.directory.get():nullptr,
       fine?nullptr:source.directory.get(),stop);
   return {result,std::move(prepared.plan)};
 }
@@ -745,8 +763,21 @@ CombinedDemArchiveExportResult ExportCombinedDemArchive(
     fs::path const & target,std::span<NamedDemArchiveRegion const> regions,CoveragePurpose purpose,
     Sha256Digest const & boundaryDigest,std::uint64_t mapVersion,std::stop_token stop)
 {
+  auto result=ExportRegionalArchive(std::nullopt,fine,coarse,target,regions,purpose,
+      boundaryDigest,mapVersion,stop);
+  return {result.publication,std::move(result.demPlans)};
+}
+
+RegionalArchiveExportResult ExportRegionalArchive(
+    std::optional<std::span<MapArchiveFile const>> maps,
+    std::optional<DemArchiveSource> const & fine,std::optional<DemArchiveSource> const & coarse,
+    fs::path const & target,std::span<NamedDemArchiveRegion const> regions,CoveragePurpose purpose,
+    Sha256Digest const & boundaryDigest,std::uint64_t mapVersion,std::stop_token stop)
+{
   CheckCancelled(stop);
-  if(!fine && !coarse) throw std::invalid_argument("No selected DEM product");
+  if(!maps && !fine && !coarse) throw std::invalid_argument("No selected resource kind");
+  if(regions.empty() || regions.size()>api::kMaxPackageRegions)
+    throw std::invalid_argument("Invalid regional selection");
   // Nonblocking cooperative leases, fixed product order. Keep both
   // sources leased through the entire preparation and final readback.
   std::optional<DemExportLease> fineLease,coarseLease;
@@ -763,7 +794,23 @@ CombinedDemArchiveExportResult ExportCombinedDemArchive(
       throw std::invalid_argument("Wrong GLO90 export source");
   }
   api::ResourcePackage package{boundaryDigest,mapVersion,{},{}};
-  CombinedDemArchiveExportResult out{TerrainPublication::AlreadyExists,{}};
+  RegionalArchiveExportResult out{TerrainPublication::AlreadyExists,{},{},0};
+  std::vector<MapArchiveFile const *> chosen;
+  if(maps)
+  {
+    std::vector<api::PackageRegion> names;
+    names.reserve(regions.size());
+    for(auto const & region:regions)
+    {
+      CheckCancelled(stop);
+      names.push_back({region.selection.id,region.name});
+    }
+    auto prepared=PrepareMapExport(names,*maps,boundaryDigest,mapVersion,stop);
+    package=std::move(prepared.package);
+    chosen=std::move(prepared.chosen);
+    out.missingMaps=std::move(prepared.missing);
+    out.mapBytes=prepared.bytes;
+  }
   auto add=[&](DemExportLease const & lease,DemArchiveSource const & descriptor){
     auto prepared=PrepareDemExport(lease,regions,purpose,descriptor.reviewedIdentity,
         boundaryDigest,mapVersion,descriptor.license,descriptor.attribution,stop);
@@ -772,7 +819,7 @@ CombinedDemArchiveExportResult ExportCombinedDemArchive(
       throw std::runtime_error("DEM export region tables differ");
     for(auto & resource:prepared.package.resources)
       package.resources.push_back(std::move(resource));
-    out.plans.push_back(std::move(prepared.plan));
+    out.demPlans.push_back(std::move(prepared.plan));
   };
   if(fine) add(*fineLease,*fine);
   if(coarse) add(*coarseLease,*coarse);
@@ -780,7 +827,7 @@ CombinedDemArchiveExportResult ExportCombinedDemArchive(
     return std::pair(a.kind,a.key)<std::pair(b.kind,b.key);
   });
   (void)api::ValidateResourcePackage(package);
-  out.publication=PublishDemExport(target,package,fineLease?fineLease->directory.get():nullptr,
+  out.publication=PublishRegionalExport(target,package,chosen,fineLease?fineLease->directory.get():nullptr,
       coarseLease?coarseLease->directory.get():nullptr,stop);
   return out;
 }

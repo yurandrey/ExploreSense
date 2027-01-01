@@ -90,6 +90,25 @@ CombinedDemArchiveExportResult ExportCombinedDemArchive(
     terrain::CoveragePurpose purpose,terrain::Sha256Digest const & boundaryDigest,
     std::uint64_t mapVersion,std::stop_token stop={});
 
+// A present map span means maps were explicitly selected (even if no
+// current map is installed). An absent span means maps were not selected.
+// Both DEM sources are optional. Missing selected resources are reported,
+// not downloaded. If nothing is installed the operation fails without
+// creating an archive. Map storage must remain quiescent throughout.
+struct RegionalArchiveExportResult
+{
+  TerrainPublication publication;
+  std::vector<terrain::DemArchivePlan> demPlans;
+  std::vector<std::string> missingMaps;
+  std::uint64_t mapBytes;
+};
+RegionalArchiveExportResult ExportRegionalArchive(
+    std::optional<std::span<MapArchiveFile const>> maps,
+    std::optional<DemArchiveSource> const & fine,std::optional<DemArchiveSource> const & coarse,
+    std::filesystem::path const & target,std::span<NamedDemArchiveRegion const> regions,
+    terrain::CoveragePurpose purpose,terrain::Sha256Digest const & boundaryDigest,
+    std::uint64_t mapVersion,std::stop_token stop={});
+
 // Single encoded DEM resource in an initialized compatible ESD4 dataset.
 // Model metadata must match except local quota. Source archive hash is
 // checked unchanged; only the 32-byte envelope binding can be rebound

@@ -240,6 +240,62 @@ int main()
         combinedResources[2].kind==api::PackageKind::Dem30Metadata &&
         combinedResources[3].kind==api::PackageKind::Dem90Metadata,
         "Combined package retains both tile resolutions and matching metadata");
+    // Real encoded DEM plus independently validated synthetic MWM bytes.
+    auto const mixedMapPath=parent/"mixed-source.mwm";
+    std::string const mixedMapBytes="selected map content";
+    {std::ofstream out(mixedMapPath,std::ios::binary);out<<mixedMapBytes;}
+    MapArchiveFile const mixedMap{"Region A",mixedMapPath,261105,mixedMapBytes.size(),
+      [&](fs::path const & file){
+        std::ifstream in(file,std::ios::binary);
+        std::string bytes((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());
+        return bytes==mixedMapBytes;
+      }};
+    std::array<MapArchiveFile,1> const mixedMaps{mixedMap};
+    auto const mixedPath=parent/"mixed.espack";
+    auto const mixedResult=ExportRegionalArchive(std::span<MapArchiveFile const>(mixedMaps),
+        fineSource,coarseSource,mixedPath,selectedRegions,CoveragePurpose::Interior,
+        portable_hash::Sha256(meta),261105);
+    std::vector<std::string> const missingMaps{"Region B","Region C"};
+    Check(mixedResult.publication==TerrainPublication::Published &&
+        mixedResult.demPlans.size()==2 && mixedResult.mapBytes==mixedMapBytes.size() &&
+        mixedResult.missingMaps==missingMaps,"Mixed export with unavailable maps");
+    auto const mixedArchive=OpenResourceArchiveFile(mixedPath);
+    auto const & mixedManifest=mixedArchive.Manifest();
+    Check(mixedManifest.regions==expectedRegions && mixedManifest.resources.size()==5 &&
+        mixedManifest.resources[0].kind==api::PackageKind::Map &&
+        std::equal(combinedResources.begin(),combinedResources.end(),mixedManifest.resources.begin()+1),
+        "Mixed archive retains one region table and unchanged DEM metadata");
+    mixedArchive.VerifyAll();
+    auto mixedDestination=mixedMap;mixedDestination.path=parent/"mixed-import.mwm";
+    Check(ImportMapArchiveFile(mixedDestination,mixedArchive,0)==TerrainPublication::Published,
+        "Import only map from mixed archive");
+    auto const mixedDemTarget=parent/"mixed-import-dem";
+    fs::create_directory(mixedDemTarget);
+    Check(InitializeTerrainDataset(mixedDemTarget,manifest)==TerrainPublication::Published &&
+        ImportTerrainArchiveRecord(mixedDemTarget,mixedArchive,2)==TerrainPublication::Published,
+        "Import only GLO90 from mixed archive");
+    auto const emptyFineRoot=parent/"empty-fine-source";
+    fs::create_directory(emptyFineRoot);
+    Check(InitializeTerrainDataset(emptyFineRoot,fineManifest)==TerrainPublication::Published,
+        "Initialize unpopulated fine source");
+    auto const emptyFineIdentity=[&]{
+      auto dir=std::make_shared<FileTerrainDirectory>(emptyFineRoot);
+      return CopernicusCatalog(dir,0).ContentIdentity();
+    }();
+    DemArchiveSource const emptyFine{emptyFineRoot,emptyFineIdentity,"Copernicus DEM","Copernicus"};
+    auto const partialPath=parent/"mixed-missing.espack";
+    auto const missingResult=ExportRegionalArchive(std::span<MapArchiveFile const>{},
+        emptyFine,coarseSource,partialPath,selectedRegions,CoveragePurpose::Interior,
+        portable_hash::Sha256(meta),261105);
+    Check(missingResult.publication==TerrainPublication::Published &&
+        missingResult.demPlans.size()==2 && missingResult.demPlans[0].records.empty() &&
+        missingResult.missingMaps.size()==3 && missingResult.mapBytes==0 &&
+        OpenResourceArchiveFile(partialPath).Manifest().resources.size()==2,
+        "Missing selected products do not block installed coarse export");
+    Reject([&]{(void)ExportRegionalArchive(std::span<MapArchiveFile const>{},
+        emptyFine,std::nullopt,parent/"empty-mixed.espack",selectedRegions,CoveragePurpose::Interior,
+        portable_hash::Sha256(meta),261105);},"No empty package published");
+    Check(!fs::exists(parent/"empty-mixed.espack"),"Empty selection has no output");
     auto const combinedFineTarget=parent/"combined-fine";
     auto const combinedCoarseTarget=parent/"combined-coarse";
     fs::create_directory(combinedFineTarget);fs::create_directory(combinedCoarseTarget);

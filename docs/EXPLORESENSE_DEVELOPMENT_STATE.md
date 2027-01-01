@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Mixed regional resource export (2027-01-01)
+
+2806541 Core 53151847942 all three passed; Repository 53151848030 passed. Add ExportRegionalArchive with explicit optional maps/GLO30/GLO90, shared canonical region table, one streaming ZIP64 publication, no temporary intermediate archives. Empty installed product/missing maps reported while other selected installed resources exported; no entirely empty archive. Existing typed import APIs select mixed entries independently. Tests cover all three kinds, missing products and subset import; actual MWM/storage lifecycle still unqualified. New CI pending.
+
 ## Regional MWM archive adapters (2027-01-01)
 
 Cross-quota 7b7913e Core Linux/Windows passed, Java running at inspection; combined export ec3c931 all three passed. Add map-only selected current MWM archive export/import with trusted descriptor and independent validation, no overwrite, missing/stale reporting; Storage read-only snapshot and trusted current country catalog SHA1/size validator. Fix SHA1 >4GiB read count narrowing. Synthetic native tests for selection/roundtrip/validator/conflict, actual MWM and storage compilation/registration, common mixed archive, reservations and SAF still pending. No APK. CI pending.
