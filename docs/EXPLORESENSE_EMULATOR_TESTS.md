@@ -84,3 +84,7 @@ Run 52888662990 completed the actual application and instrumentation APK builds,
 ## Zero-test report diagnosed (2027-01-01)
 
 53120404562 successfully booted, installed APKs and ran connected Gradle task; downloaded report artifact 18393928519 contains testsuites tests=0 and logcat fatal ClassNotFoundException for androidx.test.runner.AndroidJUnitRunner at ActivityThread.initInstrumentation. Add explicit androidTestImplementation androidx.test:runner:1.7.0 compatible with ext:junit 1.3.0; retain all 18 required cases and fail explicitly on empty reports. Retry via marker. Actual resolution not yet confirmed.
+
+## First real ART results and next repair (2027-01-01)
+
+53123621698 runner dependency resolved startup: artifact 18396540327 XML has 15 NativeTerrainBridgeTest cases, 14 passed and nativeGeoidCachePreservesDatumAndInvalidates failed on the noncanonical temporary fixture path. Canonicalize its test directory rather than weakening resource alias checks. Three AndroidTerrainIntegrationTest cases absent; explicitly add androidTest Java directory and select the terrain package rather than comma-delimited classes. These are targeted discovery repairs, cause of absent class not fully proven. Keep existing required 18-case gate; no Android acceptance yet.

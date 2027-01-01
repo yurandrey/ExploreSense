@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "exploresense_platform/file_terrain.hpp"
+#include "exploresense_platform/workspace_layout.hpp"
 #include "terrain/terrain_copernicus_surface.hpp"
 #include "portable_hash/sha256.hpp"
 #include "exploresense_tiff_fixture.hpp"
@@ -64,6 +65,33 @@ private:
 int main()
 {
   Temp temp;
+  {
+    auto const workspace=WorkspaceLayout::Initialize(fs::canonical(temp.path));
+    Check(workspace.Root()==fs::canonical(temp.path)/"ExploreSense","Workspace root");
+    for(auto section:WorkspaceLayout::Sections())
+      Check(fs::is_directory(workspace.Directory(section)),"Workspace section created");
+    Check(workspace.Directory(WorkspaceSection::Maps)==workspace.Root()/"local"/"maps",
+        "Maps are local transferable resources");
+    Check(workspace.Directory(WorkspaceSection::ResourceRequests)==workspace.Root()/"sync"/"resources",
+        "Only resource requests are synchronized");
+    Check(workspace.SyncRoot()==workspace.Root()/"sync" &&
+          workspace.LocalRoot()==workspace.Root()/"local","Separate sync/local trees");
+    auto const keep=workspace.Directory(WorkspaceSection::Notes)/"keep.md";
+    { std::ofstream out(keep);out<<"user note"; }
+    (void)WorkspaceLayout::Initialize(fs::canonical(temp.path));
+    Check(fs::file_size(keep)==9,"Workspace initialization preserves existing files");
+    auto const conflict=workspace.Directory(WorkspaceSection::Imagery);
+    fs::remove(conflict);
+    { std::ofstream out(conflict);out<<"existing"; }
+    Reject([&]{(void)WorkspaceLayout::Initialize(fs::canonical(temp.path));},
+        "Workspace refuses file/directory collision");
+    Check(fs::is_regular_file(conflict) && fs::file_size(conflict)==8,
+        "Workspace collision never overwrites existing data");
+    fs::remove(conflict);
+    (void)WorkspaceLayout::Initialize(fs::canonical(temp.path));
+    Reject([&]{(void)WorkspaceLayout::Initialize(fs::path("relative"));},
+        "Workspace requires trusted absolute parent");
+  }
   auto const root=temp.path/"dem";
   fs::create_directory(root);
   auto const manifest=CopernicusManifest::Create(CopernicusProduct::Glo90,
@@ -219,7 +247,7 @@ int main()
   {
     // Simulated APK: prefix and suffix are not part of the resource.
     auto const package=temp.path/"geoid-package.bin";
-    auto const pin=portable_hash::Sha256(pgm);
+    auto const geoidPin=portable_hash::Sha256(pgm);
     auto const length=36+pgm.size();
     {
       std::ifstream in(geoidPath,std::ios::binary);
@@ -227,16 +255,16 @@ int main()
       out.write("prefix",6);out<<in.rdbuf();out.write("suffix",6);
       Check(static_cast<bool>(out),"Create geoid range fixture");
     }
-    auto const bundled=OpenGeoidRange(package,6,length,pin);
+    auto const bundled=OpenGeoidRange(package,6,length,geoidPin);
     Check(std::abs(bundled.OrthometricHeight(Point(60,24),100)-88)<1e-8,
           "Read embedded geoid without extracting file");
-    auto wrong=pin;wrong[0]^=1;
-    Reject([&]{(void)OpenGeoidRange(package,6,length,wrong);},"Wrong bundled geoid pin");
-    Reject([&]{(void)OpenGeoidRange(package,5,length,pin);},"Wrong geoid start offset");
-    Reject([&]{(void)OpenGeoidRange(package,6,length-1,pin);},"Truncated resource range");
-    Reject([&]{(void)OpenGeoidRange(package,999999999,length,pin);},"Range outside package");
+    auto wrong=geoidPin;wrong[0]^=1;
+    Reject([&]{(void)OpenGeoidRange(package,6,length,wrong);},"Wrong bundled geoid geoidPin");
+    Reject([&]{(void)OpenGeoidRange(package,5,length,geoidPin);},"Wrong geoid start offset");
+    Reject([&]{(void)OpenGeoidRange(package,6,length-1,geoidPin);},"Truncated resource range");
+    Reject([&]{(void)OpenGeoidRange(package,999999999,length,geoidPin);},"Range outside package");
     std::stop_source geoidStop;geoidStop.request_stop();
-    Reject([&]{(void)OpenGeoidRange(package,6,length,pin,geoidStop.get_token());},
+    Reject([&]{(void)OpenGeoidRange(package,6,length,geoidPin,geoidStop.get_token());},
           "Bundled geoid cancellation");
   }
   { std::fstream file(geoidPath,std::ios::in|std::ios::out|std::ios::binary); file.seekg(4); auto const c=file.get(); file.seekp(4); file.put(static_cast<char>(c^1)); }

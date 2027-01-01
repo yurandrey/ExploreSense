@@ -150,7 +150,7 @@ android {
     }
     sourceSets.getByName("test").java.srcDir("src/sharedTest/java")
     sourceSets.getByName("androidTest").java.srcDirs(
-        "src/sharedTest/java", rootProject.file("../tools/tests/java"))
+        "src/androidTest/java", "src/sharedTest/java", rootProject.file("../tools/tests/java"))
 
     flavorDimensions += "default"
 

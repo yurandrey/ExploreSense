@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Portable workspace layout and V0.5 test repair (2027-01-01)
+
+Owner requests shared ExploreSense/sync for synchronized user records and ExploreSense/local for transferable offline maps/DEM/imagery/world; keep caches, secrets and device settings private, built-in geoid in package. Add WorkspaceLayout real directory initialization on canonical trusted parent, separate roots and typed sections, no existing file overwrite, tests for repeat/collision/relative paths. Android SAF/desktop binding, verified transfer, migration and sync activation pending; no data moved. Prior packaged geoid Core 53125059878 Linux/Java passed, Windows C4456 local pin shadowing fixed. Emulator 53123621698 report artifact 18396540327 now shows 15 ART tests, 14 passed and one missing/aliased temporary geoid path; canonicalize fixture, explicitly include androidTest/java and package filter for absent three app tests. Strict report gate remains; retry justified, no user APK. Geoid package integration not yet qualified.
+
 ## V0.5 — qualified real geoid, direct packaged reader and F-Droid preparation (2027-01-01)
 
 Core fefedb9 53123621652 all three passed, repository 53123621686 passed. Geoid qualification 53123621632 passed; inspected real resource artifact 18395685994. Add checked range reader (host fixture tests), native exact pin, lazy bundled GeoidData preference and optional Gradle asset staging with noCompress and exact ESG hash. No device-side duplicate file or network in packaged path, unbundled dev fallback remains. Current APK not yet built with model; automated staging, actual offline packaged instrumentation and notice/licence review open. Emulator 53123621698 running at inspection. Document F-Droid inclusion constraints and audit in licence plan; official submission not authorized/requested. New CI pending.

@@ -150,7 +150,9 @@ public final class NativeTerrainBridgeTest
     var point=new TerrainGeometry.Point(60.025,30.025);
     var ellipsoid=new HeightReference.Height(123,TerrainGrid.Datum.WGS84_ELLIPSOID);
     var normalized=new HeightReference.Height(20,TerrainGrid.Datum.EGM2008);
-    File directory=folder.newFolder();
+    // Android java.io.tmpdir may be an alias of the private directory.
+    // Production passes a canonical private path; test the same contract.
+    File directory=folder.newFolder().getCanonicalFile();
     File file=new File(directory,"egm2008-5.esg");
     try(var cache=new NativeGeoidCache())
     {

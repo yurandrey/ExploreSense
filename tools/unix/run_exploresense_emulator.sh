@@ -69,6 +69,6 @@ rm -rf android/app/build/outputs/androidTest-results/connected
   cd android
   ./gradlew -Px86_64 -PdisableHWAsan -Pnjobs=2 \
     :app:connectedWebDebugAndroidTest \
-    -Pandroid.testInstrumentationRunnerArguments.class=app.organicmaps.terrain.NativeTerrainBridgeTest,app.organicmaps.terrain.AndroidTerrainIntegrationTest
+    -Pandroid.testInstrumentationRunnerArguments.package=app.organicmaps.terrain
 ) 2>&1 | tee "$out/instrumentation.log"
 python3 tools/unix/check_exploresense_emulator_reports.py

@@ -1,1 +1,1 @@
-2027-01-01 V0.5 closeout: previous API35 emulator booted but report contained zero cases; downloaded logcat confirms ClassNotFoundException for AndroidJUnitRunner. Add explicit runner dependency, retain mandatory report gate, retry actual instrumentation. No user APK.
+2027-01-01 V0.5 ART checkpoint: runner now executed 15 native bridge tests (14 passed, one aliased temporary geoid path); canonicalize fixture, explicitly include androidTest directory, select terrain package to discover app integration tests; retain mandatory 18-case gate. No user APK.
