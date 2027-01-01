@@ -68,6 +68,15 @@ struct DemCoverageStrip
   InstalledDem installed;
   friend bool operator==(DemCoverageStrip const &,DemCoverageStrip const &) = default;
 };
+// Geographic area patch, not a four-vertex GPU polygon. Bounds follow
+// parallels and meridians; globe consumers must tessellate them. In
+// particular a full-longitude rectangle must not collapse at the seam.
+struct DemCoverageRectangle
+{
+  double south,west,north,east;
+  InstalledDem installed;
+  friend bool operator==(DemCoverageRectangle const &,DemCoverageRectangle const &) = default;
+};
 class DemCoverageField
 {
 public:
@@ -85,9 +94,18 @@ public:
   // Ordered nonempty, horizontally merged strips. Never merge across
   // +/-180. Exact inventory states, including Both, stay distinct.
   std::span<DemCoverageStrip const> Strips() const { return m_strips; }
+  // Exact, disjoint interiors. Merge vertically adjacent identical
+  // horizontal runs; no merge across antimeridian or missing cells.
+  std::span<DemCoverageRectangle const> Rectangles() const { return m_rectangles; }
+  // Intersect the immutable inventory geometry with a geographic area.
+  // Wrapped areas return separate ordinary rectangles on either side;
+  // no edge-only contacts and no positive-area overlap between results.
+  std::vector<DemCoverageRectangle> Clip(DemArea const & area,
+      std::stop_token stop = {}) const;
 private:
   DemCoverageField();
   std::vector<InstalledDem> m_cells;
   std::vector<DemCoverageStrip> m_strips;
+  std::vector<DemCoverageRectangle> m_rectangles;
 };
 }  // namespace terrain

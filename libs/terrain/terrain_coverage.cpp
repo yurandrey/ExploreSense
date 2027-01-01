@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
+#include <tuple>
 #include <numbers>
 #include <set>
 #include <stdexcept>
@@ -321,6 +323,25 @@ DemCoverageField DemCoverageField::Build(std::span<TileKey const> glo30,
       west=east;
     }
   }
+  // Each rectangle is extended only by the same run in the next
+  // latitude row. Store indices, never references into a growing vector.
+  using Run=std::tuple<int,int,InstalledDem>;
+  std::map<Run,std::size_t> last;
+  for(auto const & strip:out.m_strips)
+  {
+    CheckCancelled(stop);
+    Run const run{strip.west,strip.east,strip.installed};
+    auto const it=last.find(run);
+    if(it!=last.end() && out.m_rectangles[it->second].north==strip.south)
+      out.m_rectangles[it->second].north=strip.south+1;
+    else
+    {
+      last[run]=out.m_rectangles.size();
+      out.m_rectangles.push_back({static_cast<double>(strip.south),
+          static_cast<double>(strip.west),static_cast<double>(strip.south+1),
+          static_cast<double>(strip.east),strip.installed});
+    }
+  }
   CheckCancelled(stop);
   return out;
 }
@@ -346,5 +367,33 @@ InstalledDem DemCoverageField::At(Point const & point) const
   int const south=std::min(89,static_cast<int>(std::floor(point.latitude())));
   int const west=static_cast<int>(std::floor(point.longitude()));
   return At(TileKey(south,west));
+}
+std::vector<DemCoverageRectangle> DemCoverageField::Clip(DemArea const & area,
+    std::stop_token stop) const
+{
+  area.Validate();
+  CheckCancelled(stop);
+  std::vector<DemCoverageRectangle> out;
+  auto append=[&](DemCoverageRectangle const & rect,double west,double east)
+  {
+    DemCoverageRectangle const clipped{std::max(rect.south,area.south),
+        std::max(rect.west,west),std::min(rect.north,area.north),
+        std::min(rect.east,east),rect.installed};
+    if(clipped.south<clipped.north && clipped.west<clipped.east)
+      out.push_back(clipped);
+  };
+  for(auto const & rect:m_rectangles)
+  {
+    CheckCancelled(stop);
+    if(area.west<area.east)
+      append(rect,area.west,area.east);
+    else
+    {
+      append(rect,-180,area.east);
+      append(rect,area.west,180);
+    }
+  }
+  CheckCancelled(stop);
+  return out;
 }
 }  // namespace terrain

@@ -2683,6 +2683,40 @@ int main()
         {0,179,180,InstalledDem::Glo90},{89,0,1,InstalledDem::Glo30}};
     Check(std::vector<DemCoverageStrip>(coverageField.Strips().begin(),coverageField.Strips().end())==
           expectedStrips,"DEM coverage ordered merged strips retain seam and overlap");
+    using terrain::DemCoverageRectangle;
+    std::vector<DemCoverageRectangle> const verticalExpected{
+        {84,30,86,31,InstalledDem::Glo90}};
+    Check(std::vector<DemCoverageRectangle>(installed.Rectangles().begin(),installed.Rectangles().end())==
+          verticalExpected,"DEM overlay merges identical runs in adjacent latitude rows");
+    Check(installed.Clip({84.25,30.25,85.75,30.75})==
+        std::vector<DemCoverageRectangle>{{84.25,30.25,85.75,30.75,InstalledDem::Glo90}},
+        "DEM overlay clips geographic rectangle exactly");
+    Check(installed.Clip({84,31,86,32}).empty(),"DEM overlay excludes touching borders");
+    Check(coverageField.Clip({0,179.5,1,-179.5})==std::vector<DemCoverageRectangle>{
+        {0,-180,1,-179.5,InstalledDem::Glo90},{0,179.5,1,180,InstalledDem::Glo90}},
+        "DEM overlay clips separate antimeridian fragments");
+    std::array<TileKey,7> const rectangleFine{TileKey(0,0),TileKey(0,1),
+        TileKey(1,0),TileKey(1,1),TileKey(3,0),TileKey(3,1),TileKey(4,0)};
+    std::array<TileKey,2> const rectangleCoarse{TileKey(1,0),TileKey(4,0)};
+    auto const rectangleField=DemCoverageField::Build(rectangleFine,rectangleCoarse);
+    std::vector<DemCoverageRectangle> const exactRectangles{
+        {0,0,1,2,InstalledDem::Glo30},{1,0,2,1,InstalledDem::Both},
+        {1,1,2,2,InstalledDem::Glo30},{3,0,4,2,InstalledDem::Glo30},
+        {4,0,5,1,InstalledDem::Both}};
+    Check(std::vector<DemCoverageRectangle>(rectangleField.Rectangles().begin(),
+        rectangleField.Rectangles().end())==exactRectangles,
+        "DEM rectangle merge never bridges gaps or distinct product states");
+    auto const entireWorld=terrain::AreaTiles({-90,-180,90,180});
+    auto const fullCoverage=DemCoverageField::Build(entireWorld,{});
+    Check(fullCoverage.Rectangles().size()==1 &&
+        fullCoverage.Rectangles().front()==DemCoverageRectangle{-90,-180,90,180,InstalledDem::Glo30},
+        "Full world inventory compact geographic extent");
+    Check(fullCoverage.Clip({-10,.8,10,.2})==std::vector<DemCoverageRectangle>{
+        {-10,-180,10,.2,InstalledDem::Glo30},{-10,.8,10,180,InstalledDem::Glo30}},
+        "Wide wrapped clipping retains the unsampled gap");
+    Throws([&]{(void)fullCoverage.Clip({0,180,1,-180});},"Invalid DEM clip area");
+    ThrowsRuntimeError([&]{(void)fullCoverage.Clip({-90,-180,90,180},contourStop.get_token());},
+        "DEM rectangle clipping cancellation");
     auto const removed=DemCoverageField::Build({},coarseKeys);
     Check(removed.At(Point(.5,2.5))==InstalledDem::Glo90 &&
           removed.At(Point(.5,.5))==InstalledDem::None &&

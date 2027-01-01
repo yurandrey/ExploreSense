@@ -1,5 +1,9 @@
 # ExploreSense V0.5 — offline terrain
 
+## Core-first — compact geographic DEM overlay geometry (2027-01-01)
+
+Core 53062023832 passed Linux/Windows/Java, including corrected installed coverage and area planning. Extend DemCoverageField with exact geographic rectangles merged across identical adjacent latitude runs and Clip for non-wrapping/wrapped geographic areas. Preserve all four inventory states, no bridging gaps or seam merging, nonoverlapping interiors, no elevation reads, bounded input and cancellation. Full-world rectangle is a geographic extent, not a GPU quad; globe renderer must tessellate parallels/meridians and handle poles. Tests for vertical merge, overlap states, gaps, fractional clipping, seam, world and cancellation. No UI, GPU work, network or APK; CI pending.
+
 ## Core-first — explicit geographic DEM area planning (2027-01-01)
 
 Add DemArea/AreaTiles/PlanAreaCoverage to the portable coverage service: select a geographic rectangle, including an eastward antimeridian crossing, exact integer boundaries, pole limits and full longitude; deterministic positive-area intersecting one-degree tile set, no duplicates. Reuse existing catalog planner for installed/missing files, interpolation/derivative halo, conservative local record byte quota and interrupted-import guard. No network, no elevation reads, no provider existence inference or direct download. Tests include actual catalog parity, seam, wide wrap with duplicate cell, poles, full world, invalid bounds and cancellation. Fix missing terrain:: qualifier in earlier DEM overlay regression test (all three CI jobs failed to compile). New Core Check pending. UI selection and actual transfer remain application-layer work.

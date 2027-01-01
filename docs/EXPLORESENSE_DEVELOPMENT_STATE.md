@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Core-first — compact DEM coverage geometry (2027-01-01)
+
+548d9cf Core 53062023832 passed all three jobs. Extend immutable DemCoverageField with exact rectangles, horizontal run and adjacent latitude merge, and geographic area clipping including antimeridian split. Maintain GLO30/GLO90/Both semantics, no DEM reads or missing-region fill. Tests cover actual catalog vertical merge, gaps/overlap, fractional bounds, full world and wrapped clipping. Not rendered yet: future renderer tessellates geographic patches and generation-bound refresh remains UI/application work. No APK. New checks pending.
+
 ## Core-first — geographic DEM area acquisition review (2027-01-01)
 
 Previous coverage Core 53050640134 failed all three jobs on unqualified CopernicusCatalog::kMaxTiles in new regression test; fix terrain:: qualifier. Add portable explicit rectangular DemArea tile selection and PlanAreaCoverage using the existing immutable inventory, conservative quota and optional analysis halo. Antimeridian, positive-area overlap, poles and world extent handled with unique canonical keys; tests added. No actual network transfer, UI or APK change. Verification pending.
