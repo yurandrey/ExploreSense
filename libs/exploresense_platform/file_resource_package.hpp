@@ -162,6 +162,18 @@ RegionalArchiveExportResult ExportRegionalArchive(
     terrain::CoveragePurpose purpose,terrain::Sha256Digest const & boundaryDigest,
     std::uint64_t mapVersion,std::stop_token stop={});
 
+#ifndef _WIN32
+// Same regional planner and immutable leases as the path-based export.
+// Caller owns a new empty read/write document and cleanup on failure.
+// Published denotes verified document bytes, not atomic SAF publication.
+RegionalArchiveExportResult ExportRegionalArchiveDescriptor(
+    std::optional<std::span<MapArchiveFile const>> maps,
+    std::optional<DemArchiveSource> const & fine,std::optional<DemArchiveSource> const & coarse,
+    int fd,std::span<NamedDemArchiveRegion const> regions,
+    terrain::CoveragePurpose purpose,terrain::Sha256Digest const & boundaryDigest,
+    std::uint64_t mapVersion,std::stop_token stop={});
+#endif
+
 // Single encoded DEM resource in an initialized compatible ESD4 dataset.
 // Model metadata must match except local quota. Source archive hash is
 // checked unchanged; only the 32-byte envelope binding can be rebound
@@ -171,7 +183,8 @@ RegionalArchiveExportResult ExportRegionalArchive(
 // change, replacement, network or cache UI. AlreadyExists means verified
 // identical source bytes modulo this explicit quota binding.
 TerrainPublication ImportTerrainArchiveRecord(std::filesystem::path const & root,
-    api::ResourceZip const & archive,std::size_t index,std::stop_token stop={});
+    api::ResourceZip const & archive,std::size_t index,std::stop_token stop={},
+    std::function<void()> checkpoint={});
 // Explicit selected indices of one product, strictly increasing.
 // Preflight checks all selected archive hashes, native metadata,
 // installed conflicts and aggregate quota under one destination lease.

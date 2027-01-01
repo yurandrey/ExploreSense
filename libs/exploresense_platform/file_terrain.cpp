@@ -735,13 +735,16 @@ PreparedDemExport PrepareDemExport(DemExportLease const & source,
   return {std::move(package),std::move(plan)};
 }
 
-TerrainPublication PublishRegionalExport(fs::path const & target,api::ResourcePackage const & package,
+using RegionalOutput=std::function<TerrainPublication(api::ResourcePackage const &,
+    api::PackageResourceRead const &,std::stop_token)>;
+
+TerrainPublication PublishRegionalExport(RegionalOutput const & output,api::ResourcePackage const & package,
     std::span<MapArchiveFile const * const> maps,
     FileTerrainDirectory const * fine,FileTerrainDirectory const * coarse,std::stop_token stop)
 {
   std::shared_ptr<IHeightBlockReader const> current;
   std::size_t currentIndex=package.resources.size();
-  return ExportResourceArchiveFile(target,package,
+  return output(package,
       [&](std::size_t index,std::uint64_t offset,std::span<std::uint8_t> bytes){
         if(index!=currentIndex)
         {
@@ -770,6 +773,11 @@ TerrainPublication PublishRegionalExport(fs::path const & target,api::ResourcePa
         }
         current->Read(offset,bytes);
       },stop);
+}
+RegionalOutput PathRegionalOutput(fs::path const & target)
+{
+  return [target](api::ResourcePackage const & package,api::PackageResourceRead const & read,
+      std::stop_token stop){return ExportResourceArchiveFile(target,package,read,stop);};
 }
 struct PreparedMapExport
 {
@@ -836,7 +844,7 @@ MapArchiveExportResult ExportSelectedMapArchive(fs::path const & target,
 {
   auto prepared=PrepareMapExport(regions,installed,boundaryDigest,mapVersion,stop);
   if(prepared.chosen.empty()) throw std::runtime_error("No selected current maps installed");
-  auto const result=PublishRegionalExport(target,prepared.package,prepared.chosen,nullptr,nullptr,stop);
+  auto const result=PublishRegionalExport(PathRegionalOutput(target),prepared.package,prepared.chosen,nullptr,nullptr,stop);
   return {result,std::move(prepared.missing),prepared.bytes};
 }
 
@@ -956,7 +964,7 @@ DemArchiveExportResult ExportSelectedDemArchive(fs::path const & root,fs::path c
       license,attribution,stop);
   bool const fine=source.catalog.Manifest().Product()==CopernicusProduct::Glo30;
   if(prepared.package.resources.empty()) throw std::runtime_error("No selected DEM installed");
-  auto const result=PublishRegionalExport(target,prepared.package,{},fine?source.directory.get():nullptr,
+  auto const result=PublishRegionalExport(PathRegionalOutput(target),prepared.package,{},fine?source.directory.get():nullptr,
       fine?nullptr:source.directory.get(),stop);
   return {result,std::move(prepared.plan)};
 }
@@ -971,10 +979,12 @@ CombinedDemArchiveExportResult ExportCombinedDemArchive(
   return {result.publication,std::move(result.demPlans)};
 }
 
-RegionalArchiveExportResult ExportRegionalArchive(
+namespace
+{
+RegionalArchiveExportResult ExportRegionalArchiveTo(
     std::optional<std::span<MapArchiveFile const>> maps,
     std::optional<DemArchiveSource> const & fine,std::optional<DemArchiveSource> const & coarse,
-    fs::path const & target,std::span<NamedDemArchiveRegion const> regions,CoveragePurpose purpose,
+    RegionalOutput const & output,std::span<NamedDemArchiveRegion const> regions,CoveragePurpose purpose,
     Sha256Digest const & boundaryDigest,std::uint64_t mapVersion,std::stop_token stop)
 {
   CheckCancelled(stop);
@@ -1030,10 +1040,37 @@ RegionalArchiveExportResult ExportRegionalArchive(
     return std::pair(a.kind,a.key)<std::pair(b.kind,b.key);
   });
   (void)api::ValidateResourcePackage(package);
-  out.publication=PublishRegionalExport(target,package,chosen,fineLease?fineLease->directory.get():nullptr,
+  out.publication=PublishRegionalExport(output,package,chosen,fineLease?fineLease->directory.get():nullptr,
       coarseLease?coarseLease->directory.get():nullptr,stop);
   return out;
 }
+} // namespace
+
+RegionalArchiveExportResult ExportRegionalArchive(
+    std::optional<std::span<MapArchiveFile const>> maps,
+    std::optional<DemArchiveSource> const & fine,std::optional<DemArchiveSource> const & coarse,
+    fs::path const & target,std::span<NamedDemArchiveRegion const> regions,
+    CoveragePurpose purpose,Sha256Digest const & boundaryDigest,
+    std::uint64_t mapVersion,std::stop_token stop)
+{
+  return ExportRegionalArchiveTo(maps,fine,coarse,PathRegionalOutput(target),regions,purpose,
+      boundaryDigest,mapVersion,stop);
+}
+#ifndef _WIN32
+RegionalArchiveExportResult ExportRegionalArchiveDescriptor(
+    std::optional<std::span<MapArchiveFile const>> maps,
+    std::optional<DemArchiveSource> const & fine,std::optional<DemArchiveSource> const & coarse,
+    int fd,std::span<NamedDemArchiveRegion const> regions,
+    CoveragePurpose purpose,Sha256Digest const & boundaryDigest,
+    std::uint64_t mapVersion,std::stop_token stop)
+{
+  return ExportRegionalArchiveTo(maps,fine,coarse,
+      [fd](api::ResourcePackage const & package,api::PackageResourceRead const & read,std::stop_token token){
+        (void)WriteResourceArchiveDescriptor(fd,package,read,token);
+        return TerrainPublication::Published;
+      },regions,purpose,boundaryDigest,mapVersion,stop);
+}
+#endif
 
 namespace
 {
@@ -1088,9 +1125,11 @@ Sha256Digest HashWithDemBinding(IHeightBlockReader const & reader,
 
 TerrainPublication ImportTerrainArchiveRecordLocked(std::shared_ptr<FileTerrainDirectory> const & directory,
     CopernicusCatalog const & catalog,std::uint64_t used,api::ResourceZip const & archive,
-    ArchiveDemMetadata const & metadata,std::size_t index,std::stop_token stop)
+    ArchiveDemMetadata const & metadata,std::size_t index,std::stop_token stop,
+    std::function<void()> const & checkpoint={})
 {
   CheckCancelled(stop);
+  if(checkpoint) checkpoint();
   auto const & resources=archive.Manifest().resources;
   if(index>=resources.size()) throw std::invalid_argument("Missing archive record");
   auto const & resource=resources[index];
@@ -1119,11 +1158,12 @@ TerrainPublication ImportTerrainArchiveRecordLocked(std::shared_ptr<FileTerrainD
       throw std::runtime_error("Existing DEM record conflicts");
     OpenCopernicusRecord(local,manifest,key,stop)->VerifyAll(stop);
     archive.CopyVerified(index,[](std::span<std::uint8_t const>){},stop);
+    if(checkpoint) checkpoint();
     return TerrainPublication::AlreadyExists;
   }
   if(resource.bytes>manifest.Budget()-used)
     throw std::runtime_error("Destination DEM quota exceeded");
-  NativeStage stage(StagePath(directory->Root()),resource.bytes);
+  NativeStage stage(StagePath(directory->Root()),resource.bytes,checkpoint);
   archive.CopyVerified(index,[&](std::span<std::uint8_t const> bytes){
     if(stage.Size()==0)
     {
@@ -1137,12 +1177,14 @@ TerrainPublication ImportTerrainArchiveRecordLocked(std::shared_ptr<FileTerrainD
   },stop);
   stage.Flush();stage.Close();
   {
-    auto local=OpenLocal(stage.Path(),{},resource.bytes);
+    auto local=OpenLocal(stage.Path(),{},resource.bytes,checkpoint);
     if(local->Size()!=resource.bytes ||
        HashWithDemBinding(*local,manifest,source,key,stop)!=resource.digest)
       throw std::runtime_error("DEM archive stage readback differs");
     OpenCopernicusRecord(local,manifest,key,stop)->VerifyAll(stop);
   }
+  // Last cooperative cancellation point before irreversible publication.
+  if(checkpoint) checkpoint();
   auto const result=PublishWithoutReplacement(stage,directory->Root()/key.RecordName(),stop);
   // A concurrent external writer is outside the cooperative lease contract.
   // Never claim that an unexpectedly occupied destination was verified.
@@ -1154,14 +1196,14 @@ TerrainPublication ImportTerrainArchiveRecordLocked(std::shared_ptr<FileTerrainD
 }  // namespace
 
 TerrainPublication ImportTerrainArchiveRecord(fs::path const & root,api::ResourceZip const & archive,
-    std::size_t index,std::stop_token stop)
+    std::size_t index,std::stop_token stop,std::function<void()> checkpoint)
 {
   CheckCancelled(stop);
   auto directory=std::make_shared<FileTerrainDirectory>(root);
   CopernicusCatalog catalog(directory,0,stop);
   auto const metadata=ReadArchiveDemMetadata(archive,catalog.Manifest(),stop);
   return ImportTerrainArchiveRecordLocked(directory,catalog,catalog.Coverage().recordBytes,
-      archive,metadata,index,stop);
+      archive,metadata,index,stop,checkpoint);
 }
 
 DemBatchImportResult ImportSelectedDemArchive(fs::path const & root,api::ResourceZip const & archive,

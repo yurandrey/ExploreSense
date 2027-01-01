@@ -346,6 +346,23 @@ int main()
         std::equal(combinedResources.begin(),combinedResources.end(),mixedManifest.resources.begin()+1),
         "Mixed archive retains one region table and unchanged DEM metadata");
     mixedArchive.VerifyAll();
+#ifndef _WIN32
+    auto const mixedDocument=parent/"mixed-document.espack";
+    int mixedFd=open(mixedDocument.c_str(),O_RDWR|O_CREAT|O_EXCL|O_CLOEXEC,0600);
+    Check(mixedFd>=0,"Open mixed export document");
+    auto const direct=ExportRegionalArchiveDescriptor(std::span<MapArchiveFile const>(mixedMaps),
+        fineSource,coarseSource,mixedFd,selectedRegions,CoveragePurpose::Interior,
+        portable_hash::Sha256(meta),261105);
+    auto const directArchive=OpenResourceArchiveDescriptor(mixedFd);
+    Check(close(mixedFd)==0,"Close original mixed document descriptor");
+    Check(direct.publication==TerrainPublication::Published &&
+        direct.missingMaps==mixedResult.missingMaps && direct.mapBytes==mixedResult.mapBytes &&
+        direct.demPlans.size()==2 && directArchive.Manifest()==mixedManifest,
+        "Direct mixed descriptor export uses same canonical regional manifest");
+    directArchive.VerifyAll();
+    Check(fs::file_size(mixedDocument)==fs::file_size(mixedPath),
+        "Direct mixed descriptor export exact file length");
+#endif
     auto mixedDestination=mixedMap;mixedDestination.path=parent/"mixed-import.mwm";
     Check(ImportMapArchiveFile(mixedDestination,mixedArchive,0)==TerrainPublication::Published,
         "Import only map from mixed archive");

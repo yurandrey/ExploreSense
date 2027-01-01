@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Direct mixed regional archive document sink (2027-01-01)
+
+cc9c5a6 Core 53163950018 all three passed; Storage 53163950063, Repository 53163950012 and Android 53163950010 (20 ART cases) passed. Add common regional output router and direct POSIX descriptor export for maps/GLO30/GLO90 with same leases/manifest/verification, no intermediate file; test against existing mixed path archive. Add optional synchronous checkpoint on single-record DEM stage/readback and before commit. No callback after publication. Android typed import bridge, actual picker/descriptor export UI and provider cleanup pending. New CI pending.
+
 ## Android content document archive preview (2027-01-01)
 
 Add NativeTerrain descriptor inspection JNI and ResourceArchiveDocuments ContentResolver adapter, read-only selected content URI, no filesystem path resolution or whole-archive copy. Metadata-only preview explicitly unverified; optional full payload CRC/SHA verification, cooperative cancellation on descriptor reads, deterministic fd lifetime. Independent 670-byte canonical fixture via actual Android FileProvider content URI verifies counts, cancellation, payload corruption and scheme rejection; add mandatory 20th ART case and request emulator check (no user APK). This is document preview/verification, not actual SAF picker, resource installation or document output integration; cloud provider behavior and blocking reads remain provider limitations. New checks pending.
