@@ -9,6 +9,7 @@
 #include <optional>
 #include <cstdint>
 #include <vector>
+#include <string>
 
 namespace terrain
 {
@@ -131,6 +132,41 @@ struct CoverageRecheck
 // and current quota/space checks under the platform's write lease.
 CoverageRecheck RecheckCoverage(CopernicusCatalog const & catalog,
     CoverageOffer const & prior,CoverageSpace space,std::stop_token stop = {});
+
+// Archive selection consumes resolved leaf-region tile membership from
+// the region geometry adapter. Stable IDs are metadata, never paths.
+// A selected group is expanded to leaves by the caller. No implicit
+// selection of the whole catalog, no implicit download or file I/O.
+struct DemArchiveRegion
+{
+  std::string id;
+  std::vector<TileKey> tiles;
+};
+struct DemArchiveRecord
+{
+  TileKey key;
+  CatalogRecordInfo info;
+  bool halo;
+  friend bool operator==(DemArchiveRecord const &,DemArchiveRecord const &) = default;
+};
+struct DemArchivePlan
+{
+  CopernicusProduct product;
+  Sha256Digest catalogIdentity,manifestBinding;
+  std::vector<std::string> regionIds;
+  std::vector<DemArchiveRecord> records;
+  std::vector<TileKey> missingPrimary,missingHalo;
+  std::uint64_t recordBytes=0,manifestBytes=0;
+  std::size_t interruptedImports=0;
+  // Payload only; ZIP64 metadata, package manifest and temporary space
+  // are accounted by the archive writer. Missing tiles are reported,
+  // not fetched. Export requires a fresh immutable lease and verification.
+  bool CanExport() const { return !records.empty() && interruptedImports==0; }
+  std::uint64_t PayloadBytes() const { return recordBytes+manifestBytes; }
+};
+DemArchivePlan PlanDemArchive(CopernicusCatalog const & catalog,
+    std::span<DemArchiveRegion const> regions,CoveragePurpose purpose,
+    std::stop_token stop = {});
 
 // Read-only local removal review. Never delete analysis halos implicitly.
 // Protected keys are supplied by the caller (e.g. another retained region).

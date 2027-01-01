@@ -335,3 +335,7 @@ User requests highlight of installed 30 m and 90 m elevation regions analogous t
 ## Sightline obstacle display and built-in geoid (2027-01-01)
 
 User approves explaining blocked sightlines by highlighting actual sampled interfering DSM portions on map and profile, including first and strongest obstruction, separate unknown gaps and blocked-with-gaps state. Geographic core returns runs, distance/index metadata and single-point markers; renderer may draw highlighting along sightline, but must not imply a measured 2D building/tree polygon or exact obstruction extent beyond sampling. Final scene layer and interaction pending. User proposes bundling the global EGM2008 5-minute model in application packages, not separate runtime download. Use verified immutable resource with source notices, lazy access and no duplicate persistent copy where possible. No change to DEM source or height datum. Qualify actual archive, license and package integrity before shipping.
+
+## Regional resource interchange (2027-01-01)
+
+Resource transfer is selective archive export/import rather than externally exposed workspace tree. Common CoMaps hierarchy and versioned leaf region boundaries choose native vector/DEM/imagery tiles; whole tiles intersecting selected regions are deduplicated across selections. Global overview is explicit optional selection; no embedded geoid, cache or unrelated resources. Independent data licenses/provenance stay with package. Detailed architecture in EXPLORESENSE_API_ARCHITECTURE.md; polygon mapping and archive implementation remain open.

@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Selective regional resource packages replace external workspace scheme (2027-01-01)
+
+Owner requests selective archive export/import by resource type and CoMaps regions instead of public sync/local folder transfer. Preserve existing user-data automatic sync; no binary cloud sync or forced workspace migration. Proposed ZIP64 .espack with explicit region/resource/version/size/hash/provenance manifest; stable CoMaps leaf IDs, localized names, same hierarchy and actual versioned boundaries. Native tiles shared/deduplicated, optional halo and overview, no unrelated installed data or hidden downloads. Implement PlanDemArchive from resolved region membership: installed-only records, exact record/manifest payload bytes, missing lists, deterministic deduplication, explicit empty selection and interrupted-stage guards; tests. Region polygon adapter, MWM/imagery selection, archive writer/reader, verified import publication and UI remain pending. Core 53131076411 passed Linux/Windows/Java including offline record transfer; packaged geoid emulator 53131076403 still building at inspection. New core check pending; no new APK request.
+
 ## V0.5 — actual packaged geoid verification (2027-01-01)
 
 After 18-case ART success, request next emulator checkpoint with actual qualified EGM2008 staged by host from SHA-pinned archive and same Gradle property at build/test, audit stored APK entry and original metadata. New required bundledGeoidService validates real model in airplane mode, numeric references, shared lifetime and no file duplication; 19 cases, private synthetic fallback still tested via test APK assets. Cancellation guard in packaged loader. No public APK or release. Previous offline DEM transfer commit remains under separate Core Check. CI pending.

@@ -443,6 +443,63 @@ CoverageRecheck RecheckCoverage(CopernicusCatalog const & catalog,
   return {std::move(updated),unchanged};
 }
 
+DemArchivePlan PlanDemArchive(CopernicusCatalog const & catalog,
+    std::span<DemArchiveRegion const> regions,CoveragePurpose purpose,std::stop_token stop)
+{
+  constexpr std::size_t kMaxRegions=65536,kMaxMemberships=1000000;
+  if(regions.empty() || regions.size()>kMaxRegions ||
+     (purpose!=CoveragePurpose::Interior && purpose!=CoveragePurpose::Interpolation &&
+      purpose!=CoveragePurpose::Derivatives))
+    throw std::invalid_argument("Invalid DEM archive selection");
+  CheckCancelled(stop);
+  Keys keys;
+  std::set<std::string> ids;
+  std::size_t memberships=0;
+  for(auto const & region:regions)
+  {
+    CheckCancelled(stop);
+    if(region.id.empty() || region.id.size()>512 || !ids.insert(region.id).second ||
+       region.tiles.size()>CopernicusCatalog::kMaxTiles ||
+       region.tiles.size()>kMaxMemberships-memberships)
+      throw std::invalid_argument("Invalid DEM archive region membership");
+    memberships+=region.tiles.size();
+    for(auto key:region.tiles)
+    {
+      CheckCancelled(stop);
+      keys.insert(key);
+    }
+  }
+  auto const & manifest=catalog.Manifest();
+  DemArchivePlan out{manifest.Product(),catalog.ContentIdentity(),manifest.Binding(),
+      {ids.begin(),ids.end()},{},{},{},0,0,catalog.Coverage().interruptedImports};
+  // Empty geographic membership (e.g. an ocean-only resource) is not
+  // an instruction to export the entire inventory.
+  if(keys.empty()) return out;
+  auto const plan=PlanCoverage(catalog,Vector(keys),purpose,stop);
+  out.missingPrimary=plan.missingPrimary;
+  out.missingHalo=plan.missingHalo;
+  auto const add=[&](std::span<TileKey const> selected,bool halo)
+  {
+    for(auto key:selected)
+    {
+      CheckCancelled(stop);
+      if(auto info=catalog.RecordInfo(key))
+      {
+        out.records.push_back({key,*info,halo});
+        out.recordBytes+=info->size;
+      }
+    }
+  };
+  add(plan.primary,false);
+  add(plan.halo,true);
+  std::sort(out.records.begin(),out.records.end(),[](auto const & a,auto const & b){
+    return TileKeyLess{}(a.key,b.key);
+  });
+  if(!out.records.empty()) out.manifestBytes=manifest.Bytes().size();
+  CheckCancelled(stop);
+  return out;
+}
+
 DemRemovalPlan ReviewDemRemoval(CopernicusCatalog const & catalog,
     std::span<TileKey const> requested,std::span<TileKey const> protectedKeys,
     std::stop_token stop)

@@ -2717,6 +2717,48 @@ int main()
       samplePlan.missingRecordBytes==0,"profile plan has exact installed owners");
   Check(bothDirectory->opens==opensBeforePlan,"coverage planning opens no additional records");
   {
+    using terrain::DemArchiveRegion;
+    std::vector<DemArchiveRegion> const regions{
+        {"Region B",{TileKey(85,30),TileKey(85,31)}},
+        {"Region A",{TileKey(85,30),TileKey(85,30)}}};
+    auto const selectedArchive=terrain::PlanDemArchive(*both,regions,CoveragePurpose::Interior);
+    auto const northRecord=both->RecordInfo(TileKey(85,30));
+    Check(northRecord && selectedArchive.CanExport() &&
+          selectedArchive.regionIds==std::vector<std::string>{"Region A","Region B"} &&
+          selectedArchive.records==std::vector<terrain::DemArchiveRecord>{
+              {TileKey(85,30),*northRecord,false}} &&
+          selectedArchive.missingPrimary==std::vector<TileKey>{TileKey(85,31)} &&
+          selectedArchive.missingHalo.empty() &&
+          selectedArchive.PayloadBytes()==northRecord->size+manifest.Bytes().size() &&
+          selectedArchive.catalogIdentity==both->ContentIdentity(),
+          "Archive only selected installed records, deduplicated with exact bytes");
+    auto const archiveHalo=terrain::PlanDemArchive(*both,regions,CoveragePurpose::Interpolation);
+    Check(archiveHalo.records.size()==2 &&
+          archiveHalo.records[0].key==TileKey(84,30) && archiveHalo.records[0].halo &&
+          archiveHalo.records[1].key==TileKey(85,30) && !archiveHalo.records[1].halo &&
+          archiveHalo.recordBytes==both->Coverage().recordBytes &&
+          !archiveHalo.missingHalo.empty(),
+          "Archive optional interpolation halo with explicit missing records");
+    std::array<DemArchiveRegion,1> const uninstalled{
+        DemArchiveRegion{"Elsewhere",{TileKey(0,0)}}};
+    auto const emptyArchive=terrain::PlanDemArchive(*both,uninstalled,CoveragePurpose::Interior);
+    Check(!emptyArchive.CanExport() && emptyArchive.PayloadBytes()==0 &&
+          emptyArchive.missingPrimary==std::vector<TileKey>{TileKey(0,0)},
+          "Archive does not export unrelated installed regions");
+    std::array<DemArchiveRegion,1> const emptyRegion{DemArchiveRegion{"Ocean",{}}};
+    auto const noMembership=terrain::PlanDemArchive(*both,emptyRegion,CoveragePurpose::Interior);
+    Check(!noMembership.CanExport() && noMembership.records.empty(),
+          "Empty region never means whole catalog");
+    auto duplicateRegions=regions;duplicateRegions.push_back(regions.front());
+    Throws([&]{(void)terrain::PlanDemArchive(*both,duplicateRegions,CoveragePurpose::Interior);},
+          "Archive duplicate region identities rejected");
+    Throws([&]{(void)terrain::PlanDemArchive(*both,{},CoveragePurpose::Interior);},
+          "Archive empty selection rejected");
+    ThrowsRuntimeError([&]{(void)terrain::PlanDemArchive(*both,regions,CoveragePurpose::Interior,
+          contourStop.get_token());},"Archive plan cancellation");
+    Check(bothDirectory->opens==opensBeforePlan,"Archive planning opens no DEM payloads");
+  }
+  {
     auto const observerKeys=terrain::ObserverRadiusTiles(Point(85.5,30.5),1000);
     Check(observerKeys==std::vector<TileKey>{TileKey(85,30)},
           "Observer radius interior tile");
