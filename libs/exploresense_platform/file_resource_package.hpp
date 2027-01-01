@@ -48,10 +48,12 @@ std::uint64_t WriteResourceArchiveDescriptor(int fd,api::ResourcePackage const &
 #endif
 
 // Non-destructive map storage copy. Trusted application roots, held
-// quiescent by the owner for the entire call. Only root and numeric
-// version-directory .mwm files; derived indexes and other data stay put.
+// quiescent by the owner for the entire call. Root and numeric version
+// directory .mwm files plus the optional root countries.txt catalog;
+// derived indexes and unrelated data stay put. Counts include catalog.
 // All new files are staged and verified before any publication. Identical
-// existing maps are accepted, conflicting ones never replaced. Failure
+// existing files are accepted and synced; conflicting or destination-only
+// maps/catalog are rejected, never merged or replaced. Failure
 // during publication may leave verified copies, but never deletes sources.
 // Caller must not switch roots on failure. Source retirement is a separate
 // durable transaction; this function never removes source files.

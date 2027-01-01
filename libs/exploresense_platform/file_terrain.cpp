@@ -212,6 +212,25 @@ bool SyncDirectory(fs::path const & root)
   return close(fd)==0 && result==0;
 #endif
 }
+// A verified existing destination may be the result of a previous
+// publication whose durability acknowledgement was lost. Re-sync it
+// before reporting a successful retry.
+bool SyncExistingFile(fs::path const & path)
+{
+#ifdef _WIN32
+  auto const handle=CreateFileW(path.c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,
+                                OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+  if(handle==INVALID_HANDLE_VALUE) return false;
+  bool const flushed=FlushFileBuffers(handle)!=0;
+  return CloseHandle(handle)!=0 && flushed;
+#else
+  int const fd=open(path.c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW);
+  if(fd<0) return false;
+  int result;
+  do {result=fsync(fd);} while(result<0 && errno==EINTR);
+  return close(fd)==0 && result==0;
+#endif
+}
 TerrainPublication Publish(NativeStage & stage,fs::path const & target,std::stop_token stop)
 {
   CheckCancelled(stop);
@@ -519,36 +538,56 @@ MapStorageCopyResult CopyMapStorage(fs::path const & source,fs::path const & des
     bool identical=false;
     std::unique_ptr<NativeStage> stage;
   };
-  std::vector<Entry> entries;
-  auto list=[&](fs::path const & relative) {
-    for(auto const & file:fs::directory_iterator(from/relative))
-    {
-      CheckCancelled(stop);
-      if(file.path().extension()!=".mwm") continue;
-      if(!PlainFile(file.path()))
-        throw std::runtime_error("Nonregular or aliased map source");
+  auto inventory=[&](fs::path const & root) {
+    std::vector<Entry> entries;
+    auto add=[&](fs::path const & relative) {
+      auto const path=root/relative;
+      if(!PlainFile(path))
+        throw std::runtime_error("Nonregular or aliased map storage file");
       if(entries.size()>=api::kMaxPackageResources)
         throw std::runtime_error("Map storage inventory limit");
-      auto const size=fs::file_size(file.path());
-      if(size==0) throw std::runtime_error("Empty map source");
-      entries.push_back({relative/file.path().filename(),size,false,{}});
+      auto const size=fs::file_size(path);
+      if(size==0) throw std::runtime_error("Empty map storage file");
+      entries.push_back({relative,size,false,{}});
+    };
+    auto list=[&](fs::path const & relative) {
+      for(auto const & file:fs::directory_iterator(root/relative))
+      {
+        CheckCancelled(stop);
+        if(file.path().extension()==".mwm") add(relative/file.path().filename());
+      }
+    };
+    list({});
+    // Preserve the downloaded country catalog used to recognize newer
+    // maps after restart. Never copy a partial catalog or other settings.
+    if(!IsMissing(root/"countries.txt")) add("countries.txt");
+    for(auto const & entry:fs::directory_iterator(root))
+    {
+      CheckCancelled(stop);
+      auto const name=entry.path().filename().u8string();
+      if(name.empty() || name.size()>6 ||
+         !std::all_of(name.begin(),name.end(),[](auto c){return c>='0' && c<='9';}))
+        continue;
+      if(!fs::is_directory(entry.symlink_status()))
+        throw std::runtime_error("Invalid map version directory");
+      list(entry.path().filename());
     }
+    std::sort(entries.begin(),entries.end(),[](auto const & a,auto const & b){
+      return a.relative<b.relative;
+    });
+    return entries;
   };
-  list({});
-  for(auto const & entry:fs::directory_iterator(from))
+  auto entries=inventory(from);
+  auto const destinationEntries=inventory(to);
+  // A move is not a merge. Old retained copies can otherwise resurrect
+  // a map deleted in the active root, or select a stale/newer catalog.
+  for(auto const & entry:destinationEntries)
   {
-    CheckCancelled(stop);
-    auto const name=entry.path().filename().u8string();
-    if(name.empty() || name.size()>6 ||
-       !std::all_of(name.begin(),name.end(),[](auto c){return c>='0' && c<='9';}))
-      continue;
-    if(!fs::is_directory(entry.symlink_status()))
-      throw std::runtime_error("Invalid map version directory");
-    list(entry.path().filename());
+    auto const it=std::lower_bound(entries.begin(),entries.end(),entry.relative,
+        [](auto const & a,auto const & path){return a.relative<path;});
+    if(it==entries.end() || it->relative!=entry.relative)
+      throw std::runtime_error("Destination contains an unrelated map or catalog");
   }
-  std::sort(entries.begin(),entries.end(),[](auto const & a,auto const & b){
-    return a.relative<b.relative;
-  });
   MapStorageCopyResult result;
   // Preflight every conflict before copying; never delete existing data.
   for(auto & entry:entries)
@@ -564,6 +603,8 @@ MapStorageCopyResult CopyMapStorage(fs::path const & source,fs::path const & des
          HashResource(*OpenLocal(from/entry.relative,{},entry.size),stop)!=
          HashResource(*OpenLocal(target,{},entry.size),stop))
         throw std::runtime_error("Conflicting destination map");
+      if(!SyncExistingFile(target) || !SyncDirectory(parent))
+        throw std::runtime_error("Cannot sync verified existing map");
       entry.identical=true;
       ++result.identical;
       continue;
@@ -632,6 +673,8 @@ MapStorageCopyResult CopyMapStorage(fs::path const & source,fs::path const & des
       throw std::runtime_error("Map copy publication needs reconciliation");
     ++result.copied;
   }
+  if(!SyncDirectory(to))
+    throw std::runtime_error("Map storage root sync failed");
   return result;
 }
 

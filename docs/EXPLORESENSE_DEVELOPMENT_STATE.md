@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Exact map inventory migration and durable retry (2027-01-01)
+
+Map storage copy now includes the optional downloaded root countries.txt catalog (required for map-version recognition after restart) and rejects destination-only MWM/catalog files, not a merge. Retained old copies must not resurrect deleted maps. No automatic deletion or overwrite to reconcile conflicts. Identical verified targets are explicitly flushed and their directory synced before acknowledging retry, including final root sync. Native regression adds stale destination map, conflicting catalog, catalog copy/retention and identical retry; actual catalog parsing and removable-volume identity still platform concerns. No journal activation or retirement yet. New Core/Resource Storage checks pending; previous Android checkpoint remains in progress.
+
 ## Portable durable map storage authority journal (2027-01-01)
 
 51bd8c2 Core 53193028997 (Linux/Windows/Java), Resource Storage 53193029087 (including exFAT) and Repository 53193176395 passed; Android 53193176425 still building. Introduce MapStorageJournal over existing IRecordStorage CAS and FileRecordStorage durable atomic replacement. Source remains authoritative while pending; only verified commit of exact transaction changes authority. Abort retains source; stale completion/abort rejected; malformed record fails closed, unknown outcome requires reopen/reconciliation. Virtual fault matrix at all four boundaries for begin/abort/commit, real file reopen and abandoned stage regression. No Android startup integration or deletion yet. Root IDs opaque; platform must validate canonical root and media identity, reject unavailable active root rather than infer from retained maps. Need catalog migration and destination-only stale-map audit before enabling source retirement. Core checks pending.
