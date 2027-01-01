@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Android verified copy checkpoint request (2027-01-01)
+
+53191320032 completed successfully (23 required Android tests, previous source e648f7c). Request new CI-only emulator for 51bd8c2 including extended worker JNI copy and Storage lease. New native storage 53193029087 and Core 53193028997 pending; prior ebe90ea Linux/Windows portable checks passed. No source retirement or real MWM device qualification. Do not treat earlier Android pass as proof of this revision.
+
 ## Deferred map deletion and copy bridge regression (2027-01-01)
 
 Guard legacy queued catalog application during storage move and deferred deregistration deletion while copying or when the callback points outside the current writable root. Keep source copies intentionally; durable migration journal/retirement still pending. Extend existing 23rd Android owner test with real JNI worker copy in private cache: conflicting target preserved, source unchanged, successful verified copy, identical retry. No actual MWM registration or physical media switch in fixture. Correct repeated storage scan lists. Previous 23-case emulator still active; do not duplicate build; next checkpoint must include extended test.
