@@ -398,6 +398,87 @@ CoverageRecheck RecheckCoverage(CopernicusCatalog const & catalog,
   return {std::move(updated),unchanged};
 }
 
+DemRemovalPlan ReviewDemRemoval(CopernicusCatalog const & catalog,
+    std::span<TileKey const> requested,std::span<TileKey const> protectedKeys,
+    std::stop_token stop)
+{
+  if(requested.empty() || requested.size()>CopernicusCatalog::kMaxTiles ||
+     protectedKeys.size()>CopernicusCatalog::kMaxTiles)
+    throw std::invalid_argument("Invalid DEM removal selection");
+  CheckCancelled(stop);
+  Keys const selection(requested.begin(),requested.end());
+  Keys const keep(protectedKeys.begin(),protectedKeys.end());
+  DemRemovalPlan out{catalog.Manifest().Product(),catalog.ContentIdentity(),
+      Vector(selection),{},{},{},0,catalog.Coverage().interruptedImports};
+  for(auto key:selection)
+  {
+    CheckCancelled(stop);
+    auto const record=catalog.RecordInfo(key);
+    if(!record) out.absent.push_back(key);
+    else if(keep.contains(key)) out.protectedRecords.push_back(key);
+    else
+    {
+      out.removable.push_back(key);
+      // A subset of the validated catalog's bounded aggregate bytes.
+      out.recordBytes+=record->size;
+    }
+  }
+  CheckCancelled(stop);
+  return out;
+}
+
+DemRemovalPlan ReviewDemAreaRemoval(CopernicusCatalog const & catalog,
+    DemArea const & area,std::span<TileKey const> protectedKeys,std::stop_token stop)
+{
+  auto const keys=AreaTiles(area,stop);
+  return ReviewDemRemoval(catalog,keys,protectedKeys,stop);
+}
+
+DemRemovalRecheck RecheckDemRemoval(CopernicusCatalog const & catalog,
+    DemRemovalPlan const & prior,std::span<TileKey const> protectedKeys,
+    std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if(catalog.Manifest().Product()!=prior.product)
+    throw std::invalid_argument("Cannot remove a different DEM product");
+  auto updated=ReviewDemRemoval(catalog,prior.requested,protectedKeys,stop);
+  bool const unchanged=updated==prior;
+  return {std::move(updated),unchanged};
+}
+
+DemCatalogDelta CompareDemCatalogs(CopernicusCatalog const & previous,
+    CopernicusCatalog const & current,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if(previous.Manifest().Product()!=current.Manifest().Product())
+    throw std::invalid_argument("Cannot compare different DEM products");
+  DemCatalogDelta out{current.Manifest().Product(),
+      previous.Manifest().Binding()!=current.Manifest().Binding(),
+      previous.ContentIdentity(),current.ContentIdentity(),{},{},{},
+      previous.Coverage().recordBytes,current.Coverage().recordBytes,
+      previous.Coverage().interruptedImports,current.Coverage().interruptedImports};
+  auto const & oldKeys=previous.Coverage().tiles;
+  auto const & newKeys=current.Coverage().tiles;
+  TileKeyLess less;
+  std::size_t i=0,j=0;
+  while(i<oldKeys.size() || j<newKeys.size())
+  {
+    CheckCancelled(stop);
+    if(j==newKeys.size() || (i<oldKeys.size() && less(oldKeys[i],newKeys[j])))
+      out.removed.push_back(oldKeys[i++]);
+    else if(i==oldKeys.size() || less(newKeys[j],oldKeys[i]))
+      out.added.push_back(newKeys[j++]);
+    else
+    {
+      if(previous.RecordInfo(oldKeys[i])!=current.RecordInfo(newKeys[j]))
+        out.replaced.push_back(newKeys[j]);
+      ++i;++j;
+    }
+  }
+  CheckCancelled(stop);
+  return out;
+}
+
 namespace
 {
 std::size_t CoverageIndex(TileKey key)

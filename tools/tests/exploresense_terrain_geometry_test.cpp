@@ -2683,6 +2683,59 @@ int main()
     auto interruptedDir=std::make_shared<MemoryDirectory>(*bothDirectory);
     interruptedDir->Add(".tile-test.tmp",{1});
     terrain::CopernicusCatalog const interrupted(interruptedDir,65536);
+    auto const recordNorth=both->RecordInfo(TileKey(85,30));
+    auto const recordSouth=both->RecordInfo(TileKey(84,30));
+    Check(recordNorth && recordSouth && recordNorth->size+recordSouth->size==both->Coverage().recordBytes &&
+          !both->RecordInfo(TileKey(85,31)),"Exact catalog record sizes without reading samples");
+    auto const removeBoth=terrain::ReviewDemAreaRemoval(*both,{84,30,86,31});
+    Check(removeBoth.removable==std::vector<TileKey>{TileKey(84,30),TileKey(85,30)} &&
+          removeBoth.recordBytes==both->Coverage().recordBytes &&
+          removeBoth.CanRemove(),"Removal review exact committed record lengths");
+    std::array<TileKey,1> const keepNorth{TileKey(85,30)};
+    std::array<TileKey,4> const removeSelection{TileKey(85,31),TileKey(85,30),TileKey(84,30),TileKey(84,30)};
+    auto const partialRemoval=terrain::ReviewDemRemoval(*both,removeSelection,keepNorth);
+    Check(partialRemoval.removable==std::vector<TileKey>{TileKey(84,30)} &&
+          partialRemoval.protectedRecords==std::vector<TileKey>{TileKey(85,30)} &&
+          partialRemoval.absent==std::vector<TileKey>{TileKey(85,31)} &&
+          partialRemoval.recordBytes==recordSouth->size && partialRemoval.requested.size()==3,
+          "Removal review deduplicates selection and preserves protected records");
+    auto const identicalRemoval=terrain::RecheckDemRemoval(*both,partialRemoval,keepNorth);
+    Check(identicalRemoval.unchanged,"Removal recheck identical catalog and protection");
+    auto const changedProtection=terrain::RecheckDemRemoval(*both,partialRemoval,{});
+    Check(!changedProtection.unchanged && changedProtection.updated.removable.size()==2,
+          "Removal recheck detects changed protection");
+    auto const changedRemoval=terrain::RecheckDemRemoval(replacement,partialRemoval,keepNorth);
+    Check(!changedRemoval.unchanged,"Removal recheck detects same-footprint replacement");
+    auto const blockedRemoval=terrain::RecheckDemRemoval(interrupted,partialRemoval,keepNorth);
+    Check(!blockedRemoval.unchanged && !blockedRemoval.updated.CanRemove(),
+          "Interrupted import blocks removal review");
+    Check(!terrain::ReviewDemRemoval(*both,keepNorth,keepNorth).CanRemove(),
+          "Protected-only selection never deletes records");
+    Throws([&]{(void)terrain::ReviewDemRemoval(*both,{});},"Empty removal selection rejected");
+    ThrowsRuntimeError([&]{(void)terrain::ReviewDemRemoval(*both,removeSelection,keepNorth,
+          contourStop.get_token());},"Removal review cancellation");
+
+    auto const removedDelta=terrain::CompareDemCatalogs(*both,*northOnly);
+    Check(removedDelta.removed==std::vector<TileKey>{TileKey(84,30)} &&
+          removedDelta.added.empty() && removedDelta.replaced.empty() &&
+          removedDelta.previousRecordBytes-removedDelta.currentRecordBytes==recordSouth->size &&
+          removedDelta.RequiresAnalysisInvalidation(),"Catalog delta removed record and bytes");
+    auto const addedDelta=terrain::CompareDemCatalogs(*northOnly,*both);
+    Check(addedDelta.added==removedDelta.removed && addedDelta.removed.empty() &&
+          addedDelta.RequiresAnalysisInvalidation(),"Catalog delta added record");
+    auto const replacedDelta=terrain::CompareDemCatalogs(*both,replacement);
+    Check(!replacedDelta.manifestChanged && replacedDelta.replaced==std::vector<TileKey>{TileKey(85,30)} &&
+          replacedDelta.added.empty() && replacedDelta.removed.empty() &&
+          replacedDelta.RequiresAnalysisInvalidation(),"Catalog delta same-footprint replacement");
+    auto const stageDelta=terrain::CompareDemCatalogs(*both,interrupted);
+    Check(!stageDelta.RequiresAnalysisInvalidation() && stageDelta.currentInterruptedImports==1 &&
+          stageDelta.previousInterruptedImports==0,"Catalog delta stages separate from analysis");
+    auto const identicalDelta=terrain::CompareDemCatalogs(*both,*both);
+    Check(!identicalDelta.RequiresAnalysisInvalidation() && identicalDelta.added.empty() &&
+          identicalDelta.removed.empty() && identicalDelta.replaced.empty(),
+          "Identical catalog delta empty");
+    ThrowsRuntimeError([&]{(void)terrain::CompareDemCatalogs(*both,replacement,
+          contourStop.get_token());},"Catalog comparison cancellation");
     auto const interruptedCheck=terrain::RecheckCoverage(interrupted,offered,{bytesRequired+100,100});
     Check(!interruptedCheck.inventoryUnchanged &&
           interruptedCheck.updated.catalogIdentity==offered.catalogIdentity &&
@@ -2696,6 +2749,14 @@ int main()
     detailedDir->Add("dataset.esd",detailedManifest.Bytes());
     terrain::CopernicusCatalog const detailedCatalog(detailedDir,65536);
     auto const detailedOpens=detailedDir->opens;
+    Throws([&]{(void)terrain::CompareDemCatalogs(*both,detailedCatalog);},
+          "Catalog comparison rejects different product");
+    Throws([&]{(void)terrain::RecheckDemRemoval(detailedCatalog,partialRemoval);},
+          "Removal review rejects different product");
+    terrain::CopernicusCatalog const differentManifest(closedDirectory,65536);
+    auto const manifestDelta=terrain::CompareDemCatalogs(*both,differentManifest);
+    Check(manifestDelta.manifestChanged && manifestDelta.RequiresAnalysisInvalidation(),
+          "Changed manifest invalidates source even independently of footprint");
     CoverageSpace const ample{100000000,1000};
     auto const areaOptions=terrain::ReviewAreaOptions(&detailedCatalog,both.get(),
         {85.1,30.1,85.9,30.9},CoveragePurpose::Interior,ample);

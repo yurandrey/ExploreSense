@@ -110,6 +110,59 @@ struct CoverageRecheck
 CoverageRecheck RecheckCoverage(CopernicusCatalog const & catalog,
     CoverageOffer const & prior,CoverageSpace space,std::stop_token stop = {});
 
+// Read-only local removal review. Never delete analysis halos implicitly.
+// Protected keys are supplied by the caller (e.g. another retained region).
+// All estimates use existing logical record lengths, not free disk blocks.
+struct DemRemovalPlan
+{
+  CopernicusProduct product;
+  Sha256Digest catalogIdentity;
+  std::vector<TileKey> requested, removable, absent, protectedRecords;
+  std::uint64_t recordBytes=0;
+  std::size_t interruptedImports=0;
+  // All-or-nothing approval of the proposed removable subset; absent and
+  // protected records are shown separately and are never deleted.
+  bool CanRemove() const { return !removable.empty() && interruptedImports==0; }
+  friend bool operator==(DemRemovalPlan const &,DemRemovalPlan const &) = default;
+};
+DemRemovalPlan ReviewDemRemoval(CopernicusCatalog const & catalog,
+    std::span<TileKey const> requested,std::span<TileKey const> protectedKeys={},
+    std::stop_token stop = {});
+DemRemovalPlan ReviewDemAreaRemoval(CopernicusCatalog const & catalog,
+    DemArea const & area,std::span<TileKey const> protectedKeys={},
+    std::stop_token stop = {});
+struct DemRemovalRecheck
+{
+  DemRemovalPlan updated;
+  bool unchanged;
+};
+// Obtain fresh approval if any field differs. Caller must enforce actual
+// protected keys, device scope, write lease and safe deletion on platform.
+DemRemovalRecheck RecheckDemRemoval(CopernicusCatalog const & catalog,
+    DemRemovalPlan const & prior,std::span<TileKey const> protectedKeys={},
+    std::stop_token stop = {});
+
+struct DemCatalogDelta
+{
+  CopernicusProduct product;
+  bool manifestChanged;
+  Sha256Digest previousIdentity,currentIdentity;
+  std::vector<TileKey> added,removed,replaced;
+  // Bytes of committed records only. Stage changes do not alter analysis
+  // identity but are reported for management/UI refresh.
+  std::uint64_t previousRecordBytes,currentRecordBytes;
+  std::size_t previousInterruptedImports,currentInterruptedImports;
+  bool RequiresAnalysisInvalidation() const
+  {
+    return previousIdentity!=currentIdentity;
+  }
+};
+// Diff one product on fresh immutable catalog leases. Manifest changes
+// require full source invalidation even if some index hashes match. The
+// lists alone are not sufficient to determine every dependent analysis.
+DemCatalogDelta CompareDemCatalogs(CopernicusCatalog const & previous,
+    CopernicusCatalog const & current,std::stop_token stop = {});
+
 // Point interpolation readiness is more precise than nominal footprint.
 // Only cropped COG has a unique required-owner set in this review.
 // Presence is NOT proof of valid values or integrity of all sample blocks.

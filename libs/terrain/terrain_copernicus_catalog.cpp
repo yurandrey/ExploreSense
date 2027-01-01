@@ -86,7 +86,7 @@ CopernicusCatalog::CopernicusCatalog(std::shared_ptr<ICopernicusDirectory const>
     auto reader = RequireOpen(*m_directory, entry.name);
     if (reader->Size() != entry.size) throw std::runtime_error("DEM inventory size mismatch");
     auto const file = OpenCopernicusRecord(reader, m_manifest, key, stop);
-    m_records.emplace(key, Record{entry.size, file->IndexHash()});
+    m_records.emplace(key, CatalogRecordInfo{entry.size, file->IndexHash()});
     m_coverage.recordBytes += entry.size;
   }
   if (!manifestFound || ReadManifest(m_directory, stop).Binding() != m_manifest.Binding())
@@ -121,6 +121,13 @@ Sha256Digest CopernicusCatalog::ContentIdentity() const
 }
 
 bool CopernicusCatalog::Contains(TileKey key) const { return m_records.contains(key); }
+
+std::optional<CatalogRecordInfo> CopernicusCatalog::RecordInfo(TileKey key) const
+{
+  auto const it=m_records.find(key);
+  if(it==m_records.end()) return std::nullopt;
+  return it->second;
+}
 
 std::shared_ptr<HeightBlockFile const> CopernicusCatalog::Load(TileKey key, std::stop_token stop)
 {

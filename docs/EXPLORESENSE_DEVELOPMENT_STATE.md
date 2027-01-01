@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Core-first — local DEM management and content identity delta (2027-01-01)
+
+a1b9d4e Core 53070064941 all three jobs passed. Add catalog RecordInfo, review/recheck local DEM removal with exact logical bytes and explicit caller-protected keys, area selection without implicit halo deletion, interrupted-import guard; no actual delete or device sync action. Add CompareDemCatalogs for added/removed/replaced keys, manifest/full source invalidation, stage and byte changes, not a complete dependency invalidation graph or payload verification. Tests added; no APK/UI, CI pending.
+
 ## Core-first — DEM download alternatives and fresh inventory review (2027-01-01)
 
 Coverage geometry and statistics/readiness/deltas 53063586225 and 53063992792 passed all three jobs. Add CoverageOffer/ReviewAreaOptions/ReviewRouteOptions/RecheckCoverage: compare GLO30/GLO90 independently, account for catalog quota and caller-supplied free space/staging reserve, distinguish already present and absent catalog, recheck record-index identity and complete plan after inventory changes, including interrupted imports. Same-footprint replacements detected by index identity. No actual transfer, filesystem reservation, source download size or auto fallback. Tests added; CI pending. No APK or UI changes.

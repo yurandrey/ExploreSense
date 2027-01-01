@@ -44,6 +44,15 @@ struct CatalogCoverage
   std::size_t interruptedImports = 0;
 };
 
+// Validated inventory metadata; logical file bytes, not allocated disk
+// blocks. The index identity is not a fresh verification of the payload.
+struct CatalogRecordInfo
+{
+  std::uint64_t size;
+  Sha256Digest index;
+  friend bool operator==(CatalogRecordInfo const &,CatalogRecordInfo const &) = default;
+};
+
 // One selected dataset. Header/index checks establish inventory, not proof
 // of sample availability. The immutable lease excludes concurrent publication.
 // Single worker/externally serialized, like HeightBlockCache.
@@ -61,13 +70,13 @@ public:
   // Does not verify every compressed sample block; not authentication.
   Sha256Digest ContentIdentity() const;
   bool Contains(TileKey key) const;
+  std::optional<CatalogRecordInfo> RecordInfo(TileKey key) const;
   Reading Sample(TileKey key, std::size_t row, std::size_t col, std::stop_token stop = {});
   void VerifyAll(std::stop_token stop = {});
   void ClearCache();
   std::size_t OpenCount() const { return m_open.size(); }
   std::size_t CachedSampleBytes() const { return m_cache.SampleBytes(); }
 private:
-  struct Record { std::uint64_t size; Sha256Digest index; };
   struct OpenRecord
   {
     TileKey key;
@@ -77,7 +86,7 @@ private:
   std::shared_ptr<ICopernicusDirectory const> m_directory;
   CopernicusManifest m_manifest;
   CatalogCoverage m_coverage;
-  std::map<TileKey, Record, TileKeyLess> m_records;
+  std::map<TileKey, CatalogRecordInfo, TileKeyLess> m_records;
   std::list<OpenRecord> m_open;
   HeightBlockCache m_cache;
 };
