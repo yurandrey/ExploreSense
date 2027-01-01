@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Android map import / storage move exclusion (2027-01-01)
+
+9e554eb native storage 53178148087 (including exFAT), Repository 53178148079 and 22-case Android regional review 53176616727 passed. Android Framework owns the bounded regional map executor after native Framework member so it joins before Storage destruction. Owner-thread storage move lease excludes map import admission and blocks writable-root switch while import active; settings acquires lease before worker and releases after owner switch, including detached Fragment/failure. Do not switch to failed destination. Existing legacy moveStorage algorithm still has destructive partial-move rollback risk; must audit before final acceptance, not claimed fixed. No exposed map import start/poll yet; no new Android request until bridge ready. 64 GiB single-map stage ceiling chosen for prototype; actual free-space preflight follows.
+
 ## Owner-polled map document import task (2027-01-01)
 
 528b357 Linux Core passed at inspection; Windows/Java, storage and prior 22-case emulator still running. Extend the existing bounded RegionalMapImportTask with a POSIX document descriptor admission path: duplicate fd on owner, retain only the reviewed manifest pin/index and trusted map descriptor, parse/stage on worker, release source before owner publication. Reuse existing cancellation acknowledgement, byte reservation and noncancellable owner registration. Native storage regression checks stale pin, close of original descriptor, cancellation, unchanged offset and successful registration; still synthetic map bytes, not real MWM. Android JNI/picker, global root migration exclusion and real map qualification remain pending. No new emulator request.

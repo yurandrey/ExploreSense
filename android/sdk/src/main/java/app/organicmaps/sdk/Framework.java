@@ -227,6 +227,12 @@ public class Framework
 
   public static native void nativeChangeWritableDir(String newPath);
 
+  // Owner (main) thread only. Hold across the entire worker copy/move
+  // and final writable-directory switch, not just the native switch.
+  public static native boolean nativeTryBeginMapStorageMove();
+  public static native void nativeEndMapStorageMove();
+  public static native boolean nativeMapStorageOperationBusy();
+
   // Routing.
   public static native boolean nativeIsRoutingActive();
 

@@ -48,7 +48,8 @@ public final class MapStorageSettingsFragment extends BaseXmlSettingsFragment
   {
     final Preference pref = getPreference(getString(R.string.pref_storage));
     pref.setOnPreferenceClickListener(preference -> {
-      if (app.organicmaps.sdk.downloader.MapManager.nativeIsDownloading())
+      if (app.organicmaps.sdk.downloader.MapManager.nativeIsDownloading() ||
+          app.organicmaps.sdk.Framework.nativeMapStorageOperationBusy())
       {
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireActivity())
             .setTitle(R.string.downloading_is_active)

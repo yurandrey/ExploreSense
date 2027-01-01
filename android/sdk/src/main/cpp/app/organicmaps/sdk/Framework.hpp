@@ -6,6 +6,7 @@
 #include "map/place_page_info.hpp"
 #include "map/power_management/power_manager.hpp"
 #include "map/routing_manager.hpp"
+#include "storage/resource_import_task.hpp"
 
 #include "search/result.hpp"
 
@@ -65,6 +66,9 @@ private:
   drape_ptr<dp::ThreadSafeFactory> m_oglContextFactory;
   drape_ptr<dp::GraphicsContextFactory> m_vulkanContextFactory;
   ::Framework m_work;
+  // Destroy/join the task before m_work (and its Storage) is destroyed.
+  std::unique_ptr<storage::RegionalMapImportTask> m_regionalMapImport;
+  bool m_mapStorageMove=false;
 
   math::LowPassVector<float, 3> m_sensors[2];
   double m_lastCompass = 0;
@@ -95,6 +99,12 @@ public:
   Framework(std::function<void()> && afterMapsLoaded);
 
   storage::Storage & GetStorage();
+  // All methods below are serialized on the Storage owner thread.
+  storage::RegionalMapImportTask * RegionalMapImport(bool create);
+  bool MapImportBusy() const;
+  bool TryBeginMapStorageMove();
+  void EndMapStorageMove();
+  bool MapStorageMoveActive() const { return m_mapStorageMove; }
   DataSource const & GetDataSource();
 
   void ShowNode(storage::CountryId const & countryId, bool zoomToDownloadButton);

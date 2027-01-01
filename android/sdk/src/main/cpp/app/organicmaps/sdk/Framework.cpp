@@ -509,6 +509,38 @@ Storage & Framework::GetStorage()
   return m_work.GetStorage();
 }
 
+storage::RegionalMapImportTask * Framework::RegionalMapImport(bool create)
+{
+  if (create && m_mapStorageMove)
+    return nullptr;
+  if (create && !m_regionalMapImport)
+  {
+    // One staged map at a time; generous hard ceiling independent of
+    // provider-supplied size. Actual available space is checked separately.
+    constexpr uint64_t kMaxStageBytes=64ULL*1024*1024*1024;
+    m_regionalMapImport=std::make_unique<storage::RegionalMapImportTask>(GetStorage(),kMaxStageBytes);
+  }
+  return m_regionalMapImport.get();
+}
+
+bool Framework::MapImportBusy() const
+{
+  return m_regionalMapImport && m_regionalMapImport->Busy();
+}
+
+bool Framework::TryBeginMapStorageMove()
+{
+  if (m_mapStorageMove || MapImportBusy() || GetStorage().IsDownloadInProgress())
+    return false;
+  m_mapStorageMove=true;
+  return true;
+}
+
+void Framework::EndMapStorageMove()
+{
+  m_mapStorageMove=false;
+}
+
 DataSource const & Framework::GetDataSource()
 {
   return m_work.GetDataSource();
@@ -1530,9 +1562,30 @@ JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetBookm
   return jni::ToJavaStringArray(env, kBookmarkExtensions);
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeTryBeginMapStorageMove(JNIEnv *,jclass)
+{
+  return g_framework && g_framework->TryBeginMapStorageMove();
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeEndMapStorageMove(JNIEnv *,jclass)
+{
+  if (g_framework) g_framework->EndMapStorageMove();
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeMapStorageOperationBusy(JNIEnv *,jclass)
+{
+  return g_framework && (g_framework->MapStorageMoveActive() || g_framework->MapImportBusy());
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeChangeWritableDir(JNIEnv * env, jclass,
                                                                                   jstring jNewPath)
 {
+  if (!g_framework || g_framework->MapImportBusy())
+  {
+    auto cls=env->FindClass("java/lang/IllegalStateException");
+    if (cls) { env->ThrowNew(cls,"Map import is active"); env->DeleteLocalRef(cls); }
+    return;
+  }
   string newPath = jni::ToNativeString(env, jNewPath);
   g_framework->RemoveLocalMaps();
   android::Platform::Instance().SetWritableDir(newPath);

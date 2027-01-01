@@ -113,30 +113,67 @@ public class StoragePathFragment extends BaseSettingsFragment
    */
   private void moveStorage(@NonNull final String newPath, @NonNull final String oldPath)
   {
-    final Dialog dialog = UiUtils.createAndShowAlertDialog(requireActivity(),
-                                                           R.string.wait_several_minutes);
-    ThreadPool.getStorage().execute(() -> {
-      final boolean result = StoragePathManager.moveStorage(newPath, oldPath);
-
-      UiThread.run(() -> {
-        if (dialog.isShowing())
-          dialog.dismiss();
-
-        if (!result)
+    if (!Framework.nativeTryBeginMapStorageMove())
+    {
+      new MaterialAlertDialogBuilder(requireActivity())
+          .setMessage(R.string.cant_change_this_setting)
+          .setPositiveButton(R.string.ok, null).show();
+      return;
+    }
+    try
+    {
+      final Dialog dialog = UiUtils.createAndShowAlertDialog(requireActivity(),
+                                                             R.string.wait_several_minutes);
+      ThreadPool.getStorage().execute(() -> {
+        boolean moved = false;
+        try
         {
-          new MaterialAlertDialogBuilder(requireActivity())
-              .setTitle(R.string.move_maps_error)
-              .setPositiveButton(
-                  R.string.report_a_bug,
-                  (dlg, which) -> Utils.sendBugReport(shareLauncher, requireActivity(), "Error moving map files", ""))
-              .show();
+          moved = StoragePathManager.moveStorage(newPath, oldPath);
         }
-        Framework.nativeChangeWritableDir(newPath);
-        Config.setStoragePath(newPath);
-        mPathManager.scanAvailableStorages();
-        updateList();
+        catch (RuntimeException error)
+        {
+          app.organicmaps.sdk.util.log.Logger.e("StoragePathFragment", "Map storage move failed", error);
+        }
+        final boolean result = moved;
+        UiThread.run(() -> {
+          try
+          {
+            // Complete the storage switch even if this Fragment was
+            // detached while the worker was running. Never switch to a
+            // failed destination. Release the lease only after switching.
+            if (result)
+            {
+              Framework.nativeChangeWritableDir(newPath);
+              Config.setStoragePath(newPath);
+            }
+            if (dialog.isShowing())
+              dialog.dismiss();
+            if (!isAdded() || getView() == null)
+              return;
+            if (!result)
+            {
+              new MaterialAlertDialogBuilder(requireActivity())
+                  .setTitle(R.string.move_maps_error)
+                  .setPositiveButton(
+                      R.string.report_a_bug,
+                      (dlg, which) -> Utils.sendBugReport(shareLauncher, requireActivity(), "Error moving map files", ""))
+                  .show();
+            }
+            mPathManager.scanAvailableStorages();
+            updateList();
+          }
+          finally
+          {
+            Framework.nativeEndMapStorageMove();
+          }
+        });
       });
-    });
+    }
+    catch (RuntimeException error)
+    {
+      Framework.nativeEndMapStorageMove();
+      throw error;
+    }
   }
 
   @Override

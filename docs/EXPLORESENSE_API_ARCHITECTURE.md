@@ -1465,3 +1465,7 @@ The regional descriptor export opens and validates the exclusive empty output be
 ## Descriptor-backed regional map task (2027-01-01)
 
 Extend the existing owner-polled single-worker task rather than introducing a second JNI-owned executor. Owner duplicates a selected read descriptor and captures trusted destination, reviewed manifest pin and index; worker opens, verifies and stages, releases source before returning prepared capability. No archive parsing on owner, no worker access to Storage. Existing byte reservation and cancellation acknowledgement survive until stage destruction; owner revalidates and commits. Caller still excludes storage-root migration/external writes, and Android lifecycle binding remains pending. Tests pending.
+
+## Android owner storage move exclusion (2027-01-01)
+
+Android Framework owns the regional map task and destroys it before its native Storage. Storage owner serializes move lease admission with import admission; settings retains lease across background move and final owner directory/config switch, not just native directory setter. Direct directory switch refuses active import. Failed move no longer changes configured root; legacy move algorithm itself remains nontransactional and requires separate audit. No map task JNI start exposed in this checkpoint. Android runtime qualification pending.
