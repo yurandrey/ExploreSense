@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'libs/storage/resource_regions.*'
+      - 'libs/storage/resource_import_task.*'
+      - 'libs/exploresense_api/task_*'
       - 'libs/storage/storage.cpp'
       - 'libs/storage/storage.hpp'
       - 'libs/storage/storage_tests/**'

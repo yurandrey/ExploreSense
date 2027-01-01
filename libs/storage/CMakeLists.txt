@@ -8,6 +8,8 @@ set(SRC
   country_info_getter.hpp
   resource_regions.hpp
   resource_regions.cpp
+  resource_import_task.hpp
+  resource_import_task.cpp
   country_name_getter.cpp
   country_name_getter.hpp
   country_info_reader_light.cpp

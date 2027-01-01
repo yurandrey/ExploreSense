@@ -2,6 +2,7 @@
 #include "testing/testing.hpp"
 #include "storage/storage.hpp"
 #include "storage/resource_regions.hpp"
+#include "storage/resource_import_task.hpp"
 #include "storage/country_info_getter.hpp"
 #include "storage/storage_tests/test_map_files_downloader.hpp"
 #include "platform/platform.hpp"
@@ -11,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -82,10 +84,41 @@ UNIT_TEST(StorageTest_RegionalArchiveRegistration)
     TEST(!fs::exists(target.path), ());
     TEST_EQUAL(callbacks, 0, ());
   }
-  auto prepared = prepare();
+  // Drive the real nonblocking owner-poll executor. Cancellation must
+  // retain its reservation until the worker has exited and stage is gone.
+  RegionalMapImportTask executor(storage, target.bytes);
+  auto sharedArchive = std::make_shared<api::ResourceZip const>(archive);
+  auto const waitFor = [&](api::TaskId id) {
+    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    for (;;)
+    {
+      executor.Poll();
+      auto const task = executor.Find(id);
+      TEST(task.has_value(), ());
+      if (task->state == api::TaskState::Cancelled || task->state == api::TaskState::Succeeded ||
+          task->state == api::TaskState::Failed)
+        return *task;
+      if (std::chrono::steady_clock::now() >= deadline)
+        throw std::runtime_error("Map task timeout");
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+  };
+  auto const cancelId = executor.Start("ArchiveRegion", sharedArchive, 0);
+  TEST(cancelId.has_value(), ());
+  TEST(!executor.Start("ArchiveRegion", sharedArchive, 0), ());
+  TEST_EQUAL(executor.ReservedBytes(), target.bytes, ());
+  TEST(executor.Cancel(*cancelId), ());
+  TEST_EQUAL(executor.ReservedBytes(), target.bytes, ());
+  TEST(waitFor(*cancelId).state == api::TaskState::Cancelled, ());
+  TEST_EQUAL(executor.ReservedBytes(), 0, ());
   TEST(!fs::exists(target.path), ());
-  TEST(!storage.GetLatestLocalFile("ArchiveRegion"), ());
-  TEST(storage.CommitNewRegionalMapImport("ArchiveRegion", std::move(prepared)) == Result::Installed, ());
+  TEST_EQUAL(callbacks, 0, ());
+  TEST(executor.Forget(*cancelId), ());
+  auto const installId = executor.Start("ArchiveRegion", sharedArchive, 0);
+  TEST(installId && *installId != *cancelId, ());
+  TEST(!fs::exists(target.path), ());
+  TEST(waitFor(*installId).state == api::TaskState::Succeeded, ());
+  TEST_EQUAL(executor.ReservedBytes(), 0, ());
   TEST_EQUAL(callbacks, 1, ());
   TEST_EQUAL(storage.CountryStatusEx("ArchiveRegion"), Status::OnDisk, ());
   auto const imported = storage.GetLatestLocalFile("ArchiveRegion");

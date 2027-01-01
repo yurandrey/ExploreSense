@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Bounded map import task executor (2027-01-01)
+
+bf0f599 native Linux/Windows and dedicated offline storage integration passed, Java running at inspection. Add RegionalMapImportTask owner-poll executor using TaskCoordinator, one std::async worker, byte budget, cancellation acknowledged only after stage destruction, noncancellable owner commit and joined teardown. Native integration exercises cancellation/reservation/second admission/successful callback. No UI, global task wiring, storage-root migration exclusion still caller contract, actual MWM fixture pending. New CI pending.
+
 ## Split map stage compiler repair (2027-01-01)
 
 f468c73 Core 53157624795 Windows passed; Linux and Java direct native build failed GCC -Werror=dangling-reference on reference-returning map metadata validator with temporary stop_token. Return a bounded map metadata value (single verified region membership), use named value in both callers; no map payload copy or validation change. Retry through normal push checks. Native worker-to-owner integration still pending; repository 53157898026 passed. No APK.

@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "storage/resource_import_task.hpp"
+#include "storage/storage.hpp"
+
+#include <chrono>
+#include <stdexcept>
+#include <utility>
+
+namespace storage
+{
+namespace api=exploresense::api;
+namespace es=exploresense::platform;
+
+RegionalMapImportTask::RegionalMapImportTask(Storage & storage,std::uint64_t maxStageBytes)
+  :m_storage(storage),m_owner(std::this_thread::get_id()),m_tasks({64,1,maxStageBytes})
+{
+  if(!storage.GetThreadChecker().CalledOnOriginalThread() || maxStageBytes==0)
+    throw std::invalid_argument("Invalid map task owner or reservation limit");
+}
+RegionalMapImportTask::~RegionalMapImportTask()
+{
+  // Worker owns its descriptor, archive and stop token. Do not invoke
+  // Storage from destruction, including when a result is already ready.
+  if(m_job)
+  {
+    m_job->stop.request_stop();
+    if(m_job->future.valid()) m_job->future.wait();
+    m_job.reset(); // destroy any unconsumed PreparedMapArchive
+  }
+  m_tasks.InterruptAll();
+}
+void RegionalMapImportTask::CheckOwner() const
+{
+  if(std::this_thread::get_id()!=m_owner)
+    throw std::logic_error("Map task used from wrong owner thread");
+}
+std::optional<api::TaskId> RegionalMapImportTask::Start(CountryId const & region,
+    std::shared_ptr<api::ResourceZip const> archive,std::size_t index)
+{
+  CheckOwner();
+  if(m_job || m_polling) return std::nullopt;
+  if(!archive || index>=archive->Manifest().resources.size())
+    throw std::invalid_argument("Missing selected map archive entry");
+  auto descriptor=m_storage.DescribeNewRegionalMapImport(region);
+  auto const & resource=archive->Manifest().resources[index];
+  if(resource.kind!=api::PackageKind::Map || resource.key!=region ||
+     resource.bytes!=descriptor.bytes)
+    throw std::invalid_argument("Map task archive selection differs");
+  auto job=std::make_unique<Job>();
+  job->region=region;
+  auto const id=m_tasks.Submit({api::TaskKind::Import,descriptor.bytes,true});
+  if(!id) return std::nullopt;
+  job->id=*id;
+  auto const started=m_tasks.StartNext();
+  if(!started || started->id!=*id)
+  {
+    m_tasks.Cancel(*id);
+    throw std::logic_error("Map task admission invariant");
+  }
+  try
+  {
+    auto token=job->stop.get_token();
+    job->future=std::async(std::launch::async,
+        [descriptor=std::move(descriptor),archive=std::move(archive),index,token] {
+          return es::StageMapArchiveFile(descriptor,*archive,index,token);
+        });
+    m_job=std::move(job);
+  }
+  catch(...)
+  {
+    m_tasks.Fail(*id,api::TaskError::Internal);
+  }
+  return id;
+}
+void RegionalMapImportTask::Poll()
+{
+  CheckOwner();
+  if(!m_job || m_polling ||
+     m_job->future.wait_for(std::chrono::seconds(0))!=std::future_status::ready)
+    return;
+  m_polling=true;
+  auto const id=m_job->id;
+  auto const cancelled=m_tasks.Find(id)->state==api::TaskState::CancelRequested;
+  try
+  {
+    // The future is ready: get does not wait for a running worker.
+    // Destroy the prepared capability BEFORE releasing a reservation.
+    {
+      auto prepared=m_job->future.get();
+      if(!cancelled)
+      {
+        if(!m_tasks.BeginCommit(id))
+          throw std::logic_error("Map task commit invariant");
+        auto const result=m_storage.CommitNewRegionalMapImport(m_job->region,std::move(prepared));
+        if(result!=Storage::MapArchiveInstallResult::Installed)
+          throw std::runtime_error("Map publication needs reconciliation");
+      }
+    }
+    if(cancelled) m_tasks.AcknowledgeCancelled(id);
+    else m_tasks.Succeed(id);
+  }
+  catch(...)
+  {
+    if(cancelled) m_tasks.AcknowledgeCancelled(id);
+    else m_tasks.Fail(id,api::TaskError::Io);
+  }
+  m_job.reset();
+  m_polling=false;
+}
+bool RegionalMapImportTask::Busy() const {CheckOwner();return static_cast<bool>(m_job);}
+std::uint64_t RegionalMapImportTask::ReservedBytes() const {CheckOwner();return m_tasks.ReservedBytes();}
+std::optional<api::TaskSnapshot> RegionalMapImportTask::Find(api::TaskId id) const
+{CheckOwner();return m_tasks.Find(id);}
+std::vector<api::TaskSnapshot> RegionalMapImportTask::Tasks() const
+{CheckOwner();return m_tasks.Tasks();}
+bool RegionalMapImportTask::Cancel(api::TaskId id)
+{
+  CheckOwner();
+  if(!m_tasks.Cancel(id)) return false;
+  if(m_job && m_job->id==id) m_job->stop.request_stop();
+  return true;
+}
+bool RegionalMapImportTask::Forget(api::TaskId id)
+{CheckOwner();return m_tasks.Forget(id);}
+} // namespace storage
