@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Multi-record archive integration regressions (2027-01-01)
+
+Extend real native archive tests to export/import two distinct encoded DEM records, compare exact catalog identity, fail preflight on conflict at later index before publishing first, distinguish valid outer ZIP hash from malformed second native record, report partial first publication and resume with the corrected archive. No behavior changes or APK; new CI pending.
+
 ## Selective archives — regional assembly and batch import (2027-01-01)
 
 b610a65 Core 53146268335 native Linux/Windows passed; Java pipeline direct C++ link omitted new archive implementation units, add both to script. Implement actual selected DEM archive assembly under reviewed catalog identity and immutable lease (one product, region membership/halo, exact binding, native verification, full SHA), plus single-product selected batch import with preflight metadata/checksums/conflicts/aggregate quota, per-record publication and explicit partial state. Tests for actual regional archive, stale review, invalid batch before publication and verified repeat. New CI pending. No APK, no map/imagery/SAF or whole-package transaction.

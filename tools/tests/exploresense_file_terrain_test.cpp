@@ -179,6 +179,88 @@ int main()
     Check(repeatedBatch.state==DemBatchState::Complete && repeatedBatch.published.empty() &&
         repeatedBatch.verifiedExisting==std::vector<std::size_t>{0},
         "Batch repeat verifies and skips installed tile");
+    // Exercise two real records and a conflict later in the selection,
+    // not merely the one-record batch path.
+    auto const multiRoot=parent/"multi-source";
+    fs::create_directory(multiRoot);
+    Check(InitializeTerrainDataset(multiRoot,manifest)==TerrainPublication::Published &&
+        PublishTerrainTile(multiRoot,key,FlatGrid(key,123.4))==TerrainPublication::Published &&
+        PublishTerrainTile(multiRoot,other,FlatGrid(other,234.5))==TerrainPublication::Published,
+        "Prepare two encoded records");
+    auto const multiIdentity=[&]{
+      auto dir=std::make_shared<FileTerrainDirectory>(multiRoot);
+      return CopernicusCatalog(dir,0).ContentIdentity();
+    }();
+    auto const multiPath=parent/"multi.espack";
+    auto const multiExport=ExportSelectedDemArchive(multiRoot,multiPath,selectedRegions,
+        CoveragePurpose::Interior,multiIdentity,portable_hash::Sha256(meta),261105,
+        "Copernicus DEM","Copernicus");
+    Check(multiExport.publication==TerrainPublication::Published &&
+        multiExport.plan.records.size()==2 && multiExport.plan.missingPrimary.empty(),
+        "Export two selected records");
+    auto const multiArchive=OpenResourceArchiveFile(multiPath);
+    std::array<std::size_t,2> const multiIndices{0,1};
+    auto const multiTarget=parent/"multi-target";
+    fs::create_directory(multiTarget);
+    Check(InitializeTerrainDataset(multiTarget,manifest)==TerrainPublication::Published,
+        "Prepare two-record batch destination");
+    auto const multiResult=ImportSelectedDemArchive(multiTarget,multiArchive,multiIndices);
+    Check(multiResult.state==DemBatchState::Complete &&
+        multiResult.published==std::vector<std::size_t>{0,1} &&
+        multiResult.verifiedExisting.empty(),"Two-record batch publication");
+    {
+      auto dir=std::make_shared<FileTerrainDirectory>(multiTarget);
+      CopernicusCatalog catalog(dir,0);
+      Check(catalog.ContentIdentity()==multiIdentity &&
+          std::abs(catalog.Sample(other,10,10).heightMeters-234.5)<1e-8,
+          "Both records retained with exact dataset identity");
+    }
+    auto const lateConflict=parent/"late-conflict";
+    fs::create_directory(lateConflict);
+    Check(InitializeTerrainDataset(lateConflict,manifest)==TerrainPublication::Published &&
+        PublishTerrainTile(lateConflict,other,FlatGrid(other,888))==TerrainPublication::Published,
+        "Prepare later conflicting record");
+    Reject([&]{(void)ImportSelectedDemArchive(lateConflict,multiArchive,multiIndices);},
+        "Later conflict fails whole preflight");
+    Check(!fs::exists(lateConflict/key.RecordName()),"No first record published on preflight conflict");
+    {
+      auto dir=std::make_shared<FileTerrainDirectory>(lateConflict);
+      CopernicusCatalog catalog(dir,0);
+      Check(catalog.Sample(other,10,10).heightMeters==888,"Later conflict preserved");
+    }
+    // A valid container hash is not proof of the inner DEM format.
+    // Malform the second native record but recompute its outer digest.
+    auto malformedManifest=multiArchive.Manifest();
+    std::vector<std::vector<std::uint8_t>> malformedPayload(malformedManifest.resources.size());
+    for(std::size_t i=0;i<malformedPayload.size();++i)
+      multiArchive.CopyVerified(i,[&](std::span<std::uint8_t const> bytes){
+        malformedPayload[i].insert(malformedPayload[i].end(),bytes.begin(),bytes.end());
+      });
+    malformedPayload[1][0]^=1;
+    malformedManifest.resources[1].digest=portable_hash::Sha256(malformedPayload[1]);
+    auto const malformedPath=parent/"malformed-native.espack";
+    Check(ExportResourceArchiveFile(malformedPath,malformedManifest,
+        [&](std::size_t index,std::uint64_t offset,std::span<std::uint8_t> bytes){
+          std::copy_n(malformedPayload[index].data()+static_cast<std::size_t>(offset),
+              bytes.size(),bytes.data());
+        })==TerrainPublication::Published,"Create valid container with invalid second native record");
+    auto const malformedArchive=OpenResourceArchiveFile(malformedPath);
+    auto const partialTarget=parent/"partial-target";
+    fs::create_directory(partialTarget);
+    Check(InitializeTerrainDataset(partialTarget,manifest)==TerrainPublication::Published,
+        "Prepare partial import target");
+    auto const partialResult=ImportSelectedDemArchive(partialTarget,malformedArchive,multiIndices);
+    Check(partialResult.state==DemBatchState::Failed &&
+        partialResult.published==std::vector<std::size_t>{0} &&
+        partialResult.stoppedAt==std::optional<std::size_t>{1} && !partialResult.error.empty(),
+        "Native validation failure reports precise partial result");
+    Check(fs::exists(partialTarget/key.RecordName()) && !fs::exists(partialTarget/other.RecordName()),
+        "Invalid second record not published; first retained");
+    auto const repairedBatch=ImportSelectedDemArchive(partialTarget,multiArchive,multiIndices);
+    Check(repairedBatch.state==DemBatchState::Complete &&
+        repairedBatch.verifiedExisting==std::vector<std::size_t>{0} &&
+        repairedBatch.published==std::vector<std::size_t>{1},
+        "Correct archive resumes partial import without duplicates");
     auto const target=parent/"archive-dem";
     fs::create_directory(target);
     Check(InitializeTerrainDataset(target,manifest)==TerrainPublication::Published,
