@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Android map task owner integration checkpoint (2027-01-01)
+
+Request 23-case emulator checkpoint after previous 22 passed. New ART test initializes actual application Framework, awaits asynchronous map load, uses known Latvia leaf with deliberately invalid archive bytes from FileProvider, tests move lease excludes admission, admitted worker failure, cancellation before owner poll, descriptor closure and no registration. No actual MWM payload, SAF picker or physical-device qualification. CI only; native storage and Core for e16301a still pending. Legacy partial storage move rollback remains an open audit issue.
+
 ## Android regional map task bridge (2027-01-01)
 
 Connect owner-polled native executor to Java SDK process-lifetime main Handler, with explicit admission/status/cancel/forget and reviewed SHA-256 pin, worker-opened content descriptor retained natively before caller closes it. No JNI objects/callbacks in worker. Check trusted map size against available destination space before admission; 64 GiB single-map ceiling, no guaranteed physical reservation. Storage move lease blocks admission; cancellation retains busy state until cleanup. Terminal failure is not proof of rollback after commit; inspect/reconcile inventory. No picker UI, real MWM or new Android checkpoint yet. New native storage check pending.
