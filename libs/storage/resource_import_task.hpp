@@ -4,6 +4,7 @@
 #include "exploresense_api/task_coordinator.hpp"
 #include "exploresense_platform/file_resource_package.hpp"
 
+#include <functional>
 #include <future>
 #include <memory>
 #include <thread>
@@ -27,6 +28,14 @@ public:
   RegionalMapImportTask & operator=(RegionalMapImportTask const &) = delete;
   std::optional<exploresense::api::TaskId> Start(CountryId const & region,
       std::shared_ptr<exploresense::api::ResourceZip const> archive, std::size_t index);
+#ifndef _WIN32
+  // Owner duplicates the selected descriptor before returning. Caller
+  // retains original fd and may close it immediately. Only the worker
+  // parses/verifies the archive; pin binds the reviewed manifest. Same
+  // single-job reservation and map-root exclusion as Start().
+  std::optional<exploresense::api::TaskId> StartDescriptor(CountryId const & region,
+      int fd, portable_hash::Sha256Digest const & manifestPin, std::size_t index);
+#endif
   // Never waits for a running worker. Once ready, commit is serialized
   // with Storage and cannot be cancelled. Call again on later ticks.
   void Poll();
@@ -44,6 +53,10 @@ private:
     std::stop_source stop;
     std::future<exploresense::platform::PreparedMapArchive> future;
   };
+  using Prepare = std::function<exploresense::platform::PreparedMapArchive(
+      exploresense::platform::MapArchiveFile const &, std::stop_token)>;
+  std::optional<exploresense::api::TaskId> StartPrepared(CountryId const & region,
+      exploresense::platform::MapArchiveFile descriptor, Prepare prepare);
   void CheckOwner() const;
   Storage & m_storage;
   std::thread::id const m_owner;

@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Owner-polled map document import task (2027-01-01)
+
+528b357 Linux Core passed at inspection; Windows/Java, storage and prior 22-case emulator still running. Extend the existing bounded RegionalMapImportTask with a POSIX document descriptor admission path: duplicate fd on owner, retain only the reviewed manifest pin/index and trusted map descriptor, parse/stage on worker, release source before owner publication. Reuse existing cancellation acknowledgement, byte reservation and noncancellable owner registration. Native storage regression checks stale pin, close of original descriptor, cancellation, unchanged offset and successful registration; still synthetic map bytes, not real MWM. Android JNI/picker, global root migration exclusion and real map qualification remain pending. No new emulator request.
+
 ## Cooperative regional document export (2027-01-01)
 
 af944414 Core 53176350977 all three passed; native storage and Android regional review still running. Validate and duplicate new empty output descriptor before acquiring sources or hashing, recheck emptiness before writing, propagate synchronous cancellation checkpoints through DEM directory enumeration/readers, map hashing, output writes/flush/readback and final verification. No success on cancellation even if complete byte count exists; caller owns partial output cleanup. Native descriptor regressions added; no Android output picker, provider atomicity or real MWM qualification yet. No duplicate emulator request. Core pending.

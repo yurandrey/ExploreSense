@@ -1461,3 +1461,7 @@ One shared native reviewed-manifest opener for descriptor consumers; worker-only
 ## Cooperative document export boundary (2027-01-01)
 
 The regional descriptor export opens and validates the exclusive empty output before expensive source preparation and rechecks emptiness before writing. Optional synchronous checkpoint is threaded through native source readers and output write/flush/readback; no callback retained after the operation. Independent map validator, provider calls and bounded CPU-only planning are not forcibly interruptible. Cancellation can leave even a full-length but unqualified document; caller owns cleanup. No overwrite, automatic deletion or atomic SAF commit implied. Tests pending.
+
+## Descriptor-backed regional map task (2027-01-01)
+
+Extend the existing owner-polled single-worker task rather than introducing a second JNI-owned executor. Owner duplicates a selected read descriptor and captures trusted destination, reviewed manifest pin and index; worker opens, verifies and stages, releases source before returning prepared capability. No archive parsing on owner, no worker access to Storage. Existing byte reservation and cancellation acknowledgement survive until stage destruction; owner revalidates and commits. Caller still excludes storage-root migration/external writes, and Android lifecycle binding remains pending. Tests pending.

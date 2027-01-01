@@ -8,6 +8,7 @@
 #include "platform/platform.hpp"
 #include "platform/platform_tests_support/writable_dir_changer.hpp"
 #include "coding/sha1.hpp"
+#include "portable_hash/sha256.hpp"
 #include "base/string_utils.hpp"
 
 #include <algorithm>
@@ -18,6 +19,10 @@
 #include <future>
 #include <thread>
 #include <stdexcept>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 namespace storage
 {
@@ -114,7 +119,45 @@ UNIT_TEST(StorageTest_RegionalArchiveRegistration)
   TEST(!fs::exists(target.path), ());
   TEST_EQUAL(callbacks, 0, ());
   TEST(executor.Forget(*cancelId), ());
+#ifndef _WIN32
+  // Android SAF uses the same descriptor path. Verify that a stale pin
+  // fails on the worker, not by reading the document on the owner.
+  auto const pin=portable_hash::Sha256(api::EncodeResourcePackage(archive.Manifest()));
+  auto wrongPin=pin;
+  wrongPin[0]^=1;
+  int fd=open(path.c_str(),O_RDONLY|O_CLOEXEC);
+  TEST(fd>=0, ());
+  auto const staleId=executor.StartDescriptor("ArchiveRegion",fd,wrongPin,0);
+  TEST(staleId.has_value(), ());
+  TEST_EQUAL(close(fd),0, ());
+  TEST(waitFor(*staleId).state==api::TaskState::Failed, ());
+  TEST_EQUAL(executor.ReservedBytes(),0, ());
+  TEST(!fs::exists(target.path), ());
+  TEST_EQUAL(callbacks,0, ());
+  TEST(executor.Forget(*staleId), ());
+
+  fd=open(path.c_str(),O_RDONLY|O_CLOEXEC);
+  TEST(fd>=0, ());
+  auto const descriptorCancel=executor.StartDescriptor("ArchiveRegion",fd,pin,0);
+  TEST(descriptorCancel.has_value(), ());
+  TEST_EQUAL(close(fd),0, ());
+  TEST(executor.Cancel(*descriptorCancel), ());
+  TEST_EQUAL(executor.ReservedBytes(),target.bytes, ());
+  TEST(waitFor(*descriptorCancel).state==api::TaskState::Cancelled, ());
+  TEST(!fs::exists(target.path), ());
+  TEST_EQUAL(callbacks,0, ());
+  TEST(executor.Forget(*descriptorCancel), ());
+
+  fd=open(path.c_str(),O_RDONLY|O_CLOEXEC);
+  TEST(fd>=0, ());
+  TEST_EQUAL(lseek(fd,7,SEEK_SET),7, ());
+  auto const installId=executor.StartDescriptor("ArchiveRegion",fd,pin,0);
+  TEST(installId.has_value(), ());
+  TEST_EQUAL(lseek(fd,0,SEEK_CUR),7, ());
+  TEST_EQUAL(close(fd),0, ());
+#else
   auto const installId = executor.Start("ArchiveRegion", sharedArchive, 0);
+#endif
   TEST(installId && *installId != *cancelId, ());
   TEST(!fs::exists(target.path), ());
   TEST(waitFor(*installId).state == api::TaskState::Succeeded, ());

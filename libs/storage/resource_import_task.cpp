@@ -5,6 +5,10 @@
 #include <chrono>
 #include <stdexcept>
 #include <utility>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 namespace storage
 {
@@ -46,6 +50,51 @@ std::optional<api::TaskId> RegionalMapImportTask::Start(CountryId const & region
   if(resource.kind!=api::PackageKind::Map || resource.key!=region ||
      resource.bytes!=descriptor.bytes)
     throw std::invalid_argument("Map task archive selection differs");
+  return StartPrepared(region,std::move(descriptor),
+      [archive=std::move(archive),index](es::MapArchiveFile const & target,std::stop_token token) {
+        return es::StageMapArchiveFile(target,*archive,index,token);
+      });
+}
+#ifndef _WIN32
+namespace
+{
+// Shared ownership only to make the preparation callable copyable.
+// The original content descriptor is never closed by this task.
+class OwnedArchiveDescriptor
+{
+public:
+  explicit OwnedArchiveDescriptor(int fd)
+  {
+    if(fd<0) throw std::invalid_argument("Invalid selected archive descriptor");
+    m_fd=fcntl(fd,F_DUPFD_CLOEXEC,0);
+    if(m_fd<0) throw std::runtime_error("Cannot retain selected archive descriptor");
+  }
+  ~OwnedArchiveDescriptor() {close(m_fd);}
+  OwnedArchiveDescriptor(OwnedArchiveDescriptor const &)=delete;
+  OwnedArchiveDescriptor & operator=(OwnedArchiveDescriptor const &)=delete;
+  int Get() const {return m_fd;}
+private:
+  int m_fd=-1;
+};
+}
+std::optional<api::TaskId> RegionalMapImportTask::StartDescriptor(CountryId const & region,
+    int fd,portable_hash::Sha256Digest const & manifestPin,std::size_t index)
+{
+  CheckOwner();
+  if(m_job || m_polling) return std::nullopt;
+  if(index>=api::kMaxPackageResources)
+    throw std::invalid_argument("Invalid selected archive index");
+  auto descriptor=m_storage.DescribeNewRegionalMapImport(region);
+  auto source=std::make_shared<OwnedArchiveDescriptor>(fd);
+  return StartPrepared(region,std::move(descriptor),
+      [source=std::move(source),manifestPin,index](es::MapArchiveFile const & target,std::stop_token token) {
+        return es::StageMapArchiveDescriptor(target,source->Get(),manifestPin,index,token);
+      });
+}
+#endif
+std::optional<api::TaskId> RegionalMapImportTask::StartPrepared(CountryId const & region,
+    es::MapArchiveFile descriptor,Prepare prepare)
+{
   auto job=std::make_unique<Job>();
   job->region=region;
   auto const id=m_tasks.Submit({api::TaskKind::Import,descriptor.bytes,true});
@@ -61,8 +110,12 @@ std::optional<api::TaskId> RegionalMapImportTask::Start(CountryId const & region
   {
     auto token=job->stop.get_token();
     job->future=std::async(std::launch::async,
-        [descriptor=std::move(descriptor),archive=std::move(archive),index,token] {
-          return es::StageMapArchiveFile(descriptor,*archive,index,token);
+        [descriptor=std::move(descriptor),prepare=std::move(prepare),token]() mutable {
+          // Release the document even when the future remains ready but
+          // has not yet been consumed by the owner. PreparedMapArchive
+          // owns only the private stage, not the source.
+          auto operation=std::move(prepare);
+          return operation(descriptor,token);
         });
     m_job=std::move(job);
   }
