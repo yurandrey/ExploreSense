@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Recover abandoned map copy staging space (2027-01-01)
+
+53efaf6 Core 53195901557 (Linux/Windows/Java) and Repository 53195901531 passed; Android 53195901520 still compiling. Independent native recovery improvement: retry discards only canonical single-link regular .es-map-copy-N.tmp files in destination root and numeric version directories, after final-map/catalog conflict preflight and under both cooperative locks. Sync changed directories before checking free space. Preserve source, other operation stages, noncanonical lookalikes and ambiguous aliases; reject nonregular reserved entries. Regression exercises conflict/cancel retention, root/version cleanup and nonregular rejection on native and exFAT jobs. No duplicate Android build requested; new native tests pending. Physical media removal and actual MWM migration remain unqualified.
+
 ## Android authority compatibility and checkpoint (2027-01-01)
 
 Full Core 53194637422 passed. Identity resolution no longer creates/deletes a probe directory on candidate volumes; worker revalidates both roots before copy, owner revalidates before commit and before registration. API 21–23 only private/primary emulated storage can be safely identified (public StorageVolume UUID requires API 24); primary emulated ID stable across OS upgrade. Older removable media fail closed rather than use path alone. Request existing 23 mandatory emulator cases with extended authority regression; no user APK. Real removable media/hot-unplug, actual MWM registration and source retirement remain unqualified.

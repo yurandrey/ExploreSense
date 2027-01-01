@@ -55,8 +55,11 @@ std::uint64_t WriteResourceArchiveDescriptor(int fd,api::ResourcePackage const &
 // existing files are accepted and synced; conflicting or destination-only
 // maps/catalog are rejected, never merged or replaced. Failure
 // during publication may leave verified copies, but never deletes sources.
-// Caller must not switch roots on failure. Source retirement is a separate
-// durable transaction; this function never removes source files.
+// Caller must not switch roots on failure. On retry, only abandoned
+// regular single-link destination copy stages are discarded under both
+// locks after final-file preflight; unrelated temporary files and aliases
+// are preserved. Source retirement is a separate durable transaction;
+// this function never removes source files.
 struct MapStorageCopyResult
 {
   std::size_t copied=0,identical=0;
