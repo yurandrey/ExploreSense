@@ -24,6 +24,7 @@ expected = {
     ("app.organicmaps.terrain.AndroidTerrainIntegrationTest", "privateGeoidService"),
     ("app.organicmaps.terrain.AndroidTerrainIntegrationTest", "archiveDocumentPreviewAndVerification"),
     ("app.organicmaps.terrain.AndroidTerrainIntegrationTest", "archiveDocumentDemImport"),
+    ("app.organicmaps.terrain.AndroidTerrainIntegrationTest", "archiveDocumentDemBatchImport"),
     ("app.organicmaps.terrain.AndroidTerrainIntegrationTest", "bundledGeoidService"),
     ("app.organicmaps.terrain.AndroidTerrainIntegrationTest", "privateRasterCacheSettings"),
     ("app.organicmaps.terrain.AndroidTerrainIntegrationTest", "privateImportSelectionAndNativeRoute"),

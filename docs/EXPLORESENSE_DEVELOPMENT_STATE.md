@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Required Android selected DEM document batch regression (2027-01-01)
+
+Extend independent ZIP64 fixture to two canonical encoded GLO90 records. New mandatory ART test checks wrong pin, metadata index and duplicate rejection, cancellation before and between publications, exact completed prefix, verified resume and repeat, cross-quota preservation and render mutation epoch. Require 22 ART cases and packaged geoid audit. No user APK or release. New emulator pending; actual provider close/blocking behavior and physical removable media remain unqualified.
+
 ## Android one-product selected archive batch bridge (2027-01-01)
 
 Add pinned manifest index batch JNI, one read-only document descriptor and managed catalog lease, native whole-selection preflight and per-record publication, explicit completed/verified indices and stop index on cancellation/failure/unknown outcome. One render mutation epoch even for partial result; no postcommit cancellation. Callback contract nonblocking/nonthrowing/no reentry; callback exception converted to native failure to preserve completed prefix. No region-list UI or automatic dataset creation. Android multi-record fixture and new CI pending.

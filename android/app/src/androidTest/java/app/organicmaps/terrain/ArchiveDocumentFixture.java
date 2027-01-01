@@ -58,26 +58,35 @@ final class ArchiveDocumentFixture
   static void write(File file,String record,byte[] data,byte[] metadata)
       throws IOException,NoSuchAlgorithmException
   {
-    if(data.length>16*1024*1024 || metadata.length>4096)
+    write(file,java.util.Map.of(record,data),metadata);
+  }
+  static void write(File file,java.util.Map<String,byte[]> records,byte[] metadata)
+      throws IOException,NoSuchAlgorithmException
+  {
+    var sorted=new java.util.TreeMap<>(records);
+    if(sorted.isEmpty() || sorted.size()>4 || metadata.length>4096 ||
+        sorted.values().stream().anyMatch(data->data.length>16*1024*1024))
       throw new IOException("Fixture size limit");
     var manifest=new ByteArrayOutputStream();
     try(var out=new DataOutputStream(manifest))
     {
       out.writeBytes("ESPM1");out.write(new byte[32]);out.writeLong(261105);
-      out.writeInt(1);out.writeInt(2);text(out,"Fixture");text(out,"Fixture");
-      resource(out,3,record,data);resource(out,7,"dataset.esd",metadata);
+      out.writeInt(1);out.writeInt(sorted.size()+1);text(out,"Fixture");text(out,"Fixture");
+      for(var item:sorted.entrySet()) resource(out,3,item.getKey(),item.getValue());
+      resource(out,7,"dataset.esd",metadata);
       out.flush();out.write(hash(manifest.toByteArray()));
     }
     var zip=new ByteArrayOutputStream();
     var entries=new ArrayList<Entry>();
     entries.add(entry(zip,"manifest.espm",manifest.toByteArray()));
-    entries.add(entry(zip,"payload/0.bin",data));
-    entries.add(entry(zip,"payload/1.bin",metadata));
+    int index=0;
+    for(var data:sorted.values()) entries.add(entry(zip,"payload/"+index++ +".bin",data));
+    entries.add(entry(zip,"payload/"+index+".bin",metadata));
     long start=zip.size();
     for(var e:entries) central(zip,e);
     long size=zip.size()-start,footer=zip.size();
     le(zip,0x06064b50,4);le(zip,44,8);le(zip,0x032d,2);le(zip,45,2);
-    le(zip,0,4);le(zip,0,4);le(zip,3,8);le(zip,3,8);le(zip,size,8);le(zip,start,8);
+    le(zip,0,4);le(zip,0,4);le(zip,entries.size(),8);le(zip,entries.size(),8);le(zip,size,8);le(zip,start,8);
     le(zip,0x07064b50,4);le(zip,0,4);le(zip,footer,8);le(zip,1,4);
     le(zip,0x06054b50,4);le(zip,0,2);le(zip,0,2);le(zip,0xffff,2);le(zip,0xffff,2);
     le(zip,0xffffffffL,4);le(zip,0xffffffffL,4);le(zip,0,2);

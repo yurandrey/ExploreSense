@@ -127,6 +127,91 @@ public final class AndroidTerrainIntegrationTest
     }
   }
 
+  @Test public void archiveDocumentDemBatchImport() throws Exception
+  {
+    Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
+    String sourceId="ci-espack-batch-src-"+UUID.randomUUID();
+    String targetId="ci-espack-batch-dst-"+UUID.randomUUID();
+    var first=new TerrainTileKey(84,30);
+    var second=new TerrainTileKey(84,31);
+    File input=File.createTempFile("es-ci-batch-",".tif",context.getCacheDir());
+    File document=File.createTempFile("es-ci-batch-",".espack",context.getCacheDir());
+    try
+    {
+      var sourceDesc=new CopernicusStore.Description(CopernicusDged.Product.GLO90,
+          "archive batch fixture","synthetic",64L*1024*1024,
+          CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS);
+      var targetDesc=new CopernicusStore.Description(CopernicusDged.Product.GLO90,
+          "archive batch fixture","synthetic",96L*1024*1024,
+          CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS);
+      TerrainData.createCopernicus(context,sourceId,sourceDesc);
+      TerrainData.createCopernicus(context,targetId,targetDesc);
+      File root=new File(context.getFilesDir(),"terrain-datasets");
+      File source=new File(root,sourceId),target=new File(root,targetId);
+      var records=new java.util.TreeMap<String,byte[]>();
+      for(var key:java.util.List.of(first,second))
+      {
+        CopernicusTiffFixture.writeFixture(input,key,false,true,true,ByteOrder.LITTLE_ENDIAN,false,0);
+        assertTrue(TerrainData.importTile(context,sourceId,TerrainCatalog.Format.DGED,key,Uri.fromFile(input)));
+        String record=key.fileName().replace(".hgt",".estb");
+        records.put(record,java.nio.file.Files.readAllBytes(new File(source,record).toPath()));
+      }
+      ArchiveDocumentFixture.write(document,records,
+          java.nio.file.Files.readAllBytes(new File(source,"dataset.esd").toPath()));
+      Uri uri=androidx.core.content.FileProvider.getUriForFile(context,context.getPackageName()+".provider",document);
+      var review=ResourceArchiveDocuments.inspect(context,uri,false,()->false);
+      assertEquals(3,review.resourceCount());
+      String pin=review.manifestSha256();
+      File installedFirst=new File(target,records.firstKey());
+      File installedSecond=new File(target,records.lastKey());
+      int[] selection={0,1};
+      assertThrows(java.io.IOException.class,()->TerrainData.importArchiveBatch(context,targetId,selection,
+          uri,"0".repeat(64),()->false));
+      assertThrows(java.io.IOException.class,()->TerrainData.importArchiveBatch(context,targetId,new int[]{0,2},
+          uri,pin,()->false));
+      assertThrows(IllegalArgumentException.class,()->TerrainData.importArchiveBatch(context,targetId,new int[]{0,0},
+          uri,pin,()->false));
+      assertThrows(java.io.InterruptedIOException.class,()->TerrainData.importArchiveBatch(context,targetId,selection,
+          uri,pin,()->true));
+      assertFalse(installedFirst.exists());
+      assertFalse(installedSecond.exists());
+      long before=TerrainData.renderRevision();
+      var cancelled=TerrainData.importArchiveBatch(context,targetId,selection,uri,pin,installedFirst::exists);
+      assertEquals(app.organicmaps.sdk.terrain.NativeTerrain.ArchiveBatchState.CANCELLED,cancelled.state());
+      assertEquals(1,cancelled.stoppedAt());
+      assertEquals(java.util.List.of(0),cancelled.published());
+      assertTrue(cancelled.verifiedExisting().isEmpty());
+      assertTrue(installedFirst.isFile());
+      assertFalse(installedSecond.exists());
+      assertTrue(TerrainData.renderRevision()>before && (TerrainData.renderRevision()&1)==0);
+      var resumed=TerrainData.importArchiveBatch(context,targetId,selection,uri,pin,()->false);
+      assertEquals(app.organicmaps.sdk.terrain.NativeTerrain.ArchiveBatchState.COMPLETE,resumed.state());
+      assertEquals(-1,resumed.stoppedAt());
+      assertEquals(java.util.List.of(1),resumed.published());
+      assertEquals(java.util.List.of(0),resumed.verifiedExisting());
+      assertTrue(installedSecond.isFile());
+      TerrainData.verify(context,targetId);
+      var repeat=TerrainData.importArchiveBatch(context,targetId,selection,uri,pin,()->false);
+      assertEquals(app.organicmaps.sdk.terrain.NativeTerrain.ArchiveBatchState.COMPLETE,repeat.state());
+      assertTrue(repeat.published().isEmpty());
+      assertEquals(java.util.List.of(0,1),repeat.verifiedExisting());
+      assertEquals(96L*1024*1024,CopernicusStore.open(target).description().byteBudget());
+      assertEquals(2,CopernicusStore.open(target).coverage().tiles().size());
+      for(var item:records.entrySet())
+      {
+        byte[] imported=java.nio.file.Files.readAllBytes(new File(target,item.getKey()).toPath());
+        assertEquals(item.getValue().length,imported.length);
+        assertArrayEquals(java.util.Arrays.copyOfRange(item.getValue(),44,item.getValue().length),
+            java.util.Arrays.copyOfRange(imported,44,imported.length));
+      }
+    }
+    finally
+    {
+      if(input.exists() && !input.delete()) throw new java.io.IOException("DEM batch fixture cleanup");
+      if(document.exists() && !document.delete()) throw new java.io.IOException("Archive batch fixture cleanup");
+    }
+  }
+
   @Test public void privateGeoidService() throws Exception
   {
     Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
