@@ -525,6 +525,64 @@ public final class NativeTerrain
   private static native int nativeImportArchiveTile(String directory,int fd,int south,int west,boolean fine,
       byte[] pin,java.util.function.BooleanSupplier stop) throws IOException;
 
+  public enum ArchiveBatchState { COMPLETE, CANCELLED, FAILED, UNKNOWN_OUTCOME }
+  public record ArchiveBatchResult(ArchiveBatchState state,int stoppedAt,
+      java.util.List<Integer> published,java.util.List<Integer> verifiedExisting)
+  {
+    public ArchiveBatchResult
+    {
+      published=java.util.List.copyOf(published);
+      verifiedExisting=java.util.List.copyOf(verifiedExisting);
+    }
+  }
+
+  /** Worker-only one-product batch. Indices refer to the pinned canonical
+   * manifest, strictly increasing. Preflight failure throws before writes;
+   * later failure/cancellation returns the completed prefix and stop index.
+   * The cancellation supplier must be nonblocking, nonthrowing and must
+   * not reenter terrain services. Never cancel after native publication. */
+  public static ArchiveBatchResult importArchiveBatch(File directory,int fd,int[] indices,
+      String manifestSha256,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(directory==null || fd<0 || stop==null || indices==null ||
+        indices.length==0 || indices.length>180*360 || manifestSha256==null ||
+        !manifestSha256.matches("[0-9a-f]{64}"))
+      throw new IllegalArgumentException("Invalid archive batch review");
+    int[] selection=indices.clone();
+    for(int i=0;i<selection.length;i++)
+      if(selection[i]<0 || (i>0 && selection[i-1]>=selection[i]))
+        throw new IllegalArgumentException("Invalid archive batch indices");
+    byte[] digest=new byte[32];
+    for(int i=0;i<digest.length;i++)
+      digest[i]=(byte)Integer.parseInt(manifestSha256.substring(i*2,i*2+2),16);
+    java.util.function.BooleanSupplier cancelled=()->Thread.currentThread().isInterrupted() || stop.getAsBoolean();
+    if(cancelled.getAsBoolean()) throw new java.io.InterruptedIOException("Archive batch cancelled");
+    int[] values=nativeImportArchiveBatch(directory.getCanonicalPath(),fd,selection,digest,cancelled);
+    if(values==null || values.length!=selection.length+4 || values[0]<0 || values[0]>3 ||
+        values[2]<0 || values[3]<0 || values[2]>selection.length ||
+        values[3]>selection.length-values[2])
+      throw new IOException("Invalid archive batch result; review local inventory");
+    int completed=values[2]+values[3];
+    if((values[0]==0 && (completed!=selection.length || values[1]!=-1)) ||
+        (values[0]!=0 && (completed>=selection.length || values[1]!=selection[completed])))
+      throw new IOException("Invalid archive batch completion; review local inventory");
+    var published=new java.util.ArrayList<Integer>(values[2]);
+    var existing=new java.util.ArrayList<Integer>(values[3]);
+    var seen=new java.util.BitSet(completed);
+    for(int i=0;i<completed;i++)
+    {
+      int index=values[4+i];
+      int pos=java.util.Arrays.binarySearch(selection,0,completed,index);
+      if(pos<0 || seen.get(pos))
+        throw new IOException("Invalid archive batch prefix; review local inventory");
+      seen.set(pos);
+      (i<values[2]?published:existing).add(index);
+    }
+    return new ArchiveBatchResult(ArchiveBatchState.values()[values[0]],values[1],published,existing);
+  }
+  private static native int[] nativeImportArchiveBatch(String directory,int fd,int[] indices,
+      byte[] pin,java.util.function.BooleanSupplier stop) throws IOException;
+
   private static native int nativeImportDownloadedTile(String directory,int south,int west,String input,
       java.util.function.BooleanSupplier stop) throws IOException;
   private static native long nativeOpenSurface(String path,long cacheBytes) throws IOException;

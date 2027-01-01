@@ -293,6 +293,27 @@ public final class TerrainCatalog
     }
   }
 
+  /** One explicit batch into a managed destination, under a single
+   * catalog lock and native lease. Product is checked by the native model. */
+  app.organicmaps.sdk.terrain.NativeTerrain.ArchiveBatchResult importArchiveBatch(String id,
+      int[] indices,int fd,String manifestSha256,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      mutable();
+      var opened=active(id);
+      if(!production || opened.cop==null || !opened.cop.blocked())
+        throw new IOException("Archive import requires a managed ESD4 dataset");
+      calculating=true;
+      try
+      {
+        return app.organicmaps.sdk.terrain.NativeTerrain.importArchiveBatch(child(id),fd,indices,
+            manifestSha256,stop);
+      }
+      finally { calculating=false; }
+    }
+  }
+
   /** Reviewed provider downloads only. Manual imports retain their exact
    * conflict-comparison contract. Legacy encodings use the legacy importer. */
   boolean importDownloadedCopernicus(String id,TerrainTileKey key,File data,

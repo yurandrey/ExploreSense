@@ -237,6 +237,21 @@ public final class TerrainData
     finally { endRenderMutation(); }
   }
 
+  /** Worker-only batch; one mutation epoch for the entire selection. */
+  public static synchronized app.organicmaps.sdk.terrain.NativeTerrain.ArchiveBatchResult importArchiveBatch(
+      Context context,String id,int[] indices,Uri uri,String manifestSha256,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(indices==null || stop==null) throw new IllegalArgumentException("Missing archive batch selection");
+    int[] selection=indices.clone();
+    beginRenderMutation();
+    try
+    {
+      return ResourceArchiveDocuments.importBatch(context,uri,catalog(context),id,selection,manifestSha256,stop);
+    }
+    finally { endRenderMutation(); }
+  }
+
   public static synchronized TerrainDownload.Review prepareDownload(Context context,
       TerrainDownload.Provider provider,TerrainRegion region,long budget) throws IOException
   { return TerrainDownload.prepare(catalog(context),provider,region,budget); }

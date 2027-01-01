@@ -38,6 +38,25 @@ public final class ResourceArchiveDocuments
     }
   }
 
+  static NativeTerrain.ArchiveBatchResult importBatch(Context context,Uri uri,TerrainCatalog catalog,
+      String id,int[] indices,String manifestSha256,BooleanSupplier stop) throws IOException
+  {
+    if(context==null || uri==null || stop==null ||
+        !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme()))
+      throw new IllegalArgumentException("Expected selected content document");
+    if(Thread.currentThread().isInterrupted() || stop.getAsBoolean())
+      throw new InterruptedIOException("Archive batch cancelled");
+    try(var descriptor=context.getContentResolver().openFileDescriptor(uri,"r"))
+    {
+      if(descriptor==null) throw new IOException("Archive document unavailable");
+      return catalog.importArchiveBatch(id,indices,descriptor.getFd(),manifestSha256,stop);
+    }
+    catch(SecurityException denied)
+    {
+      throw new IOException("Archive document permission unavailable",denied);
+    }
+  }
+
   public static NativeTerrain.ResourceArchiveSummary inspect(Context context,Uri uri,
       boolean verify,BooleanSupplier stop) throws IOException
   {

@@ -337,6 +337,96 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeImpo
   return -1;
 }
 
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeImportArchiveBatch(
+    JNIEnv * env,jclass,jstring root,jint fd,jintArray selected,jbyteArray pin,jobject stop)
+{
+#ifndef _WIN32
+  std::stop_source cancellation;
+  try
+  {
+    std::unique_lock lock(g_importMutex,std::try_to_lock);
+    if(!lock.owns_lock()) throw std::runtime_error("DEM importer busy");
+    if(fd<0 || !stop || !pin || env->GetArrayLength(pin)!=32 || !selected)
+      throw std::invalid_argument("Invalid archive batch request");
+    auto const count=env->GetArrayLength(selected);
+    if(count<=0 || static_cast<std::size_t>(count)>CopernicusCatalog::kMaxTiles)
+      throw std::invalid_argument("Invalid archive batch size");
+    auto const directory=Path(env,root);
+    std::array<jbyte,32> expected{};
+    env->GetByteArrayRegion(pin,0,static_cast<jsize>(expected.size()),expected.data());
+    if(env->ExceptionCheck()) return nullptr;
+    std::vector<jint> input(static_cast<std::size_t>(count));
+    env->GetIntArrayRegion(selected,0,count,input.data());
+    if(env->ExceptionCheck()) return nullptr;
+    std::vector<std::size_t> indices;
+    indices.reserve(input.size());
+    for(auto index:input)
+    {
+      if(index<0 || (!indices.empty() && indices.back()>=static_cast<std::size_t>(index)))
+        throw std::invalid_argument("Invalid archive batch index");
+      indices.push_back(static_cast<std::size_t>(index));
+    }
+    auto cls=env->GetObjectClass(stop);
+    if(!cls) return nullptr;
+    auto method=env->GetMethodID(cls,"getAsBoolean","()Z");
+    env->DeleteLocalRef(cls);
+    if(!method) return nullptr;
+    auto checkpoint=[&] {
+      auto const cancelled=env->CallBooleanMethod(stop,method);
+      if(env->ExceptionCheck())
+      {
+        // Preserve the native partial result if a callback violates its
+        // nonthrowing contract. Before publication this is an IOException.
+        env->ExceptionClear();
+        throw std::runtime_error("Archive batch cancellation callback failed");
+      }
+      if(cancelled==JNI_TRUE)
+      {
+        cancellation.request_stop();
+        throw std::runtime_error("Archive batch cancelled");
+      }
+    };
+    auto const archive=OpenResourceArchiveDescriptor(fd,cancellation.get_token(),checkpoint);
+    auto const digest=portable_hash::Sha256(exploresense::api::EncodeResourcePackage(archive.Manifest()));
+    if(!std::equal(digest.begin(),digest.end(),expected.begin(),
+        [](std::uint8_t a,jbyte b){return a==static_cast<std::uint8_t>(b);}))
+      throw std::runtime_error("Reviewed archive manifest changed");
+    // Reserve result transport before any irreversible publication.
+    std::vector<jint> values(input.size()+4,-1);
+    auto output=env->NewIntArray(static_cast<jsize>(values.size()));
+    if(!output) return nullptr;
+    auto const result=ImportSelectedDemArchive(directory,archive,indices,cancellation.get_token(),checkpoint);
+    switch(result.state)
+    {
+    case DemBatchState::Complete: values[0]=0;break;
+    case DemBatchState::Cancelled: values[0]=1;break;
+    case DemBatchState::Failed: values[0]=2;break;
+    case DemBatchState::UnknownOutcome: values[0]=3;break;
+    }
+    if(result.stoppedAt) values[1]=static_cast<jint>(*result.stoppedAt);
+    values[2]=static_cast<jint>(result.published.size());
+    values[3]=static_cast<jint>(result.verifiedExisting.size());
+    std::size_t pos=4;
+    for(auto index:result.published) values[pos++]=static_cast<jint>(index);
+    for(auto index:result.verifiedExisting) values[pos++]=static_cast<jint>(index);
+    // No cancellation check after publication, even for the last tile.
+    env->SetIntArrayRegion(output,0,static_cast<jsize>(values.size()),values.data());
+    return output;
+  }
+  catch(std::bad_alloc const &) { Raise(env,"java/lang/OutOfMemoryError","Archive batch allocation"); }
+  catch(...)
+  {
+    if(cancellation.stop_requested())
+      Raise(env,"java/io/InterruptedIOException","Archive batch cancelled before publication");
+    else Raise(env,"java/io/IOException","Archive batch preflight failed or review changed");
+  }
+#else
+  (void)root;(void)fd;(void)selected;(void)pin;(void)stop;
+  Raise(env,"java/io/IOException","Document descriptor unavailable on this platform");
+#endif
+  return nullptr;
+}
+
 JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeImportDownloadedTile(
     JNIEnv * env,jclass,jstring root,jint south,jint west,jstring input,jobject stop)
 {

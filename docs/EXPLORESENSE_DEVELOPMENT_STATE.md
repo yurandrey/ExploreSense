@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Android one-product selected archive batch bridge (2027-01-01)
+
+Add pinned manifest index batch JNI, one read-only document descriptor and managed catalog lease, native whole-selection preflight and per-record publication, explicit completed/verified indices and stop index on cancellation/failure/unknown outcome. One render mutation epoch even for partial result; no postcommit cancellation. Callback contract nonblocking/nonthrowing/no reentry; callback exception converted to native failure to preserve completed prefix. No region-list UI or automatic dataset creation. Android multi-record fixture and new CI pending.
+
 ## Cooperative cancellation of selected DEM archive batches (2027-01-01)
 
 41f7272 Android emulator 53170999591 passed (21 mandatory ART cases), Repository 53170999533 passed. Extend native selected batch import with synchronous checkpoints in preflight, existing record verification, staging and before each publication; no postcommit cancellation. Preserve explicit completed indices and stopped index when cancellation follows a successful record. Native regression cancels after first publication and resumes by verifying the existing prefix. Android batch adapter pending; new Core checks pending.
