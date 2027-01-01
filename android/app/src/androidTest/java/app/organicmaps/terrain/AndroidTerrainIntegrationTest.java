@@ -67,6 +67,66 @@ public final class AndroidTerrainIntegrationTest
     }
   }
 
+  @Test public void archiveDocumentDemImport() throws Exception
+  {
+    Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
+    String sourceId="ci-espack-source-"+UUID.randomUUID();
+    String targetId="ci-espack-target-"+UUID.randomUUID();
+    var key=new TerrainTileKey(84,30);
+    File input=File.createTempFile("es-ci-pack-dem-",".tif",context.getCacheDir());
+    File document=File.createTempFile("es-ci-dem-",".espack",context.getCacheDir());
+    try
+    {
+      CopernicusTiffFixture.writeFixture(input,key,false,true,true,ByteOrder.LITTLE_ENDIAN,false,0);
+      var sourceDesc=new CopernicusStore.Description(CopernicusDged.Product.GLO90,
+          "archive integration fixture","synthetic",64L*1024*1024,
+          CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS);
+      var targetDesc=new CopernicusStore.Description(CopernicusDged.Product.GLO90,
+          "archive integration fixture","synthetic",96L*1024*1024,
+          CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS);
+      TerrainData.createCopernicus(context,sourceId,sourceDesc);
+      TerrainData.createCopernicus(context,targetId,targetDesc);
+      assertTrue(TerrainData.importTile(context,sourceId,TerrainCatalog.Format.DGED,key,Uri.fromFile(input)));
+      File root=new File(context.getFilesDir(),"terrain-datasets");
+      File source=new File(root,sourceId),target=new File(root,targetId);
+      String record=key.fileName().replace(".hgt",".estb");
+      ArchiveDocumentFixture.write(document,record,
+          java.nio.file.Files.readAllBytes(new File(source,record).toPath()),
+          java.nio.file.Files.readAllBytes(new File(source,"dataset.esd").toPath()));
+      Uri uri=androidx.core.content.FileProvider.getUriForFile(context,context.getPackageName()+".provider",document);
+      var review=ResourceArchiveDocuments.inspect(context,uri,false,()->false);
+      assertEquals(2,review.resourceCount());
+      assertEquals(64,review.manifestSha256().length());
+      File installed=new File(target,record);
+      assertThrows(java.io.IOException.class,()->TerrainData.importArchiveTile(context,targetId,key,uri,
+          "0".repeat(64),()->false));
+      assertFalse(installed.exists());
+      assertThrows(java.io.InterruptedIOException.class,()->TerrainData.importArchiveTile(context,targetId,key,
+          uri,review.manifestSha256(),()->true));
+      assertFalse(installed.exists());
+      long before=TerrainData.renderRevision();
+      assertTrue(TerrainData.importArchiveTile(context,targetId,key,uri,review.manifestSha256(),()->false));
+      assertTrue(installed.isFile());
+      assertTrue(TerrainData.renderRevision()>before && (TerrainData.renderRevision()&1)==0);
+      TerrainData.verify(context,targetId);
+      assertFalse(TerrainData.importArchiveTile(context,targetId,key,uri,review.manifestSha256(),()->false));
+      assertEquals(96L*1024*1024,CopernicusStore.open(target).description().byteBudget());
+      assertEquals(1,CopernicusStore.open(target).coverage().tiles().size());
+      byte[] original=java.nio.file.Files.readAllBytes(new File(source,record).toPath());
+      byte[] imported=java.nio.file.Files.readAllBytes(installed.toPath());
+      assertEquals(original.length,imported.length);
+      assertArrayEquals(java.util.Arrays.copyOfRange(original,44,original.length),
+          java.util.Arrays.copyOfRange(imported,44,imported.length));
+      assertThrows(java.io.IOException.class,()->TerrainData.importArchiveTile(context,targetId,
+          new TerrainTileKey(84,31),uri,review.manifestSha256(),()->false));
+    }
+    finally
+    {
+      if(input.exists() && !input.delete()) throw new java.io.IOException("DEM fixture cleanup");
+      if(document.exists() && !document.delete()) throw new java.io.IOException("Archive fixture cleanup");
+    }
+  }
+
   @Test public void privateGeoidService() throws Exception
   {
     Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();

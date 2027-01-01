@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Required Android document DEM import regression (2027-01-01)
+
+Independent small ZIP64 instrumentation fixture from real encoded ESD4/EST4 bytes; test wrong manifest pin, cancellation before install, cross-quota direct content document import, verified repeat, destination budget and identical compressed body, absent coordinate rejection, mutation revision. Mandatory 21 ART cases requested. No user APK or release. New emulator and core checks pending.
+
 ## Android selected DEM tile document import (2027-01-01)
 
 Add canonical manifest SHA-256 pin to preview, reopen selected content URI and select explicit tile coordinates/product in native importer, verify pin plus payload/model, maintain destination quota, no archive-sized copy or postcommit cancellation. TerrainData mutation epoch and managed TerrainCatalog lock guard import; no implicit selection or network. Single selected tile only; Android import runtime fixture, actual region/resource list UI, batch Android import, map registration bridge, export to SAF and provider cleanup pending. New CI pending.
