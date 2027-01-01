@@ -22,6 +22,7 @@ expected = {
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "productionDownloadUsesNativeImportAndCancellation"),
     ("app.organicmaps.terrain.NativeTerrainBridgeTest", "nativeGeoidCachePreservesDatumAndInvalidates"),
     ("app.organicmaps.terrain.AndroidTerrainIntegrationTest", "privateGeoidService"),
+    ("app.organicmaps.terrain.AndroidTerrainIntegrationTest", "archiveDocumentPreviewAndVerification"),
     ("app.organicmaps.terrain.AndroidTerrainIntegrationTest", "bundledGeoidService"),
     ("app.organicmaps.terrain.AndroidTerrainIntegrationTest", "privateRasterCacheSettings"),
     ("app.organicmaps.terrain.AndroidTerrainIntegrationTest", "privateImportSelectionAndNativeRoute"),

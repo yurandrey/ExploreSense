@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "exploresense_platform/file_terrain.hpp"
+#include "exploresense_platform/file_resource_package.hpp"
 #include "exploresense_platform/file_terrain_cache.hpp"
 #include "terrain/terrain_copernicus_surface.hpp"
 #include "terrain/terrain_raster.hpp"
@@ -227,6 +228,52 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativ
   catch(...) { Raise(env,"java/io/IOException","Viewshed tile failed"); }
   return nullptr;
 }
+JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeInspectResourceArchive(
+    JNIEnv * env,jclass,jint fd,jboolean verify,jobject stop)
+{
+#ifndef _WIN32
+  // Synchronous worker call; no session registry, no retained JNI
+  // references or callback after the descriptor-backed reader dies.
+  try
+  {
+    if(fd<0 || !stop) throw std::invalid_argument("Invalid archive document");
+    auto cls=env->GetObjectClass(stop);
+    if(!cls) return nullptr;
+    auto method=env->GetMethodID(cls,"getAsBoolean","()Z");
+    env->DeleteLocalRef(cls);
+    if(!method) return nullptr;
+    auto checkpoint=[&] {
+      auto const cancelled=env->CallBooleanMethod(stop,method);
+      if(env->ExceptionCheck()) throw std::runtime_error("Archive checkpoint exception");
+      if(cancelled==JNI_TRUE)
+      {
+        Raise(env,"java/io/InterruptedIOException","Archive inspection cancelled");
+        throw std::runtime_error("Archive inspection cancelled");
+      }
+    };
+    auto const archive=OpenResourceArchiveDescriptor(fd,{},checkpoint);
+    auto const & manifest=archive.Manifest();
+    if(manifest.mapVersion>static_cast<std::uint64_t>(std::numeric_limits<jlong>::max()))
+      throw std::invalid_argument("Archive catalog version out of range");
+    if(verify==JNI_TRUE) archive.VerifyAll();
+    checkpoint();
+    std::array<jlong,4> const values{static_cast<jlong>(manifest.mapVersion),
+        static_cast<jlong>(manifest.regions.size()),static_cast<jlong>(manifest.resources.size()),
+        static_cast<jlong>(exploresense::api::ValidateResourcePackage(manifest))};
+    auto result=env->NewLongArray(static_cast<jsize>(values.size()));
+    if(result) env->SetLongArrayRegion(result,0,static_cast<jsize>(values.size()),values.data());
+    return result;
+  }
+  catch(std::bad_alloc const &) { Raise(env,"java/lang/OutOfMemoryError","Archive metadata allocation"); }
+  catch(std::invalid_argument const &) { Raise(env,"java/io/IOException","Unsupported or malformed archive document"); }
+  catch(...) { Raise(env,"java/io/IOException","Archive inspection failed"); }
+#else
+  (void)fd;(void)verify;(void)stop;
+  Raise(env,"java/io/IOException","Document descriptor unavailable on this platform");
+#endif
+  return nullptr;
+}
+
 JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeImportDownloadedTile(
     JNIEnv * env,jclass,jstring root,jint south,jint west,jstring input,jobject stop)
 {

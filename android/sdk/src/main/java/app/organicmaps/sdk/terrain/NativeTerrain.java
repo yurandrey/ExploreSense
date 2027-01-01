@@ -473,6 +473,25 @@ public final class NativeTerrain
       default -> throw new IOException("Unknown DEM import status");
     };
   }
+  /** Worker-only metadata preview or complete verification of a borrowed
+   * seekable descriptor. The caller retains ownership. No installation. */
+  public record ResourceArchiveSummary(long mapVersion,int regionCount,int resourceCount,
+      long payloadBytes,boolean payloadVerified) {}
+  public static ResourceArchiveSummary inspectResourceArchive(int fd,boolean verify,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(fd<0 || stop==null) throw new IllegalArgumentException("Invalid archive document");
+    java.util.function.BooleanSupplier cancelled=()->Thread.currentThread().isInterrupted() || stop.getAsBoolean();
+    if(cancelled.getAsBoolean()) throw new java.io.InterruptedIOException("Archive inspection cancelled");
+    long[] values=nativeInspectResourceArchive(fd,verify,cancelled);
+    if(cancelled.getAsBoolean()) throw new java.io.InterruptedIOException("Archive inspection cancelled");
+    if(values==null || values.length!=4) throw new IOException("Invalid archive summary");
+    return new ResourceArchiveSummary(values[0],Math.toIntExact(values[1]),Math.toIntExact(values[2]),
+        values[3],verify);
+  }
+  private static native long[] nativeInspectResourceArchive(int fd,boolean verify,
+      java.util.function.BooleanSupplier stop) throws IOException;
+
   private static native int nativeImportDownloadedTile(String directory,int south,int west,String input,
       java.util.function.BooleanSupplier stop) throws IOException;
   private static native long nativeOpenSurface(String path,long cacheBytes) throws IOException;

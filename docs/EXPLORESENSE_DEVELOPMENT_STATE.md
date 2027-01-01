@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Android content document archive preview (2027-01-01)
+
+Add NativeTerrain descriptor inspection JNI and ResourceArchiveDocuments ContentResolver adapter, read-only selected content URI, no filesystem path resolution or whole-archive copy. Metadata-only preview explicitly unverified; optional full payload CRC/SHA verification, cooperative cancellation on descriptor reads, deterministic fd lifetime. Independent 670-byte canonical fixture via actual Android FileProvider content URI verifies counts, cancellation, payload corruption and scheme rejection; add mandatory 20th ART case and request emulator check (no user APK). This is document preview/verification, not actual SAF picker, resource installation or document output integration; cloud provider behavior and blocking reads remain provider limitations. New checks pending.
+
 ## Descriptor archive transport and exact size (2027-01-01)
 
 89d6348 Core 53159207288 all jobs passed, native resource storage 53159207477 including mounted exFAT passed, Repository 53159207213 passed. Add exact archive length preflight and native POSIX seekable document descriptor read/write (dup CLOEXEC, positional I/O, no existing-file truncation, fsync and verified readback). Tests cover caller ownership/offset, direct import, nonseekable rejection, partial cancellation, >4GiB size calculation. Provider owner must discard newly created partial output on failure; no Android SAF adapter, atomic provider commit, actual large-file transfer or UI yet. CI pending.

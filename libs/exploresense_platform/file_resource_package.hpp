@@ -26,7 +26,10 @@ api::ResourceZip OpenResourceArchiveFile(std::filesystem::path const & path,
 // pread, so neither the original nor copied descriptor's offset changes.
 // Caller must ensure immutable contents for archive lifetime. No path,
 // extraction, or full archive copy. Reject pipe/unknown-size providers.
-api::ResourceZip OpenResourceArchiveDescriptor(int fd,std::stop_token stop={});
+// Optional checkpoint runs on the reading thread; any captured state
+// must outlive the returned ResourceZip and all reads.
+api::ResourceZip OpenResourceArchiveDescriptor(int fd,std::stop_token stop={},
+    std::function<void()> checkpoint={});
 // Write only to an exclusively owned NEW EMPTY read/write document,
 // with positional I/O, fsync and complete readback. No truncation or
 // overwrite of existing documents. On failure it may contain partial

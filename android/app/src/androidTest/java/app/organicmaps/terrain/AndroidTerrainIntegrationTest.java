@@ -18,6 +18,55 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public final class AndroidTerrainIntegrationTest
 {
+  @Test public void archiveDocumentPreviewAndVerification() throws Exception
+  {
+    Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
+    File file=new File(context.getCacheDir(),"archive-ci-"+UUID.randomUUID()+".espack");
+    // Independent canonical ZIP64 fixture: Python struct/hashlib/zipfile,
+    // one synthetic four-byte map resource. No production MWM claim.
+    byte[] bytes=android.util.Base64.decode(
+        "UEsDBC0ACAAAAAAAIQAAAAAA//////////8NABQAbWFuaWZlc3QuZXNwbQEAEAAAAAAAAAAAAAAAAAAAAAAARVNQ" +
+        "TTEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/vxAAAAAQAAAAEAAAAHRml4dHVyZQAAAAdG" +
+        "aXh0dXJlAQAAAAZDb01hcHMAAAAHRml4dHVyZQAAAAYyNjExMDUAAAAIT0RiTC0xLjAAAAARU3ludGhldGljIGZp" +
+        "eHR1cmUAAAAAAAAABNwRFM0HSRS9hyzB+aI+yRDqIgO8eXeasuF9oleCpiT8AAAAAQAAAACJuLIeratJK8Kd1ths" +
+        "P8kNyw3wTCXcSCmYY8ZNBIi1y1BLBwh2Km+53AAAAAAAAADcAAAAAAAAAFBLAwQtAAgAAAAAACEAAAAAAP//////" +
+        "////DQAUAHBheWxvYWQvMC5iaW4BABAAAAAAAAAAAAAAAAAAAAAAAGFiYwBQSwcIUGhdpwQAAAAAAAAABAAAAAAA" +
+        "AABQSwECLQMtAAgAAAAAACEAdipvuf//////////DQAcAAAAAAAAAAAApIH/////bWFuaWZlc3QuZXNwbQEAGADc" +
+        "AAAAAAAAANwAAAAAAAAAAAAAAAAAAABQSwECLQMtAAgAAAAAACEAUGhdp///////////DQAcAAAAAAAAAAAApIH/" +
+        "////cGF5bG9hZC8wLmJpbgEAGAAEAAAAAAAAAAQAAAAAAAAAMwEAAAAAAABQSwYGLAAAAAAAAAAtAy0AAAAAAAAA" +
+        "AAACAAAAAAAAAAIAAAAAAAAArgAAAAAAAACOAQAAAAAAAFBLBgcAAAAAPAIAAAAAAAABAAAAUEsFBgAAAAD/////" +
+        "//////////8AAA==",android.util.Base64.DEFAULT);
+    try
+    {
+      try(var out=new java.io.FileOutputStream(file)) {out.write(bytes);}
+      Uri uri=androidx.core.content.FileProvider.getUriForFile(context,context.getPackageName()+".provider",file);
+      var preview=ResourceArchiveDocuments.inspect(context,uri,false,()->false);
+      assertEquals(261105L,preview.mapVersion());
+      assertEquals(1,preview.regionCount());
+      assertEquals(1,preview.resourceCount());
+      assertEquals(4L,preview.payloadBytes());
+      assertFalse(preview.payloadVerified());
+      var verified=ResourceArchiveDocuments.inspect(context,uri,true,()->false);
+      assertTrue(verified.payloadVerified());
+      assertThrows(java.io.InterruptedIOException.class,
+          ()->ResourceArchiveDocuments.inspect(context,uri,true,()->true));
+      var calls=new java.util.concurrent.atomic.AtomicInteger();
+      assertThrows(java.io.InterruptedIOException.class,
+          ()->ResourceArchiveDocuments.inspect(context,uri,true,()->calls.incrementAndGet()>4));
+      bytes[370]^=1; // corrupt stored payload, leave manifest and footer intact
+      try(var out=new java.io.FileOutputStream(file)) {out.write(bytes);}
+      assertFalse(ResourceArchiveDocuments.inspect(context,uri,false,()->false).payloadVerified());
+      assertThrows(java.io.IOException.class,
+          ()->ResourceArchiveDocuments.inspect(context,uri,true,()->false));
+      assertThrows(IllegalArgumentException.class,
+          ()->ResourceArchiveDocuments.inspect(context,Uri.fromFile(file),false,()->false));
+    }
+    finally
+    {
+      if(file.exists() && !file.delete()) throw new java.io.IOException("Archive test cleanup");
+    }
+  }
+
   @Test public void privateGeoidService() throws Exception
   {
     Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();

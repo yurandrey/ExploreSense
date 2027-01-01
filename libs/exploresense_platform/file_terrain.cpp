@@ -498,7 +498,8 @@ namespace
 class ArchiveDescriptor
 {
 public:
-  explicit ArchiveDescriptor(int fd,bool writing)
+  explicit ArchiveDescriptor(int fd,bool writing,std::function<void()> checkpoint={})
+    :m_checkpoint(std::move(checkpoint))
   {
     static_assert(sizeof(off_t)>=8,"Resource archives require 64-bit file offsets");
     if(fd<0) throw std::invalid_argument("Invalid archive descriptor");
@@ -541,6 +542,7 @@ public:
       throw std::runtime_error("Archive descriptor read range");
     while(!bytes.empty())
     {
+      if(m_checkpoint) m_checkpoint();
       auto const n=pread(m_fd,bytes.data(),std::min(bytes.size(),api::kPackageTransferChunk),
           static_cast<off_t>(offset));
       if(n<0 && errno==EINTR) continue;
@@ -571,12 +573,15 @@ public:
 private:
   int m_fd=-1;
   std::uint64_t m_size=0;
+  std::function<void()> m_checkpoint;
 };
 }
-api::ResourceZip OpenResourceArchiveDescriptor(int fd,std::stop_token stop)
+api::ResourceZip OpenResourceArchiveDescriptor(int fd,std::stop_token stop,
+    std::function<void()> checkpoint)
 {
   CheckCancelled(stop);
-  auto reader=std::make_shared<ArchiveDescriptor>(fd,false);
+  if(checkpoint) checkpoint();
+  auto reader=std::make_shared<ArchiveDescriptor>(fd,false,std::move(checkpoint));
   return api::ResourceZip::Open(reader->Size(),
       [reader](std::uint64_t offset,std::span<std::uint8_t> bytes){reader->Read(offset,bytes);},stop);
 }
