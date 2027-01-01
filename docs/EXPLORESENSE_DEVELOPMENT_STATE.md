@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Selective archives — native file export and encoded DEM import (2027-01-01)
+
+1cfa865 Core 53143541206 all three passed; Linux independent Python ZIP64 test passed. Add native file adapters reusing exclusive stage and flush, archive full readback, no-replace publication; POSIX hard-link support required (FAT/exFAT/SAF not yet qualified), uncertain publication reconciled. Add single-record typed DEM import into initialized exact matching ESD4 dataset with metadata, SHA/CRC/native block verification, cooperative lock/quota and verified identical skip, no overwrite. Real encoded fixture integration tests, CI pending. Regional manifest assembly, bulk import, map/imagery and UI still open; no APK.
+
 ## Selective archive interoperability check (2027-01-01)
 
 Add CTest with Python standard-library ZIP reader for the actual C++ fixture, independent CRC, payload, manifest digest, entry flags and ZIP64 footer checks. Optional when Python interpreter not installed, expected in CI. Full large-file physical transfer and resource-specific installation still pending.

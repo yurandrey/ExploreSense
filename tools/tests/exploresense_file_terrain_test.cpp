@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "exploresense_platform/file_terrain.hpp"
+#include "exploresense_platform/file_resource_package.hpp"
 #include "exploresense_platform/workspace_layout.hpp"
 #include "terrain/terrain_copernicus_surface.hpp"
 #include "portable_hash/sha256.hpp"
 #include "exploresense_tiff_fixture.hpp"
 #include "../portable-core/virtual_reference_network.hpp"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -110,6 +112,79 @@ int main()
         "Existing tile never overwritten");
   auto const populatedIdentity=identity();
   Check(populatedIdentity!=emptyIdentity && identity()==populatedIdentity,"Content identity changes on publication, stable on reopen");
+  {
+    namespace api=exploresense::api;
+    auto const parent=fs::canonical(temp.path);
+    auto const archivePath=parent/"selected.espack";
+    // Fixture is small; production exporter uses immutable positional reads.
+    std::vector<std::uint8_t> record(static_cast<std::size_t>(fs::file_size(root/key.RecordName())));
+    {
+      std::ifstream in(root/key.RecordName(),std::ios::binary);
+      in.read(reinterpret_cast<char *>(record.data()),static_cast<std::streamsize>(record.size()));
+      Check(static_cast<bool>(in),"Read encoded fixture");
+    }
+    auto const & meta=manifest.Bytes();
+    api::ResourcePackage selection{portable_hash::Sha256(meta),261105,{{"Region","Region"}},
+        {{api::PackageKind::Dem90,"Copernicus",key.RecordName(),"fixture","Copernicus DEM",
+            "Copernicus",record.size(),portable_hash::Sha256(record),{0}},
+         {api::PackageKind::Dem90Metadata,"Copernicus","dataset.esd","fixture","Copernicus DEM",
+            "Copernicus",meta.size(),portable_hash::Sha256(meta),{0}}}};
+    auto const source=[&](std::size_t index,std::uint64_t offset,std::span<std::uint8_t> out){
+      auto const & data=index==0?record:meta;
+      std::copy_n(data.data()+static_cast<std::size_t>(offset),out.size(),out.data());
+    };
+    Check(ExportResourceArchiveFile(archivePath,selection,source)==TerrainPublication::Published,
+          "Publish selected archive");
+    Check(ExportResourceArchiveFile(archivePath,selection,source)==TerrainPublication::AlreadyExists,
+          "Export never replaces existing archive");
+    auto const archive=OpenResourceArchiveFile(archivePath);
+    Check(archive.Manifest()==selection,"Reopen actual archive manifest");
+    auto const target=parent/"archive-dem";
+    fs::create_directory(target);
+    Check(InitializeTerrainDataset(target,manifest)==TerrainPublication::Published,
+          "Initialize archive target");
+    Check(ImportTerrainArchiveRecord(target,archive,0)==TerrainPublication::Published,
+          "Import encoded DEM from archive");
+    Check(ImportTerrainArchiveRecord(target,archive,0)==TerrainPublication::AlreadyExists,
+          "Verify identical archive import without duplicates");
+    {
+      auto dir=std::make_shared<FileTerrainDirectory>(target);
+      CopernicusCatalog catalog(dir,0);
+      Check(catalog.ContentIdentity()==populatedIdentity &&
+          std::abs(catalog.Sample(key,10,10).heightMeters-123.4)<1e-8,
+          "Archive import preserves identity and height");
+    }
+    Reject([&]{(void)ImportTerrainArchiveRecord(target,archive,1);},"Metadata cannot import as tile");
+    auto const wrongTarget=parent/"archive-wrong";
+    fs::create_directory(wrongTarget);
+    auto const wrongManifest=CopernicusManifest::Create(CopernicusProduct::Glo90,
+        CopernicusLayout::ClosedDged,u"other release",u"synthetic test",32*1024*1024);
+    Check(InitializeTerrainDataset(wrongTarget,wrongManifest)==TerrainPublication::Published,
+          "Initialize incompatible archive target");
+    Reject([&]{(void)ImportTerrainArchiveRecord(wrongTarget,archive,0);},"Incompatible archive binding");
+    Check(!fs::exists(wrongTarget/key.RecordName()),"No incompatible record published");
+    auto const failurePath=parent/"failed.espack";
+    record[0]^=1;
+    Reject([&]{(void)ExportResourceArchiveFile(failurePath,selection,source);},"Changed export input");
+    Check(!fs::exists(failurePath),"Failed export not published");
+    record[0]^=1;
+    std::stop_source archiveStop;archiveStop.request_stop();
+    Reject([&]{(void)ExportResourceArchiveFile(failurePath,selection,source,archiveStop.get_token());},
+          "Cancelled export");
+    for(auto const & entry:fs::directory_iterator(parent))
+      Check(!entry.path().filename().string().starts_with(".espack-stage-"),"No orphan archive stage");
+    auto const conflictingTarget=parent/"archive-conflict";
+    fs::create_directory(conflictingTarget);
+    Check(InitializeTerrainDataset(conflictingTarget,manifest)==TerrainPublication::Published &&
+          PublishTerrainTile(conflictingTarget,key,FlatGrid(key,888))==TerrainPublication::Published,
+          "Initialize archive conflict");
+    Reject([&]{(void)ImportTerrainArchiveRecord(conflictingTarget,archive,0);},"Archive conflict not replaced");
+    {
+      auto dir=std::make_shared<FileTerrainDirectory>(conflictingTarget);
+      CopernicusCatalog catalog(dir,0);
+      Check(catalog.Sample(key,10,10).heightMeters==888,"Conflicting installed data preserved");
+    }
+  }
   {
     // A second trusted filesystem workspace simulates offline transfer.
     auto const parent=temp.path/"other-device";

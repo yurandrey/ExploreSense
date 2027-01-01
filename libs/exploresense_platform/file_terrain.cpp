@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "exploresense_platform/file_terrain.hpp"
+#include "exploresense_platform/file_resource_package.hpp"
 #include "exploresense_platform/local_file_ops.hpp"
 #include "terrain/terrain_copernicus_import.hpp"
 #include "terrain/terrain_io_adapters.hpp"
@@ -389,6 +390,168 @@ TerrainPublication CopyTerrainRecord(fs::path const & source,fs::path const & de
     verified->VerifyAll(stop);
   }
   return Publish(stage,to->Root()/key.RecordName(),stop);
+}
+
+// Use the same native exclusive stage/flush primitives as DEM import.
+// The archive API itself remains independent of the terrain algorithms.
+namespace
+{
+constexpr std::uint64_t kArchiveFileLimit=api::kMaxPackagePayload+
+    api::kMaxPackageManifest+128ULL*1024*1024;
+
+fs::path PackageStagePath(fs::path const & root)
+{
+  for(unsigned i=0;i<1024;++i)
+  {
+    auto path=root/(".espack-stage-"+std::to_string(i)+".tmp");
+    if(IsMissing(path)) return path;
+  }
+  throw std::runtime_error("Too many interrupted archive stages");
+}
+
+TerrainPublication PublishWithoutReplacement(NativeStage & stage,fs::path const & target,
+    std::stop_token stop)
+{
+  CheckCancelled(stop);
+  // No cancellation after this point. POSIX link is atomic and refuses
+  // an existing destination, unlike ordinary rename. On filesystems
+  // without hard links, fail rather than risk replacing an existing file.
+#ifdef _WIN32
+  if(!MoveFileExW(stage.Path().c_str(),target.c_str(),MOVEFILE_WRITE_THROUGH))
+  {
+    auto const error=GetLastError();
+    if(error==ERROR_ALREADY_EXISTS || error==ERROR_FILE_EXISTS)
+      return TerrainPublication::AlreadyExists;
+    stage.Retain();
+    return TerrainPublication::UnknownOutcome;
+  }
+  stage.Retain();
+#else
+  if(link(stage.Path().c_str(),target.c_str())!=0)
+  {
+    if(errno==EEXIST) return TerrainPublication::AlreadyExists;
+    throw std::runtime_error("Archive publication needs same-filesystem no-replace link support");
+  }
+  stage.Retain();
+  if(unlink(stage.Path().c_str())!=0) return TerrainPublication::UnknownOutcome;
+#endif
+  return SyncDirectory(target.parent_path())?TerrainPublication::Published:
+      TerrainPublication::UnknownOutcome;
+}
+
+Sha256Digest HashResource(IHeightBlockReader const & reader,std::stop_token stop)
+{
+  portable_hash::Sha256Stream hash;
+  std::array<std::uint8_t,api::kPackageTransferChunk> buffer{};
+  for(std::uint64_t offset=0;offset<reader.Size();)
+  {
+    CheckCancelled(stop);
+    auto const n=static_cast<std::size_t>(
+        std::min<std::uint64_t>(buffer.size(),reader.Size()-offset));
+    auto chunk=std::span(buffer).first(n);
+    reader.Read(offset,chunk);hash.Update(chunk);offset+=n;
+  }
+  CheckCancelled(stop);
+  return hash.Digest();
+}
+}  // namespace
+
+api::ResourceZip OpenResourceArchiveFile(fs::path const & path,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto reader=OpenLocal(path,{},kArchiveFileLimit);
+  return api::ResourceZip::Open(reader->Size(),
+      [reader](std::uint64_t offset,std::span<std::uint8_t> bytes){reader->Read(offset,bytes);},stop);
+}
+
+TerrainPublication ExportResourceArchiveFile(fs::path const & target,
+    api::ResourcePackage const & package,api::PackageResourceRead const & read,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if(!target.is_absolute() || target.filename().empty() || target.extension()!=".espack" ||
+     !fs::is_directory(target.parent_path()) || fs::canonical(target.parent_path())!=target.parent_path())
+    throw std::invalid_argument("Archive requires a trusted canonical destination and .espack extension");
+  if(!IsMissing(target)) return TerrainPublication::AlreadyExists;
+  NativeStage stage(PackageStagePath(target.parent_path()),kArchiveFileLimit);
+  auto const size=api::WriteResourceZip(package,read,[&](std::span<std::uint8_t const> bytes){
+    stage.Write(stage.Size(),bytes);
+  },stop);
+  if(stage.Size()!=size) throw std::runtime_error("Archive stage size mismatch");
+  stage.Flush();stage.Close();
+  {
+    auto const result=OpenResourceArchiveFile(stage.Path(),stop);
+    if(result.Manifest()!=package) throw std::runtime_error("Archive manifest readback differs");
+    result.VerifyAll(stop);
+  }
+  return PublishWithoutReplacement(stage,target,stop);
+}
+
+TerrainPublication ImportTerrainArchiveRecord(fs::path const & root,api::ResourceZip const & archive,
+    std::size_t index,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto const & resources=archive.Manifest().resources;
+  if(index>=resources.size()) throw std::invalid_argument("Missing archive record");
+  auto const & resource=resources[index];
+  using api::PackageKind;
+  if(resource.provider!="Copernicus" ||
+     (resource.kind!=PackageKind::Dem30 && resource.kind!=PackageKind::Dem90))
+    throw std::invalid_argument("Not a supported encoded Copernicus record");
+  // Only the canonical tile name is used, never a path from the archive.
+  auto const key=ParseRecordName(resource.key);
+  auto directory=std::make_shared<FileTerrainDirectory>(root);
+  CopernicusCatalog catalog(directory,0,stop);
+  auto const & manifest=catalog.Manifest();
+  bool const fine=manifest.Product()==CopernicusProduct::Glo30;
+  if(resource.kind!=(fine?PackageKind::Dem30:PackageKind::Dem90) ||
+     resource.bytes>manifest.MaximumRecordBytes(key))
+    throw std::invalid_argument("Wrong DEM product or oversized record");
+  if(catalog.Coverage().interruptedImports)
+    throw std::runtime_error("Review interrupted DEM imports first");
+  // Require exact destination ESD4 metadata, including quota and model
+  // provenance. Cross-binding import is not silently allowed.
+  auto const metadataKind=fine?PackageKind::Dem30Metadata:PackageKind::Dem90Metadata;
+  auto const it=std::find_if(resources.begin(),resources.end(),[&](auto const & r){
+    return r.kind==metadataKind && r.provider==resource.provider &&
+        r.key=="dataset.esd" && r.version==resource.version;
+  });
+  if(it==resources.end() || it->bytes!=manifest.Bytes().size() ||
+     it->digest!=portable_hash::Sha256(manifest.Bytes()))
+    throw std::invalid_argument("Missing or incompatible archive DEM manifest");
+  std::vector<std::uint8_t> metadata;
+  archive.CopyVerified(static_cast<std::size_t>(it-resources.begin()),
+      [&](std::span<std::uint8_t const> bytes){metadata.insert(metadata.end(),bytes.begin(),bytes.end());},stop);
+  if(metadata!=manifest.Bytes()) throw std::runtime_error("Archive DEM metadata differs");
+
+  if(auto const present=catalog.RecordInfo(key))
+  {
+    if(present->size!=resource.bytes) throw std::runtime_error("Existing DEM record conflicts");
+    auto local=directory->Open(key.RecordName());
+    if(!local || HashResource(*local,stop)!=resource.digest)
+      throw std::runtime_error("Existing DEM record conflicts");
+    OpenCopernicusRecord(local,manifest,key,stop)->VerifyAll(stop);
+    archive.CopyVerified(index,[](std::span<std::uint8_t const>){},stop);
+    return TerrainPublication::AlreadyExists;
+  }
+  if(resource.bytes>manifest.Budget()-catalog.Coverage().recordBytes)
+    throw std::runtime_error("Destination DEM quota exceeded");
+  NativeStage stage(StagePath(directory->Root()),resource.bytes);
+  archive.CopyVerified(index,[&](std::span<std::uint8_t const> bytes){
+    stage.Write(stage.Size(),bytes);
+  },stop);
+  stage.Flush();stage.Close();
+  {
+    auto local=OpenLocal(stage.Path(),{},resource.bytes);
+    if(local->Size()!=resource.bytes || HashResource(*local,stop)!=resource.digest)
+      throw std::runtime_error("DEM archive stage readback differs");
+    OpenCopernicusRecord(local,manifest,key,stop)->VerifyAll(stop);
+  }
+  auto const result=PublishWithoutReplacement(stage,directory->Root()/key.RecordName(),stop);
+  // A concurrent external writer is outside the cooperative lease contract.
+  // Never claim that an unexpectedly occupied destination was verified.
+  if(result==TerrainPublication::AlreadyExists)
+    throw std::runtime_error("Destination DEM appeared during publication");
+  return result;
 }
 
 api::ReferenceResource CopernicusAwsResource(CopernicusProduct product,TileKey key)
