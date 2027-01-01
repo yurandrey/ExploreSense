@@ -47,6 +47,22 @@ std::uint64_t WriteResourceArchiveDescriptor(int fd,api::ResourcePackage const &
     std::function<void()> checkpoint={});
 #endif
 
+// Non-destructive map storage copy. Trusted application roots, held
+// quiescent by the owner for the entire call. Only root and numeric
+// version-directory .mwm files; derived indexes and other data stay put.
+// All new files are staged and verified before any publication. Identical
+// existing maps are accepted, conflicting ones never replaced. Failure
+// during publication may leave verified copies, but never deletes sources.
+// Caller must not switch roots on failure. Source retirement is a separate
+// durable transaction; this function never removes source files.
+struct MapStorageCopyResult
+{
+  std::size_t copied=0,identical=0;
+  std::uint64_t copiedBytes=0;
+};
+MapStorageCopyResult CopyMapStorage(std::filesystem::path const & source,
+    std::filesystem::path const & destination,std::stop_token stop={});
+
 // Trusted catalog descriptor, obtained independently of the archive.
 // Validator checks the actual file against the trusted provider catalog
 // (not merely against the archive's own SHA-256). Paths are supplied by

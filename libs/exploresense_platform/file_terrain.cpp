@@ -491,6 +491,140 @@ Sha256Digest HashResource(IHeightBlockReader const & reader,std::stop_token stop
 }
 }  // namespace
 
+MapStorageCopyResult CopyMapStorage(fs::path const & source,fs::path const & destination,
+    std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if(!fs::is_directory(fs::symlink_status(source)) ||
+     !fs::is_directory(fs::symlink_status(destination)))
+    throw std::invalid_argument("Invalid map storage root");
+  auto const from=fs::canonical(source),to=fs::canonical(destination);
+  auto prefix=[](fs::path const & a,fs::path const & b) {
+    auto i=a.begin(),j=b.begin();
+    for(;i!=a.end() && j!=b.end() && *i==*j;++i,++j) {}
+    return i==a.end();
+  };
+  if(from==from.root_path() || to==to.root_path() || prefix(from,to) || prefix(to,from))
+    throw std::invalid_argument("Overlapping map storage roots");
+  // A cooperative destination lock also excludes a reverse-direction
+  // copy by another caller. The Storage owner excludes map mutations.
+  detail::LocalFileLock sourceLock(from/".es-map-copy.lock");
+  detail::LocalFileLock destinationLock(to/".es-map-copy.lock");
+  if(!sourceLock.Held() || !destinationLock.Held())
+    throw std::runtime_error("Map storage copy busy");
+  struct Entry
+  {
+    fs::path relative;
+    std::uint64_t size;
+    bool identical=false;
+    std::unique_ptr<NativeStage> stage;
+  };
+  std::vector<Entry> entries;
+  auto list=[&](fs::path const & relative) {
+    for(auto const & file:fs::directory_iterator(from/relative))
+    {
+      CheckCancelled(stop);
+      if(file.path().extension()!=".mwm") continue;
+      if(!PlainFile(file.path()))
+        throw std::runtime_error("Nonregular or aliased map source");
+      if(entries.size()>=api::kMaxPackageResources)
+        throw std::runtime_error("Map storage inventory limit");
+      auto const size=fs::file_size(file.path());
+      if(size==0) throw std::runtime_error("Empty map source");
+      entries.push_back({relative/file.path().filename(),size,false,{}});
+    }
+  };
+  list({});
+  for(auto const & entry:fs::directory_iterator(from))
+  {
+    CheckCancelled(stop);
+    auto const name=entry.path().filename().u8string();
+    if(name.empty() || name.size()>6 ||
+       !std::all_of(name.begin(),name.end(),[](auto c){return c>='0' && c<='9';}))
+      continue;
+    if(!fs::is_directory(entry.symlink_status()))
+      throw std::runtime_error("Invalid map version directory");
+    list(entry.path().filename());
+  }
+  std::sort(entries.begin(),entries.end(),[](auto const & a,auto const & b){
+    return a.relative<b.relative;
+  });
+  MapStorageCopyResult result;
+  // Preflight every conflict before copying; never delete existing data.
+  for(auto & entry:entries)
+  {
+    CheckCancelled(stop);
+    auto const target=to/entry.relative;
+    auto const parent=target.parent_path();
+    if(!IsMissing(parent) && !fs::is_directory(fs::symlink_status(parent)))
+      throw std::runtime_error("Invalid destination map directory");
+    if(!IsMissing(parent) && !IsMissing(target))
+    {
+      if(!PlainFile(target) || fs::file_size(target)!=entry.size ||
+         HashResource(*OpenLocal(from/entry.relative,{},entry.size),stop)!=
+         HashResource(*OpenLocal(target,{},entry.size),stop))
+        throw std::runtime_error("Conflicting destination map");
+      entry.identical=true;
+      ++result.identical;
+      continue;
+    }
+    if(entry.size>std::numeric_limits<std::uint64_t>::max()-result.copiedBytes)
+      throw std::runtime_error("Map storage size overflow");
+    result.copiedBytes+=entry.size;
+  }
+  if(fs::space(to).available<result.copiedBytes)
+    throw std::runtime_error("Insufficient map copy space");
+  std::array<std::uint8_t,api::kPackageTransferChunk> buffer{};
+  for(auto & entry:entries)
+  {
+    CheckCancelled(stop);
+    if(entry.identical) continue;
+    auto const target=to/entry.relative;
+    auto const parent=target.parent_path();
+    if(IsMissing(parent))
+    {
+      if(!fs::create_directory(parent) || !SyncDirectory(to))
+        throw std::runtime_error("Cannot create durable map directory");
+    }
+    if(!fs::is_directory(fs::symlink_status(parent)))
+      throw std::runtime_error("Invalid destination map directory");
+    auto input=OpenLocal(from/entry.relative,{},entry.size);
+    if(input->Size()!=entry.size)
+      throw std::runtime_error("Map source changed");
+    entry.stage=std::make_unique<NativeStage>(PackageStagePath(parent),entry.size);
+    portable_hash::Sha256Stream hash;
+    for(std::uint64_t offset=0;offset<entry.size;)
+    {
+      CheckCancelled(stop);
+      auto const count=static_cast<std::size_t>(std::min<std::uint64_t>(buffer.size(),entry.size-offset));
+      auto chunk=std::span(buffer).first(count);
+      input->Read(offset,chunk);
+      hash.Update(chunk);
+      entry.stage->Write(offset,chunk);
+      offset+=count;
+    }
+    entry.stage->Flush();
+    entry.stage->Close();
+    auto const digest=hash.Digest();
+    auto staged=OpenLocal(entry.stage->Path(),{},entry.size);
+    if(staged->Size()!=entry.size || HashResource(*staged,stop)!=digest ||
+       HashResource(*OpenLocal(from/entry.relative,{},entry.size),stop)!=digest)
+      throw std::runtime_error("Map copy verification failed");
+  }
+  // No cancellation during publication: all files have been verified.
+  // A filesystem failure may leave a verified subset. The old root is
+  // still intact and the caller must not switch to the new one.
+  CheckCancelled(stop);
+  for(auto & entry:entries)
+  {
+    if(entry.identical) continue;
+    if(PublishWithoutReplacement(*entry.stage,to/entry.relative,{})!=TerrainPublication::Published)
+      throw std::runtime_error("Map copy publication needs reconciliation");
+    ++result.copied;
+  }
+  return result;
+}
+
 api::ResourceZip OpenResourceArchiveFile(fs::path const & path,std::stop_token stop)
 {
   CheckCancelled(stop);

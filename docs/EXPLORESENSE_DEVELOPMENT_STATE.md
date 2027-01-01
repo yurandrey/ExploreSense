@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Non-destructive map storage copy primitive (2027-01-01)
+
+Core 53190997167 (Linux/Windows/Java), Resource Storage 53190997194 and Repository 53191320096 passed; 23-case emulator 53191320032 still active. Legacy move deletes successfully moved files on later failure, and native settings Save ignores I/O failures. Introduce portable native copy primitive for root/version-directory MWM only, cooperative root locks, preflight conflicts/space, bounded inventory, stage all new maps with flush and SHA-256 readback, verify source again, no-replace publication. Identical existing maps accepted. No source deletion, no switch on failure; publication failure can leave verified copies. Derived indexes/fonts and unrelated data stay in old root. Source retirement requires durable root-switch journal and recovery, not implemented here. Add native and exFAT regression. Android integration follows; no new emulator request yet.
+
 ## Android map task owner integration checkpoint (2027-01-01)
 
 Request 23-case emulator checkpoint after previous 22 passed. New ART test initializes actual application Framework, awaits asynchronous map load, uses known Latvia leaf with deliberately invalid archive bytes from FileProvider, tests move lease excludes admission, admitted worker failure, cancellation before owner poll, descriptor closure and no registration. No actual MWM payload, SAF picker or physical-device qualification. CI only; native storage and Core for e16301a still pending. Legacy partial storage move rollback remains an open audit issue.

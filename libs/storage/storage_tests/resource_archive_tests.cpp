@@ -29,6 +29,67 @@ namespace storage
 using namespace platform;
 using std::make_unique, std::string;
 
+UNIT_TEST(StorageTest_NonDestructiveMapStorageCopy)
+{
+  namespace fs=std::filesystem;
+  namespace es=exploresense::platform;
+  WritableDirChanger writableDirChanger("map-storage-copy",
+      WritableDirChanger::SettingsDirPolicy::UseWritableDir);
+  auto const root=fs::canonical(fs::u8path(GetPlatform().WritableDir()));
+  auto const from=root/"source",to=root/"destination";
+  fs::create_directories(from/"261105");
+  fs::create_directories(to/"261105");
+  auto write=[](fs::path const & path,std::string const & bytes) {
+    std::ofstream out(path,std::ios::binary);
+    out<<bytes;
+    if(!out) throw std::runtime_error("fixture write");
+  };
+  auto read=[](fs::path const & path) {
+    std::ifstream in(path,std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in),{});
+  };
+  auto const a=fs::path("261105")/"A.mwm",b=fs::path("261105")/"B.mwm";
+  write(from/a,"first");
+  write(from/b,"second");
+  write(from/"unrelated.txt","not a map");
+  write(to/b,"conflict");
+  auto reject=[&](auto action) {
+    bool rejected=false;
+    try {action();} catch(std::exception const &) {rejected=true;}
+    TEST(rejected,());
+  };
+  reject([&]{es::CopyMapStorage(from,to);});
+  TEST(!fs::exists(to/a),());
+  TEST_EQUAL(read(to/b),"conflict",());
+  TEST_EQUAL(read(from/a),"first",());
+  TEST_EQUAL(read(from/b),"second",());
+  fs::remove(to/b);
+  std::stop_source cancelled;
+  cancelled.request_stop();
+  reject([&]{es::CopyMapStorage(from,to,cancelled.get_token());});
+  TEST(!fs::exists(to/a),());
+  auto const copied=es::CopyMapStorage(from,to);
+  TEST_EQUAL(copied.copied,2,());
+  TEST_EQUAL(copied.identical,0,());
+  TEST_EQUAL(copied.copiedBytes,11,());
+  TEST_EQUAL(read(to/a),"first",());
+  TEST_EQUAL(read(to/b),"second",());
+  TEST_EQUAL(read(from/a),"first",());
+  TEST_EQUAL(read(from/b),"second",());
+  TEST(!fs::exists(to/"unrelated.txt"),());
+  auto const retry=es::CopyMapStorage(from,to);
+  TEST_EQUAL(retry.copied,0,());
+  TEST_EQUAL(retry.identical,2,());
+  reject([&]{es::CopyMapStorage(from,from);});
+  fs::create_directory(from/"nested");
+  reject([&]{es::CopyMapStorage(from,from/"nested");});
+  // A changed source never overwrites the previously verified destination.
+  write(from/a,"changed");
+  reject([&]{es::CopyMapStorage(from,to);});
+  TEST_EQUAL(read(to/a),"first",());
+  TEST_EQUAL(read(from/a),"changed",());
+}
+
 UNIT_TEST(StorageTest_RegionalArchiveRegistration)
 {
   namespace fs = std::filesystem;
