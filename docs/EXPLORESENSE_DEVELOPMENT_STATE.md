@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Descriptor archive transport and exact size (2027-01-01)
+
+89d6348 Core 53159207288 all jobs passed, native resource storage 53159207477 including mounted exFAT passed, Repository 53159207213 passed. Add exact archive length preflight and native POSIX seekable document descriptor read/write (dup CLOEXEC, positional I/O, no existing-file truncation, fsync and verified readback). Tests cover caller ownership/offset, direct import, nonseekable rejection, partial cancellation, >4GiB size calculation. Provider owner must discard newly created partial output on failure; no Android SAF adapter, atomic provider commit, actual large-file transfer or UI yet. CI pending.
+
 ## No-replace publication on removable storage (2027-01-01)
 
 Add Linux/Android renameat2(RENAME_NOREPLACE) before hard-link fallback, preserving existing targets and uncertain-publication handling. Dedicated offline resource integration CI now also mounts actual exFAT loop image and runs registration/archive transfer fixture there; no claim of successful removable storage until new gate passes. Windows unchanged; Android SAF and physical >4GiB transfer still pending. No APK.

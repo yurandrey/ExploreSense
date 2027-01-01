@@ -94,6 +94,20 @@ struct CheckedRead
 };
 } // namespace
 
+std::uint64_t ResourceZipSize(ResourcePackage const & package)
+{
+  auto const manifest=EncodeResourcePackage(package);
+  std::uint64_t total=kFooterBytes+manifest.size();
+  auto const overhead=[](std::string const & name){
+    return Local(name).size()+Descriptor(0,0).size()+Central(name,0,0,0).size();
+  };
+  total+=overhead(kPackageManifestEntry);
+  for(std::size_t i=0;i<package.resources.size();++i)
+    total+=package.resources[i].bytes+overhead(PackagePayloadEntry(i));
+  if(total>kMaxZipBytes) InvalidZip();
+  return total;
+}
+
 std::uint64_t WriteResourceZip(ResourcePackage const & package,
     PackageResourceRead const & read,PackageAppend const & append,std::stop_token stop)
 {

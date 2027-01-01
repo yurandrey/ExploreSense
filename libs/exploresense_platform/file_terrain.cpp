@@ -12,6 +12,9 @@
 #include <map>
 #include <stdexcept>
 #include <utility>
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 #if defined(__linux__)
 #include <sys/syscall.h>
 #endif
@@ -488,6 +491,116 @@ api::ResourceZip OpenResourceArchiveFile(fs::path const & path,std::stop_token s
   return api::ResourceZip::Open(reader->Size(),
       [reader](std::uint64_t offset,std::span<std::uint8_t> bytes){reader->Read(offset,bytes);},stop);
 }
+
+#ifndef _WIN32
+namespace
+{
+class ArchiveDescriptor
+{
+public:
+  explicit ArchiveDescriptor(int fd,bool writing)
+  {
+    static_assert(sizeof(off_t)>=8,"Resource archives require 64-bit file offsets");
+    if(fd<0) throw std::invalid_argument("Invalid archive descriptor");
+    m_fd=fcntl(fd,F_DUPFD_CLOEXEC,0);
+    if(m_fd<0) throw std::runtime_error("Cannot duplicate archive descriptor");
+    try
+    {
+      auto const flags=fcntl(m_fd,F_GETFL);
+      if(flags<0 || (writing && ((flags&O_ACCMODE)!=O_RDWR || (flags&O_APPEND))) ||
+         (!writing && (flags&O_ACCMODE)==O_WRONLY))
+        throw std::invalid_argument("Wrong archive descriptor access");
+      m_size=CurrentSize();
+      if(writing && m_size!=0)
+        throw std::invalid_argument("Archive destination must be newly created and empty");
+      // A regular descriptor may still be a document-provider proxy.
+      // Reject nonseekable descriptors without mutating their offset.
+      if(lseek(m_fd,0,SEEK_CUR)<0)
+        throw std::invalid_argument("Archive descriptor is not seekable");
+    }
+    catch(...)
+    {
+      close(m_fd);m_fd=-1;throw;
+    }
+  }
+  ~ArchiveDescriptor() {if(m_fd>=0) close(m_fd);}
+  ArchiveDescriptor(ArchiveDescriptor const &)=delete;
+  ArchiveDescriptor & operator=(ArchiveDescriptor const &)=delete;
+  std::uint64_t Size() const {return m_size;}
+  std::uint64_t CurrentSize() const
+  {
+    struct stat s{};
+    if(fstat(m_fd,&s)!=0 || !S_ISREG(s.st_mode) || s.st_size<0 ||
+       static_cast<std::uint64_t>(s.st_size)>kArchiveFileLimit)
+      throw std::invalid_argument("Unsupported archive document type or size");
+    return static_cast<std::uint64_t>(s.st_size);
+  }
+  void Read(std::uint64_t offset,std::span<std::uint8_t> bytes) const
+  {
+    if(offset>m_size || bytes.size()>m_size-offset)
+      throw std::runtime_error("Archive descriptor read range");
+    while(!bytes.empty())
+    {
+      auto const n=pread(m_fd,bytes.data(),std::min(bytes.size(),api::kPackageTransferChunk),
+          static_cast<off_t>(offset));
+      if(n<0 && errno==EINTR) continue;
+      if(n<=0) throw std::runtime_error("Short archive descriptor read");
+      bytes=bytes.subspan(static_cast<std::size_t>(n));offset+=static_cast<std::uint64_t>(n);
+    }
+  }
+  void Append(std::span<std::uint8_t const> bytes)
+  {
+    if(bytes.size()>kArchiveFileLimit-m_size)
+      throw std::runtime_error("Archive descriptor size limit");
+    while(!bytes.empty())
+    {
+      auto const n=pwrite(m_fd,bytes.data(),std::min(bytes.size(),api::kPackageTransferChunk),
+          static_cast<off_t>(m_size));
+      if(n<0 && errno==EINTR) continue;
+      if(n<=0) throw std::runtime_error("Short archive descriptor write");
+      bytes=bytes.subspan(static_cast<std::size_t>(n));m_size+=static_cast<std::uint64_t>(n);
+    }
+  }
+  void Flush() const
+  {
+    int result;
+    do {result=fsync(m_fd);} while(result<0 && errno==EINTR);
+    if(result!=0 || CurrentSize()!=m_size)
+      throw std::runtime_error("Archive document sync or size mismatch");
+  }
+private:
+  int m_fd=-1;
+  std::uint64_t m_size=0;
+};
+}
+api::ResourceZip OpenResourceArchiveDescriptor(int fd,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto reader=std::make_shared<ArchiveDescriptor>(fd,false);
+  return api::ResourceZip::Open(reader->Size(),
+      [reader](std::uint64_t offset,std::span<std::uint8_t> bytes){reader->Read(offset,bytes);},stop);
+}
+
+std::uint64_t WriteResourceArchiveDescriptor(int fd,api::ResourcePackage const & package,
+    api::PackageResourceRead const & read,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto const expected=api::ResourceZipSize(package);
+  auto stage=std::make_shared<ArchiveDescriptor>(fd,true);
+  auto const written=api::WriteResourceZip(package,read,
+      [&](std::span<std::uint8_t const> bytes){stage->Append(bytes);},stop);
+  if(written!=expected || stage->Size()!=written)
+    throw std::runtime_error("Archive descriptor length mismatch");
+  stage->Flush();
+  auto const result=api::ResourceZip::Open(stage->Size(),
+      [stage](std::uint64_t offset,std::span<std::uint8_t> bytes){stage->Read(offset,bytes);},stop);
+  if(result.Manifest()!=package) throw std::runtime_error("Archive document manifest differs");
+  result.VerifyAll(stop);
+  if(stage->CurrentSize()!=written) throw std::runtime_error("Archive document changed");
+  CheckCancelled(stop);
+  return written;
+}
+#endif
 
 TerrainPublication ExportResourceArchiveFile(fs::path const & target,
     api::ResourcePackage const & package,api::PackageResourceRead const & read,std::stop_token stop)

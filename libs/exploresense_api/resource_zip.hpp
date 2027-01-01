@@ -13,6 +13,10 @@ using PackageAppend=std::function<void(std::span<std::uint8_t const>)>;
 using PackageResourceRead=std::function<void(std::size_t,std::uint64_t,std::span<std::uint8_t>)>;
 inline constexpr std::size_t kPackageTransferChunk=64*1024;
 
+// Exact logical archive length including manifest, headers and footer.
+// No resource reads. Useful for free-space and filesystem-size review.
+std::uint64_t ResourceZipSize(ResourcePackage const & package);
+
 // Always ZIP64, stored entries, signed 64-bit data descriptors,
 // canonical local and central headers. Write to a fresh staged output;
 // any exception means discard the incomplete output, never publish it.

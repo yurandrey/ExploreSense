@@ -15,6 +15,10 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 namespace
 {
@@ -95,6 +99,51 @@ int main()
     Check(archive.Manifest().resources.size()==1 &&
           archive.Manifest().resources.front().key=="Region A",
           "Map export excludes unrelated region");
+#ifndef _WIN32
+    // Exercise document-descriptor I/O, including retained ownership
+    // after the caller closes the original and nonseekable rejection.
+    auto const doc=parent/"document.espack";
+    int fd=open(doc.c_str(),O_RDWR|O_CREAT|O_EXCL|O_CLOEXEC,0600);
+    Check(fd>=0,"Open new document");
+    auto const docSource=[&](std::size_t index,std::uint64_t offset,std::span<std::uint8_t> out){
+      Check(index==0 && offset<=payload.size() && out.size()<=payload.size()-offset,
+          "Descriptor source range");
+      std::copy_n(payload.data()+static_cast<std::size_t>(offset),out.size(),out.data());
+    };
+    Check(lseek(fd,7,SEEK_SET)==7,"Set caller descriptor position");
+    auto const docBytes=WriteResourceArchiveDescriptor(fd,archive.Manifest(),docSource);
+    Check(docBytes==api::ResourceZipSize(archive.Manifest()) &&
+        fs::file_size(doc)==docBytes && lseek(fd,0,SEEK_CUR)==7,
+        "Verified descriptor output without changing caller position");
+    Reject([&]{(void)WriteResourceArchiveDescriptor(fd,archive.Manifest(),docSource);},
+        "Refuse nonempty document without truncation");
+    Check(fs::file_size(doc)==docBytes,"Existing document preserved");
+    auto const docArchive=OpenResourceArchiveDescriptor(fd);
+    Check(lseek(fd,0,SEEK_CUR)==7 && close(fd)==0,"Original descriptor remains owned by caller");
+    docArchive.VerifyAll();
+    Check(docArchive.Manifest()==archive.Manifest(),"Duplicated descriptor stays usable");
+    auto docDestination=map;docDestination.path=parent/"descriptor-import.mwm";
+    Check(ImportMapArchiveFile(docDestination,docArchive,0)==TerrainPublication::Published,
+        "Import from descriptor without archive copy");
+    int pipes[2]{};
+    Check(pipe(pipes)==0,"Create nonseekable document fixture");
+    Reject([&]{(void)OpenResourceArchiveDescriptor(pipes[0]);},"Reject nonseekable descriptor");
+    Reject([&]{(void)WriteResourceArchiveDescriptor(pipes[1],archive.Manifest(),docSource);},
+        "Reject pipe output");
+    close(pipes[0]);close(pipes[1]);
+    Reject([&]{(void)OpenResourceArchiveDescriptor(-1);},"Reject invalid descriptor");
+    auto const partial=parent/"partial-document.espack";
+    fd=open(partial.c_str(),O_RDWR|O_CREAT|O_EXCL|O_CLOEXEC,0600);
+    Check(fd>=0,"Open cancellable new document");
+    std::stop_source docStop;
+    Reject([&]{(void)WriteResourceArchiveDescriptor(fd,archive.Manifest(),
+        [&](std::size_t index,std::uint64_t offset,std::span<std::uint8_t> out){
+          docSource(index,offset,out);docStop.request_stop();
+        },docStop.get_token());},"Cancelled document output");
+    Reject([&]{(void)OpenResourceArchiveDescriptor(fd);},"Partial document rejected");
+    Check(close(fd)==0,"Close partial document");
+    fs::remove(partial); // provider owner discards its own new document
+#endif
     auto destination=map;destination.path=parent/"imported.mwm";
     Check(ImportMapArchiveFile(destination,archive,0)==TerrainPublication::Published &&
           ImportMapArchiveFile(destination,archive,0)==TerrainPublication::AlreadyExists,

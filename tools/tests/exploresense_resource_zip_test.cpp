@@ -40,7 +40,10 @@ int main(int argc,char ** argv)
   };
   auto append=[&](std::span<std::uint8_t const> in){zip.insert(zip.end(),in.begin(),in.end());};
   auto const bytes=WriteResourceZip(p,source,append);
-  Check(bytes==zip.size(),"ZIP output length");
+  Check(bytes==zip.size() && bytes==ResourceZipSize(p),"ZIP exact preflight length");
+  auto large=p;large.resources[0].bytes=5ULL*1024*1024*1024;
+  Check(ResourceZipSize(large)==bytes-first.size()+large.resources[0].bytes,
+      "ZIP64 preflight above four GiB without payload reads");
   auto open=[](Bytes const & b)
   {
     return ResourceZip::Open(b.size(),[&b](std::uint64_t off,std::span<std::uint8_t> out){
