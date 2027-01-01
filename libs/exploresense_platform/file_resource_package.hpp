@@ -2,6 +2,7 @@
 #pragma once
 #include "exploresense_api/resource_zip.hpp"
 #include "exploresense_platform/file_terrain.hpp"
+#include "terrain/terrain_coverage.hpp"
 
 namespace exploresense::platform
 {
@@ -18,6 +19,28 @@ TerrainPublication ExportResourceArchiveFile(std::filesystem::path const & targe
 api::ResourceZip OpenResourceArchiveFile(std::filesystem::path const & path,
     std::stop_token stop={});
 
+// A caller-resolved leaf region with its display name. Boundary digest
+// and map version refer to the same immutable geometry catalog.
+// License/attribution are trusted provider metadata, not user guesses.
+struct NamedDemArchiveRegion
+{
+  terrain::DemArchiveRegion selection;
+  std::string name;
+};
+struct DemArchiveExportResult
+{
+  TerrainPublication publication;
+  terrain::DemArchivePlan plan;
+};
+// Recompute selection under the same lease used for hashing and writing.
+// The reviewed source identity must match. One product per operation;
+// records shared by selected regions are emitted exactly once.
+DemArchiveExportResult ExportSelectedDemArchive(std::filesystem::path const & root,
+    std::filesystem::path const & target,std::span<NamedDemArchiveRegion const> regions,
+    terrain::CoveragePurpose purpose,terrain::Sha256Digest const & reviewedIdentity,
+    terrain::Sha256Digest const & boundaryDigest,std::uint64_t mapVersion,
+    std::string const & license,std::string const & attribution,std::stop_token stop={});
+
 // Single encoded DEM resource in an already initialized matching ESD4
 // dataset. Canonical convention: provider Copernicus, record key is
 // TileKey::RecordName(), metadata key dataset.esd, matching version.
@@ -26,4 +49,21 @@ api::ResourceZip OpenResourceArchiveFile(std::filesystem::path const & path,
 // AlreadyExists here means identical bytes and verified records.
 TerrainPublication ImportTerrainArchiveRecord(std::filesystem::path const & root,
     api::ResourceZip const & archive,std::size_t index,std::stop_token stop={});
+// Explicit selected indices of one product, strictly increasing.
+// Preflight checks all selected archive hashes, native metadata,
+// installed conflicts and aggregate quota under one destination lease.
+// New native records are validated at their individual publication.
+// Not an archive-wide transaction: completed indices remain installed
+// if later I/O, native validation or cancellation stops the batch.
+enum class DemBatchState { Complete, Cancelled, Failed, UnknownOutcome };
+struct DemBatchImportResult
+{
+  DemBatchState state=DemBatchState::Complete;
+  std::vector<std::size_t> published,verifiedExisting;
+  std::optional<std::size_t> stoppedAt;
+  std::string error;
+};
+DemBatchImportResult ImportSelectedDemArchive(std::filesystem::path const & root,
+    api::ResourceZip const & archive,std::span<std::size_t const> indices,
+    std::stop_token stop={});
 }  // namespace exploresense::platform

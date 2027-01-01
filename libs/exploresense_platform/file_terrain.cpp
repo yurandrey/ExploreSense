@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <fstream>
 #include <limits>
+#include <map>
 #include <stdexcept>
 #include <utility>
 
@@ -486,7 +487,113 @@ TerrainPublication ExportResourceArchiveFile(fs::path const & target,
   return PublishWithoutReplacement(stage,target,stop);
 }
 
-TerrainPublication ImportTerrainArchiveRecord(fs::path const & root,api::ResourceZip const & archive,
+DemArchiveExportResult ExportSelectedDemArchive(fs::path const & root,fs::path const & target,
+    std::span<NamedDemArchiveRegion const> regions,CoveragePurpose purpose,
+    Sha256Digest const & reviewedIdentity,Sha256Digest const & boundaryDigest,
+    std::uint64_t mapVersion,std::string const & license,std::string const & attribution,
+    std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if(regions.empty() || regions.size()>api::kMaxPackageRegions)
+    throw std::invalid_argument("Invalid regional archive selection");
+  auto directory=std::make_shared<FileTerrainDirectory>(root);
+  CopernicusCatalog catalog(directory,0,stop);
+  if(catalog.ContentIdentity()!=reviewedIdentity)
+    throw std::runtime_error("DEM export review is stale");
+  std::vector<DemArchiveRegion> selected;
+  selected.reserve(regions.size());
+  std::map<std::string,std::string> names;
+  std::size_t membershipCount=0;
+  for(auto const & region:regions)
+  {
+    CheckCancelled(stop);
+    if(region.selection.tiles.size()>1000000-membershipCount ||
+       !names.emplace(region.selection.id,region.name).second)
+      throw std::invalid_argument("Invalid regional archive membership");
+    membershipCount+=region.selection.tiles.size();
+    selected.push_back(region.selection);
+  }
+  auto plan=PlanDemArchive(catalog,selected,purpose,stop);
+  if(!plan.CanExport()) throw std::runtime_error("No exportable DEM records or interrupted import");
+  auto const & manifest=catalog.Manifest();
+  bool const fine=manifest.Product()==CopernicusProduct::Glo30;
+  std::string version;
+  for(auto b:manifest.Binding())
+  {
+    version.push_back("0123456789abcdef"[b>>4]);
+    version.push_back("0123456789abcdef"[b&15]);
+  }
+  api::ResourcePackage package{boundaryDigest,mapVersion,{},{}};
+  std::map<TileKey,std::vector<std::uint32_t>,TileKeyLess> membership;
+  std::vector<std::uint32_t> metadataRegions;
+  // Canonical region order, preserving all actual memberships, including
+  // a tile used as primary in one region and as halo in another.
+  std::sort(selected.begin(),selected.end(),[](auto const & a,auto const & b){return a.id<b.id;});
+  membershipCount=0;
+  for(auto const & region:selected)
+  {
+    CheckCancelled(stop);
+    auto const index=static_cast<std::uint32_t>(package.regions.size());
+    package.regions.push_back({region.id,names.at(region.id)});
+    if(region.tiles.empty()) continue;
+    auto const coverage=PlanCoverage(catalog,region.tiles,purpose,stop);
+    bool any=false;
+    auto add=[&](std::span<TileKey const> keys)
+    {
+      for(auto key:keys)
+      {
+        CheckCancelled(stop);
+        if(!catalog.Contains(key)) continue;
+        if(++membershipCount>1000000) throw std::invalid_argument("Archive membership limit");
+        membership[key].push_back(index);any=true;
+      }
+    };
+    add(coverage.primary);add(coverage.halo);
+    if(any) metadataRegions.push_back(index);
+  }
+  for(auto const & record:plan.records)
+  {
+    CheckCancelled(stop);
+    auto const key=record.key.RecordName();
+    auto input=directory->Open(key);
+    if(!input || input->Size()!=record.info.size)
+      throw std::runtime_error("DEM export record changed");
+    auto decoded=OpenCopernicusRecord(input,manifest,record.key,stop);
+    if(decoded->IndexHash()!=record.info.index)
+      throw std::runtime_error("DEM export index changed");
+    decoded->VerifyAll(stop);
+    package.resources.push_back({fine?api::PackageKind::Dem30:api::PackageKind::Dem90,
+        "Copernicus",key,version,license,attribution,record.info.size,
+        HashResource(*input,stop),membership.at(record.key)});
+  }
+  if(membership.size()!=plan.records.size()) throw std::runtime_error("DEM export membership mismatch");
+  package.resources.push_back({fine?api::PackageKind::Dem30Metadata:api::PackageKind::Dem90Metadata,
+      "Copernicus","dataset.esd",version,license,attribution,manifest.Bytes().size(),
+      portable_hash::Sha256(manifest.Bytes()),std::move(metadataRegions)});
+  std::sort(package.resources.begin(),package.resources.end(),[](auto const & a,auto const & b){
+    return std::pair(a.kind,a.key)<std::pair(b.kind,b.key);
+  });
+  (void)api::ValidateResourcePackage(package);
+  std::shared_ptr<IHeightBlockReader const> current;
+  std::size_t currentIndex=package.resources.size();
+  auto const published=ExportResourceArchiveFile(target,package,
+      [&](std::size_t index,std::uint64_t offset,std::span<std::uint8_t> bytes){
+        if(index!=currentIndex)
+        {
+          current=directory->Open(package.resources.at(index).key);
+          currentIndex=index;
+          if(!current || current->Size()!=package.resources[index].bytes)
+            throw std::runtime_error("DEM export resource changed");
+        }
+        current->Read(offset,bytes);
+      },stop);
+  return {published,std::move(plan)};
+}
+
+namespace
+{
+TerrainPublication ImportTerrainArchiveRecordLocked(std::shared_ptr<FileTerrainDirectory> const & directory,
+    CopernicusCatalog const & catalog,std::uint64_t used,api::ResourceZip const & archive,
     std::size_t index,std::stop_token stop)
 {
   CheckCancelled(stop);
@@ -499,8 +606,6 @@ TerrainPublication ImportTerrainArchiveRecord(fs::path const & root,api::Resourc
     throw std::invalid_argument("Not a supported encoded Copernicus record");
   // Only the canonical tile name is used, never a path from the archive.
   auto const key=ParseRecordName(resource.key);
-  auto directory=std::make_shared<FileTerrainDirectory>(root);
-  CopernicusCatalog catalog(directory,0,stop);
   auto const & manifest=catalog.Manifest();
   bool const fine=manifest.Product()==CopernicusProduct::Glo30;
   if(resource.kind!=(fine?PackageKind::Dem30:PackageKind::Dem90) ||
@@ -533,7 +638,7 @@ TerrainPublication ImportTerrainArchiveRecord(fs::path const & root,api::Resourc
     archive.CopyVerified(index,[](std::span<std::uint8_t const>){},stop);
     return TerrainPublication::AlreadyExists;
   }
-  if(resource.bytes>manifest.Budget()-catalog.Coverage().recordBytes)
+  if(resource.bytes>manifest.Budget()-used)
     throw std::runtime_error("Destination DEM quota exceeded");
   NativeStage stage(StagePath(directory->Root()),resource.bytes);
   archive.CopyVerified(index,[&](std::span<std::uint8_t const> bytes){
@@ -552,6 +657,107 @@ TerrainPublication ImportTerrainArchiveRecord(fs::path const & root,api::Resourc
   if(result==TerrainPublication::AlreadyExists)
     throw std::runtime_error("Destination DEM appeared during publication");
   return result;
+}
+
+}  // namespace
+
+TerrainPublication ImportTerrainArchiveRecord(fs::path const & root,api::ResourceZip const & archive,
+    std::size_t index,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto directory=std::make_shared<FileTerrainDirectory>(root);
+  CopernicusCatalog catalog(directory,0,stop);
+  return ImportTerrainArchiveRecordLocked(directory,catalog,catalog.Coverage().recordBytes,
+      archive,index,stop);
+}
+
+DemBatchImportResult ImportSelectedDemArchive(fs::path const & root,api::ResourceZip const & archive,
+    std::span<std::size_t const> indices,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if(indices.empty() || indices.size()>CopernicusCatalog::kMaxTiles)
+    throw std::invalid_argument("Invalid DEM batch selection");
+  auto directory=std::make_shared<FileTerrainDirectory>(root);
+  CopernicusCatalog catalog(directory,0,stop);
+  auto const & manifest=catalog.Manifest();
+  auto const & resources=archive.Manifest().resources;
+  using api::PackageKind;
+  bool const fine=manifest.Product()==CopernicusProduct::Glo30;
+  auto const kind=fine?PackageKind::Dem30:PackageKind::Dem90;
+  auto const metadataKind=fine?PackageKind::Dem30Metadata:PackageKind::Dem90Metadata;
+  if(catalog.Coverage().interruptedImports)
+    throw std::runtime_error("Review interrupted DEM imports first");
+  auto const it=std::find_if(resources.begin(),resources.end(),[&](auto const & r){
+    return r.kind==metadataKind && r.provider=="Copernicus" && r.key=="dataset.esd";
+  });
+  if(it==resources.end() || it->bytes!=manifest.Bytes().size() ||
+     it->digest!=portable_hash::Sha256(manifest.Bytes()))
+    throw std::invalid_argument("Incompatible archive DEM manifest");
+  std::vector<std::uint8_t> metadata;
+  archive.CopyVerified(static_cast<std::size_t>(it-resources.begin()),
+      [&](std::span<std::uint8_t const> bytes){metadata.insert(metadata.end(),bytes.begin(),bytes.end());},stop);
+  if(metadata!=manifest.Bytes()) throw std::runtime_error("Archive DEM metadata differs");
+  std::uint64_t used=catalog.Coverage().recordBytes,remaining=manifest.Budget()-used;
+  std::vector<bool> existing;
+  existing.reserve(indices.size());
+  // Preflight entire selection before any publication. No path is taken
+  // from a user-controlled name without canonical tile parsing.
+  for(std::size_t i=0;i<indices.size();++i)
+  {
+    CheckCancelled(stop);
+    auto const index=indices[i];
+    if(index>=resources.size() || (i && indices[i-1]>=index))
+      throw std::invalid_argument("Invalid DEM batch indices");
+    auto const & resource=resources[index];
+    if(resource.kind!=kind || resource.provider!="Copernicus" || resource.version!=it->version)
+      throw std::invalid_argument("Wrong DEM batch product or version");
+    auto const key=ParseRecordName(resource.key);
+    if(resource.bytes>manifest.MaximumRecordBytes(key))
+      throw std::invalid_argument("Oversized DEM record");
+    archive.CopyVerified(index,[](std::span<std::uint8_t const>){},stop);
+    auto const present=catalog.RecordInfo(key);
+    existing.push_back(present.has_value());
+    if(present)
+    {
+      auto local=directory->Open(key.RecordName());
+      if(!local || present->size!=resource.bytes || HashResource(*local,stop)!=resource.digest)
+        throw std::runtime_error("Existing DEM record conflicts");
+      OpenCopernicusRecord(local,manifest,key,stop)->VerifyAll(stop);
+    }
+    else
+    {
+      if(resource.bytes>remaining) throw std::runtime_error("DEM batch quota exceeded");
+      remaining-=resource.bytes;
+    }
+  }
+  CheckCancelled(stop);
+  DemBatchImportResult out;
+  out.published.reserve(indices.size());
+  out.verifiedExisting.reserve(indices.size());
+  for(std::size_t i=0;i<indices.size();++i)
+  {
+    auto const index=indices[i];
+    try
+    {
+      CheckCancelled(stop);
+      if(existing[i]) {out.verifiedExisting.push_back(index);continue;}
+      auto const result=ImportTerrainArchiveRecordLocked(directory,catalog,used,archive,index,stop);
+      if(result==TerrainPublication::UnknownOutcome)
+      {
+        out.state=DemBatchState::UnknownOutcome;out.stoppedAt=index;return out;
+      }
+      if(result!=TerrainPublication::Published)
+        throw std::runtime_error("Unexpected DEM batch publication state");
+      used+=resources[index].bytes;
+      out.published.push_back(index);
+    }
+    catch(std::exception const & error)
+    {
+      out.state=stop.stop_requested()?DemBatchState::Cancelled:DemBatchState::Failed;
+      out.stoppedAt=index;out.error=error.what();return out;
+    }
+  }
+  return out;
 }
 
 api::ReferenceResource CopernicusAwsResource(CopernicusProduct product,TileKey key)

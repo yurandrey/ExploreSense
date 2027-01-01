@@ -139,6 +139,46 @@ int main()
           "Export never replaces existing archive");
     auto const archive=OpenResourceArchiveFile(archivePath);
     Check(archive.Manifest()==selection,"Reopen actual archive manifest");
+    std::array<NamedDemArchiveRegion,3> const selectedRegions{
+        NamedDemArchiveRegion{{"Region B",{key,other}},"B"},
+        NamedDemArchiveRegion{{"Region A",{key}},"A"},
+        NamedDemArchiveRegion{{"Region C",{other}},"C"}};
+    auto const regionalPath=parent/"regional.espack";
+    auto const regional=ExportSelectedDemArchive(root,regionalPath,selectedRegions,
+        CoveragePurpose::Interior,populatedIdentity,portable_hash::Sha256(meta),261105,
+        "Copernicus DEM","Copernicus");
+    Check(regional.publication==TerrainPublication::Published &&
+        regional.plan.records.size()==1 && regional.plan.missingPrimary==std::vector<TileKey>{other},
+        "Export actual selected regional DEM without unrelated records");
+    auto const regionalArchive=OpenResourceArchiveFile(regionalPath);
+    auto const & regionalManifest=regionalArchive.Manifest();
+    Check(regionalManifest.regions==std::vector<api::PackageRegion>{
+        {"Region A","A"},{"Region B","B"},{"Region C","C"}} &&
+        regionalManifest.resources.size()==2 &&
+        regionalManifest.resources[0].regions==std::vector<std::uint32_t>{0,1} &&
+        regionalManifest.resources[1].regions==std::vector<std::uint32_t>{0,1},
+        "Regional archive retains actual shared memberships");
+    Reject([&]{(void)ExportSelectedDemArchive(root,parent/"stale.espack",selectedRegions,
+        CoveragePurpose::Interior,emptyIdentity,portable_hash::Sha256(meta),261105,
+        "Copernicus DEM","Copernicus");},"Reject stale regional review");
+    Check(!fs::exists(parent/"stale.espack"),"Stale review publishes nothing");
+    auto const batchRoot=parent/"batch-dem";
+    fs::create_directory(batchRoot);
+    Check(InitializeTerrainDataset(batchRoot,manifest)==TerrainPublication::Published,
+        "Initialize batch target");
+    std::array<std::size_t,1> const batchSelection{0};
+    std::array<std::size_t,2> const invalidBatch{0,1};
+    Reject([&]{(void)ImportSelectedDemArchive(batchRoot,regionalArchive,invalidBatch);},
+        "Batch rejects metadata index before publication");
+    Check(!fs::exists(batchRoot/key.RecordName()),"Invalid batch leaves no new record");
+    auto const batchResult=ImportSelectedDemArchive(batchRoot,regionalArchive,batchSelection);
+    Check(batchResult.state==DemBatchState::Complete &&
+        batchResult.published==std::vector<std::size_t>{0} &&
+        batchResult.verifiedExisting.empty(),"Batch installs selected encoded tile");
+    auto const repeatedBatch=ImportSelectedDemArchive(batchRoot,regionalArchive,batchSelection);
+    Check(repeatedBatch.state==DemBatchState::Complete && repeatedBatch.published.empty() &&
+        repeatedBatch.verifiedExisting==std::vector<std::size_t>{0},
+        "Batch repeat verifies and skips installed tile");
     auto const target=parent/"archive-dem";
     fs::create_directory(target);
     Check(InitializeTerrainDataset(target,manifest)==TerrainPublication::Published,

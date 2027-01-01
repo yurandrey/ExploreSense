@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Selective archives — regional assembly and batch import (2027-01-01)
+
+b610a65 Core 53146268335 native Linux/Windows passed; Java pipeline direct C++ link omitted new archive implementation units, add both to script. Implement actual selected DEM archive assembly under reviewed catalog identity and immutable lease (one product, region membership/halo, exact binding, native verification, full SHA), plus single-product selected batch import with preflight metadata/checksums/conflicts/aggregate quota, per-record publication and explicit partial state. Tests for actual regional archive, stale review, invalid batch before publication and verified repeat. New CI pending. No APK, no map/imagery/SAF or whole-package transaction.
+
 ## Selective archives — native file export and encoded DEM import (2027-01-01)
 
 1cfa865 Core 53143541206 all three passed; Linux independent Python ZIP64 test passed. Add native file adapters reusing exclusive stage and flush, archive full readback, no-replace publication; POSIX hard-link support required (FAT/exFAT/SAF not yet qualified), uncertain publication reconciled. Add single-record typed DEM import into initialized exact matching ESD4 dataset with metadata, SHA/CRC/native block verification, cooperative lock/quota and verified identical skip, no overwrite. Real encoded fixture integration tests, CI pending. Regional manifest assembly, bulk import, map/imagery and UI still open; no APK.
