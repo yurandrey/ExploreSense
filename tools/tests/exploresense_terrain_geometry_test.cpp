@@ -2653,6 +2653,85 @@ int main()
       samplePlan.missingRecordBytes==0,"profile plan has exact installed owners");
   Check(bothDirectory->opens==opensBeforePlan,"coverage planning opens no additional records");
   {
+    using terrain::CoverageSpace;
+    auto const bytesRequired=localPlan.missingRecordBytes;
+    auto const offered=terrain::ReviewCoverage(*both,localPlan.primary,
+        CoveragePurpose::Interpolation,{bytesRequired+100,100});
+    Check(offered.plan==localPlan && offered.catalogIdentity==both->ContentIdentity() &&
+          offered.FitsDeviceSpace() && offered.CanStartDownload(),
+          "Coverage offer binds plan and exact free space boundary");
+    auto const shortSpace=terrain::RecheckCoverage(*both,offered,{bytesRequired+99,100});
+    Check(shortSpace.inventoryUnchanged && !shortSpace.updated.FitsDeviceSpace() &&
+          !shortSpace.updated.CanStartDownload(),"Coverage recheck notices reduced free space");
+    auto const hugeReserve=terrain::RecheckCoverage(*both,offered,{0,
+          std::numeric_limits<std::uint64_t>::max()});
+    Check(!hugeReserve.updated.FitsDeviceSpace(),"Coverage reserve subtraction cannot wrap");
+    auto const changedInventory=terrain::RecheckCoverage(*northOnly,offered,{bytesRequired+100,100});
+    Check(!changedInventory.inventoryUnchanged &&
+          changedInventory.updated.plan.missingHalo.size()==localPlan.missingHalo.size()+1,
+          "Coverage recheck detects removed record and recomputes need");
+
+    auto replacementDir=std::make_shared<MemoryDirectory>();
+    replacementDir->Add("dataset.esd",manifest.Bytes());
+    addGrid(*replacementDir,manifest,TileKey(85,30),150);
+    addGrid(*replacementDir,manifest,TileKey(84,30),200);
+    terrain::CopernicusCatalog const replacement(replacementDir,65536);
+    auto const replacementCheck=terrain::RecheckCoverage(replacement,offered,{bytesRequired+100,100});
+    Check(!replacementCheck.inventoryUnchanged &&
+          replacementCheck.updated.catalogIdentity!=offered.catalogIdentity,
+          "Coverage recheck detects same-footprint changed record content index");
+    auto interruptedDir=std::make_shared<MemoryDirectory>(*bothDirectory);
+    interruptedDir->Add(".tile-test.tmp",{1});
+    terrain::CopernicusCatalog const interrupted(interruptedDir,65536);
+    auto const interruptedCheck=terrain::RecheckCoverage(interrupted,offered,{bytesRequired+100,100});
+    Check(!interruptedCheck.inventoryUnchanged &&
+          interruptedCheck.updated.catalogIdentity==offered.catalogIdentity &&
+          interruptedCheck.updated.plan.interruptedImports==1 &&
+          !interruptedCheck.updated.CanStartDownload(),
+          "Coverage recheck detects new interrupted stage without record changes");
+
+    auto const detailedManifest=CopernicusManifest::Create(CopernicusProduct::Glo30,
+        CopernicusLayout::CroppedCog,u"fine",u"fixture",100000000);
+    auto detailedDir=std::make_shared<MemoryDirectory>();
+    detailedDir->Add("dataset.esd",detailedManifest.Bytes());
+    terrain::CopernicusCatalog const detailedCatalog(detailedDir,65536);
+    auto const detailedOpens=detailedDir->opens;
+    CoverageSpace const ample{100000000,1000};
+    auto const areaOptions=terrain::ReviewAreaOptions(&detailedCatalog,both.get(),
+        {85.1,30.1,85.9,30.9},CoveragePurpose::Interior,ample);
+    Check(areaOptions.glo30 && areaOptions.glo90 &&
+          areaOptions.glo30->product==CopernicusProduct::Glo30 &&
+          areaOptions.glo30->plan.missingPrimary==localPlan.primary &&
+          areaOptions.glo30->CanStartDownload() &&
+          areaOptions.glo90->plan.RecordsPresent() &&
+          !areaOptions.glo90->CanStartDownload(),
+          "Area review compares installed coarse with missing fine without automatic choice");
+    auto const routeOptions=terrain::ReviewRouteOptions(&detailedCatalog,both.get(),
+        localRoute,1000,ample);
+    Check(routeOptions.glo30 && routeOptions.glo90 &&
+          routeOptions.glo30->plan.primary==routeOptions.glo90->plan.primary &&
+          routeOptions.glo90->plan==localPlan,"Route alternatives share corridor geometry");
+    auto const profileOptions=terrain::ReviewRouteOptions(nullptr,both.get(),localRoute,0,ample);
+    Check(!profileOptions.glo30 && profileOptions.glo90 &&
+          profileOptions.glo90->plan==samplePlan,
+          "Profile alternatives retain product-specific sampling");
+    auto const noOptions=terrain::ReviewAreaOptions(nullptr,nullptr,{0,0,1,1},
+        CoveragePurpose::Interior,ample);
+    Check(!noOptions.glo30 && !noOptions.glo90,"Missing catalogs are unavailable options");
+    auto const noTransfer=terrain::ReviewCoverage(*both,samplePlan.primary,
+        CoveragePurpose::Interior,{0,std::numeric_limits<std::uint64_t>::max()});
+    Check(noTransfer.FitsDeviceSpace() && !noTransfer.CanStartDownload(),
+          "Already installed records need no transfer or staging budget");
+    Throws([&]{(void)terrain::ReviewAreaOptions(both.get(),nullptr,{0,0,1,1},
+        CoveragePurpose::Interior,ample);},"Coverage options validate product slots");
+    Throws([&]{(void)terrain::RecheckCoverage(detailedCatalog,offered,ample);},
+        "Coverage recheck rejects a different product");
+    ThrowsRuntimeError([&]{(void)terrain::ReviewRouteOptions(&detailedCatalog,both.get(),
+        localRoute,1000,ample,contourStop.get_token());},"Coverage options cancellation");
+    Check(bothDirectory->opens==opensBeforePlan && detailedDir->opens==detailedOpens,
+          "Coverage reviews and identity require no additional record opens");
+  }
+  {
     using terrain::DemCoverageField;
     using terrain::DemCoverageStrip;
     using terrain::InstalledDem;

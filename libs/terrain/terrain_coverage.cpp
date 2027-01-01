@@ -307,6 +307,97 @@ CoveragePlan PlanAreaCoverage(CopernicusCatalog const & catalog,DemArea const & 
   return PlanCoverage(catalog,keys,purpose,stop);
 }
 
+bool CoverageOffer::FitsDeviceSpace() const
+{
+  if(plan.RecordsPresent()) return true;
+  return space.reserveBytes<=space.availableBytes &&
+      plan.missingRecordBytes<=space.availableBytes-space.reserveBytes;
+}
+
+namespace
+{
+CoverageOffer MakeOffer(CopernicusCatalog const & catalog,CoveragePurpose purpose,
+    CoveragePlan plan,CoverageSpace space,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto const identity=catalog.ContentIdentity();
+  CheckCancelled(stop);
+  return {catalog.Manifest().Product(),purpose,identity,std::move(plan),space};
+}
+
+void ValidateProductSlots(CopernicusCatalog const * glo30,CopernicusCatalog const * glo90)
+{
+  if((glo30 && glo30->Manifest().Product()!=CopernicusProduct::Glo30) ||
+     (glo90 && glo90->Manifest().Product()!=CopernicusProduct::Glo90))
+    throw std::invalid_argument("DEM coverage product slot mismatch");
+}
+}  // namespace
+
+CoverageOffer ReviewCoverage(CopernicusCatalog const & catalog,
+    std::span<TileKey const> primary,CoveragePurpose purpose,CoverageSpace space,
+    std::stop_token stop)
+{
+  return MakeOffer(catalog,purpose,PlanCoverage(catalog,primary,purpose,stop),space,stop);
+}
+
+CoverageOptions ReviewAreaOptions(CopernicusCatalog const * glo30,
+    CopernicusCatalog const * glo90,DemArea const & area,CoveragePurpose purpose,
+    CoverageSpace space,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  ValidateProductSlots(glo30,glo90);
+  if(purpose!=CoveragePurpose::Interior && purpose!=CoveragePurpose::Interpolation &&
+     purpose!=CoveragePurpose::Derivatives)
+    throw std::invalid_argument("Invalid coverage purpose");
+  auto const keys=AreaTiles(area,stop);
+  CoverageOptions out;
+  if(glo30) out.glo30=ReviewCoverage(*glo30,keys,purpose,space,stop);
+  if(glo90) out.glo90=ReviewCoverage(*glo90,keys,purpose,space,stop);
+  CheckCancelled(stop);
+  return out;
+}
+
+CoverageOptions ReviewRouteOptions(CopernicusCatalog const * glo30,
+    CopernicusCatalog const * glo90,std::span<Point const> vertices,
+    double radius,CoverageSpace space,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  ValidateProductSlots(glo30,glo90);
+  if(vertices.size()<2 || vertices.size()>kMaxProfileSamples ||
+     !(radius>=0 && radius<=kMaxVisibilityDistanceMeters))
+    throw std::invalid_argument("Invalid route coverage");
+  CoverageOptions out;
+  if(radius>0)
+  {
+    // Same corridor for both resolutions, compute its geometry once.
+    auto const keys=RouteCorridorTiles(vertices,radius,stop);
+    if(glo30) out.glo30=ReviewCoverage(*glo30,keys,CoveragePurpose::Interpolation,space,stop);
+    if(glo90) out.glo90=ReviewCoverage(*glo90,keys,CoveragePurpose::Interpolation,space,stop);
+  }
+  else
+  {
+    // Profile sample steps differ between products; do not reuse the
+    // coarse point lattice for the fine alternative.
+    if(glo30) out.glo30=MakeOffer(*glo30,CoveragePurpose::Interior,
+        PlanRouteCoverage(*glo30,vertices,0,stop),space,stop);
+    if(glo90) out.glo90=MakeOffer(*glo90,CoveragePurpose::Interior,
+        PlanRouteCoverage(*glo90,vertices,0,stop),space,stop);
+  }
+  CheckCancelled(stop);
+  return out;
+}
+
+CoverageRecheck RecheckCoverage(CopernicusCatalog const & catalog,
+    CoverageOffer const & prior,CoverageSpace space,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if(catalog.Manifest().Product()!=prior.product)
+    throw std::invalid_argument("Cannot recheck a different DEM product");
+  auto updated=ReviewCoverage(catalog,prior.plan.primary,prior.purpose,space,stop);
+  bool const unchanged=updated.catalogIdentity==prior.catalogIdentity && updated.plan==prior.plan;
+  return {std::move(updated),unchanged};
+}
+
 namespace
 {
 std::size_t CoverageIndex(TileKey key)
@@ -377,9 +468,7 @@ DemCoverageField DemCoverageField::FromCatalogs(CopernicusCatalog const * glo30,
     CopernicusCatalog const * glo90,std::stop_token stop)
 {
   CheckCancelled(stop);
-  if((glo30 && glo30->Manifest().Product()!=CopernicusProduct::Glo30) ||
-     (glo90 && glo90->Manifest().Product()!=CopernicusProduct::Glo90))
-    throw std::invalid_argument("DEM coverage product slot mismatch");
+  ValidateProductSlots(glo30,glo90);
   auto const fine=glo30?std::span<TileKey const>(glo30->Coverage().tiles):std::span<TileKey const>{};
   auto const coarse=glo90?std::span<TileKey const>(glo90->Coverage().tiles):std::span<TileKey const>{};
   return Build(fine,coarse,stop);

@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Core-first — DEM download alternatives and fresh inventory review (2027-01-01)
+
+Coverage geometry and statistics/readiness/deltas 53063586225 and 53063992792 passed all three jobs. Add CoverageOffer/ReviewAreaOptions/ReviewRouteOptions/RecheckCoverage: compare GLO30/GLO90 independently, account for catalog quota and caller-supplied free space/staging reserve, distinguish already present and absent catalog, recheck record-index identity and complete plan after inventory changes, including interrupted imports. Same-footprint replacements detected by index identity. No actual transfer, filesystem reservation, source download size or auto fallback. Tests added; CI pending. No APK or UI changes.
+
 ## Core-first — DEM coverage statistics and refresh contracts (2027-01-01)
 
 User requests multiple related items per turn. Add latitude-weighted geographic area summaries, point readiness using cropped COG owner inventory (not sample validity; south pole missing boundary, closed layout explicitly unsupported), and ordered coverage-state differences for import/delete refresh. No DEM sample I/O, network, UI, or APK. Tests cover exclusive area/overlap, partial and wrapped coverage, pole and global area, exact owner gaps, changes/cancellation. Caller still owns generation and cache invalidation, same-footprint record replacements do not appear in coverage deltas. Previous rectangle check 53063586225 Linux passed, Windows/Java running at initial inspection. New CI pending.

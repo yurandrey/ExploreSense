@@ -5,6 +5,7 @@
 #include "terrain/terrain_geometry.hpp"
 
 #include <span>
+#include <optional>
 #include <cstdint>
 #include <vector>
 
@@ -23,6 +24,7 @@ struct CoveragePlan
   bool FitsBudget() const { return missingRecordBytes <= remainingBudget; }
   bool RecordsPresent() const { return missingPrimary.empty() && missingHalo.empty(); }
   bool CanImport() const { return FitsBudget() && interruptedImports == 0; }
+  friend bool operator==(CoveragePlan const &,CoveragePlan const &) = default;
 };
 
 // Presence-only review of the immutable selected catalog. Sizes are upper
@@ -57,6 +59,56 @@ struct DemArea
 std::vector<TileKey> AreaTiles(DemArea const & area,std::stop_token stop = {});
 CoveragePlan PlanAreaCoverage(CopernicusCatalog const & catalog,DemArea const & area,
     CoveragePurpose purpose,std::stop_token stop = {});
+
+// Application-supplied free bytes on the destination filesystem and
+// additional temporary/staging headroom. No implicit platform queries.
+// The plan's missingRecordBytes bounds installed record growth, NOT
+// downloaded source bytes, actual compression, or all staging costs.
+struct CoverageSpace
+{
+  std::uint64_t availableBytes, reserveBytes;
+};
+struct CoverageOffer
+{
+  CopernicusProduct product;
+  CoveragePurpose purpose;
+  Sha256Digest catalogIdentity;
+  CoveragePlan plan;
+  CoverageSpace space;
+  bool FitsDeviceSpace() const;
+  bool CanStartDownload() const
+  {
+    return !plan.RecordsPresent() && plan.CanImport() && FitsDeviceSpace();
+  }
+};
+CoverageOffer ReviewCoverage(CopernicusCatalog const & catalog,
+    std::span<TileKey const> primary,CoveragePurpose purpose,CoverageSpace space,
+    std::stop_token stop = {});
+struct CoverageOptions
+{
+  std::optional<CoverageOffer> glo30,glo90;
+};
+// No automatic choice or transfer. A missing catalog slot is an
+// unavailable option, not a zero-byte download estimate. Both options
+// are alternatives and must not be treated as a joint space reservation.
+CoverageOptions ReviewAreaOptions(CopernicusCatalog const * glo30,
+    CopernicusCatalog const * glo90,DemArea const & area,CoveragePurpose purpose,
+    CoverageSpace space,std::stop_token stop = {});
+CoverageOptions ReviewRouteOptions(CopernicusCatalog const * glo30,
+    CopernicusCatalog const * glo90,std::span<Point const> vertices,
+    double radiusMeters,CoverageSpace space,std::stop_token stop = {});
+struct CoverageRecheck
+{
+  CoverageOffer updated;
+  bool inventoryUnchanged;
+};
+// Rebuild against a newly acquired immutable catalog and fresh space
+// estimate. If inventoryUnchanged is false, caller must review the new
+// plan rather than execute the previous approval. This is not a
+// filesystem reservation; transfer still requires atomic publication
+// and current quota/space checks under the platform's write lease.
+CoverageRecheck RecheckCoverage(CopernicusCatalog const & catalog,
+    CoverageOffer const & prior,CoverageSpace space,std::stop_token stop = {});
 
 // Point interpolation readiness is more precise than nominal footprint.
 // Only cropped COG has a unique required-owner set in this review.
