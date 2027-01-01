@@ -474,6 +474,25 @@ int main()
       Check(sample.IsAvailable() && std::abs(sample.heightMeters-234.5)<=0.100001,
           "Second record height within DEM quantization tolerance");
     }
+    auto const cancelledBatchRoot=parent/"cancelled-batch";
+    fs::create_directory(cancelledBatchRoot);
+    Check(InitializeTerrainDataset(cancelledBatchRoot,manifest)==TerrainPublication::Published,
+        "Prepare cancellation batch destination");
+    std::stop_source batchStop;
+    auto const cancelledBatch=ImportSelectedDemArchive(cancelledBatchRoot,multiArchive,multiIndices,
+        batchStop.get_token(),[&]{
+          if(fs::exists(cancelledBatchRoot/key.RecordName())) batchStop.request_stop();
+          if(batchStop.stop_requested()) throw std::runtime_error("Cancelled by checkpoint");
+        });
+    Check(cancelledBatch.state==DemBatchState::Cancelled &&
+        cancelledBatch.published==std::vector<std::size_t>{0} &&
+        cancelledBatch.stoppedAt==1 && !fs::exists(cancelledBatchRoot/other.RecordName()),
+        "Cancellation between publications preserves completed prefix");
+    auto const resumedBatch=ImportSelectedDemArchive(cancelledBatchRoot,multiArchive,multiIndices);
+    Check(resumedBatch.state==DemBatchState::Complete &&
+        resumedBatch.verifiedExisting==std::vector<std::size_t>{0} &&
+        resumedBatch.published==std::vector<std::size_t>{1},
+        "Cancelled batch resumes with verified prefix");
     auto const lateConflict=parent/"late-conflict";
     fs::create_directory(lateConflict);
     Check(InitializeTerrainDataset(lateConflict,manifest)==TerrainPublication::Published &&

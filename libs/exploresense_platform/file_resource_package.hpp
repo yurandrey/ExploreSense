@@ -201,5 +201,5 @@ struct DemBatchImportResult
 };
 DemBatchImportResult ImportSelectedDemArchive(std::filesystem::path const & root,
     api::ResourceZip const & archive,std::span<std::size_t const> indices,
-    std::stop_token stop={});
+    std::stop_token stop={},std::function<void()> checkpoint={});
 }  // namespace exploresense::platform

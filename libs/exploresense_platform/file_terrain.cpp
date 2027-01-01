@@ -1207,9 +1207,10 @@ TerrainPublication ImportTerrainArchiveRecord(fs::path const & root,api::Resourc
 }
 
 DemBatchImportResult ImportSelectedDemArchive(fs::path const & root,api::ResourceZip const & archive,
-    std::span<std::size_t const> indices,std::stop_token stop)
+    std::span<std::size_t const> indices,std::stop_token stop,std::function<void()> checkpoint)
 {
   CheckCancelled(stop);
+  if(checkpoint) checkpoint();
   if(indices.empty() || indices.size()>CopernicusCatalog::kMaxTiles)
     throw std::invalid_argument("Invalid DEM batch selection");
   auto directory=std::make_shared<FileTerrainDirectory>(root);
@@ -1231,6 +1232,7 @@ DemBatchImportResult ImportSelectedDemArchive(fs::path const & root,api::Resourc
   for(std::size_t i=0;i<indices.size();++i)
   {
     CheckCancelled(stop);
+    if(checkpoint) checkpoint();
     auto const index=indices[i];
     if(index>=resources.size() || (i && indices[i-1]>=index))
       throw std::invalid_argument("Invalid DEM batch indices");
@@ -1246,7 +1248,8 @@ DemBatchImportResult ImportSelectedDemArchive(fs::path const & root,api::Resourc
     existing.push_back(present.has_value());
     if(present)
     {
-      auto local=directory->Open(key.RecordName());
+      auto local=OpenLocal(directory->Root()/key.RecordName(),directory,
+          manifest.MaximumRecordBytes(key),checkpoint);
       if(!local || present->size!=resource.bytes ||
          HashWithDemBinding(*local,manifest,source,key,stop)!=resource.digest)
         throw std::runtime_error("Existing DEM record conflicts");
@@ -1259,6 +1262,7 @@ DemBatchImportResult ImportSelectedDemArchive(fs::path const & root,api::Resourc
     }
   }
   CheckCancelled(stop);
+  if(checkpoint) checkpoint();
   DemBatchImportResult out;
   out.published.reserve(indices.size());
   out.verifiedExisting.reserve(indices.size());
@@ -1268,8 +1272,9 @@ DemBatchImportResult ImportSelectedDemArchive(fs::path const & root,api::Resourc
     try
     {
       CheckCancelled(stop);
+      if(checkpoint) checkpoint();
       if(existing[i]) {out.verifiedExisting.push_back(index);continue;}
-      auto const result=ImportTerrainArchiveRecordLocked(directory,catalog,used,archive,metadata,index,stop);
+      auto const result=ImportTerrainArchiveRecordLocked(directory,catalog,used,archive,metadata,index,stop,checkpoint);
       if(result==TerrainPublication::UnknownOutcome)
       {
         out.state=DemBatchState::UnknownOutcome;out.stoppedAt=index;return out;

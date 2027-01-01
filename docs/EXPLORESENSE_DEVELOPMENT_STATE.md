@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Cooperative cancellation of selected DEM archive batches (2027-01-01)
+
+41f7272 Android emulator 53170999591 passed (21 mandatory ART cases), Repository 53170999533 passed. Extend native selected batch import with synchronous checkpoints in preflight, existing record verification, staging and before each publication; no postcommit cancellation. Preserve explicit completed indices and stopped index when cancellation follows a successful record. Native regression cancels after first publication and resumes by verifying the existing prefix. Android batch adapter pending; new Core checks pending.
+
 ## Required Android document DEM import regression (2027-01-01)
 
 Independent small ZIP64 instrumentation fixture from real encoded ESD4/EST4 bytes; test wrong manifest pin, cancellation before install, cross-quota direct content document import, verified repeat, destination budget and identical compressed body, absent coordinate rejection, mutation revision. Mandatory 21 ART cases requested. No user APK or release. New emulator and core checks pending.
