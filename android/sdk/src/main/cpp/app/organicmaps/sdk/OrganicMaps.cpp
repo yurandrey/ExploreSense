@@ -6,6 +6,7 @@
 #include "exploresense_api/map_storage_journal.hpp"
 #include "exploresense_platform/file_record_storage.hpp"
 
+#include <cerrno>
 #include <filesystem>
 #include <limits>
 #include <stdexcept>

@@ -142,9 +142,9 @@ public class StoragePathFragment extends BaseSettingsFragment
         boolean moved = false;
         try
         {
-          moved = StoragePathManager.moveStorage(newPath, oldPath);
+          moved = StoragePathManager.copyMove(context,intent);
         }
-        catch (RuntimeException error)
+        catch (IOException | RuntimeException error)
         {
           app.organicmaps.sdk.util.log.Logger.e("StoragePathFragment", "Map storage move failed", error);
         }

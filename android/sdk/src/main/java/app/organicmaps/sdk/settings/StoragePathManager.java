@@ -318,8 +318,10 @@ public class StoragePathManager
   {
     File dir=new File(path);
     String canonical=StorageUtils.addTrailingSeparator(dir.getCanonicalPath());
+    // Identity resolution is read-only. Do not create/delete a test
+    // directory on a candidate that may be the wrong physical volume.
     if(!canonical.equals(StorageUtils.addTrailingSeparator(path)) || !dir.isDirectory() ||
-        !StorageUtils.isDirWritable(dir))
+        !dir.canRead() || !dir.canWrite() || dir.list()==null)
       throw new IOException("Map storage is not available");
     if(canonical.equals(StorageUtils.addTrailingSeparator(context.getFilesDir().getCanonicalPath())))
       return "private:"+canonical;
@@ -332,12 +334,23 @@ public class StoragePathManager
     {
       if(!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(dir)))
         throw new IOException("Map storage is not mounted writable");
+      // StorageVolume UUID is public from API 24. Older Android can
+      // safely identify only private and primary emulated storage.
+      if(android.os.Build.VERSION.SDK_INT<android.os.Build.VERSION_CODES.N)
+      {
+        File primary=context.getExternalFilesDir(null);
+        if(primary!=null && canonical.equals(StorageUtils.addTrailingSeparator(primary.getCanonicalPath())) &&
+            Environment.isExternalStorageEmulated(dir) && !Environment.isExternalStorageRemovable(dir))
+          return "primary:"+canonical;
+        throw new IOException("Stable removable volume identity requires Android 7 or later");
+      }
       StorageManager manager=(StorageManager)context.getSystemService(Context.STORAGE_SERVICE);
       StorageVolume volume=manager==null?null:manager.getStorageVolume(dir);
       if(volume==null) throw new IOException("Map storage volume is unknown");
       String uuid=volume.getUuid();
+      if(volume.isPrimary() && !volume.isRemovable() && Environment.isExternalStorageEmulated(dir))
+        return "primary:"+canonical;
       if(!TextUtils.isEmpty(uuid)) return "volume:"+uuid+":"+canonical;
-      if(volume.isPrimary() && !volume.isRemovable()) return "primary:"+canonical;
       throw new IOException("Map storage volume has no stable identity");
     }
     catch(IllegalArgumentException error) {throw new IOException("Map storage volume is unavailable",error);}
@@ -497,6 +510,16 @@ public class StoragePathManager
       stopOnUncertainAuthority(error);
       return false;
     }
+  }
+
+  /** Revalidate identities on the worker immediately before opening
+   * files. The owner checks them again after worker acknowledgement. */
+  public static boolean copyMove(Context context,MoveIntent intent) throws IOException
+  {
+    if(!rootIdentity(context,intent.oldPath()).equals(intent.source()) ||
+        !rootIdentity(context,intent.newPath()).equals(intent.destination()))
+      return false;
+    return moveStorage(intent.newPath(),intent.oldPath());
   }
 
   /** Copy and verify map files on a worker under the owner move lease.

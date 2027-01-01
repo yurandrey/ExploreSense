@@ -114,7 +114,7 @@ public final class AndroidMapArchiveTaskTest
         var live=app.organicmaps.sdk.settings.MapStorageAuthority.forContext(context).read();
         assertNotNull(live);
         assertEquals("",live.pending());
-        assertEquals(Framework.nativeGetWritableDir(),
+        assertEquals(app.organicmaps.sdk.util.StorageUtils.addTrailingSeparator(Framework.nativeGetWritableDir()),
             app.organicmaps.sdk.settings.StoragePathManager.findMapsStorage(context));
         return null;
       });
