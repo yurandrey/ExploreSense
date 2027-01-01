@@ -57,6 +57,44 @@ public final class ResourceArchiveDocuments
     }
   }
 
+  public static java.util.List<NativeTerrain.ArchiveRegion> regions(Context context,Uri uri,
+      String pin,BooleanSupplier stop) throws IOException
+  {
+    if(context==null || uri==null || stop==null ||
+        !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme()))
+      throw new IllegalArgumentException("Expected selected content document");
+    if(Thread.currentThread().isInterrupted() || stop.getAsBoolean())
+      throw new InterruptedIOException("Archive region review cancelled");
+    try(var descriptor=context.getContentResolver().openFileDescriptor(uri,"r"))
+    {
+      if(descriptor==null) throw new IOException("Archive document unavailable");
+      return NativeTerrain.archiveRegions(descriptor.getFd(),pin,stop);
+    }
+    catch(SecurityException denied)
+    {
+      throw new IOException("Archive document permission unavailable",denied);
+    }
+  }
+
+  public static NativeTerrain.RegionalArchiveSelection select(Context context,Uri uri,String pin,
+      int[] regions,boolean maps,boolean fine,boolean coarse,BooleanSupplier stop) throws IOException
+  {
+    if(context==null || uri==null || stop==null ||
+        !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme()))
+      throw new IllegalArgumentException("Expected selected content document");
+    if(Thread.currentThread().isInterrupted() || stop.getAsBoolean())
+      throw new InterruptedIOException("Archive selection cancelled");
+    try(var descriptor=context.getContentResolver().openFileDescriptor(uri,"r"))
+    {
+      if(descriptor==null) throw new IOException("Archive document unavailable");
+      return NativeTerrain.selectArchiveRegions(descriptor.getFd(),pin,regions,maps,fine,coarse,stop);
+    }
+    catch(SecurityException denied)
+    {
+      throw new IOException("Archive document permission unavailable",denied);
+    }
+  }
+
   public static NativeTerrain.ResourceArchiveSummary inspect(Context context,Uri uri,
       boolean verify,BooleanSupplier stop) throws IOException
   {

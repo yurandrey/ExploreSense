@@ -276,6 +276,146 @@ JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nati
   return nullptr;
 }
 
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeArchiveRegions(
+    JNIEnv * env,jclass,jint fd,jbyteArray pin,jobject stop)
+{
+#ifndef _WIN32
+  try
+  {
+    if(fd<0 || !stop || !pin || env->GetArrayLength(pin)!=32)
+      throw std::invalid_argument("Invalid archive region request");
+    std::array<jbyte,32> expected{};
+    env->GetByteArrayRegion(pin,0,static_cast<jsize>(expected.size()),expected.data());
+    if(env->ExceptionCheck()) return nullptr;
+    auto cls=env->GetObjectClass(stop);
+    if(!cls) return nullptr;
+    auto method=env->GetMethodID(cls,"getAsBoolean","()Z");
+    env->DeleteLocalRef(cls);
+    if(!method) return nullptr;
+    auto checkpoint=[&] {
+      auto const cancelled=env->CallBooleanMethod(stop,method);
+      if(env->ExceptionCheck()) throw std::runtime_error("Archive checkpoint exception");
+      if(cancelled==JNI_TRUE)
+      {
+        Raise(env,"java/io/InterruptedIOException","Archive region review cancelled");
+        throw std::runtime_error("Archive region review cancelled");
+      }
+    };
+    auto const archive=OpenResourceArchiveDescriptor(fd,{},checkpoint);
+    auto const & manifest=archive.Manifest();
+    auto const digest=portable_hash::Sha256(exploresense::api::EncodeResourcePackage(manifest));
+    if(!std::equal(digest.begin(),digest.end(),expected.begin(),
+        [](std::uint8_t a,jbyte b){return a==static_cast<std::uint8_t>(b);}))
+      throw std::runtime_error("Reviewed archive manifest changed");
+    // Bounded by the already validated manifest size. Big-endian count
+    // followed by length-prefixed UTF-8 ID and name pairs.
+    std::vector<std::uint8_t> bytes;
+    auto number=[&](std::uint32_t n){
+      for(int shift=24;shift>=0;shift-=8) bytes.push_back(static_cast<std::uint8_t>(n>>shift));
+    };
+    auto string=[&](std::string const & s){
+      number(static_cast<std::uint32_t>(s.size()));
+      bytes.insert(bytes.end(),s.begin(),s.end());
+    };
+    number(static_cast<std::uint32_t>(manifest.regions.size()));
+    for(auto const & region:manifest.regions)
+    {
+      checkpoint();
+      string(region.id);string(region.name);
+    }
+    checkpoint();
+    auto output=env->NewByteArray(static_cast<jsize>(bytes.size()));
+    if(output) env->SetByteArrayRegion(output,0,static_cast<jsize>(bytes.size()),
+        reinterpret_cast<jbyte const *>(bytes.data()));
+    return output;
+  }
+  catch(std::bad_alloc const &) { Raise(env,"java/lang/OutOfMemoryError","Archive region allocation"); }
+  catch(...) { Raise(env,"java/io/IOException","Archive region review failed or manifest changed"); }
+#else
+  (void)fd;(void)pin;(void)stop;
+  Raise(env,"java/io/IOException","Document descriptor unavailable on this platform");
+#endif
+  return nullptr;
+}
+
+JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeSelectArchiveRegions(
+    JNIEnv * env,jclass,jint fd,jbyteArray pin,jintArray selected,jboolean maps,jboolean fine,
+    jboolean coarse,jobject stop)
+{
+#ifndef _WIN32
+  try
+  {
+    using namespace exploresense::api;
+    if(fd<0 || !stop || !pin || env->GetArrayLength(pin)!=32 || !selected)
+      throw std::invalid_argument("Invalid archive selection");
+    auto const count=env->GetArrayLength(selected);
+    if(count<=0 || static_cast<std::size_t>(count)>kMaxPackageRegions)
+      throw std::invalid_argument("Invalid archive region count");
+    std::array<jbyte,32> expected{};
+    env->GetByteArrayRegion(pin,0,static_cast<jsize>(expected.size()),expected.data());
+    if(env->ExceptionCheck()) return nullptr;
+    std::vector<jint> input(static_cast<std::size_t>(count));
+    env->GetIntArrayRegion(selected,0,count,input.data());
+    if(env->ExceptionCheck()) return nullptr;
+    std::vector<std::uint32_t> regions;
+    regions.reserve(input.size());
+    for(auto index:input)
+    {
+      if(index<0) throw std::invalid_argument("Invalid archive region index");
+      regions.push_back(static_cast<std::uint32_t>(index));
+    }
+    auto cls=env->GetObjectClass(stop);
+    if(!cls) return nullptr;
+    auto method=env->GetMethodID(cls,"getAsBoolean","()Z");
+    env->DeleteLocalRef(cls);
+    if(!method) return nullptr;
+    auto checkpoint=[&] {
+      auto const cancelled=env->CallBooleanMethod(stop,method);
+      if(env->ExceptionCheck()) throw std::runtime_error("Archive checkpoint exception");
+      if(cancelled==JNI_TRUE)
+      {
+        Raise(env,"java/io/InterruptedIOException","Archive selection cancelled");
+        throw std::runtime_error("Archive selection cancelled");
+      }
+    };
+    auto const archive=OpenResourceArchiveDescriptor(fd,{},checkpoint);
+    auto const & manifest=archive.Manifest();
+    auto const digest=portable_hash::Sha256(EncodeResourcePackage(manifest));
+    if(!std::equal(digest.begin(),digest.end(),expected.begin(),
+        [](std::uint8_t a,jbyte b){return a==static_cast<std::uint8_t>(b);}))
+      throw std::runtime_error("Reviewed archive manifest changed");
+    checkpoint();
+    auto const plan=SelectRegionalPackageResources(manifest,regions,maps==JNI_TRUE,
+        fine==JNI_TRUE,coarse==JNI_TRUE);
+    checkpoint();
+    auto index=[](std::optional<std::size_t> value)->jlong {
+      return value?static_cast<jlong>(*value):-1;
+    };
+    std::vector<jlong> values{static_cast<jlong>(plan.payloadBytes),
+        static_cast<jlong>(plan.maps.size()),static_cast<jlong>(plan.dem30.size()),
+        static_cast<jlong>(plan.dem90.size()),index(plan.dem30Metadata),index(plan.dem90Metadata),
+        static_cast<jlong>(plan.missing.size())};
+    for(auto const * list:{&plan.maps,&plan.dem30,&plan.dem90})
+      for(auto item:*list) values.push_back(static_cast<jlong>(item));
+    for(auto const & item:plan.missing)
+    {
+      values.push_back(static_cast<jlong>(item.region));
+      values.push_back(static_cast<jlong>(item.kind));
+    }
+    checkpoint();
+    auto output=env->NewLongArray(static_cast<jsize>(values.size()));
+    if(output) env->SetLongArrayRegion(output,0,static_cast<jsize>(values.size()),values.data());
+    return output;
+  }
+  catch(std::bad_alloc const &) { Raise(env,"java/lang/OutOfMemoryError","Archive selection allocation"); }
+  catch(...) { Raise(env,"java/io/IOException","Archive selection failed or manifest changed"); }
+#else
+  (void)fd;(void)pin;(void)selected;(void)maps;(void)fine;(void)coarse;(void)stop;
+  Raise(env,"java/io/IOException","Document descriptor unavailable on this platform");
+#endif
+  return nullptr;
+}
+
 JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeImportArchiveTile(
     JNIEnv * env,jclass,jstring root,jint fd,jint south,jint west,jboolean fine,jbyteArray pin,jobject stop)
 {

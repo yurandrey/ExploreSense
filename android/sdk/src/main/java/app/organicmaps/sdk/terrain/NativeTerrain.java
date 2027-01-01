@@ -499,6 +499,132 @@ public final class NativeTerrain
   private static native long[] nativeInspectResourceArchive(int fd,boolean verify,
       java.util.function.BooleanSupplier stop) throws IOException;
 
+  public record ArchiveRegion(int index,String id,String name) {}
+  public enum ArchiveProduct { MAP, GLO30, GLO90 }
+  public record MissingArchiveProduct(int region,ArchiveProduct product) {}
+  public record RegionalArchiveSelection(String manifestSha256,long payloadBytes,
+      java.util.List<Integer> maps,java.util.List<Integer> dem30,java.util.List<Integer> dem90,
+      int dem30Metadata,int dem90Metadata,java.util.List<MissingArchiveProduct> missing)
+  {
+    public RegionalArchiveSelection
+    {
+      maps=java.util.List.copyOf(maps);
+      dem30=java.util.List.copyOf(dem30);
+      dem90=java.util.List.copyOf(dem90);
+      missing=java.util.List.copyOf(missing);
+    }
+  }
+
+  private static byte[] archivePin(String pin)
+  {
+    if(pin==null || !pin.matches("[0-9a-f]{64}"))
+      throw new IllegalArgumentException("Invalid archive manifest pin");
+    byte[] digest=new byte[32];
+    for(int i=0;i<digest.length;i++) digest[i]=(byte)Integer.parseInt(pin.substring(i*2,i*2+2),16);
+    return digest;
+  }
+
+  private static String archiveRegionText(java.nio.ByteBuffer data) throws IOException
+  {
+    if(data.remaining()<4) throw new IOException("Truncated archive region");
+    int size=data.getInt();
+    if(size<=0 || size>512 || size>data.remaining()) throw new IOException("Invalid archive region text");
+    byte[] bytes=new byte[size];
+    data.get(bytes);
+    return java.nio.charset.StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+  }
+
+  /** List region IDs/names in reviewed manifest order, not device catalog order.
+   * Standard UTF-8; metadata only. Caller owns descriptor. */
+  public static java.util.List<ArchiveRegion> archiveRegions(int fd,String pin,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(fd<0 || stop==null) throw new IllegalArgumentException("Invalid archive document");
+    byte[] digest=archivePin(pin);
+    java.util.function.BooleanSupplier cancelled=()->Thread.currentThread().isInterrupted() || stop.getAsBoolean();
+    if(cancelled.getAsBoolean()) throw new java.io.InterruptedIOException("Archive region review cancelled");
+    byte[] bytes=nativeArchiveRegions(fd,digest,cancelled);
+    if(bytes==null || bytes.length<4 || bytes.length>64*1024*1024)
+      throw new IOException("Invalid archive region response");
+    var data=java.nio.ByteBuffer.wrap(bytes);
+    int count=data.getInt();
+    if(count<0 || count>65536 || count>data.remaining()/10)
+      throw new IOException("Invalid archive region count");
+    var regions=new java.util.ArrayList<ArchiveRegion>(count);
+    for(int i=0;i<count;i++)
+    {
+      if(cancelled.getAsBoolean()) throw new java.io.InterruptedIOException("Archive region review cancelled");
+      regions.add(new ArchiveRegion(i,archiveRegionText(data),archiveRegionText(data)));
+    }
+    if(data.hasRemaining()) throw new IOException("Trailing archive region response");
+    return java.util.List.copyOf(regions);
+  }
+  private static native byte[] nativeArchiveRegions(int fd,byte[] pin,
+      java.util.function.BooleanSupplier stop) throws IOException;
+
+  /** Select explicit products from reviewed archive regions. Result contains
+   * canonical record indices for later pinned import, not verified payloads. */
+  public static RegionalArchiveSelection selectArchiveRegions(int fd,String pin,int[] regions,
+      boolean maps,boolean fine,boolean coarse,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(fd<0 || stop==null || regions==null || regions.length==0 || regions.length>65536 ||
+        (!maps && !fine && !coarse))
+      throw new IllegalArgumentException("Invalid archive regional selection");
+    byte[] digest=archivePin(pin);
+    int[] selection=regions.clone();
+    for(int i=0;i<selection.length;i++)
+      if(selection[i]<0 || selection[i]>=65536 || (i>0 && selection[i-1]>=selection[i]))
+        throw new IllegalArgumentException("Invalid archive region index");
+    java.util.function.BooleanSupplier cancelled=()->Thread.currentThread().isInterrupted() || stop.getAsBoolean();
+    if(cancelled.getAsBoolean()) throw new java.io.InterruptedIOException("Archive selection cancelled");
+    long[] values=nativeSelectArchiveRegions(fd,digest,selection,maps,fine,coarse,cancelled);
+    if(cancelled.getAsBoolean()) throw new java.io.InterruptedIOException("Archive selection cancelled");
+    if(values==null || values.length<7 || values[0]<0 || values[0]>16L*1024*1024*1024*1024 ||
+        values[1]<0 || values[2]<0 || values[3]<0 || values[1]>262144 ||
+        values[2]>262144 || values[3]>262144 || values[1]+values[2]+values[3]>262144 ||
+        values[4]<-1 || values[4]>=262144 || values[5]<-1 || values[5]>=262144 ||
+        values[6]<0 || values[6]>3L*selection.length ||
+        values.length!=7+values[1]+values[2]+values[3]+2*values[6] ||
+        (values[2]==0)!=(values[4]==-1) || (values[3]==0)!=(values[5]==-1) ||
+        (!maps && values[1]!=0) || (!fine && values[2]!=0) || (!coarse && values[3]!=0))
+      throw new IOException("Invalid archive selection response");
+    int pos=7;
+    var lists=new java.util.ArrayList<java.util.List<Integer>>(3);
+    int previous=-1;
+    for(int group=1;group<=3;group++)
+    {
+      var list=new java.util.ArrayList<Integer>((int)values[group]);
+      for(int i=0;i<values[group];i++)
+      {
+        long index=values[pos++];
+        if(index<=previous || index>=262144) throw new IOException("Invalid archive record index");
+        previous=(int)index;
+        list.add(previous);
+      }
+      lists.add(list);
+    }
+    if((values[4]!=-1 && values[4]<=previous) || (values[5]!=-1 && values[5]<=previous) ||
+        (values[4]!=-1 && values[5]!=-1 && values[4]>=values[5]))
+      throw new IOException("Invalid archive metadata index");
+    var missing=new java.util.ArrayList<MissingArchiveProduct>((int)values[6]);
+    int lastRegion=-1,lastProduct=0;
+    for(int i=0;i<values[6];i++)
+    {
+      long region=values[pos++],kind=values[pos++];
+      if(region<0 || region>=65536 || kind<1 || kind>3 ||
+          java.util.Arrays.binarySearch(selection,(int)region)<0 ||
+          region<lastRegion || (region==lastRegion && kind<=lastProduct) ||
+          (kind==1 && !maps) || (kind==2 && !fine) || (kind==3 && !coarse))
+        throw new IOException("Invalid missing archive product");
+      lastRegion=(int)region;lastProduct=(int)kind;
+      missing.add(new MissingArchiveProduct(lastRegion,ArchiveProduct.values()[lastProduct-1]));
+    }
+    return new RegionalArchiveSelection(pin,values[0],lists.get(0),lists.get(1),lists.get(2),
+        (int)values[4],(int)values[5],missing);
+  }
+  private static native long[] nativeSelectArchiveRegions(int fd,byte[] pin,int[] regions,
+      boolean maps,boolean fine,boolean coarse,java.util.function.BooleanSupplier stop) throws IOException;
+
   /** Import one explicitly selected encoded tile from a freshly opened
    * document. Pin the reviewed manifest; verify selected payload and model.
    * Return only after publication or verified repeat. No postcommit cancel. */

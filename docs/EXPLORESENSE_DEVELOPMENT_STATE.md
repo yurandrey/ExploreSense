@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Pinned Android regional archive review (2027-01-01)
+
+2599ec9 portable regional selection Linux/Windows passed; Java and previous 22-case emulator still running at inspection. Expose bounded UTF-8 region ID/name list and typed regional selection via fresh read-only content descriptors and mandatory reviewed manifest pin. JNI delegates resource selection to portable core; Java validates result and returns immutable record lists, missing pairs and metadata indices. Extend existing batch ART fixture to derive selected indices from review and check changed pin, missing products, invalid region and cancellation. No picker UI, payload verification, map registration or automatic dataset creation. No new emulator request while previous run active; this extension must be included in next checkpoint.
+
 ## Portable regional archive import selection (2027-01-01)
 
 7742f5b Core Linux/Windows/Java 53173935413 and native storage/exFAT 53173935446 passed; Android 53174290457 (22 required ART cases) still running at inspection. Add metadata-only regional selection for explicit map/GLO30/GLO90 choices using pinned archive region indices, deduplicated canonical record indices, required product metadata and exact selected payload size. Report absent region/product pairs (not full coverage), reject unsupported selected providers and inconsistent metadata. No automatic download, imagery/overview, installation, UI or current catalog trust. Portable tests include shared tiles, >4GiB size, missing product, malformed selection and cancellation. New Core pending; no new Android request.

@@ -162,9 +162,32 @@ public final class AndroidTerrainIntegrationTest
       var review=ResourceArchiveDocuments.inspect(context,uri,false,()->false);
       assertEquals(3,review.resourceCount());
       String pin=review.manifestSha256();
+      var regions=ResourceArchiveDocuments.regions(context,uri,pin,()->false);
+      assertEquals(1,regions.size());
+      assertEquals(0,regions.get(0).index());
+      assertEquals("Fixture",regions.get(0).id());
+      assertEquals("Fixture",regions.get(0).name());
+      var plan=ResourceArchiveDocuments.select(context,uri,pin,new int[]{0},true,true,true,()->false);
+      assertEquals(pin,plan.manifestSha256());
+      assertEquals(review.payloadBytes(),plan.payloadBytes());
+      assertTrue(plan.maps().isEmpty());
+      assertTrue(plan.dem30().isEmpty());
+      assertEquals(java.util.List.of(0,1),plan.dem90());
+      assertEquals(-1,plan.dem30Metadata());
+      assertEquals(2,plan.dem90Metadata());
+      assertEquals(2,plan.missing().size());
+      assertEquals(app.organicmaps.sdk.terrain.NativeTerrain.ArchiveProduct.MAP,plan.missing().get(0).product());
+      assertEquals(app.organicmaps.sdk.terrain.NativeTerrain.ArchiveProduct.GLO30,plan.missing().get(1).product());
+      assertThrows(java.io.IOException.class,()->ResourceArchiveDocuments.regions(context,uri,"0".repeat(64),()->false));
+      assertThrows(java.io.IOException.class,()->ResourceArchiveDocuments.select(context,uri,"0".repeat(64),
+          new int[]{0},false,false,true,()->false));
+      assertThrows(java.io.IOException.class,()->ResourceArchiveDocuments.select(context,uri,pin,
+          new int[]{1},false,false,true,()->false));
+      assertThrows(java.io.InterruptedIOException.class,()->ResourceArchiveDocuments.select(context,uri,pin,
+          new int[]{0},false,false,true,()->true));
       File installedFirst=new File(target,records.firstKey());
       File installedSecond=new File(target,records.lastKey());
-      int[] selection={0,1};
+      int[] selection=plan.dem90().stream().mapToInt(Integer::intValue).toArray();
       assertThrows(java.io.IOException.class,()->TerrainData.importArchiveBatch(context,targetId,selection,
           uri,"0".repeat(64),()->false));
       assertThrows(java.io.IOException.class,()->TerrainData.importArchiveBatch(context,targetId,new int[]{0,2},

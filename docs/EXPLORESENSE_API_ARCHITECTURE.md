@@ -1449,3 +1449,7 @@ One product per explicitly selected managed destination. Sorted canonical resour
 ## Regional archive import selection (2027-01-01)
 
 Portable metadata-only SelectRegionalPackageResources resolves explicitly selected canonical archive region indices and map/GLO30/GLO90 flags to separate sorted record lists plus required product metadata. Shared tiles counted once, exact selected payload bytes including metadata, absent region/product pairs distinguished from coverage guarantees. Validate supported providers and metadata version/membership, never infer paths, select overview/imagery, or start downloads. UI must bind indices to the reviewed manifest SHA-256 and independently validate current map catalog and DEM model before publication. No claim of complete geographic coverage or payload integrity from this selection. Tests pending.
+
+## Pinned Android regional archive review (2027-01-01)
+
+Read-only document adapters list canonical archive region IDs/names using bounded standard UTF-8 transport and select explicit region/product sets using the shared native planner. Both reopen the descriptor and verify the previously reviewed manifest digest; Java immutable results carry the pin and canonical resource indices, exact payload bytes and absent pairs. No device catalog trust or installation implied. Cancellation checked on descriptor reads and before/after bounded native planning; blocking provider I/O remains outside control. Extended ART batch fixture pending next emulator checkpoint.
