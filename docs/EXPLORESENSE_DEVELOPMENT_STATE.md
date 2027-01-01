@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## No-replace publication on removable storage (2027-01-01)
+
+Add Linux/Android renameat2(RENAME_NOREPLACE) before hard-link fallback, preserving existing targets and uncertain-publication handling. Dedicated offline resource integration CI now also mounts actual exFAT loop image and runs registration/archive transfer fixture there; no claim of successful removable storage until new gate passes. Windows unchanged; Android SAF and physical >4GiB transfer still pending. No APK.
+
 ## Bounded map import task executor (2027-01-01)
 
 bf0f599 native Linux/Windows and dedicated offline storage integration passed, Java running at inspection. Add RegionalMapImportTask owner-poll executor using TaskCoordinator, one std::async worker, byte budget, cancellation acknowledged only after stage destruction, noncancellable owner commit and joined teardown. Native integration exercises cancellation/reservation/second admission/successful callback. No UI, global task wiring, storage-root migration exclusion still caller contract, actual MWM fixture pending. New CI pending.

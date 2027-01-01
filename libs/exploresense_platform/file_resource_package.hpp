@@ -10,8 +10,9 @@ namespace exploresense::platform
 // immutable resource/archive leases and excludes external mutation. These
 // are native filesystem adapters, not Android SAF or a generic extractor.
 // Export stages, flushes, rereads/verifies all bytes, then publishes
-// without replacing a preexisting file. On POSIX a hard-link-capable
-// filesystem is required; unsupported filesystems fail closed.
+// without replacing a preexisting file. Linux tries atomic no-replace
+// rename, otherwise POSIX hard-link publication; unsupported filesystems
+// fail closed. Android document-provider URIs require a separate adapter.
 // AlreadyExists on export means name occupied, not identical content.
 TerrainPublication ExportResourceArchiveFile(std::filesystem::path const & target,
     api::ResourcePackage const & package,api::PackageResourceRead const & read,

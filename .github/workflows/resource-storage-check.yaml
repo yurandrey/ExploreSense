@@ -46,7 +46,7 @@ jobs:
       - name: Install native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build qt6-base-dev qt6-declarative-dev qt6-positioning-dev libqt6svg6-dev optipng libfreetype-dev libharfbuzz-dev libicu-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev python3-venv zlib1g-dev libcurl4-openssl-dev jq
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-declarative-dev qt6-positioning-dev libqt6svg6-dev optipng libfreetype-dev libharfbuzz-dev libicu-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev python3-venv zlib1g-dev libcurl4-openssl-dev jq exfatprogs
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: exploresense-resource-storage-native
@@ -76,6 +76,25 @@ jobs:
           grep -F 'Running resource_archive_tests.cpp::StorageTest_RegionalArchiveRegistration' "$RUNNER_TEMP/es-storage-test.log"
           grep -F 'Running resource_archive_tests.cpp::CountryInfoGetter_ResourceRegionSelection' "$RUNNER_TEMP/es-storage-test.log"
           grep -F 'All tests passed.' "$RUNNER_TEMP/es-storage-test.log"
+      - name: Verify resource transfer on a real exFAT filesystem
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="$RUNNER_TEMP/es-storage-exfat.img"
+          mountpoint="$RUNNER_TEMP/es-storage-exfat"
+          mkdir -p "$mountpoint"
+          truncate -s 64M "$image"
+          mkfs.exfat "$image"
+          sudo mount -t exfat -o "loop,uid=$(id -u),gid=$(id -g),umask=077" "$image" "$mountpoint"
+          trap 'sudo umount "$mountpoint"' EXIT
+          test "$(findmnt -n -o FSTYPE --target "$mountpoint")" = exfat
+          binary="$RUNNER_TEMP/es-storage/omim-build-relwithdebinfo/exploresense_resource_storage_tests"
+          sudo unshare --net -- runuser -u "$(id -un)" -- "$binary" \
+            --filter='StorageTest_RegionalArchiveRegistration' \
+            --data_path="$mountpoint/" --user_resource_path="$GITHUB_WORKSPACE/data/" \
+            2>&1 | tee "$RUNNER_TEMP/es-storage-exfat.log"
+          grep -F 'Running resource_archive_tests.cpp::StorageTest_RegionalArchiveRegistration' "$RUNNER_TEMP/es-storage-exfat.log"
+          grep -F 'All tests passed.' "$RUNNER_TEMP/es-storage-exfat.log"
       - name: Retain native compilation and test logs
         if: always()
         uses: actions/upload-artifact@v6
@@ -85,5 +104,6 @@ jobs:
             ${{ runner.temp }}/es-storage-build.log
             ${{ runner.temp }}/es-storage-test-list.log
             ${{ runner.temp }}/es-storage-test.log
+            ${{ runner.temp }}/es-storage-exfat.log
           if-no-files-found: warn
           retention-days: 14

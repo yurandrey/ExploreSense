@@ -12,6 +12,9 @@
 #include <map>
 #include <stdexcept>
 #include <utility>
+#if defined(__linux__)
+#include <sys/syscall.h>
+#endif
 
 namespace exploresense::platform
 {
@@ -414,9 +417,9 @@ TerrainPublication PublishWithoutReplacement(NativeStage & stage,fs::path const 
     std::stop_token stop)
 {
   CheckCancelled(stop);
-  // No cancellation after this point. POSIX link is atomic and refuses
-  // an existing destination, unlike ordinary rename. On filesystems
-  // without hard links, fail rather than risk replacing an existing file.
+  // No cancellation after this point. Linux no-replace rename also
+  // works on supporting filesystems without hard links. The fallback
+  // is atomic link/unlink, never ordinary replacing rename.
 #ifdef _WIN32
   if(!MoveFileExW(stage.Path().c_str(),target.c_str(),MOVEFILE_WRITE_THROUGH))
   {
@@ -428,10 +431,31 @@ TerrainPublication PublishWithoutReplacement(NativeStage & stage,fs::path const 
   }
   stage.Retain();
 #else
+#if defined(__linux__) && defined(SYS_renameat2)
+  // Linux UAPI RENAME_NOREPLACE = 1. Use syscall for older libc/NDK
+  // headers. Both paths are on the same selected trusted filesystem.
+  constexpr unsigned kRenameNoReplace=1;
+  if(syscall(SYS_renameat2,AT_FDCWD,stage.Path().c_str(),AT_FDCWD,
+             target.c_str(),kRenameNoReplace)==0)
+  {
+    stage.Retain();
+    return SyncDirectory(target.parent_path())?TerrainPublication::Published:
+        TerrainPublication::UnknownOutcome;
+  }
+  auto const error=errno;
+  if(error==EEXIST) return TerrainPublication::AlreadyExists;
+  if(error!=ENOSYS && error!=EINVAL && error!=EOPNOTSUPP)
+  {
+    // Conservatively preserve the stage for reconciliation, including
+    // possible ambiguous I/O failure. Never retry with replacing rename.
+    stage.Retain();
+    return TerrainPublication::UnknownOutcome;
+  }
+#endif
   if(link(stage.Path().c_str(),target.c_str())!=0)
   {
     if(errno==EEXIST) return TerrainPublication::AlreadyExists;
-    throw std::runtime_error("Archive publication needs same-filesystem no-replace link support");
+    throw std::runtime_error("Filesystem lacks safe no-replace archive publication");
   }
   stage.Retain();
   if(unlink(stage.Path().c_str())!=0) return TerrainPublication::UnknownOutcome;
