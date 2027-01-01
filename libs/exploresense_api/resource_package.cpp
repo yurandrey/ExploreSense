@@ -204,6 +204,92 @@ void ValidatePackageEntries(ResourcePackage const & p,std::uint64_t manifestByte
   if(!expected.empty()) Invalid();
 }
 
+RegionalPackageSelection SelectRegionalPackageResources(ResourcePackage const & p,
+    std::span<std::uint32_t const> regions,bool maps,bool dem30,bool dem90,std::stop_token stop)
+{
+  Cancel(stop);
+  (void)ValidateResourcePackage(p);
+  if(regions.empty() || regions.size()>p.regions.size() || (!maps && !dem30 && !dem90)) Invalid();
+  // One bounded byte per archive region: selected bit and presence bits.
+  constexpr unsigned selected=8,mapBit=1,fineBit=2,coarseBit=4;
+  std::vector<std::uint8_t> flags(p.regions.size(),0);
+  for(std::size_t i=0;i<regions.size();++i)
+  {
+    Cancel(stop);
+    auto const region=regions[i];
+    if(region>=flags.size() || (i && regions[i-1]>=region)) Invalid();
+    flags[region]=selected;
+  }
+  RegionalPackageSelection out;
+  std::optional<std::size_t> fineMetadata,coarseMetadata;
+  for(std::size_t i=0;i<p.resources.size();++i)
+  {
+    Cancel(stop);
+    auto const & r=p.resources[i];
+    if(r.kind==PackageKind::Dem30Metadata && r.provider=="Copernicus" && r.key=="dataset.esd")
+      fineMetadata=i;
+    if(r.kind==PackageKind::Dem90Metadata && r.provider=="Copernicus" && r.key=="dataset.esd")
+      coarseMetadata=i;
+    unsigned bit=0;
+    std::vector<std::size_t> * records=nullptr;
+    if(maps && r.kind==PackageKind::Map) {bit=mapBit;records=&out.maps;}
+    if(dem30 && r.kind==PackageKind::Dem30) {bit=fineBit;records=&out.dem30;}
+    if(dem90 && r.kind==PackageKind::Dem90) {bit=coarseBit;records=&out.dem90;}
+    if(!records) continue;
+    bool included=false;
+    for(auto region:r.regions)
+    {
+      Cancel(stop);
+      if(flags[region]&selected)
+      {
+        flags[region]=static_cast<std::uint8_t>(flags[region]|bit);
+        included=true;
+      }
+    }
+    if(!included) continue;
+    if(bit==mapBit)
+    {
+      if(r.provider!="CoMaps" || r.version!=std::to_string(p.mapVersion) ||
+          r.regions.size()!=1 || r.key!=p.regions[r.regions.front()].id) Invalid();
+    }
+    else if(r.provider!="Copernicus") Invalid();
+    records->push_back(i);
+    out.payloadBytes+=r.bytes;
+  }
+  auto requireMetadata=[&](std::vector<std::size_t> const & records,
+      std::optional<std::size_t> metadata,unsigned bit)
+  {
+    if(records.empty()) return std::optional<std::size_t>{};
+    if(!metadata) Invalid();
+    auto const & m=p.resources[*metadata];
+    for(auto index:records)
+    {
+      Cancel(stop);
+      if(p.resources[index].version!=m.version) Invalid();
+    }
+    // Required metadata must cover every selected region represented by
+    // these records, even if it also covers other archive regions.
+    for(auto region:regions)
+    {
+      Cancel(stop);
+      if((flags[region]&bit) && !std::binary_search(m.regions.begin(),m.regions.end(),region)) Invalid();
+    }
+    out.payloadBytes+=m.bytes;
+    return metadata;
+  };
+  out.dem30Metadata=requireMetadata(out.dem30,fineMetadata,fineBit);
+  out.dem90Metadata=requireMetadata(out.dem90,coarseMetadata,coarseBit);
+  for(auto region:regions)
+  {
+    Cancel(stop);
+    if(maps && !(flags[region]&mapBit)) out.missing.push_back({region,PackageKind::Map});
+    if(dem30 && !(flags[region]&fineBit)) out.missing.push_back({region,PackageKind::Dem30});
+    if(dem90 && !(flags[region]&coarseBit)) out.missing.push_back({region,PackageKind::Dem90});
+  }
+  Cancel(stop);
+  return out;
+}
+
 PackageImportReview ReviewPackageImport(ResourcePackage const & p,
     std::span<InstalledPackageResource const> installed,std::stop_token stop)
 {

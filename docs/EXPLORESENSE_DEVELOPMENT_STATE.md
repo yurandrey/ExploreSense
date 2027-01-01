@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Portable regional archive import selection (2027-01-01)
+
+7742f5b Core Linux/Windows/Java 53173935413 and native storage/exFAT 53173935446 passed; Android 53174290457 (22 required ART cases) still running at inspection. Add metadata-only regional selection for explicit map/GLO30/GLO90 choices using pinned archive region indices, deduplicated canonical record indices, required product metadata and exact selected payload size. Report absent region/product pairs (not full coverage), reject unsupported selected providers and inconsistent metadata. No automatic download, imagery/overview, installation, UI or current catalog trust. Portable tests include shared tiles, >4GiB size, missing product, malformed selection and cancellation. New Core pending; no new Android request.
+
 ## Required Android selected DEM document batch regression (2027-01-01)
 
 Extend independent ZIP64 fixture to two canonical encoded GLO90 records. New mandatory ART test checks wrong pin, metadata index and duplicate rejection, cancellation before and between publications, exact completed prefix, verified resume and repeat, cross-quota preservation and render mutation epoch. Require 22 ART cases and packaged geoid audit. No user APK or release. New emulator pending; actual provider close/blocking behavior and physical removable media remain unqualified.

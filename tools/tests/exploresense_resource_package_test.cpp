@@ -88,5 +88,45 @@ int main()
   try {(void)ReviewPackageImport(p,{},stop.get_token());}
   catch(std::runtime_error const &) {cancelled=true;}
   Check(cancelled,"Import review cancellation");
+  // Regional import selection: one shared DEM tile, independent product
+  // metadata, missing region/product pairs and no implicit overview.
+  auto regional=p;
+  regional.resources.push_back({PackageKind::Dem30Metadata,"Copernicus","dataset.esd",
+      "2021","Copernicus DEM","Copernicus",80,hash,{0,1}});
+  std::vector<std::uint32_t> const both{0,1},finland{1},estonia{0};
+  auto const selected=SelectRegionalPackageResources(regional,both,true,true,true);
+  Check(selected.maps==std::vector<std::size_t>{0} &&
+        selected.dem30==std::vector<std::size_t>{1} && selected.dem90.empty() &&
+        selected.dem30Metadata==3 && !selected.dem90Metadata &&
+        selected.payloadBytes==5000000180ULL &&
+        selected.missing==std::vector<RegionalPackageSelection::Missing>{
+          {0,PackageKind::Dem90},{1,PackageKind::Map},{1,PackageKind::Dem90}},
+        "Regional selection deduplicates shared tile and counts metadata once");
+  auto const onlyFine=SelectRegionalPackageResources(regional,finland,false,true,false);
+  Check(onlyFine.maps.empty() && onlyFine.dem30==std::vector<std::size_t>{1} &&
+        onlyFine.payloadBytes==5000000080ULL && onlyFine.missing.empty(),
+        "Explicit subset excludes maps and overview");
+  auto const absent=SelectRegionalPackageResources(regional,finland,true,false,false);
+  Check(absent.maps.empty() && absent.payloadBytes==0 &&
+        absent.missing==std::vector<RegionalPackageSelection::Missing>{{1,PackageKind::Map}},
+        "Missing selected map is reported without automatic download");
+  Reject([&]{(void)SelectRegionalPackageResources(regional,{},true,false,false);});
+  Reject([&]{(void)SelectRegionalPackageResources(regional,both,false,false,false);});
+  std::vector<std::uint32_t> const duplicate{0,0},reversed{1,0},outside{2};
+  for(auto const & invalid:{duplicate,reversed,outside})
+    Reject([&]{(void)SelectRegionalPackageResources(regional,invalid,true,false,false);});
+  Reject([&]{(void)SelectRegionalPackageResources(p,both,false,true,false);});
+  bad=regional;bad.resources.back().version="wrong";
+  Reject([&]{(void)SelectRegionalPackageResources(bad,both,false,true,false);});
+  bad=regional;bad.resources.back().regions={0};
+  Reject([&]{(void)SelectRegionalPackageResources(bad,both,false,true,false);});
+  bad=regional;bad.resources[1].provider="Unknown";
+  Reject([&]{(void)SelectRegionalPackageResources(bad,both,false,true,false);});
+  bad=regional;bad.resources[0].key="Finland";
+  Reject([&]{(void)SelectRegionalPackageResources(bad,estonia,true,false,false);});
+  cancelled=false;
+  try {(void)SelectRegionalPackageResources(regional,both,true,true,true,stop.get_token());}
+  catch(std::runtime_error const &) {cancelled=true;}
+  Check(cancelled,"Regional selection cancellation");
   std::cout<<"Resource package manifest checks passed\n";
 }
