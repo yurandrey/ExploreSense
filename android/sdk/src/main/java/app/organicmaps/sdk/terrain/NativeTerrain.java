@@ -476,6 +476,14 @@ public final class NativeTerrain
   private static native int nativeImportDownloadedTile(String directory,int south,int west,String input,
       java.util.function.BooleanSupplier stop) throws IOException;
   private static native long nativeOpenSurface(String path,long cacheBytes) throws IOException;
+  /** Read the pinned uncompressed resource directly inside an immutable APK. */
+  public static Geoid openBundledGeoid(File apk,long offset,long length) throws IOException
+  {
+    if(apk==null || offset<0 || length!=18671480L)
+      throw new IllegalArgumentException("Invalid bundled geoid range");
+    return new Geoid(nativeOpenBundledGeoid(apk.getCanonicalPath(),offset,length));
+  }
+  private static native long nativeOpenBundledGeoid(String apk,long offset,long length) throws IOException;
   private static native long nativeOpenGeoid(String path) throws IOException;
   private static native long nativeShareGeoid(long handle) throws IOException;
   private static native String[] nativeInfo(long handle) throws IOException;

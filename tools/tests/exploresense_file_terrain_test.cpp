@@ -216,6 +216,29 @@ int main()
   }
   auto geoid=OpenInstalledGeoid(geoidPath);
   Check(std::abs(geoid.OrthometricHeight(Point(60,24),100)-88)<1e-8,"Native installed geoid");
+  {
+    // Simulated APK: prefix and suffix are not part of the resource.
+    auto const package=temp.path/"geoid-package.bin";
+    auto const pin=portable_hash::Sha256(pgm);
+    auto const length=36+pgm.size();
+    {
+      std::ifstream in(geoidPath,std::ios::binary);
+      std::ofstream out(package,std::ios::binary);
+      out.write("prefix",6);out<<in.rdbuf();out.write("suffix",6);
+      Check(static_cast<bool>(out),"Create geoid range fixture");
+    }
+    auto const bundled=OpenGeoidRange(package,6,length,pin);
+    Check(std::abs(bundled.OrthometricHeight(Point(60,24),100)-88)<1e-8,
+          "Read embedded geoid without extracting file");
+    auto wrong=pin;wrong[0]^=1;
+    Reject([&]{(void)OpenGeoidRange(package,6,length,wrong);},"Wrong bundled geoid pin");
+    Reject([&]{(void)OpenGeoidRange(package,5,length,pin);},"Wrong geoid start offset");
+    Reject([&]{(void)OpenGeoidRange(package,6,length-1,pin);},"Truncated resource range");
+    Reject([&]{(void)OpenGeoidRange(package,999999999,length,pin);},"Range outside package");
+    std::stop_source geoidStop;geoidStop.request_stop();
+    Reject([&]{(void)OpenGeoidRange(package,6,length,pin,geoidStop.get_token());},
+          "Bundled geoid cancellation");
+  }
   { std::fstream file(geoidPath,std::ios::in|std::ios::out|std::ios::binary); file.seekg(4); auto const c=file.get(); file.seekp(4); file.put(static_cast<char>(c^1)); }
   Reject([&]{(void)OpenInstalledGeoid(geoidPath);},"Damaged geoid refused");
   // Incremental SHA-256 independent known vector and chunk boundaries.

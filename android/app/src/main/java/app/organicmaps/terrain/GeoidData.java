@@ -19,6 +19,34 @@ public final class GeoidData
   public enum State { MISSING, READY, DAMAGED }
   private static final long LIMIT=32L*1024*1024;
   private static final NativeGeoidCache CACHE=new NativeGeoidCache();
+  private static final String BUNDLED_ASSET="geoid/egm2008-5.esg";
+  private static app.organicmaps.sdk.terrain.NativeTerrain.Geoid bundled;
+  private static String bundledApk;
+
+  private static boolean hasBundled(Context context) throws IOException
+  {
+    var files=context.getAssets().list("geoid");
+    if(files!=null) for(String name:files) if(name.equals("egm2008-5.esg")) return true;
+    return false;
+  }
+  // APK is immutable during this process; package upgrade restarts it.
+  // The generated resource is in base APK, not a dynamic feature split.
+  private static app.organicmaps.sdk.terrain.NativeTerrain.Geoid ensureBundled(Context context)
+      throws IOException
+  {
+    String apk=context.getApplicationInfo().sourceDir;
+    if(bundled!=null && apk.equals(bundledApk)) return bundled;
+    releaseCache();
+    try(var descriptor=context.getAssets().openFd(BUNDLED_ASSET))
+    {
+      if(descriptor.getDeclaredLength()!=18671480L)
+        throw new IOException("Invalid packaged geoid length");
+      bundled=app.organicmaps.sdk.terrain.NativeTerrain.openBundledGeoid(
+          new File(apk),descriptor.getStartOffset(),descriptor.getDeclaredLength());
+      bundledApk=apk;
+      return bundled;
+    }
+  }
   private GeoidData() {}
 
   private static File directory(Context context) throws IOException
@@ -33,12 +61,13 @@ public final class GeoidData
   {
     try
     {
+      if(hasBundled(context)) { ensureBundled(context);return State.READY; }
       File file=Egm2008Resource.destination(directory(context));
       if(!file.exists()) { CACHE.close();return State.MISSING; }
       CACHE.verify(file);
       return State.READY;
     }
-    catch(IOException e) { CACHE.close();return State.DAMAGED; }
+    catch(IOException e) { releaseCache();return State.DAMAGED; }
   }
 
   /** Normalize only a declared ellipsoidal height; already-normalized
@@ -51,9 +80,15 @@ public final class GeoidData
       return HeightReference.normalize(height,point,null);
     try
     {
+      if(hasBundled(context))
+      {
+        if(point==null) throw new IllegalArgumentException("Missing GNSS position");
+        double value=ensureBundled(context).orthometricHeight(point.latitude(),point.longitude(),height.meters());
+        return new HeightReference.Height(value,TerrainGrid.Datum.EGM2008);
+      }
       return CACHE.normalize(Egm2008Resource.destination(directory(context)),height,point);
     }
-    catch(IOException failure) { CACHE.close();throw failure; }
+    catch(IOException failure) { releaseCache();throw failure; }
   }
 
   /** Worker-only: pin a verified immutable grid for a recording session.
@@ -61,12 +96,14 @@ public final class GeoidData
   public static synchronized app.organicmaps.sdk.terrain.NativeTerrain.Geoid openTrackSnapshot(Context context)
       throws IOException
   {
+    if(hasBundled(context)) return ensureBundled(context).share();
     return CACHE.snapshot(Egm2008Resource.destination(directory(context)));
   }
 
   /** No background acquisition: only an explicit download action calls this. */
   public static synchronized boolean install(Context context,BooleanSupplier stop) throws IOException
   {
+    if(hasBundled(context)) { ensureBundled(context);return false; }
     CACHE.close();
     boolean created=Egm2008Resource.install(directory(context),url->open(url,stop),stop);
     CACHE.verify(Egm2008Resource.destination(directory(context)));
@@ -74,7 +111,12 @@ public final class GeoidData
   }
 
   /** Explicit invalidation for owner maintenance and isolated app tests. */
-  static synchronized void releaseCache() { CACHE.close(); }
+  static synchronized void releaseCache()
+  {
+    CACHE.close();
+    if(bundled!=null) bundled.close();
+    bundled=null;bundledApk=null;
+  }
 
   private static InputStream open(URL url,BooleanSupplier stop) throws IOException
   {

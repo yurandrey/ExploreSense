@@ -579,6 +579,21 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeOpe
     return Add(std::make_shared<Egm2008Grid const>(OpenInstalledGeoid(Path(env,path))));
   });
 }
+JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeOpenBundledGeoid(
+    JNIEnv * env,jclass,jstring path,jlong offset,jlong length)
+{
+  return Guard<jlong>(env,0,[&] {
+    CheckCapacity();
+    if(offset<0 || length!=18671480)
+      throw std::invalid_argument("Unexpected bundled geoid range");
+    // Qualified GeographicLib egm2008-5.pgm, unchanged original bytes.
+    Sha256Digest const pin{0x96,0xd5,0x5e,0x88,0xdb,0x18,0x6d,0xda,
+      0xe8,0x92,0xb0,0x0c,0x5f,0x8c,0xc4,0x2a,0x37,0xcd,0xac,0x8d,
+      0xdb,0x69,0xb6,0xde,0x00,0xaf,0x8c,0x75,0xdf,0xfb,0x34,0xa3};
+    return Add(std::make_shared<Egm2008Grid const>(OpenGeoidRange(Path(env,path),
+        static_cast<std::uint64_t>(offset),static_cast<std::uint64_t>(length),pin)));
+  });
+}
 JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeShareGeoid(
     JNIEnv * env,jclass,jlong handle)
 {

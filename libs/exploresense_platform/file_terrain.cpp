@@ -426,4 +426,45 @@ Egm2008Grid OpenInstalledGeoid(fs::path const & file,std::stop_token stop)
   return Egm2008Grid::ReadResource(*OpenLocal(file,{},36+Egm2008Grid::kSampleBytes+
       Egm2008Grid::kMaxHeader),stop);
 }
+namespace
+{
+class GeoidRangeReader final : public IHeightBlockReader
+{
+public:
+  GeoidRangeReader(std::shared_ptr<IHeightBlockReader const> file,
+      std::uint64_t offset,std::uint64_t length)
+    : m_file(std::move(file)),m_offset(offset),m_length(length)
+  {
+    if(offset>m_file->Size() || length>m_file->Size()-offset)
+      throw std::invalid_argument("Geoid package range outside file");
+  }
+  std::uint64_t Size() const override { return m_length; }
+  void Read(std::uint64_t offset,std::span<std::uint8_t> bytes) const override
+  {
+    if(offset>m_length || bytes.size()>m_length-offset)
+      throw std::runtime_error("Geoid package read outside resource");
+    m_file->Read(m_offset+offset,bytes);
+  }
+private:
+  std::shared_ptr<IHeightBlockReader const> m_file;
+  std::uint64_t m_offset,m_length;
+};
+}
+Egm2008Grid OpenGeoidRange(fs::path const & package,std::uint64_t offset,
+    std::uint64_t length,Sha256Digest const & pgmDigest,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if(length<36+Egm2008Grid::kSampleBytes ||
+     length>36+Egm2008Grid::kSampleBytes+Egm2008Grid::kMaxHeader)
+    throw std::invalid_argument("Invalid bundled geoid length");
+  GeoidRangeReader const range(OpenLocal(package,{},
+      static_cast<std::uint64_t>(std::numeric_limits<std::streamoff>::max())),offset,length);
+  std::array<std::uint8_t,36> header{};
+  range.Read(0,header);
+  if(!std::equal(pgmDigest.begin(),pgmDigest.end(),header.begin()+4))
+    throw std::runtime_error("Bundled geoid digest mismatch");
+  // Installed application package is immutable for the process lifetime.
+  // ReadResource checks the same envelope and hashes every PGM byte.
+  return Egm2008Grid::ReadResource(range,stop);
+}
 }  // namespace exploresense::platform

@@ -63,4 +63,10 @@ TerrainDownloadResult DownloadCopernicusTile(std::filesystem::path const & root,
 // ZIP extraction or replacement. The caller supplies its trusted path.
 terrain::Egm2008Grid OpenInstalledGeoid(std::filesystem::path const & file,
                                       std::stop_token stop = {});
+// Open a bounded ESG1 resource inside an immutable package file. Pin
+// the PGM digest in addition to verifying the embedded ESG1 checksum.
+// No extraction to persistent storage or platform/network dependency.
+terrain::Egm2008Grid OpenGeoidRange(std::filesystem::path const & package,
+    std::uint64_t offset,std::uint64_t length,terrain::Sha256Digest const & pgmDigest,
+    std::stop_token stop = {});
 }  // namespace exploresense::platform

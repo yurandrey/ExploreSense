@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.5 — qualified real geoid, direct packaged reader and F-Droid preparation (2027-01-01)
+
+Core fefedb9 53123621652 all three passed, repository 53123621686 passed. Geoid qualification 53123621632 passed; inspected real resource artifact 18395685994. Add checked range reader (host fixture tests), native exact pin, lazy bundled GeoidData preference and optional Gradle asset staging with noCompress and exact ESG hash. No device-side duplicate file or network in packaged path, unbundled dev fallback remains. Current APK not yet built with model; automated staging, actual offline packaged instrumentation and notice/licence review open. Emulator 53123621698 running at inspection. Document F-Droid inclusion constraints and audit in licence plan; official submission not authorized/requested. New CI pending.
+
 ## V0.5 — test recovery and immutable geoid packaging preparation (2027-01-01)
 
 Sightline explanation Core 53122530777 failed on test local `single` name collision; rename. Retrieved prior emulator report artifact 18393928519: zero-test XML and fatal ClassNotFoundException for AndroidJUnitRunner, explicit runner dependency and fail-closed diagnostic, justified retry. Add deterministic offline pinned geoid archive preparation and independent qualification workflow; preserve original PGM, sidecar notices, SHA-256 and ESG1 checksum, no network in application, no change to runtime asset path until actual archive qualified. No user APK. Core, emulator and geoid qualification pending.

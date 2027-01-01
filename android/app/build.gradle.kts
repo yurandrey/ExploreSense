@@ -125,6 +125,28 @@ android {
 
     // Share deterministic fixtures and the existing JNI parity suite.
     // These sources are never included in the production application.
+    // Explicit build-time staging only; no Gradle or application download.
+    // The directory contains geoid/egm2008-5.esg and original metadata.
+    providers.gradleProperty("exploreSenseGeoidAssets").orNull?.let { path ->
+        val root = file(path)
+        val resource = root.resolve("geoid/egm2008-5.esg")
+        require(resource.isFile && resource.length() == 18671480L) { "Missing qualified geoid resource" }
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        resource.inputStream().buffered().use { stream ->
+            val buffer = ByteArray(32768)
+            while (true) {
+                val n = stream.read(buffer)
+                if (n < 0) break
+                md.update(buffer, 0, n)
+            }
+        }
+        require(md.digest().joinToString("") { "%02x".format(it.toInt() and 255) } ==
+            "ed5f48396d060d756f261ffdc06b60a4d7eec8313410b7640bede748e023180f") {
+            "Geoid asset digest mismatch"
+        }
+        require(root.resolve("geoid/manifest.json").isFile) { "Missing geoid provenance" }
+        sourceSets.getByName("main").assets.srcDir(root)
+    }
     sourceSets.getByName("test").java.srcDir("src/sharedTest/java")
     sourceSets.getByName("androidTest").java.srcDirs(
         "src/sharedTest/java", rootProject.file("../tools/tests/java"))
@@ -285,7 +307,7 @@ android {
     // TODO: Load all minor files via separate call to ReadAsString which can correctly handle compressed files in zip containers.
     androidResources {
         ignoreAssetsPattern = "!.svn:!.git:!.DS_Store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"
-        noCompress += listOf("txt", "bin", "html", "png", "json", "mwm", "ttf", "sdf", "ui", "config", "csv", "spv", "obj")
+        noCompress += listOf("txt", "bin", "html", "png", "json", "mwm", "ttf", "sdf", "ui", "config", "csv", "spv", "obj", "esg")
         // Some languages not supported by Android require to be specified here to be applied
         localeFilters += listOf(
             "en",
