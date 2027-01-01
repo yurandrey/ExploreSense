@@ -48,6 +48,17 @@ void VisibilitySettings::Validate() const
     throw std::invalid_argument("Invalid visibility settings");
 }
 
+std::size_t VisibilityIntervals(double distance,VisibilitySettings const & settings)
+{
+  settings.Validate();
+  if (!(distance >= 0.001 && distance <= kMaxVisibilityDistanceMeters))
+    throw std::invalid_argument("Unsupported visibility distance");
+  double const required=std::max(2.0,std::ceil(distance/settings.maxStepMeters));
+  if(!std::isfinite(required) || required>static_cast<double>(settings.sampleLimit-1))
+    throw std::invalid_argument("Visibility sample limit exceeded");
+  return static_cast<std::size_t>(required);
+}
+
 double VisibilityResult::MinimumInteriorClearanceMeters() const
 {
   if (lowestClearanceIndex < 0)
@@ -117,12 +128,7 @@ VisibilityResult CalculateVisibility(IElevationSurface const & surface, Point co
   RequireObserverOffset(targetOffset);
   Arc const arc(observer, target);
   double const distance = arc.DistanceMeters();
-  if (!(distance >= 0.001 && distance <= kMaxVisibilityDistanceMeters))
-    throw std::invalid_argument("Unsupported visibility distance");
-  double const required = std::max(2.0, std::ceil(distance / settings.maxStepMeters));
-  if (!std::isfinite(required) || required > static_cast<double>(settings.sampleLimit - 1))
-    throw std::invalid_argument("Visibility sample limit exceeded");
-  auto const intervals = static_cast<std::size_t>(required);
+  auto const intervals=VisibilityIntervals(distance,settings);
 
   CheckCancelled(stop);
   auto const info = surface.GetInfo();

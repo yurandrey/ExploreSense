@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.5 closeout checkpoint — coverage planning and emulator boot repair (2027-01-01)
+
+ad69fa8 Core 53071264444 all three jobs passed. Add exact sampled LOS acquisition review and observer radius cap/halo, shared visibility sample policy; source-independent geometry and no sample I/O. New core verification pending. Last emulator 52888662990 built actual app/test APK and installed API35 image/KVM, then exit127 before boot because adb executable unavailable to timeout. Fix explicit SDK adb, PATH, bounded boot probe, request integration retry. Remaining V0.5 core gates: selected-pair LOS/observer workflow, explicit analysis coverage acquisition/consistency, real pinned EGM2008 installation, regional data checks, Android integration and cache/resource audit. Full final globe visualization and optimized interactive shadow rendering deferred under approved core-first direction, final functional/device acceptance remains mandatory. No user APK request.
+
 ## Core-first — local DEM management and content identity delta (2027-01-01)
 
 a1b9d4e Core 53070064941 all three jobs passed. Add catalog RecordInfo, review/recheck local DEM removal with exact logical bytes and explicit caller-protected keys, area selection without implicit halo deletion, interrupted-import guard; no actual delete or device sync action. Add CompareDemCatalogs for added/removed/replaced keys, manifest/full source invalidation, stage and byte changes, not a complete dependency invalidation graph or payload verification. Tests added; no APK/UI, CI pending.

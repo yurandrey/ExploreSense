@@ -76,3 +76,7 @@ preflight checks this tree first using HTTP/1.1, bounded attempts and
 pin verification before cloning remaining dependencies. This reduces
 failure cost; does not guarantee Codeberg availability. No app crash
 handler disabled and no pinned dependencies changed.
+
+## Recovery of last boot failure (2027-01-01)
+
+Run 52888662990 completed the actual application and instrumentation APK builds, SDK image installation, AVD creation and KVM check, then stopped before boot/ART at `timeout 240 adb wait-for-device` with exit 127 / executable not found. Use explicit SDK platform-tools/adb, verify executable and version, expose SDK PATH to Gradle, start server before emulator and use bounded property probes plus explicit binary in cleanup. Retry justified by this concrete fix, not evidence of Android acceptance. Required report checker currently requires 18 real tests (supersedes earlier ten-case description). No user ARM64 APK or release requested.

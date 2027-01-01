@@ -253,6 +253,51 @@ DemPointReview ReviewDemPoint(CopernicusCatalog const & catalog,Point const & po
   return out;
 }
 
+std::vector<TileKey> ObserverRadiusTiles(Point const & observer,double radius,
+    std::stop_token stop)
+{
+  if(!(radius>=0.002 && radius<=kMaxVisibilityDistanceMeters))
+    throw std::invalid_argument("Invalid observer radius");
+  CheckCancelled(stop);
+  Keys result;
+  std::size_t candidates=0;
+  AddCap(observer,radius,result,candidates,stop);
+  CheckCancelled(stop);
+  return Vector(result);
+}
+
+CoveragePlan PlanObserverCoverage(CopernicusCatalog const & catalog,Point const & observer,
+    double radius,std::stop_token stop)
+{
+  return PlanCoverage(catalog,ObserverRadiusTiles(observer,radius,stop),
+      CoveragePurpose::Interpolation,stop);
+}
+
+SightlineCoverage PlanSightlineCoverage(CopernicusCatalog const & catalog,
+    Point const & observer,Point const & target,VisibilitySettings const & settings,
+    std::stop_token stop)
+{
+  if(catalog.Manifest().Layout()!=CopernicusLayout::CroppedCog)
+    throw std::invalid_argument("Sightline acquisition requires cropped COG");
+  CheckCancelled(stop);
+  Arc const arc(observer,target);
+  auto const intervals=VisibilityIntervals(arc.DistanceMeters(),settings);
+  Keys keys;
+  bool missingBoundary=false;
+  for(std::size_t i=0;i<=intervals;++i)
+  {
+    CheckCancelled(stop);
+    auto const point=arc.At(static_cast<double>(i)/static_cast<double>(intervals));
+    auto const review=ReviewDemPoint(catalog,point,stop);
+    missingBoundary=missingBoundary || review.readiness==DemPointReadiness::MissingBoundary;
+    keys.insert(review.required.begin(),review.required.end());
+    if(keys.size()>kMaxRouteOwnerTiles) throw std::invalid_argument("Sightline tile limit");
+  }
+  CheckCancelled(stop);
+  return {PlanCoverage(catalog,Vector(keys),CoveragePurpose::Interior,stop),
+      intervals+1,missingBoundary};
+}
+
 void DemArea::Validate() const
 {
   if(!(south>=-90 && north<=90 && south<north &&

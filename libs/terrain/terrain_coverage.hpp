@@ -3,6 +3,7 @@
 
 #include "terrain/terrain_copernicus_catalog.hpp"
 #include "terrain/terrain_geometry.hpp"
+#include "terrain/terrain_visibility.hpp"
 
 #include <span>
 #include <optional>
@@ -46,6 +47,27 @@ std::vector<TileKey> CroppedSampleOwners(CopernicusProduct product, Point const 
 // continuous corridor for positive radius. No network, no dataset switch.
 CoveragePlan PlanRouteCoverage(CopernicusCatalog const & catalog, std::span<Point const> vertices,
     double radiusMeters, std::stop_token stop = {});
+// Closed spherical cap for an observer-centred viewshed or horizon.
+// Conservative whole-tile intersection (including touching edges).
+// Uses the same bounded tile/candidate budgets as a route corridor.
+std::vector<TileKey> ObserverRadiusTiles(Point const & observer,double radiusMeters,
+    std::stop_token stop = {});
+CoveragePlan PlanObserverCoverage(CopernicusCatalog const & catalog,Point const & observer,
+    double radiusMeters,std::stop_token stop = {});
+
+// Exact positive-weight owner inventory for the LOS kernel's actual
+// sampled points. No DEM reads. MissingBoundary identifies a cropped
+// southern boundary that cannot be repaired by downloading files.
+struct SightlineCoverage
+{
+  CoveragePlan plan;
+  std::size_t samples;
+  bool missingBoundary;
+};
+SightlineCoverage PlanSightlineCoverage(CopernicusCatalog const & catalog,
+    Point const & observer,Point const & target,VisibilitySettings const & settings,
+    std::stop_token stop = {});
+
 // Explicit geographic area, not a projected viewport. West > east
 // denotes an eastward antimeridian crossing. [-180,+180] is full longitude;
 // equal edges and the empty wrapped [+180,-180] are invalid. Return all

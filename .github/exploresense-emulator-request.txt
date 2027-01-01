@@ -1,1 +1,1 @@
-2026-12-31 V0.5.3 verified native geoid snapshot for track service after app Java compile failure; latest viewshed JNI/renderer integration, API35 x86_64 checkpoint, pinned dependency preflight unchanged.
+2027-01-01 V0.5 closeout: repair explicit SDK adb path after run 52888662990 exit 127 before boot; validate latest terrain integration and required ART tests. No user APK.

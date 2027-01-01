@@ -32,6 +32,10 @@ struct VisibilitySettings
   void Validate() const;
 };
 
+// Shared exact sampling policy for the calculation and its offline
+// acquisition review. The caller supplies the same shortest-arc distance.
+std::size_t VisibilityIntervals(double distanceMeters,VisibilitySettings const & settings);
+
 struct VisibilitySample
 {
   Point point;

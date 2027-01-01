@@ -2653,6 +2653,55 @@ int main()
       samplePlan.missingRecordBytes==0,"profile plan has exact installed owners");
   Check(bothDirectory->opens==opensBeforePlan,"coverage planning opens no additional records");
   {
+    auto const observerKeys=terrain::ObserverRadiusTiles(Point(85.5,30.5),1000);
+    Check(observerKeys==std::vector<TileKey>{TileKey(85,30)},
+          "Observer radius interior tile");
+    auto const observerPlan=terrain::PlanObserverCoverage(*both,Point(85.5,30.5),1000);
+    Check(observerPlan==localPlan,"Observer radius includes interpolation halo");
+    auto const seamCap=terrain::ObserverRadiusTiles(Point(0.5,179.999),1000);
+    Check(seamCap==std::vector<TileKey>{TileKey(0,-180),TileKey(0,179)},
+          "Observer radius crosses antimeridian");
+    Check(terrain::ObserverRadiusTiles(Point(90,0),1000).size()==360,
+          "Observer radius covers north pole longitude row");
+    Throws([&]{(void)terrain::ObserverRadiusTiles(Point(0,0),0);},"Observer zero radius rejected");
+    ThrowsRuntimeError([&]{(void)terrain::ObserverRadiusTiles(Point(0,0),1000,
+        contourStop.get_token());},"Observer coverage cancellation");
+    terrain::VisibilitySettings const sightSettings(100,20000,1);
+    auto const sight=terrain::PlanSightlineCoverage(*both,localRoute.front(),localRoute.back(),
+        sightSettings);
+    Check(sight.plan.primary==samplePlan.primary && sight.plan.RecordsPresent() &&
+          sight.plan.halo.empty() && !sight.missingBoundary,
+          "Sightline review uses exact owner set");
+    auto const sightAcross=terrain::PlanSightlineCoverage(*both,Point(85.5,30.99),
+        Point(85.5,31.01),sightSettings);
+    Check(sightAcross.plan.missingPrimary==std::vector<TileKey>{TileKey(85,31)},
+          "Sightline review detects missing east owner");
+    auto const sightSouth=terrain::PlanSightlineCoverage(*both,Point(-90,0),
+        Point(-89.999,0),sightSettings);
+    Check(sightSouth.missingBoundary,"Sightline review flags inherently absent south boundary");
+    Check(bothDirectory->opens==opensBeforePlan,"Analytical coverage opens no DEM records");
+    auto sightFixtureDirectory=std::make_shared<MemoryDirectory>(*bothDirectory);
+    terrain::CopernicusSurface sightFixture(std::make_shared<terrain::CopernicusCatalog>(
+        sightFixtureDirectory,65536));
+    auto const actualSight=terrain::CalculateVisibility(sightFixture,localRoute.front(),localRoute.back(),
+        1.5,0,sightSettings);
+    Check(actualSight.samples.size()==sight.samples,"Sightline review shares exact kernel sample count");
+    std::set<TileKey,terrain::TileKeyLess> expectedSightKeys;
+    for(auto const & sampled:actualSight.samples)
+    {
+      auto const keys=terrain::CroppedSampleOwners(CopernicusProduct::Glo90,sampled.point);
+      expectedSightKeys.insert(keys.begin(),keys.end());
+    }
+    Check(sight.plan.primary==std::vector<TileKey>(expectedSightKeys.begin(),expectedSightKeys.end()),
+          "Sightline review owner parity with actual sampled positions");
+    Throws([&]{(void)terrain::PlanSightlineCoverage(*both,Point(0,0),Point(0,0),sightSettings);},
+          "Sightline zero distance rejected");
+    Throws([&]{(void)terrain::PlanSightlineCoverage(*both,Point(0,0),Point(0,1),
+          terrain::VisibilitySettings(1,3,1));},"Sightline sample budget rejected");
+    ThrowsRuntimeError([&]{(void)terrain::PlanSightlineCoverage(*both,localRoute.front(),
+        localRoute.back(),sightSettings,contourStop.get_token());},"Sightline review cancellation");
+  }
+  {
     using terrain::CoverageSpace;
     auto const bytesRequired=localPlan.missingRecordBytes;
     auto const offered=terrain::ReviewCoverage(*both,localPlan.primary,
