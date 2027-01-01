@@ -42,6 +42,49 @@ public final class AndroidMapArchiveTaskTest
     throw new AssertionError("Map import task did not acknowledge completion");
   }
 
+  // Exercise the same Java worker/JNI path used by storage settings,
+  // with synthetic files in private cache, not the live map root.
+  private static void verifyNonDestructiveCopy(Context context) throws Exception
+  {
+    var root=java.nio.file.Files.createTempDirectory(context.getCacheDir().toPath(),"es-map-copy-");
+    try
+    {
+      var from=java.nio.file.Files.createDirectories(root.resolve("source"));
+      var to=java.nio.file.Files.createDirectories(root.resolve("destination"));
+      var sourceVersion=java.nio.file.Files.createDirectory(from.resolve("261105"));
+      var targetVersion=java.nio.file.Files.createDirectory(to.resolve("261105"));
+      var a=sourceVersion.resolve("A.mwm");
+      var b=sourceVersion.resolve("B.mwm");
+      var targetA=targetVersion.resolve("A.mwm");
+      var targetB=targetVersion.resolve("B.mwm");
+      java.nio.file.Files.write(a,new byte[]{1,2,3});
+      java.nio.file.Files.write(b,new byte[]{4,5,6});
+      java.nio.file.Files.write(targetB,new byte[]{7});
+      assertTrue(owner(()->Framework.nativeTryBeginMapStorageMove()));
+      try
+      {
+        assertFalse(app.organicmaps.sdk.settings.StoragePathManager.moveStorage(to.toString(),from.toString()));
+        assertFalse(java.nio.file.Files.exists(targetA));
+        assertArrayEquals(new byte[]{7},java.nio.file.Files.readAllBytes(targetB));
+        assertArrayEquals(new byte[]{1,2,3},java.nio.file.Files.readAllBytes(a));
+        java.nio.file.Files.delete(targetB);
+        assertTrue(app.organicmaps.sdk.settings.StoragePathManager.moveStorage(to.toString(),from.toString()));
+        assertArrayEquals(java.nio.file.Files.readAllBytes(a),java.nio.file.Files.readAllBytes(targetA));
+        assertArrayEquals(java.nio.file.Files.readAllBytes(b),java.nio.file.Files.readAllBytes(targetB));
+        assertTrue(app.organicmaps.sdk.settings.StoragePathManager.moveStorage(to.toString(),from.toString()));
+      }
+      finally {owner(()->{Framework.nativeEndMapStorageMove();return null;});}
+    }
+    finally
+    {
+      try(var walk=java.nio.file.Files.walk(root))
+      {
+        for(var path:walk.sorted(java.util.Comparator.reverseOrder()).toList())
+          java.nio.file.Files.delete(path);
+      }
+    }
+  }
+
   @Test public void ownerLeaseAndRejectedDocumentTask() throws Exception
   {
     Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -55,6 +98,7 @@ public final class AndroidMapArchiveTaskTest
     String region="Latvia",pin="0".repeat(64);
     assertTrue(owner(()->MapManager.nativeIsWorkspaceMapLeaf(region)));
     int before=owner(()->MapManager.nativeGetStatus(region));
+    verifyNonDestructiveCopy(context);
     File file=File.createTempFile("es-ci-map-task-",".espack",context.getCacheDir());
     try
     {

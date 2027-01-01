@@ -1225,6 +1225,23 @@ bool Storage::DeleteFakeCountry(CountryId const & countryId)
 void Storage::DeleteCustomCountryVersion(LocalCountryFile const & localFile)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
+  // Deferred renderer deregistration must not retire a source while it
+  // is being copied. After switching roots, a queued old-root callback
+  // is not authority to delete the retained source.
+  if (m_mapStorageMoveActive)
+    return;
+  if (!localFile.IsInBundle())
+  {
+    namespace fs=std::filesystem;
+    std::error_code ec;
+    auto const root=fs::canonical(fs::u8path(GetPlatform().WritableDir()),ec);
+    if (ec) return;
+    auto const dir=fs::canonical(fs::u8path(localFile.GetDirectory()),ec);
+    if (ec) return;
+    auto i=root.begin(),j=dir.begin();
+    for (;i!=root.end() && j!=dir.end() && *i==*j;++i,++j) {}
+    if (i!=root.end()) return;
+  }
 
   DeleteFromDiskWithIndexes(localFile, MapFileType::Map);
   DeleteFromDiskWithIndexes(localFile, MapFileType::Diff);
@@ -1793,6 +1810,10 @@ int64_t Storage::ParseIndexAndGetDataVersion(std::string const & index) const
 void Storage::ApplyCountries(std::string const & countriesBuffer, Storage & storage)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
+  // The legacy asynchronous catalog path may already have queued its
+  // completion before the owner acquired the storage move lease.
+  if (m_mapStorageMoveActive)
+    return;
 
   /// @todo Or don't skip, but apply new data in OnFinishDownloading().
   if (storage.m_currentVersion <= m_currentVersion || !m_downloadingCountries.empty() || !m_diffsBeingApplied.empty())

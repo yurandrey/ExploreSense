@@ -247,8 +247,11 @@ public class StoragePathManager
 
     Logger.i(TAG, "Begin scanning storages");
     mStorages.clear();
+    mRemovableStorages.clear();
+    mNonremovableStorages.clear();
     mCurrentStorageIndex = -1;
     mInternalStorage = null;
+    mExternalStorage = null;
 
     // External storages (SD cards and other).
     for (File externalDir : mContext.getExternalFilesDirs(null))
@@ -310,9 +313,10 @@ public class StoragePathManager
   }
 
   /**
-   * Returns an available storage with existing maps files.
-   * Checks the currently configured storage first, then scans other storages.
-   * If no map files found uses getDefaultStorage().
+   * Returns the configured available storage even if empty.
+   * If unavailable or not configured, scans for existing maps, then uses
+   * getDefaultStorage(). Recovery of an unavailable configured root with
+   * retained migration copies still requires a durable migration journal.
    */
   public static String findMapsStorage(@NonNull Context context)
   {

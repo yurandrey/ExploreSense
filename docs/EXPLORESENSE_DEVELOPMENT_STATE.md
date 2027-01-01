@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Deferred map deletion and copy bridge regression (2027-01-01)
+
+Guard legacy queued catalog application during storage move and deferred deregistration deletion while copying or when the callback points outside the current writable root. Keep source copies intentionally; durable migration journal/retirement still pending. Extend existing 23rd Android owner test with real JNI worker copy in private cache: conflicting target preserved, source unchanged, successful verified copy, identical retry. No actual MWM registration or physical media switch in fixture. Correct repeated storage scan lists. Previous 23-case emulator still active; do not duplicate build; next checkpoint must include extended test.
+
 ## Connect safe copy to Android storage settings (2027-01-01)
 
 Replace legacy destructive moveStorage with native verified copy worker, retain old maps and explicitly warn in RU/EN confirmation. Configured available root remains authoritative even if empty; fallback when unavailable still requires audit. Storage owner lease now also rejects pending downloads, catalog updates, active diff work and blocks new ordinary/workspace download/delete/import admission. No source retirement until durable root journal, settings persistence and restart recovery are implemented. Native stage naming supports full map inventory rather than 1024 archive slots. Added native lease assertions. Current copy is MWM only; derived indexes rebuilt and unrelated files not moved. No new Android checkpoint until current 23-case run completes. Native storage and Android compilation for this revision pending.
