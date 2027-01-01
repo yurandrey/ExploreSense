@@ -2691,10 +2691,56 @@ int main()
     auto const emptyCoverage=DemCoverageField::FromCatalogs(nullptr,nullptr);
     Check(emptyCoverage.Strips().empty() && emptyCoverage.At(Point(0,0))==InstalledDem::None,
           "No DEM installed overlay empty");
-    std::vector<TileKey> excessiveCoverage(CopernicusCatalog::kMaxTiles+1,TileKey(0,0));
+    std::vector<TileKey> excessiveCoverage(terrain::CopernicusCatalog::kMaxTiles+1,TileKey(0,0));
     Throws([&]{(void)DemCoverageField::Build(excessiveCoverage,{});},"DEM inventory cap");
     ThrowsRuntimeError([&]{(void)DemCoverageField::Build(fineKeys,coarseKeys,contourStop.get_token());},
         "DEM inventory cancellation");
+  }
+  {
+    using terrain::AreaTiles;
+    using terrain::DemArea;
+    auto const areaInventoryOpens=bothDirectory->opens;
+    auto const areaPlan=terrain::PlanAreaCoverage(*both,{84.1,30.1,85.9,30.9},
+        CoveragePurpose::Interior);
+    Check(areaPlan.primary==std::vector<TileKey>{TileKey(84,30),TileKey(85,30)} &&
+          areaPlan.RecordsPresent() && areaPlan.missingRecordBytes==0,
+          "Geographic DEM area uses installed catalog records");
+    auto const areaHalo=terrain::PlanAreaCoverage(*both,{85,30,86,31},
+        CoveragePurpose::Interpolation);
+    Check(areaHalo.primary==localPlan.primary && areaHalo.halo==localPlan.halo &&
+          areaHalo.missingHalo==localPlan.missingHalo &&
+          areaHalo.missingRecordBytes==localPlan.missingRecordBytes,
+          "Geographic DEM area shares interpolation planning");
+    Check(bothDirectory->opens==areaInventoryOpens,"Area review opens no DEM records");
+    Check(AreaTiles({-1,-2,1,0})==std::vector<TileKey>{
+          TileKey(-1,-2),TileKey(-1,-1),TileKey(0,-2),TileKey(0,-1)},
+          "Area exact borders do not include touching tiles");
+    Check(AreaTiles({0,179.5,1,-179.5})==std::vector<TileKey>{
+          TileKey(0,-180),TileKey(0,179)},"Area antimeridian crossing");
+    Check(AreaTiles({89,179.5,90,180})==std::vector<TileKey>{TileKey(89,179)},
+          "Area north pole bounds");
+    Check(AreaTiles({-90,-180,-89,-179})==std::vector<TileKey>{TileKey(-90,-180)},
+          "Area south pole bounds");
+    Check(AreaTiles({0,180,1,-179.5})==std::vector<TileKey>{TileKey(0,-180)} &&
+          AreaTiles({0,179.5,1,-180})==std::vector<TileKey>{TileKey(0,179)},
+          "Area permits nonempty one-sided seam selection");
+    auto const almostWorldRow=AreaTiles({0,.8,1,.2});
+    Check(almostWorldRow.size()==360 && almostWorldRow.front()==TileKey(0,-180) &&
+          almostWorldRow.back()==TileKey(0,179) &&
+          std::adjacent_find(almostWorldRow.begin(),almostWorldRow.end())==almostWorldRow.end(),
+          "Wrapped area with both edges in one cell deduplicates");
+    auto const worldArea=AreaTiles({-90,-180,90,180});
+    Check(worldArea.size()==terrain::CopernicusCatalog::kMaxTiles &&
+          worldArea.front()==TileKey(-90,-180) && worldArea.back()==TileKey(89,179),
+          "Area full world bounded");
+    Throws([&]{(void)AreaTiles({0,0,0,1});},"Area zero latitude extent");
+    Throws([&]{(void)AreaTiles({0,1,1,1});},"Area zero longitude extent");
+    Throws([&]{(void)AreaTiles({0,180,1,-180});},"Area empty seam");
+    Throws([&]{(void)AreaTiles({0,0,91,1});},"Area invalid latitude");
+    Throws([&]{(void)AreaTiles({0,std::numeric_limits<double>::quiet_NaN(),1,1});},
+          "Area nonfinite edge");
+    ThrowsRuntimeError([&]{(void)AreaTiles({-90,-180,90,180},contourStop.get_token());},
+          "Area cancellation");
   }
   std::vector<TileKey> const seamPrimary{TileKey(85,179),TileKey(85,179)};
   auto const derivativePlan=terrain::PlanCoverage(*both,seamPrimary,CoveragePurpose::Derivatives);

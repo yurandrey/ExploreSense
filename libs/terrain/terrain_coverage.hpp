@@ -44,6 +44,20 @@ std::vector<TileKey> CroppedSampleOwners(CopernicusProduct product, Point const 
 // continuous corridor for positive radius. No network, no dataset switch.
 CoveragePlan PlanRouteCoverage(CopernicusCatalog const & catalog, std::span<Point const> vertices,
     double radiusMeters, std::stop_token stop = {});
+// Explicit geographic area, not a projected viewport. West > east
+// denotes an eastward antimeridian crossing. [-180,+180] is full longitude;
+// equal edges and the empty wrapped [+180,-180] are invalid. Return all
+// one-degree tiles having positive area overlap; merely touching a border
+// does not add a tile. PlanCoverage handles optional analytic halo.
+struct DemArea
+{
+  double south,west,north,east;
+  void Validate() const;
+};
+std::vector<TileKey> AreaTiles(DemArea const & area,std::stop_token stop = {});
+CoveragePlan PlanAreaCoverage(CopernicusCatalog const & catalog,DemArea const & area,
+    CoveragePurpose purpose,std::stop_token stop = {});
+
 // Download inventory, not proof of complete valid samples, interpolation
 // coverage or provider availability. Both products are retained; display
 // prefers GLO30 wherever it is installed. No elevation reads.

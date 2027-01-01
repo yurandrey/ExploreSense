@@ -224,6 +224,60 @@ CoveragePlan PlanRouteCoverage(CopernicusCatalog const & catalog, std::span<Poin
   }
   return PlanCoverage(catalog, Vector(keys), CoveragePurpose::Interior, stop);
 }
+void DemArea::Validate() const
+{
+  if(!(south>=-90 && north<=90 && south<north &&
+       west>=-180 && west<=180 && east>=-180 && east<=180) ||
+     west==east || (west==180 && east==-180))
+    throw std::invalid_argument("Invalid geographic DEM area");
+}
+
+std::vector<TileKey> AreaTiles(DemArea const & area,std::stop_token stop)
+{
+  area.Validate();
+  CheckCancelled(stop);
+  // Integer edges are exact. floor/ceil gives positive-area intersection
+  // without a tolerance that could accidentally request adjacent tiles.
+  int const south=static_cast<int>(std::floor(area.south));
+  int const north=static_cast<int>(std::ceil(area.north));
+  std::vector<TileKey> out;
+  auto appendRow=[&](int row,double west,double east)
+  {
+    if(west>=east) return;
+    int const first=static_cast<int>(std::floor(west));
+    int const last=static_cast<int>(std::ceil(east));
+    for(int column=first;column<last;++column)
+    {
+      CheckCancelled(stop);
+      out.emplace_back(row,column);
+    }
+  };
+  for(int row=south;row<north;++row)
+  {
+    CheckCancelled(stop);
+    if(area.west<area.east)
+      appendRow(row,area.west,area.east);
+    else
+    {
+      // Canonical catalog order even when the user selected across the seam.
+      appendRow(row,-180,area.east);
+      // Very wide wrapped intervals may touch the same one-degree tile
+      // on both ends when both edges are in that tile. Avoid duplication.
+      double const start=std::max(area.west,std::ceil(area.east));
+      appendRow(row,start,180);
+    }
+  }
+  CheckCancelled(stop);
+  return out;
+}
+
+CoveragePlan PlanAreaCoverage(CopernicusCatalog const & catalog,DemArea const & area,
+    CoveragePurpose purpose,std::stop_token stop)
+{
+  auto const keys=AreaTiles(area,stop);
+  return PlanCoverage(catalog,keys,purpose,stop);
+}
+
 namespace
 {
 std::size_t CoverageIndex(TileKey key)

@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Core-first — geographic DEM area acquisition review (2027-01-01)
+
+Previous coverage Core 53050640134 failed all three jobs on unqualified CopernicusCatalog::kMaxTiles in new regression test; fix terrain:: qualifier. Add portable explicit rectangular DemArea tile selection and PlanAreaCoverage using the existing immutable inventory, conservative quota and optional analysis halo. Antimeridian, positive-area overlap, poles and world extent handled with unique canonical keys; tests added. No actual network transfer, UI or APK change. Verification pending.
+
 ## Core-first — downloaded DEM coverage (2027-01-01)
 
 Height field/WGS84 644a1a1 Core 53048470465 all three jobs passed, including corrected solar test on Windows. User requests installed DEM overlay distinct 30/90 m colors. Add DemCoverageField from validated catalog inventories, None/Glo30/Glo90/Both, compact geographic strips and point lookup, no sample reads; proposed GLO30 green/GLO90 blue, overlap GLO30 display with both retained. Actual record presence only, not full valid samples, exclude global overview. UI and generation-bound refresh after import/delete remain for final common renderer. Direct regression tests cover catalog, overlap, seam, pole, removal and limits. No new APK/Drape integration; Core verification pending.
