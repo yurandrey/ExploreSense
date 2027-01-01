@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Pinned descriptor map staging (2027-01-01)
+
+Add shared reviewed manifest descriptor opener, reuse it in all four Android archive selection/import entrypoints. Worker-side StageMapArchiveDescriptor checks pin and trusted catalog, copies only selected map to private stage and returns move-only prepared capability without retaining document or callback. Cooperative checkpoints on stage writes, flush boundary, readback and before/after independent validator (validator itself remains synchronous). Owner still must revalidate storage/catalog and publish/register. Native descriptor regression covers changed pin, invalid index, cancellation after validator, cleanup and commit after caller closes descriptor. Android map registration bridge/UI and real MWM qualification pending. No new Android request while prior run active; new Core pending.
+
 ## Pinned Android regional archive review (2027-01-01)
 
 2599ec9 portable regional selection Linux/Windows passed; Java and previous 22-case emulator still running at inspection. Expose bounded UTF-8 region ID/name list and typed regional selection via fresh read-only content descriptors and mandatory reviewed manifest pin. JNI delegates resource selection to portable core; Java validates result and returns immutable record lists, missing pairs and metadata indices. Extend existing batch ART fixture to derive selected indices from review and check changed pin, missing products, invalid region and cancellation. No picker UI, payload verification, map registration or automatic dataset creation. No new emulator request while previous run active; this extension must be included in next checkpoint.

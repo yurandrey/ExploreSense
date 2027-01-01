@@ -467,7 +467,8 @@ TerrainPublication PublishWithoutReplacement(NativeStage & stage,fs::path const 
       TerrainPublication::UnknownOutcome;
 }
 
-Sha256Digest HashResource(IHeightBlockReader const & reader,std::stop_token stop)
+Sha256Digest HashResource(IHeightBlockReader const & reader,std::stop_token stop,
+    std::function<void()> const & checkpoint={})
 {
   portable_hash::Sha256Stream hash;
   std::array<std::uint8_t,api::kPackageTransferChunk> buffer{};
@@ -477,9 +478,11 @@ Sha256Digest HashResource(IHeightBlockReader const & reader,std::stop_token stop
     auto const n=static_cast<std::size_t>(
         std::min<std::uint64_t>(buffer.size(),reader.Size()-offset));
     auto chunk=std::span(buffer).first(n);
+    if(checkpoint) checkpoint();
     reader.Read(offset,chunk);hash.Update(chunk);offset+=n;
   }
   CheckCancelled(stop);
+  if(checkpoint) checkpoint();
   return hash.Digest();
 }
 }  // namespace
@@ -584,6 +587,20 @@ api::ResourceZip OpenResourceArchiveDescriptor(int fd,std::stop_token stop,
   auto reader=std::make_shared<ArchiveDescriptor>(fd,false,std::move(checkpoint));
   return api::ResourceZip::Open(reader->Size(),
       [reader](std::uint64_t offset,std::span<std::uint8_t> bytes){reader->Read(offset,bytes);},stop);
+}
+
+api::ResourceZip OpenReviewedResourceArchiveDescriptor(int fd,
+    portable_hash::Sha256Digest const & manifestPin,std::stop_token stop,
+    std::function<void()> checkpoint)
+{
+  auto archive=OpenResourceArchiveDescriptor(fd,stop,checkpoint);
+  CheckCancelled(stop);
+  if(checkpoint) checkpoint();
+  if(portable_hash::Sha256(api::EncodeResourcePackage(archive.Manifest()))!=manifestPin)
+    throw std::runtime_error("Reviewed archive manifest changed");
+  CheckCancelled(stop);
+  if(checkpoint) checkpoint();
+  return archive;
 }
 
 std::uint64_t WriteResourceArchiveDescriptor(int fd,api::ResourcePackage const & package,
@@ -873,20 +890,27 @@ api::PackageResource ValidateMapArchiveInput(MapArchiveFile const & destination,
 
 std::unique_ptr<NativeStage> VerifyMapStage(MapArchiveFile const & destination,
     api::ResourceZip const & archive,std::size_t index,api::PackageResource const & resource,
-    std::stop_token stop)
+    std::stop_token stop,std::function<void()> const & checkpoint={})
 {
+  CheckCancelled(stop);
+  if(checkpoint) checkpoint();
   auto stage=std::make_unique<NativeStage>(PackageStagePath(destination.path.parent_path()),resource.bytes);
   archive.CopyVerified(index,[&](std::span<std::uint8_t const> bytes){
+    if(checkpoint) checkpoint();
     stage->Write(stage->Size(),bytes);
   },stop);
+  if(checkpoint) checkpoint();
   stage->Flush();stage->Close();
   {
     auto staged=OpenLocal(stage->Path(),{},resource.bytes);
-    if(staged->Size()!=resource.bytes || HashResource(*staged,stop)!=resource.digest ||
-       !destination.verify(stage->Path()))
+    if(staged->Size()!=resource.bytes || HashResource(*staged,stop,checkpoint)!=resource.digest)
+      throw std::runtime_error("Staged map differs from archive");
+    if(checkpoint) checkpoint();
+    if(!destination.verify(stage->Path()))
       throw std::runtime_error("Staged map differs from trusted catalog");
   }
   CheckCancelled(stop);
+  if(checkpoint) checkpoint();
   return stage;
 }
 } // namespace
@@ -904,16 +928,27 @@ PreparedMapArchive::PreparedMapArchive(PreparedMapArchive &&) noexcept=default;
 PreparedMapArchive & PreparedMapArchive::operator=(PreparedMapArchive &&) noexcept=default;
 
 PreparedMapArchive StageMapArchiveFile(MapArchiveFile const & destination,
-    api::ResourceZip const & archive,std::size_t index,std::stop_token stop)
+    api::ResourceZip const & archive,std::size_t index,std::stop_token stop,
+    std::function<void()> checkpoint)
 {
   auto const resource=ValidateMapArchiveInput(destination,archive,index,stop);
   if(destination.catalogPin.empty() || !IsMissing(destination.path))
     throw std::runtime_error("Split map import requires a pinned new destination");
-  auto stage=VerifyMapStage(destination,archive,index,resource,stop);
+  auto stage=VerifyMapStage(destination,archive,index,resource,stop,checkpoint);
   return PreparedMapArchive(std::make_unique<PreparedMapArchive::Impl>(
       PreparedMapArchive::Impl{std::move(stage),destination.regionId,destination.catalogPin,
           destination.path,destination.version,destination.bytes}));
 }
+#ifndef _WIN32
+PreparedMapArchive StageMapArchiveDescriptor(MapArchiveFile const & destination,
+    int fd,portable_hash::Sha256Digest const & manifestPin,std::size_t index,
+    std::stop_token stop,std::function<void()> checkpoint)
+{
+  auto const archive=OpenReviewedResourceArchiveDescriptor(fd,manifestPin,stop,checkpoint);
+  return StageMapArchiveFile(destination,archive,index,stop,checkpoint);
+}
+#endif
+
 TerrainPublication PublishPreparedMapArchive(PreparedMapArchive prepared,
     MapArchiveFile const & current,std::stop_token stop)
 {

@@ -1453,3 +1453,7 @@ Portable metadata-only SelectRegionalPackageResources resolves explicitly select
 ## Pinned Android regional archive review (2027-01-01)
 
 Read-only document adapters list canonical archive region IDs/names using bounded standard UTF-8 transport and select explicit region/product sets using the shared native planner. Both reopen the descriptor and verify the previously reviewed manifest digest; Java immutable results carry the pin and canonical resource indices, exact payload bytes and absent pairs. No device catalog trust or installation implied. Cancellation checked on descriptor reads and before/after bounded native planning; blocking provider I/O remains outside control. Extended ART batch fixture pending next emulator checkpoint.
+
+## Reviewed descriptor map preparation (2027-01-01)
+
+One shared native reviewed-manifest opener for descriptor consumers; worker-only StageMapArchiveDescriptor delegates to the existing independently validated split map import. The returned capability owns only the staged map, not source descriptor or checkpoint. Cancellation before publication cleans private stage, including after synchronous trusted catalog validation. Owner must revalidate current catalog and destination, commit and register; no Java map lifecycle binding yet. Tests pending.

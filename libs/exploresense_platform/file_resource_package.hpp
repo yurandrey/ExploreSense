@@ -30,6 +30,11 @@ api::ResourceZip OpenResourceArchiveFile(std::filesystem::path const & path,
 // must outlive the returned ResourceZip and all reads.
 api::ResourceZip OpenResourceArchiveDescriptor(int fd,std::stop_token stop={},
     std::function<void()> checkpoint={});
+// Reopen a reviewed archive and reject changed canonical manifest before
+// any resource-specific staging. The pin is integrity, not authenticity.
+api::ResourceZip OpenReviewedResourceArchiveDescriptor(int fd,
+    portable_hash::Sha256Digest const & manifestPin,std::stop_token stop={},
+    std::function<void()> checkpoint={});
 // Write only to an exclusively owned NEW EMPTY read/write document,
 // with positional I/O, fsync and complete readback. No truncation or
 // overwrite of existing documents. On failure it may contain partial
@@ -88,14 +93,23 @@ private:
   explicit PreparedMapArchive(std::unique_ptr<Impl> impl);
   std::unique_ptr<Impl> m_impl;
   friend PreparedMapArchive StageMapArchiveFile(MapArchiveFile const &,api::ResourceZip const &,
-      std::size_t,std::stop_token);
+      std::size_t,std::stop_token,std::function<void()>);
   friend TerrainPublication PublishPreparedMapArchive(PreparedMapArchive,
       MapArchiveFile const &,std::stop_token);
 };
 // Only new files; installed map verification/recovery uses the existing
 // synchronous API until an equivalent identity lease is available.
 PreparedMapArchive StageMapArchiveFile(MapArchiveFile const & destination,
-    api::ResourceZip const & archive,std::size_t index,std::stop_token stop={});
+    api::ResourceZip const & archive,std::size_t index,std::stop_token stop={},
+    std::function<void()> checkpoint={});
+#ifndef _WIN32
+// Worker-side document adapter. No retained descriptor or callback in
+// the prepared capability. No registration/publication here. The owner
+// thread must revalidate its trusted destination before committing.
+PreparedMapArchive StageMapArchiveDescriptor(MapArchiveFile const & destination,
+    int fd,portable_hash::Sha256Digest const & manifestPin,std::size_t index,
+    std::stop_token stop={},std::function<void()> checkpoint={});
+#endif
 // Fresh trusted descriptor must match the one used by the worker.
 // No second payload read. A newly occupied destination is a conflict,
 // not a verified skip. Consumes the capability on success or failure.

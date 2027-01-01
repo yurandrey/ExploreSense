@@ -301,12 +301,11 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nati
         throw std::runtime_error("Archive region review cancelled");
       }
     };
-    auto const archive=OpenResourceArchiveDescriptor(fd,{},checkpoint);
+    portable_hash::Sha256Digest manifestPin{};
+    std::transform(expected.begin(),expected.end(),manifestPin.begin(),
+        [](jbyte value){return static_cast<std::uint8_t>(value);});
+    auto const archive=OpenReviewedResourceArchiveDescriptor(fd,manifestPin,{},checkpoint);
     auto const & manifest=archive.Manifest();
-    auto const digest=portable_hash::Sha256(exploresense::api::EncodeResourcePackage(manifest));
-    if(!std::equal(digest.begin(),digest.end(),expected.begin(),
-        [](std::uint8_t a,jbyte b){return a==static_cast<std::uint8_t>(b);}))
-      throw std::runtime_error("Reviewed archive manifest changed");
     // Bounded by the already validated manifest size. Big-endian count
     // followed by length-prefixed UTF-8 ID and name pairs.
     std::vector<std::uint8_t> bytes;
@@ -378,12 +377,11 @@ JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nati
         throw std::runtime_error("Archive selection cancelled");
       }
     };
-    auto const archive=OpenResourceArchiveDescriptor(fd,{},checkpoint);
+    portable_hash::Sha256Digest manifestPin{};
+    std::transform(expected.begin(),expected.end(),manifestPin.begin(),
+        [](jbyte value){return static_cast<std::uint8_t>(value);});
+    auto const archive=OpenReviewedResourceArchiveDescriptor(fd,manifestPin,{},checkpoint);
     auto const & manifest=archive.Manifest();
-    auto const digest=portable_hash::Sha256(EncodeResourcePackage(manifest));
-    if(!std::equal(digest.begin(),digest.end(),expected.begin(),
-        [](std::uint8_t a,jbyte b){return a==static_cast<std::uint8_t>(b);}))
-      throw std::runtime_error("Reviewed archive manifest changed");
     checkpoint();
     auto const plan=SelectRegionalPackageResources(manifest,regions,maps==JNI_TRUE,
         fine==JNI_TRUE,coarse==JNI_TRUE);
@@ -444,12 +442,11 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeImpo
         throw std::runtime_error("Archive tile import cancelled");
       }
     };
-    auto const archive=OpenResourceArchiveDescriptor(fd,{},checkpoint);
+    portable_hash::Sha256Digest manifestPin{};
+    std::transform(expected.begin(),expected.end(),manifestPin.begin(),
+        [](jbyte value){return static_cast<std::uint8_t>(value);});
+    auto const archive=OpenReviewedResourceArchiveDescriptor(fd,manifestPin,{},checkpoint);
     auto const & manifest=archive.Manifest();
-    auto const digest=portable_hash::Sha256(exploresense::api::EncodeResourcePackage(manifest));
-    if(!std::equal(digest.begin(),digest.end(),expected.begin(),
-        [](std::uint8_t a,jbyte b){return a==static_cast<std::uint8_t>(b);}))
-      throw std::runtime_error("Reviewed archive manifest changed");
     using exploresense::api::PackageKind;
     auto const kind=fine==JNI_TRUE?PackageKind::Dem30:PackageKind::Dem90;
     auto const name=TileKey(south,west).RecordName();
@@ -526,11 +523,10 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativ
         throw std::runtime_error("Archive batch cancelled");
       }
     };
-    auto const archive=OpenResourceArchiveDescriptor(fd,cancellation.get_token(),checkpoint);
-    auto const digest=portable_hash::Sha256(exploresense::api::EncodeResourcePackage(archive.Manifest()));
-    if(!std::equal(digest.begin(),digest.end(),expected.begin(),
-        [](std::uint8_t a,jbyte b){return a==static_cast<std::uint8_t>(b);}))
-      throw std::runtime_error("Reviewed archive manifest changed");
+    portable_hash::Sha256Digest manifestPin{};
+    std::transform(expected.begin(),expected.end(),manifestPin.begin(),
+        [](jbyte value){return static_cast<std::uint8_t>(value);});
+    auto const archive=OpenReviewedResourceArchiveDescriptor(fd,manifestPin,cancellation.get_token(),checkpoint);
     // Reserve result transport before any irreversible publication.
     std::vector<jint> values(input.size()+4,-1);
     auto output=env->NewIntArray(static_cast<jsize>(values.size()));

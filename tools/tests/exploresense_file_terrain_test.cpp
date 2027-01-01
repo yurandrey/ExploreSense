@@ -125,6 +125,32 @@ int main()
     auto docDestination=map;docDestination.path=parent/"descriptor-import.mwm";
     Check(ImportMapArchiveFile(docDestination,docArchive,0)==TerrainPublication::Published,
         "Import from descriptor without archive copy");
+    // The reviewed document worker can prepare a new map, close its
+    // descriptor, then hand only a verified stage to the owner thread.
+    auto pinnedDestination=map;
+    pinnedDestination.path=parent/"pinned-document.mwm";
+    pinnedDestination.catalogPin="trusted fixture checksum";
+    auto const pin=portable_hash::Sha256(api::EncodeResourcePackage(archive.Manifest()));
+    auto badPin=pin;badPin[0]^=1;
+    fd=open(doc.c_str(),O_RDONLY|O_CLOEXEC);
+    Check(fd>=0,"Reopen reviewed document");
+    Reject([&]{(void)StageMapArchiveDescriptor(pinnedDestination,fd,badPin,0);},
+        "Changed document manifest rejected before staging");
+    Reject([&]{(void)StageMapArchiveDescriptor(pinnedDestination,fd,pin,1);},
+        "Invalid document record rejected");
+    bool checkedCatalog=false;
+    auto cancellable=pinnedDestination;
+    cancellable.verify=[&](fs::path const & path){checkedCatalog=true;return validator(path);};
+    Reject([&]{(void)StageMapArchiveDescriptor(cancellable,fd,pin,0,{},[&]{
+      if(checkedCatalog) throw std::runtime_error("Cancelled after catalog verification");
+    });},"Cancelled verified document stage");
+    Check(checkedCatalog && !fs::exists(pinnedDestination.path),"No publication after cancellation");
+    for(auto const & entry:fs::directory_iterator(parent))
+      Check(!entry.path().filename().string().starts_with(".espack-stage-"),"Document stage cleanup");
+    auto preparedDocument=StageMapArchiveDescriptor(pinnedDestination,fd,pin,0);
+    Check(close(fd)==0 && !fs::exists(pinnedDestination.path),"Prepared document releases source");
+    Check(PublishPreparedMapArchive(std::move(preparedDocument),pinnedDestination)==TerrainPublication::Published &&
+        validator(pinnedDestination.path),"Owner publishes independently verified document stage");
     int pipes[2]{};
     Check(pipe(pipes)==0,"Create nonseekable document fixture");
     Reject([&]{(void)OpenResourceArchiveDescriptor(pipes[0]);},"Reject nonseekable descriptor");
