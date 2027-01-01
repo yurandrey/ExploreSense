@@ -99,6 +99,37 @@ int main()
     Check(ImportMapArchiveFile(destination,archive,0)==TerrainPublication::Published &&
           ImportMapArchiveFile(destination,archive,0)==TerrainPublication::AlreadyExists,
           "Verified map publication and repeat");
+    // Prepare on worker-compatible API, publish separately with a fresh
+    // catalog pin. Unpublished stages are not visible as installed maps.
+    auto split=map;split.path=parent/"split.mwm";split.catalogPin="trusted fixture checksum";
+    {
+      auto prepared=StageMapArchiveFile(split,archive,0);
+      Check(!fs::exists(split.path),"Worker stage does not publish");
+      auto stale=split;stale.catalogPin="changed catalog";
+      Reject([&]{(void)PublishPreparedMapArchive(std::move(prepared),stale);},"Reject stale catalog pin");
+      Check(!fs::exists(split.path),"Stale stage leaves no installed map");
+    }
+    {
+      auto prepared=StageMapArchiveFile(split,archive,0);
+      std::stop_source cancelled;cancelled.request_stop();
+      Reject([&]{(void)PublishPreparedMapArchive(std::move(prepared),split,cancelled.get_token());},
+          "Cancelled prepared map");
+      Check(!fs::exists(split.path),"Cancelled stage leaves no installed map");
+    }
+    {
+      auto prepared=StageMapArchiveFile(split,archive,0);
+      {std::ofstream out(split.path,std::ios::binary);out<<"other";}
+      Reject([&]{(void)PublishPreparedMapArchive(std::move(prepared),split);},"Destination appeared");
+      Check(fs::file_size(split.path)==5,"Late conflict preserved");
+      fs::remove(split.path);
+    }
+    {
+      auto prepared=StageMapArchiveFile(split,archive,0);
+      Check(PublishPreparedMapArchive(std::move(prepared),split)==TerrainPublication::Published &&
+          validator(split.path),"Publish verified prepared map");
+    }
+    for(auto const & entry:fs::directory_iterator(parent))
+      Check(!entry.path().filename().string().starts_with(".espack-stage-"),"Prepared stages cleaned");
     auto wrong=destination;wrong.path=parent/"wrong.mwm";wrong.version++;
     Reject([&]{(void)ImportMapArchiveFile(wrong,archive,0);},"Wrong map version");
     wrong=destination;wrong.path=parent/"wrong.mwm";wrong.regionId="Region B";

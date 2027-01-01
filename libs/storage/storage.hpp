@@ -42,6 +42,11 @@ namespace exploresense::api
 {
 class ResourceZip;
 }
+namespace exploresense::platform
+{
+struct MapArchiveFile;
+class PreparedMapArchive;
+}
 
 namespace storage_tests
 {
@@ -608,6 +613,14 @@ public:
   enum class MapArchiveInstallResult { Installed, AlreadyInstalled, NeedsReconciliation };
   MapArchiveInstallResult ImportRegionalMapArchive(CountryId const & countryId,
       exploresense::api::ResourceZip const & archive, size_t index, std::stop_token stop = {});
+  // Owner-thread snapshot -> worker StageMapArchiveFile -> owner-thread
+  // commit. New maps only; no worker touches Storage or final file.
+  // Caller must manage lifetime/cancellation and serialize map-root
+  // migration with the operation. Current catalog and occupancy are
+  // checked again before publication.
+  exploresense::platform::MapArchiveFile DescribeNewRegionalMapImport(CountryId const & countryId);
+  MapArchiveInstallResult CommitNewRegionalMapImport(CountryId const & countryId,
+      exploresense::platform::PreparedMapArchive prepared, std::stop_token stop = {});
 
   // Returns true iff |countryId| is an inner node of the tree.
   bool IsInnerNode(CountryId const & countryId) const;
@@ -689,6 +702,9 @@ private:
   // country. If map files of the same version were already
   // registered, does nothing.
   void RegisterCountryFiles(LocalFilePtr localFile);
+  LocalFilePtr PrepareRegionalMapImport(CountryId const & countryId, bool newOnly);
+  MapArchiveInstallResult FinalizeRegionalMapImport(CountryId const & countryId,
+      LocalFilePtr const & file, uint64_t expectedBytes, bool alreadyRegistered);
 
   // Registers disk files for a country. This method must be used only
   // for real (listed in countries.txt) countries.

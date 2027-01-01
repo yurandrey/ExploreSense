@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Split map import preparation/commit (2027-01-01)
+
+Add move-only verified stage for new maps, independent catalog pin and no-replace owner commit; worker has no access to live storage or final file. Storage owner captures fresh descriptor and rechecks it plus busy/registered conditions at commit, common registration finalization. Native tests stale/cancel/conflict/success/cleanup. Existing-file verification remains synchronous; actual worker orchestration, storage-root migration reservation, reconciliation after callback failure and UI pending. No APK. CI pending.
+
 ## Offline native resource integration gate (2027-01-01)
 
 Move two resource regressions into small dedicated exploresense_resource_storage_tests executable, independent of generator fixtures and test HTTP server. Resource Storage CI now builds actual native dependencies and runs both named tests with isolated writable directory, real repository polygon resources and Linux network namespace disabled, explicit discovery and execution log gates. Previous 8fceeb5 repository check passed; native compile still provisioning at initial inspection. No runtime acceptance yet; synthetic map fixture exercises registration not actual MWM engine. New CI pending.

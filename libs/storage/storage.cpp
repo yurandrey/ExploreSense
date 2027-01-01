@@ -843,28 +843,22 @@ void Storage::GetWorkspaceInstalledMaps(CountriesVec & maps) const
       maps.push_back(entry.first);
 }
 
-Storage::MapArchiveInstallResult Storage::ImportRegionalMapArchive(CountryId const & countryId,
-    exploresense::api::ResourceZip const & archive, size_t index, std::stop_token stop)
+LocalFilePtr Storage::PrepareRegionalMapImport(CountryId const & countryId, bool newOnly)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
   namespace fs = std::filesystem;
-  using exploresense::platform::TerrainPublication;
-  terrain::CheckCancelled(stop);
   if (!m_didDownload || !m_willDelete || !m_downloader || m_currentVersion <= 0 ||
       !IsLeaf(countryId) || IsWorldCountryID(countryId))
     throw std::invalid_argument("Storage is not ready for regional archive import");
   if (m_isCheckUpdatesRunning || m_hasPendingCountries || !IsIdleForCountriesApply() ||
       IsDownloadInProgress() || !m_downloader->GetPendingRequests().IsEmpty())
     throw std::runtime_error("Map storage is busy");
-  auto const & resources = archive.Manifest().resources;
-  if (index >= resources.size() || resources[index].kind != exploresense::api::PackageKind::Map ||
-      resources[index].key != countryId)
-    throw std::invalid_argument("Archive resource does not match the selected region");
-
   // This initial path intentionally refuses version replacement, including
   // aliases/fake countries. Never run the download completion path, which
   // renames .ready files and may remove an older region.
   auto const existing = GetLatestLocalFile(countryId);
+  if (newOnly && existing)
+    throw std::runtime_error("New map import destination is already registered");
   if (existing && (existing->GetVersion() != m_currentVersion || existing->IsInBundle() ||
                    !existing->OnDisk(MapFileType::Map)))
     throw std::runtime_error("Existing map needs explicit replacement review");
@@ -880,28 +874,32 @@ Storage::MapArchiveInstallResult Storage::ImportRegionalMapArchive(CountryId con
     throw std::runtime_error("Registered map path conflicts with import destination");
   if (existing && !fs::is_regular_file(fs::symlink_status(target)))
     throw std::runtime_error("Registered map is missing or aliased");
-  auto descriptor = DescribeMapArchiveDestination(*this, countryId, target);
-  auto const result = exploresense::platform::ImportMapArchiveFile(descriptor, archive, index, stop);
-  if (result == TerrainPublication::UnknownOutcome)
-    return MapArchiveInstallResult::NeedsReconciliation;
-  // A registered map that disappeared must not be silently recreated
-  // while the engine still holds its old MWM handle.
-  if (existing && result != TerrainPublication::AlreadyExists)
-    return MapArchiveInstallResult::NeedsReconciliation;
+  return file;
+}
 
-  // Once publication succeeded, finish owner-thread bookkeeping even
-  // if cancellation arrives. An unregistered but verified final file
-  // (e.g. after a crash) is also adopted on a repeat import.
-  // An explicit user import is not a grant to sync to delete this map.
+namespace
+{
+std::filesystem::path CanonicalMapImportPath(LocalCountryFile const & file)
+{
+  namespace fs = std::filesystem;
+  auto const path = fs::u8path(file.GetPath(MapFileType::Map));
+  return fs::canonical(path.parent_path()) / path.filename();
+}
+} // namespace
+
+Storage::MapArchiveInstallResult Storage::FinalizeRegionalMapImport(CountryId const & countryId,
+    LocalFilePtr const & file, uint64_t expectedBytes, bool alreadyRegistered)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
   RevokeWorkspaceOwnership(countryId);
   m_failedCountries.erase(countryId);
-  if (existing)
+  if (alreadyRegistered)
   {
     NotifyStatusChangedForHierarchy(countryId);
     return MapArchiveInstallResult::AlreadyInstalled;
   }
   file->SyncWithDisk();
-  if (!file->OnDisk(MapFileType::Map) || file->GetSize(MapFileType::Map) != descriptor.bytes)
+  if (!file->OnDisk(MapFileType::Map) || file->GetSize(MapFileType::Map) != expectedBytes)
     return MapArchiveInstallResult::NeedsReconciliation;
   try
   {
@@ -919,6 +917,44 @@ Storage::MapArchiveInstallResult Storage::ImportRegionalMapArchive(CountryId con
     return MapArchiveInstallResult::NeedsReconciliation;
   }
   return MapArchiveInstallResult::Installed;
+}
+
+exploresense::platform::MapArchiveFile Storage::DescribeNewRegionalMapImport(CountryId const & countryId)
+{
+  auto file = PrepareRegionalMapImport(countryId, true);
+  return DescribeMapArchiveDestination(*this, countryId, CanonicalMapImportPath(*file));
+}
+
+Storage::MapArchiveInstallResult Storage::CommitNewRegionalMapImport(CountryId const & countryId,
+    exploresense::platform::PreparedMapArchive prepared, std::stop_token stop)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  terrain::CheckCancelled(stop);
+  auto file = PrepareRegionalMapImport(countryId, true);
+  auto descriptor = DescribeMapArchiveDestination(*this, countryId, CanonicalMapImportPath(*file));
+  auto const result = exploresense::platform::PublishPreparedMapArchive(std::move(prepared), descriptor, stop);
+  if (result != exploresense::platform::TerrainPublication::Published)
+    return MapArchiveInstallResult::NeedsReconciliation;
+  return FinalizeRegionalMapImport(countryId, file, descriptor.bytes, false);
+}
+
+Storage::MapArchiveInstallResult Storage::ImportRegionalMapArchive(CountryId const & countryId,
+    exploresense::api::ResourceZip const & archive, size_t index, std::stop_token stop)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  terrain::CheckCancelled(stop);
+  auto const & resources = archive.Manifest().resources;
+  if (index >= resources.size() || resources[index].kind != exploresense::api::PackageKind::Map ||
+      resources[index].key != countryId)
+    throw std::invalid_argument("Archive resource does not match the selected region");
+  auto file = PrepareRegionalMapImport(countryId, false);
+  auto const existing = GetLatestLocalFile(countryId);
+  auto descriptor = DescribeMapArchiveDestination(*this, countryId, CanonicalMapImportPath(*file));
+  auto const result = exploresense::platform::ImportMapArchiveFile(descriptor, archive, index, stop);
+  if (result == exploresense::platform::TerrainPublication::UnknownOutcome ||
+      (existing && result != exploresense::platform::TerrainPublication::AlreadyExists))
+    return MapArchiveInstallResult::NeedsReconciliation;
+  return FinalizeRegionalMapImport(countryId, file, descriptor.bytes, static_cast<bool>(existing));
 }
 
 bool Storage::IsInnerNode(CountryId const & countryId) const

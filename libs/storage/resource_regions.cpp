@@ -93,7 +93,7 @@ exploresense::platform::MapArchiveFile DescribeMapArchiveDestination(Storage con
       [sha](std::filesystem::path const & file){
         auto const utf8=file.u8string();
         return coding::SHA1::CalculateBase64(std::string(utf8.begin(),utf8.end()))==sha;
-      }};
+      },sha};
 }
 
 MapArchiveSelection ResolveMapArchiveSelection(Storage const & storage,

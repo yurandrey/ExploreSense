@@ -698,7 +698,9 @@ MapArchiveExportResult ExportSelectedMapArchive(fs::path const & target,
   return {result,std::move(prepared.missing),prepared.bytes};
 }
 
-TerrainPublication ImportMapArchiveFile(MapArchiveFile const & destination,
+namespace
+{
+api::PackageResource const & ValidateMapArchiveInput(MapArchiveFile const & destination,
     api::ResourceZip const & archive,std::size_t index,std::stop_token stop)
 {
   CheckCancelled(stop);
@@ -716,6 +718,75 @@ TerrainPublication ImportMapArchiveFile(MapArchiveFile const & destination,
      package.regions.at(resource.regions.front()).id!=destination.regionId ||
      destination.regionId=="World" || destination.regionId=="WorldCoasts")
     throw std::invalid_argument("Archive map does not match trusted destination");
+  return resource;
+}
+
+std::unique_ptr<NativeStage> VerifyMapStage(MapArchiveFile const & destination,
+    api::ResourceZip const & archive,std::size_t index,api::PackageResource const & resource,
+    std::stop_token stop)
+{
+  auto stage=std::make_unique<NativeStage>(PackageStagePath(destination.path.parent_path()),resource.bytes);
+  archive.CopyVerified(index,[&](std::span<std::uint8_t const> bytes){
+    stage->Write(stage->Size(),bytes);
+  },stop);
+  stage->Flush();stage->Close();
+  {
+    auto staged=OpenLocal(stage->Path(),{},resource.bytes);
+    if(staged->Size()!=resource.bytes || HashResource(*staged,stop)!=resource.digest ||
+       !destination.verify(stage->Path()))
+      throw std::runtime_error("Staged map differs from trusted catalog");
+  }
+  CheckCancelled(stop);
+  return stage;
+}
+} // namespace
+
+struct PreparedMapArchive::Impl
+{
+  std::unique_ptr<NativeStage> stage;
+  std::string regionId,catalogPin;
+  fs::path target;
+  std::uint64_t version,bytes;
+};
+PreparedMapArchive::PreparedMapArchive(std::unique_ptr<Impl> impl):m_impl(std::move(impl)) {}
+PreparedMapArchive::~PreparedMapArchive()=default;
+PreparedMapArchive::PreparedMapArchive(PreparedMapArchive &&) noexcept=default;
+PreparedMapArchive & PreparedMapArchive::operator=(PreparedMapArchive &&) noexcept=default;
+
+PreparedMapArchive StageMapArchiveFile(MapArchiveFile const & destination,
+    api::ResourceZip const & archive,std::size_t index,std::stop_token stop)
+{
+  auto const & resource=ValidateMapArchiveInput(destination,archive,index,stop);
+  if(destination.catalogPin.empty() || !IsMissing(destination.path))
+    throw std::runtime_error("Split map import requires a pinned new destination");
+  auto stage=VerifyMapStage(destination,archive,index,resource,stop);
+  return PreparedMapArchive(std::make_unique<PreparedMapArchive::Impl>(
+      PreparedMapArchive::Impl{std::move(stage),destination.regionId,destination.catalogPin,
+          destination.path,destination.version,destination.bytes}));
+}
+TerrainPublication PublishPreparedMapArchive(PreparedMapArchive prepared,
+    MapArchiveFile const & current,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  auto const & p=prepared.m_impl;
+  if(!p || !current.verify || current.catalogPin.empty() ||
+     p->regionId!=current.regionId || p->catalogPin!=current.catalogPin ||
+     p->target!=current.path || p->version!=current.version || p->bytes!=current.bytes)
+    throw std::runtime_error("Prepared map catalog or destination changed");
+  if(fs::canonical(current.path.parent_path())!=current.path.parent_path() ||
+     !PlainFile(p->stage->Path()) || fs::file_size(p->stage->Path())!=p->bytes)
+    throw std::runtime_error("Prepared map stage changed");
+  auto const result=PublishWithoutReplacement(*p->stage,current.path,stop);
+  if(result==TerrainPublication::AlreadyExists)
+    throw std::runtime_error("Map destination appeared during preparation");
+  return result;
+}
+
+TerrainPublication ImportMapArchiveFile(MapArchiveFile const & destination,
+    api::ResourceZip const & archive,std::size_t index,std::stop_token stop)
+{
+  auto const & resource=ValidateMapArchiveInput(destination,archive,index,stop);
+  auto const & path=destination.path;
   if(!IsMissing(path))
   {
     auto existing=OpenLocal(path,{},destination.bytes);
@@ -725,18 +796,8 @@ TerrainPublication ImportMapArchiveFile(MapArchiveFile const & destination,
     archive.CopyVerified(index,[](std::span<std::uint8_t const>){},stop);
     return TerrainPublication::AlreadyExists;
   }
-  NativeStage stage(PackageStagePath(path.parent_path()),resource.bytes);
-  archive.CopyVerified(index,[&](std::span<std::uint8_t const> bytes){
-    stage.Write(stage.Size(),bytes);
-  },stop);
-  stage.Flush();stage.Close();
-  {
-    auto staged=OpenLocal(stage.Path(),{},resource.bytes);
-    if(staged->Size()!=resource.bytes || HashResource(*staged,stop)!=resource.digest ||
-       !destination.verify(stage.Path()))
-      throw std::runtime_error("Staged map differs from trusted catalog");
-  }
-  auto const result=PublishWithoutReplacement(stage,path,stop);
+  auto stage=VerifyMapStage(destination,archive,index,resource,stop);
+  auto const result=PublishWithoutReplacement(*stage,path,stop);
   if(result==TerrainPublication::AlreadyExists)
     throw std::runtime_error("Map destination appeared during publication");
   return result;

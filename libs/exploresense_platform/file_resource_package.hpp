@@ -29,6 +29,8 @@ struct MapArchiveFile
   std::filesystem::path path;
   std::uint64_t version,bytes;
   std::function<bool(std::filesystem::path const &)> verify;
+  // Independent immutable catalog checksum identity, required for split import.
+  std::string catalogPin={};
 };
 struct MapArchiveExportResult
 {
@@ -48,6 +50,37 @@ MapArchiveExportResult ExportSelectedMapArchive(std::filesystem::path const & ta
 // Never overwrite an existing conflicting map.
 TerrainPublication ImportMapArchiveFile(MapArchiveFile const & destination,
     api::ResourceZip const & archive,std::size_t index,std::stop_token stop={});
+
+// Move-only verified staging capability. Its destructor removes an
+// unpublished stage. Worker never modifies the final map or Storage.
+// Trusted private directory must remain immutable to external writers;
+// operation coordinator must keep the stage alive and discard on cancel.
+class PreparedMapArchive
+{
+public:
+  ~PreparedMapArchive();
+  PreparedMapArchive(PreparedMapArchive &&) noexcept;
+  PreparedMapArchive & operator=(PreparedMapArchive &&) noexcept;
+  PreparedMapArchive(PreparedMapArchive const &)=delete;
+  PreparedMapArchive & operator=(PreparedMapArchive const &)=delete;
+private:
+  struct Impl;
+  explicit PreparedMapArchive(std::unique_ptr<Impl> impl);
+  std::unique_ptr<Impl> m_impl;
+  friend PreparedMapArchive StageMapArchiveFile(MapArchiveFile const &,api::ResourceZip const &,
+      std::size_t,std::stop_token);
+  friend TerrainPublication PublishPreparedMapArchive(PreparedMapArchive,
+      MapArchiveFile const &,std::stop_token);
+};
+// Only new files; installed map verification/recovery uses the existing
+// synchronous API until an equivalent identity lease is available.
+PreparedMapArchive StageMapArchiveFile(MapArchiveFile const & destination,
+    api::ResourceZip const & archive,std::size_t index,std::stop_token stop={});
+// Fresh trusted descriptor must match the one used by the worker.
+// No second payload read. A newly occupied destination is a conflict,
+// not a verified skip. Consumes the capability on success or failure.
+TerrainPublication PublishPreparedMapArchive(PreparedMapArchive prepared,
+    MapArchiveFile const & current,std::stop_token stop={});
 
 // A caller-resolved leaf region with its display name. Boundary digest
 // and map version refer to the same immutable geometry catalog.
