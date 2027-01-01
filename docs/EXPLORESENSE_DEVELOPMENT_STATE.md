@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Real regional MWM round-trip qualification (2027-01-02)
+
+53efaf6 Android 53195901520 passed all 23 mandatory cases; 8c4322b Core 53197598012, Repository 53197598072 and native/exFAT Resource Storage 53197597988 passed. Extend mandatory native resource suite with two actual small CoMaps maps (Nauru and Tuvalu, catalog 261105 / series 2026.10.27). Build host fetches exact catalog-pinned size/SHA-1 and records SHA-256; no runtime network or synthetic fallback. Offline test registers both source maps with Storage and real FrozenDataSource/feature count, exports only Nauru, imports via descriptor worker and owner callback, checks idempotent retry, reopens from disk, copies map plus catalog to another root, verifies moved catalog and actual indexer feature count, retains originals and excludes Tuvalu. Run on normal filesystem and real exFAT. Fixtures are CI-only; no new user APK or release. New real MWM check pending; Android real MWM/SAF and physical media switch remain separate gates. Source retirement still disabled.
+
 ## Recover abandoned map copy staging space (2027-01-01)
 
 53efaf6 Core 53195901557 (Linux/Windows/Java) and Repository 53195901531 passed; Android 53195901520 still compiling. Independent native recovery improvement: retry discards only canonical single-link regular .es-map-copy-N.tmp files in destination root and numeric version directories, after final-map/catalog conflict preflight and under both cooperative locks. Sync changed directories before checking free space. Preserve source, other operation stages, noncanonical lookalikes and ambiguous aliases; reject nonregular reserved entries. Regression exercises conflict/cancel retention, root/version cleanup and nonregular rejection on native and exFAT jobs. No duplicate Android build requested; new native tests pending. Physical media removal and actual MWM migration remain unqualified.

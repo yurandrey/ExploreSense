@@ -8,12 +8,14 @@
 #include "platform/platform.hpp"
 #include "platform/platform_tests_support/writable_dir_changer.hpp"
 #include "coding/sha1.hpp"
+#include "indexer/data_source.hpp"
 #include "portable_hash/sha256.hpp"
 #include "base/string_utils.hpp"
 
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -295,6 +297,155 @@ UNIT_TEST(StorageTest_RegionalArchiveRegistration)
   TEST(reject("Unknown", 0), ());
   TEST(reject("ArchiveRegion", 1), ());
   TEST_EQUAL(callbacks, 1, ());
+}
+
+// CI fetches these small actual CoMaps regional maps using the pinned
+// bundled catalog before entering a network-isolated test namespace.
+// A missing fixture is a test failure, never a synthetic substitute.
+UNIT_TEST(StorageTest_RealRegionalArchiveRoundTrip)
+{
+  namespace fs=std::filesystem;
+  namespace api=exploresense::api;
+  namespace es=exploresense::platform;
+  auto const * fixtureEnv=std::getenv("ES_REAL_MWM_FIXTURE_DIR");
+  if(!fixtureEnv || !*fixtureEnv)
+    throw std::runtime_error("Missing required real regional MWM fixture directory");
+  auto const fixture=fs::canonical(fs::u8path(fixtureEnv));
+  WritableDirChanger writableDirChanger("real-regional-archive",
+      WritableDirChanger::SettingsDirPolicy::UseWritableDir);
+  auto const root=fs::canonical(fs::u8path(GetPlatform().WritableDir()));
+  auto const sourceRoot=root/"source",importRoot=root/"imported",moveRoot=root/"moved";
+  fs::create_directories(sourceRoot/"261105");
+  fs::create_directory(importRoot);
+  fs::create_directory(moveRoot);
+  CountryId const selected="Nauru",unselected="Tuvalu";
+  auto const archivePath=root/"selected.espack";
+  std::size_t originalFeatureCount=0;
+  auto verifyMap=[&](Storage const & storage,LocalFilePtr const & file,CountryId const & region,
+                     fs::path const & expectedRoot) {
+    TEST(file && file->OnDisk(MapFileType::Map),());
+    TEST_EQUAL(file->GetCountryName(),region,());
+    TEST_EQUAL(file->GetVersion(),storage.GetCurrentDataVersion(),());
+    auto const path=fs::canonical(fs::u8path(file->GetPath(MapFileType::Map)));
+    TEST(path.parent_path().parent_path()==expectedRoot,());
+    auto const descriptor=DescribeMapArchiveDestination(storage,region,path);
+    TEST_EQUAL(fs::file_size(path),descriptor.bytes,());
+    TEST(descriptor.verify(path),());
+    // Use the actual MWM indexer, not only the catalog's file-size check.
+    FrozenDataSource dataSource;
+    auto const [id,result]=dataSource.RegisterMap(*file);
+    TEST(result==MwmSet::RegResult::Success && id.IsAlive(),());
+    TEST_EQUAL(id.GetInfo()->GetCountryName(),region,());
+    TEST(id.GetInfo()->GetType()==MwmInfo::COUNTRY,());
+    FeaturesLoaderGuard loader(dataSource,id);
+    auto const count=loader.GetNumFeatures();
+    TEST(count>0,());
+    return count;
+  };
+  {
+    Storage source(COUNTRIES_FILE,"source");
+    TEST_EQUAL(source.GetCurrentDataVersion(),261105,());
+    for(auto const & region:{selected,unselected})
+    {
+      auto const name=region+".mwm";
+      auto const path=fixture/name;
+      auto const descriptor=DescribeMapArchiveDestination(source,region,path);
+      TEST_EQUAL(fs::file_size(path),descriptor.bytes,());
+      TEST(descriptor.verify(path),());
+      fs::copy_file(path,sourceRoot/"261105"/name);
+    }
+    source.RegisterAllLocalMaps();
+    originalFeatureCount=verifyMap(source,source.GetLatestLocalFile(selected),selected,sourceRoot);
+    TEST(verifyMap(source,source.GetLatestLocalFile(unselected),unselected,sourceRoot)>0,());
+    TEST(source.TryBeginMapStorageMove(),());
+    std::array<CountryId,1> const regions{selected};
+    auto const selection=ResolveMapArchiveSelection(source,regions);
+    TEST_EQUAL(selection.installed.size(),1,());
+    TEST_EQUAL(selection.installed.front().regionId,selected,());
+    auto const result=es::ExportSelectedMapArchive(archivePath,selection.regions,
+        selection.installed,{},selection.mapVersion);
+    source.EndMapStorageMove();
+    TEST(result.publication==es::TerrainPublication::Published,());
+    TEST(result.missing.empty(),());
+    TEST_EQUAL(result.payloadBytes,selection.installed.front().bytes,());
+  }
+  auto const archive=std::make_shared<api::ResourceZip const>(es::OpenResourceArchiveFile(archivePath));
+  TEST_EQUAL(archive->Manifest().resources.size(),1,());
+  TEST_EQUAL(archive->Manifest().resources.front().key,selected,());
+  TEST(archive->Manifest().resources.front().kind==api::PackageKind::Map,());
+  {
+    Storage imported(COUNTRIES_FILE,"imported");
+    std::size_t callbacks=0;
+    imported.Init([&](CountryId const & region,LocalFilePtr const & file) {
+      TEST(imported.GetThreadChecker().CalledOnOriginalThread(),());
+      TEST_EQUAL(region,selected,());
+      TEST_EQUAL(verifyMap(imported,file,region,importRoot),originalFeatureCount,());
+      ++callbacks;
+    },[](CountryId const &,LocalFilePtr const &){return false;});
+    TEST(!imported.GetLatestLocalFile(selected),());
+    auto const target=imported.DescribeNewRegionalMapImport(selected);
+    RegionalMapImportTask executor(imported,target.bytes);
+#ifndef _WIN32
+    auto const pin=portable_hash::Sha256(api::EncodeResourcePackage(archive->Manifest()));
+    int fd=open(archivePath.c_str(),O_RDONLY|O_CLOEXEC);
+    TEST(fd>=0,());
+    auto const taskId=executor.StartDescriptor(selected,fd,pin,0);
+    TEST_EQUAL(close(fd),0,());
+#else
+    auto const taskId=executor.Start(selected,archive,0);
+#endif
+    TEST(taskId.has_value(),());
+    auto const deadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
+    for(;;)
+    {
+      executor.Poll();
+      auto const task=executor.Find(*taskId);
+      TEST(task.has_value(),());
+      if(task->state==api::TaskState::Succeeded) break;
+      if(task->state==api::TaskState::Failed || task->state==api::TaskState::Cancelled ||
+         std::chrono::steady_clock::now()>=deadline)
+        throw std::runtime_error("Real MWM descriptor import failed or timed out");
+      std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    TEST_EQUAL(callbacks,1,());
+    TEST_EQUAL(executor.ReservedBytes(),0,());
+    TEST(executor.Forget(*taskId),());
+    TEST(imported.CountryStatusEx(selected)==Status::OnDisk,());
+    TEST(!imported.GetLatestLocalFile(unselected),());
+    TEST(!fs::exists(importRoot/"261105"/(unselected+".mwm")),());
+    TEST(imported.ImportRegionalMapArchive(selected,*archive,0)==
+        Storage::MapArchiveInstallResult::AlreadyInstalled,());
+    TEST_EQUAL(callbacks,1,());
+  }
+  // Reopen storage from disk before moving, then reopen the moved copy
+  // with its transferred catalog. No in-memory registration survives.
+  fs::copy_file(fixture/"countries.txt",importRoot/"countries.txt");
+  {
+    Storage reopened(COUNTRIES_FILE,"imported");
+    reopened.RegisterAllLocalMaps();
+    TEST_EQUAL(verifyMap(reopened,reopened.GetLatestLocalFile(selected),selected,importRoot),
+        originalFeatureCount,());
+    TEST(!reopened.GetLatestLocalFile(unselected),());
+    TEST(reopened.TryBeginMapStorageMove(),());
+    auto const copy=es::CopyMapStorage(importRoot,moveRoot);
+    reopened.EndMapStorageMove();
+    TEST_EQUAL(copy.copied,2,());
+    TEST_EQUAL(copy.identical,0,());
+    TEST_EQUAL(es::CopyMapStorage(importRoot,moveRoot).identical,2,());
+  }
+  {
+    Storage moved((moveRoot/"countries.txt").string(),"moved");
+    TEST_EQUAL(moved.GetCurrentDataVersion(),261105,());
+    moved.RegisterAllLocalMaps();
+    TEST_EQUAL(verifyMap(moved,moved.GetLatestLocalFile(selected),selected,moveRoot),
+        originalFeatureCount,());
+    TEST(!moved.GetLatestLocalFile(unselected),());
+    TEST(!fs::exists(moveRoot/"261105"/(unselected+".mwm")),());
+  }
+  TEST(fs::exists(sourceRoot/"261105"/(selected+".mwm")),());
+  TEST(fs::exists(sourceRoot/"261105"/(unselected+".mwm")),());
+  TEST(fs::exists(importRoot/"261105"/(selected+".mwm")),());
+  TEST(fs::exists(importRoot/"countries.txt"),());
 }
 
 UNIT_TEST(CountryInfoGetter_ResourceRegionSelection)

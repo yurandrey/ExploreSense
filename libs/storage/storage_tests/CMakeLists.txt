@@ -36,4 +36,4 @@ target_link_libraries(${PROJECT_NAME}
 omim_add_test(exploresense_resource_storage_tests resource_archive_tests.cpp
   test_map_files_downloader.cpp test_map_files_downloader.hpp REQUIRE_QT)
 target_link_libraries(exploresense_resource_storage_tests PRIVATE storage platform_tests_support
-  exploresense_platform exploresense_api terrain coding)
+  exploresense_platform exploresense_api terrain coding indexer)

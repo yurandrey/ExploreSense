@@ -59,6 +59,34 @@ jobs:
           tools/unix/build_omim.sh -R -n 2 -p "$RUNNER_TEMP/es-storage" exploresense_resource_storage_tests 2>&1 | tee "$RUNNER_TEMP/es-storage-build.log"
           find "$RUNNER_TEMP/es-storage" -type f -name libstorage.a -print | grep .
           find "$RUNNER_TEMP/es-storage" -type f -name 'resource_regions.cpp.o' -print | grep .
+      - name: Fetch and verify two real regional MWM fixtures on build host
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/es-real-mwm"
+          mkdir -p "$fixture"
+          cp data/countries.txt "$fixture/countries.txt"
+          # Fixed current catalog identity. Deliberate updates require
+          # reviewing the fixture pins, not silently testing other bytes.
+          test "$(jq -r .v data/countries.txt)" = 261105
+          test "$(jq -r .map_series data/countries.txt)" = 2026.10.27
+          base=https://mapgen-fi-1.comaps.app/maps/2026.10.27/261105
+          for region in Nauru Tuvalu; do
+            case "$region" in
+              Nauru) bytes=635308; digest='MnqsDwNp3aTpKNfsnCMXy6/75v4=' ;;
+              Tuvalu) bytes=690394; digest='5GYk0cDTLoAZJfCiful8jF9YtoY=' ;;
+            esac
+            jq -e --arg id "$region" --arg sha "$digest" --argjson size "$bytes" \
+              '[.. | objects | select(.id == $id and .s == $size and .sha1_base64 == $sha)] | length >= 1' \
+              data/countries.txt >/dev/null
+            curl --fail --location --proto '=https' --proto-redir '=https' \
+              --connect-timeout 20 --max-time 120 --max-filesize 2097152 \
+              --output "$fixture/$region.mwm.part" "$base/$region.mwm"
+            test "$(stat -c %s "$fixture/$region.mwm.part")" = "$bytes"
+            test "$(openssl dgst -sha1 -binary "$fixture/$region.mwm.part" | openssl base64 -A)" = "$digest"
+            mv "$fixture/$region.mwm.part" "$fixture/$region.mwm"
+          done
+          sha256sum "$fixture/"*.mwm "$fixture/countries.txt" | tee "$RUNNER_TEMP/es-real-mwm-pins.log"
       - name: Run mandatory resource tests offline
         shell: bash
         run: |
@@ -70,12 +98,15 @@ jobs:
           "$binary" --list_tests | tee "$RUNNER_TEMP/es-storage-test-list.log"
           grep -Fx 'resource_archive_tests.cpp::StorageTest_NonDestructiveMapStorageCopy' "$RUNNER_TEMP/es-storage-test-list.log"
           grep -Fx 'resource_archive_tests.cpp::StorageTest_RegionalArchiveRegistration' "$RUNNER_TEMP/es-storage-test-list.log"
+          grep -Fx 'resource_archive_tests.cpp::StorageTest_RealRegionalArchiveRoundTrip' "$RUNNER_TEMP/es-storage-test-list.log"
           grep -Fx 'resource_archive_tests.cpp::CountryInfoGetter_ResourceRegionSelection' "$RUNNER_TEMP/es-storage-test-list.log"
-          sudo unshare --net -- runuser -u "$(id -un)" -- "$binary" \
+          sudo unshare --net -- runuser -u "$(id -un)" -- env \
+            ES_REAL_MWM_FIXTURE_DIR="$RUNNER_TEMP/es-real-mwm" "$binary" \
             --data_path="$RUNNER_TEMP/es-storage-test-data/" \
             --user_resource_path="$GITHUB_WORKSPACE/data/" 2>&1 | tee "$RUNNER_TEMP/es-storage-test.log"
           grep -F 'Running resource_archive_tests.cpp::StorageTest_NonDestructiveMapStorageCopy' "$RUNNER_TEMP/es-storage-test.log"
           grep -F 'Running resource_archive_tests.cpp::StorageTest_RegionalArchiveRegistration' "$RUNNER_TEMP/es-storage-test.log"
+          grep -F 'Running resource_archive_tests.cpp::StorageTest_RealRegionalArchiveRoundTrip' "$RUNNER_TEMP/es-storage-test.log"
           grep -F 'Running resource_archive_tests.cpp::CountryInfoGetter_ResourceRegionSelection' "$RUNNER_TEMP/es-storage-test.log"
           grep -F 'All tests passed.' "$RUNNER_TEMP/es-storage-test.log"
       - name: Verify resource transfer on a real exFAT filesystem
@@ -91,12 +122,14 @@ jobs:
           trap 'sudo umount "$mountpoint"' EXIT
           test "$(findmnt -n -o FSTYPE --target "$mountpoint")" = exfat
           binary="$RUNNER_TEMP/es-storage/omim-build-relwithdebinfo/exploresense_resource_storage_tests"
-          sudo unshare --net -- runuser -u "$(id -un)" -- "$binary" \
-            --filter='StorageTest_(RegionalArchiveRegistration|NonDestructiveMapStorageCopy)' \
+          sudo unshare --net -- runuser -u "$(id -un)" -- env \
+            ES_REAL_MWM_FIXTURE_DIR="$RUNNER_TEMP/es-real-mwm" "$binary" \
+            --filter='StorageTest_(RegionalArchiveRegistration|NonDestructiveMapStorageCopy|RealRegionalArchiveRoundTrip)' \
             --data_path="$mountpoint/" --user_resource_path="$GITHUB_WORKSPACE/data/" \
             2>&1 | tee "$RUNNER_TEMP/es-storage-exfat.log"
           grep -F 'Running resource_archive_tests.cpp::StorageTest_NonDestructiveMapStorageCopy' "$RUNNER_TEMP/es-storage-exfat.log"
           grep -F 'Running resource_archive_tests.cpp::StorageTest_RegionalArchiveRegistration' "$RUNNER_TEMP/es-storage-exfat.log"
+          grep -F 'Running resource_archive_tests.cpp::StorageTest_RealRegionalArchiveRoundTrip' "$RUNNER_TEMP/es-storage-exfat.log"
           grep -F 'All tests passed.' "$RUNNER_TEMP/es-storage-exfat.log"
       - name: Retain native compilation and test logs
         if: always()
@@ -108,5 +141,6 @@ jobs:
             ${{ runner.temp }}/es-storage-test-list.log
             ${{ runner.temp }}/es-storage-test.log
             ${{ runner.temp }}/es-storage-exfat.log
+            ${{ runner.temp }}/es-real-mwm-pins.log
           if-no-files-found: warn
           retention-days: 14
