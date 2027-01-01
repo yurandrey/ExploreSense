@@ -2,6 +2,7 @@ package app.organicmaps.settings;
 import androidx.annotation.Keep;
 
 import android.app.Dialog;
+import android.content.Context;
 import android.os.Bundle;
 import android.text.format.Formatter;
 import android.view.LayoutInflater;
@@ -14,7 +15,6 @@ import app.organicmaps.R;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.settings.StorageItem;
 import app.organicmaps.sdk.settings.StoragePathManager;
-import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.util.StorageUtils;
 import app.organicmaps.sdk.util.concurrency.ThreadPool;
 import app.organicmaps.sdk.util.concurrency.UiThread;
@@ -24,6 +24,7 @@ import app.organicmaps.util.Utils;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textview.MaterialTextView;
 import java.io.File;
+import java.io.IOException;
 import java.util.List;
 
 @Keep
@@ -122,6 +123,17 @@ public class StoragePathFragment extends BaseSettingsFragment
           .setPositiveButton(R.string.ok, null).show();
       return;
     }
+    final Context context=requireActivity().getApplicationContext();
+    final StoragePathManager.MoveIntent intent;
+    try {intent=StoragePathManager.beginMove(context,oldPath,newPath);}
+    catch(IOException | RuntimeException error)
+    {
+      Framework.nativeEndMapStorageMove();
+      app.organicmaps.sdk.util.log.Logger.e("StoragePathFragment","Cannot begin map move",error);
+      new MaterialAlertDialogBuilder(requireActivity())
+          .setMessage(R.string.move_maps_error).setPositiveButton(R.string.ok,null).show();
+      return;
+    }
     try
     {
       final Dialog dialog = UiUtils.createAndShowAlertDialog(requireActivity(),
@@ -136,18 +148,14 @@ public class StoragePathFragment extends BaseSettingsFragment
         {
           app.organicmaps.sdk.util.log.Logger.e("StoragePathFragment", "Map storage move failed", error);
         }
-        final boolean result = moved;
+        final boolean copied = moved;
         UiThread.run(() -> {
           try
           {
             // Complete the storage switch even if this Fragment was
             // detached while the worker was running. Never switch to a
             // failed destination. Release the lease only after switching.
-            if (result)
-            {
-              Framework.nativeChangeWritableDir(newPath);
-              Config.setStoragePath(newPath);
-            }
+            final boolean result=StoragePathManager.finishMove(context,intent,copied);
             if (dialog.isShowing())
               dialog.dismiss();
             if (!isAdded() || getView() == null)
@@ -173,7 +181,8 @@ public class StoragePathFragment extends BaseSettingsFragment
     }
     catch (RuntimeException error)
     {
-      Framework.nativeEndMapStorageMove();
+      try {StoragePathManager.finishMove(context,intent,false);}
+      finally {Framework.nativeEndMapStorageMove();}
       throw error;
     }
   }

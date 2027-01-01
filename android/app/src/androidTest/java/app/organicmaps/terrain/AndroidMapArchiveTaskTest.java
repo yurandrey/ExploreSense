@@ -85,6 +85,50 @@ public final class AndroidMapArchiveTaskTest
     }
   }
 
+  private static void verifyMapAuthority(Context context) throws Exception
+  {
+    var root=java.nio.file.Files.createTempDirectory(context.getCacheDir().toPath(),"es-map-authority-");
+    try
+    {
+      var dir=root.resolve("journal").toFile();
+      owner(()->{
+        var journal=new app.organicmaps.sdk.settings.MapStorageAuthority(dir);
+        assertNull(journal.read());
+        long initial=journal.initialize("internal");
+        long pending=journal.begin(initial,"removable");
+        var reopened=new app.organicmaps.sdk.settings.MapStorageAuthority(dir);
+        assertEquals("internal",reopened.read().active());
+        assertEquals("removable",reopened.read().pending());
+        try {reopened.commitVerified(initial,"internal","removable");fail("Stale commit");}
+        catch(java.io.IOException expected) {}
+        reopened.abort(pending);
+        assertEquals("internal",journal.read().active());
+        assertEquals("",journal.read().pending());
+        pending=journal.begin(journal.read().version(),"removable");
+        journal.commitVerified(pending,"internal","removable");
+        assertEquals("removable",reopened.read().active());
+        assertEquals("",reopened.read().pending());
+        try {reopened.abort(pending);fail("Stale abort");}
+        catch(java.io.IOException expected) {}
+        // Real startup initialized a separate production authority.
+        var live=app.organicmaps.sdk.settings.MapStorageAuthority.forContext(context).read();
+        assertNotNull(live);
+        assertEquals("",live.pending());
+        assertEquals(Framework.nativeGetWritableDir(),
+            app.organicmaps.sdk.settings.StoragePathManager.findMapsStorage(context));
+        return null;
+      });
+    }
+    finally
+    {
+      try(var walk=java.nio.file.Files.walk(root))
+      {
+        for(var path:walk.sorted(java.util.Comparator.reverseOrder()).toList())
+          java.nio.file.Files.delete(path);
+      }
+    }
+  }
+
   @Test public void ownerLeaseAndRejectedDocumentTask() throws Exception
   {
     Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -99,6 +143,7 @@ public final class AndroidMapArchiveTaskTest
     assertTrue(owner(()->MapManager.nativeIsWorkspaceMapLeaf(region)));
     int before=owner(()->MapManager.nativeGetStatus(region));
     verifyNonDestructiveCopy(context);
+    verifyMapAuthority(context);
     File file=File.createTempFile("es-ci-map-task-",".espack",context.getCacheDir());
     try
     {

@@ -312,50 +312,191 @@ public class StoragePathManager
     return res != null ? res : (mExternalStorage != null ? mExternalStorage : mInternalStorage);
   }
 
-  /**
-   * Returns the configured available storage even if empty.
-   * If unavailable or not configured, scans for existing maps, then uses
-   * getDefaultStorage(). Recovery of an unavailable configured root with
-   * retained migration copies still requires a durable migration journal.
-   */
-  public static String findMapsStorage(@NonNull Context context)
+  // Bind the canonical app-specific path to Android's volume identity.
+  // Never identify a removable volume solely by its mount path.
+  private static String rootIdentity(Context context,String path) throws IOException
   {
-    StoragePathManager mgr = new StoragePathManager(context);
-    mgr.scanAvailableStorages();
-    String path;
-    final List<StorageItem> storages = mgr.mStorages;
-    final int currentIdx = mgr.mCurrentStorageIndex;
-
-    if (currentIdx != -1)
+    File dir=new File(path);
+    String canonical=StorageUtils.addTrailingSeparator(dir.getCanonicalPath());
+    if(!canonical.equals(StorageUtils.addTrailingSeparator(path)) || !dir.isDirectory() ||
+        !StorageUtils.isDirWritable(dir))
+      throw new IOException("Map storage is not available");
+    if(canonical.equals(StorageUtils.addTrailingSeparator(context.getFilesDir().getCanonicalPath())))
+      return "private:"+canonical;
+    boolean listed=false;
+    for(File external:context.getExternalFilesDirs(null))
+      if(external!=null && canonical.equals(StorageUtils.addTrailingSeparator(external.getCanonicalPath())))
+        listed=true;
+    if(!listed) throw new IOException("Map storage is not an app-specific volume");
+    try
     {
-      path = storages.get(currentIdx).mPath;
-      // An explicitly configured available root is authoritative even
-      // when empty. Retained copies in another root must not resurrect
-      // maps that the user deleted from the active root.
-      Logger.i(TAG, "Using configured map storage " + path);
+      if(!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(dir)))
+        throw new IOException("Map storage is not mounted writable");
+      StorageManager manager=(StorageManager)context.getSystemService(Context.STORAGE_SERVICE);
+      StorageVolume volume=manager==null?null:manager.getStorageVolume(dir);
+      if(volume==null) throw new IOException("Map storage volume is unknown");
+      String uuid=volume.getUuid();
+      if(!TextUtils.isEmpty(uuid)) return "volume:"+uuid+":"+canonical;
+      if(volume.isPrimary() && !volume.isRemovable()) return "primary:"+canonical;
+      throw new IOException("Map storage volume has no stable identity");
+    }
+    catch(IllegalArgumentException error) {throw new IOException("Map storage volume is unavailable",error);}
+  }
+
+  private static String resolveRoot(Context context,String identity) throws IOException
+  {
+    List<File> candidates=new ArrayList<>();
+    candidates.add(context.getFilesDir());
+    for(File external:context.getExternalFilesDirs(null))
+      if(external!=null) candidates.add(external);
+    for(File candidate:candidates)
+    {
+      try
+      {
+        String path=StorageUtils.addTrailingSeparator(candidate.getCanonicalPath());
+        if(rootIdentity(context,path).equals(identity)) return path;
+      }
+      catch(IOException ignored) { /* Another volume is not a fallback. */ }
+    }
+    throw new IOException("Selected map storage is unavailable; reconnect the original volume");
+  }
+
+  /** Resolve the durable authority before native platform initialization.
+   * Only a genuinely new installation without a configured path may scan
+   * for maps. Never fall back from an unavailable configured/active root. */
+  public static String findMapsStorage(@NonNull Context context) throws IOException
+  {
+    MapStorageAuthority authority=MapStorageAuthority.forContext(context);
+    MapStorageAuthority.Selection selection=authority.read();
+    if(selection!=null)
+    {
+      String path=resolveRoot(context,selection.active());
+      // An interrupted copy has no authority. Retain all files; explicit
+      // retry can verify identical targets. No automatic copy or deletion.
+      if(!selection.pending().isEmpty()) authority.abort(selection.version());
       return path;
     }
 
-    Logger.i(TAG, "Looking for map files in available storages...");
-    for (int idx = 0; idx < storages.size(); ++idx)
+    StoragePathManager mgr=new StoragePathManager(context);
+    mgr.scanAvailableStorages();
+    String path=null;
+    if(mgr.mCurrentStorageIndex!=-1)
+      path=mgr.mStorages.get(mgr.mCurrentStorageIndex).mPath;
+    else if(!TextUtils.isEmpty(Config.getStoragePath()))
+      throw new IOException("Configured map storage is unavailable");
+    else
     {
-      if (idx == currentIdx)
-        continue;
-      path = storages.get(idx).mPath;
-      if (containsMapData(path))
+      for(StorageItem storage:mgr.mStorages)
+        if(!storage.mIsReadonly && containsMapData(storage.mPath))
+        {
+          path=storage.mPath;
+          break;
+        }
+      if(path==null)
       {
-        Logger.i(TAG, "Found map files at " + path);
-        return path;
-      }
-      else
-      {
-        Logger.i(TAG, "No map files found at " + path);
+        StorageItem storage=mgr.getDefaultStorage();
+        if(storage==null) throw new IOException("No map storage available");
+        path=storage.mPath;
       }
     }
-
-    path = mgr.getDefaultStorage().mPath;
-    Logger.i(TAG, "Using default storage " + path);
+    authority.initialize(rootIdentity(context,path));
     return path;
+  }
+
+  public record MoveIntent(long version,String source,String destination,String oldPath,String newPath) {}
+
+  /** Main thread, under the native owner move lease. */
+  public static MoveIntent beginMove(Context context,String oldPath,String newPath) throws IOException
+  {
+    MapStorageAuthority authority=MapStorageAuthority.forContext(context);
+    String source=rootIdentity(context,oldPath),destination=rootIdentity(context,newPath);
+    MapStorageAuthority.Selection selection=authority.read();
+    if(selection==null || !selection.active().equals(source))
+      throw new IOException("Map storage authority does not match the live root");
+    // A prior failed begin/abort may have left an intent, but no other
+    // worker can be active under this lease. Reconcile before new intent.
+    if(!selection.pending().isEmpty())
+    {
+      authority.abort(selection.version());
+      selection=authority.read();
+      if(selection==null || !selection.active().equals(source) || !selection.pending().isEmpty())
+        throw new IOException("Cannot reconcile previous map move");
+    }
+    long version=authority.begin(selection.version(),destination);
+    return new MoveIntent(version,source,destination,oldPath,newPath);
+  }
+
+  private static void stopOnUncertainAuthority(Exception error)
+  {
+    Logger.e(TAG,"Cannot reconcile live map storage authority; stopping process",error);
+    // Continuing on the old root after an uncertain commit could mutate
+    // the wrong copy. The next launch reads the durable record afresh.
+    android.os.Process.killProcess(android.os.Process.myPid());
+    throw new IllegalStateException("Map storage authority requires restart",error);
+  }
+
+  /** Main thread, under the same lease, only after worker acknowledgement.
+   * Returns false if the source remains authoritative. Never deletes data. */
+  public static boolean finishMove(Context context,MoveIntent intent,boolean copied)
+  {
+    MapStorageAuthority authority;
+    try {authority=MapStorageAuthority.forContext(context);}
+    catch(IOException error)
+    {
+      // No commit attempted, so source remains authoritative.
+      Logger.e(TAG,"Cannot open map authority",error);
+      return false;
+    }
+    try
+    {
+      if(copied)
+        copied=rootIdentity(context,intent.oldPath()).equals(intent.source()) &&
+            rootIdentity(context,intent.newPath()).equals(intent.destination());
+    }
+    catch(IOException error) {copied=false;Logger.e(TAG,"Map volume changed during copy",error);}
+    if(!copied)
+    {
+      try {authority.abort(intent.version());}
+      catch(IOException error) {Logger.e(TAG,"Map move abort needs reconciliation",error);}
+      return false;
+    }
+    try {authority.commitVerified(intent.version(),intent.source(),intent.destination());}
+    catch(IOException error)
+    {
+      // An I/O error is not proof of rollback. Reopen and inspect the
+      // exact authority before either switching or releasing the lease.
+      try
+      {
+        MapStorageAuthority.Selection selection=authority.read();
+        if(selection!=null && selection.active().equals(intent.source()))
+        {
+          if(selection.version()==intent.version() && selection.pending().equals(intent.destination()))
+          {
+            try {authority.abort(selection.version());}
+            catch(IOException abortError) {Logger.e(TAG,"Map move abort needs reconciliation",abortError);}
+          }
+          return false;
+        }
+        if(selection==null || !selection.active().equals(intent.destination()) || !selection.pending().isEmpty())
+          throw new IOException("Unexpected map authority after commit",error);
+      }
+      catch(IOException reconcileError) {stopOnUncertainAuthority(reconcileError);}
+    }
+    try
+    {
+      // Check identity again before native registration. If the committed
+      // volume disappeared, restart must report unavailable, not fall back.
+      if(!rootIdentity(context,intent.newPath()).equals(intent.destination()))
+        throw new IOException("Committed map volume changed");
+      Framework.nativeChangeWritableDir(intent.newPath());
+      Config.setStoragePath(intent.newPath()); // compatibility/UI mirror only
+      return true;
+    }
+    catch(IOException | RuntimeException error)
+    {
+      stopOnUncertainAuthority(error);
+      return false;
+    }
   }
 
   /** Copy and verify map files on a worker under the owner move lease.
