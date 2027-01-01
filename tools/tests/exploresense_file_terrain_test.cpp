@@ -111,6 +111,70 @@ int main()
   auto const populatedIdentity=identity();
   Check(populatedIdentity!=emptyIdentity && identity()==populatedIdentity,"Content identity changes on publication, stable on reopen");
   {
+    // A second trusted filesystem workspace simulates offline transfer.
+    auto const parent=temp.path/"other-device";
+    fs::create_directory(parent);
+    auto const layout=WorkspaceLayout::Initialize(fs::canonical(parent));
+    auto const destination=layout.Directory(WorkspaceSection::Dem)/"fixture";
+    fs::create_directory(destination);
+    Check(InitializeTerrainDataset(destination,manifest)==TerrainPublication::Published,
+          "Prepare same manifest on offline destination");
+    Check(CopyTerrainRecord(root,destination,key)==TerrainPublication::Published,
+          "Offline encoded DEM transfer");
+    {
+      auto dir=std::make_shared<FileTerrainDirectory>(destination);
+      CopernicusCatalog catalog(dir,0);
+      Check(catalog.ContentIdentity()==populatedIdentity,"Transfer preserves catalog content identity");
+      Check(std::abs(catalog.Sample(key,10,10).heightMeters-123.4)<1e-8,
+            "Transferred data immediately usable");
+    }
+    Check(CopyTerrainRecord(root,destination,key)==TerrainPublication::AlreadyExists,
+          "Verified repeat transfer is idempotent");
+    Check(identity()==populatedIdentity,"Transfer preserves source");
+    Reject([&]{(void)CopyTerrainRecord(root,root,key);},"Reject same dataset transfer");
+    Reject([&]{(void)CopyTerrainRecord(root,destination,other);},"Missing source tile");
+    std::stop_source copyStop;copyStop.request_stop();
+    Reject([&]{(void)CopyTerrainRecord(root,destination,key,copyStop.get_token());},
+          "Cancelled transfer");
+    auto const mismatch=layout.Directory(WorkspaceSection::Dem)/"mismatch";
+    fs::create_directory(mismatch);
+    auto const another=CopernicusManifest::Create(CopernicusProduct::Glo90,
+        CopernicusLayout::ClosedDged,u"other release",u"synthetic test",32*1024*1024);
+    Check(InitializeTerrainDataset(mismatch,another)==TerrainPublication::Published,
+          "Prepare different manifest");
+    Reject([&]{(void)CopyTerrainRecord(root,mismatch,key);},"Reject differing manifest");
+    Check(!fs::exists(mismatch/key.RecordName()),"Manifest conflict leaves destination untouched");
+    auto const conflictRoot=layout.Directory(WorkspaceSection::Dem)/"conflict";
+    fs::create_directory(conflictRoot);
+    Check(InitializeTerrainDataset(conflictRoot,manifest)==TerrainPublication::Published &&
+          PublishTerrainTile(conflictRoot,key,FlatGrid(key,888))==TerrainPublication::Published,
+          "Prepare conflicting record");
+    Reject([&]{(void)CopyTerrainRecord(root,conflictRoot,key);},"Reject differing record");
+    {
+      auto dir=std::make_shared<FileTerrainDirectory>(conflictRoot);
+      CopernicusCatalog catalog(dir,0);
+      Check(catalog.Sample(key,10,10).heightMeters==888,"Conflict preserves destination data");
+    }
+    { std::ofstream stage(mismatch/".tile-test.tmp");stage<<"interrupted"; }
+    { std::ofstream stage(destination/".tile-test.tmp");stage<<"interrupted"; }
+    Reject([&]{(void)CopyTerrainRecord(root,destination,key);},"Review interrupted stage before copy");
+    fs::remove(destination/".tile-test.tmp");
+    // A corrupted copied payload is not accepted as an existing match.
+    {
+      std::fstream file(destination/key.RecordName(),std::ios::in|std::ios::out|std::ios::binary);
+      file.seekg(-1,std::ios::end);
+      auto const byte=file.get();
+      file.seekp(-1,std::ios::end);file.put(static_cast<char>(byte^1));
+    }
+    Reject([&]{(void)CopyTerrainRecord(root,destination,key);},"Damaged destination not accepted");
+    auto const emptyTarget=layout.Directory(WorkspaceSection::Dem)/"empty";
+    fs::create_directory(emptyTarget);
+    Check(InitializeTerrainDataset(emptyTarget,manifest)==TerrainPublication::Published,"Empty target");
+    Reject([&]{(void)CopyTerrainRecord(destination,emptyTarget,key);},"Damaged source rejected");
+    Check(!fs::exists(emptyTarget/key.RecordName()),"Corrupt staged copy never published");
+    Check(identity()==populatedIdentity,"Rejected copies leave original dataset unchanged");
+  }
+  {
     auto directory=std::make_shared<FileTerrainDirectory>(root);
     auto catalog=std::make_shared<CopernicusCatalog>(directory,1024*1024);
     Check(catalog->Contains(key) && catalog->Coverage().tiles.size()==1u &&

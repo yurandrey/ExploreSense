@@ -332,6 +332,65 @@ TerrainPublication ImportTerrainTile(fs::path const & root,TileKey key,fs::path 
       key,manifest.Product(),manifest.Layout(),stop);
   return WriteTile(*directory,manifest,used,key,grid,stop,checkpoint);
 }
+TerrainPublication CopyTerrainRecord(fs::path const & source,fs::path const & destination,
+    TileKey key,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if(fs::canonical(source)==fs::canonical(destination))
+    throw std::invalid_argument("Cannot copy DEM record into its own dataset");
+  // Nonblocking locks: reverse-direction concurrent copies fail rather
+  // than deadlock. All actors must respect the existing dataset lease.
+  auto from=std::make_shared<FileTerrainDirectory>(source);
+  auto to=std::make_shared<FileTerrainDirectory>(destination);
+  CopernicusCatalog incoming(from,0,stop),existing(to,0,stop);
+  if(incoming.Manifest().Binding()!=existing.Manifest().Binding())
+    throw std::invalid_argument("Different DEM manifest bindings");
+  if(incoming.Coverage().interruptedImports || existing.Coverage().interruptedImports)
+    throw std::runtime_error("Review interrupted DEM imports first");
+  auto const record=incoming.RecordInfo(key);
+  if(!record) throw std::runtime_error("Source DEM record absent");
+  auto const & manifest=incoming.Manifest();
+  auto input=from->Open(key.RecordName());
+  if(!input || input->Size()!=record->size)
+    throw std::runtime_error("Source DEM record changed");
+  auto const decoded=OpenCopernicusRecord(input,manifest,key,stop);
+  if(decoded->IndexHash()!=record->index) throw std::runtime_error("Source DEM index changed");
+  if(auto const present=existing.RecordInfo(key))
+  {
+    if(*present!=*record) throw std::runtime_error("Destination DEM record conflicts");
+    decoded->VerifyAll(stop);
+    auto local=OpenCopernicusRecord(to->Open(key.RecordName()),manifest,key,stop);
+    if(local->IndexHash()!=present->index) throw std::runtime_error("Destination DEM index changed");
+    local->VerifyAll(stop);
+    return TerrainPublication::AlreadyExists;
+  }
+  if(record->size>manifest.Budget()-existing.Coverage().recordBytes)
+    throw std::runtime_error("Destination DEM quota exceeded");
+  NativeStage stage(StagePath(to->Root()),record->size);
+  std::array<std::uint8_t,32768> buffer{};
+  for(std::uint64_t offset=0;offset<record->size;)
+  {
+    CheckCancelled(stop);
+    auto const count=static_cast<std::size_t>(
+        std::min<std::uint64_t>(buffer.size(),record->size-offset));
+    auto const chunk=std::span(buffer).first(count);
+    input->Read(offset,chunk);
+    stage.Write(offset,chunk);
+    offset+=count;
+  }
+  CheckCancelled(stop);
+  stage.Flush();
+  stage.Close();
+  {
+    auto reader=OpenLocal(stage.Path(),{},record->size);
+    auto verified=OpenCopernicusRecord(reader,manifest,key,stop);
+    if(reader->Size()!=record->size || verified->IndexHash()!=record->index)
+      throw std::runtime_error("Transferred DEM record differs");
+    verified->VerifyAll(stop);
+  }
+  return Publish(stage,to->Root()/key.RecordName(),stop);
+}
+
 api::ReferenceResource CopernicusAwsResource(CopernicusProduct product,TileKey key)
 {
   std::string provider,code;

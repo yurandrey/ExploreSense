@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.5 — verified Android baseline and offline DEM transfer (2027-01-01)
+
+7856421 Core 53126311551 all three jobs passed; Android 53126311557 required 18 real ART cases passed; repository 53126311516 passed. Add native CopyTerrainRecord for already encoded local DEM records, exact manifest binding/dual cooperative leases/committed quota, bounded streamed staging and full verification before publish, verified repeat, conflicts preserved. Tests exercise a separate local/dem workspace and damaged inputs. No Android SAF, bulk transaction, automatic migration or sync activation. New Core Check pending.
+
 ## Portable workspace layout and V0.5 test repair (2027-01-01)
 
 Owner requests shared ExploreSense/sync for synchronized user records and ExploreSense/local for transferable offline maps/DEM/imagery/world; keep caches, secrets and device settings private, built-in geoid in package. Add WorkspaceLayout real directory initialization on canonical trusted parent, separate roots and typed sections, no existing file overwrite, tests for repeat/collision/relative paths. Android SAF/desktop binding, verified transfer, migration and sync activation pending; no data moved. Prior packaged geoid Core 53125059878 Linux/Java passed, Windows C4456 local pin shadowing fixed. Emulator 53123621698 report artifact 18396540327 now shows 15 ART tests, 14 passed and one missing/aliased temporary geoid path; canonicalize fixture, explicitly include androidTest/java and package filter for absent three app tests. Strict report gate remains; retry justified, no user APK. Geoid package integration not yet qualified.

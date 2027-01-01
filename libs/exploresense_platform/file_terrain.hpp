@@ -42,6 +42,15 @@ TerrainPublication PublishTerrainTile(std::filesystem::path const & root,
 TerrainPublication ImportTerrainTile(std::filesystem::path const & root,
     terrain::TileKey key, std::filesystem::path const & tiff, std::stop_token stop = {},
     std::function<void()> checkpoint = {});
+// Copy a committed encoded EST4 record between quiescent trusted local
+// datasets (e.g. a removable drive and the device workspace). Both
+// cooperative leases are held. Exact ESD4 binding, including quota,
+// required; no implicit manifest changes, re-encoding or network.
+// AlreadyExists means both records were verified with equal index/size;
+// differing content is rejected. Source is never removed.
+TerrainPublication CopyTerrainRecord(std::filesystem::path const & source,
+    std::filesystem::path const & destination,terrain::TileKey key,
+    std::stop_token stop = {});
 // Exact logical identity of a Copernicus 2021 AWS COG tile. A provider
 // adapter must resolve only this identity, not user-supplied URLs.
 api::ReferenceResource CopernicusAwsResource(terrain::CopernicusProduct product,terrain::TileKey key);
