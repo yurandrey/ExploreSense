@@ -251,6 +251,27 @@ std::uint64_t CopernicusManifest::MaximumRecordBytes(TileKey key) const
   return kHeader + HeightBlockFile::MaximumBytes(CopernicusRows(m_product), CopernicusColumns(m_product, key));
 }
 
+bool SameCopernicusModel(CopernicusManifest const & a,CopernicusManifest const & b)
+{
+  return a.Product()==b.Product() && a.Layout()==b.Layout() &&
+      a.Release()==b.Release() && a.Attribution()==b.Attribution();
+}
+
+void RebindCopernicusRecordHeader(std::span<std::uint8_t> header,
+    CopernicusManifest const & source,CopernicusManifest const & destination,TileKey key)
+{
+  if(header.size()<kHeader || !SameCopernicusModel(source,destination))
+    throw std::invalid_argument("Incompatible DEM envelope rebinding");
+  Cursor in(header.first(kHeader));
+  if(in.Word(4)!=kRecordMagic || in.Word(4)!=static_cast<std::uint32_t>(key.South()) ||
+     in.Word(4)!=static_cast<std::uint32_t>(key.West()))
+    throw std::runtime_error("DEM envelope identity mismatch");
+  auto const binding=in.Take(32);
+  if(!std::equal(binding.begin(),binding.end(),source.Binding().begin()))
+    throw std::runtime_error("Wrong source DEM envelope binding");
+  std::copy(destination.Binding().begin(),destination.Binding().end(),header.begin()+12);
+}
+
 std::shared_ptr<HeightBlockFile const> OpenCopernicusRecord(
     std::shared_ptr<IHeightBlockReader const> reader, CopernicusManifest const & manifest,
     TileKey key, std::stop_token stop)

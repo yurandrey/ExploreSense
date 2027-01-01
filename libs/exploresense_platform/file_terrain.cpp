@@ -678,9 +678,58 @@ CombinedDemArchiveExportResult ExportCombinedDemArchive(
 
 namespace
 {
+struct ArchiveDemMetadata
+{
+  CopernicusManifest manifest;
+  std::string version;
+};
+ArchiveDemMetadata ReadArchiveDemMetadata(api::ResourceZip const & archive,
+    CopernicusManifest const & destination,std::stop_token stop)
+{
+  using api::PackageKind;
+  auto const kind=destination.Product()==CopernicusProduct::Glo30?
+      PackageKind::Dem30Metadata:PackageKind::Dem90Metadata;
+  auto const & resources=archive.Manifest().resources;
+  auto const it=std::find_if(resources.begin(),resources.end(),[&](auto const & r){
+    return r.kind==kind && r.provider=="Copernicus" && r.key=="dataset.esd";
+  });
+  if(it==resources.end() || it->bytes>CopernicusManifest::kMaxBytes)
+    throw std::invalid_argument("Missing or oversized archive DEM manifest");
+  std::vector<std::uint8_t> bytes;
+  archive.CopyVerified(static_cast<std::size_t>(it-resources.begin()),
+      [&](std::span<std::uint8_t const> chunk){bytes.insert(bytes.end(),chunk.begin(),chunk.end());},stop);
+  auto source=CopernicusManifest::Parse(bytes);
+  if(!SameCopernicusModel(source,destination))
+    throw std::invalid_argument("Incompatible archive DEM model");
+  return {std::move(source),it->version};
+}
+
+// Compare exact source archive bytes with the installed record after
+// virtually reversing the local quota binding. All native blocks are
+// verified separately. No digest is trusted merely because sizes match.
+Sha256Digest HashWithDemBinding(IHeightBlockReader const & reader,
+    CopernicusManifest const & from,CopernicusManifest const & to,TileKey key,
+    std::stop_token stop)
+{
+  portable_hash::Sha256Stream hash;
+  std::array<std::uint8_t,api::kPackageTransferChunk> buffer{};
+  for(std::uint64_t offset=0;offset<reader.Size();)
+  {
+    CheckCancelled(stop);
+    auto const n=static_cast<std::size_t>(
+        std::min<std::uint64_t>(buffer.size(),reader.Size()-offset));
+    auto chunk=std::span(buffer).first(n);
+    reader.Read(offset,chunk);
+    if(offset==0) RebindCopernicusRecordHeader(chunk,from,to,key);
+    hash.Update(chunk);offset+=n;
+  }
+  CheckCancelled(stop);
+  return hash.Digest();
+}
+
 TerrainPublication ImportTerrainArchiveRecordLocked(std::shared_ptr<FileTerrainDirectory> const & directory,
     CopernicusCatalog const & catalog,std::uint64_t used,api::ResourceZip const & archive,
-    std::size_t index,std::stop_token stop)
+    ArchiveDemMetadata const & metadata,std::size_t index,std::stop_token stop)
 {
   CheckCancelled(stop);
   auto const & resources=archive.Manifest().resources;
@@ -699,26 +748,15 @@ TerrainPublication ImportTerrainArchiveRecordLocked(std::shared_ptr<FileTerrainD
     throw std::invalid_argument("Wrong DEM product or oversized record");
   if(catalog.Coverage().interruptedImports)
     throw std::runtime_error("Review interrupted DEM imports first");
-  // Require exact destination ESD4 metadata, including quota and model
-  // provenance. Cross-binding import is not silently allowed.
-  auto const metadataKind=fine?PackageKind::Dem30Metadata:PackageKind::Dem90Metadata;
-  auto const it=std::find_if(resources.begin(),resources.end(),[&](auto const & r){
-    return r.kind==metadataKind && r.provider==resource.provider &&
-        r.key=="dataset.esd" && r.version==resource.version;
-  });
-  if(it==resources.end() || it->bytes!=manifest.Bytes().size() ||
-     it->digest!=portable_hash::Sha256(manifest.Bytes()))
-    throw std::invalid_argument("Missing or incompatible archive DEM manifest");
-  std::vector<std::uint8_t> metadata;
-  archive.CopyVerified(static_cast<std::size_t>(it-resources.begin()),
-      [&](std::span<std::uint8_t const> bytes){metadata.insert(metadata.end(),bytes.begin(),bytes.end());},stop);
-  if(metadata!=manifest.Bytes()) throw std::runtime_error("Archive DEM metadata differs");
+  auto const & source=metadata.manifest;
+  if(resource.version!=metadata.version || resource.bytes>source.Budget())
+    throw std::invalid_argument("Wrong archive DEM version or source record length");
 
   if(auto const present=catalog.RecordInfo(key))
   {
     if(present->size!=resource.bytes) throw std::runtime_error("Existing DEM record conflicts");
     auto local=directory->Open(key.RecordName());
-    if(!local || HashResource(*local,stop)!=resource.digest)
+    if(!local || HashWithDemBinding(*local,manifest,source,key,stop)!=resource.digest)
       throw std::runtime_error("Existing DEM record conflicts");
     OpenCopernicusRecord(local,manifest,key,stop)->VerifyAll(stop);
     archive.CopyVerified(index,[](std::span<std::uint8_t const>){},stop);
@@ -728,12 +766,21 @@ TerrainPublication ImportTerrainArchiveRecordLocked(std::shared_ptr<FileTerrainD
     throw std::runtime_error("Destination DEM quota exceeded");
   NativeStage stage(StagePath(directory->Root()),resource.bytes);
   archive.CopyVerified(index,[&](std::span<std::uint8_t const> bytes){
-    stage.Write(stage.Size(),bytes);
+    if(stage.Size()==0)
+    {
+      // CopyVerified hashes the original bytes before this callback.
+      // The first chunk contains the whole EST4 envelope.
+      std::vector<std::uint8_t> first(bytes.begin(),bytes.end());
+      RebindCopernicusRecordHeader(first,source,manifest,key);
+      stage.Write(0,first);
+    }
+    else stage.Write(stage.Size(),bytes);
   },stop);
   stage.Flush();stage.Close();
   {
     auto local=OpenLocal(stage.Path(),{},resource.bytes);
-    if(local->Size()!=resource.bytes || HashResource(*local,stop)!=resource.digest)
+    if(local->Size()!=resource.bytes ||
+       HashWithDemBinding(*local,manifest,source,key,stop)!=resource.digest)
       throw std::runtime_error("DEM archive stage readback differs");
     OpenCopernicusRecord(local,manifest,key,stop)->VerifyAll(stop);
   }
@@ -753,8 +800,9 @@ TerrainPublication ImportTerrainArchiveRecord(fs::path const & root,api::Resourc
   CheckCancelled(stop);
   auto directory=std::make_shared<FileTerrainDirectory>(root);
   CopernicusCatalog catalog(directory,0,stop);
+  auto const metadata=ReadArchiveDemMetadata(archive,catalog.Manifest(),stop);
   return ImportTerrainArchiveRecordLocked(directory,catalog,catalog.Coverage().recordBytes,
-      archive,index,stop);
+      archive,metadata,index,stop);
 }
 
 DemBatchImportResult ImportSelectedDemArchive(fs::path const & root,api::ResourceZip const & archive,
@@ -770,19 +818,10 @@ DemBatchImportResult ImportSelectedDemArchive(fs::path const & root,api::Resourc
   using api::PackageKind;
   bool const fine=manifest.Product()==CopernicusProduct::Glo30;
   auto const kind=fine?PackageKind::Dem30:PackageKind::Dem90;
-  auto const metadataKind=fine?PackageKind::Dem30Metadata:PackageKind::Dem90Metadata;
   if(catalog.Coverage().interruptedImports)
     throw std::runtime_error("Review interrupted DEM imports first");
-  auto const it=std::find_if(resources.begin(),resources.end(),[&](auto const & r){
-    return r.kind==metadataKind && r.provider=="Copernicus" && r.key=="dataset.esd";
-  });
-  if(it==resources.end() || it->bytes!=manifest.Bytes().size() ||
-     it->digest!=portable_hash::Sha256(manifest.Bytes()))
-    throw std::invalid_argument("Incompatible archive DEM manifest");
-  std::vector<std::uint8_t> metadata;
-  archive.CopyVerified(static_cast<std::size_t>(it-resources.begin()),
-      [&](std::span<std::uint8_t const> bytes){metadata.insert(metadata.end(),bytes.begin(),bytes.end());},stop);
-  if(metadata!=manifest.Bytes()) throw std::runtime_error("Archive DEM metadata differs");
+  auto const metadata=ReadArchiveDemMetadata(archive,manifest,stop);
+  auto const & source=metadata.manifest;
   std::uint64_t used=catalog.Coverage().recordBytes,remaining=manifest.Budget()-used;
   std::vector<bool> existing;
   existing.reserve(indices.size());
@@ -795,7 +834,8 @@ DemBatchImportResult ImportSelectedDemArchive(fs::path const & root,api::Resourc
     if(index>=resources.size() || (i && indices[i-1]>=index))
       throw std::invalid_argument("Invalid DEM batch indices");
     auto const & resource=resources[index];
-    if(resource.kind!=kind || resource.provider!="Copernicus" || resource.version!=it->version)
+    if(resource.kind!=kind || resource.provider!="Copernicus" || resource.version!=metadata.version ||
+       resource.bytes>source.Budget())
       throw std::invalid_argument("Wrong DEM batch product or version");
     auto const key=ParseRecordName(resource.key);
     if(resource.bytes>manifest.MaximumRecordBytes(key))
@@ -806,7 +846,8 @@ DemBatchImportResult ImportSelectedDemArchive(fs::path const & root,api::Resourc
     if(present)
     {
       auto local=directory->Open(key.RecordName());
-      if(!local || present->size!=resource.bytes || HashResource(*local,stop)!=resource.digest)
+      if(!local || present->size!=resource.bytes ||
+         HashWithDemBinding(*local,manifest,source,key,stop)!=resource.digest)
         throw std::runtime_error("Existing DEM record conflicts");
       OpenCopernicusRecord(local,manifest,key,stop)->VerifyAll(stop);
     }
@@ -827,7 +868,7 @@ DemBatchImportResult ImportSelectedDemArchive(fs::path const & root,api::Resourc
     {
       CheckCancelled(stop);
       if(existing[i]) {out.verifiedExisting.push_back(index);continue;}
-      auto const result=ImportTerrainArchiveRecordLocked(directory,catalog,used,archive,index,stop);
+      auto const result=ImportTerrainArchiveRecordLocked(directory,catalog,used,archive,metadata,index,stop);
       if(result==TerrainPublication::UnknownOutcome)
       {
         out.state=DemBatchState::UnknownOutcome;out.stoppedAt=index;return out;

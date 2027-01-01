@@ -60,12 +60,14 @@ CombinedDemArchiveExportResult ExportCombinedDemArchive(
     terrain::CoveragePurpose purpose,terrain::Sha256Digest const & boundaryDigest,
     std::uint64_t mapVersion,std::stop_token stop={});
 
-// Single encoded DEM resource in an already initialized matching ESD4
-// dataset. Canonical convention: provider Copernicus, record key is
-// TileKey::RecordName(), metadata key dataset.esd, matching version.
-// Verifies archive and local/native formats before publication. No source
-// deletion, implicit manifest change, replacement, network or cache UI.
-// AlreadyExists here means identical bytes and verified records.
+// Single encoded DEM resource in an initialized compatible ESD4 dataset.
+// Model metadata must match except local quota. Source archive hash is
+// checked unchanged; only the 32-byte envelope binding can be rebound
+// to the destination manifest, no elevation recompression. Canonical
+// provider Copernicus, record key TileKey::RecordName(), metadata key
+// dataset.esd, matching version. No source deletion, implicit manifest
+// change, replacement, network or cache UI. AlreadyExists means verified
+// identical source bytes modulo this explicit quota binding.
 TerrainPublication ImportTerrainArchiveRecord(std::filesystem::path const & root,
     api::ResourceZip const & archive,std::size_t index,std::stop_token stop={});
 // Explicit selected indices of one product, strictly increasing.

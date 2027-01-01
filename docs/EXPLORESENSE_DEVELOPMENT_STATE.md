@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## DEM archive import independent of device quota (2027-01-01)
+
+Combined export ec3c931 Core Linux passed at inspection; Windows/Java still running. Add explicit verified EST4 envelope rebinding across same model with different ESD4 budget, unchanged compressed payload, source/destination quota checks, reverse-binding full SHA readback and native block verification. Batch source metadata read once, exact verified repeat across quota, no destination budget change. Tests include two-record cross-quota import and invalid original binding. No format migration, raw directory copy unchanged, UI/SAF pending. New CI pending.
+
 ## Combined DEM archives and regression repairs (2027-01-01)
 
 e31a889 Core 53149738507 Linux failed GCC temporary vector dangling-pointer warning; Windows 27/28 passed, multi-record test combined identity and unrepresentable 234.5 m exact-height check. Name expected region vector, separate strict identity and <=0.100001 m height tolerance. Refactor DEM export preparation and add combined GLO30/GLO90 archive with independent reviewed leases and resource routing, shared region table, product-specific metadata and exact identity tests. Existing batch import selects each product from combined archive. Quota is part of ESD4 binding, differing quota needs explicit verified rebinding/new format, not implemented. New checks pending; no APK.

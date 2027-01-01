@@ -56,6 +56,17 @@ private:
   Sha256Digest m_binding;
 };
 
+// A quota is a local policy, not a change to the elevation model.
+// Keep ESD4/EST4 exact binding for installed data. A verified transfer
+// may rebind the envelope only between manifests differing in budget.
+bool SameCopernicusModel(CopernicusManifest const & a,CopernicusManifest const & b);
+// Verify the original EST4 identity and binding, then replace only
+// the binding bytes in the header. Caller must independently verify
+// the full original bytes and all native blocks before publication.
+// This is not a general record validator or a format conversion.
+void RebindCopernicusRecordHeader(std::span<std::uint8_t> header,
+    CopernicusManifest const & source,CopernicusManifest const & destination,TileKey key);
+
 // Read EST4 envelope and EGB1 payload from one immutable opened resource.
 // The returned file checks cropped edges before a block can enter the cache.
 std::shared_ptr<HeightBlockFile const> OpenCopernicusRecord(

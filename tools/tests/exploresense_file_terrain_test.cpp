@@ -344,6 +344,49 @@ int main()
           "Initialize incompatible archive target");
     Reject([&]{(void)ImportTerrainArchiveRecord(wrongTarget,archive,0);},"Incompatible archive binding");
     Check(!fs::exists(wrongTarget/key.RecordName()),"No incompatible record published");
+    // Same elevation model with a different device quota. The source
+    // envelope is verified and only its manifest binding changes.
+    auto const quotaTarget=parent/"different-quota";
+    fs::create_directory(quotaTarget);
+    auto const quotaManifest=CopernicusManifest::Create(CopernicusProduct::Glo90,
+        CopernicusLayout::ClosedDged,u"fixture",u"synthetic test",64*1024*1024);
+    Check(quotaManifest.Binding()!=manifest.Binding() &&
+          SameCopernicusModel(quotaManifest,manifest),"Quota does not change DEM model");
+    Check(InitializeTerrainDataset(quotaTarget,quotaManifest)==TerrainPublication::Published,
+        "Initialize different local quota");
+    auto const quotaBatch=ImportSelectedDemArchive(quotaTarget,multiArchive,multiIndices);
+    Check(quotaBatch.state==DemBatchState::Complete && quotaBatch.published.size()==2,
+        "Import batch across different quotas");
+    {
+      auto dir=std::make_shared<FileTerrainDirectory>(quotaTarget);
+      CopernicusCatalog catalog(dir,0);
+      catalog.VerifyAll();
+      Check(catalog.Manifest().Budget()==quotaManifest.Budget() &&
+          catalog.Coverage().tiles.size()==2 &&
+          std::abs(catalog.Sample(key,10,10).heightMeters-123.4)<1e-8,
+          "Destination retains local quota and native heights");
+    }
+    auto const quotaRepeat=ImportSelectedDemArchive(quotaTarget,multiArchive,multiIndices);
+    Check(quotaRepeat.state==DemBatchState::Complete && quotaRepeat.verifiedExisting.size()==2 &&
+        quotaRepeat.published.empty(),"Cross-quota repeat verifies original bytes");
+    Check(ImportTerrainArchiveRecord(quotaTarget,archive,0)==TerrainPublication::AlreadyExists,
+        "Single cross-quota repeat verifies original bytes");
+    // Invalid source binding cannot be repaired merely by rebinding.
+    auto invalidBinding=selection;
+    record[12]^=1;
+    invalidBinding.resources[0].digest=portable_hash::Sha256(record);
+    auto const invalidBindingPath=parent/"wrong-binding.espack";
+    Check(ExportResourceArchiveFile(invalidBindingPath,invalidBinding,source)==
+        TerrainPublication::Published,"Valid ZIP with false source binding");
+    record[12]^=1;
+    auto const invalidBindingArchive=OpenResourceArchiveFile(invalidBindingPath);
+    auto const freshQuota=parent/"fresh-quota";
+    fs::create_directory(freshQuota);
+    Check(InitializeTerrainDataset(freshQuota,quotaManifest)==TerrainPublication::Published,
+        "Initialize fresh quota target");
+    Reject([&]{(void)ImportTerrainArchiveRecord(freshQuota,invalidBindingArchive,0);},
+        "Wrong source binding is never repaired");
+    Check(!fs::exists(freshQuota/key.RecordName()),"Invalid binding leaves no tile");
     auto const failurePath=parent/"failed.espack";
     record[0]^=1;
     Reject([&]{(void)ExportResourceArchiveFile(failurePath,selection,source);},"Changed export input");
