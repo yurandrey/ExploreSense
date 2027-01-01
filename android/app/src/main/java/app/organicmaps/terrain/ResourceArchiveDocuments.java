@@ -19,6 +19,36 @@ public final class ResourceArchiveDocuments
 {
   private ResourceArchiveDocuments() {}
 
+  /** Worker opens the selected map document. Caller owns the descriptor,
+   * hands it to RegionalMapImports.start on the main thread, and closes
+   * it after admission returns (including rejection). No provider open
+   * or archive parsing on the main thread. */
+  public static android.os.ParcelFileDescriptor openMapImportSource(Context context,Uri uri)
+      throws IOException
+  {
+    if(context==null || uri==null || !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme()))
+      throw new IllegalArgumentException("Expected selected content document");
+    if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper())
+      throw new IllegalStateException("Open map document on worker");
+    if(Thread.currentThread().isInterrupted())
+      throw new InterruptedIOException("Map document open cancelled");
+    try
+    {
+      var descriptor=context.getContentResolver().openFileDescriptor(uri,"r");
+      if(descriptor==null) throw new IOException("Archive document unavailable");
+      if(Thread.currentThread().isInterrupted())
+      {
+        descriptor.close();
+        throw new InterruptedIOException("Map document open cancelled");
+      }
+      return descriptor;
+    }
+    catch(SecurityException denied)
+    {
+      throw new IOException("Archive document permission unavailable",denied);
+    }
+  }
+
   static boolean importTile(Context context,Uri uri,TerrainCatalog catalog,String id,TerrainTileKey key,
       String manifestSha256,BooleanSupplier stop) throws IOException
   {

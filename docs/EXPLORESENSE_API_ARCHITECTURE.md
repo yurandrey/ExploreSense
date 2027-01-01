@@ -1469,3 +1469,7 @@ Extend the existing owner-polled single-worker task rather than introducing a se
 ## Android owner storage move exclusion (2027-01-01)
 
 Android Framework owns the regional map task and destroys it before its native Storage. Storage owner serializes move lease admission with import admission; settings retains lease across background move and final owner directory/config switch, not just native directory setter. Direct directory switch refuses active import. Failed move no longer changes configured root; legacy move algorithm itself remains nontransactional and requires separate audit. No map task JNI start exposed in this checkpoint. Android runtime qualification pending.
+
+## Android map task bridge (2027-01-01)
+
+SDK main Handler polls the Framework-owned native task only while active, independent of Activity lifetime. Worker opens selected content descriptor, main admission duplicates it and captures pin/index, caller closes original. Native worker owns no JNI references. Status is process-local, cancellation only before commit, terminal record must be forgotten explicitly. A failure during commit is not a rollback guarantee. Trusted map bytes checked against free space; no physical allocation guarantee. Android integration test and UI pending.

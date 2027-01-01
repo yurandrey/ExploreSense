@@ -16,7 +16,10 @@
 #include "platform/local_country_file_utils.hpp"
 #include "platform/mwm_version.hpp"
 
+#include <algorithm>
+#include <array>
 #include <functional>
+#include <stdexcept>
 #include <memory>
 #include <set>
 #include <vector>
@@ -112,6 +115,75 @@ extern "C"
 // Workspace entry points use the same batching helpers as the ordinary downloader.
 static void StartBatchingCallbacks();
 static void EndBatchingCallbacks(JNIEnv * env);
+
+// Owner-thread map archive bridge. No JNI objects or Java callbacks
+// cross into the native worker. Task IDs are process-local.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapImports_nativeStart(
+    JNIEnv * env,jclass,jstring region,jint fd,jbyteArray pin,jint index)
+{
+  try
+  {
+    if (!g_framework || !region || fd<0 || !pin || env->GetArrayLength(pin)!=32 || index<0)
+      throw std::invalid_argument("Invalid regional map import");
+    auto * task=g_framework->RegionalMapImport(true);
+    if (!task) return 0;
+    std::array<jbyte,32> bytes{};
+    env->GetByteArrayRegion(pin,0,static_cast<jsize>(bytes.size()),bytes.data());
+    if (env->ExceptionCheck()) return 0;
+    portable_hash::Sha256Digest digest{};
+    std::transform(bytes.begin(),bytes.end(),digest.begin(),
+        [](jbyte b){return static_cast<uint8_t>(b);});
+    auto const id=task->StartDescriptor(jni::ToNativeString(env,region),fd,digest,
+        static_cast<size_t>(index));
+    return id?static_cast<jlong>(*id):0;
+  }
+  catch (std::exception const &)
+  {
+    if (!env->ExceptionCheck())
+    {
+      auto cls=env->FindClass("java/io/IOException");
+      if (cls) {env->ThrowNew(cls,"Regional map import admission failed");env->DeleteLocalRef(cls);}
+    }
+    return 0;
+  }
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapImports_nativePoll(JNIEnv *,jclass)
+{
+  auto * task=g_framework?g_framework->RegionalMapImport(false):nullptr;
+  if (!task) return false;
+  task->Poll();
+  return task->Busy();
+}
+
+JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapImports_nativeStatus(
+    JNIEnv * env,jclass,jlong id)
+{
+  auto * task=g_framework?g_framework->RegionalMapImport(false):nullptr;
+  if (!task || id<=0) return nullptr;
+  auto const snapshot=task->Find(static_cast<exploresense::api::TaskId>(id));
+  if (!snapshot) return nullptr;
+  // Wire order is mirrored by the Java State and Error enums.
+  std::array<jlong,3> const values{static_cast<jlong>(snapshot->state),
+      static_cast<jlong>(snapshot->error),static_cast<jlong>(snapshot->request.reservedBytes)};
+  auto result=env->NewLongArray(static_cast<jsize>(values.size()));
+  if (result) env->SetLongArrayRegion(result,0,static_cast<jsize>(values.size()),values.data());
+  return result;
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapImports_nativeCancel(
+    JNIEnv *,jclass,jlong id)
+{
+  auto * task=g_framework?g_framework->RegionalMapImport(false):nullptr;
+  return task && id>0 && task->Cancel(static_cast<exploresense::api::TaskId>(id));
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapImports_nativeForget(
+    JNIEnv *,jclass,jlong id)
+{
+  auto * task=g_framework?g_framework->RegionalMapImport(false):nullptr;
+  return task && id>0 && task->Forget(static_cast<exploresense::api::TaskId>(id));
+}
 
 // static String nativeGetRoot();
 JNIEXPORT jstring JNICALL Java_app_organicmaps_sdk_downloader_MapManager_nativeGetRoot(JNIEnv * env, jclass clazz)

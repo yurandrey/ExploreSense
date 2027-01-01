@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Android regional map task bridge (2027-01-01)
+
+Connect owner-polled native executor to Java SDK process-lifetime main Handler, with explicit admission/status/cancel/forget and reviewed SHA-256 pin, worker-opened content descriptor retained natively before caller closes it. No JNI objects/callbacks in worker. Check trusted map size against available destination space before admission; 64 GiB single-map ceiling, no guaranteed physical reservation. Storage move lease blocks admission; cancellation retains busy state until cleanup. Terminal failure is not proof of rollback after commit; inspect/reconcile inventory. No picker UI, real MWM or new Android checkpoint yet. New native storage check pending.
+
 ## Android map import / storage move exclusion (2027-01-01)
 
 9e554eb native storage 53178148087 (including exFAT), Repository 53178148079 and 22-case Android regional review 53176616727 passed. Android Framework owns the bounded regional map executor after native Framework member so it joins before Storage destruction. Owner-thread storage move lease excludes map import admission and blocks writable-root switch while import active; settings acquires lease before worker and releases after owner switch, including detached Fragment/failure. Do not switch to failed destination. Existing legacy moveStorage algorithm still has destructive partial-move rollback risk; must audit before final acceptance, not claimed fixed. No exposed map import start/poll yet; no new Android request until bridge ready. 64 GiB single-map stage ceiling chosen for prototype; actual free-space preflight follows.

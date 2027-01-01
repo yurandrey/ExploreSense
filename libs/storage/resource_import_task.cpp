@@ -95,6 +95,12 @@ std::optional<api::TaskId> RegionalMapImportTask::StartDescriptor(CountryId cons
 std::optional<api::TaskId> RegionalMapImportTask::StartPrepared(CountryId const & region,
     es::MapArchiveFile descriptor,Prepare prepare)
 {
+  // Admission uses trusted catalogue bytes, not the document's size.
+  // This is a free-space preflight, not a filesystem allocation promise.
+  std::error_code error;
+  auto const space=std::filesystem::space(descriptor.path.parent_path(),error);
+  if(error || space.available<descriptor.bytes)
+    throw std::runtime_error("Insufficient map staging space");
   auto job=std::make_unique<Job>();
   job->region=region;
   auto const id=m_tasks.Submit({api::TaskKind::Import,descriptor.bytes,true});
