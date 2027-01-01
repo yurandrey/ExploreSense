@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Selective archives — manifest and import review (2027-01-01)
+
+b38b64d Core 53134389839 Linux/Java passed, Windows failed C4456 test highLatitude shadowing; rename. Add portable ESPM1 canonical manifest with region/boundary identity, resource types/version/provenance/size/SHA-256 and membership, safe generated entry names, bounded decoder, exact container entry metadata review and installed/new/conflict preflight. Tests >4GiB, invalid input and cancellation. ZIP64 parser/writer, streaming verification, real packed polygon/storage build and UI remain open. No APK or release. New Core pending.
+
 ## Selective resource packages — region hierarchy and polygon selection (2027-01-01)
 
 Owner confirms regional ZIP64 .espack approach. 93693de Core Linux/Windows passed; Java still running at initial inspection, repository passed. Add RegionPolygonTiles using native CoMaps Mercator outer paths, conservative strip scan and interior fill, exact part union and bounded work; tests for islands, concave shape, full interior, seam and cap. Add storage ResolveResourceRegions for explicit group expansion, deduplicated leaf IDs and direct packed polygons -> DEM membership. No bbox fallback or polar coverage invented; actual packed data seam behavior and storage integration build still need qualification, final manifest needs boundary identity beyond map version. No archive writer/reader/UI yet. Bundled geoid emulator still running at initial inspection.

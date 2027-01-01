@@ -2739,8 +2739,8 @@ int main()
         {{179.2,.1},{180,.1},{180,.2},{179.2,.2}}})==
         std::vector<TileKey>{TileKey(0,-180),TileKey(0,179)},
         "Region seam parts and repeated polygons deduplicate");
-    auto const highLatitude=polygonTiles({{{.1,179.8},{.2,179.8},{.2,180},{.1,180}}});
-    Check(highLatitude==std::vector<TileKey>{TileKey(85,0)},
+    auto const regionHighLatitude=polygonTiles({{{.1,179.8},{.2,179.8},{.2,180},{.1,180}}});
+    Check(regionHighLatitude==std::vector<TileKey>{TileKey(85,0)},
         "Region clipped Mercator cap does not claim polar coverage");
     Throws([&]{(void)polygonTiles({{{0,0},{1,0},{2,0}}});},"Region degenerate");
     Throws([&]{(void)polygonTiles({{{0,0},{181,1},{0,1}}});},"Region invalid coordinate");

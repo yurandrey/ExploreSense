@@ -8,6 +8,7 @@ omim_add_library(${PROJECT_NAME}
   capture_controller.hpp capture_controller.cpp
   replay_controller.hpp replay_controller.cpp
   reference_network.hpp reference_network.cpp
+  resource_package.hpp resource_package.cpp
   task_api.hpp task_coordinator.hpp task_coordinator.cpp
 )
 target_link_libraries(${PROJECT_NAME} PRIVATE instruments exploresense_hash)
