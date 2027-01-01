@@ -9,6 +9,7 @@ import ru.cian.huawei.publish.DeployType
 import ru.cian.huawei.publish.ReleaseNote
 import ru.cian.huawei.publish.ReleaseNotesExtension
 import java.util.Locale
+import java.security.MessageDigest
 
 buildscript {
     repositories {
@@ -131,7 +132,7 @@ android {
         val root = file(path)
         val resource = root.resolve("geoid/egm2008-5.esg")
         require(resource.isFile && resource.length() == 18671480L) { "Missing qualified geoid resource" }
-        val md = java.security.MessageDigest.getInstance("SHA-256")
+        val md = MessageDigest.getInstance("SHA-256")
         resource.inputStream().buffered().use { stream ->
             val buffer = ByteArray(32768)
             while (true) {
