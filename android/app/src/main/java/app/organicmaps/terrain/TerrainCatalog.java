@@ -271,6 +271,28 @@ public final class TerrainCatalog
     }
   }
 
+  /** Explicit selected ESD4 archive tile. Same cooperative catalog lock
+   * and native lease as other DEM mutations; no implicit selection. */
+  boolean importArchiveTile(String id,TerrainTileKey key,int fd,String manifestSha256,
+      java.util.function.BooleanSupplier stop) throws IOException
+  {
+    synchronized(LOCK)
+    {
+      mutable();
+      var opened=active(id);
+      if(!production || opened.cop==null || !opened.cop.blocked())
+        throw new IOException("Archive import requires a managed ESD4 dataset");
+      calculating=true;
+      try
+      {
+        return app.organicmaps.sdk.terrain.NativeTerrain.importArchiveTile(child(id),fd,
+            key.south(),key.west(),opened.cop.description().product()==CopernicusDged.Product.GLO30,
+            manifestSha256,stop);
+      }
+      finally { calculating=false; }
+    }
+  }
+
   /** Reviewed provider downloads only. Manual imports retain their exact
    * conflict-comparison contract. Legacy encodings use the legacy importer. */
   boolean importDownloadedCopernicus(String id,TerrainTileKey key,File data,

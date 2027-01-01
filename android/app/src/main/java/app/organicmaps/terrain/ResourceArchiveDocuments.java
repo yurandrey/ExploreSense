@@ -13,10 +13,30 @@ import java.util.function.BooleanSupplier;
  * filesystem path inference or whole-archive staging. Providers that
  * cannot supply seekable known-size descriptors are unsupported.
  * A provider's own storage/network and blocking I/O are outside the
- * application's control. This API never installs resource files. */
+ * application's control. Import is exposed only through TerrainData's
+ * mutation epoch and managed catalog, never a document-controlled path. */
 public final class ResourceArchiveDocuments
 {
   private ResourceArchiveDocuments() {}
+
+  static boolean importTile(Context context,Uri uri,TerrainCatalog catalog,String id,TerrainTileKey key,
+      String manifestSha256,BooleanSupplier stop) throws IOException
+  {
+    if(context==null || uri==null || stop==null ||
+        !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme()))
+      throw new IllegalArgumentException("Expected selected content document");
+    if(Thread.currentThread().isInterrupted() || stop.getAsBoolean())
+      throw new InterruptedIOException("Archive tile import cancelled");
+    try(var descriptor=context.getContentResolver().openFileDescriptor(uri,"r"))
+    {
+      if(descriptor==null) throw new IOException("Archive document unavailable");
+      return catalog.importArchiveTile(id,key,descriptor.getFd(),manifestSha256,stop);
+    }
+    catch(SecurityException denied)
+    {
+      throw new IOException("Archive document permission unavailable",denied);
+    }
+  }
 
   public static NativeTerrain.ResourceArchiveSummary inspect(Context context,Uri uri,
       boolean verify,BooleanSupplier stop) throws IOException

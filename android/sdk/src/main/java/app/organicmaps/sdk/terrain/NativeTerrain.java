@@ -476,7 +476,7 @@ public final class NativeTerrain
   /** Worker-only metadata preview or complete verification of a borrowed
    * seekable descriptor. The caller retains ownership. No installation. */
   public record ResourceArchiveSummary(long mapVersion,int regionCount,int resourceCount,
-      long payloadBytes,boolean payloadVerified) {}
+      long payloadBytes,boolean payloadVerified,String manifestSha256) {}
   public static ResourceArchiveSummary inspectResourceArchive(int fd,boolean verify,
       java.util.function.BooleanSupplier stop) throws IOException
   {
@@ -485,12 +485,45 @@ public final class NativeTerrain
     if(cancelled.getAsBoolean()) throw new java.io.InterruptedIOException("Archive inspection cancelled");
     long[] values=nativeInspectResourceArchive(fd,verify,cancelled);
     if(cancelled.getAsBoolean()) throw new java.io.InterruptedIOException("Archive inspection cancelled");
-    if(values==null || values.length!=4) throw new IOException("Invalid archive summary");
+    if(values==null || values.length!=36) throw new IOException("Invalid archive summary");
+    StringBuilder digest=new StringBuilder(64);
+    for(int i=4;i<values.length;i++)
+    {
+      if(values[i]<0 || values[i]>255) throw new IOException("Invalid archive digest");
+      digest.append("0123456789abcdef".charAt((int)values[i]>>>4));
+      digest.append("0123456789abcdef".charAt((int)values[i]&15));
+    }
     return new ResourceArchiveSummary(values[0],Math.toIntExact(values[1]),Math.toIntExact(values[2]),
-        values[3],verify);
+        values[3],verify,digest.toString());
   }
   private static native long[] nativeInspectResourceArchive(int fd,boolean verify,
       java.util.function.BooleanSupplier stop) throws IOException;
+
+  /** Import one explicitly selected encoded tile from a freshly opened
+   * document. Pin the reviewed manifest; verify selected payload and model.
+   * Return only after publication or verified repeat. No postcommit cancel. */
+  public static boolean importArchiveTile(File directory,int fd,int south,int west,boolean fine,
+      String manifestSha256,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(directory==null || fd<0 || stop==null || manifestSha256==null ||
+        !manifestSha256.matches("[0-9a-f]{64}"))
+      throw new IllegalArgumentException("Invalid archive tile review");
+    byte[] digest=new byte[32];
+    for(int i=0;i<digest.length;i++)
+      digest[i]=(byte)Integer.parseInt(manifestSha256.substring(i*2,i*2+2),16);
+    java.util.function.BooleanSupplier cancelled=()->Thread.currentThread().isInterrupted() || stop.getAsBoolean();
+    if(cancelled.getAsBoolean()) throw new java.io.InterruptedIOException("Archive tile import cancelled");
+    int result=nativeImportArchiveTile(directory.getCanonicalPath(),fd,south,west,fine,digest,cancelled);
+    return switch(result)
+    {
+      case 0 -> true;
+      case 1 -> false;
+      case 2 -> throw new IOException("DEM publication outcome unknown; review local inventory");
+      default -> throw new IOException("Unknown archive import status");
+    };
+  }
+  private static native int nativeImportArchiveTile(String directory,int fd,int south,int west,boolean fine,
+      byte[] pin,java.util.function.BooleanSupplier stop) throws IOException;
 
   private static native int nativeImportDownloadedTile(String directory,int south,int west,String input,
       java.util.function.BooleanSupplier stop) throws IOException;

@@ -223,6 +223,20 @@ public final class TerrainData
     finally { endRenderMutation(); }
   }
 
+  /** Worker-only selected archive tile import. Invalidate render and
+   * derived results on every attempted mutation, including uncertain commit. */
+  public static synchronized boolean importArchiveTile(Context context,String id,TerrainTileKey key,
+      Uri uri,String manifestSha256,java.util.function.BooleanSupplier stop) throws IOException
+  {
+    if(key==null || stop==null) throw new IllegalArgumentException("Missing archive tile selection");
+    beginRenderMutation();
+    try
+    {
+      return ResourceArchiveDocuments.importTile(context,uri,catalog(context),id,key,manifestSha256,stop);
+    }
+    finally { endRenderMutation(); }
+  }
+
   public static synchronized TerrainDownload.Review prepareDownload(Context context,
       TerrainDownload.Provider provider,TerrainRegion region,long budget) throws IOException
   { return TerrainDownload.prepare(catalog(context),provider,region,budget); }

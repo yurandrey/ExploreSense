@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Android selected DEM tile document import (2027-01-01)
+
+Add canonical manifest SHA-256 pin to preview, reopen selected content URI and select explicit tile coordinates/product in native importer, verify pin plus payload/model, maintain destination quota, no archive-sized copy or postcommit cancellation. TerrainData mutation epoch and managed TerrainCatalog lock guard import; no implicit selection or network. Single selected tile only; Android import runtime fixture, actual region/resource list UI, batch Android import, map registration bridge, export to SAF and provider cleanup pending. New CI pending.
+
 ## Direct mixed regional archive document sink (2027-01-01)
 
 cc9c5a6 Core 53163950018 all three passed; Storage 53163950063, Repository 53163950012 and Android 53163950010 (20 ART cases) passed. Add common regional output router and direct POSIX descriptor export for maps/GLO30/GLO90 with same leases/manifest/verification, no intermediate file; test against existing mixed path archive. Add optional synchronous checkpoint on single-record DEM stage/readback and before commit. No callback after publication. Android typed import bridge, actual picker/descriptor export UI and provider cleanup pending. New CI pending.

@@ -257,9 +257,11 @@ JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nati
       throw std::invalid_argument("Archive catalog version out of range");
     if(verify==JNI_TRUE) archive.VerifyAll();
     checkpoint();
-    std::array<jlong,4> const values{static_cast<jlong>(manifest.mapVersion),
+    std::array<jlong,36> values{static_cast<jlong>(manifest.mapVersion),
         static_cast<jlong>(manifest.regions.size()),static_cast<jlong>(manifest.resources.size()),
         static_cast<jlong>(exploresense::api::ValidateResourcePackage(manifest))};
+    auto const digest=portable_hash::Sha256(exploresense::api::EncodeResourcePackage(manifest));
+    for(std::size_t i=0;i<digest.size();++i) values[4+i]=digest[i];
     auto result=env->NewLongArray(static_cast<jsize>(values.size()));
     if(result) env->SetLongArrayRegion(result,0,static_cast<jsize>(values.size()),values.data());
     return result;
@@ -272,6 +274,67 @@ JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nati
   Raise(env,"java/io/IOException","Document descriptor unavailable on this platform");
 #endif
   return nullptr;
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeImportArchiveTile(
+    JNIEnv * env,jclass,jstring root,jint fd,jint south,jint west,jboolean fine,jbyteArray pin,jobject stop)
+{
+#ifndef _WIN32
+  try
+  {
+    std::unique_lock lock(g_importMutex,std::try_to_lock);
+    if(!lock.owns_lock()) throw std::runtime_error("DEM importer busy");
+    if(fd<0 || !stop || !pin || env->GetArrayLength(pin)!=32)
+      throw std::invalid_argument("Invalid archive tile request");
+    auto const directory=Path(env,root);
+    std::array<jbyte,32> expected{};
+    env->GetByteArrayRegion(pin,0,static_cast<jsize>(expected.size()),expected.data());
+    if(env->ExceptionCheck()) return -1;
+    auto cls=env->GetObjectClass(stop);
+    if(!cls) return -1;
+    auto method=env->GetMethodID(cls,"getAsBoolean","()Z");
+    env->DeleteLocalRef(cls);
+    if(!method) return -1;
+    auto checkpoint=[&] {
+      auto const cancelled=env->CallBooleanMethod(stop,method);
+      if(env->ExceptionCheck()) throw std::runtime_error("Archive import checkpoint exception");
+      if(cancelled==JNI_TRUE)
+      {
+        Raise(env,"java/io/InterruptedIOException","Archive tile import cancelled");
+        throw std::runtime_error("Archive tile import cancelled");
+      }
+    };
+    auto const archive=OpenResourceArchiveDescriptor(fd,{},checkpoint);
+    auto const & manifest=archive.Manifest();
+    auto const digest=portable_hash::Sha256(exploresense::api::EncodeResourcePackage(manifest));
+    if(!std::equal(digest.begin(),digest.end(),expected.begin(),
+        [](std::uint8_t a,jbyte b){return a==static_cast<std::uint8_t>(b);}))
+      throw std::runtime_error("Reviewed archive manifest changed");
+    using exploresense::api::PackageKind;
+    auto const kind=fine==JNI_TRUE?PackageKind::Dem30:PackageKind::Dem90;
+    auto const name=TileKey(south,west).RecordName();
+    auto const it=std::find_if(manifest.resources.begin(),manifest.resources.end(),[&](auto const & r){
+      return r.kind==kind && r.provider=="Copernicus" && r.key==name;
+    });
+    if(it==manifest.resources.end()) throw std::invalid_argument("Selected DEM tile absent");
+    auto const result=ImportTerrainArchiveRecord(directory,archive,
+        static_cast<std::size_t>(it-manifest.resources.begin()),{},checkpoint);
+    // Do not call cancellation again: final publication may have happened.
+    switch(result)
+    {
+    case TerrainPublication::Published: return 0;
+    case TerrainPublication::AlreadyExists: return 1;
+    case TerrainPublication::UnknownOutcome: return 2;
+    }
+  }
+  catch(std::bad_alloc const &) { Raise(env,"java/lang/OutOfMemoryError","Archive DEM allocation"); }
+  catch(std::invalid_argument const &) { Raise(env,"java/io/IOException","Invalid archive DEM selection"); }
+  catch(...) { Raise(env,"java/io/IOException","Archive DEM import failed or review changed"); }
+#else
+  (void)root;(void)fd;(void)south;(void)west;(void)fine;(void)pin;(void)stop;
+  Raise(env,"java/io/IOException","Document descriptor unavailable on this platform");
+#endif
+  return -1;
 }
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_sdk_terrain_NativeTerrain_nativeImportDownloadedTile(
