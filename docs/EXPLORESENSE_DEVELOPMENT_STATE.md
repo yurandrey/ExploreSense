@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Actual worker-to-owner map import integration fixture (2027-01-01)
+
+8fceeb5 native compile 53156528995 passed. Extend focused registration test to stage on a separately launched std::async worker, ensure no final file or inventory before commit, discard cancelled stage without callback, then publish and register on original Storage owner thread and verify synchronous repeat. Worker captures immutable descriptor/archive only, never calls Storage. Test fixture is still synthetic MWM bytes, not a Framework render test. Core and native integration pending; no APK.
+
 ## Split map import preparation/commit (2027-01-01)
 
 Add move-only verified stage for new maps, independent catalog pin and no-replace owner commit; worker has no access to live storage or final file. Storage owner captures fresh descriptor and rechecks it plus busy/registered conditions at commit, common registration finalization. Native tests stale/cancel/conflict/success/cleanup. Existing-file verification remains synchronous; actual worker orchestration, storage-root migration reservation, reconciliation after callback failure and UI pending. No APK. CI pending.

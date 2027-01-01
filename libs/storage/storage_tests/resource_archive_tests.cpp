@@ -13,6 +13,8 @@
 #include <array>
 #include <filesystem>
 #include <fstream>
+#include <future>
+#include <thread>
 #include <stdexcept>
 
 namespace storage
@@ -38,6 +40,7 @@ UNIT_TEST(StorageTest_RegionalArchiveRegistration)
   size_t callbacks = 0;
   storage.Init([&](CountryId const & id, LocalFilePtr const & file)
   {
+    TEST(storage.GetThreadChecker().CalledOnOriginalThread(), ());
     TEST_EQUAL(id, "ArchiveRegion", ());
     TEST(file && file->OnDisk(MapFileType::Map), ());
     TEST(storage.GetLatestLocalFile(id) == file, ());
@@ -53,7 +56,36 @@ UNIT_TEST(StorageTest_RegionalArchiveRegistration)
   auto const archive = es::OpenResourceArchiveFile(path);
   using Result = Storage::MapArchiveInstallResult;
   TEST(!storage.GetLatestLocalFile("ArchiveRegion"), ());
-  TEST(storage.ImportRegionalMapArchive("ArchiveRegion", archive, 0) == Result::Installed, ());
+  auto const target = storage.DescribeNewRegionalMapImport("ArchiveRegion");
+  auto const owner = std::this_thread::get_id();
+  auto prepare = [&] {
+    return std::async(std::launch::async, [&] {
+      if (std::this_thread::get_id() == owner)
+        throw std::runtime_error("Map preparation did not run on worker");
+      return es::StageMapArchiveFile(target, archive, 0);
+    }).get();
+  };
+  {
+    auto cancelledStage = prepare();
+    TEST(!fs::exists(target.path), ());
+    TEST(!storage.GetLatestLocalFile("ArchiveRegion"), ());
+    std::stop_source cancelled;
+    cancelled.request_stop();
+    bool rejected = false;
+    try
+    {
+      (void)storage.CommitNewRegionalMapImport("ArchiveRegion", std::move(cancelledStage),
+                                               cancelled.get_token());
+    }
+    catch (std::exception const &) { rejected = true; }
+    TEST(rejected, ());
+    TEST(!fs::exists(target.path), ());
+    TEST_EQUAL(callbacks, 0, ());
+  }
+  auto prepared = prepare();
+  TEST(!fs::exists(target.path), ());
+  TEST(!storage.GetLatestLocalFile("ArchiveRegion"), ());
+  TEST(storage.CommitNewRegionalMapImport("ArchiveRegion", std::move(prepared)) == Result::Installed, ());
   TEST_EQUAL(callbacks, 1, ());
   TEST_EQUAL(storage.CountryStatusEx("ArchiveRegion"), Status::OnDisk, ());
   auto const imported = storage.GetLatestLocalFile("ArchiveRegion");
