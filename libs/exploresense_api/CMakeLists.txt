@@ -1,6 +1,6 @@
 project(exploresense_api)
 omim_add_library(${PROJECT_NAME}
-  platform_api.hpp record_storage.hpp sensor_api.hpp core_api.hpp pressure_runtime.hpp pressure_runtime.cpp
+  platform_api.hpp record_storage.hpp map_storage_journal.hpp sensor_api.hpp core_api.hpp pressure_runtime.hpp pressure_runtime.cpp
   measurement.hpp measurement.cpp source_selection.hpp
   capture_api.hpp measurement_replay.hpp measurement_replay.cpp
   capture_codec.hpp capture_codec.cpp

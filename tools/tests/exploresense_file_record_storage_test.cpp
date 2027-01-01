@@ -2,6 +2,7 @@
 #include "exploresense_platform/file_record_storage.hpp"
 #include "exploresense_api/capture_journal.hpp"
 #include "exploresense_api/capture_codec.hpp"
+#include "exploresense_api/map_storage_journal.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -88,6 +89,37 @@ int main()
     FileRecordStorage store(root);
     CaptureJournal journal(store,"real-file");
     Check(journal.Inspect().complete && journal.Read(0).log->events.size()==1u,"Real journal reopen");
+  }
+  auto migration=temp.path/"migration";
+  fs::create_directory(migration);
+  RecordVersion pending=0;
+  {
+    FileRecordStorage store(migration);
+    MapStorageJournal journal(store);
+    auto const initial=journal.Initialize("internal");
+    Check(initial.status==RecordStatus::Ok && initial.version,"Initialize map authority");
+    auto const begin=journal.Begin(*initial.version,"removable");
+    Check(begin.status==RecordStatus::Ok && begin.version,"Durable move intent");
+    pending=*begin.version;
+  }
+  { std::ofstream stage(migration/".stage",std::ios::binary); stage<<"interrupted commit"; }
+  {
+    FileRecordStorage store(migration);
+    MapStorageJournal journal(store);
+    auto const s=journal.Read();
+    Check(s.status==RecordStatus::Ok && s.selection && s.selection->version==pending &&
+        s.selection->active=="internal" && s.selection->pending=="removable","Interrupted move keeps source");
+    Check(!fs::exists(migration/".stage"),"Abandoned stage discarded");
+    Check(journal.CommitVerified(pending,"internal","removable").status==RecordStatus::Ok,
+          "Verified move commits destination");
+  }
+  {
+    FileRecordStorage store(migration);
+    MapStorageJournal journal(store);
+    auto const s=journal.Read();
+    Check(s.status==RecordStatus::Ok && s.selection && s.selection->active=="removable" &&
+        s.selection->pending.empty(),"Committed authority survives reopen");
+    Check(journal.Abort(pending).status==RecordStatus::Conflict,"Stale abort cannot revert committed root");
   }
   auto limited=temp.path/"limited";
   fs::create_directory(limited);

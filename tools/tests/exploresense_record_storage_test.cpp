@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../portable-core/virtual_record_storage.hpp"
 #include "workspace/revision.hpp"
+#include "exploresense_api/map_storage_journal.hpp"
 
 #include <array>
 #include <cstdlib>
@@ -57,6 +58,66 @@ void Contract()
   store.Restart();
   Check(port.ReadRecord("a").record->version == *update.version, "Durability model");
 }
+void MapMigrationRecovery()
+{
+  // Exercise every publication boundary for begin, abort and commit.
+  for(auto fault:{Fault::BeforeStage,Fault::AfterStage,Fault::BeforePublishUnknown,Fault::AfterPublishUnknown})
+  {
+    for(int phase=0;phase<3;++phase)
+    {
+      VirtualRecordStorage store;
+      MapStorageJournal journal(store);
+      Check(journal.Read().status==RecordStatus::Missing,"No implicit root");
+      auto const initial=journal.Initialize("internal");
+      Check(initial.status==RecordStatus::Ok && initial.version,"Initial authority");
+      Check(journal.Initialize("other").status==RecordStatus::Conflict,"No overwrite of authority");
+      Check(journal.Begin(*initial.version,"internal").status==RecordStatus::Invalid,"No self move");
+      RecordVersion expected=*initial.version;
+      if(phase!=0)
+      {
+        auto const begin=journal.Begin(expected,"removable");
+        Check(begin.status==RecordStatus::Ok && begin.version,"Begin move");
+        expected=*begin.version;
+        Check(journal.Read().selection->active=="internal","Source authoritative during copy");
+        Check(journal.Begin(expected,"third").status==RecordStatus::Conflict,"One pending move");
+        Check(journal.CommitVerified(expected,"internal","third").status==RecordStatus::Conflict,"Wrong destination");
+        Check(journal.CommitVerified(*initial.version,"internal","removable").status==RecordStatus::Conflict,"Stale worker");
+      }
+      store.InjectNext(fault);
+      auto const result=phase==0?journal.Begin(expected,"removable"):
+          phase==1?journal.Abort(expected):journal.CommitVerified(expected,"internal","removable");
+      bool const unknown=fault==Fault::BeforePublishUnknown || fault==Fault::AfterPublishUnknown;
+      Check(result.status==(unknown?RecordStatus::UnknownOutcome:RecordStatus::Io),"Migration write outcome");
+      if(unknown) Check(journal.Read().status==RecordStatus::Io,"No authority while outcome uncertain");
+      store.Restart();
+      MapStorageJournal reopened(store);
+      auto const recovered=reopened.Read();
+      Check(recovered.status==RecordStatus::Ok && recovered.selection,"Reopen complete authority");
+      bool const published=fault==Fault::AfterPublishUnknown;
+      auto const & s=*recovered.selection;
+      Check(s.active==(phase==2 && published?"removable":"internal"),"Correct recovered active root");
+      Check(s.pending==((phase==0?published:!published)?"removable":""),"Correct recovered pending root");
+      Check(published?s.version>expected:s.version==expected,"Recovered CAS version");
+      if(!s.pending.empty())
+      {
+        auto const abort=reopened.Abort(s.version);
+        Check(abort.status==RecordStatus::Ok && reopened.Read().selection->active=="internal",
+              "Interrupted move abort keeps source");
+      }
+      else
+        Check(reopened.CommitVerified(s.version,"internal","removable").status==RecordStatus::Conflict,
+              "No commit without pending move");
+    }
+  }
+  VirtualRecordStorage store;
+  MapStorageJournal journal(store);
+  Check(journal.Initialize("").status==RecordStatus::Invalid,"Empty root");
+  Check(journal.Initialize(std::string(4097,'x')).status==RecordStatus::Invalid,"Oversized root");
+  Check(journal.Initialize(std::string("a\0b",3)).status==RecordStatus::Invalid,"NUL root");
+  Check(store.ReplaceRecord(MapStorageJournal::kKey,0,std::array<std::uint8_t,8>{'E','S','M','1',0,1,0,0}).status==
+      RecordStatus::Ok,"Malformed record fixture");
+  Check(journal.Read().status==RecordStatus::Invalid,"Corrupt selection never becomes missing");
+}
 void Recovery()
 {
   using namespace workspace;
@@ -108,6 +169,7 @@ int main()
 {
   Contract();
   Recovery();
+  MapMigrationRecovery();
   bool rejected = false;
   try { VirtualRecordStorage invalid({0, 1, 1}); }
   catch (std::invalid_argument const &) { rejected = true; }

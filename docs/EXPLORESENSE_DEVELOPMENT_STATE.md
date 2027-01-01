@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Portable durable map storage authority journal (2027-01-01)
+
+51bd8c2 Core 53193028997 (Linux/Windows/Java), Resource Storage 53193029087 (including exFAT) and Repository 53193176395 passed; Android 53193176425 still building. Introduce MapStorageJournal over existing IRecordStorage CAS and FileRecordStorage durable atomic replacement. Source remains authoritative while pending; only verified commit of exact transaction changes authority. Abort retains source; stale completion/abort rejected; malformed record fails closed, unknown outcome requires reopen/reconciliation. Virtual fault matrix at all four boundaries for begin/abort/commit, real file reopen and abandoned stage regression. No Android startup integration or deletion yet. Root IDs opaque; platform must validate canonical root and media identity, reject unavailable active root rather than infer from retained maps. Need catalog migration and destination-only stale-map audit before enabling source retirement. Core checks pending.
+
 ## Android verified copy checkpoint request (2027-01-01)
 
 53191320032 completed successfully (23 required Android tests, previous source e648f7c). Request new CI-only emulator for 51bd8c2 including extended worker JNI copy and Storage lease. New native storage 53193029087 and Core 53193028997 pending; prior ebe90ea Linux/Windows portable checks passed. No source retirement or real MWM device qualification. Do not treat earlier Android pass as proof of this revision.
