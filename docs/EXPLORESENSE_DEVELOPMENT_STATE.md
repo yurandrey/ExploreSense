@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Offline native resource integration gate (2027-01-01)
+
+Move two resource regressions into small dedicated exploresense_resource_storage_tests executable, independent of generator fixtures and test HTTP server. Resource Storage CI now builds actual native dependencies and runs both named tests with isolated writable directory, real repository polygon resources and Linux network namespace disabled, explicit discovery and execution log gates. Previous 8fceeb5 repository check passed; native compile still provisioning at initial inspection. No runtime acceptance yet; synthetic map fixture exercises registration not actual MWM engine. New CI pending.
+
 ## CoMaps map archive registration checkpoint (2027-01-01)
 
 Mixed c26f591 Core Linux/Windows passed at inspection; Java running, repository passed; native storage compile 53155744833 provisioning. Add synchronous owner-thread Storage::ImportRegionalMapArchive integration path: reject busy/old/aliased/world conflicts, use current trusted directory and verified publication, register inventory and existing Framework callback, revoke workspace deletion grant, preserve final on uncertain publication/registration and verified idempotence. No downloader/obsolete deletion; UI must later split I/O and reserve storage before use. Add native storage callback fixture and real packed Latvia boundary regression; dedicated compile gate path filter expanded, runtime test execution and actual MWM still pending. No APK.

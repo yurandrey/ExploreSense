@@ -7,8 +7,6 @@
 #include "storage/country_decl.hpp"
 #include "storage/country_info_getter.hpp"
 #include "storage/storage.hpp"
-#include "storage/resource_regions.hpp"
-#include <array>
 
 #include "geometry/mercator.hpp"
 #include "geometry/point2d.hpp"
@@ -202,23 +200,6 @@ UNIT_TEST(CountryInfoGetter_GetLimitRectForLeafSingleMwm)
                                          -4.393187 /* maxY */};
 
   TEST(AlmostEqualAbs(boundingBox, expectedBoundingBox, kRectCompareEpsilon), ());
-}
-
-UNIT_TEST(CountryInfoGetter_ResourceRegionSelection)
-{
-  Storage storage;
-  auto reader = CountryInfoReader::CreateCountryInfoReader(GetPlatform());
-  TEST(reader != nullptr, ());
-  std::array<CountryId, 2> const selection{"Latvia", "Latvia"};
-  auto const result = ResolveResourceRegions(storage, *reader, selection);
-  TEST_EQUAL(result.mapVersion, storage.GetCurrentDataVersion(), ());
-  TEST_EQUAL(result.leafIds, (CountriesVec{"Latvia"}), ());
-  TEST_EQUAL(result.demRegions.size(), 1, ());
-  auto const & tiles = result.demRegions.front().tiles;
-  TEST(std::find(tiles.begin(), tiles.end(), terrain::TileKey(56,24)) != tiles.end(), ());
-  TEST(std::find(tiles.begin(), tiles.end(), terrain::TileKey(0,0)) == tiles.end(), ());
-  TEST(std::is_sorted(tiles.begin(), tiles.end(), terrain::TileKeyLess{}), ());
-  TEST(std::adjacent_find(tiles.begin(), tiles.end()) == tiles.end(), ());
 }
 
 UNIT_TEST(CountryInfoGetter_RegionRects)

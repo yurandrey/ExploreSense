@@ -17,7 +17,7 @@ permissions:
   contents: read
 jobs:
   storage:
-    name: Native CoMaps resource storage (Linux compile)
+    name: Native CoMaps resource storage (Linux integration)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -48,20 +48,40 @@ jobs:
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: exploresense-resource-storage-native
-      - name: Build actual CoMaps storage target
+      - name: Build actual CoMaps storage and focused integration tests
         shell: bash
         env:
           CMAKE_CONFIG: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_UNITY_BUILD=OFF
         run: |
           set -euo pipefail
-          tools/unix/build_omim.sh -r -n 2 -p "$RUNNER_TEMP/es-storage" storage 2>&1 | tee "$RUNNER_TEMP/es-storage-build.log"
+          tools/unix/build_omim.sh -R -n 2 -p "$RUNNER_TEMP/es-storage" exploresense_resource_storage_tests 2>&1 | tee "$RUNNER_TEMP/es-storage-build.log"
           find "$RUNNER_TEMP/es-storage" -type f -name libstorage.a -print | grep .
           find "$RUNNER_TEMP/es-storage" -type f -name 'resource_regions.cpp.o' -print | grep .
-      - name: Retain native compilation log
+      - name: Run both mandatory resource tests offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          build="$RUNNER_TEMP/es-storage/omim-build-relwithdebinfo"
+          binary="$build/exploresense_resource_storage_tests"
+          test -x "$binary"
+          mkdir -p "$RUNNER_TEMP/es-storage-test-data"
+          "$binary" --list_tests | tee "$RUNNER_TEMP/es-storage-test-list.log"
+          grep -Fx 'resource_archive_tests.cpp::StorageTest_RegionalArchiveRegistration' "$RUNNER_TEMP/es-storage-test-list.log"
+          grep -Fx 'resource_archive_tests.cpp::CountryInfoGetter_ResourceRegionSelection' "$RUNNER_TEMP/es-storage-test-list.log"
+          sudo unshare --net -- runuser -u "$(id -un)" -- "$binary" \
+            --data_path="$RUNNER_TEMP/es-storage-test-data/" \
+            --user_resource_path="$GITHUB_WORKSPACE/data/" 2>&1 | tee "$RUNNER_TEMP/es-storage-test.log"
+          grep -F 'Running resource_archive_tests.cpp::StorageTest_RegionalArchiveRegistration' "$RUNNER_TEMP/es-storage-test.log"
+          grep -F 'Running resource_archive_tests.cpp::CountryInfoGetter_ResourceRegionSelection' "$RUNNER_TEMP/es-storage-test.log"
+          grep -F 'All tests passed.' "$RUNNER_TEMP/es-storage-test.log"
+      - name: Retain native compilation and test logs
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: exploresense-resource-storage-build-log
-          path: ${{ runner.temp }}/es-storage-build.log
+          path: |
+            ${{ runner.temp }}/es-storage-build.log
+            ${{ runner.temp }}/es-storage-test-list.log
+            ${{ runner.temp }}/es-storage-test.log
           if-no-files-found: warn
           retention-days: 14
