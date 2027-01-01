@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Android regional review integration checkpoint (2027-01-01)
+
+Previous 53174290457 emulator passed the 22-case batch gate; dd7c500 Core 53175476941 all three passed. Request new emulator at the pinned descriptor staging source checkpoint to exercise extended region review/selection, changed manifest rejection, missing product handling and selected batch import with shared native pin opener. Retain all 22 mandatory cases and packaged geoid audit. CI-only, no user APK; actual Android map registration and provider output still pending.
+
 ## Pinned descriptor map staging (2027-01-01)
 
 Add shared reviewed manifest descriptor opener, reuse it in all four Android archive selection/import entrypoints. Worker-side StageMapArchiveDescriptor checks pin and trusted catalog, copies only selected map to private stage and returns move-only prepared capability without retaining document or callback. Cooperative checkpoints on stage writes, flush boundary, readback and before/after independent validator (validator itself remains synchronous). Owner still must revalidate storage/catalog and publish/register. Native descriptor regression covers changed pin, invalid index, cancellation after validator, cleanup and commit after caller closes descriptor. Android map registration bridge/UI and real MWM qualification pending. No new Android request while prior run active; new Core pending.
