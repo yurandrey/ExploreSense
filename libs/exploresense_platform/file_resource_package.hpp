@@ -41,6 +41,25 @@ DemArchiveExportResult ExportSelectedDemArchive(std::filesystem::path const & ro
     terrain::Sha256Digest const & boundaryDigest,std::uint64_t mapVersion,
     std::string const & license,std::string const & attribution,std::stop_token stop={});
 
+// Each explicitly selected product has an independent immutable source
+// identity. Both can contribute the same geographic tile to one archive.
+struct DemArchiveSource
+{
+  std::filesystem::path root;
+  terrain::Sha256Digest reviewedIdentity;
+  std::string license,attribution;
+};
+struct CombinedDemArchiveExportResult
+{
+  TerrainPublication publication;
+  std::vector<terrain::DemArchivePlan> plans;
+};
+CombinedDemArchiveExportResult ExportCombinedDemArchive(
+    std::optional<DemArchiveSource> const & fine,std::optional<DemArchiveSource> const & coarse,
+    std::filesystem::path const & target,std::span<NamedDemArchiveRegion const> regions,
+    terrain::CoveragePurpose purpose,terrain::Sha256Digest const & boundaryDigest,
+    std::uint64_t mapVersion,std::stop_token stop={});
+
 // Single encoded DEM resource in an already initialized matching ESD4
 // dataset. Canonical convention: provider Copernicus, record key is
 // TileKey::RecordName(), metadata key dataset.esd, matching version.

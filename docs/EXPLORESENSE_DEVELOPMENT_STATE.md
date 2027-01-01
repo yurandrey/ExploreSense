@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Combined DEM archives and regression repairs (2027-01-01)
+
+e31a889 Core 53149738507 Linux failed GCC temporary vector dangling-pointer warning; Windows 27/28 passed, multi-record test combined identity and unrepresentable 234.5 m exact-height check. Name expected region vector, separate strict identity and <=0.100001 m height tolerance. Refactor DEM export preparation and add combined GLO30/GLO90 archive with independent reviewed leases and resource routing, shared region table, product-specific metadata and exact identity tests. Existing batch import selects each product from combined archive. Quota is part of ESD4 binding, differing quota needs explicit verified rebinding/new format, not implemented. New checks pending; no APK.
+
 ## Multi-record archive integration regressions (2027-01-01)
 
 Extend real native archive tests to export/import two distinct encoded DEM records, compare exact catalog identity, fail preflight on conflict at later index before publishing first, distinguish valid outer ZIP hash from malformed second native record, report partial first publication and resume with the corrected archive. No behavior changes or APK; new CI pending.

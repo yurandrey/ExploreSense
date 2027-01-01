@@ -487,7 +487,22 @@ TerrainPublication ExportResourceArchiveFile(fs::path const & target,
   return PublishWithoutReplacement(stage,target,stop);
 }
 
-DemArchiveExportResult ExportSelectedDemArchive(fs::path const & root,fs::path const & target,
+namespace
+{
+struct DemExportLease
+{
+  std::shared_ptr<FileTerrainDirectory> directory;
+  CopernicusCatalog catalog;
+  explicit DemExportLease(fs::path const & root,std::stop_token stop)
+    :directory(std::make_shared<FileTerrainDirectory>(root)),catalog(directory,0,stop)
+  {}
+};
+struct PreparedDemExport
+{
+  api::ResourcePackage package;
+  DemArchivePlan plan;
+};
+PreparedDemExport PrepareDemExport(DemExportLease const & source,
     std::span<NamedDemArchiveRegion const> regions,CoveragePurpose purpose,
     Sha256Digest const & reviewedIdentity,Sha256Digest const & boundaryDigest,
     std::uint64_t mapVersion,std::string const & license,std::string const & attribution,
@@ -496,8 +511,8 @@ DemArchiveExportResult ExportSelectedDemArchive(fs::path const & root,fs::path c
   CheckCancelled(stop);
   if(regions.empty() || regions.size()>api::kMaxPackageRegions)
     throw std::invalid_argument("Invalid regional archive selection");
-  auto directory=std::make_shared<FileTerrainDirectory>(root);
-  CopernicusCatalog catalog(directory,0,stop);
+  auto const & catalog=source.catalog;
+  auto const & directory=source.directory;
   if(catalog.ContentIdentity()!=reviewedIdentity)
     throw std::runtime_error("DEM export review is stale");
   std::vector<DemArchiveRegion> selected;
@@ -574,20 +589,91 @@ DemArchiveExportResult ExportSelectedDemArchive(fs::path const & root,fs::path c
     return std::pair(a.kind,a.key)<std::pair(b.kind,b.key);
   });
   (void)api::ValidateResourcePackage(package);
+  return {std::move(package),std::move(plan)};
+}
+
+TerrainPublication PublishDemExport(fs::path const & target,api::ResourcePackage const & package,
+    FileTerrainDirectory const * fine,FileTerrainDirectory const * coarse,std::stop_token stop)
+{
   std::shared_ptr<IHeightBlockReader const> current;
   std::size_t currentIndex=package.resources.size();
-  auto const published=ExportResourceArchiveFile(target,package,
+  return ExportResourceArchiveFile(target,package,
       [&](std::size_t index,std::uint64_t offset,std::span<std::uint8_t> bytes){
         if(index!=currentIndex)
         {
-          current=directory->Open(package.resources.at(index).key);
+          auto const & resource=package.resources.at(index);
+          bool const isFine=resource.kind==api::PackageKind::Dem30 ||
+              resource.kind==api::PackageKind::Dem30Metadata;
+          auto const * directory=isFine?fine:coarse;
+          if(!directory) throw std::runtime_error("Missing DEM export source");
+          current=directory->Open(resource.key);
           currentIndex=index;
-          if(!current || current->Size()!=package.resources[index].bytes)
+          if(!current || current->Size()!=resource.bytes)
             throw std::runtime_error("DEM export resource changed");
         }
         current->Read(offset,bytes);
       },stop);
-  return {published,std::move(plan)};
+}
+} // namespace
+
+DemArchiveExportResult ExportSelectedDemArchive(fs::path const & root,fs::path const & target,
+    std::span<NamedDemArchiveRegion const> regions,CoveragePurpose purpose,
+    Sha256Digest const & reviewedIdentity,Sha256Digest const & boundaryDigest,
+    std::uint64_t mapVersion,std::string const & license,std::string const & attribution,
+    std::stop_token stop)
+{
+  DemExportLease source(root,stop);
+  auto prepared=PrepareDemExport(source,regions,purpose,reviewedIdentity,boundaryDigest,mapVersion,
+      license,attribution,stop);
+  bool const fine=source.catalog.Manifest().Product()==CopernicusProduct::Glo30;
+  auto const result=PublishDemExport(target,prepared.package,fine?source.directory.get():nullptr,
+      fine?nullptr:source.directory.get(),stop);
+  return {result,std::move(prepared.plan)};
+}
+
+CombinedDemArchiveExportResult ExportCombinedDemArchive(
+    std::optional<DemArchiveSource> const & fine,std::optional<DemArchiveSource> const & coarse,
+    fs::path const & target,std::span<NamedDemArchiveRegion const> regions,CoveragePurpose purpose,
+    Sha256Digest const & boundaryDigest,std::uint64_t mapVersion,std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if(!fine && !coarse) throw std::invalid_argument("No selected DEM product");
+  // Nonblocking cooperative leases, fixed product order. Keep both
+  // sources leased through the entire preparation and final readback.
+  std::optional<DemExportLease> fineLease,coarseLease;
+  if(fine)
+  {
+    fineLease.emplace(fine->root,stop);
+    if(fineLease->catalog.Manifest().Product()!=CopernicusProduct::Glo30)
+      throw std::invalid_argument("Wrong GLO30 export source");
+  }
+  if(coarse)
+  {
+    coarseLease.emplace(coarse->root,stop);
+    if(coarseLease->catalog.Manifest().Product()!=CopernicusProduct::Glo90)
+      throw std::invalid_argument("Wrong GLO90 export source");
+  }
+  api::ResourcePackage package{boundaryDigest,mapVersion,{},{}};
+  CombinedDemArchiveExportResult out{TerrainPublication::AlreadyExists,{}};
+  auto add=[&](DemExportLease const & lease,DemArchiveSource const & descriptor){
+    auto prepared=PrepareDemExport(lease,regions,purpose,descriptor.reviewedIdentity,
+        boundaryDigest,mapVersion,descriptor.license,descriptor.attribution,stop);
+    if(package.regions.empty()) package.regions=std::move(prepared.package.regions);
+    else if(package.regions!=prepared.package.regions)
+      throw std::runtime_error("DEM export region tables differ");
+    for(auto & resource:prepared.package.resources)
+      package.resources.push_back(std::move(resource));
+    out.plans.push_back(std::move(prepared.plan));
+  };
+  if(fine) add(*fineLease,*fine);
+  if(coarse) add(*coarseLease,*coarse);
+  std::sort(package.resources.begin(),package.resources.end(),[](auto const & a,auto const & b){
+    return std::pair(a.kind,a.key)<std::pair(b.kind,b.key);
+  });
+  (void)api::ValidateResourcePackage(package);
+  out.publication=PublishDemExport(target,package,fineLease?fineLease->directory.get():nullptr,
+      coarseLease?coarseLease->directory.get():nullptr,stop);
+  return out;
 }
 
 namespace

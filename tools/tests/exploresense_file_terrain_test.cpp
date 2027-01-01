@@ -50,10 +50,11 @@ struct Temp
 class FlatGrid final : public IRegularNodeGrid
 {
 public:
-  FlatGrid(TileKey key,double height) : m_key(key),m_height(height) {}
+  FlatGrid(TileKey key,double height,CopernicusProduct product=CopernicusProduct::Glo90)
+    :m_key(key),m_height(height),m_product(product) {}
   Datum GetDatum() const override { return Datum::Egm2008; }
-  std::size_t Rows() const override { return CopernicusRows(CopernicusProduct::Glo90); }
-  std::size_t Columns() const override { return CopernicusColumns(CopernicusProduct::Glo90,m_key); }
+  std::size_t Rows() const override { return CopernicusRows(m_product); }
+  std::size_t Columns() const override { return CopernicusColumns(m_product,m_key); }
   double LatitudeAt(std::size_t row) const override
   { return m_key.South()+1-static_cast<double>(row)/static_cast<double>(Rows()-1); }
   double LongitudeAt(std::size_t col) const override
@@ -62,6 +63,7 @@ public:
 private:
   TileKey m_key;
   double m_height;
+  CopernicusProduct m_product;
 };
 }
 int main()
@@ -152,8 +154,9 @@ int main()
         "Export actual selected regional DEM without unrelated records");
     auto const regionalArchive=OpenResourceArchiveFile(regionalPath);
     auto const & regionalManifest=regionalArchive.Manifest();
-    Check(regionalManifest.regions==std::vector<api::PackageRegion>{
-        {"Region A","A"},{"Region B","B"},{"Region C","C"}} &&
+    std::vector<api::PackageRegion> const expectedRegions{
+        {"Region A","A"},{"Region B","B"},{"Region C","C"}};
+    Check(regionalManifest.regions==expectedRegions &&
         regionalManifest.resources.size()==2 &&
         regionalManifest.resources[0].regions==std::vector<std::uint32_t>{0,1} &&
         regionalManifest.resources[1].regions==std::vector<std::uint32_t>{0,1},
@@ -162,6 +165,61 @@ int main()
         CoveragePurpose::Interior,emptyIdentity,portable_hash::Sha256(meta),261105,
         "Copernicus DEM","Copernicus");},"Reject stale regional review");
     Check(!fs::exists(parent/"stale.espack"),"Stale review publishes nothing");
+    auto const fineRoot=parent/"fine-source";
+    fs::create_directory(fineRoot);
+    auto const fineManifest=CopernicusManifest::Create(CopernicusProduct::Glo30,
+        CopernicusLayout::ClosedDged,u"fixture",u"synthetic test",128*1024*1024);
+    Check(InitializeTerrainDataset(fineRoot,fineManifest)==TerrainPublication::Published &&
+        PublishTerrainTile(fineRoot,key,FlatGrid(key,456.2,CopernicusProduct::Glo30))==
+            TerrainPublication::Published,"Prepare detailed DEM source");
+    auto const fineIdentity=[&]{
+      auto dir=std::make_shared<FileTerrainDirectory>(fineRoot);
+      return CopernicusCatalog(dir,0).ContentIdentity();
+    }();
+    DemArchiveSource const fineSource{fineRoot,fineIdentity,"Copernicus DEM","Copernicus"};
+    DemArchiveSource const coarseSource{root,populatedIdentity,"Copernicus DEM","Copernicus"};
+    auto const combinedPath=parent/"both-products.espack";
+    auto const combined=ExportCombinedDemArchive(fineSource,coarseSource,combinedPath,
+        selectedRegions,CoveragePurpose::Interior,portable_hash::Sha256(meta),261105);
+    Check(combined.publication==TerrainPublication::Published && combined.plans.size()==2 &&
+        combined.plans[0].product==CopernicusProduct::Glo30 &&
+        combined.plans[1].product==CopernicusProduct::Glo90,"Export both DEM products");
+    auto const combinedArchive=OpenResourceArchiveFile(combinedPath);
+    auto const & combinedResources=combinedArchive.Manifest().resources;
+    Check(combinedArchive.Manifest().regions==expectedRegions && combinedResources.size()==4 &&
+        combinedResources[0].kind==api::PackageKind::Dem30 &&
+        combinedResources[1].kind==api::PackageKind::Dem90 &&
+        combinedResources[0].key==combinedResources[1].key &&
+        combinedResources[2].kind==api::PackageKind::Dem30Metadata &&
+        combinedResources[3].kind==api::PackageKind::Dem90Metadata,
+        "Combined package retains both tile resolutions and matching metadata");
+    auto const combinedFineTarget=parent/"combined-fine";
+    auto const combinedCoarseTarget=parent/"combined-coarse";
+    fs::create_directory(combinedFineTarget);fs::create_directory(combinedCoarseTarget);
+    Check(InitializeTerrainDataset(combinedFineTarget,fineManifest)==TerrainPublication::Published &&
+        InitializeTerrainDataset(combinedCoarseTarget,manifest)==TerrainPublication::Published,
+        "Initialize both destination datasets");
+    std::array<std::size_t,1> const fineSelection{0},coarseSelection{1};
+    Check(ImportSelectedDemArchive(combinedFineTarget,combinedArchive,fineSelection).state==
+          DemBatchState::Complete &&
+        ImportSelectedDemArchive(combinedCoarseTarget,combinedArchive,coarseSelection).state==
+          DemBatchState::Complete,"Import resolutions independently from same archive");
+    {
+      auto dir=std::make_shared<FileTerrainDirectory>(combinedFineTarget);
+      CopernicusCatalog catalog(dir,0);
+      Check(catalog.ContentIdentity()==fineIdentity,"Fine product preserved exactly");
+    }
+    {
+      auto dir=std::make_shared<FileTerrainDirectory>(combinedCoarseTarget);
+      CopernicusCatalog catalog(dir,0);
+      Check(catalog.ContentIdentity()==populatedIdentity,"Coarse product preserved exactly");
+    }
+    Reject([&]{(void)ExportCombinedDemArchive(coarseSource,std::nullopt,parent/"wrong-slot.espack",
+        selectedRegions,CoveragePurpose::Interior,portable_hash::Sha256(meta),261105);},
+        "Reject wrong combined product slot");
+    Reject([&]{(void)ExportCombinedDemArchive(std::nullopt,std::nullopt,parent/"no-product.espack",
+        selectedRegions,CoveragePurpose::Interior,portable_hash::Sha256(meta),261105);},
+        "Reject empty combined product selection");
     auto const batchRoot=parent/"batch-dem";
     fs::create_directory(batchRoot);
     Check(InitializeTerrainDataset(batchRoot,manifest)==TerrainPublication::Published,
@@ -211,9 +269,10 @@ int main()
     {
       auto dir=std::make_shared<FileTerrainDirectory>(multiTarget);
       CopernicusCatalog catalog(dir,0);
-      Check(catalog.ContentIdentity()==multiIdentity &&
-          std::abs(catalog.Sample(other,10,10).heightMeters-234.5)<1e-8,
-          "Both records retained with exact dataset identity");
+      Check(catalog.ContentIdentity()==multiIdentity,"Both records retained with exact dataset identity");
+      auto const sample=catalog.Sample(other,10,10);
+      Check(sample.IsAvailable() && std::abs(sample.heightMeters-234.5)<=0.100001,
+          "Second record height within DEM quantization tolerance");
     }
     auto const lateConflict=parent/"late-conflict";
     fs::create_directory(lateConflict);
