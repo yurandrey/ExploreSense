@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Split map stage compiler repair (2027-01-01)
+
+f468c73 Core 53157624795 Windows passed; Linux and Java direct native build failed GCC -Werror=dangling-reference on reference-returning map metadata validator with temporary stop_token. Return a bounded map metadata value (single verified region membership), use named value in both callers; no map payload copy or validation change. Retry through normal push checks. Native worker-to-owner integration still pending; repository 53157898026 passed. No APK.
+
 ## Actual worker-to-owner map import integration fixture (2027-01-01)
 
 8fceeb5 native compile 53156528995 passed. Extend focused registration test to stage on a separately launched std::async worker, ensure no final file or inventory before commit, discard cancelled stage without callback, then publish and register on original Storage owner thread and verify synchronous repeat. Worker captures immutable descriptor/archive only, never calls Storage. Test fixture is still synthetic MWM bytes, not a Framework render test. Core and native integration pending; no APK.

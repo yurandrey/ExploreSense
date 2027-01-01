@@ -700,7 +700,7 @@ MapArchiveExportResult ExportSelectedMapArchive(fs::path const & target,
 
 namespace
 {
-api::PackageResource const & ValidateMapArchiveInput(MapArchiveFile const & destination,
+api::PackageResource ValidateMapArchiveInput(MapArchiveFile const & destination,
     api::ResourceZip const & archive,std::size_t index,std::stop_token stop)
 {
   CheckCancelled(stop);
@@ -756,7 +756,7 @@ PreparedMapArchive & PreparedMapArchive::operator=(PreparedMapArchive &&) noexce
 PreparedMapArchive StageMapArchiveFile(MapArchiveFile const & destination,
     api::ResourceZip const & archive,std::size_t index,std::stop_token stop)
 {
-  auto const & resource=ValidateMapArchiveInput(destination,archive,index,stop);
+  auto const resource=ValidateMapArchiveInput(destination,archive,index,stop);
   if(destination.catalogPin.empty() || !IsMissing(destination.path))
     throw std::runtime_error("Split map import requires a pinned new destination");
   auto stage=VerifyMapStage(destination,archive,index,resource,stop);
@@ -785,7 +785,7 @@ TerrainPublication PublishPreparedMapArchive(PreparedMapArchive prepared,
 TerrainPublication ImportMapArchiveFile(MapArchiveFile const & destination,
     api::ResourceZip const & archive,std::size_t index,std::stop_token stop)
 {
-  auto const & resource=ValidateMapArchiveInput(destination,archive,index,stop);
+  auto const resource=ValidateMapArchiveInput(destination,archive,index,stop);
   auto const & path=destination.path;
   if(!IsMissing(path))
   {
