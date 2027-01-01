@@ -80,13 +80,19 @@ jobs:
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: exploresense-emulator-x86_64
+      - name: Stage the qualified geoid for the offline APK
+        run: |
+          bash tools/unix/stage_exploresense_geoid.sh "$RUNNER_TEMP/exploresense-geoid-assets"
+          echo "EXPLORESENSE_GEOID_ASSETS=$RUNNER_TEMP/exploresense-geoid-assets" >> "$GITHUB_ENV"
       - name: Build debug application and instrumentation APKs (CI only)
         working-directory: android
         env:
           CMAKE_C_COMPILER_LAUNCHER: ccache
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
         run: |
-          bash ../tools/unix/gradle_retry_429.sh -Px86_64 -PdisableHWAsan -Pnjobs=2 :app:assembleWebDebug :app:assembleWebDebugAndroidTest
+          bash ../tools/unix/gradle_retry_429.sh -Px86_64 -PdisableHWAsan -Pnjobs=2 -PexploreSenseGeoidAssets="$EXPLORESENSE_GEOID_ASSETS" :app:assembleWebDebug :app:assembleWebDebugAndroidTest
+      - name: Verify real immutable geoid in application APK
+        run: python3 tools/unix/audit_bundled_geoid.py android/app/build/outputs/apk/web/debug "$EXPLORESENSE_GEOID_ASSETS/geoid"
       - name: Boot emulator and run real Android tests
         env:
           CMAKE_C_COMPILER_LAUNCHER: ccache

@@ -88,3 +88,7 @@ Run 52888662990 completed the actual application and instrumentation APK builds,
 ## First real ART results and next repair (2027-01-01)
 
 53123621698 runner dependency resolved startup: artifact 18396540327 XML has 15 NativeTerrainBridgeTest cases, 14 passed and nativeGeoidCachePreservesDatumAndInvalidates failed on the noncanonical temporary fixture path. Canonicalize its test directory rather than weakening resource alias checks. Three AndroidTerrainIntegrationTest cases absent; explicitly add androidTest Java directory and select the terrain package rather than comma-delimited classes. These are targeted discovery repairs, cause of absent class not fully proven. Keep existing required 18-case gate; no Android acceptance yet.
+
+## Packaged real geoid checkpoint (2027-01-01)
+
+Previous 53126311557 passed all 18 required ART cases. For next emulator checkpoint explicitly acquire pinned geoid on host, stage immutable resource and metadata outside source tree, pass the same Gradle property to both assemble and connected tests. Audit actual WebDebug APK(s) for exactly one stored geoid asset of exact length/hash and preserved provenance/sidecars. New mandatory bundledGeoidService runs in airplane mode using actual APK range, checks independent upstream node reference values within 0.5 m (cubic fit), share lifetime, no extra disk copy and no runtime install transfer. Existing private fallback test uses separate test APK AssetManager to exercise genuinely absent bundled resource; strict 19-case report gate. No user-distributable APK. CI still pending.

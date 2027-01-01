@@ -34,6 +34,8 @@ public final class GeoidData
   private static app.organicmaps.sdk.terrain.NativeTerrain.Geoid ensureBundled(Context context)
       throws IOException
   {
+    if(Thread.currentThread().isInterrupted())
+      throw new java.io.InterruptedIOException("Geoid read cancelled");
     String apk=context.getApplicationInfo().sourceDir;
     if(bundled!=null && apk.equals(bundledApk)) return bundled;
     releaseCache();
@@ -41,8 +43,14 @@ public final class GeoidData
     {
       if(descriptor.getDeclaredLength()!=18671480L)
         throw new IOException("Invalid packaged geoid length");
-      bundled=app.organicmaps.sdk.terrain.NativeTerrain.openBundledGeoid(
+      var opened=app.organicmaps.sdk.terrain.NativeTerrain.openBundledGeoid(
           new File(apk),descriptor.getStartOffset(),descriptor.getDeclaredLength());
+      if(Thread.currentThread().isInterrupted())
+      {
+        opened.close();
+        throw new java.io.InterruptedIOException("Geoid read cancelled");
+      }
+      bundled=opened;
       bundledApk=apk;
       return bundled;
     }
@@ -103,7 +111,8 @@ public final class GeoidData
   /** No background acquisition: only an explicit download action calls this. */
   public static synchronized boolean install(Context context,BooleanSupplier stop) throws IOException
   {
-    if(hasBundled(context)) { ensureBundled(context);return false; }
+    TerrainVisibility.check(stop);
+    if(hasBundled(context)) { ensureBundled(context);TerrainVisibility.check(stop);return false; }
     CACHE.close();
     boolean created=Egm2008Resource.install(directory(context),url->open(url,stop),stop);
     CACHE.verify(Egm2008Resource.destination(directory(context)));

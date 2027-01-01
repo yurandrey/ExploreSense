@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 : "${ANDROID_HOME:?Android SDK required}"
 : "${RUNNER_TEMP:?Isolated CI runner required}"
+: "${EXPLORESENSE_GEOID_ASSETS:?Qualified staged geoid required}"
 out="$RUNNER_TEMP/exploresense-emulator"
 mkdir -p "$out"
 export ANDROID_SERIAL=emulator-5554
@@ -67,7 +68,7 @@ done
 rm -rf android/app/build/outputs/androidTest-results/connected
 (
   cd android
-  ./gradlew -Px86_64 -PdisableHWAsan -Pnjobs=2 \
+  ./gradlew -Px86_64 -PdisableHWAsan -Pnjobs=2 -PexploreSenseGeoidAssets="$EXPLORESENSE_GEOID_ASSETS" \
     :app:connectedWebDebugAndroidTest \
     -Pandroid.testInstrumentationRunnerArguments.package=app.organicmaps.terrain
 ) 2>&1 | tee "$out/instrumentation.log"

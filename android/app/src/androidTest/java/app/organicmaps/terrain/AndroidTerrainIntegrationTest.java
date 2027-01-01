@@ -14,7 +14,7 @@ import org.junit.runner.RunWith;
 import static org.junit.Assert.*;
 
 /** Real application context, Android private storage, SharedPreferences,
- * ContentResolver and ART/JNI. Uses only synthetic offline data. */
+ * ContentResolver and ART/JNI. Synthetic DEM plus the real pinned offline geoid. */
 @RunWith(AndroidJUnit4.class)
 public final class AndroidTerrainIntegrationTest
 {
@@ -23,8 +23,16 @@ public final class AndroidTerrainIntegrationTest
     Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
     File root=new File(target.getCacheDir(),"geoid-ci-"+UUID.randomUUID());
     assertTrue(root.mkdir());
+    // Preserve the explicit unbundled-development fallback test without
+    // masking or changing the real application's packaged resource.
+    Context testApk=InstrumentationRegistry.getInstrumentation().getContext();
     Context context=new android.content.ContextWrapper(target)
-    { @Override public File getFilesDir() { return root; } };
+    {
+      @Override public File getFilesDir() { return root; }
+      @Override public android.content.res.AssetManager getAssets() { return testApk.getAssets(); }
+    };
+    var assets=context.getAssets().list("geoid");
+    assertTrue(assets==null || !java.util.Arrays.asList(assets).contains("egm2008-5.esg"));
     var point=new TerrainGeometry.Point(60.025,30.025);
     var ellipsoid=new HeightReference.Height(123,TerrainGrid.Datum.WGS84_ELLIPSOID);
     var normalized=new HeightReference.Height(20,TerrainGrid.Datum.EGM2008);
@@ -44,6 +52,47 @@ public final class AndroidTerrainIntegrationTest
       assertEquals(GeoidData.State.DAMAGED,GeoidData.state(context));
       assertThrows(java.io.IOException.class,()->GeoidData.normalize(context,ellipsoid,point));
       assertTrue(file.isFile());
+    }
+    finally { GeoidData.releaseCache(); }
+  }
+
+  @Test public void bundledGeoidService() throws Exception
+  {
+    Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
+    File root=new File(target.getCacheDir(),"bundled-geoid-ci-"+UUID.randomUUID());
+    assertTrue(root.mkdir());
+    Context context=new android.content.ContextWrapper(target)
+    { @Override public File getFilesDir() { return root; } };
+    GeoidData.releaseCache();
+    try
+    {
+      assertEquals(1,android.provider.Settings.Global.getInt(context.getContentResolver(),
+          android.provider.Settings.Global.AIRPLANE_MODE_ON));
+      try(var fd=context.getAssets().openFd("geoid/egm2008-5.esg"))
+      { assertEquals(18671480L,fd.getDeclaredLength()); }
+      assertEquals(GeoidData.State.READY,GeoidData.state(context));
+      var height=new HeightReference.Height(123,TerrainGrid.Datum.WGS84_ELLIPSOID);
+      // Independent original PGM node values: cubic interpolation is
+      // not necessarily exact at the nodes, so allow 0.5 m here.
+      double[][] reference={{0,0,17.226},{90,0,14.898},{-90,0,-30.15},
+          {51.5,0,45.921},{60,24,19.119}};
+      try(var pinned=GeoidData.openTrackSnapshot(context))
+      {
+        for(var row:reference)
+        {
+          var point=new TerrainGeometry.Point(row[0],row[1]);
+          var result=GeoidData.normalize(context,height,point);
+          assertEquals(TerrainGrid.Datum.EGM2008,result.datum());
+          assertEquals(123-row[2],result.meters(),.5);
+          assertEquals(result.meters(),pinned.orthometricHeight(row[0],row[1],123),1e-8);
+        }
+        GeoidData.releaseCache();
+        assertEquals(123-17.226,pinned.orthometricHeight(0,0,123),.5);
+      }
+      assertFalse(GeoidData.install(context,()->false));
+      assertEquals(GeoidData.State.READY,GeoidData.state(context));
+      assertFalse("No persistent duplicate geoid",new File(root,"geoid").exists());
+      assertEquals(0,root.list().length);
     }
     finally { GeoidData.releaseCache(); }
   }

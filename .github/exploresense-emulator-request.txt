@@ -1,1 +1,1 @@
-2027-01-01 V0.5 ART checkpoint: runner now executed 15 native bridge tests (14 passed, one aliased temporary geoid path); canonicalize fixture, explicitly include androidTest directory, select terrain package to discover app integration tests; retain mandatory 18-case gate. No user APK.
+2027-01-01 V0.5 bundled real EGM2008 checkpoint: previous 53126311557 passed 18 ART cases. Stage pinned archive, audit uncompressed exact APK asset and notices, require new real bundled offline test (19 total). No user APK.

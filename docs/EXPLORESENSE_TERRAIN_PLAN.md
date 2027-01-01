@@ -1,5 +1,9 @@
 # ExploreSense V0.5 — offline terrain
 
+## V0.5 — actual bundled EGM2008 integration checkpoint (2027-01-01)
+
+Baseline 7856421 Core and all 18 ART tests passed. Stage pinned original archive on build host, no Gradle/runtime fetch, verify exact qualified payload and audit actual uncompressed APK asset and sidecars. Mandatory new real resource instrumentation checks airplane mode, independent PGM reference nodes, shared handle and no persistent duplicate, with old private fixture isolated. Total 19 required ART cases. User APK, release inclusion and UI removal of legacy download remain pending. No claim of packaged runtime success until new run finishes.
+
 ## V0.5 — qualified EGM2008 and package-range access (2027-01-01)
 
 Core 53123621652 passed all three jobs, LOS explanation verified. Geoid qualification 53123621632 succeeded; inspected artifact 18395685994 contains original 4320x2161 PGM, Offset -108 Scale .003, worldfile and auxiliary XML. ESG1 bytes 18671480 SHA256 ed5f48396d060d756f261ffdc06b60a4d7eec8313410b7640bede748e023180f; PGM SHA256 96d55e88db186ddae892b00c5f8cc42a37cdac8ddb69b6de00af8c75dffb34a3. Add portable checked range reader, native pinned APK entry access and lazy GeoidData preference, share cached grid for track, no extraction or network when packaged, fail on damaged packaged asset. Opt-in build staging `-PexploreSenseGeoidAssets=/absolute/assets` with exact digest and manifest, noCompress esg. Prepare archive into assets/geoid; unbundled development builds retain private resource path until packaged integration verified. No current production APK contains this resource, no release submitted. Full APK check, packed resource licence review, automated staging and UI cleanup pending. Emulator 53123621698 still in progress at inspection. F-Droid target review in LICENSE_AUDIT.

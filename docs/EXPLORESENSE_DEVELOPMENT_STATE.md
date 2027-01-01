@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.5 — actual packaged geoid verification (2027-01-01)
+
+After 18-case ART success, request next emulator checkpoint with actual qualified EGM2008 staged by host from SHA-pinned archive and same Gradle property at build/test, audit stored APK entry and original metadata. New required bundledGeoidService validates real model in airplane mode, numeric references, shared lifetime and no file duplication; 19 cases, private synthetic fallback still tested via test APK assets. Cancellation guard in packaged loader. No public APK or release. Previous offline DEM transfer commit remains under separate Core Check. CI pending.
+
 ## V0.5 — verified Android baseline and offline DEM transfer (2027-01-01)
 
 7856421 Core 53126311551 all three jobs passed; Android 53126311557 required 18 real ART cases passed; repository 53126311516 passed. Add native CopyTerrainRecord for already encoded local DEM records, exact manifest binding/dual cooperative leases/committed quota, bounded streamed staging and full verification before publish, verified repeat, conflicts preserved. Tests exercise a separate local/dem workspace and damaged inputs. No Android SAF, bulk transaction, automatic migration or sync activation. New Core Check pending.
