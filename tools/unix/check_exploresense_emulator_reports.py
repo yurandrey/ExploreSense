@@ -30,7 +30,10 @@ reports = sorted(root.rglob("TEST-*.xml"))
 if not reports:
     raise SystemExit("No Android instrumentation XML results")
 for path in reports:
-    for case in ET.parse(path).iter("testcase"):
+    cases = list(ET.parse(path).iter("testcase"))
+    if not cases:
+        raise SystemExit(f"Zero Android tests executed: {path}; inspect emulator logcat")
+    for case in cases:
         key = (case.get("classname"), case.get("name"))
         if any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
             raise SystemExit(f"Failed/skipped Android test: {key}")

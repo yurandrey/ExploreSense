@@ -1,0 +1,45 @@
+name: ExploreSense Bundled Geoid Qualification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/unix/prepare_exploresense_geoid.py'
+      - '.github/workflows/geoid-bundle-check.yaml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Test preparation with synthetic archive
+        run: python3 tools/unix/prepare_exploresense_geoid.py --selftest
+      - name: Acquire and qualify pinned GeographicLib archive
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/egm2008-5.zip"
+          expected=408f05e0c04a9f2e17b9ea2d27123f936e9dea60128bb3411a272f8ddbe318dd
+          # Host build operation only. Do not add app network destinations.
+          # Accept identical pinned bytes, never an HTML response or repack.
+          for url in \
+            'https://downloads.sourceforge.net/project/geographiclib/geoids-distrib/egm2008-5.zip' \
+            'https://sourceforge.net/projects/geographiclib/files/geoids-distrib/egm2008-5.zip/download'; do
+            rm -f "$archive"
+            if curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+                --max-redirs 5 --connect-timeout 15 --max-time 120 --max-filesize 33554432 \
+                "$url" -o "$archive" && echo "$expected  $archive" | sha256sum --check; then
+              python3 tools/unix/prepare_exploresense_geoid.py "$archive" "$RUNNER_TEMP/qualified-geoid"
+              exit 0
+            fi
+          done
+          echo '::error::Pinned geoid archive unavailable or digest mismatch; no candidate produced'
+          exit 1
+      - name: Retain candidate resource and original notices for review
+        uses: actions/upload-artifact@v6
+        with:
+          name: exploresense-qualified-geoid
+          path: ${{ runner.temp }}/qualified-geoid/
+          if-no-files-found: error
+          retention-days: 14

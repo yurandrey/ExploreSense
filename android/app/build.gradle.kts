@@ -457,6 +457,8 @@ dependencies {
 
     // Test Dependencies
     androidTestImplementation(libs.androidx.test.junit)
+    // Explicit instrumentation runtime: the prior APK lacked AndroidJUnitRunner.
+    androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation(composeBom)
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)

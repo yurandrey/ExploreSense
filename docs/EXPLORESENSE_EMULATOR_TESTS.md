@@ -80,3 +80,7 @@ handler disabled and no pinned dependencies changed.
 ## Recovery of last boot failure (2027-01-01)
 
 Run 52888662990 completed the actual application and instrumentation APK builds, SDK image installation, AVD creation and KVM check, then stopped before boot/ART at `timeout 240 adb wait-for-device` with exit 127 / executable not found. Use explicit SDK platform-tools/adb, verify executable and version, expose SDK PATH to Gradle, start server before emulator and use bounded property probes plus explicit binary in cleanup. Retry justified by this concrete fix, not evidence of Android acceptance. Required report checker currently requires 18 real tests (supersedes earlier ten-case description). No user ARM64 APK or release requested.
+
+## Zero-test report diagnosed (2027-01-01)
+
+53120404562 successfully booted, installed APKs and ran connected Gradle task; downloaded report artifact 18393928519 contains testsuites tests=0 and logcat fatal ClassNotFoundException for androidx.test.runner.AndroidJUnitRunner at ActivityThread.initInstrumentation. Add explicit androidTestImplementation androidx.test:runner:1.7.0 compatible with ext:junit 1.3.0; retain all 18 required cases and fail explicitly on empty reports. Retry via marker. Actual resolution not yet confirmed.

@@ -1476,10 +1476,10 @@ int main()
         ridgeExplanation.firstObstructionIndex==6 &&
         ridgeExplanation.criticalObstructionIndex==6,
         "Single blocking sample explained as marker");
-  auto const & single=ridgeExplanation.obstructions.front();
-  Check(single.run.firstIndex==6 && single.run.lastIndex==6 &&
-        single.run.firstPoint==blockedLine.samples[6].point &&
-        single.minimumClearanceMeters==blockedLine.MinimumInteriorClearanceMeters(),
+  auto const & singleObstruction=ridgeExplanation.obstructions.front();
+  Check(singleObstruction.run.firstIndex==6 && singleObstruction.run.lastIndex==6 &&
+        singleObstruction.run.firstPoint==blockedLine.samples[6].point &&
+        singleObstruction.minimumClearanceMeters==blockedLine.MinimumInteriorClearanceMeters(),
         "Sightline marker geographic provenance");
   auto const ridgeReads=ridgeLine.Reads();
   (void)terrain::ExplainSightline(blockedLine);

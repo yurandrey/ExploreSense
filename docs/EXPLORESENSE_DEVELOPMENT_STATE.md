@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## V0.5 — test recovery and immutable geoid packaging preparation (2027-01-01)
+
+Sightline explanation Core 53122530777 failed on test local `single` name collision; rename. Retrieved prior emulator report artifact 18393928519: zero-test XML and fatal ClassNotFoundException for AndroidJUnitRunner, explicit runner dependency and fail-closed diagnostic, justified retry. Add deterministic offline pinned geoid archive preparation and independent qualification workflow; preserve original PGM, sidecar notices, SHA-256 and ESG1 checksum, no network in application, no change to runtime asset path until actual archive qualified. No user APK. Core, emulator and geoid qualification pending.
+
 ## V0.5 — approved obstacle explanations and bundled EGM2008 (2027-01-01)
 
 15b57bc Core 53120404690 passed Linux/Windows/Java. Emulator 53120404562 booted and connected Gradle task succeeded but required XML test gate found all 18 names absent; do not count as passed or blindly retry. User approved LOS obstruction highlight map/profile and separate gaps, first/critical blockers; new ExplainSightline groups sampled geographic runs without DEM reads, preserves conservative legacy status and provides blocked-with-gaps. User wants EGM2008 bundled in app (5-minute unchanged), replace separate runtime download after verified pinned archive/license and immutable packaged reader integration, avoid duplicate storage and startup blocking. No actual geoid payload or APK yet. New core tests pending.
