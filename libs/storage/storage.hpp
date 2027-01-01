@@ -32,10 +32,16 @@
 #include <list>
 #include <memory>
 #include <string>
+#include <stop_token>
 #include <unordered_map>
 #include <vector>
 
 #include "3party/ankerl/unordered_dense.h"
+
+namespace exploresense::api
+{
+class ResourceZip;
+}
 
 namespace storage_tests
 {
@@ -594,6 +600,14 @@ public:
   std::string GetWorkspaceMapOwner(CountryId const & countryId) const;
   bool DeleteOwnedWorkspaceMap(CountryId const & countryId, std::string const & token);
   void GetWorkspaceInstalledMaps(CountriesVec & maps) const;
+
+  // Synchronous owner-thread integration checkpoint, not a GUI action.
+  // Caller must keep the archive immutable. No downloads or version
+  // replacement; refuse active/pending map operations. A later UI must
+  // split worker verification from owner-thread commit under a reservation.
+  enum class MapArchiveInstallResult { Installed, AlreadyInstalled, NeedsReconciliation };
+  MapArchiveInstallResult ImportRegionalMapArchive(CountryId const & countryId,
+      exploresense::api::ResourceZip const & archive, size_t index, std::stop_token stop = {});
 
   // Returns true iff |countryId| is an inner node of the tree.
   bool IsInnerNode(CountryId const & countryId) const;

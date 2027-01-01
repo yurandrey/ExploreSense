@@ -4,6 +4,10 @@ on:
     branches: [main]
     paths:
       - 'libs/storage/resource_regions.*'
+      - 'libs/storage/storage.cpp'
+      - 'libs/storage/storage.hpp'
+      - 'libs/storage/storage_tests/**'
+      - 'libs/exploresense_platform/file_terrain.cpp'
       - 'libs/storage/CMakeLists.txt'
       - 'libs/exploresense_platform/file_resource_package.hpp'
       - 'libs/coding/sha1.cpp'

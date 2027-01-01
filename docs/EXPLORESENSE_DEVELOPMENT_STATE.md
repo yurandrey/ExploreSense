@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## CoMaps map archive registration checkpoint (2027-01-01)
+
+Mixed c26f591 Core Linux/Windows passed at inspection; Java running, repository passed; native storage compile 53155744833 provisioning. Add synchronous owner-thread Storage::ImportRegionalMapArchive integration path: reject busy/old/aliased/world conflicts, use current trusted directory and verified publication, register inventory and existing Framework callback, revoke workspace deletion grant, preserve final on uncertain publication/registration and verified idempotence. No downloader/obsolete deletion; UI must later split I/O and reserve storage before use. Add native storage callback fixture and real packed Latvia boundary regression; dedicated compile gate path filter expanded, runtime test execution and actual MWM still pending. No APK.
+
 ## Native resource storage compile gate (2027-01-01)
 
 Add separate Linux CI compiling the actual root CoMaps storage target (including resource_regions, platform archive code, coding/SHA1 and transitive native dependencies), using pinned submodules and existing native build setup, with map downloads and renderer resource generation skipped. This is a compilation checkpoint, not a real MWM import, polygon runtime fixture, full application link or APK. Future storage registration and actual packed-region tests remain necessary. Mixed export c26f591 Core 53155518397 pending at creation. Native storage check pending.

@@ -4,6 +4,10 @@
 #include "storage/storage.hpp"
 #include "storage/storage_defines.hpp"
 #include "storage/storage_helpers.hpp"
+#include "storage/resource_regions.hpp"
+#include "exploresense_platform/file_resource_package.hpp"
+#include "coding/sha1.hpp"
+#include <fstream>
 
 #include "storage/storage_tests/fake_map_files_downloader.hpp"
 #include "storage/storage_tests/helpers.hpp"
@@ -478,6 +482,59 @@ protected:
   TaskRunner runner;
   WritableDirChanger writableDirChanger;
 };
+
+UNIT_TEST(StorageTest_RegionalArchiveRegistration)
+{
+  namespace fs = std::filesystem;
+  namespace api = exploresense::api;
+  namespace es = exploresense::platform;
+  WritableDirChanger writableDirChanger("regional-archive-registration",
+      WritableDirChanger::SettingsDirPolicy::UseWritableDir);
+  auto const parent = fs::canonical(fs::u8path(GetPlatform().WritableDir()));
+  auto const source = parent / "source.mwm";
+  string const payload = "independent synthetic MWM fixture";
+  { std::ofstream out(source, std::ios::binary); out << payload; }
+  auto const sha = coding::SHA1::CalculateBase64(source.string());
+  string const json = "{\"id\":\"Countries\",\"v\":261105,\"g\":[{\"id\":\"ArchiveRegion\",\"s\":" +
+      strings::to_string(payload.size()) + ",\"sha1_base64\":\"" + sha + "\"}]}";
+  Storage storage(json, make_unique<TestMapFilesDownloader>());
+  size_t callbacks = 0;
+  storage.Init([&](CountryId const & id, LocalFilePtr const & file)
+  {
+    TEST_EQUAL(id, "ArchiveRegion", ());
+    TEST(file && file->OnDisk(MapFileType::Map), ());
+    TEST(storage.GetLatestLocalFile(id) == file, ());
+    ++callbacks;
+  }, [](CountryId const &, LocalFilePtr const &) { return false; });
+
+  auto const descriptor = DescribeMapArchiveDestination(storage, "ArchiveRegion", source);
+  std::array<es::MapArchiveFile, 1> const maps{descriptor};
+  std::array<api::PackageRegion, 1> const regions{api::PackageRegion{"ArchiveRegion", "ArchiveRegion"}};
+  auto const path = parent / "region.espack";
+  TEST(es::ExportSelectedMapArchive(path, regions, maps, {}, 261105).publication ==
+      es::TerrainPublication::Published, ());
+  auto const archive = es::OpenResourceArchiveFile(path);
+  using Result = Storage::MapArchiveInstallResult;
+  TEST(!storage.GetLatestLocalFile("ArchiveRegion"), ());
+  TEST(storage.ImportRegionalMapArchive("ArchiveRegion", archive, 0) == Result::Installed, ());
+  TEST_EQUAL(callbacks, 1, ());
+  TEST_EQUAL(storage.CountryStatusEx("ArchiveRegion"), Status::OnDisk, ());
+  auto const imported = storage.GetLatestLocalFile("ArchiveRegion");
+  TEST(imported && imported->ValidateIntegrity(), ());
+  TEST(storage.ImportRegionalMapArchive("ArchiveRegion", archive, 0) == Result::AlreadyInstalled, ());
+  TEST_EQUAL(callbacks, 1, ());
+  TEST(storage.GetWorkspaceMapOwner("ArchiveRegion").empty(), ());
+  TEST(!storage.IsDownloadInProgress(), ());
+  auto reject = [&](CountryId const & id, size_t index)
+  {
+    try { (void)storage.ImportRegionalMapArchive(id, archive, index); }
+    catch (std::invalid_argument const &) { return true; }
+    return false;
+  };
+  TEST(reject("Unknown", 0), ());
+  TEST(reject("ArchiveRegion", 1), ());
+  TEST_EQUAL(callbacks, 1, ());
+}
 
 UNIT_TEST(StorageTest_ParseIndexFile)
 {

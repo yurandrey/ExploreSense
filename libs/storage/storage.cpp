@@ -6,6 +6,7 @@
 #include "storage/downloader.hpp"
 #include "storage/map_files_downloader.hpp"
 #include "storage/storage_helpers.hpp"
+#include "storage/resource_regions.hpp"
 #include "storage/workspace_map_provenance.hpp"
 
 #include "platform/crypto/ed25519.hpp"
@@ -36,6 +37,7 @@
 
 #include <algorithm>
 #include <sstream>
+#include <stdexcept>
 
 namespace storage
 {
@@ -839,6 +841,84 @@ void Storage::GetWorkspaceInstalledMaps(CountriesVec & maps) const
   for (auto const & entry : m_localFiles)
     if (CanDeleteWorkspaceMap(entry.first))
       maps.push_back(entry.first);
+}
+
+Storage::MapArchiveInstallResult Storage::ImportRegionalMapArchive(CountryId const & countryId,
+    exploresense::api::ResourceZip const & archive, size_t index, std::stop_token stop)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  namespace fs = std::filesystem;
+  using exploresense::platform::TerrainPublication;
+  terrain::CheckCancelled(stop);
+  if (!m_didDownload || !m_willDelete || !m_downloader || m_currentVersion <= 0 ||
+      !IsLeaf(countryId) || IsWorldCountryID(countryId))
+    throw std::invalid_argument("Storage is not ready for regional archive import");
+  if (m_isCheckUpdatesRunning || m_hasPendingCountries || !IsIdleForCountriesApply() ||
+      IsDownloadInProgress() || !m_downloader->GetPendingRequests().IsEmpty())
+    throw std::runtime_error("Map storage is busy");
+  auto const & resources = archive.Manifest().resources;
+  if (index >= resources.size() || resources[index].kind != exploresense::api::PackageKind::Map ||
+      resources[index].key != countryId)
+    throw std::invalid_argument("Archive resource does not match the selected region");
+
+  // This initial path intentionally refuses version replacement, including
+  // aliases/fake countries. Never run the download completion path, which
+  // renames .ready files and may remove an older region.
+  auto const existing = GetLatestLocalFile(countryId);
+  if (existing && (existing->GetVersion() != m_currentVersion || existing->IsInBundle() ||
+                   !existing->OnDisk(MapFileType::Map)))
+    throw std::runtime_error("Existing map needs explicit replacement review");
+  if (m_localFilesForFakeCountries.count(CountryFile(countryId)) != 0)
+    throw std::runtime_error("Existing map alias requires review");
+
+  auto file = PreparePlaceForCountryFiles(m_currentVersion, m_dataDir, GetCountryFile(countryId));
+  if (!file)
+    throw std::runtime_error("Cannot prepare regional map directory");
+  auto const nativePath = fs::u8path(file->GetPath(MapFileType::Map));
+  auto const target = fs::canonical(nativePath.parent_path()) / nativePath.filename();
+  if (existing && fs::weakly_canonical(fs::u8path(existing->GetPath(MapFileType::Map))) != target)
+    throw std::runtime_error("Registered map path conflicts with import destination");
+  if (existing && !fs::is_regular_file(fs::symlink_status(target)))
+    throw std::runtime_error("Registered map is missing or aliased");
+  auto descriptor = DescribeMapArchiveDestination(*this, countryId, target);
+  auto const result = exploresense::platform::ImportMapArchiveFile(descriptor, archive, index, stop);
+  if (result == TerrainPublication::UnknownOutcome)
+    return MapArchiveInstallResult::NeedsReconciliation;
+  // A registered map that disappeared must not be silently recreated
+  // while the engine still holds its old MWM handle.
+  if (existing && result != TerrainPublication::AlreadyExists)
+    return MapArchiveInstallResult::NeedsReconciliation;
+
+  // Once publication succeeded, finish owner-thread bookkeeping even
+  // if cancellation arrives. An unregistered but verified final file
+  // (e.g. after a crash) is also adopted on a repeat import.
+  // An explicit user import is not a grant to sync to delete this map.
+  RevokeWorkspaceOwnership(countryId);
+  m_failedCountries.erase(countryId);
+  if (existing)
+  {
+    NotifyStatusChangedForHierarchy(countryId);
+    return MapArchiveInstallResult::AlreadyInstalled;
+  }
+  file->SyncWithDisk();
+  if (!file->OnDisk(MapFileType::Map) || file->GetSize(MapFileType::Map) != descriptor.bytes)
+    return MapArchiveInstallResult::NeedsReconciliation;
+  try
+  {
+    RegisterCountryFiles(file);
+    Platform::DisableBackupForFile(file->GetPath(MapFileType::Map));
+    DeleteCountryIndexes(*file);
+    m_didDownload(countryId, file);
+    NotifyStatusChangedForHierarchy(countryId);
+  }
+  catch (std::exception const & error)
+  {
+    // The verified final file is retained. The existing startup scan
+    // can reconcile it; do not delete data or report rollback.
+    LOG(LERROR, ("Archive map registration needs reconciliation", countryId, error.what()));
+    return MapArchiveInstallResult::NeedsReconciliation;
+  }
+  return MapArchiveInstallResult::Installed;
 }
 
 bool Storage::IsInnerNode(CountryId const & countryId) const
