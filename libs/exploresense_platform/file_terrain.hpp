@@ -18,13 +18,16 @@ namespace detail { struct LocalFileLock; }
 class FileTerrainDirectory final : public terrain::ICopernicusDirectory
 {
 public:
-  explicit FileTerrainDirectory(std::filesystem::path root);
+  // Optional synchronous checkpoint is retained by opened readers;
+  // its captures must outlive the directory and all readers.
+  explicit FileTerrainDirectory(std::filesystem::path root,std::function<void()> checkpoint={});
   std::vector<terrain::CatalogEntry> List(std::size_t limit) const override;
   std::shared_ptr<terrain::IHeightBlockReader const> Open(std::string const & name) const override;
   std::filesystem::path const & Root() const { return m_root; }
 private:
   std::filesystem::path m_root;
   std::shared_ptr<detail::LocalFileLock> m_lock;
+  std::function<void()> m_checkpoint;
 };
 
 enum class TerrainPublication { Published, AlreadyExists, UnknownOutcome };

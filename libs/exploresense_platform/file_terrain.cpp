@@ -252,8 +252,10 @@ TerrainPublication WriteTile(FileTerrainDirectory const & directory,CopernicusMa
 }
 }  // namespace
 
-FileTerrainDirectory::FileTerrainDirectory(fs::path root)
+FileTerrainDirectory::FileTerrainDirectory(fs::path root,std::function<void()> checkpoint)
+  :m_checkpoint(std::move(checkpoint))
 {
+  if(m_checkpoint) m_checkpoint();
   if(!fs::is_directory(fs::symlink_status(root))) throw std::invalid_argument("Invalid DEM root");
   m_root=fs::canonical(root);
   if(m_root==m_root.root_path()) throw std::invalid_argument("Invalid DEM root");
@@ -268,6 +270,7 @@ std::vector<CatalogEntry> FileTerrainDirectory::List(std::size_t limit) const
   std::vector<CatalogEntry> result;
   for(auto const & entry:fs::directory_iterator(m_root))
   {
+    if(m_checkpoint) m_checkpoint();
     if(result.size()>=limit) throw std::runtime_error("DEM inventory limit");
     auto const regular=PlainFile(entry.path());
     result.push_back({AsciiName(entry.path()),regular ? fs::file_size(entry.path()) : 0,regular});
@@ -276,11 +279,12 @@ std::vector<CatalogEntry> FileTerrainDirectory::List(std::size_t limit) const
 }
 std::shared_ptr<IHeightBlockReader const> FileTerrainDirectory::Open(std::string const & name) const
 {
+  if(m_checkpoint) m_checkpoint();
   if(!CanonicalName(name)) throw std::invalid_argument("Invalid DEM resource name");
   auto const path=m_root/name;
   if(IsMissing(path)) return {};
   return OpenLocal(path,m_lock,name=="dataset.esd" ? CopernicusManifest::kMaxBytes :
-                                                   CopernicusImportGrid::kMaxFileBytes);
+                                                   CopernicusImportGrid::kMaxFileBytes,m_checkpoint);
 }
 TerrainPublication InitializeTerrainDataset(fs::path const & root,CopernicusManifest const & manifest,
                                           std::stop_token stop)
@@ -559,6 +563,7 @@ public:
       throw std::runtime_error("Archive descriptor size limit");
     while(!bytes.empty())
     {
+      if(m_checkpoint) m_checkpoint();
       auto const n=pwrite(m_fd,bytes.data(),std::min(bytes.size(),api::kPackageTransferChunk),
           static_cast<off_t>(m_size));
       if(n<0 && errno==EINTR) continue;
@@ -568,6 +573,7 @@ public:
   }
   void Flush() const
   {
+    if(m_checkpoint) m_checkpoint();
     int result;
     do {result=fsync(m_fd);} while(result<0 && errno==EINTR);
     if(result!=0 || CurrentSize()!=m_size)
@@ -603,24 +609,38 @@ api::ResourceZip OpenReviewedResourceArchiveDescriptor(int fd,
   return archive;
 }
 
-std::uint64_t WriteResourceArchiveDescriptor(int fd,api::ResourcePackage const & package,
-    api::PackageResourceRead const & read,std::stop_token stop)
+namespace
+{
+std::uint64_t WriteResourceArchiveTo(ArchiveDescriptor & stage,api::ResourcePackage const & package,
+    api::PackageResourceRead const & read,std::stop_token stop,std::function<void()> const & checkpoint)
 {
   CheckCancelled(stop);
+  if(checkpoint) checkpoint();
+  if(stage.Size()!=0 || stage.CurrentSize()!=0)
+    throw std::runtime_error("Archive destination changed during preparation");
   auto const expected=api::ResourceZipSize(package);
-  auto stage=std::make_shared<ArchiveDescriptor>(fd,true);
   auto const written=api::WriteResourceZip(package,read,
-      [&](std::span<std::uint8_t const> bytes){stage->Append(bytes);},stop);
-  if(written!=expected || stage->Size()!=written)
+      [&](std::span<std::uint8_t const> bytes){stage.Append(bytes);},stop);
+  if(written!=expected || stage.Size()!=written)
     throw std::runtime_error("Archive descriptor length mismatch");
-  stage->Flush();
-  auto const result=api::ResourceZip::Open(stage->Size(),
-      [stage](std::uint64_t offset,std::span<std::uint8_t> bytes){stage->Read(offset,bytes);},stop);
+  stage.Flush();
+  auto const result=api::ResourceZip::Open(stage.Size(),
+      [&stage](std::uint64_t offset,std::span<std::uint8_t> bytes){stage.Read(offset,bytes);},stop);
   if(result.Manifest()!=package) throw std::runtime_error("Archive document manifest differs");
   result.VerifyAll(stop);
-  if(stage->CurrentSize()!=written) throw std::runtime_error("Archive document changed");
+  if(stage.CurrentSize()!=written) throw std::runtime_error("Archive document changed");
   CheckCancelled(stop);
+  if(checkpoint) checkpoint();
   return written;
+}
+}
+std::uint64_t WriteResourceArchiveDescriptor(int fd,api::ResourcePackage const & package,
+    api::PackageResourceRead const & read,std::stop_token stop,std::function<void()> checkpoint)
+{
+  CheckCancelled(stop);
+  if(checkpoint) checkpoint();
+  ArchiveDescriptor stage(fd,true,checkpoint);
+  return WriteResourceArchiveTo(stage,package,read,stop,checkpoint);
 }
 #endif
 
@@ -652,8 +672,9 @@ struct DemExportLease
 {
   std::shared_ptr<FileTerrainDirectory> directory;
   CopernicusCatalog catalog;
-  explicit DemExportLease(fs::path const & root,std::stop_token stop)
-    :directory(std::make_shared<FileTerrainDirectory>(root)),catalog(directory,0,stop)
+  explicit DemExportLease(fs::path const & root,std::stop_token stop,
+      std::function<void()> const & checkpoint={})
+    :directory(std::make_shared<FileTerrainDirectory>(root,checkpoint)),catalog(directory,0,stop)
   {}
 };
 struct PreparedDemExport
@@ -665,9 +686,10 @@ PreparedDemExport PrepareDemExport(DemExportLease const & source,
     std::span<NamedDemArchiveRegion const> regions,CoveragePurpose purpose,
     Sha256Digest const & reviewedIdentity,Sha256Digest const & boundaryDigest,
     std::uint64_t mapVersion,std::string const & license,std::string const & attribution,
-    std::stop_token stop)
+    std::stop_token stop,std::function<void()> const & checkpoint={})
 {
   CheckCancelled(stop);
+  if(checkpoint) checkpoint();
   if(regions.empty() || regions.size()>api::kMaxPackageRegions)
     throw std::invalid_argument("Invalid regional archive selection");
   auto const & catalog=source.catalog;
@@ -688,6 +710,7 @@ PreparedDemExport PrepareDemExport(DemExportLease const & source,
     selected.push_back(region.selection);
   }
   auto plan=PlanDemArchive(catalog,selected,purpose,stop);
+  if(checkpoint) checkpoint();
   if(plan.interruptedImports) throw std::runtime_error("Review interrupted DEM imports first");
   auto const & manifest=catalog.Manifest();
   bool const fine=manifest.Product()==CopernicusProduct::Glo30;
@@ -738,7 +761,7 @@ PreparedDemExport PrepareDemExport(DemExportLease const & source,
     decoded->VerifyAll(stop);
     package.resources.push_back({fine?api::PackageKind::Dem30:api::PackageKind::Dem90,
         "Copernicus",key,version,license,attribution,record.info.size,
-        HashResource(*input,stop),membership.at(record.key)});
+        HashResource(*input,stop,checkpoint),membership.at(record.key)});
   }
   if(membership.size()!=plan.records.size()) throw std::runtime_error("DEM export membership mismatch");
   if(plan.records.empty()) return {std::move(package),std::move(plan)};
@@ -757,12 +780,14 @@ using RegionalOutput=std::function<TerrainPublication(api::ResourcePackage const
 
 TerrainPublication PublishRegionalExport(RegionalOutput const & output,api::ResourcePackage const & package,
     std::span<MapArchiveFile const * const> maps,
-    FileTerrainDirectory const * fine,FileTerrainDirectory const * coarse,std::stop_token stop)
+    FileTerrainDirectory const * fine,FileTerrainDirectory const * coarse,std::stop_token stop,
+    std::function<void()> const & checkpoint={})
 {
   std::shared_ptr<IHeightBlockReader const> current;
   std::size_t currentIndex=package.resources.size();
   return output(package,
       [&](std::size_t index,std::uint64_t offset,std::span<std::uint8_t> bytes){
+        if(checkpoint) checkpoint();
         if(index!=currentIndex)
         {
           auto const & resource=package.resources.at(index);
@@ -772,7 +797,7 @@ TerrainPublication PublishRegionalExport(RegionalOutput const & output,api::Reso
             // are ordered by the same region ID as their manifest entries.
             if(index>=maps.size() || maps[index]->regionId!=resource.key)
               throw std::runtime_error("Missing map export source");
-            current=OpenLocal(maps[index]->path,{},resource.bytes);
+            current=OpenLocal(maps[index]->path,{},resource.bytes,checkpoint);
           }
           else
           {
@@ -805,9 +830,11 @@ struct PreparedMapExport
 };
 PreparedMapExport PrepareMapExport(
     std::span<api::PackageRegion const> regions,std::span<MapArchiveFile const> installed,
-    Sha256Digest const & boundaryDigest,std::uint64_t mapVersion,std::stop_token stop)
+    Sha256Digest const & boundaryDigest,std::uint64_t mapVersion,std::stop_token stop,
+    std::function<void()> const & checkpoint={})
 {
   CheckCancelled(stop);
+  if(checkpoint) checkpoint();
   if(regions.empty() || regions.size()>api::kMaxPackageRegions ||
      installed.size()>api::kMaxPackageResources || mapVersion==0)
     throw std::invalid_argument("Invalid map archive selection");
@@ -841,13 +868,14 @@ PreparedMapExport PrepareMapExport(
     if(file.path.extension()!=".mwm" || !file.verify || file.bytes==0 ||
        file.bytes>api::kMaxPackagePayload-out.payloadBytes)
       throw std::invalid_argument("Invalid trusted map descriptor");
-    auto reader=OpenLocal(file.path,{},file.bytes);
+    if(checkpoint) checkpoint();
+    auto reader=OpenLocal(file.path,{},file.bytes,checkpoint);
     if(reader->Size()!=file.bytes || !file.verify(file.path))
       throw std::runtime_error("Installed map differs from trusted catalog");
     CheckCancelled(stop);
     package.resources.push_back({api::PackageKind::Map,"CoMaps",region.id,
         std::to_string(mapVersion),"ODbL-1.0","OpenStreetMap contributors; CoMaps",
-        file.bytes,HashResource(*reader,stop),{static_cast<std::uint32_t>(i)}});
+        file.bytes,HashResource(*reader,stop,checkpoint),{static_cast<std::uint32_t>(i)}});
     chosen.push_back(&file);
     out.payloadBytes+=file.bytes;
   }
@@ -1020,9 +1048,11 @@ RegionalArchiveExportResult ExportRegionalArchiveTo(
     std::optional<std::span<MapArchiveFile const>> maps,
     std::optional<DemArchiveSource> const & fine,std::optional<DemArchiveSource> const & coarse,
     RegionalOutput const & output,std::span<NamedDemArchiveRegion const> regions,CoveragePurpose purpose,
-    Sha256Digest const & boundaryDigest,std::uint64_t mapVersion,std::stop_token stop)
+    Sha256Digest const & boundaryDigest,std::uint64_t mapVersion,std::stop_token stop,
+    std::function<void()> const & checkpoint={})
 {
   CheckCancelled(stop);
+  if(checkpoint) checkpoint();
   if(!maps && !fine && !coarse) throw std::invalid_argument("No selected resource kind");
   if(regions.empty() || regions.size()>api::kMaxPackageRegions)
     throw std::invalid_argument("Invalid regional selection");
@@ -1031,13 +1061,13 @@ RegionalArchiveExportResult ExportRegionalArchiveTo(
   std::optional<DemExportLease> fineLease,coarseLease;
   if(fine)
   {
-    fineLease.emplace(fine->root,stop);
+    fineLease.emplace(fine->root,stop,checkpoint);
     if(fineLease->catalog.Manifest().Product()!=CopernicusProduct::Glo30)
       throw std::invalid_argument("Wrong GLO30 export source");
   }
   if(coarse)
   {
-    coarseLease.emplace(coarse->root,stop);
+    coarseLease.emplace(coarse->root,stop,checkpoint);
     if(coarseLease->catalog.Manifest().Product()!=CopernicusProduct::Glo90)
       throw std::invalid_argument("Wrong GLO90 export source");
   }
@@ -1053,7 +1083,7 @@ RegionalArchiveExportResult ExportRegionalArchiveTo(
       CheckCancelled(stop);
       names.push_back({region.selection.id,region.name});
     }
-    auto prepared=PrepareMapExport(names,*maps,boundaryDigest,mapVersion,stop);
+    auto prepared=PrepareMapExport(names,*maps,boundaryDigest,mapVersion,stop,checkpoint);
     package=std::move(prepared.package);
     chosen=std::move(prepared.chosen);
     out.missingMaps=std::move(prepared.missing);
@@ -1061,7 +1091,7 @@ RegionalArchiveExportResult ExportRegionalArchiveTo(
   }
   auto add=[&](DemExportLease const & lease,DemArchiveSource const & descriptor){
     auto prepared=PrepareDemExport(lease,regions,purpose,descriptor.reviewedIdentity,
-        boundaryDigest,mapVersion,descriptor.license,descriptor.attribution,stop);
+        boundaryDigest,mapVersion,descriptor.license,descriptor.attribution,stop,checkpoint);
     if(package.regions.empty()) package.regions=std::move(prepared.package.regions);
     else if(package.regions!=prepared.package.regions)
       throw std::runtime_error("DEM export region tables differ");
@@ -1076,7 +1106,7 @@ RegionalArchiveExportResult ExportRegionalArchiveTo(
   });
   (void)api::ValidateResourcePackage(package);
   out.publication=PublishRegionalExport(output,package,chosen,fineLease?fineLease->directory.get():nullptr,
-      coarseLease?coarseLease->directory.get():nullptr,stop);
+      coarseLease?coarseLease->directory.get():nullptr,stop,checkpoint);
   return out;
 }
 } // namespace
@@ -1097,13 +1127,17 @@ RegionalArchiveExportResult ExportRegionalArchiveDescriptor(
     std::optional<DemArchiveSource> const & fine,std::optional<DemArchiveSource> const & coarse,
     int fd,std::span<NamedDemArchiveRegion const> regions,
     CoveragePurpose purpose,Sha256Digest const & boundaryDigest,
-    std::uint64_t mapVersion,std::stop_token stop)
+    std::uint64_t mapVersion,std::stop_token stop,std::function<void()> checkpoint)
 {
+  CheckCancelled(stop);
+  if(checkpoint) checkpoint();
+  ArchiveDescriptor stage(fd,true,checkpoint);
   return ExportRegionalArchiveTo(maps,fine,coarse,
-      [fd](api::ResourcePackage const & package,api::PackageResourceRead const & read,std::stop_token token){
-        (void)WriteResourceArchiveDescriptor(fd,package,read,token);
+      [&stage,&checkpoint](api::ResourcePackage const & package,api::PackageResourceRead const & read,
+          std::stop_token token){
+        (void)WriteResourceArchiveTo(stage,package,read,token,checkpoint);
         return TerrainPublication::Published;
-      },regions,purpose,boundaryDigest,mapVersion,stop);
+      },regions,purpose,boundaryDigest,mapVersion,stop,checkpoint);
 }
 #endif
 

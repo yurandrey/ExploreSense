@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Cooperative regional document export (2027-01-01)
+
+af944414 Core 53176350977 all three passed; native storage and Android regional review still running. Validate and duplicate new empty output descriptor before acquiring sources or hashing, recheck emptiness before writing, propagate synchronous cancellation checkpoints through DEM directory enumeration/readers, map hashing, output writes/flush/readback and final verification. No success on cancellation even if complete byte count exists; caller owns partial output cleanup. Native descriptor regressions added; no Android output picker, provider atomicity or real MWM qualification yet. No duplicate emulator request. Core pending.
+
 ## Android regional review integration checkpoint (2027-01-01)
 
 Previous 53174290457 emulator passed the 22-case batch gate; dd7c500 Core 53175476941 all three passed. Request new emulator at the pinned descriptor staging source checkpoint to exercise extended region review/selection, changed manifest rejection, missing product handling and selected batch import with shared native pin opener. Retain all 22 mandatory cases and packaged geoid audit. CI-only, no user APK; actual Android map registration and provider output still pending.

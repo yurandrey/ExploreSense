@@ -1457,3 +1457,7 @@ Read-only document adapters list canonical archive region IDs/names using bounde
 ## Reviewed descriptor map preparation (2027-01-01)
 
 One shared native reviewed-manifest opener for descriptor consumers; worker-only StageMapArchiveDescriptor delegates to the existing independently validated split map import. The returned capability owns only the staged map, not source descriptor or checkpoint. Cancellation before publication cleans private stage, including after synchronous trusted catalog validation. Owner must revalidate current catalog and destination, commit and register; no Java map lifecycle binding yet. Tests pending.
+
+## Cooperative document export boundary (2027-01-01)
+
+The regional descriptor export opens and validates the exclusive empty output before expensive source preparation and rechecks emptiness before writing. Optional synchronous checkpoint is threaded through native source readers and output write/flush/readback; no callback retained after the operation. Independent map validator, provider calls and bounded CPU-only planning are not forcibly interruptible. Cancellation can leave even a full-length but unqualified document; caller owns cleanup. No overwrite, automatic deletion or atomic SAF commit implied. Tests pending.

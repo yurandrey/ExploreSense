@@ -169,6 +169,28 @@ int main()
     Reject([&]{(void)OpenResourceArchiveDescriptor(fd);},"Partial document rejected");
     Check(close(fd)==0,"Close partial document");
     fs::remove(partial); // provider owner discards its own new document
+    fd=open(partial.c_str(),O_RDWR|O_CREAT|O_EXCL|O_CLOEXEC,0600);
+    Check(fd>=0,"Open callback-cancellable output");
+    bool wrotePayload=false;
+    Reject([&]{(void)WriteResourceArchiveDescriptor(fd,archive.Manifest(),
+        [&](std::size_t index,std::uint64_t offset,std::span<std::uint8_t> out){
+          docSource(index,offset,out);wrotePayload=true;
+        },{},[&]{if(wrotePayload) throw std::runtime_error("Cancel output");});},
+        "Descriptor callback cancels after payload read");
+    Check(wrotePayload && close(fd)==0,"Caller owns cancelled output");
+    fs::remove(partial);
+    fd=open(partial.c_str(),O_RDWR|O_CREAT|O_EXCL|O_CLOEXEC,0600);
+    Check(fd>=0,"Open final verification cancellation fixture");
+    bool reachedCompleteSize=false;
+    Reject([&]{(void)WriteResourceArchiveDescriptor(fd,archive.Manifest(),docSource,{},[&]{
+      if(fs::file_size(partial)==docBytes)
+      {
+        reachedCompleteSize=true;
+        throw std::runtime_error("Cancel before verified success");
+      }
+    });},"Complete byte count does not bypass cancellation");
+    Check(reachedCompleteSize && close(fd)==0,"Caller discards unqualified full-size output");
+    fs::remove(partial);
 #endif
     auto destination=map;destination.path=parent/"imported.mwm";
     Check(ImportMapArchiveFile(destination,archive,0)==TerrainPublication::Published &&

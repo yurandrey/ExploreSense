@@ -40,8 +40,11 @@ api::ResourceZip OpenReviewedResourceArchiveDescriptor(int fd,
 // overwrite of existing documents. On failure it may contain partial
 // bytes: the provider owner must discard/delete its own new document.
 // This is verification, not atomic document-provider publication.
+// Optional checkpoint may throw before or during write/readback; a
+// failed output is never a successful publication, even if all bytes exist.
 std::uint64_t WriteResourceArchiveDescriptor(int fd,api::ResourcePackage const & package,
-    api::PackageResourceRead const & read,std::stop_token stop={});
+    api::PackageResourceRead const & read,std::stop_token stop={},
+    std::function<void()> checkpoint={});
 #endif
 
 // Trusted catalog descriptor, obtained independently of the archive.
@@ -180,12 +183,16 @@ RegionalArchiveExportResult ExportRegionalArchive(
 // Same regional planner and immutable leases as the path-based export.
 // Caller owns a new empty read/write document and cleanup on failure.
 // Published denotes verified document bytes, not atomic SAF publication.
+// Validate output before expensive source preparation. The optional
+// synchronous checkpoint runs during inventory, source I/O and output
+// readback; blocking provider I/O and the independent map validator
+// cannot be interrupted mid-call. No retained callback on return.
 RegionalArchiveExportResult ExportRegionalArchiveDescriptor(
     std::optional<std::span<MapArchiveFile const>> maps,
     std::optional<DemArchiveSource> const & fine,std::optional<DemArchiveSource> const & coarse,
     int fd,std::span<NamedDemArchiveRegion const> regions,
     terrain::CoveragePurpose purpose,terrain::Sha256Digest const & boundaryDigest,
-    std::uint64_t mapVersion,std::stop_token stop={});
+    std::uint64_t mapVersion,std::stop_token stop={},std::function<void()> checkpoint={});
 #endif
 
 // Single encoded DEM resource in an initialized compatible ESD4 dataset.
