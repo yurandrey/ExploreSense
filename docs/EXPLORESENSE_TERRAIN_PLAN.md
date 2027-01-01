@@ -1,5 +1,9 @@
 # ExploreSense V0.5 — offline terrain
 
+## Core-first — DEM inventory statistics, readiness and update deltas (2027-01-01)
+
+Add three related portable capabilities: geographic footprint area summary (exclusive GLO30-only/GLO90-only/both/missing, clipped to requested area, mean-radius spherical approximation weighted by latitude); point interpolation readiness from actual cropped COG positive-weight owner records, explicit missing south boundary and unsupported closed layout; deterministic changes between immutable coverage snapshots (added/removed product states). No DEM sample reads or downloads. Presence is not proof of valid height samples; delta is only footprint/product presence, not content identity or analytical cache invalidation. Application still owns inventory generation, refresh publication and renderer updates. Tests cover fractional areas, overlap, poles, seam, world, missing interpolation owner, cancellation and product add/remove. Previous rectangle Linux job passed, other jobs pending at start. New Core Check pending.
+
 ## Core-first — compact geographic DEM overlay geometry (2027-01-01)
 
 Core 53062023832 passed Linux/Windows/Java, including corrected installed coverage and area planning. Extend DemCoverageField with exact geographic rectangles merged across identical adjacent latitude runs and Clip for non-wrapping/wrapped geographic areas. Preserve all four inventory states, no bridging gaps or seam merging, nonoverlapping interiors, no elevation reads, bounded input and cancellation. Full-world rectangle is a geographic extent, not a GPU quad; globe renderer must tessellate parallels/meridians and handle poles. Tests for vertical merge, overlap states, gaps, fractional clipping, seam, world and cancellation. No UI, GPU work, network or APK; CI pending.

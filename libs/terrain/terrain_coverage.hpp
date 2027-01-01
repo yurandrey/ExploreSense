@@ -58,6 +58,18 @@ std::vector<TileKey> AreaTiles(DemArea const & area,std::stop_token stop = {});
 CoveragePlan PlanAreaCoverage(CopernicusCatalog const & catalog,DemArea const & area,
     CoveragePurpose purpose,std::stop_token stop = {});
 
+// Point interpolation readiness is more precise than nominal footprint.
+// Only cropped COG has a unique required-owner set in this review.
+// Presence is NOT proof of valid values or integrity of all sample blocks.
+enum class DemPointReadiness { RecordsPresent, MissingRecords, UnsupportedLayout, MissingBoundary };
+struct DemPointReview
+{
+  DemPointReadiness readiness;
+  std::vector<TileKey> required,missing;
+};
+DemPointReview ReviewDemPoint(CopernicusCatalog const & catalog,Point const & point,
+    std::stop_token stop = {});
+
 // Download inventory, not proof of complete valid samples, interpolation
 // coverage or provider availability. Both products are retained; display
 // prefers GLO30 wherever it is installed. No elevation reads.
@@ -76,6 +88,19 @@ struct DemCoverageRectangle
   double south,west,north,east;
   InstalledDem installed;
   friend bool operator==(DemCoverageRectangle const &,DemCoverageRectangle const &) = default;
+};
+struct DemCoverageSummary
+{
+  // Spherical horizontal footprint areas, NOT terrain surface areas.
+  // Exclusive states; overlap counted once in bothSquareMeters.
+  double totalSquareMeters=0, fineOnlySquareMeters=0, coarseOnlySquareMeters=0,
+      bothSquareMeters=0, missingSquareMeters=0;
+};
+struct DemCoverageChange
+{
+  TileKey key;
+  InstalledDem previous,current;
+  friend bool operator==(DemCoverageChange const &,DemCoverageChange const &) = default;
 };
 class DemCoverageField
 {
@@ -101,6 +126,12 @@ public:
   // Wrapped areas return separate ordinary rectangles on either side;
   // no edge-only contacts and no positive-area overlap between results.
   std::vector<DemCoverageRectangle> Clip(DemArea const & area,
+      std::stop_token stop = {}) const;
+  // Fractionally clipped, latitude-weighted footprint statistics.
+  DemCoverageSummary Summarize(DemArea const & area,std::stop_token stop = {}) const;
+  // Only changes in installed-product state, not record replacement.
+  // Caller handles inventory generation and analytical cache invalidation.
+  std::vector<DemCoverageChange> ChangesSince(DemCoverageField const & previous,
       std::stop_token stop = {}) const;
 private:
   DemCoverageField();

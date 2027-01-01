@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Core-first — DEM coverage statistics and refresh contracts (2027-01-01)
+
+User requests multiple related items per turn. Add latitude-weighted geographic area summaries, point readiness using cropped COG owner inventory (not sample validity; south pole missing boundary, closed layout explicitly unsupported), and ordered coverage-state differences for import/delete refresh. No DEM sample I/O, network, UI, or APK. Tests cover exclusive area/overlap, partial and wrapped coverage, pole and global area, exact owner gaps, changes/cancellation. Caller still owns generation and cache invalidation, same-footprint record replacements do not appear in coverage deltas. Previous rectangle check 53063586225 Linux passed, Windows/Java running at initial inspection. New CI pending.
+
 ## Core-first — compact DEM coverage geometry (2027-01-01)
 
 548d9cf Core 53062023832 passed all three jobs. Extend immutable DemCoverageField with exact rectangles, horizontal run and adjacent latitude merge, and geographic area clipping including antimeridian split. Maintain GLO30/GLO90/Both semantics, no DEM reads or missing-region fill. Tests cover actual catalog vertical merge, gaps/overlap, fractional bounds, full world and wrapped clipping. Not rendered yet: future renderer tessellates geographic patches and generation-bound refresh remains UI/application work. No APK. New checks pending.

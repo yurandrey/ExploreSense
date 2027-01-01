@@ -2662,6 +2662,23 @@ int main()
           installed.At(TileKey(85,31))==InstalledDem::None,
           "Installed DEM uses validated local catalog inventory");
     Check(bothDirectory->opens==opensBeforePlan,"DEM overlay opens no additional records");
+    using terrain::DemPointReadiness;
+    auto const interiorReview=terrain::ReviewDemPoint(*both,Point(85.5,30.5));
+    Check(interiorReview.readiness==DemPointReadiness::RecordsPresent &&
+          interiorReview.required==std::vector<TileKey>{TileKey(85,30)} &&
+          interiorReview.missing.empty(),"Point inventory interpolation interior ready");
+    auto const edgeReview=terrain::ReviewDemPoint(*both,Point(85.5,30.999));
+    Check(edgeReview.readiness==DemPointReadiness::MissingRecords &&
+          edgeReview.missing==std::vector<TileKey>{TileKey(85,31)},
+          "Point inventory distinguishes missing east interpolation owner");
+    auto const southReview=terrain::ReviewDemPoint(*both,Point(-89.9999,30.5));
+    Check(southReview.readiness==DemPointReadiness::MissingBoundary,
+          "Point inventory rejects omitted positive-weight south pole row");
+    Check(terrain::ReviewDemPoint(*both,Point(-90,0)).readiness==
+          DemPointReadiness::MissingBoundary,"Point inventory omitted south pole");
+    Check(bothDirectory->opens==opensBeforePlan,"Point inventory opens no records");
+    ThrowsRuntimeError([&]{(void)terrain::ReviewDemPoint(*both,Point(85.5,30.5),
+        contourStop.get_token());},"Point inventory cancellation");
     Throws([&]{(void)DemCoverageField::FromCatalogs(both.get(),nullptr);},
         "DEM overlay rejects wrong product slot");
     std::array<TileKey,5> const fineKeys{TileKey(0,0),TileKey(0,1),TileKey(0,2),
@@ -2722,6 +2739,48 @@ int main()
           removed.At(Point(.5,.5))==InstalledDem::None &&
           coverageField.At(Point(.5,2.5))==InstalledDem::Both,
           "New inventory snapshot reflects removal without mutating old snapshot");
+    auto const areaSummary=coverageField.Summarize({0,0,1,5});
+    Near(areaSummary.fineOnlySquareMeters/areaSummary.totalSquareMeters,.4,1e-12,
+         "DEM area summary fine only");
+    Near(areaSummary.coarseOnlySquareMeters/areaSummary.totalSquareMeters,.4,1e-12,
+         "DEM area summary coarse only");
+    Near(areaSummary.bothSquareMeters/areaSummary.totalSquareMeters,.2,1e-12,
+         "DEM area summary overlap exclusive");
+    Near(areaSummary.missingSquareMeters/areaSummary.totalSquareMeters,0,1e-12,
+         "DEM area summary no missing");
+    auto const fractionalSummary=coverageField.Summarize({0,4.5,1,5.5});
+    Near(fractionalSummary.coarseOnlySquareMeters/fractionalSummary.totalSquareMeters,.5,
+         1e-12,"DEM area summary fractional coverage");
+    Near(fractionalSummary.missingSquareMeters/fractionalSummary.totalSquareMeters,.5,
+         1e-12,"DEM area summary fractional missing");
+    auto const polarSummary=coverageField.Summarize({89,0,90,1});
+    auto const equatorSummary=coverageField.Summarize({0,0,1,1});
+    Check(polarSummary.totalSquareMeters<equatorSummary.totalSquareMeters*.01,
+          "DEM area summary weights latitude");
+    auto const wrappedSummary=coverageField.Summarize({0,179.5,1,-179.5});
+    Near(wrappedSummary.coarseOnlySquareMeters/wrappedSummary.totalSquareMeters,1,
+         1e-12,"DEM area summary seam");
+    auto const globalSummary=fullCoverage.Summarize({-90,-180,90,180});
+    Near(globalSummary.totalSquareMeters,4*std::numbers::pi_v<double>*
+         terrain::kEarthRadiusMeters*terrain::kEarthRadiusMeters,1,
+         "DEM area summary sphere");
+    Near(globalSummary.fineOnlySquareMeters/globalSummary.totalSquareMeters,1,1e-12,
+         "DEM area summary world complete");
+    using terrain::DemCoverageChange;
+    Check(removed.ChangesSince(coverageField)==std::vector<DemCoverageChange>{
+        {TileKey(0,0),InstalledDem::Glo30,InstalledDem::None},
+        {TileKey(0,1),InstalledDem::Glo30,InstalledDem::None},
+        {TileKey(0,2),InstalledDem::Both,InstalledDem::Glo90},
+        {TileKey(89,0),InstalledDem::Glo30,InstalledDem::None}},
+        "DEM changes report removed fine product and remaining coarse");
+    Check(coverageField.ChangesSince(coverageField).empty(),"Unchanged coverage no updates");
+    auto const addedChanges=coverageField.ChangesSince(removed);
+    Check(addedChanges.size()==4 && addedChanges[2].previous==InstalledDem::Glo90 &&
+          addedChanges[2].current==InstalledDem::Both,"DEM changes report added product");
+    ThrowsRuntimeError([&]{(void)removed.ChangesSince(coverageField,contourStop.get_token());},
+        "DEM coverage delta cancellation");
+    ThrowsRuntimeError([&]{(void)coverageField.Summarize({0,0,1,5},contourStop.get_token());},
+        "DEM summary cancellation");
     auto const emptyCoverage=DemCoverageField::FromCatalogs(nullptr,nullptr);
     Check(emptyCoverage.Strips().empty() && emptyCoverage.At(Point(0,0))==InstalledDem::None,
           "No DEM installed overlay empty");

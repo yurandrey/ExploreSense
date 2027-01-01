@@ -9,6 +9,7 @@
 #include <limits>
 #include <map>
 #include <tuple>
+#include <utility>
 #include <numbers>
 #include <set>
 #include <stdexcept>
@@ -226,6 +227,32 @@ CoveragePlan PlanRouteCoverage(CopernicusCatalog const & catalog, std::span<Poin
   }
   return PlanCoverage(catalog, Vector(keys), CoveragePurpose::Interior, stop);
 }
+DemPointReview ReviewDemPoint(CopernicusCatalog const & catalog,Point const & point,
+    std::stop_token stop)
+{
+  CheckCancelled(stop);
+  if(catalog.Manifest().Layout()!=CopernicusLayout::CroppedCog)
+    return {DemPointReadiness::UnsupportedLayout,{},{}};
+  auto const product=catalog.Manifest().Product();
+  auto required=CroppedSampleOwners(product,point);
+  // Cropped data omits the south pole row; even where the northern
+  // interpolation node exists, the positive-weight southern node is absent.
+  auto const n=static_cast<double>(CopernicusRows(product)-1);
+  bool const missingBoundary=point.latitude()==-90 ||
+      (point.latitude()<-89 && Snap((-89-point.latitude())*n)>n-1);
+  DemPointReview out{missingBoundary?DemPointReadiness::MissingBoundary:
+      DemPointReadiness::RecordsPresent,std::move(required),{}};
+  for(auto key:out.required)
+  {
+    CheckCancelled(stop);
+    if(!catalog.Contains(key)) out.missing.push_back(key);
+  }
+  if(!missingBoundary && !out.missing.empty())
+    out.readiness=DemPointReadiness::MissingRecords;
+  CheckCancelled(stop);
+  return out;
+}
+
 void DemArea::Validate() const
 {
   if(!(south>=-90 && north<=90 && south<north &&
@@ -391,6 +418,61 @@ std::vector<DemCoverageRectangle> DemCoverageField::Clip(DemArea const & area,
     {
       append(rect,-180,area.east);
       append(rect,area.west,180);
+    }
+  }
+  CheckCancelled(stop);
+  return out;
+}
+namespace
+{
+double FootprintArea(double south,double north,double width)
+{
+  // sin(north)-sin(south) in a form that remains stable near poles.
+  double const band=2*std::cos((north+south)*kRad/2)*std::sin((north-south)*kRad/2);
+  return kEarthRadiusMeters*kEarthRadiusMeters*(width*kRad)*band;
+}
+}  // namespace
+
+DemCoverageSummary DemCoverageField::Summarize(DemArea const & area,std::stop_token stop) const
+{
+  area.Validate();
+  CheckCancelled(stop);
+  DemCoverageSummary out;
+  double const width=area.west<area.east?area.east-area.west:
+      (180-area.west)+(area.east+180);
+  out.totalSquareMeters=FootprintArea(area.south,area.north,width);
+  for(auto const & rect:Clip(area,stop))
+  {
+    CheckCancelled(stop);
+    double const squareMeters=FootprintArea(rect.south,rect.north,rect.east-rect.west);
+    switch(rect.installed)
+    {
+    case InstalledDem::Glo30: out.fineOnlySquareMeters+=squareMeters;break;
+    case InstalledDem::Glo90: out.coarseOnlySquareMeters+=squareMeters;break;
+    case InstalledDem::Both: out.bothSquareMeters+=squareMeters;break;
+    case InstalledDem::None: break;
+    }
+  }
+  // Rounding of disjoint floating-point areas can produce tiny negatives.
+  out.missingSquareMeters=std::max(0.0,out.totalSquareMeters-
+      out.fineOnlySquareMeters-out.coarseOnlySquareMeters-out.bothSquareMeters);
+  CheckCancelled(stop);
+  return out;
+}
+
+std::vector<DemCoverageChange> DemCoverageField::ChangesSince(
+    DemCoverageField const & previous,std::stop_token stop) const
+{
+  CheckCancelled(stop);
+  std::vector<DemCoverageChange> out;
+  for(int south=-90;south<90;++south)
+  {
+    CheckCancelled(stop);
+    for(int west=-180;west<180;++west)
+    {
+      TileKey const key(south,west);
+      auto const oldState=previous.At(key),newState=At(key);
+      if(oldState!=newState) out.push_back({key,oldState,newState});
     }
   }
   CheckCancelled(stop);
