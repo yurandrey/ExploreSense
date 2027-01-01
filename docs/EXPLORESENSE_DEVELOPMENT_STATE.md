@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Selective archive interoperability check (2027-01-01)
+
+Add CTest with Python standard-library ZIP reader for the actual C++ fixture, independent CRC, payload, manifest digest, entry flags and ZIP64 footer checks. Optional when Python interpreter not installed, expected in CI. Full large-file physical transfer and resource-specific installation still pending.
+
 ## Selective archives — streaming ZIP64 container (2027-01-01)
 
 16921a7 Core 53142245144 all three jobs passed. Implement strict canonical stored ZIP64 writer and reader with 64 KiB streamed payload, CRC32 and SHA-256, exact headers/offsets/entry order, no extraction paths, no extras/encryption/compression; metadata open separate from payload verification. Immutable input and staged output required of adapters. Native tests for roundtrip, corruption, malformed headers, bounded chunks and cancellation. Independent ZIP interoperability, large-file actual I/O, platform staging/publish and resource-specific import, real region adapter and UI pending. New CI pending; no APK.

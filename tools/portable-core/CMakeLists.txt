@@ -44,6 +44,14 @@ else()
   target_compile_options(resource_zip_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 add_test(NAME resource_zip_tests COMMAND resource_zip_tests)
+# Independent standard ZIP implementation, no optional third-party modules.
+find_package(Python3 QUIET COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME resource_zip_interoperability
+    COMMAND "${Python3_EXECUTABLE}" "${REPO_ROOT}/tools/tests/exploresense_resource_zip_interop.py"
+      "$<TARGET_FILE:resource_zip_tests>")
+endif()
+
 add_executable(terrain_core_tests "${REPO_ROOT}/tools/tests/exploresense_terrain_geometry_test.cpp")
 target_link_libraries(terrain_core_tests PRIVATE terrain ZLIB::ZLIB)
 set_target_properties(terrain_core_tests PROPERTIES UNITY_BUILD OFF)
