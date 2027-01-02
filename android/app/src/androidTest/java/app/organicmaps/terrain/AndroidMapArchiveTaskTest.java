@@ -179,6 +179,7 @@ public final class AndroidMapArchiveTaskTest
       assertArrayEquals(map,java.nio.file.Files.readAllBytes(path));
       verifyRealMapExport(context,region,map,uri);
       verifyMixedExport(context,region,map);
+      verifyManagedDemExport(context);
       // A new-only task cannot replace the registered map.
       try(var descriptor=ResourceArchiveDocuments.openMapImportSource(context,uri))
       {
@@ -361,6 +362,95 @@ public final class AndroidMapArchiveTaskTest
           java.nio.file.Files.delete(path);
       }
     }
+  }
+
+  private static void verifyManagedDemExport(Context context) throws Exception
+  {
+    // Test-only provider identity in a disposable private catalog. Never
+    // write synthetic elevations into the live official dataset.
+    var root=java.nio.file.Files.createTempDirectory(context.getCacheDir().toPath(),"es-managed-export-");
+    Context isolated=new android.content.ContextWrapper(context)
+    {
+      @Override public File getFilesDir() {return root.toFile();}
+    };
+    var catalogRoot=root.resolve("terrain-datasets");
+    var provider=TerrainDownload.Provider.GLO90;
+    var description=provider.description(64L*1024*1024);
+    long revision=TerrainData.renderRevision();
+    var session=owner(()->ManagedRegionalExport.prepare(new String[]{"Latvia"},false,false,true));
+    assertNotNull(session);
+    try
+    {
+      assertThrows(java.io.IOException.class,()->session.review(isolated,()->false));
+      assertFalse(java.nio.file.Files.exists(catalogRoot));
+      java.nio.file.Files.createDirectory(catalogRoot);
+      var catalog=TerrainCatalog.production(catalogRoot.toFile());
+      catalog.createCopernicus(provider.id(),description);
+      var input=root.resolve("input.tif").toFile();
+      var key=new TerrainTileKey(56,24);
+      CopernicusTiffFixture.writeFixture(input,key,true,true,true,java.nio.ByteOrder.LITTLE_ENDIAN,false,0);
+      assertTrue(catalog.importCopernicus(provider.id(),key,input));
+      var output=java.nio.file.Files.createFile(root.resolve("dem.espack")).toFile();
+      var uri=androidx.core.content.FileProvider.getUriForFile(context,context.getPackageName()+".provider",output);
+      assertThrows(IllegalStateException.class,()->session.export(isolated,uri,()->false));
+      var checks=new java.util.concurrent.atomic.AtomicInteger();
+      var review=session.review(isolated,()->{
+        if(checks.incrementAndGet()==2)
+        {
+          assertThrows(IllegalStateException.class,()->TerrainData.createCopernicus(isolated,"blocked",description));
+          assertThrows(IllegalStateException.class,()->catalog.createCopernicus("blocked",description));
+          try
+          {
+            owner(()->{
+              assertThrows(IllegalStateException.class,session::close);
+              assertTrue(Framework.nativeMapStorageOperationBusy());
+              return null;
+            });
+          }
+          catch(Exception error) {throw new AssertionError(error);}
+        }
+        return false;
+      });
+      assertTrue(checks.get()>=2);
+      assertTrue(review.canExport());
+      assertEquals(0L,review.mapBytes());
+      assertEquals(0L,review.missingMaps());
+      assertNull(review.fine());
+      assertNotNull(review.coarse());
+      assertEquals(1L,review.coarse().records());
+      assertEquals(revision,TerrainData.renderRevision());
+      assertFalse(java.nio.file.Files.exists(catalogRoot.resolve("blocked")));
+      // A cancelled write consumes the approval without opening output.
+      assertThrows(java.io.InterruptedIOException.class,()->session.export(isolated,uri,()->true));
+      assertEquals(0L,output.length());
+      assertThrows(IllegalStateException.class,()->session.export(isolated,uri,()->false));
+      review=session.review(isolated,()->false);
+      var result=session.export(isolated,uri,()->false);
+      assertEquals(review.payloadBytes(),result.payloadBytes());
+      assertTrue(result.missingMaps().isEmpty());
+      var summary=ResourceArchiveDocuments.inspect(context,uri,true,()->false);
+      assertTrue(summary.payloadVerified());
+      assertEquals(2,summary.resourceCount());
+      assertEquals(result.manifestSha256(),summary.manifestSha256());
+      assertEquals(revision,TerrainData.renderRevision());
+      // Read reservations must be gone even while the owner still holds
+      // the map capability; this is a different, isolated DEM dataset.
+      TerrainData.createCopernicus(isolated,"after",description);
+      assertTrue(java.nio.file.Files.isDirectory(catalogRoot.resolve("after")));
+    }
+    finally
+    {
+      try {owner(()->{session.close();return null;});}
+      finally
+      {
+        try(var walk=java.nio.file.Files.walk(root))
+        {
+          for(var path:walk.sorted(java.util.Comparator.reverseOrder()).toList())
+            java.nio.file.Files.delete(path);
+        }
+      }
+    }
+    assertFalse(owner(()->Framework.nativeMapStorageOperationBusy()));
   }
 
   @Test public void ownerLeaseAndRejectedDocumentTask() throws Exception
