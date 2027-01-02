@@ -84,6 +84,19 @@ jobs:
         run: |
           bash tools/unix/stage_exploresense_geoid.sh "$RUNNER_TEMP/exploresense-geoid-assets"
           echo "EXPLORESENSE_GEOID_ASSETS=$RUNNER_TEMP/exploresense-geoid-assets" >> "$GITHUB_ENV"
+      - name: Stage catalog-pinned real MWM in instrumentation assets only
+        run: |
+          set -euo pipefail
+          fixture=android/app/src/androidTest/assets/es-real-mwm
+          mkdir -p "$fixture"
+          test "$(jq -r .v data/countries.txt)" = 261105
+          test "$(jq -r .map_series data/countries.txt)" = 2026.10.27
+          digest='MnqsDwNp3aTpKNfsnCMXy6/75v4='
+          jq -e --arg sha "$digest" '[.. | objects | select(.id == "Nauru" and .s == 635308 and .sha1_base64 == $sha)] | length >= 1' data/countries.txt >/dev/null
+          curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 120 --max-filesize 2097152 --output "$fixture/Nauru.mwm" https://mapgen-fi-1.comaps.app/maps/2026.10.27/261105/Nauru.mwm
+          test "$(stat -c %s "$fixture/Nauru.mwm")" = 635308
+          test "$(openssl dgst -sha1 -binary "$fixture/Nauru.mwm" | openssl base64 -A)" = "$digest"
+          sha256sum "$fixture/Nauru.mwm"
       - name: Build debug application and instrumentation APKs (CI only)
         working-directory: android
         env:

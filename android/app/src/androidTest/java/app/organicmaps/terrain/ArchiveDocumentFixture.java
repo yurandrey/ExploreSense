@@ -31,6 +31,22 @@ final class ArchiveDocumentFixture
     text(out,"Copernicus DEM");text(out,"synthetic");
     out.writeLong(bytes.length);out.write(hash(bytes));out.writeInt(1);out.writeInt(0);
   }
+  static void writeMap(File file,String region,byte[] map)
+      throws IOException,NoSuchAlgorithmException
+  {
+    if(map.length==0 || map.length>2*1024*1024) throw new IOException("Map fixture size");
+    var manifest=new ByteArrayOutputStream();
+    try(var out=new DataOutputStream(manifest))
+    {
+      out.writeBytes("ESPM1");out.write(new byte[32]);out.writeLong(261105);
+      out.writeInt(1);out.writeInt(1);text(out,region);text(out,region);
+      out.writeByte(1);text(out,"CoMaps");text(out,region);text(out,"261105");
+      text(out,"ODbL-1.0");text(out,"OpenStreetMap contributors; CoMaps");
+      out.writeLong(map.length);out.write(hash(map));out.writeInt(1);out.writeInt(0);
+      out.flush();out.write(hash(manifest.toByteArray()));
+    }
+    writeZip(file,manifest.toByteArray(),java.util.List.of(map));
+  }
   private static void le(ByteArrayOutputStream out,long value,int count)
   { for(int i=0;i<count;i++) out.write((int)(value>>>(8*i))&255); }
   private record Entry(String name,long size,long crc,long offset) {}
@@ -76,12 +92,17 @@ final class ArchiveDocumentFixture
       resource(out,7,"dataset.esd",metadata);
       out.flush();out.write(hash(manifest.toByteArray()));
     }
+    var payloads=new ArrayList<byte[]>(sorted.values());
+    payloads.add(metadata);
+    writeZip(file,manifest.toByteArray(),payloads);
+  }
+  private static void writeZip(File file,byte[] manifest,java.util.List<byte[]> payloads) throws IOException
+  {
     var zip=new ByteArrayOutputStream();
     var entries=new ArrayList<Entry>();
-    entries.add(entry(zip,"manifest.espm",manifest.toByteArray()));
+    entries.add(entry(zip,"manifest.espm",manifest));
     int index=0;
-    for(var data:sorted.values()) entries.add(entry(zip,"payload/"+index++ +".bin",data));
-    entries.add(entry(zip,"payload/"+index+".bin",metadata));
+    for(var data:payloads) entries.add(entry(zip,"payload/"+index++ +".bin",data));
     long start=zip.size();
     for(var e:entries) central(zip,e);
     long size=zip.size()-start,footer=zip.size();

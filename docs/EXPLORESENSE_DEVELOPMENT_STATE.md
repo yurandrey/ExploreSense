@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Android real MWM document checkpoint (2027-01-02)
+
+5f4e90c native real regional MWM and exFAT 53200377674 and Repository 53200377703 passed. Stage exact Nauru catalog bytes in instrumentation-only assets, independent canonical map archive fixture, verify through content URI, admit owner-polled JNI task, close caller descriptor, require success and installed inventory plus byte parity, reject replacement. Mandatory 24 ART cases; pending CI. This exercises FileProvider descriptor transport, not interactive SAF picker, SAF export, physical media switch or source retirement. No release or user APK.
+
 ## Real regional MWM round-trip qualification (2027-01-02)
 
 53efaf6 Android 53195901520 passed all 23 mandatory cases; 8c4322b Core 53197598012, Repository 53197598072 and native/exFAT Resource Storage 53197597988 passed. Extend mandatory native resource suite with two actual small CoMaps maps (Nauru and Tuvalu, catalog 261105 / series 2026.10.27). Build host fetches exact catalog-pinned size/SHA-1 and records SHA-256; no runtime network or synthetic fallback. Offline test registers both source maps with Storage and real FrozenDataSource/feature count, exports only Nauru, imports via descriptor worker and owner callback, checks idempotent retry, reopens from disk, copies map plus catalog to another root, verifies moved catalog and actual indexer feature count, retains originals and excludes Tuvalu. Run on normal filesystem and real exFAT. Fixtures are CI-only; no new user APK or release. New real MWM check pending; Android real MWM/SAF and physical media switch remain separate gates. Source retirement still disabled.

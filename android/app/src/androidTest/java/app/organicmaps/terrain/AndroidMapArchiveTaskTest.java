@@ -129,6 +129,68 @@ public final class AndroidMapArchiveTaskTest
     }
   }
 
+  @Test public void realMapDocumentImport() throws Exception
+  {
+    var instrumentation=InstrumentationRegistry.getInstrumentation();
+    Context context=instrumentation.getTargetContext();
+    var app=(MwmApplication)context.getApplicationContext();
+    var loaded=new CountDownLatch(1);
+    owner(()->{
+      if(!app.initOrganicMaps(loaded::countDown)) loaded.countDown();
+      return null;
+    });
+    assertTrue(loaded.await(60,TimeUnit.SECONDS));
+    String region="Nauru";
+    byte[] map;
+    try(var input=instrumentation.getContext().getAssets().open("es-real-mwm/Nauru.mwm"))
+    {map=input.readAllBytes();}
+    assertEquals(635308,map.length);
+    assertEquals("MnqsDwNp3aTpKNfsnCMXy6/75v4=",
+        android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-1").digest(map),
+            android.util.Base64.NO_WRAP));
+    var installed=new java.util.ArrayList<String>();
+    owner(()->{MapManager.nativeListWorkspaceInstalledMaps(installed);return null;});
+    assertFalse(installed.contains(region));
+    File file=File.createTempFile("es-ci-real-map-",".espack",context.getCacheDir());
+    try
+    {
+      ArchiveDocumentFixture.writeMap(file,region,map);
+      var uri=androidx.core.content.FileProvider.getUriForFile(context,context.getPackageName()+".provider",file);
+      var summary=ResourceArchiveDocuments.inspect(context,uri,true,()->false);
+      assertTrue(summary.payloadVerified());
+      assertEquals(1,summary.resourceCount());
+      assertEquals(map.length,summary.payloadBytes());
+      long id;
+      try(var descriptor=ResourceArchiveDocuments.openMapImportSource(context,uri))
+      {
+        id=owner(()->RegionalMapImports.start(descriptor,region,summary.manifestSha256(),0));
+        assertTrue(id>0);
+      }
+      assertEquals(RegionalMapImports.State.SUCCEEDED,await(id).state());
+      assertTrue(owner(()->RegionalMapImports.forget(id)));
+      owner(()->{
+        installed.clear();
+        MapManager.nativeListWorkspaceInstalledMaps(installed);
+        assertTrue(installed.contains(region));
+        assertFalse(Framework.nativeMapStorageOperationBusy());
+        return null;
+      });
+      var path=new File(owner(()->Framework.nativeGetWritableDir()),"261105/Nauru.mwm").toPath();
+      assertArrayEquals(map,java.nio.file.Files.readAllBytes(path));
+      // A new-only task cannot replace the registered map.
+      try(var descriptor=ResourceArchiveDocuments.openMapImportSource(context,uri))
+      {
+        assertEquals(0L,(long)owner(()->RegionalMapImports.start(descriptor,region,summary.manifestSha256(),0)));
+      }
+      assertArrayEquals(map,java.nio.file.Files.readAllBytes(path));
+    }
+    finally
+    {
+      if(file.exists() && !file.delete()) throw new java.io.IOException("Real map document cleanup");
+      // The emulator is disposable; retain installed bytes for diagnostics.
+    }
+  }
+
   @Test public void ownerLeaseAndRejectedDocumentTask() throws Exception
   {
     Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
