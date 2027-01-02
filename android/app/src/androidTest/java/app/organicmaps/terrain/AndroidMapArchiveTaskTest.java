@@ -177,6 +177,7 @@ public final class AndroidMapArchiveTaskTest
       });
       var path=new File(owner(()->Framework.nativeGetWritableDir()),"261105/Nauru.mwm").toPath();
       assertArrayEquals(map,java.nio.file.Files.readAllBytes(path));
+      verifyRealMapExport(context,region,map,uri);
       // A new-only task cannot replace the registered map.
       try(var descriptor=ResourceArchiveDocuments.openMapImportSource(context,uri))
       {
@@ -208,6 +209,60 @@ public final class AndroidMapArchiveTaskTest
       if(file.exists() && !file.delete()) throw new java.io.IOException("Real map document cleanup");
       // The emulator is disposable; retain installed bytes for diagnostics.
     }
+  }
+
+  private static void verifyRealMapExport(Context context,String region,byte[] map,android.net.Uri occupied)
+      throws Exception
+  {
+    var output=File.createTempFile("es-ci-export-",".espack",context.getCacheDir());
+    var uri=androidx.core.content.FileProvider.getUriForFile(context,context.getPackageName()+".provider",output);
+    var session=owner(()->app.organicmaps.sdk.downloader.RegionalMapExports.prepare(
+        new String[]{region,"Tuvalu"}));
+    assertNotNull(session);
+    try
+    {
+      owner(()->{
+        assertTrue(Framework.nativeMapStorageOperationBusy());
+        assertFalse(Framework.nativeTryBeginMapStorageMove());
+        assertNull(app.organicmaps.sdk.downloader.RegionalMapExports.prepare(new String[]{region}));
+        return null;
+      });
+      var before=ResourceArchiveDocuments.inspect(context,occupied,true,()->false);
+      try
+      {
+        ResourceArchiveDocuments.exportMaps(context,occupied,session,()->false);
+        fail("Nonempty document must not be overwritten");
+      }
+      catch(java.io.IOException expected) {}
+      assertEquals(before,ResourceArchiveDocuments.inspect(context,occupied,true,()->false));
+      try
+      {
+        ResourceArchiveDocuments.exportMaps(context,uri,session,()->true);
+        fail("Cancelled export");
+      }
+      catch(java.io.InterruptedIOException expected) {}
+      assertEquals(0L,output.length());
+      var result=ResourceArchiveDocuments.exportMaps(context,uri,session,()->false);
+      assertEquals(map.length,result.payloadBytes());
+      assertEquals(java.util.List.of("Tuvalu"),result.missingMaps());
+      var summary=ResourceArchiveDocuments.inspect(context,uri,true,()->false);
+      assertEquals(result.manifestSha256(),summary.manifestSha256());
+      assertEquals(1,summary.resourceCount());
+      assertEquals(2,summary.regionCount());
+      assertTrue(summary.payloadVerified());
+      var regions=ResourceArchiveDocuments.regions(context,uri,summary.manifestSha256(),()->false);
+      assertEquals(region,regions.get(0).id());
+      assertEquals("Tuvalu",regions.get(1).id());
+      var selection=ResourceArchiveDocuments.select(context,uri,summary.manifestSha256(),
+          new int[]{0},true,false,false,()->false);
+      assertEquals(map.length,selection.payloadBytes());
+    }
+    finally
+    {
+      try {owner(()->{session.close();return null;});}
+      finally {if(!output.delete()) throw new java.io.IOException("Export document cleanup");}
+    }
+    assertFalse(owner(()->Framework.nativeMapStorageOperationBusy()));
   }
 
   @Test public void ownerLeaseAndRejectedDocumentTask() throws Exception

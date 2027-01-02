@@ -30,6 +30,7 @@
 #include "storage/country_info_getter.hpp"
 #include "storage/storage_defines.hpp"
 #include "storage/storage_helpers.hpp"
+#include "storage/resource_regions.hpp"
 
 #include "drape_frontend/user_event_stream.hpp"
 #include "drape_frontend/visual_params.hpp"
@@ -87,6 +88,7 @@
 #include <limits>
 #include <memory>
 #include <map>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -122,6 +124,30 @@ static_assert(sizeof(int) >= 4, "Size of jint in less than 4 bytes.");
 namespace
 {
 jobject g_placePageActivationListener = nullptr;
+
+// One process-local export capability. The owner acquires the existing
+// storage move lease and snapshots trusted catalog descriptors. Workers
+// never touch Framework or Storage. Only short state transitions lock.
+std::mutex g_mapExportMutex;
+std::shared_ptr<storage::MapArchiveSelection const> g_mapExport;
+jlong g_mapExportId=0;
+bool g_mapExportWriting=false;
+
+void MapExportError(JNIEnv * env,char const * type,char const * message)
+{
+  if(env->ExceptionCheck()) return;
+  auto cls=env->FindClass(type);
+  if(cls) {env->ThrowNew(cls,message);env->DeleteLocalRef(cls);}
+}
+
+struct MapExportWriteGuard
+{
+  ~MapExportWriteGuard()
+  {
+    std::lock_guard lock(g_mapExportMutex);
+    g_mapExportWriting=false;
+  }
+};
 
 android::AndroidVulkanContextFactory * CastFactory(drape_ptr<dp::GraphicsContextFactory> const & f)
 {
@@ -1563,6 +1589,126 @@ JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetBookm
   return jni::ToJavaStringArray(env, kBookmarkExtensions);
 }
 
+JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapExports_nativePrepare(
+    JNIEnv * env,jclass,jobjectArray regions)
+{
+  bool acquired=false;
+  try
+  {
+    if(!regions || !g_framework) throw std::invalid_argument("Invalid map export selection");
+    auto const count=env->GetArrayLength(regions);
+    if(count<=0 || static_cast<std::size_t>(count)>exploresense::api::kMaxPackageRegions)
+      throw std::invalid_argument("Invalid map export region count");
+    storage::CountriesVec ids;
+    ids.reserve(count);
+    for(jsize i=0;i<count;++i)
+    {
+      auto id=static_cast<jstring>(env->GetObjectArrayElement(regions,i));
+      if(!id) throw std::invalid_argument("Missing map export region");
+      if(env->GetStringLength(id)>512)
+      {
+        env->DeleteLocalRef(id);
+        throw std::invalid_argument("Excessive map export region ID");
+      }
+      ids.push_back(jni::ToNativeString(env,id));
+      env->DeleteLocalRef(id);
+      if(env->ExceptionCheck()) return 0;
+    }
+    std::lock_guard lock(g_mapExportMutex);
+    if(g_mapExport || !g_framework->TryBeginMapStorageMove()) return 0;
+    acquired=true;
+    if(g_mapExportId==std::numeric_limits<jlong>::max())
+      throw std::runtime_error("Map export generation exhausted");
+    auto snapshot=storage::ResolveMapArchiveSelection(g_framework->GetStorage(),ids);
+    if(snapshot.installed.empty()) throw std::runtime_error("No selected current maps installed");
+    g_mapExport=std::make_shared<storage::MapArchiveSelection const>(std::move(snapshot));
+    return ++g_mapExportId;
+  }
+  catch(std::exception const & error)
+  {
+    if(acquired) g_framework->EndMapStorageMove();
+    LOG(LWARNING,("Map export admission failed",error.what()));
+    MapExportError(env,"java/io/IOException","Map export admission failed");
+    return 0;
+  }
+}
+
+JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapExports_nativeWrite(
+    JNIEnv * env,jclass,jlong id,jint fd,jobject stop)
+{
+  namespace es=exploresense::platform;
+  try
+  {
+    if(fd<0 || !stop) throw std::invalid_argument("Invalid map export document");
+    std::shared_ptr<storage::MapArchiveSelection const> snapshot;
+    {
+      std::lock_guard lock(g_mapExportMutex);
+      if(!g_mapExport || id!=g_mapExportId || g_mapExportWriting)
+        throw std::runtime_error("Map export capability unavailable");
+      snapshot=g_mapExport;
+      g_mapExportWriting=true;
+    }
+    MapExportWriteGuard guard;
+    auto cls=env->GetObjectClass(stop);
+    if(!cls) return nullptr;
+    auto method=env->GetMethodID(cls,"getAsBoolean","()Z");
+    env->DeleteLocalRef(cls);
+    if(!method) return nullptr;
+    auto checkpoint=[&] {
+      auto const cancelled=env->CallBooleanMethod(stop,method);
+      if(env->ExceptionCheck()) throw std::runtime_error("Map export checkpoint exception");
+      if(cancelled==JNI_TRUE)
+      {
+        MapExportError(env,"java/io/InterruptedIOException","Map export cancelled");
+        throw std::runtime_error("Map export cancelled");
+      }
+    };
+    std::vector<es::NamedDemArchiveRegion> names;
+    names.reserve(snapshot->regions.size());
+    for(auto const & region:snapshot->regions)
+    {
+      checkpoint();
+      // Maps-only selection uses catalog leaf IDs; no DEM polygon
+      // membership or boundary digest is claimed.
+      names.push_back({{region.id,{}},region.name});
+    }
+    auto const result=es::ExportRegionalArchiveDescriptor(
+        std::span<es::MapArchiveFile const>(snapshot->installed),std::nullopt,std::nullopt,
+        fd,names,terrain::CoveragePurpose::Interior,{},snapshot->mapVersion,{},checkpoint);
+    if(result.publication!=es::TerrainPublication::Published)
+      throw std::runtime_error("Map document was not verified");
+    auto const archive=es::OpenResourceArchiveDescriptor(fd,{},checkpoint);
+    auto const digest=portable_hash::Sha256(exploresense::api::EncodeResourcePackage(archive.Manifest()));
+    std::string pin;
+    pin.reserve(64);
+    for(auto byte:digest)
+    {
+      pin.push_back("0123456789abcdef"[byte>>4]);
+      pin.push_back("0123456789abcdef"[byte&15]);
+    }
+    std::vector<std::string> response{pin,std::to_string(result.mapBytes)};
+    response.insert(response.end(),result.missingMaps.begin(),result.missingMaps.end());
+    checkpoint();
+    return jni::ToJavaStringArray(env,response);
+  }
+  catch(std::exception const & error)
+  {
+    LOG(LWARNING,("Map document export failed",error.what()));
+    MapExportError(env,"java/io/IOException","Map document export failed");
+    return nullptr;
+  }
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapExports_nativeRelease(
+    JNIEnv *,jclass,jlong id)
+{
+  std::lock_guard lock(g_mapExportMutex);
+  if(!g_mapExport || id!=g_mapExportId || g_mapExportWriting || !g_framework) return false;
+  g_mapExport.reset();
+  g_framework->EndMapStorageMove();
+  return true;
+}
+
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeTryBeginMapStorageMove(JNIEnv *,jclass)
 {
   return g_framework && g_framework->TryBeginMapStorageMove();
@@ -1570,7 +1716,8 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeTryBeginMapS
 
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeEndMapStorageMove(JNIEnv *,jclass)
 {
-  if (g_framework) g_framework->EndMapStorageMove();
+  std::lock_guard lock(g_mapExportMutex);
+  if (g_framework && !g_mapExport) g_framework->EndMapStorageMove();
 }
 
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeMapStorageOperationBusy(JNIEnv *,jclass)
@@ -1601,10 +1748,10 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_Framework_nativeCopyMapStora
 JNIEXPORT void JNICALL Java_app_organicmaps_sdk_Framework_nativeChangeWritableDir(JNIEnv * env, jclass,
                                                                                   jstring jNewPath)
 {
-  if (!g_framework || g_framework->MapImportBusy())
+  if (!g_framework || g_framework->MapImportBusy() || g_mapExport)
   {
     auto cls=env->FindClass("java/lang/IllegalStateException");
-    if (cls) { env->ThrowNew(cls,"Map import is active"); env->DeleteLocalRef(cls); }
+    if (cls) { env->ThrowNew(cls,"Map import or export is active"); env->DeleteLocalRef(cls); }
     return;
   }
   string newPath = jni::ToNativeString(env, jNewPath);

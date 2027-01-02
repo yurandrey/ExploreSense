@@ -49,6 +49,40 @@ public final class ResourceArchiveDocuments
     }
   }
 
+  /** Worker-only export to a document explicitly created for this operation.
+   * Open rw, NEVER w/rwt: native code rejects nonempty destinations.
+   * The caller owns cleanup of its new document on failure/cancellation.
+   * Never automatically delete an arbitrary URI or an existing file.
+   * Reopen after provider close and verify the exact manifest and payload
+   * before reporting success. No claim of atomic provider publication. */
+  public static app.organicmaps.sdk.downloader.RegionalMapExports.Result exportMaps(
+      Context context,Uri uri,app.organicmaps.sdk.downloader.RegionalMapExports.Session session,
+      BooleanSupplier stop) throws IOException
+  {
+    if(context==null || uri==null || session==null || stop==null ||
+        !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme()))
+      throw new IllegalArgumentException("Expected new content document");
+    if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper())
+      throw new IllegalStateException("Export map document on worker");
+    if(Thread.currentThread().isInterrupted() || stop.getAsBoolean())
+      throw new InterruptedIOException("Map export cancelled");
+    app.organicmaps.sdk.downloader.RegionalMapExports.Result result;
+    try(var descriptor=context.getContentResolver().openFileDescriptor(uri,"rw"))
+    {
+      if(descriptor==null) throw new IOException("Archive destination unavailable");
+      result=session.write(descriptor,stop);
+    }
+    catch(SecurityException denied)
+    {
+      throw new IOException("Archive document permission unavailable",denied);
+    }
+    var summary=inspect(context,uri,true,stop);
+    if(!summary.payloadVerified() || summary.payloadBytes()!=result.payloadBytes() ||
+        !summary.manifestSha256().equals(result.manifestSha256()))
+      throw new IOException("Archive changed after provider close");
+    return result;
+  }
+
   static boolean importTile(Context context,Uri uri,TerrainCatalog catalog,String id,TerrainTileKey key,
       String manifestSha256,BooleanSupplier stop) throws IOException
   {
