@@ -47,22 +47,32 @@ CountriesVec ResolveResourceLeaves(Storage const & storage,
 
 namespace
 {
-std::vector<terrain::DemArchiveRegion> ResolveGeometry(
-    CountryInfoReader const & boundaries,std::span<CountryId const> leaves,std::stop_token stop)
+void ValidateResourceLeaves(std::span<CountryId const> leaves,std::stop_token stop)
 {
-  constexpr std::size_t kMaxMemberships=1000000;
+  terrain::CheckCancelled(stop);
   if(leaves.empty() || leaves.size()>exploresense::api::kMaxPackageRegions ||
      !std::is_sorted(leaves.begin(),leaves.end()) ||
      std::adjacent_find(leaves.begin(),leaves.end())!=leaves.end())
     throw std::invalid_argument("Invalid canonical resource leaves");
+  for(auto const & id:leaves)
+  {
+    terrain::CheckCancelled(stop);
+    if(id.empty() || id=="World" || id=="WorldCoasts")
+      throw std::invalid_argument("Invalid regional geometry ID");
+  }
+}
+
+std::vector<terrain::DemArchiveRegion> ResolveGeometry(
+    CountryInfoReader const & boundaries,std::span<CountryId const> leaves,std::stop_token stop)
+{
+  constexpr std::size_t kMaxMemberships=1000000;
+  ValidateResourceLeaves(leaves,stop);
   std::vector<terrain::DemArchiveRegion> out;
   out.reserve(leaves.size());
   std::size_t memberships=0;
   for(auto const & id:leaves)
   {
     terrain::CheckCancelled(stop);
-    if(id.empty() || id=="World" || id=="WorldCoasts")
-      throw std::invalid_argument("Invalid regional geometry ID");
     auto const index=boundaries.GetRegionId(id);
     if(index==CountryInfoGetterBase::kInvalidId)
       throw std::runtime_error("Missing packed boundary for selected map region");
@@ -97,7 +107,7 @@ std::vector<terrain::DemArchiveRegion> ResolveGeometry(
 ResourceRegionGeometry ResolveResourceGeometry(Platform const & platform,
     std::span<CountryId const> leaves,std::stop_token stop)
 {
-  terrain::CheckCancelled(stop);
+  ValidateResourceLeaves(leaves,stop);
   // No writable override or second path lookup. The bundled resource
   // is immutable for the running application.
   ModelReaderPtr source(platform.GetReader(PACKED_POLYGONS_FILE,"r"));

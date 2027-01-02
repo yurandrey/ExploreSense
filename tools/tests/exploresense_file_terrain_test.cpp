@@ -361,9 +361,14 @@ int main()
         "Independent metadata-only regional DEM reviews");
     Reject([&]{(void)ReviewRegionalDemArchive(root,CopernicusProduct::Glo30,
         selectedRegions,CoveragePurpose::Interior);},"Reject wrong product review");
+    std::size_t reviewChecks=0;
     Reject([&]{(void)ReviewRegionalDemArchive(root,CopernicusProduct::Glo90,
-        selectedRegions,CoveragePurpose::Interior,{},[]{throw std::runtime_error("cancel review");});},
-        "Review checkpoint cancellation");
+        selectedRegions,CoveragePurpose::Interior,{},[&]{
+          // Initial review + one per region + pre-lease directory check.
+          // Cancel at the first catalog read while the lease is held.
+          if(++reviewChecks==selectedRegions.size()+3) throw std::runtime_error("cancel review");
+        });},"Review checkpoint cancellation during leased inventory");
+    Check(reviewChecks==selectedRegions.size()+3,"Review reached leased inventory");
     // A review must release its cooperative lease on both success and
     // cancellation, so the subsequent actual export can acquire it.
     DemArchiveSource const fineSource{fineRoot,fineReview.catalogIdentity,"Copernicus DEM","Copernicus"};
