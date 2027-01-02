@@ -351,8 +351,23 @@ int main()
       auto dir=std::make_shared<FileTerrainDirectory>(fineRoot);
       return CopernicusCatalog(dir,0).ContentIdentity();
     }();
-    DemArchiveSource const fineSource{fineRoot,fineIdentity,"Copernicus DEM","Copernicus"};
-    DemArchiveSource const coarseSource{root,populatedIdentity,"Copernicus DEM","Copernicus"};
+    auto const fineReview=ReviewRegionalDemArchive(fineRoot,CopernicusProduct::Glo30,
+        selectedRegions,CoveragePurpose::Interior);
+    auto const coarseReview=ReviewRegionalDemArchive(root,CopernicusProduct::Glo90,
+        selectedRegions,CoveragePurpose::Interior);
+    Check(fineReview.catalogIdentity==fineIdentity && coarseReview.catalogIdentity==populatedIdentity &&
+        fineReview.CanExport() && coarseReview.CanExport() &&
+        fineReview.records.size()==1 && coarseReview.records.size()==1,
+        "Independent metadata-only regional DEM reviews");
+    Reject([&]{(void)ReviewRegionalDemArchive(root,CopernicusProduct::Glo30,
+        selectedRegions,CoveragePurpose::Interior);},"Reject wrong product review");
+    Reject([&]{(void)ReviewRegionalDemArchive(root,CopernicusProduct::Glo90,
+        selectedRegions,CoveragePurpose::Interior,{},[]{throw std::runtime_error("cancel review");});},
+        "Review checkpoint cancellation");
+    // A review must release its cooperative lease on both success and
+    // cancellation, so the subsequent actual export can acquire it.
+    DemArchiveSource const fineSource{fineRoot,fineReview.catalogIdentity,"Copernicus DEM","Copernicus"};
+    DemArchiveSource const coarseSource{root,coarseReview.catalogIdentity,"Copernicus DEM","Copernicus"};
     auto const combinedPath=parent/"both-products.espack";
     auto const combined=ExportCombinedDemArchive(fineSource,coarseSource,combinedPath,
         selectedRegions,CoveragePurpose::Interior,portable_hash::Sha256(meta),261105);
@@ -398,6 +413,10 @@ int main()
         mixedResult.payloadBytes==api::ValidateResourcePackage(mixedManifest) &&
         mixedResult.payloadBytes>mixedResult.mapBytes,
         "Mixed export reports trusted manifest identity and total payload");
+    Check(mixedResult.payloadBytes==mixedResult.mapBytes+fineReview.PayloadBytes()+coarseReview.PayloadBytes() &&
+        mixedResult.demPlans[0].catalogIdentity==fineReview.catalogIdentity &&
+        mixedResult.demPlans[1].catalogIdentity==coarseReview.catalogIdentity,
+        "Reviewed logical payload and source identities match mixed export");
 #ifndef _WIN32
     auto const mixedDocument=parent/"mixed-document.espack";
     int mixedFd=open(mixedDocument.c_str(),O_RDWR|O_CREAT|O_EXCL|O_CLOEXEC,0600);

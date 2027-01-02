@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Regional DEM source review for mixed export (2027-01-02)
+
+911d4b8 Android 53292161361 passed all 24 cases; 0560e43 Core 53293046847 and Resource Storage 53293046838 passed. Add portable worker metadata-only review for each selected DEM product under cooperative source lease. Reuse bounded region selection validation with actual export, report catalog identity, present/missing records, interrupted imports and exact logical payload including metadata. Actual export still reacquires both leases and checks reviewed identity before publication. Extend native tests for review/export parity, wrong product and cancellation. No provider I/O or payload verification during review; not a reservation or Android UI. Mixed JNI and UI remain pending. New checks pending; next Android checkpoint must include 0560e43 lease/pin fixes and subsequent integration.
+
 ## Split regional export geometry from map owner (2027-01-02)
 
 0560e43 native Core/Resource Storage and prior 911d4b8 Android checkpoint still running at review; no duplicate Android build. Prepare mixed DEM export by separating owner-only catalog hierarchy expansion from worker-only packed polygon decoding and tile membership. Worker reads resource scope only (no writable override), streams SHA-256 of the same immutable reader passed to CountryInfoReader, rejects missing/duplicate/noncanonical leaves and World/WorldCoasts, preserves bounded geometry and cancellation. Existing synchronous resolver delegates to the same helpers. Extend mandatory real Latvia polygon test with worker parity, independent resource digest, duplicate/unknown/world rejection and cancellation. New resource check pending. Mixed SAF export still needs trusted DEM source review/lease and Android integration; no user APK.

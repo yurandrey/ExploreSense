@@ -148,6 +148,16 @@ struct NamedDemArchiveRegion
   terrain::DemArchiveRegion selection;
   std::string name;
 };
+// Worker-side metadata-only review under a cooperative dataset lease.
+// No payload decompression, output file or network. Return the exact
+// catalog identity to be supplied in DemArchiveSource; export reacquires
+// the lease and rejects stale review before publication. Missing records
+// and interrupted imports remain explicit. Product mismatch is an error.
+terrain::DemArchivePlan ReviewRegionalDemArchive(std::filesystem::path const & root,
+    terrain::CopernicusProduct expectedProduct,std::span<NamedDemArchiveRegion const> regions,
+    terrain::CoveragePurpose purpose,std::stop_token stop={},
+    std::function<void()> checkpoint={});
+
 struct DemArchiveExportResult
 {
   TerrainPublication publication;

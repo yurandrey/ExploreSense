@@ -914,6 +914,31 @@ struct DemExportLease
     :directory(std::make_shared<FileTerrainDirectory>(root,checkpoint)),catalog(directory,0,stop)
   {}
 };
+// Review and actual preparation share the same bounded region input
+// validation, including duplicate IDs. Names are metadata, not paths.
+std::vector<DemArchiveRegion> DemExportRegions(
+    std::span<NamedDemArchiveRegion const> regions,std::stop_token stop,
+    std::function<void()> const & checkpoint)
+{
+  if(regions.empty() || regions.size()>api::kMaxPackageRegions)
+    throw std::invalid_argument("Invalid regional archive selection");
+  std::vector<DemArchiveRegion> selected;
+  selected.reserve(regions.size());
+  std::set<std::string> ids;
+  std::size_t memberships=0;
+  for(auto const & region:regions)
+  {
+    CheckCancelled(stop);
+    if(checkpoint) checkpoint();
+    if(region.selection.tiles.size()>1000000-memberships ||
+       !ids.insert(region.selection.id).second)
+      throw std::invalid_argument("Invalid regional archive membership");
+    memberships+=region.selection.tiles.size();
+    selected.push_back(region.selection);
+  }
+  return selected;
+}
+
 struct PreparedDemExport
 {
   api::ResourcePackage package;
@@ -933,19 +958,11 @@ PreparedDemExport PrepareDemExport(DemExportLease const & source,
   auto const & directory=source.directory;
   if(catalog.ContentIdentity()!=reviewedIdentity)
     throw std::runtime_error("DEM export review is stale");
-  std::vector<DemArchiveRegion> selected;
-  selected.reserve(regions.size());
+  auto selected=DemExportRegions(regions,stop,checkpoint);
   std::map<std::string,std::string> names;
-  std::size_t membershipCount=0;
   for(auto const & region:regions)
-  {
-    CheckCancelled(stop);
-    if(region.selection.tiles.size()>1000000-membershipCount ||
-       !names.emplace(region.selection.id,region.name).second)
-      throw std::invalid_argument("Invalid regional archive membership");
-    membershipCount+=region.selection.tiles.size();
-    selected.push_back(region.selection);
-  }
+    names.emplace(region.selection.id,region.name);
+  std::size_t membershipCount=0;
   auto plan=PlanDemArchive(catalog,selected,purpose,stop);
   if(checkpoint) checkpoint();
   if(plan.interruptedImports) throw std::runtime_error("Review interrupted DEM imports first");
@@ -1251,6 +1268,22 @@ TerrainPublication ImportMapArchiveFile(MapArchiveFile const & destination,
   if(result==TerrainPublication::AlreadyExists)
     throw std::runtime_error("Map destination appeared during publication");
   return result;
+}
+
+DemArchivePlan ReviewRegionalDemArchive(fs::path const & root,CopernicusProduct expectedProduct,
+    std::span<NamedDemArchiveRegion const> regions,CoveragePurpose purpose,
+    std::stop_token stop,std::function<void()> checkpoint)
+{
+  CheckCancelled(stop);
+  if(checkpoint) checkpoint();
+  auto const selected=DemExportRegions(regions,stop,checkpoint);
+  DemExportLease lease(root,stop,checkpoint);
+  if(lease.catalog.Manifest().Product()!=expectedProduct)
+    throw std::invalid_argument("Wrong DEM review source product");
+  auto plan=PlanDemArchive(lease.catalog,selected,purpose,stop);
+  CheckCancelled(stop);
+  if(checkpoint) checkpoint();
+  return plan;
 }
 
 DemArchiveExportResult ExportSelectedDemArchive(fs::path const & root,fs::path const & target,
