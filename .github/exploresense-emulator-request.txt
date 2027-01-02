@@ -1,1 +1,3 @@
 2027-01-02 V0.5 real map-only Android document export checkpoint. Prior 24 ART cases 53289707650 passed. Extend realMapDocumentImport with owner export lease, nonempty rejection, cancellation, verified new content document and missing region; all 24 required cases. No user APK or interactive SAF picker qualification.
+
+2027-01-02 mixed regional map/DEM export review, stale-source rejection and verified document readback

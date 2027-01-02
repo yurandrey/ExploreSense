@@ -476,7 +476,7 @@ UNIT_TEST(CountryInfoGetter_ResourceRegionSelection)
   auto const geometry=future.get();
   TEST_EQUAL(geometry.demRegions.size(),1,());
   TEST_EQUAL(geometry.demRegions.front().id,"Latvia",());
-  TEST_EQUAL(geometry.demRegions.front().tiles,tiles,());
+  TEST(geometry.demRegions.front().tiles==tiles,());
   auto resource=platform.GetReader(PACKED_POLYGONS_FILE,"r");
   portable_hash::Sha256Stream expected;
   std::array<std::uint8_t,4096> chunk;

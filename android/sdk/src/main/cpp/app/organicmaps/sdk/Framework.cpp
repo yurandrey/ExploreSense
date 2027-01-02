@@ -1,5 +1,6 @@
 #include "terrain/terrain_map_contours.hpp"
 #include <algorithm>
+#include <array>
 #include "app/organicmaps/sdk/Framework.hpp"
 #include "drape_frontend/downloaded_coverage_diagnostics.hpp"
 #include "terrain/terrain_map_tiles.hpp"
@@ -1695,7 +1696,12 @@ JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapExpo
     jlong values[12]{0,0,-1,0,0,0,0,-1,0,0,0,0};
     if(session->maps)
     {
-      for(auto const & map:session->snapshot.installed) values[0]+=static_cast<jlong>(map.bytes);
+      for(auto const & map:session->snapshot.installed)
+      {
+        if(map.bytes>exploresense::api::kMaxPackagePayload-static_cast<uint64_t>(values[0]))
+          throw std::runtime_error("Map export payload limit");
+        values[0]+=static_cast<jlong>(map.bytes);
+      }
       values[1]=static_cast<jlong>(leaves.size()-session->snapshot.installed.size());
     }
     auto add=[&](jobjectArray source,terrain::CopernicusProduct product,size_t offset,
@@ -1726,6 +1732,9 @@ JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapExpo
     add(fine,terrain::CopernicusProduct::Glo30,2,review.fine);
     add(coarse,terrain::CopernicusProduct::Glo90,7,review.coarse);
     checkpoint();
+    if(static_cast<uint64_t>(values[0])+static_cast<uint64_t>(values[5])+
+        static_cast<uint64_t>(values[10])>exploresense::api::kMaxPackagePayload)
+      throw std::runtime_error("Regional export payload limit");
     auto result=env->NewLongArray(12);
     if(!result) return nullptr;
     env->SetLongArrayRegion(result,0,12,values);

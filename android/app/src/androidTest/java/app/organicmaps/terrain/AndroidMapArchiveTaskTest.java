@@ -178,6 +178,7 @@ public final class AndroidMapArchiveTaskTest
       var path=new File(owner(()->Framework.nativeGetWritableDir()),"261105/Nauru.mwm").toPath();
       assertArrayEquals(map,java.nio.file.Files.readAllBytes(path));
       verifyRealMapExport(context,region,map,uri);
+      verifyMixedExport(context,region,map);
       // A new-only task cannot replace the registered map.
       try(var descriptor=ResourceArchiveDocuments.openMapImportSource(context,uri))
       {
@@ -288,6 +289,78 @@ public final class AndroidMapArchiveTaskTest
       finally {if(!output.delete()) throw new java.io.IOException("Export document cleanup");}
     }
     assertFalse(owner(()->Framework.nativeMapStorageOperationBusy()));
+  }
+
+  private static void verifyMixedExport(Context context,String region,byte[] map) throws Exception
+  {
+    // Real Nauru MWM + synthetic native ESD4 for a known Latvia tile.
+    // The test uses an isolated private root, not an official dataset.
+    var root=java.nio.file.Files.createTempDirectory(context.getCacheDir().toPath(),"es-mixed-");
+    try
+    {
+      var dem=java.nio.file.Files.createDirectory(root.resolve("dem")).toFile();
+      var input=root.resolve("input.tif").toFile();
+      var output=java.nio.file.Files.createFile(root.resolve("mixed.espack")).toFile();
+      var store=CopernicusStore.create(dem,new CopernicusStore.Description(
+          CopernicusDged.Product.GLO90,"mixed test","synthetic fixture",64L*1024*1024,
+          CopernicusStore.Layout.CLOSED_DGED,CopernicusStore.Encoding.UINT16_BLOCKS));
+      var key=new TerrainTileKey(56,24);
+      CopernicusTiffFixture.writeFixture(input,key,false,true,true,java.nio.ByteOrder.LITTLE_ENDIAN,false,0);
+      assertTrue(store.importTile(key,input));
+      var source=new app.organicmaps.sdk.downloader.RegionalMapExports.DemSource(
+          dem.getCanonicalFile(),"Synthetic test only","Synthetic fixture");
+      var uri=androidx.core.content.FileProvider.getUriForFile(context,context.getPackageName()+".provider",output);
+      var session=owner(()->app.organicmaps.sdk.downloader.RegionalMapExports.prepareMixed(
+          new String[]{region,"Latvia"},true));
+      assertNotNull(session);
+      try
+      {
+        assertThrows(IllegalStateException.class,()->session.exportDocument(context,uri,()->false));
+        assertEquals(0L,output.length());
+        assertThrows(java.io.InterruptedIOException.class,()->session.reviewDem(null,source,()->true));
+        var review=session.reviewDem(null,source,()->false);
+        assertTrue(review.canExport());
+        assertNull(review.fine());
+        assertNotNull(review.coarse());
+        assertEquals(map.length,review.mapBytes());
+        assertEquals(1L,review.missingMaps());
+        assertEquals(1L,review.coarse().records());
+        assertTrue(review.coarse().missingPrimary()>0);
+        // Mutate the inventory only between review and export. The
+        // previous approval must not authorize even an unrelated new tile.
+        var unrelated=new TerrainTileKey(0,0);
+        CopernicusTiffFixture.writeFixture(input,unrelated,false,true,true,
+            java.nio.ByteOrder.LITTLE_ENDIAN,false,0);
+        assertTrue(store.importTile(unrelated,input));
+        assertThrows(java.io.IOException.class,()->session.exportDocument(context,uri,()->false));
+        assertEquals(0L,output.length());
+        review=session.reviewDem(null,source,()->false);
+        assertEquals(1L,review.coarse().records());
+        var result=session.exportDocument(context,uri,()->false);
+        assertEquals(review.payloadBytes(),result.payloadBytes());
+        assertEquals(java.util.List.of("Latvia"),result.missingMaps());
+        var summary=ResourceArchiveDocuments.inspect(context,uri,true,()->false);
+        assertTrue(summary.payloadVerified());
+        assertEquals(3,summary.resourceCount());
+        assertEquals(result.manifestSha256(),summary.manifestSha256());
+        var regions=ResourceArchiveDocuments.regions(context,uri,summary.manifestSha256(),()->false);
+        assertEquals("Latvia",regions.get(0).id());
+        assertEquals(region,regions.get(1).id());
+        var selected=ResourceArchiveDocuments.select(context,uri,summary.manifestSha256(),
+            new int[]{0,1},true,false,true,()->false);
+        assertEquals(review.payloadBytes(),selected.payloadBytes());
+      }
+      finally {owner(()->{session.close();return null;});}
+      assertFalse(owner(()->Framework.nativeMapStorageOperationBusy()));
+    }
+    finally
+    {
+      try(var walk=java.nio.file.Files.walk(root))
+      {
+        for(var path:walk.sorted(java.util.Comparator.reverseOrder()).toList())
+          java.nio.file.Files.delete(path);
+      }
+    }
   }
 
   @Test public void ownerLeaseAndRejectedDocumentTask() throws Exception
