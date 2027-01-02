@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Bind managed export reservation to reviewed roots (2027-01-02)
+
+49b5826 Repository 53296340809, 2a34e21 Core 53296110073 (all three jobs), and 6fa95db Android 53295214168 (24 mandatory cases) passed. Audit found that a different Context could reserve a different catalog at export while native still reads the original reviewed roots. Pin the exact managed source descriptors (canonical path and metadata) across approval, compare under the app reservation before opening the destination, clear pins on consumed/failed approval and close. Extend isolated ART regression with second catalog and identical provider metadata, reject without writing and require fresh review. Request one emulator checkpoint for the managed adapter and regression; no user APK. Interactive picker remains pending.
+
 Managed adapter ART regression: extend existing real map document case with isolated Context files root and synthetic GLO90 COG, missing root rejection without creation, DEM-only export, blocked app/catalog mutation and premature owner close inside review, no render revision change, cancelled approval consumed, verified output and post-read mutation. No synthetic data in live provider root. Previous 6fa95db Core and Resource Storage now fully passed; emulator still building. Do not start overlapping emulator; include this regression in next checkpoint.
 
 ## Managed DEM export admission (2027-01-02)

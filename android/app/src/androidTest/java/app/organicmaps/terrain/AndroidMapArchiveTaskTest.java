@@ -420,6 +420,20 @@ public final class AndroidMapArchiveTaskTest
       assertEquals(1L,review.coarse().records());
       assertEquals(revision,TerrainData.renderRevision());
       assertFalse(java.nio.file.Files.exists(catalogRoot.resolve("blocked")));
+      // An equally identified provider in another managed root must not
+      // authorize native reads from the previously reviewed root.
+      var otherRoot=java.nio.file.Files.createDirectory(root.resolve("other"));
+      Context other=new android.content.ContextWrapper(context)
+      {
+        @Override public File getFilesDir() {return otherRoot.toFile();}
+      };
+      var otherCatalog=TerrainCatalog.production(java.nio.file.Files.createDirectory(
+          otherRoot.resolve("terrain-datasets")).toFile());
+      otherCatalog.createCopernicus(provider.id(),description);
+      assertThrows(java.io.IOException.class,()->session.export(other,uri,()->false));
+      assertEquals(0L,output.length());
+      assertThrows(IllegalStateException.class,()->session.export(isolated,uri,()->false));
+      review=session.review(isolated,()->false);
       // A cancelled write consumes the approval without opening output.
       assertThrows(java.io.InterruptedIOException.class,()->session.export(isolated,uri,()->true));
       assertEquals(0L,output.length());

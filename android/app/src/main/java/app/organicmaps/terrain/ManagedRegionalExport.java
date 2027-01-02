@@ -19,6 +19,7 @@ public final class ManagedRegionalExport implements AutoCloseable
   private final boolean fine,coarse;
   private RegionalMapExports.Session session;
   private boolean active,approved;
+  private TerrainCatalog.ArchiveSource reviewedFine,reviewedCoarse;
 
   private ManagedRegionalExport(boolean fine,boolean coarse)
   {this.fine=fine;this.coarse=coarse;}
@@ -42,7 +43,10 @@ public final class ManagedRegionalExport implements AutoCloseable
   }
 
   private synchronized void finish(boolean accept)
-  {approved=accept;active=false;}
+  {
+    approved=accept;active=false;
+    if(!accept) {reviewedFine=null;reviewedCoarse=null;}
+  }
 
   @Nullable private static RegionalMapExports.DemSource source(TerrainCatalog.ArchiveSource s)
   {
@@ -58,7 +62,11 @@ public final class ManagedRegionalExport implements AutoCloseable
     {
       TerrainVisibility.check(stop);
       var result=TerrainData.withArchiveSources(context,fine,coarse,
-          (a,b)->capability.reviewDem(source(a),source(b),stop));
+          (a,b)->{
+            var review=capability.reviewDem(source(a),source(b),stop);
+            reviewedFine=a;reviewedCoarse=b;
+            return review;
+          });
       TerrainVisibility.check(stop);
       accept=result.canExport();
       return result;
@@ -77,7 +85,14 @@ public final class ManagedRegionalExport implements AutoCloseable
     {
       TerrainVisibility.check(stop);
       return TerrainData.withArchiveSources(context,fine,coarse,
-          (a,b)->capability.exportDocument(context,uri,stop));
+          (a,b)->{
+            // Native pins the reviewed source roots. The app reservation
+            // must protect those same roots, not another Context's catalog.
+            if(!java.util.Objects.equals(a,reviewedFine) ||
+                !java.util.Objects.equals(b,reviewedCoarse))
+              throw new IOException("Managed DEM source changed; review again");
+            return capability.exportDocument(context,uri,stop);
+          });
     }
     finally {finish(false);}
   }
@@ -90,6 +105,7 @@ public final class ManagedRegionalExport implements AutoCloseable
       session.close();
       session=null;
       approved=false;
+      reviewedFine=null;reviewedCoarse=null;
     }
   }
 }
