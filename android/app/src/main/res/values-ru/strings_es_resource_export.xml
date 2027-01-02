@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_resource_export">Экспорт ресурсов по регионам</string>
+  <string name="es_resource_export_help">Выбор карт и высотных данных для офлайн-архива</string>
+  <string name="es_resource_contents">Состав архива</string>
+  <string name="es_resource_maps">Векторные карты</string>
+  <string name="es_resource_fine">Высоты GLO30 (30 м)</string>
+  <string name="es_resource_coarse">Высоты GLO90 (90 м)</string>
+  <string name="es_resource_selected">Выбрано регионов карт: %1$d</string>
+  <string name="es_resource_review">Проверить состав архива</string>
+  <string name="es_resource_clear">Снять выбор регионов</string>
+  <string name="es_resource_regions">Регионы карт</string>
+  <string name="es_resource_select_help">Открывайте группы и выбирайте регионы. Экспортируются только имеющиеся ресурсы, ничего не скачивается.</string>
+  <string name="es_resource_up">Вышестоящая группа</string>
+  <string name="es_resource_group_add">Выбрать все регионы группы</string>
+  <string name="es_resource_group_remove">Снять выбор регионов группы</string>
+  <string name="es_resource_group_limit">Не удалось выбрать всю группу. Откройте меньшие подгруппы (до 512 конечных регионов).</string>
+  <string name="es_resource_selection_failed">Недопустимый или слишком большой выбор.</string>
+  <string name="es_resource_busy">Хранилище карт занято. Сначала завершите текущую операцию.</string>
+  <string name="es_resource_working">Обработка локальных ресурсов. Отмена может занять некоторое время.</string>
+  <string name="es_resource_review_failed">Не удалось подготовить архив. Проверьте загруженные ресурсы и выбранные наборы DEM.</string>
+  <string name="es_resource_payload">Объём ресурсов: %1$s (без накладных расходов архива)</string>
+  <string name="es_resource_map_review">Данные карт: %1$s; отсутствует регионов: %2$d</string>
+  <string name="es_resource_dem_review">Доступно тайлов: %1$d; отсутствует основных: %2$d; граничных: %3$d; незавершённых импортов: %4$d; данные: %5$s</string>
+  <string name="es_resource_partial_help">Отсутствующие ресурсы не скачиваются. Сохраняйте только в новый пустой локальный файл. При ошибке или отмене файл может остаться неполным; проверьте его и удалите самостоятельно.</string>
+  <string name="es_resource_save">Сохранить архив</string>
+  <string name="es_resource_cancelled">Операция отменена.</string>
+  <string name="es_resource_expired">Проверка устарела. Архив не записан; проверьте состав заново.</string>
+  <string name="es_resource_export_ok">Архив сохранён и проверен.</string>
+  <string name="es_resource_write_failed">Архив не подтверждён. Файл может содержать неполные данные; проверьте его перед использованием.</string>
+</resources>

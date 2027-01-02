@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Interactive regional export (2027-01-02)
+
+Add Android test-UI entry in map storage settings, local CoMaps hierarchy navigation, explicit leaf selection with deduplication and bounded group expansion, map/GLO30/GLO90 choices, admitted review with logical bytes and missing map/primary/halo counts, explicit local-only ACTION_CREATE_DOCUMENT, direct verified descriptor write. No download, no private archive staging, no automatic deletion of failed output. Worker cancellation is cooperative; owner lease released only after acknowledgement, including view destruction. Configuration/process recreation does not restore an admitted native capability or write to a stale picker result; user must review again. Group expansion uses existing 512-leaf workspace helper; larger groups can be selected in smaller subgroups. Host selection tests and real map review regression added; interactive SAF UI and physical provider behavior not yet qualified. Import picker and imagery remain separate work. Do not duplicate running emulator checkpoint.
+
 ## Map-only export review (2027-01-02)
 
 8fcf597 Core 53297501086 and Repository 53297501152 passed; emulator 53297501084 still running at inspection. Add owner-only map review from immutable admitted snapshot (logical payload bytes and missing leaf count), checked against portable package payload limit. No file/provider I/O, no polygon decoding, no new storage access. Mixed sessions reject this shortcut and still require worker DEM review. Extend real Nauru ART case with review parity, worker rejection and mixed rejection. Existing map-only SDK callers retain compatibility. New Android changes require next emulator checkpoint, not a duplicate build.

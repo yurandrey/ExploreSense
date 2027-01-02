@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="es_resource_export">Export regional resources</string>
+  <string name="es_resource_export_help">Select maps and elevation data for an offline archive</string>
+  <string name="es_resource_contents">Archive contents</string>
+  <string name="es_resource_maps">Vector maps</string>
+  <string name="es_resource_fine">Elevation GLO30 (30 m)</string>
+  <string name="es_resource_coarse">Elevation GLO90 (90 m)</string>
+  <string name="es_resource_selected">Selected map regions: %1$d</string>
+  <string name="es_resource_review">Review archive</string>
+  <string name="es_resource_clear">Clear region selection</string>
+  <string name="es_resource_regions">Map regions</string>
+  <string name="es_resource_select_help">Open groups and select regions. Only already available resources are exported; nothing is downloaded.</string>
+  <string name="es_resource_up">Parent group</string>
+  <string name="es_resource_group_add">Select all regions in this group</string>
+  <string name="es_resource_group_remove">Remove all regions in this group</string>
+  <string name="es_resource_group_limit">Cannot select this entire group. Open smaller subgroups (up to 512 leaves each).</string>
+  <string name="es_resource_selection_failed">Invalid or excessive selection.</string>
+  <string name="es_resource_busy">Map storage is busy. Finish the current operation first.</string>
+  <string name="es_resource_working">Working with local resources. Cancellation may take time.</string>
+  <string name="es_resource_review_failed">Cannot prepare archive. Check installed resources and selected DEM datasets.</string>
+  <string name="es_resource_payload">Resource data: %1$s (archive metadata adds overhead)</string>
+  <string name="es_resource_map_review">Map data: %1$s; missing regions: %2$d</string>
+  <string name="es_resource_dem_review">Available tiles: %1$d; missing primary: %2$d; missing border tiles: %3$d; interrupted imports: %4$d; data: %5$s</string>
+  <string name="es_resource_partial_help">Missing resources are not downloaded. Save only to a new empty local document. If writing fails or is interrupted, the destination may contain incomplete data; remove it yourself after checking.</string>
+  <string name="es_resource_save">Save archive</string>
+  <string name="es_resource_cancelled">Operation cancelled.</string>
+  <string name="es_resource_expired">Review expired. No archive was written; review the selection again.</string>
+  <string name="es_resource_export_ok">Archive saved and verified.</string>
+  <string name="es_resource_write_failed">Archive not verified. The destination may contain incomplete data; check it before use.</string>
+</resources>

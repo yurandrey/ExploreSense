@@ -10,6 +10,13 @@
     app:singleLineTitle="false" />
 
   <Preference
+    android:key="es_resource_export"
+    android:persistent="false"
+    android:title="@string/es_resource_export"
+    android:summary="@string/es_resource_export_help"
+    app:singleLineTitle="false" />
+
+  <Preference
     android:key="exploresense_clear_cache"
     android:persistent="false"
     android:title="@string/es_cache_cleanup"

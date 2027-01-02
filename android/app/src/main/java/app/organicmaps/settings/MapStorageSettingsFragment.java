@@ -19,6 +19,11 @@ public final class MapStorageSettingsFragment extends BaseXmlSettingsFragment
     super.onViewCreated(view, savedInstanceState);
     initStoragePrefCallbacks();
     initCacheCleanup();
+    getPreference("es_resource_export").setOnPreferenceClickListener(pref -> {
+      getSettingsActivity().stackFragment(RegionalExportFragment.class,
+          getString(R.string.es_resource_export),null);
+      return true;
+    });
   }
 
   private void initCacheCleanup()
