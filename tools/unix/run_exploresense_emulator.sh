@@ -66,10 +66,17 @@ done
 [[ "$(timeout 15 "$adb" shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
 # Fresh results only, no stale XML from prior invocations.
 rm -rf android/app/build/outputs/androidTest-results/connected
+# Preserve both exit codes: Gradle failure must not bypass XML diagnostics,
+# and a successful Gradle invocation must not bypass the mandatory-case gate.
+gradle_status=0
 (
   cd android
   ./gradlew -Px86_64 -PdisableHWAsan -Pnjobs=2 -PexploreSenseGeoidAssets="$EXPLORESENSE_GEOID_ASSETS" \
     :app:connectedWebDebugAndroidTest \
     -Pandroid.testInstrumentationRunnerArguments.package=app.organicmaps.terrain
-) 2>&1 | tee "$out/instrumentation.log"
-python3 tools/unix/check_exploresense_emulator_reports.py
+) 2>&1 | tee "$out/instrumentation.log" || gradle_status=$?
+report_status=0
+python3 tools/unix/check_exploresense_emulator_reports.py 2>&1 | tee "$out/report-gate.log" || report_status=$?
+echo "Android Gradle exit=$gradle_status; mandatory report gate exit=$report_status"
+if (( gradle_status != 0 )); then exit "$gradle_status"; fi
+exit "$report_status"

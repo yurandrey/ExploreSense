@@ -32,22 +32,42 @@ expected = {
     ("app.organicmaps.terrain.AndroidTerrainIntegrationTest", "privateImportSelectionAndNativeRoute"),
 }
 seen = set()
+passed = set()
+issues = []
 reports = sorted(root.rglob("TEST-*.xml"))
 if not reports:
     raise SystemExit("No Android instrumentation XML results")
 for path in reports:
-    cases = list(ET.parse(path).iter("testcase"))
+    try:
+        cases = list(ET.parse(path).iter("testcase"))
+    except (ET.ParseError, OSError) as exc:
+        issues.append(f"Unreadable Android report: {path}: {exc}")
+        continue
     if not cases:
-        raise SystemExit(f"Zero Android tests executed: {path}; inspect emulator logcat")
+        issues.append(f"Zero Android tests executed: {path}; inspect emulator logcat")
     for case in cases:
         key = (case.get("classname"), case.get("name"))
-        if any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
-            raise SystemExit(f"Failed/skipped Android test: {key}")
+        failed = False
+        for tag in ("failure", "error", "skipped"):
+            for detail in case.findall(tag):
+                failed = True
+                issues.append(f"Android test {tag}: {key}")
+                # Keep the actual assertion/stack trace visible even when
+                # the report ZIP cannot be opened. Bound console output.
+                print(f"{tag}: {key}: {detail.get('message', '')[:1000]}")
+                print((detail.text or "")[:4000])
         if key in expected:
             if key in seen:
-                raise SystemExit(f"Duplicate expected Android test: {key}")
+                issues.append(f"Duplicate expected Android test: {key}")
             seen.add(key)
+            if not failed:
+                passed.add(key)
 missing = expected - seen
 if missing:
-    raise SystemExit(f"Missing Android tests: {sorted(missing)}")
+    issues.append(f"Missing Android tests: {sorted(missing)}")
+print(f"Passed {len(passed)} of {len(expected)} required Android tests in {len(reports)} report(s)")
+if issues:
+    for issue in issues:
+        print(issue, file=sys.stderr)
+    raise SystemExit(1)
 print(f"Verified {len(seen)} required real Android instrumentation tests in {len(reports)} report(s)")

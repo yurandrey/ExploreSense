@@ -17,8 +17,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import static org.junit.Assert.*;
 
-/** Real Android Framework owner and FileProvider transport. The invalid
- * document must never install a map. Valid MWM integration is separate. */
+/** Real Android Framework owner and FileProvider transport, including
+ * valid regional MWM installation and rejection of invalid documents. */
 @RunWith(AndroidJUnit4.class)
 public final class AndroidMapArchiveTaskTest
 {
@@ -180,9 +180,28 @@ public final class AndroidMapArchiveTaskTest
       // A new-only task cannot replace the registered map.
       try(var descriptor=ResourceArchiveDocuments.openMapImportSource(context,uri))
       {
-        assertEquals(0L,(long)owner(()->RegionalMapImports.start(descriptor,region,summary.manifestSha256(),0)));
+        // A registered destination is an admission error, not the
+        // zero-ID busy/capacity result. FutureTask wraps the JNI IOException.
+        try
+        {
+          owner(()->RegionalMapImports.start(descriptor,region,summary.manifestSha256(),0));
+          fail("Registered destination must reject new-only import");
+        }
+        catch(java.util.concurrent.ExecutionException rejected)
+        {
+          assertTrue("Unexpected admission exception: "+rejected.getCause(),
+              rejected.getCause() instanceof java.io.IOException);
+          assertEquals("Regional map import admission failed",rejected.getCause().getMessage());
+        }
       }
       assertArrayEquals(map,java.nio.file.Files.readAllBytes(path));
+      owner(()->{
+        installed.clear();
+        MapManager.nativeListWorkspaceInstalledMaps(installed);
+        assertEquals(1,java.util.Collections.frequency(installed,region));
+        assertFalse(Framework.nativeMapStorageOperationBusy());
+        return null;
+      });
     }
     finally
     {

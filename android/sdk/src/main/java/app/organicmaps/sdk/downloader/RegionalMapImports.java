@@ -50,7 +50,9 @@ public final class RegionalMapImports
   }
 
   /** Returns 0 on busy or admission limit; positive process-local ID
-   * otherwise. Caller closes original descriptor after return. */
+   * otherwise. Throws IOException for rejected native admission, including
+   * an already registered destination (new-only import). Caller owns the
+   * original descriptor and closes it even on rejection. */
   public static long start(ParcelFileDescriptor source,String region,String pin,int index) throws IOException
   {
     requireOwner();

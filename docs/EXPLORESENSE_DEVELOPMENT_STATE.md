@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Android real MWM admission regression and report visibility (2027-01-02)
+
+Inspected emulator 53284144654 artifact 18460269500 XML and logcat: 24 executed, 23 passed, one failure at AndroidMapArchiveTaskTest.java:183. Nauru version 261105 registered by Framework, and first import, inventory, byte parity and lease checks completed. Duplicate new-only admission deliberately throws from Storage::PrepareRegionalMapImport; JNI maps it to IOException, whereas the test incorrectly expected the busy/capacity zero result. Correct test to require wrapped IOException, recheck byte parity, exactly one inventory entry and released lease; clarify Java contract. No production admission policy changed. Always run XML report gate after connected Gradle test, print bounded assertion/stack details and all missing/failed/duplicate cases, preserve both failure statuses. Request one new 24-case emulator checkpoint; not yet passed. Interactive SAF picker/export and physical media switch remain separate gates; no release or user APK.
+
 ## Android real MWM document checkpoint (2027-01-02)
 
 5f4e90c native real regional MWM and exFAT 53200377674 and Repository 53200377703 passed. Stage exact Nauru catalog bytes in instrumentation-only assets, independent canonical map archive fixture, verify through content URI, admit owner-polled JNI task, close caller descriptor, require success and installed inventory plus byte parity, reject replacement. Mandatory 24 ART cases; pending CI. This exercises FileProvider descriptor transport, not interactive SAF picker, SAF export, physical media switch or source retirement. No release or user APK.
