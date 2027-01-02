@@ -138,6 +138,9 @@ public:
   /// \returns CountryInfoReader/CountryInfoGetter based on countries.txt and packed_polygons.bin.
   static std::unique_ptr<CountryInfoReader> CreateCountryInfoReader(Platform const & platform);
   static std::unique_ptr<CountryInfoGetter> CreateCountryInfoGetter(Platform const & platform);
+  // For a worker that has already pinned the exact immutable resource.
+  // Propagate read errors to the caller instead of a fatal startup log.
+  static std::unique_ptr<CountryInfoReader> CreateFromImmutableResource(ModelReaderPtr const & resource);
 
   // Loads all regions for country number |id| from |m_reader|.
   std::vector<m2::RegionD> LoadRegionsFromDisk(RegionId id) const;

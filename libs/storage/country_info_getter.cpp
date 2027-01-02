@@ -196,6 +196,12 @@ std::unique_ptr<CountryInfoGetter> CountryInfoReader::CreateCountryInfoGetter(Pl
   return CreateCountryInfoReader(platform);
 }
 
+std::unique_ptr<CountryInfoReader> CountryInfoReader::CreateFromImmutableResource(
+    ModelReaderPtr const & resource)
+{
+  return std::unique_ptr<CountryInfoReader>(new CountryInfoReader(resource));
+}
+
 std::vector<m2::RegionD> CountryInfoReader::LoadRegionsFromDisk(RegionId id) const
 {
   std::vector<m2::RegionD> result;

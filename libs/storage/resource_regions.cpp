@@ -3,17 +3,21 @@
 #include "storage/country_info_getter.hpp"
 #include "storage/storage.hpp"
 #include "coding/sha1.hpp"
+#include "platform/platform.hpp"
+#include "defines.hpp"
+
+#include <algorithm>
+#include <array>
 
 #include <set>
 #include <stdexcept>
 
 namespace storage
 {
-ResourceRegionSelection ResolveResourceRegions(Storage const & storage,
-    CountryInfoReader const & boundaries,std::span<CountryId const> selected,
-    std::stop_token stop)
+CountriesVec ResolveResourceLeaves(Storage const & storage,
+    std::span<CountryId const> selected,std::stop_token stop)
 {
-  constexpr std::size_t kMaxNodes=65536,kMaxMemberships=1000000;
+  constexpr std::size_t kMaxNodes=65536;
   if(selected.empty() || selected.size()>kMaxNodes)
     throw std::invalid_argument("Invalid resource region selection");
   terrain::CheckCancelled(stop);
@@ -24,7 +28,7 @@ ResourceRegionSelection ResolveResourceRegions(Storage const & storage,
     terrain::CheckCancelled(stop);
     auto id=std::move(pending.back());pending.pop_back();
     if(!visited.insert(id).second) continue;
-    if(visited.size()>kMaxNodes || !storage.IsNode(id))
+    if(visited.size()>kMaxNodes || id=="World" || id=="WorldCoasts" || !storage.IsNode(id))
       throw std::invalid_argument("Unknown or excessive resource regions");
     if(storage.IsLeaf(id)) leaves.insert(id);
     else
@@ -37,12 +41,28 @@ ResourceRegionSelection ResolveResourceRegions(Storage const & storage,
     }
   }
   if(leaves.empty()) throw std::invalid_argument("No resource region leaves");
-  ResourceRegionSelection out{storage.GetCurrentDataVersion(),
-      {leaves.begin(),leaves.end()},{}};
+  terrain::CheckCancelled(stop);
+  return {leaves.begin(),leaves.end()};
+}
+
+namespace
+{
+std::vector<terrain::DemArchiveRegion> ResolveGeometry(
+    CountryInfoReader const & boundaries,std::span<CountryId const> leaves,std::stop_token stop)
+{
+  constexpr std::size_t kMaxMemberships=1000000;
+  if(leaves.empty() || leaves.size()>exploresense::api::kMaxPackageRegions ||
+     !std::is_sorted(leaves.begin(),leaves.end()) ||
+     std::adjacent_find(leaves.begin(),leaves.end())!=leaves.end())
+    throw std::invalid_argument("Invalid canonical resource leaves");
+  std::vector<terrain::DemArchiveRegion> out;
+  out.reserve(leaves.size());
   std::size_t memberships=0;
-  for(auto const & id:out.leafIds)
+  for(auto const & id:leaves)
   {
     terrain::CheckCancelled(stop);
+    if(id.empty() || id=="World" || id=="WorldCoasts")
+      throw std::invalid_argument("Invalid regional geometry ID");
     auto const index=boundaries.GetRegionId(id);
     if(index==CountryInfoGetterBase::kInvalidId)
       throw std::runtime_error("Missing packed boundary for selected map region");
@@ -67,11 +87,48 @@ ResourceRegionSelection ResolveResourceRegions(Storage const & storage,
     if(tiles.size()>kMaxMemberships-memberships)
       throw std::invalid_argument("Excessive resource tile memberships");
     memberships+=tiles.size();
-    out.demRegions.push_back({id,std::move(tiles)});
+    out.push_back({id,std::move(tiles)});
   }
   terrain::CheckCancelled(stop);
   return out;
 }
+}  // namespace
+
+ResourceRegionGeometry ResolveResourceGeometry(Platform const & platform,
+    std::span<CountryId const> leaves,std::stop_token stop)
+{
+  terrain::CheckCancelled(stop);
+  // No writable override or second path lookup. The bundled resource
+  // is immutable for the running application.
+  ModelReaderPtr source(platform.GetReader(PACKED_POLYGONS_FILE,"r"));
+  auto const size=source.Size();
+  if(size==0 || size>512ULL*1024*1024)
+    throw std::runtime_error("Invalid packed boundary resource size");
+  portable_hash::Sha256Stream hash;
+  std::array<std::uint8_t,32768> buffer;
+  for(std::uint64_t offset=0;offset<size;)
+  {
+    terrain::CheckCancelled(stop);
+    auto const count=static_cast<std::size_t>(std::min<std::uint64_t>(buffer.size(),size-offset));
+    source.Read(offset,buffer.data(),count);
+    hash.Update(std::span<std::uint8_t const>(buffer.data(),count));
+    offset+=count;
+  }
+  terrain::CheckCancelled(stop);
+  auto reader=CountryInfoReader::CreateFromImmutableResource(source);
+  auto regions=ResolveGeometry(*reader,leaves,stop);
+  return {hash.Digest(),std::move(regions)};
+}
+
+ResourceRegionSelection ResolveResourceRegions(Storage const & storage,
+    CountryInfoReader const & boundaries,std::span<CountryId const> selected,
+    std::stop_token stop)
+{
+  auto leaves=ResolveResourceLeaves(storage,selected,stop);
+  auto regions=ResolveGeometry(boundaries,leaves,stop);
+  return {storage.GetCurrentDataVersion(),std::move(leaves),std::move(regions)};
+}
+
 namespace
 {
 bool IsRegionalLeaf(Storage const & storage,CountryId const & id)

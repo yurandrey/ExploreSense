@@ -11,6 +11,7 @@
 #include "indexer/data_source.hpp"
 #include "portable_hash/sha256.hpp"
 #include "base/string_utils.hpp"
+#include "defines.hpp"
 
 #include <algorithm>
 #include <array>
@@ -463,6 +464,44 @@ UNIT_TEST(CountryInfoGetter_ResourceRegionSelection)
   TEST(std::find(tiles.begin(), tiles.end(), terrain::TileKey(0,0)) == tiles.end(), ());
   TEST(std::is_sorted(tiles.begin(), tiles.end(), terrain::TileKeyLess{}), ());
   TEST(std::adjacent_find(tiles.begin(), tiles.end()) == tiles.end(), ());
+
+  // The owner resolves only catalog IDs. The worker has no Storage
+  // reference and binds the exact bundled boundary bytes it reads.
+  auto const leaves=ResolveResourceLeaves(storage,selection);
+  TEST_EQUAL(leaves,result.leafIds,());
+  auto & platform=GetPlatform();
+  auto future=std::async(std::launch::async,[&platform,leaves] {
+    return ResolveResourceGeometry(platform,leaves);
+  });
+  auto const geometry=future.get();
+  TEST_EQUAL(geometry.demRegions.size(),1,());
+  TEST_EQUAL(geometry.demRegions.front().id,"Latvia",());
+  TEST_EQUAL(geometry.demRegions.front().tiles,tiles,());
+  auto resource=platform.GetReader(PACKED_POLYGONS_FILE,"r");
+  portable_hash::Sha256Stream expected;
+  std::array<std::uint8_t,4096> chunk;
+  for(std::uint64_t offset=0;offset<resource->Size();)
+  {
+    auto const count=static_cast<std::size_t>(std::min<std::uint64_t>(chunk.size(),resource->Size()-offset));
+    resource->Read(offset,chunk.data(),count);
+    expected.Update(std::span<std::uint8_t const>(chunk.data(),count));
+    offset+=count;
+  }
+  TEST(geometry.boundaryDigest==expected.Digest(),());
+  auto reject=[](auto action) {
+    bool rejected=false;
+    try {action();} catch(std::exception const &) {rejected=true;}
+    TEST(rejected,());
+  };
+  reject([&]{ResolveResourceGeometry(platform,selection);}); // duplicate IDs
+  std::array<CountryId,1> const unknown{"__es_missing_region__"};
+  reject([&]{ResolveResourceLeaves(storage,unknown);});
+  reject([&]{ResolveResourceGeometry(platform,unknown);});
+  std::array<CountryId,1> const world{"World"};
+  reject([&]{ResolveResourceLeaves(storage,world);});
+  std::stop_source cancelled;
+  cancelled.request_stop();
+  reject([&]{ResolveResourceGeometry(platform,leaves,cancelled.get_token());});
 }
 
 } // namespace storage

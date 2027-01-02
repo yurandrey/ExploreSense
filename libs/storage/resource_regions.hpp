@@ -4,6 +4,8 @@
 #include "terrain/terrain_coverage.hpp"
 #include "exploresense_platform/file_resource_package.hpp"
 
+class Platform;
+
 namespace storage
 {
 class Storage;
@@ -17,6 +19,24 @@ struct ResourceRegionSelection
   CountriesVec leafIds;
   std::vector<terrain::DemArchiveRegion> demRegions;
 };
+// Split owner/worker path for Android and other asynchronous exporters.
+// Expand and deduplicate only on the Storage owner. The returned IDs
+// are sorted and contain no World/WorldCoasts or group nodes.
+CountriesVec ResolveResourceLeaves(Storage const & storage,
+    std::span<CountryId const> selected,std::stop_token stop={});
+
+struct ResourceRegionGeometry
+{
+  terrain::Sha256Digest boundaryDigest;
+  std::vector<terrain::DemArchiveRegion> demRegions;
+};
+// Worker-only geometry resolution, with no access to Storage. Read the
+// immutable bundled packed polygons (resource scope only), hash the
+// exact same reader used to decode geometry. Caller retains the map
+// catalog snapshot/lease; no implicit region or rectangular fallback.
+ResourceRegionGeometry ResolveResourceGeometry(Platform const & platform,
+    std::span<CountryId const> leaves,std::stop_token stop={});
+
 // Called on the storage owner thread with a matching immutable polygon
 // reader. Explicitly selected groups are expanded, shared leaves deduped.
 // A missing polygon is an error, not a rectangular/global fallback.
