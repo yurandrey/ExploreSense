@@ -1341,7 +1341,8 @@ RegionalArchiveExportResult ExportRegionalArchiveTo(
   std::sort(package.resources.begin(),package.resources.end(),[](auto const & a,auto const & b){
     return std::pair(a.kind,a.key)<std::pair(b.kind,b.key);
   });
-  (void)api::ValidateResourcePackage(package);
+  out.payloadBytes=api::ValidateResourcePackage(package);
+  out.manifestSha256=portable_hash::Sha256(api::EncodeResourcePackage(package));
   out.publication=PublishRegionalExport(output,package,chosen,fineLease?fineLease->directory.get():nullptr,
       coarseLease?coarseLease->directory.get():nullptr,stop,checkpoint);
   return out;

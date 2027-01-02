@@ -1677,8 +1677,9 @@ JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapEx
         fd,names,terrain::CoveragePurpose::Interior,{},snapshot->mapVersion,{},checkpoint);
     if(result.publication!=es::TerrainPublication::Published)
       throw std::runtime_error("Map document was not verified");
-    auto const archive=es::OpenResourceArchiveDescriptor(fd,{},checkpoint);
-    auto const digest=portable_hash::Sha256(exploresense::api::EncodeResourcePackage(archive.Manifest()));
+    // Use the trusted prepared manifest, not a second read of a
+    // mutable provider document that could have changed since verification.
+    auto const & digest=result.manifestSha256;
     std::string pin;
     pin.reserve(64);
     for(auto byte:digest)
@@ -1686,7 +1687,7 @@ JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapEx
       pin.push_back("0123456789abcdef"[byte>>4]);
       pin.push_back("0123456789abcdef"[byte&15]);
     }
-    std::vector<std::string> response{pin,std::to_string(result.mapBytes)};
+    std::vector<std::string> response{pin,std::to_string(result.payloadBytes)};
     response.insert(response.end(),result.missingMaps.begin(),result.missingMaps.end());
     checkpoint();
     return jni::ToJavaStringArray(env,response);

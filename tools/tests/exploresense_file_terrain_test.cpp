@@ -394,6 +394,10 @@ int main()
         std::equal(combinedResources.begin(),combinedResources.end(),mixedManifest.resources.begin()+1),
         "Mixed archive retains one region table and unchanged DEM metadata");
     mixedArchive.VerifyAll();
+    Check(mixedResult.manifestSha256==portable_hash::Sha256(api::EncodeResourcePackage(mixedManifest)) &&
+        mixedResult.payloadBytes==api::ValidateResourcePackage(mixedManifest) &&
+        mixedResult.payloadBytes>mixedResult.mapBytes,
+        "Mixed export reports trusted manifest identity and total payload");
 #ifndef _WIN32
     auto const mixedDocument=parent/"mixed-document.espack";
     int mixedFd=open(mixedDocument.c_str(),O_RDWR|O_CREAT|O_EXCL|O_CLOEXEC,0600);
@@ -405,7 +409,9 @@ int main()
     Check(close(mixedFd)==0,"Close original mixed document descriptor");
     Check(direct.publication==TerrainPublication::Published &&
         direct.missingMaps==mixedResult.missingMaps && direct.mapBytes==mixedResult.mapBytes &&
-        direct.demPlans.size()==2 && directArchive.Manifest()==mixedManifest,
+        direct.demPlans.size()==2 && directArchive.Manifest()==mixedManifest &&
+        direct.manifestSha256==mixedResult.manifestSha256 &&
+        direct.payloadBytes==mixedResult.payloadBytes,
         "Direct mixed descriptor export uses same canonical regional manifest");
     directArchive.VerifyAll();
     Check(fs::file_size(mixedDocument)==fs::file_size(mixedPath),

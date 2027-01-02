@@ -192,6 +192,10 @@ struct RegionalArchiveExportResult
   std::vector<terrain::DemArchivePlan> demPlans;
   std::vector<std::string> missingMaps;
   std::uint64_t mapBytes;
+  // Identity of the trusted prepared manifest, never derived from a
+  // second read of a mutable destination. Only Published proves readback.
+  terrain::Sha256Digest manifestSha256{};
+  std::uint64_t payloadBytes=0;
 };
 RegionalArchiveExportResult ExportRegionalArchive(
     std::optional<std::span<MapArchiveFile const>> maps,

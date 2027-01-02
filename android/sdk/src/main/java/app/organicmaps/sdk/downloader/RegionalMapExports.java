@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.organicmaps.sdk.downloader;
 
+import android.content.ContentResolver;
+import android.content.Context;
+import android.net.Uri;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import androidx.annotation.Keep;
 import androidx.annotation.Nullable;
+import app.organicmaps.sdk.terrain.NativeTerrain;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.util.Arrays;
@@ -50,19 +54,65 @@ public final class RegionalMapExports
 
   public static final class Session implements AutoCloseable
   {
-    private volatile long id;
+    private long id;
+    private boolean documentActive;
     private Session() {}
 
-    /** Caller owns a new empty read/write descriptor. No truncation.
-     * Failure may leave partial output, never changes installed maps. */
-    public Result write(ParcelFileDescriptor destination,BooleanSupplier stop) throws IOException
+    /** Worker-only transaction covering provider open, native write,
+     * provider close and verified reopen. Owner close cannot release
+     * the storage lease during any of these phases. No monitor is held
+     * during provider I/O or callbacks. Caller owns partial output cleanup. */
+    public Result exportDocument(Context context,Uri uri,BooleanSupplier stop) throws IOException
     {
       if(Looper.myLooper()==Looper.getMainLooper())
-        throw new IllegalStateException("Write map export on worker");
-      if(destination==null || stop==null) throw new IllegalArgumentException("Invalid map export document");
-      long token=id;
-      if(token==0) throw new IllegalStateException("Map export closed");
-      BooleanSupplier cancelled=()->Thread.currentThread().isInterrupted() || stop.getAsBoolean();
+        throw new IllegalStateException("Export map document on worker");
+      if(context==null || uri==null || stop==null ||
+          !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme()))
+        throw new IllegalArgumentException("Expected new content document");
+      final long token;
+      synchronized(this)
+      {
+        if(id==0 || documentActive)
+          throw new IllegalStateException("Map export closed or worker already active");
+        token=id;
+        documentActive=true;
+      }
+      try
+      {
+        BooleanSupplier cancelled=()->Thread.currentThread().isInterrupted() || stop.getAsBoolean();
+        if(cancelled.getAsBoolean()) throw new InterruptedIOException("Map export cancelled");
+        Result result;
+        // Never truncate an existing document.
+        try(var descriptor=context.getContentResolver().openFileDescriptor(uri,"rw"))
+        {
+          if(descriptor==null) throw new IOException("Archive destination unavailable");
+          result=write(token,descriptor,cancelled);
+        }
+        if(cancelled.getAsBoolean()) throw new InterruptedIOException("Map export cancelled");
+        try(var descriptor=context.getContentResolver().openFileDescriptor(uri,"r"))
+        {
+          if(descriptor==null) throw new IOException("Archive readback unavailable");
+          var summary=NativeTerrain.inspectResourceArchive(descriptor.getFd(),true,cancelled);
+          if(!summary.payloadVerified() || summary.payloadBytes()!=result.payloadBytes() ||
+              !summary.manifestSha256().equals(result.manifestSha256()))
+            throw new IOException("Archive changed after provider close");
+        }
+        if(cancelled.getAsBoolean()) throw new InterruptedIOException("Map export cancelled");
+        return result;
+      }
+      catch(SecurityException denied)
+      {
+        throw new IOException("Archive document permission unavailable",denied);
+      }
+      finally
+      {
+        synchronized(this) {documentActive=false;}
+      }
+    }
+
+    private Result write(long token,ParcelFileDescriptor destination,BooleanSupplier cancelled)
+        throws IOException
+    {
       if(cancelled.getAsBoolean()) throw new InterruptedIOException("Map export cancelled");
       String[] values=nativeWrite(token,destination.getFd(),cancelled);
       if(cancelled.getAsBoolean()) throw new InterruptedIOException("Map export cancelled");
@@ -77,13 +127,14 @@ public final class RegionalMapExports
       catch(NumberFormatException error) {throw new IOException("Invalid map export size",error);}
     }
 
-    /** Do not release until worker completion. A premature close during
-     * native I/O fails without releasing the storage lease. */
-    @Override public void close()
+    /** Premature close during the entire document transaction fails
+     * without releasing the storage lease. Retry after acknowledgement. */
+    @Override public synchronized void close()
     {
       requireOwner();
       if(id==0) return;
-      if(!nativeRelease(id)) throw new IllegalStateException("Map export worker still active");
+      if(documentActive || !nativeRelease(id))
+        throw new IllegalStateException("Map export worker still active");
       id=0;
     }
   }

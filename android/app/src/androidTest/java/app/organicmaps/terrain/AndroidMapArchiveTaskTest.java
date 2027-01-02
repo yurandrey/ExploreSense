@@ -242,7 +242,32 @@ public final class AndroidMapArchiveTaskTest
       }
       catch(java.io.InterruptedIOException expected) {}
       assertEquals(0L,output.length());
-      var result=ResourceArchiveDocuments.exportMaps(context,uri,session,()->false);
+      // The very first cancellation checkpoint is before provider open
+      // and nativeWrite. The owner must still be unable to release.
+      var checked=new java.util.concurrent.atomic.AtomicBoolean();
+      var result=ResourceArchiveDocuments.exportMaps(context,uri,session,()->{
+        if(checked.compareAndSet(false,true))
+        {
+          try
+          {
+            owner(()->{
+              try {session.close();fail("Premature close released document lease");}
+              catch(IllegalStateException expected) {}
+              assertTrue(Framework.nativeMapStorageOperationBusy());
+              return null;
+            });
+            try
+            {
+              ResourceArchiveDocuments.exportMaps(context,uri,session,()->false);
+              fail("Concurrent document operation admitted");
+            }
+            catch(IllegalStateException expected) {}
+          }
+          catch(Exception error) {throw new AssertionError(error);}
+        }
+        return false;
+      });
+      assertTrue(checked.get());
       assertEquals(map.length,result.payloadBytes());
       assertEquals(java.util.List.of("Tuvalu"),result.missingMaps());
       var summary=ResourceArchiveDocuments.inspect(context,uri,true,()->false);
