@@ -37,6 +37,15 @@ public final class RegionalMapExports
 
   /** Explicit current catalog leaf IDs. Null means storage busy. */
   @Nullable public static Session prepare(String[] regions) throws IOException
+  { return prepareInternal(regions,true,false); }
+
+  /** Mixed or DEM-only capability. Groups expand on the owner, but
+   * polygon decoding and DEM review run on the worker. */
+  @Nullable public static Session prepareMixed(String[] regions,boolean maps) throws IOException
+  { return prepareInternal(regions,maps,true); }
+
+  @Nullable private static Session prepareInternal(String[] regions,boolean maps,boolean mixed)
+      throws IOException
   {
     requireOwner();
     if(regions==null || regions.length==0 || regions.length>65536)
@@ -47,16 +56,85 @@ public final class RegionalMapExports
         throw new IllegalArgumentException("Invalid map export region");
     // Allocate before admission so an allocation failure cannot strand
     // the native storage lease.
-    Session session=new Session();
-    session.id=nativePrepare(selection);
+    Session session=new Session(mixed);
+    session.id=nativePrepare(selection,maps,mixed);
     return session.id==0?null:session;
+  }
+
+  /** Trusted app-managed dataset, never a path taken from a document. */
+  public record DemSource(java.io.File directory,String license,String attribution)
+  {
+    public DemSource
+    {
+      if(directory==null || license==null || license.isBlank() ||
+          attribution==null || attribution.isBlank())
+        throw new IllegalArgumentException("Invalid DEM export source");
+    }
+    private String[] wire() throws IOException
+    {
+      if(!directory.isDirectory() || !directory.getCanonicalFile().equals(directory.getAbsoluteFile()))
+        throw new IOException("Invalid managed DEM source directory");
+      return new String[]{directory.getAbsolutePath(),license,attribution};
+    }
+  }
+
+  public record DemReview(long records,long missingPrimary,long missingHalo,long payloadBytes,
+      long interruptedImports) {}
+  public record Review(long mapBytes,long missingMaps,@Nullable DemReview fine,@Nullable DemReview coarse)
+  {
+    public long payloadBytes()
+    {return mapBytes+(fine==null?0:fine.payloadBytes())+(coarse==null?0:coarse.payloadBytes());}
+    public boolean canExport()
+    {return payloadBytes()>0 && (fine==null || fine.interruptedImports()==0) &&
+        (coarse==null || coarse.interruptedImports()==0);}
   }
 
   public static final class Session implements AutoCloseable
   {
     private long id;
     private boolean documentActive;
-    private Session() {}
+    private final boolean mixed;
+    private boolean reviewed;
+    private Session(boolean mixed) {this.mixed=mixed;}
+
+    /** Worker-only review; native pins the source identities and region
+     * membership. A failed or cancelled review invalidates prior approval.
+     * No output is opened, no DEM downloads. */
+    public Review reviewDem(@Nullable DemSource fine,@Nullable DemSource coarse,BooleanSupplier stop)
+        throws IOException
+    {
+      if(Looper.myLooper()==Looper.getMainLooper())
+        throw new IllegalStateException("Review DEM on worker");
+      if(stop==null || (fine==null && coarse==null))
+        throw new IllegalArgumentException("Missing DEM review sources");
+      final long token;
+      synchronized(this)
+      {
+        if(id==0 || documentActive || !mixed)
+          throw new IllegalStateException("Mixed export capability unavailable");
+        token=id;documentActive=true;reviewed=false;
+      }
+      try
+      {
+        BooleanSupplier cancelled=()->Thread.currentThread().isInterrupted() || stop.getAsBoolean();
+        if(cancelled.getAsBoolean()) throw new InterruptedIOException("DEM review cancelled");
+        long[] v=nativeReviewDem(token,fine==null?null:fine.wire(),coarse==null?null:coarse.wire(),cancelled);
+        if(cancelled.getAsBoolean()) throw new InterruptedIOException("DEM review cancelled");
+        if(v==null || v.length!=12 || v[0]<0 || v[1]<0)
+          throw new IOException("Invalid DEM review response");
+        var result=new Review(v[0],v[1],demReview(v,2),demReview(v,7));
+        synchronized(this) {reviewed=result.canExport();}
+        return result;
+      }
+      finally {synchronized(this) {documentActive=false;}}
+    }
+
+    @Nullable private static DemReview demReview(long[] v,int i) throws IOException
+    {
+      if(v[i]==-1) return null;
+      for(int j=i;j<i+5;j++) if(v[j]<0) throw new IOException("Invalid DEM review count");
+      return new DemReview(v[i],v[i+1],v[i+2],v[i+3],v[i+4]);
+    }
 
     /** Worker-only transaction covering provider open, native write,
      * provider close and verified reopen. Owner close cannot release
@@ -72,8 +150,8 @@ public final class RegionalMapExports
       final long token;
       synchronized(this)
       {
-        if(id==0 || documentActive)
-          throw new IllegalStateException("Map export closed or worker already active");
+        if(id==0 || documentActive || (mixed && !reviewed))
+          throw new IllegalStateException("Export closed, unreviewed or worker already active");
         token=id;
         documentActive=true;
       }
@@ -139,7 +217,9 @@ public final class RegionalMapExports
     }
   }
 
-  private static native long nativePrepare(String[] regions) throws IOException;
+  private static native long nativePrepare(String[] regions,boolean maps,boolean mixed) throws IOException;
+  private static native long[] nativeReviewDem(long id,@Nullable String[] fine,@Nullable String[] coarse,
+      BooleanSupplier stop) throws IOException;
   private static native String[] nativeWrite(long id,int fd,BooleanSupplier stop) throws IOException;
   private static native boolean nativeRelease(long id);
 }

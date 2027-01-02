@@ -63,7 +63,8 @@ void ValidateResourceLeaves(std::span<CountryId const> leaves,std::stop_token st
 }
 
 std::vector<terrain::DemArchiveRegion> ResolveGeometry(
-    CountryInfoReader const & boundaries,std::span<CountryId const> leaves,std::stop_token stop)
+    CountryInfoReader const & boundaries,std::span<CountryId const> leaves,std::stop_token stop,
+    std::function<void()> const & checkpoint={})
 {
   constexpr std::size_t kMaxMemberships=1000000;
   ValidateResourceLeaves(leaves,stop);
@@ -73,6 +74,7 @@ std::vector<terrain::DemArchiveRegion> ResolveGeometry(
   for(auto const & id:leaves)
   {
     terrain::CheckCancelled(stop);
+    if(checkpoint) checkpoint();
     auto const index=boundaries.GetRegionId(id);
     if(index==CountryInfoGetterBase::kInvalidId)
       throw std::runtime_error("Missing packed boundary for selected map region");
@@ -105,8 +107,9 @@ std::vector<terrain::DemArchiveRegion> ResolveGeometry(
 }  // namespace
 
 ResourceRegionGeometry ResolveResourceGeometry(Platform const & platform,
-    std::span<CountryId const> leaves,std::stop_token stop)
+    std::span<CountryId const> leaves,std::stop_token stop,std::function<void()> checkpoint)
 {
+  if(checkpoint) checkpoint();
   ValidateResourceLeaves(leaves,stop);
   // No writable override or second path lookup. The bundled resource
   // is immutable for the running application.
@@ -119,6 +122,7 @@ ResourceRegionGeometry ResolveResourceGeometry(Platform const & platform,
   for(std::uint64_t offset=0;offset<size;)
   {
     terrain::CheckCancelled(stop);
+    if(checkpoint) checkpoint();
     auto const count=static_cast<std::size_t>(std::min<std::uint64_t>(buffer.size(),size-offset));
     source.Read(offset,buffer.data(),count);
     hash.Update(std::span<std::uint8_t const>(buffer.data(),count));
@@ -126,7 +130,8 @@ ResourceRegionGeometry ResolveResourceGeometry(Platform const & platform,
   }
   terrain::CheckCancelled(stop);
   auto reader=CountryInfoReader::CreateFromImmutableResource(source);
-  auto regions=ResolveGeometry(*reader,leaves,stop);
+  auto regions=ResolveGeometry(*reader,leaves,stop,checkpoint);
+  if(checkpoint) checkpoint();
   return {hash.Digest(),std::move(regions)};
 }
 

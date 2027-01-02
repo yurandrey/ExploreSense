@@ -35,7 +35,8 @@ struct ResourceRegionGeometry
 // exact same reader used to decode geometry. Caller retains the map
 // catalog snapshot/lease; no implicit region or rectangular fallback.
 ResourceRegionGeometry ResolveResourceGeometry(Platform const & platform,
-    std::span<CountryId const> leaves,std::stop_token stop={});
+    std::span<CountryId const> leaves,std::stop_token stop={},
+    std::function<void()> checkpoint={});
 
 // Called on the storage owner thread with a matching immutable polygon
 // reader. Explicitly selected groups are expanded, shared leaves deduped.

@@ -129,7 +129,20 @@ jobject g_placePageActivationListener = nullptr;
 // storage move lease and snapshots trusted catalog descriptors. Workers
 // never touch Framework or Storage. Only short state transitions lock.
 std::mutex g_mapExportMutex;
-std::shared_ptr<storage::MapArchiveSelection const> g_mapExport;
+namespace esexport=exploresense::platform;
+struct ReviewedDemExport
+{
+  terrain::Sha256Digest boundary;
+  std::vector<esexport::NamedDemArchiveRegion> regions;
+  std::optional<esexport::DemArchiveSource> fine,coarse;
+};
+struct RegionalExportSession
+{
+  storage::MapArchiveSelection snapshot;
+  bool maps,mixed;
+  std::optional<ReviewedDemExport> reviewed;
+};
+std::shared_ptr<RegionalExportSession> g_mapExport;
 jlong g_mapExportId=0;
 bool g_mapExportWriting=false;
 
@@ -1590,7 +1603,7 @@ JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_Framework_nativeGetBookm
 }
 
 JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapExports_nativePrepare(
-    JNIEnv * env,jclass,jobjectArray regions)
+    JNIEnv * env,jclass,jobjectArray regions,jboolean maps,jboolean mixed)
 {
   bool acquired=false;
   try
@@ -1619,9 +1632,13 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapExports_n
     acquired=true;
     if(g_mapExportId==std::numeric_limits<jlong>::max())
       throw std::runtime_error("Map export generation exhausted");
+    if(!maps && !mixed) throw std::invalid_argument("No resource kind selected");
+    if(mixed) ids=storage::ResolveResourceLeaves(g_framework->GetStorage(),ids);
     auto snapshot=storage::ResolveMapArchiveSelection(g_framework->GetStorage(),ids);
-    if(snapshot.installed.empty()) throw std::runtime_error("No selected current maps installed");
-    g_mapExport=std::make_shared<storage::MapArchiveSelection const>(std::move(snapshot));
+    if(!mixed && snapshot.installed.empty()) throw std::runtime_error("No selected current maps installed");
+    g_mapExport=std::make_shared<RegionalExportSession>(
+        RegionalExportSession{std::move(snapshot),maps==JNI_TRUE,mixed==JNI_TRUE,{}});
+
     return ++g_mapExportId;
   }
   catch(std::exception const & error)
@@ -1633,6 +1650,98 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapExports_n
   }
 }
 
+JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapExports_nativeReviewDem(
+    JNIEnv * env,jclass,jlong id,jobjectArray fine,jobjectArray coarse,jobject stop)
+{
+  try
+  {
+    if((!fine && !coarse) || !stop) throw std::invalid_argument("Missing DEM review sources");
+    std::shared_ptr<RegionalExportSession> session;
+    {
+      std::lock_guard lock(g_mapExportMutex);
+      if(!g_mapExport || id!=g_mapExportId || g_mapExportWriting || !g_mapExport->mixed)
+        throw std::runtime_error("Mixed export capability unavailable");
+      session=g_mapExport;
+      g_mapExportWriting=true;
+    }
+    MapExportWriteGuard guard;
+    session->reviewed.reset();
+    auto cls=env->GetObjectClass(stop);
+    if(!cls) return nullptr;
+    auto method=env->GetMethodID(cls,"getAsBoolean","()Z");
+    env->DeleteLocalRef(cls);
+    if(!method) return nullptr;
+    auto checkpoint=[&] {
+      auto const cancelled=env->CallBooleanMethod(stop,method);
+      if(env->ExceptionCheck()) throw std::runtime_error("DEM review checkpoint exception");
+      if(cancelled==JNI_TRUE)
+      {
+        MapExportError(env,"java/io/InterruptedIOException","DEM export review cancelled");
+        throw std::runtime_error("DEM export review cancelled");
+      }
+    };
+    storage::CountriesVec leaves;
+    for(auto const & region:session->snapshot.regions) leaves.push_back(region.id);
+    auto geometry=storage::ResolveResourceGeometry(GetPlatform(),leaves,{},checkpoint);
+    ReviewedDemExport review{geometry.boundaryDigest,{},{},{}};
+    for(size_t i=0;i<leaves.size();++i)
+    {
+      checkpoint();
+      if(geometry.demRegions[i].id!=leaves[i]) throw std::runtime_error("DEM region mismatch");
+      review.regions.push_back({std::move(geometry.demRegions[i]),session->snapshot.regions[i].name});
+    }
+    // map bytes, missing maps, then each product: records, missing primary,
+    // missing halo, logical payload bytes, interrupted imports. -1 = not selected.
+    jlong values[12]{0,0,-1,0,0,0,0,-1,0,0,0,0};
+    if(session->maps)
+    {
+      for(auto const & map:session->snapshot.installed) values[0]+=static_cast<jlong>(map.bytes);
+      values[1]=static_cast<jlong>(leaves.size()-session->snapshot.installed.size());
+    }
+    auto add=[&](jobjectArray source,terrain::CopernicusProduct product,size_t offset,
+        std::optional<esexport::DemArchiveSource> & destination) {
+      if(!source) return;
+      if(env->GetArrayLength(source)!=3) throw std::invalid_argument("Invalid DEM source");
+      std::array<std::string,3> fields;
+      for(jsize i=0;i<3;++i)
+      {
+        auto value=static_cast<jstring>(env->GetObjectArrayElement(source,i));
+        if(!value) throw std::invalid_argument("Missing DEM source field");
+        fields[i]=jni::ToNativeString(env,value);
+        env->DeleteLocalRef(value);
+        if(env->ExceptionCheck() || fields[i].empty() || fields[i].size()>16384)
+          throw std::invalid_argument("Invalid DEM source field");
+      }
+      auto root=std::filesystem::u8path(fields[0]);
+      auto plan=esexport::ReviewRegionalDemArchive(root,product,review.regions,
+          terrain::CoveragePurpose::Derivatives,{},checkpoint);
+      values[offset]=static_cast<jlong>(plan.records.size());
+      values[offset+1]=static_cast<jlong>(plan.missingPrimary.size());
+      values[offset+2]=static_cast<jlong>(plan.missingHalo.size());
+      values[offset+3]=static_cast<jlong>(plan.PayloadBytes());
+      values[offset+4]=static_cast<jlong>(plan.interruptedImports);
+      destination=esexport::DemArchiveSource{std::move(root),plan.catalogIdentity,
+          std::move(fields[1]),std::move(fields[2])};
+    };
+    add(fine,terrain::CopernicusProduct::Glo30,2,review.fine);
+    add(coarse,terrain::CopernicusProduct::Glo90,7,review.coarse);
+    checkpoint();
+    auto result=env->NewLongArray(12);
+    if(!result) return nullptr;
+    env->SetLongArrayRegion(result,0,12,values);
+    if(env->ExceptionCheck()) return nullptr;
+    if(values[6]==0 && values[11]==0 && (values[0]>0 || values[5]>0 || values[10]>0))
+      session->reviewed=std::move(review);
+    return result;
+  }
+  catch(std::exception const & error)
+  {
+    LOG(LWARNING,("DEM export review failed",error.what()));
+    MapExportError(env,"java/io/IOException","DEM export review failed");
+    return nullptr;
+  }
+}
+
 JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapExports_nativeWrite(
     JNIEnv * env,jclass,jlong id,jint fd,jobject stop)
 {
@@ -1640,12 +1749,12 @@ JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapEx
   try
   {
     if(fd<0 || !stop) throw std::invalid_argument("Invalid map export document");
-    std::shared_ptr<storage::MapArchiveSelection const> snapshot;
+    std::shared_ptr<RegionalExportSession> session;
     {
       std::lock_guard lock(g_mapExportMutex);
       if(!g_mapExport || id!=g_mapExportId || g_mapExportWriting)
         throw std::runtime_error("Map export capability unavailable");
-      snapshot=g_mapExport;
+      session=g_mapExport;
       g_mapExportWriting=true;
     }
     MapExportWriteGuard guard;
@@ -1663,18 +1772,30 @@ JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapEx
         throw std::runtime_error("Map export cancelled");
       }
     };
+    auto const & snapshot=session->snapshot;
     std::vector<es::NamedDemArchiveRegion> names;
-    names.reserve(snapshot->regions.size());
-    for(auto const & region:snapshot->regions)
+    terrain::Sha256Digest boundary{};
+    std::optional<es::DemArchiveSource> fine,coarse;
+    if(session->mixed)
     {
-      checkpoint();
-      // Maps-only selection uses catalog leaf IDs; no DEM polygon
-      // membership or boundary digest is claimed.
-      names.push_back({{region.id,{}},region.name});
+      if(!session->reviewed) throw std::runtime_error("Mixed export requires successful DEM review");
+      auto const & review=*session->reviewed;
+      names=review.regions;boundary=review.boundary;fine=review.fine;coarse=review.coarse;
     }
-    auto const result=es::ExportRegionalArchiveDescriptor(
-        std::span<es::MapArchiveFile const>(snapshot->installed),std::nullopt,std::nullopt,
-        fd,names,terrain::CoveragePurpose::Interior,{},snapshot->mapVersion,{},checkpoint);
+    else
+    {
+      names.reserve(snapshot.regions.size());
+      for(auto const & region:snapshot.regions)
+      {
+        checkpoint();
+        names.push_back({{region.id,{}},region.name});
+      }
+    }
+    std::optional<std::span<es::MapArchiveFile const>> maps;
+    if(session->maps) maps=std::span<es::MapArchiveFile const>(snapshot.installed);
+    auto const result=es::ExportRegionalArchiveDescriptor(maps,fine,coarse,
+        fd,names,session->mixed?terrain::CoveragePurpose::Derivatives:terrain::CoveragePurpose::Interior,
+        boundary,snapshot.mapVersion,{},checkpoint);
     if(result.publication!=es::TerrainPublication::Published)
       throw std::runtime_error("Map document was not verified");
     // Use the trusted prepared manifest, not a second read of a
