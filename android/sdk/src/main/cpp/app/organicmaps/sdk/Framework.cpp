@@ -1651,6 +1651,40 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapExports_n
   }
 }
 
+// Owner-only metadata from the already admitted immutable snapshot.
+// No polygon decoding, file hashing, provider I/O or new storage access.
+JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapExports_nativeReviewMaps(
+    JNIEnv * env,jclass,jlong id)
+{
+  try
+  {
+    std::lock_guard lock(g_mapExportMutex);
+    if(!g_mapExport || id!=g_mapExportId || g_mapExportWriting || g_mapExport->mixed || !g_mapExport->maps)
+      throw std::runtime_error("Map review capability unavailable");
+    auto const & snapshot=g_mapExport->snapshot;
+    uint64_t bytes=0;
+    for(auto const & map:snapshot.installed)
+    {
+      if(map.bytes>exploresense::api::kMaxPackagePayload-bytes)
+        throw std::runtime_error("Map export payload limit");
+      bytes+=map.bytes;
+    }
+    if(snapshot.installed.size()>snapshot.regions.size())
+      throw std::runtime_error("Invalid map export snapshot");
+    jlong values[2]{static_cast<jlong>(bytes),
+        static_cast<jlong>(snapshot.regions.size()-snapshot.installed.size())};
+    auto result=env->NewLongArray(2);
+    if(result) env->SetLongArrayRegion(result,0,2,values);
+    return result;
+  }
+  catch(std::exception const & error)
+  {
+    LOG(LWARNING,("Map export review failed",error.what()));
+    MapExportError(env,"java/io/IOException","Map export review failed");
+    return nullptr;
+  }
+}
+
 JNIEXPORT jlongArray JNICALL Java_app_organicmaps_sdk_downloader_RegionalMapExports_nativeReviewDem(
     JNIEnv * env,jclass,jlong id,jobjectArray fine,jobjectArray coarse,jobject stop)
 {

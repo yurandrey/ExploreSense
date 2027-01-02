@@ -229,6 +229,13 @@ public final class AndroidMapArchiveTaskTest
         assertNull(app.organicmaps.sdk.downloader.RegionalMapExports.prepare(new String[]{region}));
         return null;
       });
+      var review=owner(session::reviewMaps);
+      assertTrue(review.canExport());
+      assertEquals(map.length,review.payloadBytes());
+      assertEquals(1L,review.missingMaps());
+      assertNull(review.fine());
+      assertNull(review.coarse());
+      assertThrows(IllegalStateException.class,session::reviewMaps);
       var before=ResourceArchiveDocuments.inspect(context,occupied,true,()->false);
       try
       {
@@ -321,6 +328,7 @@ public final class AndroidMapArchiveTaskTest
         assertThrows(java.io.InterruptedIOException.class,()->session.reviewDem(null,source,()->true));
         var review=session.reviewDem(null,source,()->false);
         assertTrue(review.canExport());
+        assertThrows(IllegalStateException.class,()->owner(session::reviewMaps));
         assertNull(review.fine());
         assertNotNull(review.coarse());
         assertEquals(map.length,review.mapBytes());

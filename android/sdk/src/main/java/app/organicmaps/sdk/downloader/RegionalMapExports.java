@@ -97,6 +97,19 @@ public final class RegionalMapExports
     private boolean reviewed;
     private Session(boolean mixed) {this.mixed=mixed;}
 
+    /** Owner-only review of the admitted map snapshot. No disk or
+     * provider I/O. Mixed sessions must instead review DEM on a worker. */
+    public synchronized Review reviewMaps() throws IOException
+    {
+      requireOwner();
+      if(id==0 || documentActive || mixed)
+        throw new IllegalStateException("Map-only review unavailable");
+      long[] v=nativeReviewMaps(id);
+      if(v==null || v.length!=2 || v[0]<=0 || v[1]<0)
+        throw new IOException("Invalid map review response");
+      return new Review(v[0],v[1],null,null);
+    }
+
     /** Worker-only review; native pins the source identities and region
      * membership. A failed or cancelled review invalidates prior approval.
      * No output is opened, no DEM downloads. */
@@ -218,6 +231,7 @@ public final class RegionalMapExports
   }
 
   private static native long nativePrepare(String[] regions,boolean maps,boolean mixed) throws IOException;
+  private static native long[] nativeReviewMaps(long id) throws IOException;
   private static native long[] nativeReviewDem(long id,@Nullable String[] fine,@Nullable String[] coarse,
       BooleanSupplier stop) throws IOException;
   private static native String[] nativeWrite(long id,int fd,BooleanSupplier stop) throws IOException;

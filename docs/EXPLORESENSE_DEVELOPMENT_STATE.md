@@ -1,5 +1,9 @@
 # ExploreSense — development state and roadmap
 
+## Map-only export review (2027-01-02)
+
+8fcf597 Core 53297501086 and Repository 53297501152 passed; emulator 53297501084 still running at inspection. Add owner-only map review from immutable admitted snapshot (logical payload bytes and missing leaf count), checked against portable package payload limit. No file/provider I/O, no polygon decoding, no new storage access. Mixed sessions reject this shortcut and still require worker DEM review. Extend real Nauru ART case with review parity, worker rejection and mixed rejection. Existing map-only SDK callers retain compatibility. New Android changes require next emulator checkpoint, not a duplicate build.
+
 ## Bind managed export reservation to reviewed roots (2027-01-02)
 
 49b5826 Repository 53296340809, 2a34e21 Core 53296110073 (all three jobs), and 6fa95db Android 53295214168 (24 mandatory cases) passed. Audit found that a different Context could reserve a different catalog at export while native still reads the original reviewed roots. Pin the exact managed source descriptors (canonical path and metadata) across approval, compare under the app reservation before opening the destination, clear pins on consumed/failed approval and close. Extend isolated ART regression with second catalog and identical provider metadata, reject without writing and require fresh review. Request one emulator checkpoint for the managed adapter and regression; no user APK. Interactive picker remains pending.
