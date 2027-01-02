@@ -131,8 +131,11 @@ public final class RegionalExportFragment extends Fragment
     var f=check(kinds,R.string.es_resource_fine,fine);
     var c=check(kinds,R.string.es_resource_coarse,coarse);
     var count=page.text(kinds,16,false);
+    var inspect=page.button(kinds,R.string.es_resource_show_selection);
+    inspect.setOnClickListener(v->showSelection());
     var review=page.primaryButton(kinds,R.string.es_resource_review);
     Runnable update=()->{
+      inspect.setEnabled(selection.size()>0);
       count.setText(getString(R.string.es_resource_selected,selection.size()));
       review.setEnabled(selection.size()>0 && (maps || fine || coarse));
     };
@@ -183,6 +186,23 @@ public final class RegionalExportFragment extends Fragment
       }
     }
     page.root.scrollTo(0,0);
+  }
+
+  private void showSelection()
+  {
+    var ids=selection.snapshot();
+    if(ids.length==0 || page==null) return;
+    var labels=new String[ids.length];
+    for(int i=0;i<ids.length;i++)
+    {
+      String name=MapManager.nativeGetName(ids[i]);
+      labels[i]=name==null || name.equals(ids[i])?ids[i]:name+" ("+ids[i]+")";
+    }
+    java.util.Arrays.sort(labels,java.text.Collator.getInstance());
+    new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.es_resource_show_selection)
+        .setItems(labels,null)
+        .setPositiveButton(android.R.string.ok,null).show();
   }
 
   private void group(boolean add)
@@ -278,6 +298,7 @@ public final class RegionalExportFragment extends Fragment
     page.body.removeAllViews();
     page.heading(page.body,R.string.es_resource_review);
     page.text(page.body,16,false).setText(getString(R.string.es_resource_selected,selection.size()));
+    page.button(page.body,R.string.es_resource_show_selection).setOnClickListener(v->showSelection());
     page.text(page.body,16,false).setText(getString(R.string.es_resource_payload,
         Formatter.formatFileSize(requireContext(),review.payloadBytes())));
     if(maps) page.text(page.body,14,false).setText(getString(R.string.es_resource_map_review,

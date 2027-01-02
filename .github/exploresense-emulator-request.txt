@@ -3,3 +3,5 @@
 2027-01-02 mixed regional map/DEM export review, stale-source rejection and verified document readback
 
 2027-01-02 managed DEM-only export, catalog mutation guard and reviewed-root binding regression; prior 53295214168 passed.
+
+2027-01-02 regional export UI compile and map-only review, native catalogue selection regression

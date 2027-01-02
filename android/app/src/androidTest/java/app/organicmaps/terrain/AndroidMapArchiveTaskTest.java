@@ -229,6 +229,18 @@ public final class AndroidMapArchiveTaskTest
         assertNull(app.organicmaps.sdk.downloader.RegionalMapExports.prepare(new String[]{region}));
         return null;
       });
+      // Exercise the same local catalogue leaf expansion and
+      // deduplication used by the interactive regional picker.
+      owner(()->{
+        var leaves=new java.util.ArrayList<String>();
+        assertTrue(app.organicmaps.sdk.downloader.MapManager.nativeListWorkspaceMapLeaves(region,leaves));
+        assertEquals(java.util.List.of(region),leaves);
+        var selected=new ArchiveRegionSelection();
+        selected.set(leaves,true);
+        selected.set(java.util.List.of(region,"Tuvalu"),true);
+        assertArrayEquals(new String[]{region,"Tuvalu"},selected.snapshot());
+        return null;
+      });
       var review=owner(session::reviewMaps);
       assertTrue(review.canExport());
       assertEquals(map.length,review.payloadBytes());
@@ -328,7 +340,10 @@ public final class AndroidMapArchiveTaskTest
         assertThrows(java.io.InterruptedIOException.class,()->session.reviewDem(null,source,()->true));
         var review=session.reviewDem(null,source,()->false);
         assertTrue(review.canExport());
-        assertThrows(IllegalStateException.class,()->owner(session::reviewMaps));
+        owner(()->{
+          assertThrows(IllegalStateException.class,session::reviewMaps);
+          return null;
+        });
         assertNull(review.fine());
         assertNotNull(review.coarse());
         assertEquals(map.length,review.mapBytes());

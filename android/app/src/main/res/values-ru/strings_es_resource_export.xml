@@ -28,4 +28,5 @@
   <string name="es_resource_expired">Проверка устарела. Архив не записан; проверьте состав заново.</string>
   <string name="es_resource_export_ok">Архив сохранён и проверен.</string>
   <string name="es_resource_write_failed">Архив не подтверждён. Файл может содержать неполные данные; проверьте его перед использованием.</string>
+  <string name="es_resource_show_selection">Просмотреть выбранные регионы</string>
 </resources>

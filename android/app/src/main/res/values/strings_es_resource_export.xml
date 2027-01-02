@@ -28,4 +28,5 @@
   <string name="es_resource_expired">Review expired. No archive was written; review the selection again.</string>
   <string name="es_resource_export_ok">Archive saved and verified.</string>
   <string name="es_resource_write_failed">Archive not verified. The destination may contain incomplete data; check it before use.</string>
+  <string name="es_resource_show_selection">View selected regions</string>
 </resources>
