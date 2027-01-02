@@ -28,6 +28,61 @@ public final class TerrainCatalogTest
         "1","fixture",BUDGET,CopernicusStore.Layout.CROPPED_COG);
   }
 
+  @Test public void archiveSourcesAreExplicitAndGuarded() throws Exception
+  {
+    File root=folder.newFolder();
+    var catalog=TerrainCatalog.production(root);
+    var fine=TerrainDownload.Provider.GLO30;
+    var coarse=TerrainDownload.Provider.GLO90;
+    assertThrows(IOException.class,()->catalog.withArchiveSources(false,true,(a,b)->null));
+    assertEquals(0,root.list().length);
+    catalog.createCopernicus(fine.id(),fine.description(BUDGET));
+    catalog.createCopernicus(coarse.id(),coarse.description(BUDGET));
+    catalog.select(coarse.id());
+    var revision=catalog.selectedId();
+    var second=TerrainCatalog.production(root);
+    assertEquals("done",catalog.withArchiveSources(true,true,(a,b)->{
+      assertEquals(new File(root,fine.id()).getCanonicalFile(),a.directory());
+      assertEquals(new File(root,coarse.id()).getCanonicalFile(),b.directory());
+      assertTrue(a.attribution().startsWith(fine.attribution()));
+      assertTrue(b.attribution().contains("0.2 m quantization"));
+      assertTrue(b.license().contains("Copernicus DEM licence"));
+      assertThrows(IllegalStateException.class,()->catalog.select(fine.id()));
+      assertThrows(IllegalStateException.class,()->second.withArchiveSources(false,true,(x,y)->null));
+      // A competing catalog mutation must fail, not wait for provider I/O.
+      var task=new java.util.concurrent.FutureTask<Boolean>(()->{
+        try {second.createCopernicus("blocked",cog());return false;}
+        catch(IllegalStateException expected) {return true;}
+      });
+      var worker=new Thread(task);
+      worker.start();
+      try {assertTrue(task.get(5,java.util.concurrent.TimeUnit.SECONDS));}
+      catch(InterruptedException e) {Thread.currentThread().interrupt();throw new IOException(e);}
+      catch(java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e)
+      {throw new IOException(e);}
+      return "done";
+    }));
+    assertEquals(revision,catalog.selectedId());
+    assertThrows(IOException.class,()->catalog.withArchiveSources(false,true,(a,b)->{
+      assertNull(a);assertNotNull(b);throw new IOException("cancelled");
+    }));
+    second.createCopernicus("after",cog());
+    assertThrows(IllegalArgumentException.class,()->catalog.withArchiveSources(false,false,(a,b)->null));
+    var legacy=new TerrainCatalog(root);
+    assertThrows(IOException.class,()->legacy.withArchiveSources(false,true,(a,b)->null));
+  }
+
+  @Test public void archiveRejectsMisidentifiedProvider() throws IOException
+  {
+    var catalog=TerrainCatalog.production(folder.newFolder());
+    var provider=TerrainDownload.Provider.GLO90;
+    catalog.createCopernicus(provider.id(),cog());
+    assertThrows(IOException.class,()->catalog.withArchiveSources(false,true,(a,b)->{
+      fail("Unreviewed provider metadata admitted");return null;
+    }));
+    catalog.createCopernicus("after",cog());
+  }
+
   @Test public void productionCatalogPreservesLegacyButRejectsItsUse() throws IOException
   {
     File root=folder.newFolder();

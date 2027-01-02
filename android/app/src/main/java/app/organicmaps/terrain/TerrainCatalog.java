@@ -24,6 +24,9 @@ public final class TerrainCatalog
   private final boolean production;
   private String selected;
   private static boolean calculating;
+  // A read-only archive operation reserves the cooperative catalog across
+  // native I/O and provider readback, without holding the Java monitor.
+  private static boolean archiveReading;
 
   public enum Format { HGT, DGED, COG }
 
@@ -164,7 +167,46 @@ public final class TerrainCatalog
 
   private void mutable()
   {
-    if(calculating) throw new IllegalStateException("DEM calculation in progress");
+    if(calculating || archiveReading)
+      throw new IllegalStateException("DEM catalog operation in progress");
+  }
+
+  // The UI selects products, never filesystem paths or arbitrary license
+  // strings. Only the reserved, exact built-in ESD4 provider identity is
+  // eligible here; user-created datasets have no reviewed redistribution
+  // metadata and are not silently relabeled as official data.
+  record ArchiveSource(File directory,String license,String attribution) {}
+  @FunctionalInterface interface ArchiveRead<T>
+  { T run(ArchiveSource fine,ArchiveSource coarse) throws IOException; }
+
+  private ArchiveSource officialArchiveSource(TerrainDownload.Provider provider) throws IOException
+  {
+    var opened=active(provider.id());
+    if(opened.cop==null || !opened.cop.blocked())
+      throw new IOException("Archive requires built-in ESD4 DEM");
+    var description=opened.cop.description();
+    if(!description.equals(provider.description(description.byteBudget())))
+      throw new IOException("Built-in DEM dataset identity conflict");
+    return new ArchiveSource(child(provider.id()),
+        "Copernicus DEM licence; https://registry.opendata.aws/copernicus-dem/",
+        description.attribution()+" Adapted: ExploreSense ESD4, 0.2 m quantization.");
+  }
+
+  <T> T withArchiveSources(boolean fine,boolean coarse,ArchiveRead<T> read) throws IOException
+  {
+    if((!fine && !coarse) || read==null)
+      throw new IllegalArgumentException("Missing archive DEM selection");
+    final ArchiveSource a,b;
+    synchronized(LOCK)
+    {
+      mutable();
+      if(!production) throw new IOException("Archive requires managed production catalog");
+      a=fine?officialArchiveSource(TerrainDownload.Provider.GLO30):null;
+      b=coarse?officialArchiveSource(TerrainDownload.Provider.GLO90):null;
+      archiveReading=true;
+    }
+    try {return read.run(a,b);}
+    finally {synchronized(LOCK) {archiveReading=false;}}
   }
 
   private File createDirectory(String id) throws IOException

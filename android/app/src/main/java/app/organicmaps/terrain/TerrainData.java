@@ -19,6 +19,7 @@ public final class TerrainData
   private static final String PREFS="exploresense_terrain",SELECTED="selected_dataset";
   private static final long MAX_TIFF_BYTES=128L*1024*1024;
   private static boolean calculating;
+  private static boolean archiveReading;
   // Process-local revision of cooperative DEM mutations. Odd while any
   // mutation may be in progress, even after success OR partial failure.
   // Read without the storage monitor on the UI thread.
@@ -26,7 +27,7 @@ public final class TerrainData
   public static long renderRevision() { return renderRevision; }
   private static void beginRenderMutation()
   {
-    if((renderRevision&1)!=0 || renderRevision>Long.MAX_VALUE-2)
+    if(archiveReading || (renderRevision&1)!=0 || renderRevision>Long.MAX_VALUE-2)
       throw new IllegalStateException("DEM mutation epoch");
     renderRevision++;
   }
@@ -129,6 +130,33 @@ public final class TerrainData
     if(!root.isDirectory() && !root.mkdir()) throw new IOException("DEM directory unavailable");
     if(!root.getCanonicalFile().equals(root)) throw new IOException("Aliased DEM directory");
     return TerrainCatalog.production(root);
+  }
+
+  /** Worker-only archive read reservation. Never hold the TerrainData
+   * monitor across provider I/O or callbacks. No mutation epoch for a
+   * read; competing mutations fail before advancing the render revision.
+   * Do not create a missing dataset/root on an export request. */
+  static <T> T withArchiveSources(Context context,boolean fine,boolean coarse,
+      TerrainCatalog.ArchiveRead<T> read) throws IOException
+  {
+    if(context==null || read==null || (!fine && !coarse))
+      throw new IllegalArgumentException("Missing DEM archive request");
+    if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper())
+      throw new IllegalStateException("Review/export DEM on worker");
+    synchronized(TerrainData.class)
+    {
+      if(archiveReading || calculating || (renderRevision&1)!=0)
+        throw new IllegalStateException("DEM catalog operation in progress");
+      archiveReading=true;
+    }
+    try
+    {
+      File root=new File(context.getFilesDir().getCanonicalFile(),"terrain-datasets");
+      if(!root.getCanonicalFile().equals(root) || !root.isDirectory())
+        throw new IOException("DEM catalog directory unavailable");
+      return TerrainCatalog.production(root).withArchiveSources(fine,coarse,read);
+    }
+    finally {synchronized(TerrainData.class) {archiveReading=false;}}
   }
 
   public record Inventory(String selected,List<TerrainCatalog.Entry> entries,long usableBytes,GeoidData.State geoid)
